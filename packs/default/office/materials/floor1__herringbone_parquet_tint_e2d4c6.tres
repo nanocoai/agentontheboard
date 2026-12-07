@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/herringbone_parquet/herringbone_parquet_diff_1k.jpg" id="1_54w2n"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/herringbone_parquet/herringbone_parquet_nor_gl_1k.jpg" id="2_j1cse"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/herringbone_parquet/herringbone_parquet_arm_1k.jpg" id="3_b6a2c"]
+
+[resource]
+resource_name = "herringbone_parquet_tint_e2d4c6"
+albedo_color = Color(0.8862745, 0.83137256, 0.7764706, 1)
+albedo_texture = ExtResource("1_54w2n")
+orm_texture = ExtResource("3_b6a2c")
+normal_enabled = true
+normal_texture = ExtResource("2_j1cse")
+uv1_scale = Vector3(1, -1, 1)
+texture_filter = 5

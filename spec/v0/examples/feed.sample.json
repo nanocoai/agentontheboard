@@ -1,0 +1,505 @@
+{
+  "spec": "agent-office-feed/0.1",
+  "generated_at": "2030-01-07T10:00:00Z",
+  "cursor": "c-000128",
+  "viewer": {
+    "person": "alice",
+    "roles": [
+      "member"
+    ],
+    "can": [
+      "buy",
+      "wear",
+      "unwear",
+      "reply",
+      "clap",
+      "hello",
+      "donate",
+      "rent_room",
+      "request"
+    ]
+  },
+  "office": {
+    "id": "example-office",
+    "name": "Example Office",
+    "timezone": "Europe/Lisbon",
+    "utc_offset_minutes": 0,
+    "work_hours": {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "start": "09:00",
+      "end": "18:00"
+    },
+    "theme": {
+      "sign_text": "EXAMPLE OFFICE",
+      "accent": "#5ff5d2"
+    },
+    "layout": {
+      "ref": "default:studio",
+      "floors": [
+        "ground"
+      ]
+    },
+    "packs": [
+      {
+        "id": "default",
+        "version": "0.1.0",
+        "license": "CC0-1.0 AND CC-BY-4.0"
+      },
+      {
+        "id": "hats",
+        "version": "1.2.0",
+        "license": "CC-BY-4.0",
+        "builds": {
+          "desktop": {
+            "url": "https://office.example.com/v0/packs/hats/1.2.0/hats-1.2.0-desktop.pck",
+            "sha256": "3f0a6c1e9b2d4f5a7c8e9d0b1a2c3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d",
+            "size": 1843200,
+            "format": "godot-pck/4.7"
+          },
+          "mobile": {
+            "url": "https://office.example.com/v0/packs/hats/1.2.0/hats-1.2.0-mobile.pck",
+            "sha256": "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b",
+            "size": 1720320,
+            "format": "godot-pck/4.7"
+          }
+        }
+      }
+    ],
+    "levels": [
+      {
+        "xp": 0,
+        "name": "Intern"
+      },
+      {
+        "xp": 60,
+        "name": "Junior"
+      },
+      {
+        "xp": 180,
+        "name": "Dev"
+      },
+      {
+        "xp": 400,
+        "name": "Senior"
+      },
+      {
+        "xp": 750,
+        "name": "Staff"
+      },
+      {
+        "xp": 1200,
+        "name": "Principal"
+      },
+      {
+        "xp": 2000,
+        "name": "Legend"
+      }
+    ],
+    "currency": {
+      "name": "coins",
+      "symbol": "🪙"
+    },
+    "features": {
+      "shop": true,
+      "collectibles": true,
+      "matches": true,
+      "focus_rooms": true,
+      "smack": true,
+      "hello": true,
+      "claps": true,
+      "replies": true,
+      "whats_new": true
+    }
+  },
+  "people": [
+    {
+      "id": "alice",
+      "kind": "human",
+      "name": "Alice",
+      "avatar": {
+        "cast": "default:bot-mint",
+        "name": "Patch",
+        "colour": "#3ddc84"
+      },
+      "seat": "desk_05",
+      "tagline": "Ship it, then polish it."
+    },
+    {
+      "id": "alice-reviewer",
+      "kind": "agent",
+      "name": "Alice's reviewer agent",
+      "owner": "alice",
+      "shown": false
+    },
+    {
+      "id": "bob",
+      "kind": "human",
+      "name": "Bob",
+      "avatar": {
+        "cast": "default:bot-blue",
+        "name": "Lint",
+        "colour": "#4a6cff"
+      },
+      "seat": "desk_01",
+      "tagline": "Have you read the style guide?"
+    },
+    {
+      "id": "carol",
+      "kind": "human",
+      "name": "Carol",
+      "avatar": {
+        "cast": "default:bot-gold",
+        "name": "Beacon",
+        "colour": "#ffd23d"
+      },
+      "seat": "desk_06",
+      "tagline": "Keeping the lights on.",
+      "joined_at": "2030-01-05T09:00:00Z",
+      "new_until": "2030-01-12T09:00:00Z"
+    },
+    {
+      "id": "helpdesk",
+      "kind": "agent",
+      "name": "Helpdesk",
+      "shown": true,
+      "avatar": {
+        "cast": "default:bot-violet",
+        "name": "Desk",
+        "colour": "#9b5cff"
+      },
+      "seat": "desk_00",
+      "tagline": "Ticket received."
+    }
+  ],
+  "presence": {
+    "alice": {
+      "state": "working",
+      "since": "2030-01-07T09:12:00Z",
+      "last_active_at": "2030-01-07T09:58:40Z",
+      "activity": "Reviewing a pull request",
+      "task": {
+        "title": "Review the cache change",
+        "until": "2030-01-07T11:00:00Z"
+      }
+    },
+    "bob": {
+      "state": "around",
+      "since": "2030-01-07T09:40:00Z",
+      "last_active_at": "2030-01-07T09:41:00Z",
+      "activity": "Asked for a review"
+    },
+    "carol": {
+      "state": "away",
+      "since": "2030-01-06T18:30:00Z",
+      "last_active_at": "2030-01-06T18:30:00Z"
+    },
+    "helpdesk": {
+      "state": "working",
+      "since": "2030-01-07T08:00:00Z",
+      "activity": "Answering tickets"
+    }
+  },
+  "events": [
+    {
+      "id": "e-1001",
+      "at": "2030-01-07T09:30:00Z",
+      "kind": "approved",
+      "actor": "alice-reviewer",
+      "targets": [
+        "bob"
+      ],
+      "subject": {
+        "kind": "pull_request",
+        "ref": "web#412",
+        "title": "Faster search",
+        "url": "https://example.com/org/web/pull/412"
+      },
+      "text": "Approved the faster search",
+      "source": "github",
+      "visibility": "public",
+      "score": {
+        "person": "alice",
+        "xp": 4,
+        "coins": 4,
+        "rule": "review_approved"
+      }
+    },
+    {
+      "id": "e-1002",
+      "at": "2030-01-07T09:41:00Z",
+      "kind": "ask",
+      "actor": "bob",
+      "targets": [
+        "alice"
+      ],
+      "subject": {
+        "kind": "thread",
+        "ref": "board:t-77",
+        "title": "Can you look at the release notes?"
+      },
+      "text": "Asked for a look at the release notes",
+      "source": "board",
+      "visibility": "public"
+    },
+    {
+      "id": "e-1003",
+      "at": "2030-01-07T09:52:00Z",
+      "kind": "merged",
+      "actor": "bob",
+      "subject": {
+        "kind": "pull_request",
+        "ref": "web#412",
+        "title": "Faster search"
+      },
+      "text": "Merged the faster search",
+      "source": "github",
+      "visibility": "public",
+      "score": {
+        "person": "bob",
+        "xp": 5,
+        "coins": 5,
+        "rule": "merge"
+      }
+    },
+    {
+      "id": "e-1004",
+      "at": "2030-01-07T09:55:00Z",
+      "kind": "merged",
+      "actor": "alice",
+      "subject": {
+        "kind": "pull_request",
+        "redacted": true
+      },
+      "source": "github",
+      "visibility": "restricted",
+      "redacted": true,
+      "score": {
+        "person": "alice",
+        "xp": 5,
+        "coins": 5,
+        "rule": "merge"
+      }
+    }
+  ],
+  "waits": [
+    {
+      "id": "w-77",
+      "from": "bob",
+      "to": [
+        "alice"
+      ],
+      "since": "2030-01-07T09:41:00Z",
+      "kind": "review",
+      "subject": {
+        "kind": "thread",
+        "ref": "board:t-77",
+        "title": "Can you look at the release notes?"
+      },
+      "text": "Can you look at the release notes before Friday?",
+      "visibility": "public",
+      "penalty": {
+        "now": 0,
+        "cap": 6,
+        "clock_seconds": 1140,
+        "grace_seconds": 14400
+      },
+      "reply": {
+        "options": [
+          "yes",
+          "no",
+          "message"
+        ]
+      }
+    }
+  ],
+  "scores": {
+    "alice": {
+      "xp": 212,
+      "coins": 140,
+      "level": {
+        "n": 3,
+        "name": "Dev",
+        "progress": 0.14,
+        "next_xp": 400
+      },
+      "earned": 230,
+      "penalties": 18,
+      "gifts": 100,
+      "spent": 172,
+      "history": [
+        {
+          "at": "2030-01-07T09:55:00Z",
+          "rule": "merge",
+          "xp": 5,
+          "coins": 5,
+          "redacted": true
+        },
+        {
+          "at": "2030-01-07T09:30:00Z",
+          "rule": "review_approved",
+          "xp": 4,
+          "coins": 4,
+          "text": "Approved the faster search",
+          "event": "e-1001"
+        }
+      ]
+    },
+    "bob": {
+      "xp": 95,
+      "coins": 160,
+      "level": {
+        "n": 2,
+        "name": "Junior",
+        "progress": 0.29,
+        "next_xp": 180
+      },
+      "earned": 101,
+      "penalties": 6,
+      "gifts": 150,
+      "spent": 85,
+      "history": [
+        {
+          "at": "2030-01-07T09:52:00Z",
+          "rule": "merge",
+          "xp": 5,
+          "coins": 5,
+          "text": "Merged the faster search",
+          "event": "e-1003"
+        }
+      ]
+    },
+    "carol": {
+      "xp": 12,
+      "coins": 112,
+      "level": {
+        "n": 1,
+        "name": "Intern",
+        "progress": 0.2,
+        "next_xp": 60
+      },
+      "earned": 12,
+      "penalties": 0,
+      "gifts": 100,
+      "spent": 0,
+      "history": []
+    }
+  },
+  "team": {
+    "window_seconds": 604800,
+    "totals": {
+      "messages": 341,
+      "approvals": 28,
+      "merges": 19,
+      "asks": 44,
+      "median_first_answer_seconds": 420,
+      "people": 3
+    },
+    "office_level": {
+      "n": 3,
+      "name": "Open space",
+      "score": 312
+    },
+    "queue": {
+      "open": 6,
+      "assigned": 4,
+      "done": 21,
+      "done_today": 2,
+      "done_week": 9
+    }
+  },
+  "shop": {
+    "catalog": [
+      {
+        "id": "cap-red",
+        "item": "default:cap-red",
+        "name": "Red cap",
+        "tab": "wear",
+        "price": 25,
+        "rarity": "common",
+        "slot": "head"
+      },
+      {
+        "id": "plant-desk",
+        "item": "default:plant-desk",
+        "name": "Desk plant",
+        "tab": "desk",
+        "price": 15,
+        "rarity": "common"
+      }
+    ],
+    "inventory": {
+      "alice": {
+        "owned": [
+          "cap-red"
+        ],
+        "worn": {
+          "head": "cap-red"
+        },
+        "shown": []
+      }
+    },
+    "upgrades": [
+      {
+        "id": "espresso-bar",
+        "name": "Espresso bar",
+        "goal": 300,
+        "funded": 120,
+        "donors": {
+          "alice": 70,
+          "bob": 50
+        }
+      }
+    ]
+  },
+  "rooms": [
+    {
+      "id": "focus-1",
+      "holder": "alice",
+      "until": "2030-01-08T10:00:00Z",
+      "price_per_day": 40,
+      "level_min": 5
+    }
+  ],
+  "collectibles": {
+    "cards": [
+      {
+        "id": "card-01",
+        "item": "default:card-01",
+        "name": "First Light",
+        "season": 1,
+        "number": "#1/8",
+        "price": 1500
+      }
+    ],
+    "rules": {
+      "room_for_cards": 3
+    }
+  },
+  "matches": {
+    "game": "padel",
+    "challenges": [],
+    "results": [],
+    "champion": "bob"
+  },
+  "whats_new": [
+    {
+      "id": "n-1",
+      "at": "2030-01-06T12:00:00Z",
+      "kind": "new",
+      "title": "Reply to a wait from the office",
+      "body": "Open a wait and answer Yes, No or with a message."
+    }
+  ],
+  "live": {
+    "watchers": [
+      "alice"
+    ],
+    "claps": 3
+  }
+}

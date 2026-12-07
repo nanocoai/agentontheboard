@@ -1,0 +1,480 @@
+[gd_scene format=3 uid="uid://dxunbyaq563os"]
+
+[ext_resource type="PackedScene" uid="uid://b2sr1gyfur35l" path="res://packs/default/office/floor1.glb" id="1_62e2q"]
+[ext_resource type="PackedScene" uid="uid://dmppk5rcrvjw2" path="res://packs/default/office/lounge.glb" id="2_ndinn"]
+[ext_resource type="PackedScene" uid="uid://dur1t1vs3kmwg" path="res://packs/default/office/outside.glb" id="3_sit2h"]
+[ext_resource type="PackedScene" uid="uid://rpsy5svmr3yo" path="res://packs/default/assets/props/CoffeeTable_01/CoffeeTable_01.gltf" id="4_d0pn0"]
+[ext_resource type="PackedScene" uid="uid://do1or3svlo3c6" path="res://packs/default/assets/props/binder_notebook/binder_notebook.gltf" id="5_a7v34"]
+[ext_resource type="PackedScene" uid="uid://domrkr4332dqr" path="res://packs/default/assets/props/brass_vase_01/brass_vase_01.gltf" id="6_m0k7e"]
+[ext_resource type="PackedScene" uid="uid://xcp7px0x4t7g" path="res://packs/default/assets/props/ceramic_vase_01/ceramic_vase_01.gltf" id="7_yhv6p"]
+[ext_resource type="PackedScene" uid="uid://dmvw7kc0wohhk" path="res://packs/default/assets/props/desk_lamp_arm_01/desk_lamp_arm_01.gltf" id="8_rk5d6"]
+[ext_resource type="PackedScene" uid="uid://smnydehrrulm" path="res://packs/default/assets/props/hanging_picture_frame_01/hanging_picture_frame_01.gltf" id="9_0s6m8"]
+[ext_resource type="PackedScene" uid="uid://dmbedur4bafjj" path="res://packs/default/assets/props/hanging_picture_frame_02/hanging_picture_frame_02.gltf" id="10_n81ej"]
+[ext_resource type="PackedScene" uid="uid://cfe4su0r754hg" path="res://packs/default/assets/props/mid_century_lounge_chair/mid_century_lounge_chair.gltf" id="11_1226f"]
+[ext_resource type="PackedScene" uid="uid://bsmxjai02sftp" path="res://packs/default/assets/props/planter_pot_clay/planter_pot_clay.gltf" id="12_y8qvs"]
+[ext_resource type="PackedScene" uid="uid://6p6mf1xxy2sy" path="res://packs/default/assets/props/potted_plant_01/potted_plant_01.gltf" id="13_bxbxo"]
+[ext_resource type="PackedScene" uid="uid://chpx5lsw57516" path="res://packs/default/assets/props/potted_plant_02/potted_plant_02.gltf" id="14_n371k"]
+[ext_resource type="PackedScene" uid="uid://cw05on7qp1hqe" path="res://packs/default/assets/props/potted_plant_04/potted_plant_04.gltf" id="15_i46mv"]
+[ext_resource type="PackedScene" uid="uid://ck03v7jxua63m" path="res://packs/default/assets/props/side_table_tall_01/side_table_tall_01.gltf" id="16_wg2wv"]
+[ext_resource type="PackedScene" uid="uid://to1gn2h6gpri" path="res://packs/default/assets/props/sofa_02/sofa_02.gltf" id="17_51uuj"]
+[ext_resource type="PackedScene" uid="uid://bjix3wnndtvcc" path="res://packs/default/assets/props/standing_picture_frame_01/standing_picture_frame_01.gltf" id="18_shc5v"]
+[ext_resource type="PackedScene" uid="uid://culhhphdpyyh7" path="res://packs/default/assets/props/throw_pillows_01/throw_pillows_01.gltf" id="19_c7yrh"]
+[ext_resource type="PackedScene" uid="uid://snln6gjt65go" path="res://packs/default/assets/props/wicker_basket_01/wicker_basket_01.gltf" id="20_0iwhu"]
+[ext_resource type="PackedScene" uid="uid://bn1qk2x47hoqn" path="res://packs/default/assets/props/wooden_bookshelf_worn/wooden_bookshelf_worn.gltf" id="21_rr4hq"]
+[ext_resource type="LightmapGIData" uid="uid://bm52keb2j3liq" path="res://packs/default/office/ground.lmbake" id="22_d0pn0"]
+[ext_resource type="ArrayOccluder3D" uid="uid://0yu2wsoumnc5" path="res://packs/default/office/ground.occ" id="22_ndinn"]
+[ext_resource type="LightmapGIData" uid="uid://def0buoh6v7pq" path="res://packs/default/office/ground_evening.lmbake" id="23_a7v34"]
+
+[node name="Floor_ground" type="Node3D" unique_id=698940]
+metadata/upgraded = 0
+metadata/baked_lights = 4
+metadata/dynamic_lights = 12
+
+[node name="Shell" type="Node3D" parent="." unique_id=1677381961]
+
+[node name="floor1" parent="Shell" unique_id=1825731169 instance=ExtResource("1_62e2q")]
+
+[node name="lounge" parent="Shell" unique_id=1838549134 instance=ExtResource("2_ndinn")]
+
+[node name="outside" parent="Shell" unique_id=1337492459 instance=ExtResource("3_sit2h")]
+
+[node name="Props" type="Node3D" parent="." unique_id=1648252941]
+
+[node name="CoffeeTable_01_1" parent="Props" unique_id=808419167 instance=ExtResource("4_d0pn0")]
+transform = Transform3D(0, 0, 1.039, 0, 1.039, 0, -1.039, 0, 0, 6.75, -0.002, -4.2)
+
+[node name="binder_notebook_1" parent="Props" unique_id=240035356 instance=ExtResource("5_a7v34")]
+transform = Transform3D(0.60421914, 0, 0.12243998, 0, 0.6165, 0, -0.12243998, 0, 0.60421914, -1.432, 0.786, -2.284)
+
+[node name="binder_notebook_2" parent="Props" unique_id=2067381745 instance=ExtResource("5_a7v34")]
+transform = Transform3D(0.60421914, 0, 0.12243998, 0, 0.6165, 0, -0.12243998, 0, 0.60421914, -1.432, 0.786, 4.516)
+
+[node name="binder_notebook_3" parent="Props" unique_id=326158012 instance=ExtResource("5_a7v34")]
+transform = Transform3D(0.60421914, 0, 0.12243998, 0, 0.6165, 0, -0.12243998, 0, 0.60421914, -0.532, 0.786, 1.116)
+
+[node name="binder_notebook_4" parent="Props" unique_id=2106656140 instance=ExtResource("5_a7v34")]
+transform = Transform3D(0.60421914, 0, 0.12243998, 0, 0.6165, 0, -0.12243998, 0, 0.60421914, -0.532, 0.786, 7.916)
+
+[node name="binder_notebook_5" parent="Props" unique_id=1658139700 instance=ExtResource("5_a7v34")]
+transform = Transform3D(-0.26678997, 0, 0.6309105, 0, 0.685, 0, -0.6309105, 0, -0.26678997, 7.036, 0.521, -3.915)
+
+[node name="brass_vase_01_1" parent="Props" unique_id=1955979765 instance=ExtResource("6_m0k7e")]
+transform = Transform3D(0.4332, 0, 0, 0, 0.4332, 0, 0, 0, 0.4332, -5.254, 1.209, -6.59)
+
+[node name="brass_vase_01_2" parent="Props" unique_id=2141315746 instance=ExtResource("6_m0k7e")]
+transform = Transform3D(0.4332, 0, 0, 0, 0.4332, 0, 0, 0, 0.4332, 2.346, 1.209, -6.59)
+
+[node name="ceramic_vase_01_1" parent="Props" unique_id=865041574 instance=ExtResource("7_yhv6p")]
+transform = Transform3D(0.7495, 0, 0, 0, 0.7495, 0, 0, 0, 0.7495, -5.254, 0.489, -6.59)
+
+[node name="ceramic_vase_01_2" parent="Props" unique_id=1227040391 instance=ExtResource("7_yhv6p")]
+transform = Transform3D(0.7495, 0, 0, 0, 0.7495, 0, 0, 0, 0.7495, -5.254, 2.099, -6.59)
+
+[node name="ceramic_vase_01_3" parent="Props" unique_id=2090743884 instance=ExtResource("7_yhv6p")]
+transform = Transform3D(0.7495, 0, 0, 0, 0.7495, 0, 0, 0, 0.7495, 2.346, 0.489, -6.59)
+
+[node name="ceramic_vase_01_4" parent="Props" unique_id=1349328357 instance=ExtResource("7_yhv6p")]
+transform = Transform3D(0.7495, 0, 0, 0, 0.7495, 0, 0, 0, 0.7495, 2.346, 2.099, -6.59)
+
+[node name="ceramic_vase_01_5" parent="Props" unique_id=244901837 instance=ExtResource("7_yhv6p")]
+transform = Transform3D(0, 0, 0.8494, 0, 0.8494, 0, -0.8494, 0, 0, 6.5, 0.519, -4.35)
+
+[node name="desk_lamp_arm_01_1" parent="Props" unique_id=1370652132 instance=ExtResource("8_rk5d6")]
+transform = Transform3D(-0.5121433, 0, -0.46923152, 0, 0.6946, 0, 0.46923152, 0, -0.5121433, -4.344, 0.841, -2.266)
+
+[node name="desk_lamp_arm_01_2" parent="Props" unique_id=2069458760 instance=ExtResource("8_rk5d6")]
+transform = Transform3D(0.251713, 0, -0.6473868, 0, 0.6946, 0, 0.6473868, 0, 0.251713, -3.429, 0.841, 7.929)
+
+[node name="desk_lamp_arm_01_3" parent="Props" unique_id=458592240 instance=ExtResource("8_rk5d6")]
+transform = Transform3D(0.049183853, 0, -0.6928565, 0, 0.6946, 0, 0.6928565, 0, 0.049183853, -0.732, 0.841, 4.532)
+
+[node name="desk_lamp_arm_01_4" parent="Props" unique_id=113064679 instance=ExtResource("8_rk5d6")]
+transform = Transform3D(-0.15780254, 0, -0.6764374, 0, 0.6946, 0, 0.6764374, 0, -0.15780254, 3.764, 0.841, 1.134)
+
+[node name="desk_lamp_arm_01_5" parent="Props" unique_id=1210223089 instance=ExtResource("8_rk5d6")]
+transform = Transform3D(-0.35062212, 0, -0.5996109, 0, 0.6946, 0, 0.5996109, 0, -0.35062212, 6.46, 0.841, -2.266)
+
+[node name="desk_lamp_arm_01_6" parent="Props" unique_id=262133324 instance=ExtResource("8_rk5d6")]
+transform = Transform3D(0.43171418, 0, -0.54414344, 0, 0.6946, 0, 0.54414344, 0, 0.43171418, 7.373, 0.841, 7.925)
+
+[node name="hanging_picture_frame_01_1" parent="Props" unique_id=2122192794 instance=ExtResource("9_0s6m8")]
+transform = Transform3D(0, 0, 1.1891, 0, 1.1891, 0, -1.1891, 0, 0, -9.859, 3.1, 4)
+
+[node name="hanging_picture_frame_02_1" parent="Props" unique_id=1915796438 instance=ExtResource("10_n81ej")]
+transform = Transform3D(0, 0, 1.1971, 0, 1.1971, 0, -1.1971, 0, 0, -9.872, 2.834, 6.6)
+
+[node name="mid_century_lounge_chair_1" parent="Props" unique_id=942261375 instance=ExtResource("11_1226f")]
+transform = Transform3D(-0.43057746, 0, 0.788154, 0, 0.8981, 0, -0.788154, 0, -0.43057746, 5.052, 0, -5.229)
+
+[node name="planter_pot_clay_1" parent="Props" unique_id=382348381 instance=ExtResource("12_y8qvs")]
+transform = Transform3D(0.631, 0, 0, 0, 0.631, 0, 0, 0, 0.631, 1.151, 0.78, -2.907)
+
+[node name="planter_pot_clay_2" parent="Props" unique_id=1782059476 instance=ExtResource("12_y8qvs")]
+transform = Transform3D(0.631, 0, 0, 0, 0.631, 0, 0, 0, 0.631, 1.151, 0.78, 3.893)
+
+[node name="planter_pot_clay_3" parent="Props" unique_id=1705066717 instance=ExtResource("12_y8qvs")]
+transform = Transform3D(0.631, 0, 0, 0, 0.631, 0, 0, 0, 0.631, 2.051, 0.78, 0.493)
+
+[node name="planter_pot_clay_4" parent="Props" unique_id=217858959 instance=ExtResource("12_y8qvs")]
+transform = Transform3D(0.631, 0, 0, 0, 0.631, 0, 0, 0, 0.631, 2.051, 0.78, 7.293)
+
+[node name="potted_plant_01_1" parent="Props" unique_id=1682002786 instance=ExtResource("13_bxbxo")]
+transform = Transform3D(-1.1411593, 0, -1.0811751, 0, 1.572, 0, 1.0811751, 0, -1.1411593, -9.302, 0, -5.005)
+
+[node name="potted_plant_01_2" parent="Props" unique_id=810307643 instance=ExtResource("13_bxbxo")]
+transform = Transform3D(0.40049624, 0, 1.4426402, 0, 1.4972, 0, -1.4426402, 0, 0.40049624, -9.014, 0, 8.854)
+
+[node name="potted_plant_01_3" parent="Props" unique_id=691075040 instance=ExtResource("13_bxbxo")]
+transform = Transform3D(1.4223, 0, 0, 0, 1.4223, 0, 0, 0, 1.4223, -4.336, 0, -6.233)
+
+[node name="potted_plant_01_4" parent="Props" unique_id=941106872 instance=ExtResource("13_bxbxo")]
+transform = Transform3D(0.06854468, 0, 1.2707528, 0, 1.2726, 0, -1.2707528, 0, 0.06854468, 9.063, 0, -6.254)
+
+[node name="potted_plant_01_5" parent="Props" unique_id=1865820770 instance=ExtResource("13_bxbxo")]
+transform = Transform3D(0.6663887, 0, -1.2565283, 0, 1.4223, 0, 1.2565283, 0, 0.6663887, 14.371, 0, 8.687)
+
+[node name="potted_plant_01_6" parent="Props" unique_id=1838442379 instance=ExtResource("13_bxbxo")]
+transform = Transform3D(-0.21841346, 0, 1.3296809, 0, 1.3475, 0, -1.3296809, 0, -0.21841346, 14.453, 0, -6.37)
+
+[node name="potted_plant_02_1" parent="Props" unique_id=850050365 instance=ExtResource("14_n371k")]
+transform = Transform3D(-1.1266283, 0, 0.37941298, 0, 1.1888, 0, -0.37941298, 0, -1.1266283, -9.017, 0, 1.779)
+
+[node name="potted_plant_02_2" parent="Props" unique_id=394306788 instance=ExtResource("14_n371k")]
+transform = Transform3D(0.7697781, 0, -0.9059178, 0, 1.1888, 0, 0.9059178, 0, 0.7697781, -8.948, 0, 9.312)
+
+[node name="potted_plant_02_3" parent="Props" unique_id=366415858 instance=ExtResource("14_n371k")]
+transform = Transform3D(1.2770791, 0, 0.28133297, 0, 1.3077, 0, -0.28133297, 0, 1.2770791, -8.816, 0, -6.096)
+
+[node name="potted_plant_02_4" parent="Props" unique_id=1597083770 instance=ExtResource("14_n371k")]
+transform = Transform3D(-0.7336769, 0, -1.0824959, 0, 1.3077, 0, 1.0824959, 0, -0.7336769, 0.967, 0, 9.283)
+
+[node name="potted_plant_02_5" parent="Props" unique_id=1384861014 instance=ExtResource("14_n371k")]
+transform = Transform3D(1.0248914, 0, 0.4744912, 0, 1.1294, 0, -0.4744912, 0, 1.0248914, 6.291, 0, 3.072)
+
+[node name="potted_plant_02_6" parent="Props" unique_id=913697639 instance=ExtResource("14_n371k")]
+transform = Transform3D(-1.2224523, 0, 0.7353897, 0, 1.4266, 0, -0.7353897, 0, -1.2224523, 7.611, 0, -6.546)
+
+[node name="potted_plant_02_7" parent="Props" unique_id=1238465947 instance=ExtResource("14_n371k")]
+transform = Transform3D(-0.43952057, 0, -1.1045665, 0, 1.1888, 0, 1.1045665, 0, -0.43952057, 10.779, 0, 9.31)
+
+[node name="potted_plant_02_8" parent="Props" unique_id=593756459 instance=ExtResource("14_n371k")]
+transform = Transform3D(-1.3000729, 0, 0.1410313, 0, 1.3077, 0, -0.1410313, 0, -1.3000729, 14.453, 0, 9.074)
+
+[node name="potted_plant_04_1" parent="Props" unique_id=1040680582 instance=ExtResource("15_i46mv")]
+transform = Transform3D(1.1217, 0, 0, 0, 1.1217, 0, 0, 0, 1.1217, -6.386, 0.85, -6.599)
+
+[node name="potted_plant_04_2" parent="Props" unique_id=918761053 instance=ExtResource("15_i46mv")]
+transform = Transform3D(-0.7332662, 0, -0.84884137, 0, 1.1217, 0, 0.84884137, 0, -0.7332662, -5.143, 0.78, 0.506)
+
+[node name="potted_plant_04_3" parent="Props" unique_id=59875690 instance=ExtResource("15_i46mv")]
+transform = Transform3D(0.60611516, 0, 0.9438408, 0, 1.1217, 0, -0.9438408, 0, 0.60611516, -2.458, 0.78, -2.905)
+
+[node name="potted_plant_04_4" parent="Props" unique_id=2132406383 instance=ExtResource("15_i46mv")]
+transform = Transform3D(1.0179039, 0, 0.47125626, 0, 1.1217, 0, -0.47125626, 0, 1.0179039, -1.554, 0.78, 7.291)
+
+[node name="potted_plant_04_5" parent="Props" unique_id=419721215 instance=ExtResource("15_i46mv")]
+transform = Transform3D(-0.94113386, 0, -0.6103097, 0, 1.1217, 0, 0.6103097, 0, -0.94113386, 1.155, 0.78, 3.908)
+
+[node name="potted_plant_04_6" parent="Props" unique_id=135821549 instance=ExtResource("15_i46mv")]
+transform = Transform3D(1.1217, 0, 0, 0, 1.1217, 0, 0, 0, 1.1217, 1.214, 0.85, -6.599)
+
+[node name="potted_plant_04_7" parent="Props" unique_id=970499753 instance=ExtResource("15_i46mv")]
+transform = Transform3D(0.84565145, 0, 0.73694277, 0, 1.1217, 0, -0.73694277, 0, 0.84565145, 5.644, 0.78, 0.493)
+
+[node name="side_table_tall_01_1" parent="Props" unique_id=822894112 instance=ExtResource("16_wg2wv")]
+transform = Transform3D(0.7883, 0, 0, 0, 0.7883, 0, 0, 0, 0.7883, 5, 0, -3.3)
+
+[node name="sofa_02_1" parent="Props" unique_id=336599089 instance=ExtResource("17_51uuj")]
+transform = Transform3D(0, 0, -1.4941, 0, 1.4941, 0, 1.4941, 0, 0, 8.397, 0, -4.2)
+
+[node name="standing_picture_frame_01_1" parent="Props" unique_id=639969598 instance=ExtResource("18_shc5v")]
+transform = Transform3D(-0.8278712, 0, -0.3021902, 0, 0.8813, 0, 0.3021902, 0, -0.8278712, -5.51, 0.78, -2.217)
+
+[node name="standing_picture_frame_01_2" parent="Props" unique_id=1956120138 instance=ExtResource("18_shc5v")]
+transform = Transform3D(-0.8278712, 0, -0.3021902, 0, 0.8813, 0, 0.3021902, 0, -0.8278712, -5.51, 0.78, 4.583)
+
+[node name="standing_picture_frame_01_3" parent="Props" unique_id=2142980257 instance=ExtResource("18_shc5v")]
+transform = Transform3D(-0.8278712, 0, -0.3021902, 0, 0.8813, 0, 0.3021902, 0, -0.8278712, -4.61, 0.78, 1.183)
+
+[node name="standing_picture_frame_01_4" parent="Props" unique_id=1541393840 instance=ExtResource("18_shc5v")]
+transform = Transform3D(-0.8278712, 0, -0.3021902, 0, 0.8813, 0, 0.3021902, 0, -0.8278712, -4.61, 0.78, 7.983)
+
+[node name="standing_picture_frame_01_5" parent="Props" unique_id=1362896681 instance=ExtResource("18_shc5v")]
+transform = Transform3D(-0.8278712, 0, -0.3021902, 0, 0.8813, 0, 0.3021902, 0, -0.8278712, 1.69, 0.78, -2.217)
+
+[node name="standing_picture_frame_01_6" parent="Props" unique_id=776823252 instance=ExtResource("18_shc5v")]
+transform = Transform3D(-0.8278712, 0, -0.3021902, 0, 0.8813, 0, 0.3021902, 0, -0.8278712, 1.69, 0.78, 4.583)
+
+[node name="standing_picture_frame_01_7" parent="Props" unique_id=1499812226 instance=ExtResource("18_shc5v")]
+transform = Transform3D(-0.8278712, 0, -0.3021902, 0, 0.8813, 0, 0.3021902, 0, -0.8278712, 2.59, 0.78, 1.183)
+
+[node name="standing_picture_frame_01_8" parent="Props" unique_id=1339320523 instance=ExtResource("18_shc5v")]
+transform = Transform3D(-0.8278712, 0, -0.3021902, 0, 0.8813, 0, 0.3021902, 0, -0.8278712, 2.59, 0.78, 7.983)
+
+[node name="throw_pillows_01_1" parent="Props" unique_id=1837117999 instance=ExtResource("19_c7yrh")]
+transform = Transform3D(0, 0, -0.881, 0, 0.881, 0, 0.881, 0, 0, 8.513, 0.502, -4.605)
+
+[node name="wicker_basket_01_1" parent="Props" unique_id=1508348528 instance=ExtResource("20_0iwhu")]
+transform = Transform3D(1.3047, 0, 0, 0, 1.3047, 0, 0, 0, 1.3047, -5.7, 2.601, -6.589)
+
+[node name="wicker_basket_01_2" parent="Props" unique_id=1607367697 instance=ExtResource("20_0iwhu")]
+transform = Transform3D(1.3047, 0, 0, 0, 1.3047, 0, 0, 0, 1.3047, 1.9, 2.601, -6.589)
+
+[node name="wooden_bookshelf_worn_1" parent="Props" unique_id=115972228 instance=ExtResource("21_rr4hq")]
+transform = Transform3D(1.26, 0, 0, 0, 1.26, 0, 0, 0, 1.26, -5.8, 0, -6.62)
+
+[node name="wooden_bookshelf_worn_2" parent="Props" unique_id=957734047 instance=ExtResource("21_rr4hq")]
+transform = Transform3D(1.26, 0, 0, 0, 1.26, 0, 0, 0, 1.26, 1.8, 0, -6.62)
+
+[node name="Lights" type="Node3D" parent="." unique_id=1110023907]
+
+[node name="floor_lamp_1" type="OmniLight3D" parent="Lights" unique_id=737083715]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.6, 2.05, 5.6)
+light_color = Color(1.03, 0.7176471, 0.38, 1)
+light_energy = 2.2281692
+light_specular = 0.35
+light_bake_mode = 1
+shadow_enabled = true
+shadow_blur = 1.5
+omni_range = 9.0
+omni_attenuation = 1.5
+
+[node name="floor_lamp_1_evening" type="OmniLight3D" parent="Lights" unique_id=816282006 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.6, 2.05, 5.6)
+visible = false
+light_color = Color(1.03, 0.7176471, 0.38, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 9.0
+omni_attenuation = 1.5
+metadata/day_energy = 0.0
+metadata/evening_energy = 2.896619964272496
+
+[node name="floor_lamp_2" type="OmniLight3D" parent="Lights" unique_id=284885608]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.05, -2.6)
+light_color = Color(1.03, 0.7176471, 0.38, 1)
+light_energy = 2.2281692
+light_specular = 0.35
+light_bake_mode = 1
+shadow_enabled = true
+shadow_blur = 1.5
+omni_range = 9.0
+omni_attenuation = 1.5
+
+[node name="floor_lamp_2_evening" type="OmniLight3D" parent="Lights" unique_id=938494185 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.05, -2.6)
+visible = false
+light_color = Color(1.03, 0.7176471, 0.38, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 9.0
+omni_attenuation = 1.5
+metadata/day_energy = 0.0
+metadata/evening_energy = 2.896619964272496
+
+[node name="floor_lamp_3" type="OmniLight3D" parent="Lights" unique_id=976494962]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.05, 5.4)
+light_color = Color(1.03, 0.7176471, 0.38, 1)
+light_energy = 2.2281692
+light_specular = 0.35
+light_bake_mode = 1
+shadow_enabled = true
+shadow_blur = 1.5
+omni_range = 9.0
+omni_attenuation = 1.5
+
+[node name="floor_lamp_3_evening" type="OmniLight3D" parent="Lights" unique_id=1745872855 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.05, 5.4)
+visible = false
+light_color = Color(1.03, 0.7176471, 0.38, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 9.0
+omni_attenuation = 1.5
+metadata/day_energy = 0.0
+metadata/evening_energy = 2.896619964272496
+
+[node name="shop_booth" type="OmniLight3D" parent="Lights" unique_id=1818374010]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.2, 2.45, 3.7)
+light_color = Color(1.03, 0.9019608, 0.6854902, 1)
+light_energy = 0.95492965
+light_specular = 0.35
+light_bake_mode = 1
+shadow_enabled = true
+shadow_blur = 1.5
+omni_range = 7.5
+omni_attenuation = 1.5
+
+[node name="desk_lamp_00" type="OmniLight3D" parent="Lights" unique_id=327497081 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.75, 1.25, -2.5)
+visible = false
+light_color = Color(1.03, 0.6901961, 0.33529413, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 3.2
+omni_attenuation = 2.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 0.7639437268410977
+
+[node name="desk_lamp_03" type="OmniLight3D" parent="Lights" unique_id=436355522 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.05, 1.25, -2.5)
+visible = false
+light_color = Color(1.03, 0.6901961, 0.33529413, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 3.2
+omni_attenuation = 2.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 0.7639437268410977
+
+[node name="desk_lamp_06" type="OmniLight3D" parent="Lights" unique_id=494469001 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.35, 1.25, 0.9)
+visible = false
+light_color = Color(1.03, 0.6901961, 0.33529413, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 3.2
+omni_attenuation = 2.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 0.7639437268410977
+
+[node name="desk_lamp_09" type="OmniLight3D" parent="Lights" unique_id=1468530875 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 1.25, 4.3)
+visible = false
+light_color = Color(1.03, 0.6901961, 0.33529413, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 3.2
+omni_attenuation = 2.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 0.7639437268410977
+
+[node name="desk_lamp_12" type="OmniLight3D" parent="Lights" unique_id=1012392744 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.85, 1.25, 7.7)
+visible = false
+light_color = Color(1.03, 0.6901961, 0.33529413, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 3.2
+omni_attenuation = 2.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 0.7639437268410977
+
+[node name="desk_lamp_15" type="OmniLight3D" parent="Lights" unique_id=672340528 groups=["office_lamps"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.95, 1.25, 7.7)
+visible = false
+light_color = Color(1.03, 0.6901961, 0.33529413, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+omni_range = 3.2
+omni_attenuation = 2.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 0.7639437268410977
+
+[node name="disco_1" type="SpotLight3D" parent="Lights" unique_id=983110648 groups=["office_disco"]]
+transform = Transform3D(-0.5938735, 0.74585056, -0.30169708, 0, 0.37498468, 0.927031, 0.8045584, 0.55053914, -0.22269347, 0, 9, 2)
+visible = false
+light_color = Color(1.03, 0.23921569, 0.89411765, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+spot_range = 30.0
+spot_attenuation = 1.2
+spot_angle = 20.053522
+spot_angle_attenuation = 2.04
+
+[node name="disco_2" type="SpotLight3D" parent="Lights" unique_id=214141244 groups=["office_disco"]]
+transform = Transform3D(0.8779979, 0.39105058, -0.2760422, 0, 0.5766923, 0.81696147, 0.47866467, -0.71729046, 0.50633454, 0, 9, 2)
+visible = false
+light_color = Color(0.24639215, 0.8392157, 0.95, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+spot_range = 30.0
+spot_attenuation = 1.2
+spot_angle = 20.053522
+spot_angle_attenuation = 2.04
+
+[node name="disco_3" type="SpotLight3D" parent="Lights" unique_id=1933611383 groups=["office_disco"]]
+transform = Transform3D(0.3910107, -0.7453902, 0.5399112, 0, 0.5866138, 0.80986685, -0.9203861, -0.3166666, 0.2293723, 0, 9, 2)
+visible = false
+light_color = Color(1.03, 0.9411765, 0.2272549, 1)
+light_energy = 0.0
+light_specular = 0.35
+light_bake_mode = 0
+shadow_blur = 1.5
+spot_range = 30.0
+spot_attenuation = 1.2
+spot_angle = 20.053522
+spot_angle_attenuation = 2.04
+
+[node name="LightmapGI" type="LightmapGI" parent="." unique_id=650640064]
+quality = 2
+directional = true
+max_texture_size = 8192
+environment_mode = 3
+environment_custom_color = Color(0.3195, 0.301, 0.2814, 1)
+environment_custom_energy = 2.0
+light_data = ExtResource("22_d0pn0")
+metadata/bake_variants = {
+"day": {
+"lamps": "day",
+"sky_colour": [0.3195, 0.301, 0.28140000000000004],
+"sky_energy": 2.0,
+"sun": {
+"colour": "ffd496",
+"direction": [0.79430145, -0.5957261, -0.119145215],
+"energy": 1.2032113697747286
+}
+},
+"evening": {
+"lamps": "evening",
+"sky_colour": [0.16720000000000002, 0.13290000000000002, 0.1085],
+"sky_energy": 2.0,
+"sun": {
+"colour": "a1b2f2",
+"direction": [0.79430145, -0.5957261, -0.119145215],
+"energy": 0.24064227395494575
+}
+}
+}
+metadata/evening_data = ExtResource("23_a7v34")
+
+[node name="Occluders" type="OccluderInstance3D" parent="." unique_id=1519859229]
+occluder = ExtResource("22_ndinn")
+
+[node name="Reflections_0" type="ReflectionProbe" parent="." unique_id=687837928]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 2.6, 1.5)
+size = Vector3(13, 5.2, 17)
+box_projection = true
+interior = true
+enable_shadows = true
+ambient_mode = 0
+
+[node name="Reflections_1" type="ReflectionProbe" parent="." unique_id=920460642]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 2.6, 1.5)
+size = Vector3(13, 5.2, 17)
+box_projection = true
+interior = true
+enable_shadows = true
+ambient_mode = 0

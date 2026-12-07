@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/white_plaster_rough_01/white_plaster_rough_01_nor_gl_1k.jpg" id="1_7rbpd"]
+
+[resource]
+resource_name = "paint_d8f03c_rough80_glow_9fbf10_e0p45"
+albedo_color = Color(0.84705883, 0.9411765, 0.23529412, 1)
+roughness = 0.8
+emission_enabled = true
+emission = Color(0.62352943, 0.7490196, 0.0627451, 1)
+emission_energy_multiplier = 0.45
+normal_enabled = true
+normal_scale = 0.22
+normal_texture = ExtResource("1_7rbpd")
+uv1_scale = Vector3(0.9, 0.9, 0.9)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

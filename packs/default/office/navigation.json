@@ -1,0 +1,1116 @@
+{
+ "id": "studio",
+ "units": "m",
+ "method": "waypoints and rules (no navmesh): the web office routes every walk with the rules below; the graph holds the same paths for A*",
+ "ground": {
+  "lanes_x": [
+   -7,
+   -3.4,
+   0.2,
+   3.8,
+   7.4
+  ],
+  "cross_aisle_z": -5.2,
+  "lounge_boundary_x": 10.3,
+  "lounge_lane_x": 11.5,
+  "lounge_link": [
+   [
+    7.4,
+    0,
+    4.8
+   ],
+   [
+    11.5,
+    0,
+    4.8
+   ]
+  ],
+  "padel_doors": [
+   {
+    "outside": [
+     11.5,
+     0,
+     1.08
+    ],
+    "inside": [
+     12.35,
+     0,
+     1.08
+    ]
+   },
+   {
+    "outside": [
+     11.5,
+     0,
+     1.72
+    ],
+    "inside": [
+     12.35,
+     0,
+     1.72
+    ]
+   }
+  ],
+  "rules": [
+   "walk to the nearest lane (lanes_x) at the current z",
+   "if the target lane is another one: along the lane to the cross aisle (z = cross_aisle_z), across, and along the target lane",
+   "along the target lane to the target z, then straight to the target",
+   "the lounge wing (x > lounge_boundary_x) is reached round the stair foot: lane 7.4 at z 4.8, then x 11.5 at z 4.8, then along x 11.5",
+   "the padel court is entered and left through its side door by the net (outside point, then inside point; the half the person is in picks the door)"
+  ]
+ },
+ "stairs": {
+  "x": 9.35,
+  "width": 1.25,
+  "steps": 21,
+  "rise": 0.26,
+  "run": 0.31,
+  "from_z": 4.11,
+  "to_z": -2.4,
+  "foot": [
+   9.35,
+   0,
+   4.81
+  ],
+  "bottom": [
+   9.35,
+   0,
+   4.265
+  ],
+  "top": [
+   9.35,
+   5.45,
+   -2.245
+  ],
+  "corridor_end": [
+   9.35,
+   5.45,
+   -3.1
+  ]
+ },
+ "upper": {
+  "level_y": 5.45,
+  "corridor_z": -3.1,
+  "room_front_z": -3.8,
+  "inside_z": -4.3,
+  "upstairs_above_y": 5.15,
+  "doors": [
+   {
+    "room": "focus_1",
+    "door_x": -6.6,
+    "lane_x": -6.34
+   },
+   {
+    "room": "focus_2",
+    "door_x": -2.6,
+    "lane_x": -2.34
+   },
+   {
+    "room": "focus_3",
+    "door_x": 1.4,
+    "lane_x": 1.66
+   },
+   {
+    "room": "meeting",
+    "door_x": 7.4
+   },
+   {
+    "room": "terrace",
+    "door_x": 8.9
+   }
+  ],
+  "rules": [
+   "rooms open onto the corridor (z = corridor_z), which ends at the top of the stair",
+   "out of a focus room: along its lane to z -4.3, to the door at z -4.3, out to the corridor; other rooms: to z -4.3, to the door, out",
+   "into a room: the same points in reverse",
+   "inside one focus room: along its lane; inside other rooms: straight"
+  ]
+ },
+ "route": "routeTo: on the ground and going up: ground rules to the stair foot, then bottom, top, corridor end, upstairs rules; coming down: the reverse (office3d.js:1821-1826)",
+ "graph": {
+  "nodes": [
+   {
+    "id": "lane_-7_-5.2",
+    "position": [
+     -7,
+     0,
+     -5.2
+    ]
+   },
+   {
+    "id": "lane_-7_-3.55",
+    "position": [
+     -7,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "lane_-7_-0.15",
+    "position": [
+     -7,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "lane_-7_3.25",
+    "position": [
+     -7,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "lane_-7_6.65",
+    "position": [
+     -7,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "lane_-3.4_-5.2",
+    "position": [
+     -3.4,
+     0,
+     -5.2
+    ]
+   },
+   {
+    "id": "lane_-3.4_-3.55",
+    "position": [
+     -3.4,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "lane_-3.4_-0.15",
+    "position": [
+     -3.4,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "lane_-3.4_3.25",
+    "position": [
+     -3.4,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "lane_-3.4_6.65",
+    "position": [
+     -3.4,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "lane_0.2_-5.2",
+    "position": [
+     0.2,
+     0,
+     -5.2
+    ]
+   },
+   {
+    "id": "lane_0.2_-3.55",
+    "position": [
+     0.2,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "lane_0.2_-0.15",
+    "position": [
+     0.2,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "lane_0.2_3.25",
+    "position": [
+     0.2,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "lane_0.2_6.65",
+    "position": [
+     0.2,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "lane_3.8_-5.2",
+    "position": [
+     3.8,
+     0,
+     -5.2
+    ]
+   },
+   {
+    "id": "lane_3.8_-3.55",
+    "position": [
+     3.8,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "lane_3.8_-0.15",
+    "position": [
+     3.8,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "lane_3.8_3.25",
+    "position": [
+     3.8,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "lane_3.8_6.65",
+    "position": [
+     3.8,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "lane_7.4_-5.2",
+    "position": [
+     7.4,
+     0,
+     -5.2
+    ]
+   },
+   {
+    "id": "lane_7.4_-3.55",
+    "position": [
+     7.4,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "lane_7.4_-0.15",
+    "position": [
+     7.4,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "lane_7.4_3.25",
+    "position": [
+     7.4,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "lane_7.4_4.8",
+    "position": [
+     7.4,
+     0,
+     4.8
+    ]
+   },
+   {
+    "id": "lane_7.4_6.65",
+    "position": [
+     7.4,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "seat_desk_00",
+    "position": [
+     -5.2,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "seat_desk_01",
+    "position": [
+     -1.6,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "seat_desk_02",
+    "position": [
+     2,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "seat_desk_03",
+    "position": [
+     5.6,
+     0,
+     -3.55
+    ]
+   },
+   {
+    "id": "seat_desk_04",
+    "position": [
+     -4.3,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "seat_desk_05",
+    "position": [
+     -0.7,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "seat_desk_06",
+    "position": [
+     2.9,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "seat_desk_07",
+    "position": [
+     6.5,
+     0,
+     -0.15
+    ]
+   },
+   {
+    "id": "seat_desk_08",
+    "position": [
+     -5.2,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "seat_desk_09",
+    "position": [
+     -1.6,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "seat_desk_10",
+    "position": [
+     2,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "seat_desk_11",
+    "position": [
+     5.6,
+     0,
+     3.25
+    ]
+   },
+   {
+    "id": "seat_desk_12",
+    "position": [
+     -4.3,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "seat_desk_13",
+    "position": [
+     -0.7,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "seat_desk_14",
+    "position": [
+     2.9,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "seat_desk_15",
+    "position": [
+     6.5,
+     0,
+     6.65
+    ]
+   },
+   {
+    "id": "lounge_-6",
+    "position": [
+     11.5,
+     0,
+     -6
+    ]
+   },
+   {
+    "id": "lounge_-1.9",
+    "position": [
+     11.5,
+     0,
+     -1.9
+    ]
+   },
+   {
+    "id": "lounge_1.08",
+    "position": [
+     11.5,
+     0,
+     1.08
+    ]
+   },
+   {
+    "id": "lounge_1.72",
+    "position": [
+     11.5,
+     0,
+     1.72
+    ]
+   },
+   {
+    "id": "lounge_4.7",
+    "position": [
+     11.5,
+     0,
+     4.7
+    ]
+   },
+   {
+    "id": "lounge_4.8",
+    "position": [
+     11.5,
+     0,
+     4.8
+    ]
+   },
+   {
+    "id": "lounge_6",
+    "position": [
+     11.5,
+     0,
+     6
+    ]
+   },
+   {
+    "id": "lounge_7.6",
+    "position": [
+     11.5,
+     0,
+     7.6
+    ]
+   },
+   {
+    "id": "lounge_9",
+    "position": [
+     11.5,
+     0,
+     9
+    ]
+   },
+   {
+    "id": "padel_door_n",
+    "position": [
+     12.35,
+     0,
+     1.08
+    ]
+   },
+   {
+    "id": "padel_door_s",
+    "position": [
+     12.35,
+     0,
+     1.72
+    ]
+   },
+   {
+    "id": "stair_foot",
+    "position": [
+     9.35,
+     0,
+     4.81
+    ]
+   },
+   {
+    "id": "stair_bottom",
+    "position": [
+     9.35,
+     0,
+     4.265
+    ]
+   },
+   {
+    "id": "stair_top",
+    "position": [
+     9.35,
+     5.45,
+     -2.245
+    ]
+   },
+   {
+    "id": "corridor_end",
+    "position": [
+     9.35,
+     5.45,
+     -3.1
+    ]
+   },
+   {
+    "id": "corridor_terrace",
+    "position": [
+     8.9,
+     5.45,
+     -3.1
+    ]
+   },
+   {
+    "id": "inside_terrace",
+    "position": [
+     8.9,
+     5.45,
+     -4.3
+    ]
+   },
+   {
+    "id": "corridor_meeting",
+    "position": [
+     7.4,
+     5.45,
+     -3.1
+    ]
+   },
+   {
+    "id": "inside_meeting",
+    "position": [
+     7.4,
+     5.45,
+     -4.3
+    ]
+   },
+   {
+    "id": "corridor_focus_3",
+    "position": [
+     1.4,
+     5.45,
+     -3.1
+    ]
+   },
+   {
+    "id": "inside_focus_3",
+    "position": [
+     1.4,
+     5.45,
+     -4.3
+    ]
+   },
+   {
+    "id": "corridor_focus_2",
+    "position": [
+     -2.6,
+     5.45,
+     -3.1
+    ]
+   },
+   {
+    "id": "inside_focus_2",
+    "position": [
+     -2.6,
+     5.45,
+     -4.3
+    ]
+   },
+   {
+    "id": "corridor_focus_1",
+    "position": [
+     -6.6,
+     5.45,
+     -3.1
+    ]
+   },
+   {
+    "id": "inside_focus_1",
+    "position": [
+     -6.6,
+     5.45,
+     -4.3
+    ]
+   },
+   {
+    "id": "lane_focus_1",
+    "position": [
+     -6.34,
+     5.45,
+     -4.3
+    ]
+   },
+   {
+    "id": "seat_focus_1",
+    "position": [
+     -8.5,
+     5.45,
+     -5.92
+    ]
+   },
+   {
+    "id": "lane_focus_2",
+    "position": [
+     -2.34,
+     5.45,
+     -4.3
+    ]
+   },
+   {
+    "id": "seat_focus_2",
+    "position": [
+     -4.5,
+     5.45,
+     -5.92
+    ]
+   },
+   {
+    "id": "lane_focus_3",
+    "position": [
+     1.66,
+     5.45,
+     -4.3
+    ]
+   },
+   {
+    "id": "seat_focus_3",
+    "position": [
+     -0.5,
+     5.45,
+     -5.92
+    ]
+   },
+   {
+    "id": "seat_meeting_a",
+    "position": [
+     3.05,
+     5.45,
+     -5.35
+    ]
+   },
+   {
+    "id": "seat_meeting_b",
+    "position": [
+     6.95,
+     5.45,
+     -5.35
+    ]
+   },
+   {
+    "id": "terrace_1",
+    "position": [
+     10.35,
+     5.45,
+     -4.5
+    ]
+   },
+   {
+    "id": "terrace_2",
+    "position": [
+     12.55,
+     5.45,
+     -4.5
+    ]
+   },
+   {
+    "id": "terrace_3",
+    "position": [
+     11.55,
+     5.45,
+     -6
+    ]
+   },
+   {
+    "id": "terrace_4",
+    "position": [
+     13.9,
+     5.45,
+     -5.6
+    ]
+   },
+   {
+    "id": "smoke_1",
+    "position": [
+     13.9,
+     5.45,
+     -4.85
+    ]
+   },
+   {
+    "id": "smoke_2",
+    "position": [
+     13.9,
+     5.45,
+     -5.95
+    ]
+   },
+   {
+    "id": "smoke_3",
+    "position": [
+     13.25,
+     5.45,
+     -5.4
+    ]
+   }
+  ],
+  "edges": [
+   [
+    "lane_-7_-5.2",
+    "lane_-7_-3.55"
+   ],
+   [
+    "lane_-7_-3.55",
+    "lane_-7_-0.15"
+   ],
+   [
+    "lane_-7_-0.15",
+    "lane_-7_3.25"
+   ],
+   [
+    "lane_-7_3.25",
+    "lane_-7_6.65"
+   ],
+   [
+    "lane_-3.4_-5.2",
+    "lane_-3.4_-3.55"
+   ],
+   [
+    "lane_-3.4_-3.55",
+    "lane_-3.4_-0.15"
+   ],
+   [
+    "lane_-3.4_-0.15",
+    "lane_-3.4_3.25"
+   ],
+   [
+    "lane_-3.4_3.25",
+    "lane_-3.4_6.65"
+   ],
+   [
+    "lane_0.2_-5.2",
+    "lane_0.2_-3.55"
+   ],
+   [
+    "lane_0.2_-3.55",
+    "lane_0.2_-0.15"
+   ],
+   [
+    "lane_0.2_-0.15",
+    "lane_0.2_3.25"
+   ],
+   [
+    "lane_0.2_3.25",
+    "lane_0.2_6.65"
+   ],
+   [
+    "lane_3.8_-5.2",
+    "lane_3.8_-3.55"
+   ],
+   [
+    "lane_3.8_-3.55",
+    "lane_3.8_-0.15"
+   ],
+   [
+    "lane_3.8_-0.15",
+    "lane_3.8_3.25"
+   ],
+   [
+    "lane_3.8_3.25",
+    "lane_3.8_6.65"
+   ],
+   [
+    "lane_7.4_-5.2",
+    "lane_7.4_-3.55"
+   ],
+   [
+    "lane_7.4_-3.55",
+    "lane_7.4_-0.15"
+   ],
+   [
+    "lane_7.4_-0.15",
+    "lane_7.4_3.25"
+   ],
+   [
+    "lane_7.4_3.25",
+    "lane_7.4_4.8"
+   ],
+   [
+    "lane_7.4_4.8",
+    "lane_7.4_6.65"
+   ],
+   [
+    "lane_-7_-5.2",
+    "lane_-3.4_-5.2"
+   ],
+   [
+    "lane_-3.4_-5.2",
+    "lane_0.2_-5.2"
+   ],
+   [
+    "lane_0.2_-5.2",
+    "lane_3.8_-5.2"
+   ],
+   [
+    "lane_3.8_-5.2",
+    "lane_7.4_-5.2"
+   ],
+   [
+    "seat_desk_00",
+    "lane_-7_-3.55"
+   ],
+   [
+    "seat_desk_01",
+    "lane_-3.4_-3.55"
+   ],
+   [
+    "seat_desk_02",
+    "lane_3.8_-3.55"
+   ],
+   [
+    "seat_desk_03",
+    "lane_7.4_-3.55"
+   ],
+   [
+    "seat_desk_04",
+    "lane_-3.4_-0.15"
+   ],
+   [
+    "seat_desk_05",
+    "lane_0.2_-0.15"
+   ],
+   [
+    "seat_desk_06",
+    "lane_3.8_-0.15"
+   ],
+   [
+    "seat_desk_07",
+    "lane_7.4_-0.15"
+   ],
+   [
+    "seat_desk_08",
+    "lane_-7_3.25"
+   ],
+   [
+    "seat_desk_09",
+    "lane_-3.4_3.25"
+   ],
+   [
+    "seat_desk_10",
+    "lane_3.8_3.25"
+   ],
+   [
+    "seat_desk_11",
+    "lane_7.4_3.25"
+   ],
+   [
+    "seat_desk_12",
+    "lane_-3.4_6.65"
+   ],
+   [
+    "seat_desk_13",
+    "lane_0.2_6.65"
+   ],
+   [
+    "seat_desk_14",
+    "lane_3.8_6.65"
+   ],
+   [
+    "seat_desk_15",
+    "lane_7.4_6.65"
+   ],
+   [
+    "lounge_-6",
+    "lounge_-1.9"
+   ],
+   [
+    "lounge_-1.9",
+    "lounge_1.08"
+   ],
+   [
+    "lounge_1.08",
+    "lounge_1.72"
+   ],
+   [
+    "lounge_1.72",
+    "lounge_4.7"
+   ],
+   [
+    "lounge_4.7",
+    "lounge_4.8"
+   ],
+   [
+    "lounge_4.8",
+    "lounge_6"
+   ],
+   [
+    "lounge_6",
+    "lounge_7.6"
+   ],
+   [
+    "lounge_7.6",
+    "lounge_9"
+   ],
+   [
+    "lane_7.4_4.8",
+    "lounge_4.8"
+   ],
+   [
+    "lounge_1.08",
+    "padel_door_n"
+   ],
+   [
+    "lounge_1.72",
+    "padel_door_s"
+   ],
+   [
+    "stair_foot",
+    "lane_7.4_4.8"
+   ],
+   [
+    "stair_foot",
+    "stair_bottom"
+   ],
+   [
+    "stair_bottom",
+    "stair_top"
+   ],
+   [
+    "stair_top",
+    "corridor_end"
+   ],
+   [
+    "corridor_end",
+    "corridor_terrace"
+   ],
+   [
+    "corridor_terrace",
+    "inside_terrace"
+   ],
+   [
+    "corridor_terrace",
+    "corridor_meeting"
+   ],
+   [
+    "corridor_meeting",
+    "inside_meeting"
+   ],
+   [
+    "corridor_meeting",
+    "corridor_focus_3"
+   ],
+   [
+    "corridor_focus_3",
+    "inside_focus_3"
+   ],
+   [
+    "corridor_focus_3",
+    "corridor_focus_2"
+   ],
+   [
+    "corridor_focus_2",
+    "inside_focus_2"
+   ],
+   [
+    "corridor_focus_2",
+    "corridor_focus_1"
+   ],
+   [
+    "corridor_focus_1",
+    "inside_focus_1"
+   ],
+   [
+    "inside_focus_1",
+    "lane_focus_1"
+   ],
+   [
+    "lane_focus_1",
+    "seat_focus_1"
+   ],
+   [
+    "inside_focus_2",
+    "lane_focus_2"
+   ],
+   [
+    "lane_focus_2",
+    "seat_focus_2"
+   ],
+   [
+    "inside_focus_3",
+    "lane_focus_3"
+   ],
+   [
+    "lane_focus_3",
+    "seat_focus_3"
+   ],
+   [
+    "inside_meeting",
+    "seat_meeting_a"
+   ],
+   [
+    "inside_meeting",
+    "seat_meeting_b"
+   ],
+   [
+    "inside_terrace",
+    "terrace_1"
+   ],
+   [
+    "inside_terrace",
+    "terrace_2"
+   ],
+   [
+    "inside_terrace",
+    "terrace_3"
+   ],
+   [
+    "inside_terrace",
+    "terrace_4"
+   ],
+   [
+    "inside_terrace",
+    "smoke_1"
+   ],
+   [
+    "inside_terrace",
+    "smoke_2"
+   ],
+   [
+    "inside_terrace",
+    "smoke_3"
+   ]
+  ]
+ }
+}

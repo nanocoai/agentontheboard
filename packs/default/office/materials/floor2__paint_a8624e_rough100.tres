@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/white_plaster_rough_01/white_plaster_rough_01_nor_gl_1k.jpg" id="1_kjer0"]
+
+[resource]
+resource_name = "paint_a8624e_rough100"
+albedo_color = Color(0.65882355, 0.38431373, 0.30588236, 1)
+normal_enabled = true
+normal_scale = 0.22
+normal_texture = ExtResource("1_kjer0")
+uv1_scale = Vector3(0.9, 0.9, 0.9)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

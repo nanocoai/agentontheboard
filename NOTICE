@@ -1,0 +1,11 @@
+Agent Office
+Copyright 2026 Agent Office contributors
+
+This product is licensed under the Apache License, Version 2.0 (LICENSE).
+
+Content packs carry their own licences: each pack names its licence in its pack.json and explains it in its
+LICENSE.md (packs/default: CC-BY-4.0 for our art, CC0-1.0 for third-party inputs).
+
+The app (client/) is built with the Godot Engine (MIT licence) and, on phones, ships the Noto Color Emoji font (SIL
+Open Font License 1.1). The app's "About and licences" screen lists these and Godot's third-party parts with their
+licence texts. The server's runtime dependencies and their licences are listed in server/DEPENDENCIES.md.

@@ -1,0 +1,1021 @@
+class_name PadelSim
+extends RefCounted
+## The padel game's rules, physics, computer players and commentary: the reference game's, step for step, at 60
+## steps a second, with no drawing. The view and the HUD read its state and drain its effects (fx); a live match
+## sends them to the other screen (PadelLive). Positions are the reference game's court units ("px"): x along the
+## court (the left player's side is -1, the net at NX), y across it, z height.
+##
+## States: menu → (lobby) → intro → serve ⇄ play → point → (serve | end). First to 7 points; the 60 s clock runs only
+## in play; when it runs out, the next point that leaves the scores apart ends the match, and a tie makes the next
+## point golden.
+
+const CX0 := 110.0
+const CX1 := 850.0
+const CY0 := 178.0
+const CY1 := 466.0
+const NX := 480.0
+const MIDY := 322.0
+const NET_H := 26.0
+const G := 980.0
+const DT := 1.0 / 60.0
+const WIN_SCORE := 7
+const CLOCK := 60.0
+const INTRO_S := 4.8
+const RUN_SPEED := 248.0
+
+## Commentary lines (the reference game's). {W} point or match winner, {L} point loser, {S} server, {Q} catchphrase,
+## {R} racket, {WO}/{LO} the owners.
+const LINES := {
+	"serve": ["{S} to serve. Clean desk, clean serve.", "{S} serves. The office holds its breath.", "{S} serving. Somebody mute the chat."],
+	"win": ["{W} plays like a clean desk.", "{W}: 0 waits, 100% vibes.", "That point was reviewed AND approved.",
+		"{W} with a one-line fix of a point.", "{W} ships it. No staging, straight to prod.", "{W} strikes back! The backlog fears it now."],
+	"lose": ["{L} looks at the sky. The sky is a ceiling. It's an office.", "{L} requests changes. On itself.",
+		"{L} blames the network. The ball has no network.", "{L} watched it bounce twice. Classic \"I'll look at it later\".",
+		"{L} is still thinking about that last PR."],
+	"power": ["POWER SHOT! {W} winds up the {R}. The glass is scared.", "{W} fires the {R} power shot. Legendary gear, legendary noise."],
+	"sweet": ["Sweet spot! {W}'s {R} reaches what a club racket can't.", "{W} stretches… and the {R} finds it. Gear matters!"],
+	"carbon": ["CARBON SMASH! The {R} hits harder."],
+	"fire": ["The ball is ON FIRE. HR has been notified.", "5 hits! That ball has more commits than main."],
+	"glass": ["Off the glass! Facilities will invoice that.", "GLASS! That's the padel signature, folks.", "Back wall rebound! Somebody frame that."],
+	"smash": ["SMASH! Merged straight to main, no review!", "What a smash! The crowd force-pushed their coffee."],
+	"out": ["Straight into the glass, no bounce. OUT. Like a PR without tests.", "OUT! Wrong branch, wrong wall."],
+	"net": ["Into the net. Rollback! Rollback!", "Net! That one is blocked on review."],
+	"back": ["Off the glass and back over the net. Nobody touched it. Point!"],
+	"long": ["This rally needs its own standup."],
+	"mug": ["A mystery coffee mug is sneaking across the court..."],
+	"mug_got": ["{W} drinks the mystery coffee. Whose mug WAS that??"],
+	"mug_gone": ["The mug escaped. Nobody saw anything."],
+	"mp": ["MATCH POINT! Someone's PR review is on the line."],
+	"golden": ["Time's up and it's tied. GOLDEN POINT!"],
+}
+const HIT_WORDS := ["BONK!", "PLOK!", "THWACK!", "POK!", "BOINK!", "TOK!"]
+const SMASH_WORDS := ["SMASH!", "KA-POW!", "SMASH!"]
+## Effect codes (also what a live match sends to the other screen): bubble, say, sound, sparks, ring, confetti, dust,
+## steam, glass, coins.
+const FX_CODES := ["b", "s", "x", "k", "r", "c", "d", "m", "g", "o"]
+
+
+class Ball:
+	var x := 0.0
+	var y := 0.0
+	var z := 0.0
+	var vx := 0.0
+	var vy := 0.0
+	var vz := 0.0
+	var live := false
+	var fire := false
+	var bounces := 0      ## bounces on the receiver's side since the last hit
+	var glass := 0        ## 1 after a legal glass rebound
+	var last := 0         ## side of the last hitter (-1 left, 1 right, 0 nobody)
+	var hits := 0         ## hits in this rally
+	var ps := false       ## a power shot is flying
+	var netted := false
+	var kind := ""        ## the last shot's kind
+	var idle := 0.0       ## seconds since the last hit (a ball nobody can reach ends the point)
+
+	func copy() -> Ball:
+		var b := Ball.new()
+		b.x = x; b.y = y; b.z = z; b.vx = vx; b.vy = vy; b.vz = vz; b.live = live; b.fire = fire
+		b.bounces = bounces; b.glass = glass; b.last = last; b.hits = hits; b.ps = ps; b.netted = netted; b.kind = kind
+		return b
+
+
+class Player:
+	var side := -1
+	var agent: Dictionary = {}     ## {id, name, owner, colour, line}
+	var gear: Dictionary = {}
+	var name := ""
+	var x := 0.0
+	var y := 0.0
+	var vx := 0.0
+	var vy := 0.0
+	var speed := RUN_SPEED
+	var swing := 0.0
+	var swing_kind := ""
+	var squash := 0.0
+	var hit_cd := 0.0
+	var mood := "ok"              ## ok | happy | sad
+	var mood_t := 0.0
+	var coffee := 0.0
+	var score := 0
+	var score_pop := 0.0
+	var ai: Dictionary = {}       ## the computer plays this player when not empty
+	var remote := false           ## a live guest moves this player (its inputs come over the socket)
+	var faint := 0.0
+	var step := 0.0
+	var smash_buf := 0.0
+	var aim_in := 0.0
+	var jump := 0.0
+	var ps_ready := false
+	var ps_fx := 0.0
+	var said := false             ## the catchphrase was said in this match
+	var sweet_at := -99.0
+	## what the person at the keys (or the touch screen) wants: a direction, or a point to run to
+	var in_dx := 0.0
+	var in_dy := 0.0
+	var in_touch := false
+	var in_tx := 0.0
+	var in_ty := 0.0
+
+	func face() -> float:
+		return -float(side)
+
+
+var mode := "cpu"                 ## 2p | cpu | demo | live
+var state := "menu"
+var t := 0.0                      ## game time (slow motion makes it slower)
+var real_t := 0.0
+var state_t := 0.0
+var frame := 0
+var clock := CLOCK
+var server := -1
+var serve_y := MIDY + 55.0
+var golden := false
+var match_point := false
+var winner := 0                   ## side of the match winner, 0 while it runs
+var loser := 0
+var slow := 1.0
+var slow_end := 0.0
+var shake := 0.0
+var hitstop := 0
+var flash := 0.0
+var pending_end := 0
+var mug: Dictionary = {}          ## {x, y, dir, t} while a coffee mug runs around
+var mug_next := 10.0
+var cheer := 0.0
+var glass_fx := [0.0, 0.0]
+var glass_y := [MIDY, MIDY]
+var wave_x := -999.0
+var stats: Dictionary = {}
+var bet := 20
+var ghost := false
+var loaners := true
+var players: Array[Player] = []
+var ball := Ball.new()
+var fx: Array = []                ## effects since the last drain: [code, ...args]
+var events: Array = []            ## what happened, for tests and the result: {f, type, score}
+var seed_value := 0
+var _seed := 0
+
+
+func _init(seed_in := -1) -> void:
+	reseed(seed_in)
+
+
+func reseed(seed_in := -1) -> void:
+	seed_value = seed_in if seed_in >= 0 else randi()
+	_seed = seed_value & 0xFFFFFFFF
+
+
+# --- random numbers (the reference game's: seeded, the same match for the same seed) ------------------------------
+
+func rand() -> float:
+	_seed = (_seed + 0x6D2B79F5) & 0xFFFFFFFF
+	var a := _imul(_seed ^ (_seed >> 15), 1 | _seed)
+	a = ((a + _imul(a ^ (a >> 7), 61 | a)) & 0xFFFFFFFF) ^ a
+	return float((a ^ (a >> 14)) & 0xFFFFFFFF) / 4294967296.0
+
+
+static func _imul(a: int, b: int) -> int:
+	a &= 0xFFFFFFFF
+	b &= 0xFFFFFFFF
+	return (a * (b & 0xFFFF) + (((a * (b >> 16)) & 0xFFFF) << 16)) & 0xFFFFFFFF
+
+
+func R(lo: float, hi: float) -> float:
+	return lo + (hi - lo) * rand()
+
+
+func pick(list: Array) -> Variant:
+	return list[mini(int(rand() * list.size()), list.size() - 1)]
+
+
+static func ease_out(k: float) -> float:
+	k = clampf(k, 0.0, 1.0)
+	return 1.0 - pow(1.0 - k, 3.0)
+
+
+static func ease_back(k: float) -> float:
+	k = clampf(k, 0.0, 1.0)
+	return 1.0 + 2.9 * pow(k - 1.0, 3.0) + 1.9 * pow(k - 1.0, 2.0)
+
+
+static func mk_ai(skill: float) -> Dictionary:
+	return {"skill": skill, "err": 0.06 + (1.0 - skill) * 0.3, "smash_p": 0.5, "glass_love": 0.55, "react": 0.0,
+		"plan": {}, "plan_hits": -1, "jx": 0.0, "jy": 0.0}
+
+
+# --- a match -----------------------------------------------------------------------------------------------------
+
+## A new match: a and b are the agents ({id, name, owner, colour, line}), ga and gb their gear (PadelGear.build).
+## mode: 2p (two people at one keyboard), cpu (me vs the other's agent run by the computer), demo (computer vs
+## computer), live (the right player is the other screen's; see PadelLive).
+func new_match(mode_in: String, a: Dictionary, b: Dictionary, ga: Dictionary, gb: Dictionary) -> void:
+	mode = mode_in
+	players.clear()
+	for i in 2:
+		var p := Player.new()
+		p.side = -1 if i == 0 else 1
+		p.agent = a if i == 0 else b
+		p.gear = ga if i == 0 else gb
+		p.name = String(p.agent.get("name", "Player"))
+		p.x = CX0 + 130.0 if i == 0 else CX1 - 130.0
+		p.y = MIDY
+		p.speed = RUN_SPEED * (1.0 + float(p.gear.get("spd", 0.0)))
+		p.ps_ready = bool(p.gear.get("power", false))
+		players.append(p)
+	if mode == "demo":
+		players[0].ai = mk_ai(0.9)
+		players[1].ai = mk_ai(0.86)
+	elif mode == "cpu":
+		players[1].ai = mk_ai(0.8)
+	elif mode == "live":
+		players[1].remote = true
+	_set_state("intro")
+	t = 0.0
+	frame = 0
+	clock = CLOCK
+	server = -1
+	serve_y = MIDY + 55.0
+	golden = false
+	match_point = false
+	winner = 0
+	loser = 0
+	slow = 1.0
+	slow_end = 0.0
+	shake = 0.0
+	hitstop = 0
+	flash = 0.0
+	pending_end = 0
+	mug = {}
+	mug_next = R(9.0, 12.0)
+	cheer = 0.0
+	glass_fx = [0.0, 0.0]
+	wave_x = -999.0
+	stats = {"fire": 0, "glass": 0, "smash": 0, "coffee": 0, "max_rally": 0, "points": [], "power": 0, "sweet": 0, "carbon": 0}
+	events.clear()
+	ball = Ball.new()
+	ball.x = NX
+	ball.y = MIDY
+	fx.clear()
+	fx.append(["clear"])
+	_say(("Ghost match! " if ghost else "") + "Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review." % (bet * 2))
+
+
+func me() -> Player:
+	return players[0]
+
+
+func other() -> Player:
+	return players[1]
+
+
+func player_of(side: int) -> Player:
+	return players[0] if side < 0 else players[1]
+
+
+## A key or a tap in the intro, before the countdown: jump to it.
+func skip_intro() -> void:
+	if state == "intro" and state_t < 3.0:
+		state_t = 3.0
+
+
+## The smash button for one player (index 0 left, 1 right): a smash, or the power shot when it is lit.
+func press_smash(i: int) -> void:
+	if i >= 0 and i < players.size():
+		players[i].smash_buf = 0.3
+
+
+## What the person moving a player wants (keys: a direction; touch: a point to run to).
+func set_input(i: int, dx: float, dy: float, touch := false, tx := 0.0, ty := 0.0) -> void:
+	if i < 0 or i >= players.size():
+		return
+	var p := players[i]
+	p.in_dx = dx
+	p.in_dy = dy
+	p.in_touch = touch
+	p.in_tx = tx
+	p.in_ty = ty
+
+
+func _set_state(s: String) -> void:
+	state = s
+	state_t = 0.0
+
+
+## One step of 1/60 s (real time).
+func step() -> void:
+	frame += 1
+	real_t += DT
+	if state == "menu" or state == "lobby":
+		_idle_players(DT)
+		return
+	if hitstop > 0:
+		hitstop -= 1
+		_decay(DT * 0.25)
+		return
+	if slow_end > 0.0:
+		slow_end -= DT
+		slow = 0.25
+	else:
+		slow = 0.7 if state == "play" and match_point else 1.0
+	var dt := DT * slow
+	t += dt
+	state_t += dt
+	_decay(dt)
+	match state:
+		"intro":
+			if state_t >= INTRO_S:
+				_set_state("serve")
+				server = -1
+				_bubble("GO!", NX, MIDY, 0.0, {"size": 1.6, "life": 1.1})
+				_start_rally()
+			for p in players:
+				_stand(p, dt)
+		"serve":
+			_serve_step(dt)
+		"play":
+			clock = maxf(0.0, clock - dt)
+			_move_players(dt)
+			_try_hits()
+			_mug_step(dt)
+			if ball.live:
+				ball.idle += dt
+				_phys(ball, dt, true)
+				if state == "play" and ball.idle > 8.0:
+					# nobody can reach it any more: the point goes to whoever is not on the ball's side
+					_point_to(1 if ball.x < NX else -1, "dead")
+		"point":
+			_move_players(dt)
+			if ball.live:
+				_phys(ball, dt, false)
+			if state_t >= 1.5:
+				if pending_end != 0:
+					_end_match(pending_end)
+				else:
+					serve_y = MIDY - 55.0 if rand() < 0.5 else MIDY + 55.0
+					_start_rally()
+		"end":
+			_end_step(dt)
+	for p in players:
+		p.hit_cd = maxf(0.0, p.hit_cd - dt)
+		p.smash_buf = maxf(0.0, p.smash_buf - dt)
+		p.coffee = maxf(0.0, p.coffee - dt)
+		if p.mood_t > 0.0:
+			p.mood_t -= dt
+			if p.mood_t <= 0.0 and state != "end":
+				p.mood = "ok"
+	if wave_x > -999.0:
+		wave_x += 760.0 * dt
+		if wave_x > 1120.0:
+			wave_x = -999.0
+
+
+## Runs n steps (tests; also how a guest catches up).
+func advance(n: int) -> void:
+	for i in n:
+		step()
+
+
+func _decay(dt: float) -> void:
+	shake = maxf(0.0, shake - 32.0 * dt)
+	flash = maxf(0.0, flash - 3.0 * dt)
+	glass_fx[0] = maxf(0.0, glass_fx[0] - 2.5 * dt)
+	glass_fx[1] = maxf(0.0, glass_fx[1] - 2.5 * dt)
+	cheer = maxf(0.0, cheer - dt)
+	for p in players:
+		p.score_pop = maxf(0.0, p.score_pop - 2.5 * dt)
+		p.squash = maxf(0.0, p.squash - 5.0 * dt)
+		p.swing = maxf(0.0, p.swing - 5.5 * dt)
+		p.ps_fx = maxf(0.0, p.ps_fx - 1.5 * dt)
+
+
+func _start_rally() -> void:
+	_set_state("serve")
+	for p in players:
+		p.ps_ready = bool(p.gear.get("power", false))
+	ball = Ball.new()
+	ball.x = player_of(server).x
+	ball.y = player_of(server).y
+	fx.append(["trail"])
+	match_point = golden or players[0].score == WIN_SCORE - 1 or players[1].score == WIN_SCORE - 1
+	if match_point and not golden:
+		_line("mp")
+		_bubble("MATCH POINT", NX, MIDY, MIDY - 240.0, {"size": 1.15, "life": 1.4, "bg": "#ffd1c2", "col": "#b3261e"})
+	elif not (stats.points as Array).is_empty() and rand() < 0.35:
+		_line("serve", {"S": player_of(server).name})
+
+
+func _serve_step(dt: float) -> void:
+	var s := player_of(server)
+	_move_to(s, CX0 + 60.0 if s.side < 0 else CX1 - 60.0, serve_y, dt, 1.3)
+	for p in players:
+		if p != s:
+			_control(p, dt)
+	var k := clampf(state_t / 0.85, 0.0, 1.0)
+	ball.x = s.x + s.face() * 16.0
+	ball.y = s.y + 2.0
+	ball.z = 22.0 + sin(k * PI) * 46.0
+	ball.live = false
+	if state_t >= 0.9:
+		ball.z = 34.0
+		ball.live = true
+		_hit(s, "serve")
+		_set_state("play")
+		serve_y = MIDY - 55.0 if serve_y > MIDY else MIDY + 55.0
+
+
+# --- players -------------------------------------------------------------------------------------------------------
+
+func _move_players(dt: float) -> void:
+	for p in players:
+		if state == "point" and pending_end != 0:
+			_move_to(p, NX - 170.0 if p.side < 0 else NX + 170.0, MIDY - 36.0, dt, 0.8)
+		else:
+			_control(p, dt)
+
+
+func _control(p: Player, dt: float) -> void:
+	if not p.ai.is_empty():
+		_ai_move(p, dt)
+	elif p.remote:
+		pass   # the live host moves a remote player from its inputs (PadelLive)
+	else:
+		_human(p, dt)
+
+
+func _stand(p: Player, dt: float) -> void:
+	_drive(p, 0.0, 0.0, dt)
+
+
+func _idle_players(dt: float) -> void:
+	for p in players:
+		_stand(p, dt)
+
+
+func _bounds(p: Player) -> Rect2:
+	if p.side < 0:
+		return Rect2(CX0 + 18.0, CY0 + 12.0, (NX - 24.0) - (CX0 + 18.0), (CY1 - 6.0) - (CY0 + 12.0))
+	return Rect2(NX + 24.0, CY0 + 12.0, (CX1 - 18.0) - (NX + 24.0), (CY1 - 6.0) - (CY0 + 12.0))
+
+
+func _drive(p: Player, dx: float, dy: float, dt: float, mag := 1.0) -> void:
+	var l := sqrt(dx * dx + dy * dy)
+	if l > 1.0:
+		dx /= l
+		dy /= l
+	var spd := p.speed * (1.45 if p.coffee > 0.0 else 1.0) * mag
+	var k := minf(1.0, 14.0 * dt)
+	p.vx += (dx * spd - p.vx) * k
+	p.vy += (dy * spd - p.vy) * k
+	var b := _bounds(p)
+	p.x = clampf(p.x + p.vx * dt, b.position.x, b.end.x)
+	p.y = clampf(p.y + p.vy * dt, b.position.y, b.end.y)
+	p.step += sqrt(p.vx * p.vx + p.vy * p.vy) * dt * 0.09
+
+
+func _move_to(p: Player, gx: float, gy: float, dt: float, boost := 1.0) -> void:
+	var dx := gx - p.x
+	var dy := gy - p.y
+	var d := sqrt(dx * dx + dy * dy)
+	if d < 3.0:
+		_drive(p, 0.0, 0.0, dt)
+		return
+	_drive(p, dx / d, dy / d, dt, minf(1.0, d / 30.0) * boost)
+
+
+## A person plays: keys give a direction (and aim the next shot up or down); a touch runs to the point.
+func _human(p: Player, dt: float) -> void:
+	if p.in_dx != 0.0 or p.in_dy != 0.0:
+		p.aim_in = clampf(p.in_dy, -1.0, 1.0)
+		_drive(p, p.in_dx, p.in_dy, dt)
+	elif p.in_touch:
+		p.aim_in = clampf((p.in_ty - MIDY) / 120.0, -1.0, 1.0)
+		_move_to(p, p.in_tx, p.in_ty + 20.0, dt)
+	else:
+		_drive(p, 0.0, 0.0, dt)
+
+
+# --- the computer ----------------------------------------------------------------------------------------------------
+
+func _ai_move(p: Player, dt: float) -> void:
+	var ai := p.ai
+	var face := p.face()
+	var gx := CX0 + 125.0 if p.side < 0 else CX1 - 125.0
+	var gy := lerpf(MIDY, ball.y, 0.3)
+	if ball.live and ball.last != p.side and ball.bounces < 2 and state == "play":
+		if int(ai.plan_hits) != ball.hits:
+			ai.react = float(ai.react) - dt
+			if float(ai.react) <= 0.0:
+				_ai_plan(p)
+				ai.plan_hits = ball.hits
+		var plan: Dictionary = ai.plan
+		if not plan.is_empty() and int(ai.plan_hits) == ball.hits:
+			gx = float(plan.x) - 14.0 * face + float(ai.jx)
+			gy = float(plan.y) + float(ai.jy)
+	else:
+		ai.react = 0.06 + (1.0 - float(ai.skill)) * 0.3 + R(0.0, 0.08)
+		ai.plan = {}
+		if not mug.is_empty() and state == "play" and (float(mug.x) < NX) == (p.side < 0):
+			gx = float(mug.x)
+			gy = float(mug.y)
+	_move_to(p, gx, gy, dt)
+
+
+func _ai_plan(p: Player) -> void:
+	var ai := p.ai
+	var face := p.face()
+	var b := ball.copy()
+	var cands: Array[Dictionary] = []
+	var bx := _bounds(p)
+	var run := p.speed * (1.45 if p.coffee > 0.0 else 1.0)
+	for i in 170:
+		if _phys(b, DT, false) == "dead":
+			break
+		if (b.x < NX) == (p.side < 0) and b.z > 3.0 and b.z < 70.0:
+			var tt := (i + 1) * DT
+			var cx := clampf(b.x - 14.0 * face, bx.position.x, bx.end.x)
+			var cy := clampf(b.y, bx.position.y, bx.end.y)
+			var need := maxf(0.0, Vector2(cx - p.x, cy - p.y).length() - 28.0) / run
+			cands.append({"t": tt, "x": b.x, "y": b.y, "z": b.z, "b": b.bounces, "g": b.glass, "need": need, "ok": need <= tt})
+	var plan: Dictionary = {}
+	var glassy := cands.filter(func(c: Dictionary) -> bool: return int(c.g) == 1 and c.ok)
+	if not glassy.is_empty() and rand() < float(ai.glass_love):
+		plan = glassy[mini(3, glassy.size() - 1)].duplicate()
+		plan["wait_glass"] = true
+	if plan.is_empty():
+		var bounced := cands.filter(func(c: Dictionary) -> bool: return int(c.b) == 1 and int(c.g) == 0 and float(c.z) > 8.0 and float(c.z) < 56.0 and c.ok)
+		if not bounced.is_empty() and rand() < 0.72:
+			plan = bounced[int(bounced.size() * 0.35)]
+	if plan.is_empty():
+		for c in cands:
+			if c.ok:
+				plan = c
+				break
+	if plan.is_empty() and not cands.is_empty():
+		var best := INF
+		for c in cands:
+			var late := float(c.need) - float(c.t)
+			if late < best:
+				best = late
+				plan = c
+	ai.plan = plan
+	var err := float(ai.err)
+	ai.jx = R(-1.0, 1.0) * err * 45.0
+	ai.jy = R(-1.0, 1.0) * err * 60.0
+	var whiff := 0.05 + (1.0 - float(ai.skill)) * 0.4 + mini(ball.hits, 14) * 0.012
+	whiff += {"smash": 0.35, "power": 0.15, "ps": 0.3}.get(ball.kind, 0.0)
+	if rand() < whiff:
+		ai.jx = (-1.0 if rand() < 0.5 else 1.0) * R(55.0, 85.0)
+		ai.jy = (-1.0 if rand() < 0.5 else 1.0) * R(55.0, 85.0)
+
+
+# --- shots -----------------------------------------------------------------------------------------------------------
+
+func _try_hits() -> void:
+	if not ball.live:
+		return
+	for p in players:
+		if ball.last == p.side or (ball.x < NX) != (p.side < 0) or ball.bounces >= 2 or p.hit_cd > 0.0:
+			continue
+		var face := p.face()
+		var rx := p.x + face * 14.0
+		var d := Vector2(ball.x - rx, (ball.y - p.y) * 1.1).length()
+		var base := 46.0 + (10.0 if p.coffee > 0.0 else 0.0)
+		var reach := base + float(p.gear.get("reach", 0.0))
+		if d > reach or ball.z > 80.0:
+			continue
+		var kind := "drive"
+		if not p.ai.is_empty():
+			var plan: Dictionary = p.ai.plan
+			if plan.get("wait_glass", false) and ball.glass == 0:
+				continue
+			if p.ps_ready and ball.hits >= 2 and ball.z > 12.0 and rand() < 0.4:
+				kind = "ps"
+			elif ball.z > 46.0 and rand() < float(p.ai.smash_p):
+				kind = "smash"
+			elif rand() < 0.15:
+				kind = "lob"
+		elif p.smash_buf > 0.0:
+			kind = "ps" if p.ps_ready else "smash" if ball.z > 30.0 else "power"
+			p.smash_buf = 0.0
+		if d > base:
+			_fx("r", rx + 10.0 * face, ball.y, ball.z, _hex(p.gear.get("rim", Color.WHITE)), 44.0)
+			_fx("k", ball.x, ball.y, ball.z, "#bff3ff", 10, 200.0)
+			if real_t - p.sweet_at > 3.5:
+				p.sweet_at = real_t
+				_bubble("SWEET SPOT!", p.x, p.y, 128.0, {"size": 0.78, "bg": "#dff6ff", "col": "#1b6fa8", "life": 1.0})
+			stats.sweet = int(stats.sweet) + 1
+			if int(stats.sweet) == 1 or rand() < 0.25:
+				_line("sweet", {"W": p.name, "R": String(p.gear.get("name", "racket"))})
+		_hit(p, kind)
+		return
+
+
+func _hit(p: Player, kind: String) -> void:
+	var face := p.face()
+	var near := NX + face * 70.0
+	var far := CX1 - 34.0 if face > 0.0 else CX0 + 34.0
+	var ty := 0.0
+	if not p.ai.is_empty():
+		ty = R(CY0 + 36.0, CY1 - 36.0)
+	else:
+		ty = clampf(MIDY + p.aim_in * 105.0 + R(-45.0, 45.0), CY0 + 34.0, CY1 - 34.0)
+	var speed_up := 1.0 + mini(ball.hits, 12) * 0.022 + (0.1 if ball.fire else 0.0)
+	var u := 0.0
+	var T := 1.0
+	match kind:
+		"ps":
+			u = R(0.62, 0.88)
+			T = R(0.33, 0.38)
+		"smash":
+			u = R(0.5, 0.85)
+			T = R(0.36, 0.46) / float(p.gear.get("smash", 1.0))
+		"power":
+			u = R(0.55, 0.9)
+			T = R(0.55, 0.65) / speed_up
+		"lob":
+			u = R(0.86, 0.99)
+			T = R(1.3, 1.5)
+		"serve":
+			u = R(0.4, 0.65)
+			T = 1.0
+			ty = R(MIDY + 30.0, CY1 - 40.0) if p.y < MIDY else R(CY0 + 40.0, MIDY - 30.0)
+		_:
+			u = R(0.45, 0.95)
+			T = R(0.8, 1.02) / speed_up
+	var into_net := false
+	if not p.ai.is_empty() and kind != "serve" and kind != "ps":
+		var ep := maxf(0.02, float(p.ai.err) - float(p.gear.get("ctl_err", 0.0))) + mini(ball.hits, 14) * 0.011 + (0.05 if kind == "smash" else 0.0)
+		if rand() < ep:
+			if rand() < 0.55:
+				u = R(1.12, 1.35)
+			else:
+				into_net = true
+	var tx := near + (far - near) * u
+	var b := ball
+	_aim(b, tx, ty, T)
+	if into_net:
+		var tn := (NX - b.x) / b.vx if absf(b.vx) > 0.001 else 0.2
+		tn = maxf(tn, 0.05)
+		b.vz = (NET_H * 0.45 - b.z + 0.5 * G * tn * tn) / tn
+	else:
+		for i in 30:
+			if absf(b.vx) < 0.001:
+				break
+			var tn := (NX - b.x) / b.vx
+			if tn <= 0.0 or tn >= T:
+				break
+			var hz := b.z + b.vz * tn - 0.5 * G * tn * tn
+			if hz > NET_H + 10.0:
+				break
+			T *= 1.06
+			_aim(b, tx, ty, T)
+	b.last = p.side
+	b.bounces = 0
+	b.glass = 0
+	b.netted = false
+	b.live = true
+	b.kind = kind
+	b.ps = kind == "ps"
+	b.idle = 0.0
+	b.hits += 1
+	p.swing = 1.0
+	p.swing_kind = kind
+	p.squash = 1.0
+	p.hit_cd = 0.25
+	var by := b.z
+	match kind:
+		"ps":
+			p.ps_ready = false
+			p.ps_fx = 1.0
+			shake = 11.0
+			hitstop = 7
+			flash = 0.7
+			_fx("k", b.x, b.y, by, "#ffd23f", 34, 460.0)
+			_fx("k", b.x, b.y, by, _hex(p.gear.get("rim", Color.WHITE)), 16, 300.0)
+			_fx("r", b.x, b.y, by, "#ffd23f", 70.0)
+			_bubble("POWER SHOT!", lerpf(b.x, NX, 0.55), b.y, -64.0 + maxf(0.0, by * 0.9), {"size": 1.3, "bg": "#ffd23f", "col": "#b3261e", "life": 1.3})
+			stats.power = int(stats.power) + 1
+			_line("power", {"W": p.name, "R": String(p.gear.get("name", "racket"))})
+			_sfx("smash")
+			cheer = maxf(cheer, 1.2)
+		"smash":
+			shake = 13.0
+			hitstop = 6
+			flash = 0.5
+			_fx("k", b.x, b.y, by, "#fff36b", 22, 380.0)
+			if float(p.gear.get("smash", 1.0)) > 1.0:
+				_fx("k", b.x, b.y, by, _hex(p.gear.get("rim", Color.WHITE)), 18, 420.0)
+				_bubble("CARBON SMASH!", b.x, b.y, 40.0 + by * 0.9, {"size": 1.2, "bg": "#2a2f38", "col": _hex(p.gear.get("rim", Color.WHITE))})
+				stats.carbon = int(stats.carbon) + 1
+				if int(stats.carbon) == 1 or rand() < 0.3:
+					_line("carbon", {"R": String(p.gear.get("name", "racket"))})
+			else:
+				_bubble(String(pick(SMASH_WORDS)), b.x, b.y, 40.0 + by * 0.9, {"size": 1.25, "bg": "#ff9f5a", "col": "#ffffff"})
+			stats.smash = int(stats.smash) + 1
+			_sfx("smash")
+			cheer = maxf(cheer, 1.0)
+		"serve":
+			_bubble("POK!", b.x, b.y, 34.0 + by * 0.9, {"size": 0.8})
+			_sfx("hit")
+		_:
+			if kind == "power":
+				shake = maxf(shake, 5.0)
+			_bubble(String(pick(HIT_WORDS)), b.x + 10.0 * face, b.y, 36.0 + by * 0.9, {"size": 0.8 if kind == "lob" else 0.9})
+			_sfx("hit")
+			if kind == "lob":
+				_bubble("lob~", b.x, b.y, 70.0 + by * 0.9, {"size": 0.7, "bg": "#fffaf2", "col": "#7a634d"})
+	if b.hits == 5 and not b.fire:
+		b.fire = true
+		stats.fire = int(stats.fire) + 1
+		_bubble("ON FIRE!", b.x, b.y, 70.0 + by * 0.9, {"bg": "#ff6a3d", "col": "#fff36b", "size": 1.15, "life": 1.3})
+		_line("fire")
+		wave_x = -120.0
+	if b.hits == 9:
+		_line("long")
+
+
+## Sends the ball so it lands at (tx, ty) after T seconds.
+func _aim(b: Ball, tx: float, ty: float, T: float) -> void:
+	b.vx = (tx - b.x) / T
+	b.vy = (ty - b.y) / T
+	b.vz = (0.5 * G * T * T - b.z) / T
+
+
+# --- the ball --------------------------------------------------------------------------------------------------------
+
+## One physics step. With events: points and effects; without (the computer's look-ahead): "dead" when the rally
+## would end there.
+func _phys(b: Ball, dt: float, ev: bool) -> String:
+	var px := b.x
+	b.vz -= G * dt
+	b.x += b.vx * dt
+	b.y += b.vy * dt
+	b.z += b.vz * dt
+	# the net
+	if not b.netted and (px - NX) * (b.x - NX) <= 0.0 and px != b.x and b.z < NET_H:
+		b.x = px
+		b.vx = -0.25 * b.vx
+		b.vy *= 0.4
+		b.netted = true
+		if not ev:
+			return "dead"
+		if state == "play":
+			_point_to(-b.last, "net")
+		return "net"
+	# the ground
+	if b.z <= 0.0:
+		b.z = 0.0
+		if b.vz < 0.0:
+			var sp := -b.vz
+			b.vz = 0.62 * sp if sp > 60.0 else 0.0
+			b.vx *= 0.88
+			b.vy *= 0.88
+			var on := -1 if b.x < NX else 1
+			if on != b.last:
+				b.bounces += 1
+				if b.bounces >= 2:
+					if not ev:
+						return "dead"
+					if state == "play":
+						_point_to(b.last, "dbl")
+					return "dbl"
+			elif b.bounces >= 1 and b.last != 0:
+				# it bounced on the other side, came back over the net and nobody touched it: the hitter's point
+				if not ev:
+					return "dead"
+				if state == "play":
+					_point_to(b.last, "back")
+				return "back"
+			if ev and sp > 60.0:
+				if sp > 150.0:
+					_fx("d", b.x, b.y, 4)
+	# the back glass
+	var wall := 0
+	if b.x < CX0 + 6.0:
+		b.x = CX0 + 6.0
+		b.vx = absf(b.vx) * 0.75
+		wall = -1
+	elif b.x > CX1 - 6.0:
+		b.x = CX1 - 6.0
+		b.vx = -absf(b.vx) * 0.75
+		wall = 1
+	if wall != 0:
+		var legit := false
+		if wall != b.last:
+			if b.bounces == 0:
+				if not ev:
+					return "dead"
+				if state == "play":
+					_point_to(wall, "out")
+				return "out"
+			b.glass = 1
+			legit = true
+		if ev:
+			var wi := 0 if wall < 0 else 1
+			glass_fx[wi] = 1.0
+			glass_y[wi] = b.y
+			_fx("g", wall, b.y, b.z)
+			if legit and state == "play":
+				stats.glass = int(stats.glass) + 1
+				_sfx("glass")
+				if int(stats.glass) <= 2 or rand() < 0.4:
+					_line("glass")
+	# the side walls
+	if b.y < CY0 + 6.0:
+		b.y = CY0 + 6.0
+		b.vy = absf(b.vy) * 0.8
+		if ev:
+			_fx("k", b.x, b.y, b.z, "#ffffff", 4, 120.0)
+	elif b.y > CY1 - 6.0:
+		b.y = CY1 - 6.0
+		b.vy = -absf(b.vy) * 0.8
+		if ev:
+			_fx("k", b.x, b.y, b.z, "#ffffff", 4, 120.0)
+	return ""
+
+
+# --- points and the end ----------------------------------------------------------------------------------------------
+
+func _point_to(side: int, why: String) -> void:
+	if state != "play":
+		return
+	var w := player_of(side)
+	var l := player_of(-side)
+	w.score += 1
+	w.score_pop = 1.0
+	w.mood = "happy"
+	w.mood_t = 1.6
+	l.mood = "sad"
+	l.mood_t = 1.6
+	_set_state("point")
+	cheer = maxf(cheer, 1.3)
+	(stats.points as Array).append({"w": side, "why": why, "rally": ball.hits, "f": frame})
+	stats.max_rally = maxi(int(stats.max_rally), ball.hits)
+	events.append({"f": frame, "type": why, "score": [players[0].score, players[1].score]})
+	var names := {"W": w.name, "L": l.name}
+	if why == "net":
+		_line("net")
+	elif why == "out":
+		_line("out")
+	elif why == "back":
+		_line("back")
+	elif ball.kind == "smash" and ball.last == side:
+		_line("smash")
+	elif not w.said and not String(w.agent.get("line", "")).is_empty():
+		w.said = true
+		_say("%s: \"%s\"" % [w.name, String(w.agent.get("line", ""))])
+	elif rand() < 0.45:
+		_line("lose", names)
+	else:
+		_line("win", names)
+	_bubble("+1 " + w.name, w.x, w.y, 118.0, {"bg": "#dcefd6", "col": "#2f6b3a", "size": 0.8, "life": 1.1})
+	var ended := golden or w.score >= WIN_SCORE or (clock <= 0.0 and players[0].score != players[1].score)
+	if ended:
+		var a := players[0].score
+		var b := players[1].score
+		pending_end = side if a == b else (-1 if a > b else 1)
+		slow_end = 1.3
+	elif clock <= 0.0:
+		golden = true
+		_line("golden")
+	server = -side
+	_sfx("point")
+
+
+func _end_match(side: int) -> void:
+	_set_state("end")
+	winner = side
+	loser = -side
+	var w := player_of(side)
+	var l := player_of(-side)
+	w.mood = "happy"
+	l.mood = "sad"
+	w.mood_t = 0.0
+	l.mood_t = 0.0
+	_fx("c", w.x, w.y, 67.0, 70, 520.0)
+	wave_x = -120.0
+	cheer = 4.0
+	_bubble("YESSS!", w.x, w.y, 120.0, {"size": 1.2, "life": 1.5})
+	var wo := String(w.agent.get("owner", w.name))
+	var lo := String(l.agent.get("owner", l.name))
+	_say("%s wins! %s owes %s 1 PR review. Clock starts now: 2 hours." % [w.name, lo, wo])
+	events.append({"f": frame, "type": "end", "score": [players[0].score, players[1].score]})
+	_sfx("win")
+
+
+func _end_step(dt: float) -> void:
+	if ball.live:
+		_phys(ball, dt, false)
+	var w := player_of(winner)
+	var l := player_of(loser)
+	for p in players:
+		if state_t < 0.5:
+			_move_to(p, NX - 170.0 if p.side < 0 else NX + 170.0, MIDY - 36.0, dt, 0.8)
+		else:
+			_drive(p, 0.0, 0.0, dt)
+	w.jump = absf(sin(7.0 * state_t)) * (18.0 if state_t < 4.0 else 8.0)
+	var f0 := l.faint
+	l.faint = clampf((state_t - 0.4) / 0.45, 0.0, 1.0)
+	if f0 < 1.0 and state_t >= 0.85 and state_t - dt < 0.85:
+		_bubble("*faints*", l.x + 40.0 * l.side, l.y, 40.0, {"bg": "#fffaf2", "col": "#7a634d", "size": 0.8, "life": 1.6})
+		shake = 6.0
+		_fx("d", l.x, l.y, 10)
+	if mode == "demo" and state_t > 11.0:
+		new_match(mode, players[0].agent, players[1].agent, players[0].gear, players[1].gear)
+
+
+## The score as the result says it: winner first, an en dash.
+func score_text() -> String:
+	if winner == 0:
+		return "%d–%d" % [players[0].score, players[1].score]
+	return "%d–%d" % [player_of(winner).score, player_of(loser).score]
+
+
+# --- the coffee mug --------------------------------------------------------------------------------------------------
+
+func _mug_step(dt: float) -> void:
+	if mug.is_empty():
+		mug_next -= dt
+		if mug_next <= 0.0:
+			var left := rand() < 0.5
+			mug = {"x": R(CX0 + 70.0, NX - 90.0) if left else R(NX + 90.0, CX1 - 70.0), "y": R(CY0 + 50.0, CY1 - 40.0), "dir": R(0.0, 6.28), "t": 0.0}
+			_line("mug")
+			_bubble("?!", float(mug.x), float(mug.y), 40.0, {"size": 0.8, "bg": "#fffaf2", "col": "#c9643a"})
+		return
+	mug.t = float(mug.t) + dt
+	mug.dir = float(mug.dir) + R(-1.0, 1.0) * dt * 3.0
+	var nx := float(mug.x) + cos(float(mug.dir)) * 42.0 * dt
+	var ny := float(mug.y) + sin(float(mug.dir)) * 42.0 * dt
+	var lo := CX0 + 30.0 if float(mug.x) < NX else NX + 40.0
+	var hi := NX - 40.0 if float(mug.x) < NX else CX1 - 30.0
+	if nx < lo or nx > hi:
+		mug.dir = PI - float(mug.dir)
+		nx = clampf(nx, lo, hi)
+	if ny < CY0 + 30.0 or ny > CY1 - 20.0:
+		mug.dir = -float(mug.dir)
+		ny = clampf(ny, CY0 + 30.0, CY1 - 20.0)
+	mug.x = nx
+	mug.y = ny
+	for p in players:
+		if Vector2(p.x - nx, p.y - ny).length() < 30.0:
+			p.coffee = 6.0
+			stats.coffee = int(stats.coffee) + 1
+			_bubble("CAFFEINE!!", p.x, p.y, 110.0, {"bg": "#c89464", "col": "#ffffff", "size": 1.05, "life": 1.3})
+			_line("mug_got", {"W": p.name})
+			_sfx("coffee")
+			_fx("m", p.x, p.y, 12)
+			mug = {}
+			mug_next = R(12.0, 17.0)
+			return
+	if float(mug.t) > 8.5:
+		_bubble("bye!", nx, ny, 30.0, {"size": 0.7, "bg": "#fffaf2", "col": "#7a634d"})
+		_line("mug_gone")
+		mug = {}
+		mug_next = R(11.0, 15.0)
+
+
+# --- effects ---------------------------------------------------------------------------------------------------------
+
+## Effects since the last call (the view and the HUD play them; a live host also sends them).
+func drain_fx() -> Array:
+	var out := fx
+	fx = []
+	return out
+
+
+func _fx(code: String, a0: Variant = null, a1: Variant = null, a2: Variant = null, a3: Variant = null, a4: Variant = null, a5: Variant = null) -> void:
+	var e := [code]
+	for a: Variant in [a0, a1, a2, a3, a4, a5]:
+		if a == null:
+			break
+		e.append(a)
+	fx.append(e)
+
+
+## A comic burst over the court at (x, y), h court units up. opts: size, life, bg, col.
+func _bubble(text: String, x: float, y: float, h: float, opts: Dictionary = {}) -> void:
+	fx.append(["b", text, x, y, h, opts])
+
+
+func _say(text: String) -> void:
+	fx.append(["s", text])
+
+
+func _sfx(name: String) -> void:
+	fx.append(["x", name])
+
+
+func _line(kind: String, names: Dictionary = {}) -> void:
+	var list: Array = LINES.get(kind, [])
+	if list.is_empty():
+		return
+	var s := String(pick(list))
+	for k: String in names:
+		s = s.replace("{" + k + "}", String(names[k]))
+	_say(s)
+
+
+static func _hex(c: Variant) -> String:
+	return "#" + (c as Color).to_html(false) if typeof(c) == TYPE_COLOR else String(c)

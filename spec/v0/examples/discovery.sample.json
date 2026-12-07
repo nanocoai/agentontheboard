@@ -1,0 +1,14 @@
+{
+  "spec_versions": ["agent-office-feed/0.1"],
+  "server": { "name": "agent-office-server", "version": "0.1.0" },
+  "office": { "name": "Example Office" },
+  "auth": {
+    "type": "oidc",
+    "issuer": "https://login.example.com/realms/example",
+    "client_id": "agent-office-app",
+    "scopes": ["openid", "profile", "email", "offline_access"],
+    "token": "access",
+    "redirect_uris": ["http://127.0.0.1/callback", "agentoffice://callback"]
+  },
+  "endpoints": { "feed": "/v0/feed", "actions": "/v0/actions", "live": "/v0/live", "packs": "/v0/packs" }
+}

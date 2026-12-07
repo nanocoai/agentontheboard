@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/rough_linen/rough_linen_diff_1k.jpg" id="1_fednj"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/rough_linen/rough_linen_nor_gl_1k.jpg" id="2_r13hn"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/rough_linen/rough_linen_arm_1k.jpg" id="3_fnp4u"]
+
+[resource]
+resource_name = "rough_linen"
+albedo_texture = ExtResource("1_fednj")
+orm_texture = ExtResource("3_fnp4u")
+normal_enabled = true
+normal_texture = ExtResource("2_r13hn")
+texture_filter = 5

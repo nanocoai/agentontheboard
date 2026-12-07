@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentontheboard.dev/server/event.schema.json",
+  "title": "Normalized events for the webhook and rest connectors",
+  "description": "What a tool sends to POST /v0/hooks/<source id> (signed with HMAC-SHA256) or what a rest source returns. Either one event or a batch. Identities are \"<namespace>:<value>\" strings (github:alice-gh, email:alice@example.com) or person ids from office.yaml. Ids must be stable: the same id sent twice is stored once and never pays twice.",
+  "oneOf": [{ "$ref": "#/$defs/event" }, { "$ref": "#/$defs/batch" }],
+  "$defs": {
+    "time": { "type": "string", "format": "date-time" },
+    "identity": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["pull_request", "issue", "thread", "task", "doc", "design", "release", "other"] },
+        "ref": { "type": "string", "maxLength": 300 },
+        "title": { "type": "string", "maxLength": 300 },
+        "url": { "type": "string", "format": "uri" },
+        "author": { "$ref": "#/$defs/identity", "description": "Who made the subject (the PR author). Merges and fixes pay the author." }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["id", "kind", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "kind": {
+          "description": "Work events only; game events (gifts, purchases, penalties, ...) are made by the server.",
+          "enum": ["post", "reply", "ask", "answer", "fast_answer", "review_requested", "approved", "changes_requested", "merged", "task_created", "task_done", "task_assigned", "doc_posted", "design_approved", "fix_shipped", "joined", "seen"]
+        },
+        "at": { "$ref": "#/$defs/time" },
+        "actor": { "$ref": "#/$defs/identity" },
+        "targets": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/identity" } },
+        "subject": { "$ref": "#/$defs/subject" },
+        "text": { "type": "string", "maxLength": 500 },
+        "scope": { "type": "string", "maxLength": 200, "description": "Where in the source it happened (repo, board, channel). Privacy follows the scope." },
+        "data": { "type": "object", "description": "Rule inputs, e.g. {length: 1200} for doc_posted, {asker: ..., minutes: 4} for fast_answer, {requester: ...} for task_done." }
+      }
+    },
+    "wait": {
+      "type": "object",
+      "required": ["id", "from", "to", "since"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "from": { "$ref": "#/$defs/identity" },
+        "to": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/identity" } },
+        "since": { "$ref": "#/$defs/time" },
+        "kind": { "enum": ["question", "review", "request", "problem", "task", "update", "other"] },
+        "subject": { "$ref": "#/$defs/subject" },
+        "text": { "type": "string", "maxLength": 500 },
+        "full_text": { "type": "string", "maxLength": 4000 },
+        "refs": { "type": "array", "items": { "type": "string" } },
+        "scope": { "type": "string", "maxLength": 200 },
+        "follow_ups": {
+          "type": "array", "maxItems": 5,
+          "description": "What the asker added later in the same thread, oldest first.",
+          "items": {
+            "type": "object", "required": ["at", "text"], "additionalProperties": false,
+            "properties": { "at": { "$ref": "#/$defs/time" }, "text": { "type": "string", "minLength": 1, "maxLength": 1000 } }
+          }
+        },
+        "links": {
+          "type": "array", "maxItems": 10,
+          "description": "Where refs go, such as a pull request's page.",
+          "items": {
+            "type": "object", "required": ["ref", "url"], "additionalProperties": false,
+            "properties": { "ref": { "type": "string", "maxLength": 200 }, "url": { "type": "string", "format": "uri", "maxLength": 2000 } }
+          }
+        }
+      }
+    },
+    "batch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "events": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/event" } },
+        "waits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "open": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/wait" } },
+            "close": {
+              "type": "array",
+              "maxItems": 500,
+              "items": {
+                "type": "object",
+                "required": ["id"],
+                "additionalProperties": false,
+                "properties": { "id": { "type": "string" }, "at": { "$ref": "#/$defs/time" }, "why": { "type": "string", "maxLength": 100 } }
+              }
+            }
+          }
+        },
+        "presence": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "required": ["identity"],
+            "additionalProperties": false,
+            "properties": {
+              "identity": { "$ref": "#/$defs/identity" },
+              "last_seen": { "$ref": "#/$defs/time" },
+              "last_active": { "$ref": "#/$defs/time" },
+              "task": { "type": "object", "additionalProperties": false, "required": ["title"], "properties": { "title": { "type": "string", "maxLength": 200 }, "until": { "$ref": "#/$defs/time" }, "scope": { "type": "string" } } }
+            }
+          }
+        },
+        "cursor": { "type": "string", "description": "rest sources: the position to send back as ?since= next time." }
+      }
+    }
+  }
+}

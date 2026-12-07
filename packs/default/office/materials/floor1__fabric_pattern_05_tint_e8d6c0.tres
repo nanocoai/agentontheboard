@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/fabric_pattern_05/fabric_pattern_05_col_01_1k.jpg" id="1_woeuh"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/fabric_pattern_05/fabric_pattern_05_nor_gl_1k.jpg" id="2_ne6d4"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/fabric_pattern_05/fabric_pattern_05_arm_1k.jpg" id="3_a0v18"]
+
+[resource]
+resource_name = "fabric_pattern_05_tint_e8d6c0"
+albedo_color = Color(0.9098039, 0.8392157, 0.7529412, 1)
+albedo_texture = ExtResource("1_woeuh")
+orm_texture = ExtResource("3_a0v18")
+normal_enabled = true
+normal_texture = ExtResource("2_ne6d4")
+uv1_scale = Vector3(1, -1, 1)
+texture_filter = 5

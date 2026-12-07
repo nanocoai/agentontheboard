@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "glow_ff3b30_e4"
+albedo_color = Color(1, 0.23137255, 0.1882353, 1)
+roughness = 0.5
+emission_enabled = true
+emission = Color(1, 0.23137255, 0.1882353, 1)
+emission_energy_multiplier = 4.0
+metadata/evening_gain = 1.4
+metadata/base_energy = 4.0

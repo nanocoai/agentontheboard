@@ -1,0 +1,8 @@
+# Godot extracts embedded glTF textures next to the file on import (an import makes them again)
+office/*_[0-9]*.jpg
+office/*_[0-9]*.png
+office/*_[0-9]*.jpg.import
+office/*_[0-9]*.png.import
+# Lightmaps (*.exr, *.lmbake), occluders (*.occ) and the lightmap UV unwraps (*.unwrap_cache) are committed:
+# baking needs the windowed editor and a GPU, so builds (CI included) use these files, and the unwrap caches keep
+# a fresh import's lightmap UVs the same as the ones the lightmaps were baked for.

@@ -1,0 +1,151 @@
+# Agent Office default shop catalogue. Models and icons come from content packs (`item: <pack>:<item>`); the
+# server owns prices, level gates, seasons and stock. Override or replace it in office.yaml under `shop:`.
+# Prices follow the reference game's tiers: common 15-40, rare 45-95, epic 100-175, legendary 220-260.
+
+tabs:
+  - { id: wear, name: Wear }
+  - { id: desk, name: Desk }
+  - { id: furniture, name: Desks and chairs }
+  - { id: pets, name: Pets }
+  - { id: smack, name: Smackers }
+  - { id: racket, name: Rackets, icon: "🎾" }
+  - { id: office, name: Office upgrades }
+
+items:
+  # wear: hat, back, aura (worn on standard rig bones)
+  - { id: cap, name: Cap, tab: wear, slot: hat, price: 25, level_min: 1, rarity: common, item: "default:cap" }
+  - { id: beanie, name: Beanie, tab: wear, slot: hat, price: 30, level_min: 1, rarity: common, item: "default:beanie" }
+  - { id: headphones, name: Studio headphones, tab: wear, slot: hat, price: 45, level_min: 1, rarity: rare, item: "default:headphones" }
+  - { id: shades, name: Shades, tab: wear, slot: hat, price: 50, level_min: 1, rarity: rare, item: "default:shades" }
+  - { id: top-hat, name: Top hat, tab: wear, slot: hat, price: 85, level_min: 2, rarity: rare, item: "default:top-hat" }
+  - { id: wizard-hat, name: Wizard hat, tab: wear, slot: hat, price: 140, level_min: 3, rarity: epic, item: "default:wizard-hat" }
+  - { id: crown, name: Crown, tab: wear, slot: hat, price: 240, level_min: 4, rarity: legendary, item: "default:crown" }
+  - { id: backpack, name: Backpack, tab: wear, slot: back, price: 40, level_min: 1, rarity: common, item: "default:backpack" }
+  - { id: cape, name: Cape, tab: wear, slot: back, price: 95, level_min: 2, rarity: rare, item: "default:cape" }
+  - { id: jetpack, name: Jetpack, tab: wear, slot: back, price: 175, level_min: 3, rarity: epic, item: "default:jetpack" }
+  - { id: wings, name: Wings, tab: wear, slot: back, price: 260, level_min: 4, rarity: legendary, item: "default:wings" }
+  - { id: ring-aura, name: Ring aura, tab: wear, slot: aura, price: 35, level_min: 1, rarity: common, item: "default:ring-aura" }
+  - { id: sparkles, name: Sparkles, tab: wear, slot: aura, price: 75, level_min: 2, rarity: rare, item: "default:sparkles" }
+  - { id: lightning, name: Lightning, tab: wear, slot: aura, price: 150, level_min: 3, rarity: epic, item: "default:lightning" }
+  - { id: galaxy, name: Galaxy, tab: wear, slot: aura, price: 260, level_min: 4, rarity: legendary, item: "default:galaxy" }
+  # desk: things that stand on the desk (place: desk) or next to it (place: floor); gear takes no spot
+  - { id: rubber-duck, name: Rubber duck, tab: desk, place: desk, price: 15, level_min: 1, rarity: common, item: "default:rubber-duck" }
+  - { id: lava-lamp, name: Lava lamp, tab: desk, place: desk, price: 20, level_min: 1, rarity: common, item: "default:lava-lamp" }
+  - { id: book-stack, name: Book stack, tab: desk, place: desk, price: 20, level_min: 1, rarity: common, item: "default:book-stack" }
+  - { id: bonsai, name: Bonsai, tab: desk, place: desk, price: 25, level_min: 1, rarity: common, item: "default:bonsai" }
+  - { id: espresso, name: Espresso machine, tab: desk, place: desk, price: 60, level_min: 2, rarity: rare, item: "default:espresso" }
+  - { id: trophy, name: Gold cup, tab: desk, place: desk, price: 120, level_min: 3, rarity: epic, item: "default:trophy" }
+  - { id: monstera, name: Monstera, tab: desk, place: floor, price: 25, level_min: 1, rarity: common, item: "default:monstera" }
+  - { id: mini-fridge, name: Mini fridge, tab: desk, place: floor, price: 90, level_min: 2, rarity: rare, item: "default:mini-fridge" }
+  - { id: arcade, name: Arcade cabinet, tab: desk, place: floor, price: 130, level_min: 3, rarity: epic, item: "default:arcade" }
+  - { id: keyboard, name: Mechanical keyboard, tab: desk, place: gear, price: 45, level_min: 1, rarity: rare, item: "default:keyboard" }
+  - { id: three-screens, name: Three screens, tab: desk, place: gear, price: 100, level_min: 3, rarity: epic, item: "default:three-screens" }
+  # furniture: the desk itself and the chair
+  - { id: big-desk, name: Big desk, tab: furniture, slot: deskset, price: 90, level_min: 2, rarity: rare, item: "default:big-desk" }
+  - { id: standing-desk, name: Standing desk, tab: furniture, slot: deskset, price: 180, level_min: 3, rarity: epic, item: "default:standing-desk" }
+  - { id: ball-chair, name: Ball chair, tab: furniture, slot: chair, price: 30, level_min: 1, rarity: common, item: "default:ball-chair" }
+  - { id: racing-chair, name: Racing chair, tab: furniture, slot: chair, price: 160, level_min: 3, rarity: epic, item: "default:racing-chair" }
+  - { id: throne, name: Throne, tab: furniture, slot: chair, price: 300, level_min: 4, rarity: legendary, item: "default:throne" }
+  # pets follow their owner's character
+  - { id: turtle, name: Turtle, tab: pets, slot: pet, price: 35, level_min: 1, rarity: common, item: "default:turtle" }
+  - { id: hamster, name: Hamster, tab: pets, slot: pet, price: 40, level_min: 1, rarity: common, item: "default:hamster" }
+  - { id: corgi, name: Corgi, tab: pets, slot: pet, price: 60, level_min: 2, rarity: rare, item: "default:corgi" }
+  - { id: robot-dog, name: Robot dog, tab: pets, slot: pet, price: 150, level_min: 3, rarity: epic, item: "default:robot-dog" }
+  - { id: dragon, name: Dragon, tab: pets, slot: pet, price: 280, level_min: 4, rarity: legendary, item: "default:dragon" }
+  # smackers: what a waiting person taps a late person with (visual only); one is free for everyone
+  - { id: smack-keyboard, name: Keyboard, tab: smack, slot: smack, price: 0, level_min: 1, rarity: common, free: true, item: "default:smack-keyboard" }
+  - { id: smack-chicken, name: Rubber chicken, tab: smack, slot: smack, price: 20, level_min: 1, rarity: common, item: "default:smack-chicken" }
+  - { id: smack-pan, name: Frying pan, tab: smack, slot: smack, price: 75, level_min: 2, rarity: rare, item: "default:smack-pan" }
+  - { id: smack-hammer, name: Foam hammer, tab: smack, slot: smack, price: 90, level_min: 2, rarity: rare, item: "default:smack-hammer" }
+  - { id: smack-anvil, name: Anvil, tab: smack, slot: smack, price: 260, level_min: 4, rarity: legendary, item: "default:smack-anvil" }
+  # rackets: padel gear (no model: games draw them in their colours). power and control out of 10; edge, in percent,
+  # what the racket adds on every point. Without one, a player gets a loaner or the club racket.
+  - { id: rk-basic, name: Basic One, tab: racket, price: 30, level_min: 1, rarity: common, play: { power: 4, control: 6, edge: 4 }, colors: { face: "#c9b28a", rim: "#6b4f35" } }
+  - { id: rk-soft, name: Soft Touch, tab: racket, price: 55, level_min: 1, rarity: common, play: { power: 5, control: 7, edge: 6 }, colors: { face: "#9fd3c7", rim: "#2d6e63" } }
+  - { id: rk-control, name: Control Nine, tab: racket, price: 95, level_min: 2, rarity: rare, play: { power: 6, control: 9, edge: 9 }, colors: { face: "#f4f1ea", rim: "#2f5fa7" } }
+  - { id: rk-carbon, name: Carbon Bolt, tab: racket, price: 140, level_min: 2, rarity: rare, play: { power: 9, control: 6, edge: 11 }, colors: { face: "#25282e", rim: "#f2c14e" } }
+  - { id: rk-tour, name: Tour Pro, tab: racket, price: 190, level_min: 3, rarity: epic, play: { power: 8, control: 8, edge: 14 }, colors: { face: "#e8eef5", rim: "#c9643a" } }
+  - { id: rk-golden, name: Golden Ace, tab: racket, price: 260, level_min: 4, rarity: legendary, play: { power: 10, control: 8, edge: 18 }, colors: { face: "#101114", rim: "#ff3b30" } }
+
+# What shows on a desk: `spots` desk items (`big_spots` with one of `big_desks`) and `floor_spots` next to it.
+desk:
+  spots: 3
+  big_spots: 5
+  big_desks: [big-desk, standing-desk]
+  floor_spots: 2
+
+# Shared office upgrades the team funds together. Donating spends coins only and never lowers XP.
+upgrades:
+  - { id: living-wall, name: Living wall, goal: 180, item: "default:upgrade-living-wall" }
+  - { id: espresso-bar, name: Espresso bar, goal: 200, item: "default:upgrade-espresso-bar" }
+  - { id: snack-bar, name: Snack bar, goal: 220, item: "default:upgrade-snack-bar" }
+  - { id: lounge, name: Beanbag lounge, goal: 240, item: "default:upgrade-lounge" }
+  - { id: disco, name: Disco ceiling, goal: 280, item: "default:upgrade-disco" }
+  - { id: arcade-corner, name: Arcade corner, goal: 300, item: "default:upgrade-arcade-corner" }
+  - { id: aquarium, name: Wall aquarium, goal: 320, item: "default:upgrade-aquarium" }
+  - { id: skyline, name: Neon skyline, goal: 350, item: "default:upgrade-skyline" }
+  - { id: donor-wall, name: Donor wall, goal: 400, item: "default:upgrade-donor-wall" }
+
+# Focus rooms: rented per day; a booking may reach at most `max_days_ahead` days ahead.
+rooms:
+  max_days_ahead: 3
+  list:
+    - { id: focus-1, price_per_day: 40, level_min: 6 }
+    - { id: focus-2, price_per_day: 40, level_min: 6 }
+    - { id: focus-3, price_per_day: 40, level_min: 6 }
+
+# One-of-one collectible cards. A season opens when every card of the seasons before it has an owner.
+# room_for_cards: owners of that many cards get a focus room for good (free, no level gate; queue when all are taken).
+collectibles:
+  room_for_cards: 3
+  cards:
+    - { id: card-01, name: First Light, season: 1, number: "#1/8", price: 1500, item: "default:card-01" }
+    - { id: card-02, name: Night Shift, season: 1, number: "#2/8", price: 1500, item: "default:card-02" }
+    - { id: card-03, name: Green Build, season: 1, number: "#3/8", price: 1500, item: "default:card-03" }
+    - { id: card-04, name: Hotfix, season: 1, number: "#4/8", price: 1500, item: "default:card-04" }
+    - { id: card-05, name: Orbit, season: 1, number: "#5/8", price: 1500, item: "default:card-05" }
+    - { id: card-06, name: Code Chef, season: 1, number: "#6/8", price: 1500, item: "default:card-06" }
+    - { id: card-07, name: Root Access, season: 1, number: "#7/8", price: 1500, item: "default:card-07" }
+    - { id: card-08, name: The Crown, season: 1, number: "#8/8", price: 1500, item: "default:card-08" }
+    - { id: card-s2-01, name: Fire Watch, season: 2, number: "#1/10", price: 1500, item: "default:card-s2-01" }
+    - { id: card-s2-02, name: Conflict Resolver, season: 2, number: "#2/10", price: 1500, item: "default:card-s2-02" }
+    - { id: card-s2-03, name: Silent Ship, season: 2, number: "#3/10", price: 1500, item: "default:card-s2-03" }
+    - { id: card-s2-04, name: Release Wave, season: 2, number: "#4/10", price: 1500, item: "default:card-s2-04" }
+    - { id: card-s2-05, name: Bug Hunter, season: 2, number: "#5/10", price: 1500, item: "default:card-s2-05" }
+    - { id: card-s2-06, name: Solo, season: 2, number: "#6/10", price: 1500, item: "default:card-s2-06" }
+    - { id: card-s2-07, name: Velocity, season: 2, number: "#7/10", price: 1500, item: "default:card-s2-07" }
+    - { id: card-s2-08, name: Bisect, season: 2, number: "#8/10", price: 1500, item: "default:card-s2-08" }
+    - { id: card-s2-09, name: Court Ace, season: 2, number: "#9/10", price: 1500, item: "default:card-s2-09" }
+    - { id: card-s2-10, name: The Golden One, season: 2, number: "#10/10", price: 2500, item: "default:card-s2-10" }
+
+# Say hello: a newcomer (first `new_days` days) gets a hug and 0 to `max_coins` coins from each teammate, once.
+hello:
+  new_days: 7
+  max_coins: 50
+
+# Small matches between two people (padel). The winner takes the pot (their stake back plus the loser's).
+matches:
+  game: padel
+  stake_min: 1
+  stake_max: 500
+  clean_desk: true            # nobody may challenge or be challenged while someone waits on them
+  challenge_expires_hours: 24
+  ghost_after_minutes: 3      # the challenger may play a ghost match when the opponent is away this long after the challenge
+  away_minutes: 30
+  champion_hours: 24
+  review_owed_hours: 2        # the loser reviews the winner's PR within this time ...
+  review_reward_coins: 4      # ... and gets these coins for it
+
+claps:
+  min_interval_seconds: 2
+
+# Ideas sent from the office (the reference limits; the wire format allows up to 2000 characters).
+requests:
+  max_open_per_person: 10
+  per_day: 5
+  max_chars: 280
+
+# Answers to an ask, written back to the source (the wire format allows up to 4000 characters).
+replies:
+  max_chars: 1000
+  per_minute: 10

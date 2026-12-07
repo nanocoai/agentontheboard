@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "paint_93ab8e_rough22"
+albedo_color = Color(0.5764706, 0.67058825, 0.5568628, 1)
+roughness = 0.22
+clearcoat_enabled = true
+clearcoat = 0.35
+clearcoat_roughness = 0.22
+texture_filter = 5

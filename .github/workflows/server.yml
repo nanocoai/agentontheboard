@@ -1,0 +1,60 @@
+# Checks the Office Server and the feed spec: the spec's examples and the demo feed against the schemas, the
+# server's type check and tests, and the pack tools (the builder's checks, the default cast within the character
+# budgets) on the Node versions they support. Linux runners; no secrets needed.
+name: server and spec
+
+on:
+  push:
+    branches: ["main", "office-native", "office-native-*"]
+    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "client/demo/feed.json", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "client/demo/feed.json", ".github/workflows/server.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Spec examples and the demo feed
+        working-directory: spec
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm validate
+          node tools/validate.mjs ../client/demo/feed.json ../packs/default/pack.json
+
+      - name: Server type check and tests
+        working-directory: server
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm test
+
+      - name: Pack builder checks
+        run: node --test packs/tools/test/*.test.mjs
+
+      - name: Default cast against the character kit and its budgets
+        working-directory: packs/tools/character-kit
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm check:default

@@ -1,0 +1,403 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://dqcoim6nfro4m"
+path="res://.godot/imported/floor2.glb-663b0d4169729375e45cb977ad220d82.scn"
+
+[deps]
+
+source_file="res://packs/default/office/floor2.glb"
+dest_files=["res://.godot/imported/floor2.glb-663b0d4169729375e45cb977ad220d82.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=true
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=true
+meshes/create_shadow_meshes=true
+meshes/light_baking=2
+meshes/lightmap_texel_size=0.1
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"canvas_keys": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__canvas_keys.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__canvas_keys.tres"
+},
+"canvas_wood_grain": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__canvas_wood_grain.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__canvas_wood_grain.tres"
+},
+"canvas_wood_grain_tint_9a6a44": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__canvas_wood_grain_tint_9a6a44.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__canvas_wood_grain_tint_9a6a44.tres"
+},
+"fabric_2f9e8f_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__fabric_2f9e8f_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__fabric_2f9e8f_rough80.tres"
+},
+"fabric_4f7fd6_rough85": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__fabric_4f7fd6_rough85.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__fabric_4f7fd6_rough85.tres"
+},
+"fabric_5bb06a_rough85": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__fabric_5bb06a_rough85.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__fabric_5bb06a_rough85.tres"
+},
+"fabric_c75b7a_rough85": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__fabric_c75b7a_rough85.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__fabric_c75b7a_rough85.tres"
+},
+"fabric_f2efe6_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__fabric_f2efe6_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__fabric_f2efe6_rough80.tres"
+},
+"glass_9ccaff_op12": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glass_9ccaff_op12.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glass_9ccaff_op12.tres"
+},
+"glass_front_dfe9ff_op50": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glass_front_dfe9ff_op50.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glass_front_dfe9ff_op50.tres"
+},
+"glow_2f9e8f_e1p6": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_2f9e8f_e1p6.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_2f9e8f_e1p6.tres"
+},
+"glow_5b6fd6_e1p6": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_5b6fd6_e1p6.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_5b6fd6_e1p6.tres"
+},
+"glow_e07a4f_e1p6": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_e07a4f_e1p6.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_e07a4f_e1p6.tres"
+},
+"glow_ffc27a_e1p4": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_ffc27a_e1p4.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_ffc27a_e1p4.tres"
+},
+"glow_ffc27a_e2p2": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_ffc27a_e2p2.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_ffc27a_e2p2.tres"
+},
+"glow_ffd68a_e1p4": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_ffd68a_e1p4.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_ffd68a_e1p4.tres"
+},
+"glow_ffd68a_e2p4": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_ffd68a_e2p4.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_ffd68a_e2p4.tres"
+},
+"glow_ffd68a_e3": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_ffd68a_e3.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_ffd68a_e3.tres"
+},
+"glow_ffe2b0_e3": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__glow_ffe2b0_e3.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__glow_ffe2b0_e3.tres"
+},
+"herringbone_parquet_tint_e2d4c6": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__herringbone_parquet_tint_e2d4c6.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__herringbone_parquet_tint_e2d4c6.tres"
+},
+"metal_2a2f3a_rough35": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__metal_2a2f3a_rough35.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__metal_2a2f3a_rough35.tres"
+},
+"metal_4a3a2e_rough35": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__metal_4a3a2e_rough35.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__metal_4a3a2e_rough35.tres"
+},
+"metal_c4c7cc_rough32": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__metal_c4c7cc_rough32.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__metal_c4c7cc_rough32.tres"
+},
+"metal_d4a84a_rough30": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__metal_d4a84a_rough30.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__metal_d4a84a_rough30.tres"
+},
+"oak_veneer_01_tint_c89a70": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__oak_veneer_01_tint_c89a70.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__oak_veneer_01_tint_c89a70.tres"
+},
+"oak_veneer_01_tint_e6c8a0": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__oak_veneer_01_tint_e6c8a0.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__oak_veneer_01_tint_e6c8a0.tres"
+},
+"paint_14161c_rough35_metal10": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_14161c_rough35_metal10.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_14161c_rough35_metal10.tres"
+},
+"paint_1a1420_rough70": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_1a1420_rough70.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_1a1420_rough70.tres"
+},
+"paint_23395b_rough100": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_23395b_rough100.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_23395b_rough100.tres"
+},
+"paint_262a33_rough95": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_262a33_rough95.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_262a33_rough95.tres"
+},
+"paint_2a9d8f_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_2a9d8f_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_2a9d8f_rough80.tres"
+},
+"paint_2f5b3a_rough100": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_2f5b3a_rough100.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_2f5b3a_rough100.tres"
+},
+"paint_2f9e8f_rough45": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_2f9e8f_rough45.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_2f9e8f_rough45.tres"
+},
+"paint_357a74_rough100": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_357a74_rough100.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_357a74_rough100.tres"
+},
+"paint_3a3f4c_rough70": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_3a3f4c_rough70.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_3a3f4c_rough70.tres"
+},
+"paint_3a5a3a_rough100": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_3a5a3a_rough100.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_3a5a3a_rough100.tres"
+},
+"paint_3d7140_rough60": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_3d7140_rough60.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_3d7140_rough60.tres"
+},
+"paint_4caf6e_rough60": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_4caf6e_rough60.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_4caf6e_rough60.tres"
+},
+"paint_4d5ba4_rough100": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_4d5ba4_rough100.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_4d5ba4_rough100.tres"
+},
+"paint_4f8a4a_rough60": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_4f8a4a_rough60.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_4f8a4a_rough60.tres"
+},
+"paint_5b2333_rough100": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_5b2333_rough100.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_5b2333_rough100.tres"
+},
+"paint_5b6fd6_rough45": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_5b6fd6_rough45.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_5b6fd6_rough45.tres"
+},
+"paint_6aa15a_rough60": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_6aa15a_rough60.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_6aa15a_rough60.tres"
+},
+"paint_7a5536_rough70": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_7a5536_rough70.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_7a5536_rough70.tres"
+},
+"paint_8d6cab_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_8d6cab_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_8d6cab_rough80.tres"
+},
+"paint_9aa0aa_rough60": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_9aa0aa_rough60.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_9aa0aa_rough60.tres"
+},
+"paint_a8624e_rough100": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_a8624e_rough100.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_a8624e_rough100.tres"
+},
+"paint_b3122e_rough60": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_b3122e_rough60.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_b3122e_rough60.tres"
+},
+"paint_c2683f_rough70": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_c2683f_rough70.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_c2683f_rough70.tres"
+},
+"paint_d79a3e_rough45": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_d79a3e_rough45.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_d79a3e_rough45.tres"
+},
+"paint_d79a3e_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_d79a3e_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_d79a3e_rough80.tres"
+},
+"paint_d8cdb0_rough100": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_d8cdb0_rough100.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_d8cdb0_rough100.tres"
+},
+"paint_d9873a_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_d9873a_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_d9873a_rough80.tres"
+},
+"paint_d9a72b_rough45": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_d9a72b_rough45.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_d9a72b_rough45.tres"
+},
+"paint_e2d2bb_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_e2d2bb_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_e2d2bb_rough80.tres"
+},
+"paint_e76f51_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_e76f51_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_e76f51_rough80.tres"
+},
+"paint_e9c46a_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_e9c46a_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_e9c46a_rough80.tres"
+},
+"paint_e9e2d6_rough50": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_e9e2d6_rough50.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_e9e2d6_rough50.tres"
+},
+"paint_f2ede4_rough50": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_f2ede4_rough50.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_f2ede4_rough50.tres"
+},
+"paint_f4a261_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_f4a261_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_f4a261_rough80.tres"
+},
+"paint_f5f2ea_rough80": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__paint_f5f2ea_rough80.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__paint_f5f2ea_rough80.tres"
+},
+"painted_plaster_wall_tint_fff7ec": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__painted_plaster_wall_tint_fff7ec.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__painted_plaster_wall_tint_fff7ec.tres"
+},
+"screen_board": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__screen_board.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__screen_board.tres"
+},
+"screen_chart": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__screen_chart.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__screen_chart.tres"
+},
+"screen_code": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__screen_code.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__screen_code.tres"
+},
+"walnut_veneer": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__walnut_veneer.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__walnut_veneer.tres"
+},
+"wool_boucle_tint_3f5a7a": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__wool_boucle_tint_3f5a7a.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__wool_boucle_tint_3f5a7a.tres"
+},
+"wool_boucle_tint_93ab8e": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__wool_boucle_tint_93ab8e.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__wool_boucle_tint_93ab8e.tres"
+},
+"wool_boucle_tint_b85c30": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__wool_boucle_tint_b85c30.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__wool_boucle_tint_b85c30.tres"
+},
+"wool_boucle_tint_d79a3e": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__wool_boucle_tint_d79a3e.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__wool_boucle_tint_d79a3e.tres"
+},
+"wool_boucle_tint_e9dcc4": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://packs/default/office/materials/floor2__wool_boucle_tint_e9dcc4.tres",
+"use_external/path": "res://packs/default/office/materials/floor2__wool_boucle_tint_e9dcc4.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=1

@@ -1,0 +1,23 @@
+{
+  "bot-mint": { "name": "Boxley", "tagline": "Reply-all survivor.", "colour": "#3fcf9f" },
+  "bot-blue": { "name": "Stretch", "tagline": "Stands up in every stand-up.", "colour": "#3b7cf5" },
+  "bot-gold": { "name": "Brewster", "tagline": "Fresh pot at nine sharp.", "colour": "#e7b13d" },
+  "bot-violet": { "name": "Yolanda", "tagline": "Hatches a plan before lunch.", "colour": "#8d5cf6" },
+  "bot-coral": { "name": "Tempo", "tagline": "Headphones on means deep work.", "colour": "#ff6a5c" },
+  "bot-sky": { "name": "Nimbus", "tagline": "Antenna up, still one bar.", "colour": "#4cc3f7" },
+  "robo-pup": { "name": "Sprocket", "tagline": "Chases bugs. Catches some.", "colour": "#ff8a3d",
+    "lines": { "trick": ["Got the bug! …no.", "That bug is fast.", "Almost had it!", "I'll catch it next sprint.", "Did anyone see that?",
+      "Bug spotted. Bug escaped.", "One more jump!", "It went that way. Probably."] } },
+  "turtle": { "name": "Turbo", "tagline": "Slow and steady ships it.", "colour": "#3fcf9f",
+    "lines": { "trick": ["Did you see that? I was a blur.", "Personal best!", "Shell yeah!", "Slow is smooth. Smooth is fast.",
+      "I'll be at the next meeting. Eventually.", "That jump took three sprints to plan.", "Ta-da! …give me a minute.", "Speed is my middle name."] } },
+  "hamster": { "name": "Nibbles", "tagline": "Stores snacks for the sprint.", "colour": "#f5b971",
+    "lines": { "trick": ["Snack break? Snack break.", "My cheeks hold three days of snacks.", "Wheel time is thinking time.", "Did someone say seeds?",
+      "I can fit one more in here.", "Tiny jump, big dreams.", "Running on full cheeks.", "Squeak! That means good job."] } },
+  "corgi": { "name": "Biscuit", "tagline": "Herds the team to stand-up.", "colour": "#e8803a",
+    "lines": { "trick": ["Stand-up time! Everyone, stand up!", "Herding done. All tasks in a line.", "Who's a good dev? You are!", "I heard the snack drawer open.",
+      "Short legs. Big jumps.", "Walk? Did someone say walk?", "Zoomies! Sorry. Zoomies.", "My tail is tiny. My wag is not."] } },
+  "dragon": { "name": "Ember", "tagline": "Guards the build like treasure.", "colour": "#8d5cf6",
+    "lines": { "trick": ["Rawr! (That means ship it.)", "I guard this build like treasure.", "One day I'll breathe real fire.", "Hot fix? Did someone call me?",
+      "Tiny wings, big plans.", "My hoard: three coins and a rubber duck.", "Behold! A very small flame. Somewhere.", "Dragons don't nap. We rest our eyes."] } }
+}

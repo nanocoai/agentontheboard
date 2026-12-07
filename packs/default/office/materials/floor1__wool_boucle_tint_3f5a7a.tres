@@ -1,0 +1,16 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/wool_boucle/wool_boucle_diff_1k.jpg" id="1_nh05p"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/wool_boucle/wool_boucle_nor_gl_1k.jpg" id="2_3ekgj"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/wool_boucle/wool_boucle_arm_1k.jpg" id="3_1pyod"]
+
+[resource]
+resource_name = "wool_boucle_tint_3f5a7a"
+albedo_color = Color(0.24705882, 0.3529412, 0.47843137, 1)
+albedo_texture = ExtResource("1_nh05p")
+orm_texture = ExtResource("3_1pyod")
+normal_enabled = true
+normal_scale = 1.2
+normal_texture = ExtResource("2_3ekgj")
+uv1_scale = Vector3(1, -1, 1)
+texture_filter = 5

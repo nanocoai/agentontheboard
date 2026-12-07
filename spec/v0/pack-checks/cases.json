@@ -1,0 +1,405 @@
+{
+  "good": {
+    "pack": "hats",
+    "problems": [],
+    "foreign": 0
+  },
+  "good-zstd-deflate-plain": {
+    "pack": "hats",
+    "problems": [],
+    "foreign": 0
+  },
+  "good-stale-uid": {
+    "pack": "hats",
+    "problems": [],
+    "foreign": 1
+  },
+  "code-file": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/hat.gd: code is not accepted in a pack"
+    ],
+    "foreign": 0
+  },
+  "native-library": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/lib/hat.dylib: code is not accepted in a pack"
+    ],
+    "foreign": 0
+  },
+  "text-scene": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/hat.tscn: .tscn files are not accepted in a pack"
+    ],
+    "foreign": 0
+  },
+  "outside-folder": {
+    "pack": "hats",
+    "problems": [
+      "app/main.tscn.remap: outside the pack's folder (packs/hats/)"
+    ],
+    "foreign": 0
+  },
+  "godot-bookkeeping": {
+    "pack": "hats",
+    "problems": [
+      ".godot/uid_cache.bin: outside the pack's folder (packs/hats/)",
+      "project.binary: outside the pack's folder (packs/hats/)"
+    ],
+    "foreign": 0
+  },
+  "not-plain-path": {
+    "pack": "hats",
+    "problems": [
+      "\"packs/hats/../../app/x.json\": not a plain path"
+    ],
+    "foreign": 0
+  },
+  "path-control-characters": {
+    "pack": "hats",
+    "problems": [
+      "\"packs/hats/a\\tb\\u0001\\\"c\\\\.json\": not a plain path"
+    ],
+    "foreign": 0
+  },
+  "removal-entry": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/old.json: encrypted, removal or patch entries are not accepted (flags 2)"
+    ],
+    "foreign": 0
+  },
+  "no-manifest": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/pack.json is missing"
+    ],
+    "foreign": 0
+  },
+  "not-a-texture": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.png-2.ctex: not a Godot texture"
+    ],
+    "foreign": 0
+  },
+  "stray-import": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/extra.scn: no import or remap note of the pack points at it"
+    ],
+    "foreign": 0
+  },
+  "note-loads-resource": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: a value it does not accept (\"Resource(\\\"res://app/main\")",
+      ".godot/imported/cap.glb-1.scn: no import or remap note of the pack points at it"
+    ],
+    "foreign": 0
+  },
+  "note-builds-object": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: a value it does not accept (\"Object(Node, \\\"script\\\": n\")",
+      ".godot/imported/cap.glb-1.scn: no import or remap note of the pack points at it"
+    ],
+    "foreign": 0
+  },
+  "note-other-section": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: a section other than [remap]",
+      ".godot/imported/cap.glb-1.scn: no import or remap note of the pack points at it"
+    ],
+    "foreign": 0
+  },
+  "note-code-type": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: type GDScript carries code"
+    ],
+    "foreign": 0
+  },
+  "note-type-not-listed": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: type AudioStreamOggVorbis is not a kind of file packs may import"
+    ],
+    "foreign": 0
+  },
+  "note-points-outside": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: points outside the pack (res://app/main.scn)",
+      ".godot/imported/cap.glb-1.scn: no import or remap note of the pack points at it"
+    ],
+    "foreign": 0
+  },
+  "remap-extra-key": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/floor/floor.tscn.remap: a remap note holds only a path (not type)"
+    ],
+    "foreign": 0
+  },
+  "script-class": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: a script class (Hat)"
+    ],
+    "foreign": 0
+  },
+  "import-settings-inside": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: import settings inside the resource"
+    ],
+    "foreign": 0
+  },
+  "uses-script": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: uses a Script",
+      ".godot/imported/cap.glb-1.scn: uses code (res://packs/hats/cap/hat.gd)"
+    ],
+    "foreign": 0
+  },
+  "uses-app-file": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: uses res://app/office/office.tscn, which is not in a pack"
+    ],
+    "foreign": 0
+  },
+  "uses-relative-path": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: uses ../../app/icon.svg, which is not in a pack"
+    ],
+    "foreign": 0
+  },
+  "type-carries-code": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: holds a resource of type GDScript, which carries code"
+    ],
+    "foreign": 0
+  },
+  "type-not-listed": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: holds a resource of type Environment, which packs may not hold"
+    ],
+    "foreign": 0
+  },
+  "loads-by-name": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: loads res://app/x.tres by name"
+    ],
+    "foreign": 0
+  },
+  "script-value": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: a script set on a resource of type StandardMaterial3D"
+    ],
+    "foreign": 0
+  },
+  "absolute-path": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: an absolute node path (/root/Office)",
+      ".godot/imported/cap.glb-1.scn: a node path out of the scene (/root/Office)"
+    ],
+    "foreign": 0
+  },
+  "method-track": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: an animation that calls methods"
+    ],
+    "foreign": 0
+  },
+  "track-leaves-scene": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: an animation that reaches outside its scene (../../Camera:fov)"
+    ],
+    "foreign": 0
+  },
+  "missing-ext-index": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: uses an external resource it does not list"
+    ],
+    "foreign": 0
+  },
+  "input-event": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: input events are not accepted"
+    ],
+    "foreign": 0
+  },
+  "unknown-tag": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: unknown value tag 99"
+    ],
+    "foreign": 0
+  },
+  "cut-short": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: resource ends early"
+    ],
+    "foreign": 0
+  },
+  "big-endian": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: big-endian resources are not accepted"
+    ],
+    "foreign": 0
+  },
+  "fastlz": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: compression mode 0 is not accepted (deflate, zstd or gzip)"
+    ],
+    "foreign": 0
+  },
+  "connections": {
+    "pack": "hats",
+    "problems": [
+      ".godot/exported/1/export-3-floor.scn: signal connections"
+    ],
+    "foreign": 0
+  },
+  "node-not-listed": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: holds a node of class HTTPRequest (packs hold drawing, light and animation nodes only)",
+      ".godot/imported/cap.glb-1.scn: holds a node of class Label3D (packs hold drawing, light and animation nodes only)"
+    ],
+    "foreign": 0
+  },
+  "animation-tree": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: holds a node of class AnimationTree (packs hold drawing, light and animation nodes only)"
+    ],
+    "foreign": 0
+  },
+  "script-on-node": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: a script set on a node"
+    ],
+    "foreign": 0
+  },
+  "player-at-root": {
+    "pack": "hats",
+    "problems": [
+      ".godot/exported/1/export-3-floor.scn: an animation player at the scene's root (its animations would reach outside)"
+    ],
+    "foreign": 0
+  },
+  "player-own-root": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: an animation player with its own root (its animations could reach outside)"
+    ],
+    "foreign": 0
+  },
+  "path-leaves-scene": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: a node path out of the scene (../../Other/Skeleton3D)"
+    ],
+    "foreign": 0
+  },
+  "placeholder": {
+    "pack": "hats",
+    "problems": [
+      ".godot/exported/1/export-3-floor.scn: a placeholder instance (it loads a scene later, by name)"
+    ],
+    "foreign": 0
+  },
+  "path-not-utf8": {
+    "pack": "hats",
+    "problems": [
+      "a path in the directory is not plain UTF-8 (entry 11)"
+    ],
+    "foreign": 0
+  },
+  "path-nul-inside": {
+    "pack": "hats",
+    "problems": [
+      "a path in the directory is not plain UTF-8 (entry 11)"
+    ],
+    "foreign": 0
+  },
+  "path-byte-order-mark": {
+    "pack": "hats",
+    "problems": [
+      "a path in the directory is not plain UTF-8 (entry 11)"
+    ],
+    "foreign": 0
+  },
+  "note-not-utf8": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: not plain UTF-8 text",
+      ".godot/imported/cap.glb-1.scn: no import or remap note of the pack points at it"
+    ],
+    "foreign": 0
+  },
+  "note-nul-inside": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: not plain UTF-8 text",
+      ".godot/imported/cap.glb-1.scn: no import or remap note of the pack points at it"
+    ],
+    "foreign": 0
+  },
+  "note-type-not-a-string": {
+    "pack": "hats",
+    "problems": [
+      "packs/hats/cap/cap.glb.import: type 1.50 is not a kind of file packs may import"
+    ],
+    "foreign": 0
+  },
+  "string-nul-inside": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: a string that is not plain UTF-8"
+    ],
+    "foreign": 0
+  },
+  "block-unpacks-too-long": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: compressed block does not unpack"
+    ],
+    "foreign": 0
+  },
+  "block-unpacks-too-short": {
+    "pack": "hats",
+    "problems": [
+      ".godot/imported/cap.glb-1.scn: compressed block has the wrong size"
+    ],
+    "foreign": 0
+  },
+  "scene-data-out-of-range": {
+    "pack": "hats",
+    "problems": [
+      ".godot/exported/1/export-3-floor.scn: scene node type out of range"
+    ],
+    "foreign": 0
+  }
+}

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/shader_catalogue.gd" id="1"]
+
+[node name="ShaderCatalogue" type="Node"]
+script = ExtResource("1")

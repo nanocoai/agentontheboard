@@ -1,0 +1,17 @@
+# dependencies, builds and caches
+node_modules/
+.godot/
+client/build/
+companion/mac/.build/
+companion/mac/build/
+packs/default/.cache/
+packs/default/sources/
+# local server state (a run keeps a database and admin edits next to its office.yaml)
+server/**/data/
+server/**/*.sqlite*
+server/**/*.overrides.yaml
+# local packs (packs/private/<id>, linked in for one office, never committed)
+packs/private/
+client/packs/private/
+*.log
+.DS_Store

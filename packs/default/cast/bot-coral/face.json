@@ -1,0 +1,455 @@
+{
+  "id": "bot-coral",
+  "kit": "agent-office-character-kit/0.1",
+  "source": {
+    "character": "bot-coral.mjs",
+    "route": "parts"
+  },
+  "height_m": 1.56,
+  "metresPerModelUnit": 1.56,
+  "bodyTop_m": 1.5787,
+  "frame": "glTF: +Y up, faces +Z, feet at y=0, metres (model space turned by -PI/2 about Y, scaled x1.56)",
+  "bounds_m": {
+    "min": [
+      -1.0093,
+      0,
+      -0.4975
+    ],
+    "max": [
+      1.0093,
+      1.5787,
+      0.4975
+    ]
+  },
+  "bodyBounds_m": {
+    "min": [
+      -1.0093,
+      0,
+      -0.4975
+    ],
+    "max": [
+      1.0093,
+      1.5787,
+      0.4975
+    ]
+  },
+  "face": {
+    "atlas": "face_atlas.png",
+    "tile": 256,
+    "columns": 8,
+    "rows": 5,
+    "width": 2048,
+    "height": 1280,
+    "states": [
+      "open",
+      "blink",
+      "talk1",
+      "talk2"
+    ],
+    "map": {
+      "focus": {
+        "open": 0,
+        "blink": 1,
+        "talk1": 2,
+        "talk2": 3
+      },
+      "neutral": {
+        "open": 4,
+        "blink": 5,
+        "talk1": 6,
+        "talk2": 7
+      },
+      "happy": {
+        "open": 8,
+        "blink": 9,
+        "talk1": 10,
+        "talk2": 11
+      },
+      "excited": {
+        "open": 12,
+        "blink": 13,
+        "talk1": 14,
+        "talk2": 15
+      },
+      "wink": {
+        "open": 16,
+        "blink": 17,
+        "talk1": 18,
+        "talk2": 19
+      },
+      "surprised": {
+        "open": 20,
+        "blink": 21,
+        "talk1": 22,
+        "talk2": 23
+      },
+      "grumpy": {
+        "open": 24,
+        "blink": 25,
+        "talk1": 26,
+        "talk2": 27
+      },
+      "content": {
+        "open": 28,
+        "blink": 29,
+        "talk1": 30,
+        "talk2": 31
+      },
+      "tired": {
+        "open": 32,
+        "blink": 33,
+        "talk1": 34,
+        "talk2": 35
+      },
+      "talk": {
+        "open": 36,
+        "blink": 37,
+        "talk1": 38,
+        "talk2": 39
+      }
+    },
+    "split_v": 0.5472,
+    "split": {
+      "v": 0.5472,
+      "from": "profile",
+      "noClean": [],
+      "profile": {
+        "v": 0.5472,
+        "y": 0.5477,
+        "eyeBottomY": 0.5551,
+        "mouthTopY": 0.5404,
+        "clean": true
+      },
+      "validRows": [
+        131,
+        147
+      ],
+      "perFace": {
+        "focus": [
+          131,
+          169
+        ],
+        "neutral": [
+          130,
+          171
+        ],
+        "happy": [
+          0,
+          166
+        ],
+        "excited": [
+          131,
+          166
+        ],
+        "wink": [
+          129,
+          164
+        ],
+        "surprised": [
+          131,
+          147
+        ],
+        "grumpy": [
+          127,
+          166
+        ],
+        "content": [
+          0,
+          165
+        ],
+        "tired": [
+          123,
+          170
+        ],
+        "talk": [
+          130,
+          172
+        ]
+      }
+    },
+    "talk": {
+      "open": 0,
+      "talk1": 0.22,
+      "talk2": 0.44,
+      "min": -0.35,
+      "max": 0.45
+    },
+    "edgeInk": [],
+    "start": "focus",
+    "glbTexture": "neutral/open",
+    "colours": {
+      "ink": "#1d2433",
+      "lip": "#5a1d2a",
+      "tongue": "#ee7a8a",
+      "teeth": "#f4f1ea"
+    },
+    "style": {
+      "eyes": "pill",
+      "brows": true,
+      "glasses": false,
+      "moustache": false,
+      "cock": 0.012
+    },
+    "decal": {
+      "node": "face",
+      "bone": "body",
+      "material": "face",
+      "area_model": [
+        0.43,
+        0.69,
+        0.13
+      ],
+      "uv": "one tile: u 0..1 = viewer left..right, v 0..1 = top..bottom (glTF / Godot UV origin)"
+    }
+  },
+  "liveFace": true,
+  "moveFace": {
+    "idle": "neutral",
+    "walk": "neutral",
+    "stype": "focus",
+    "type": "focus",
+    "sit": "neutral",
+    "cheer": "happy",
+    "dance": "happy",
+    "wave": "wink",
+    "complain": "grumpy",
+    "sip": "content",
+    "highfive": "excited",
+    "talk": "talk",
+    "smack": "neutral",
+    "smackwalk": "neutral",
+    "pongready": "neutral",
+    "pong": "neutral",
+    "hug": "happy",
+    "smoke": "content",
+    "smokeH": "neutral"
+  },
+  "faces": [
+    "focus",
+    "neutral",
+    "happy",
+    "excited",
+    "wink",
+    "surprised",
+    "grumpy",
+    "content",
+    "tired",
+    "talk"
+  ],
+  "clips": {
+    "idle": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": false
+    },
+    "walk": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1.75,
+      "face": "neutral",
+      "officeOnly": false
+    },
+    "cheer": {
+      "duration": 1.6,
+      "keys": 49,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "happy",
+      "officeOnly": false
+    },
+    "complain": {
+      "duration": 2,
+      "keys": 61,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "grumpy",
+      "officeOnly": false
+    },
+    "dance": {
+      "duration": 1.6,
+      "keys": 49,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "happy",
+      "officeOnly": false
+    },
+    "highfive": {
+      "duration": 1.4,
+      "keys": 43,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    },
+    "sit": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": false
+    },
+    "type": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "stype": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "wave": {
+      "duration": 1,
+      "keys": 31,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "wink",
+      "officeOnly": false
+    },
+    "sip": {
+      "duration": 2,
+      "keys": 61,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "content",
+      "officeOnly": false
+    },
+    "talk": {
+      "duration": 1.4,
+      "keys": 43,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "talk",
+      "officeOnly": false
+    },
+    "smack": {
+      "duration": 1.62,
+      "keys": 50,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": true
+    },
+    "smackwalk": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1.75,
+      "face": "neutral",
+      "officeOnly": true
+    },
+    "pongready": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": true
+    },
+    "pong": {
+      "duration": 0.32,
+      "keys": 11,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": true
+    },
+    "hug": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "happy",
+      "officeOnly": false
+    },
+    "smoke": {
+      "duration": 2.6,
+      "keys": 79,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "content",
+      "officeOnly": false
+    },
+    "smokeH": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": false
+    }
+  },
+  "smack": {
+    "heavy": 1,
+    "wind_s": 0.57,
+    "aimDeg": 35,
+    "armHitDeg": 25,
+    "note": "swing baked for the default smacker (heavy 1) and a same-size target; heavier smackers wind 0.07 s longer per heavy point"
+  },
+  "items": [],
+  "office": {
+    "walkTimeScale": 1.75,
+    "crossfade_s": 0.22,
+    "deskStepBack_m": 0.2808,
+    "notes": [
+      "play walk and smackwalk at timeScale 1.75 (office stride)",
+      "crossfade 0.22 s between moves (smoothstep)",
+      "away from the desk typing spot the root steps back deskStepBack_m for every move but stype",
+      "smack, pong, hug and smoke play once (loop false); smokeH loops; the office also moves the whole character (bob, hop, lean, spin, squash, knock-back, nod): game code, not clips"
+    ]
+  },
+  "glb": {
+    "file": "bot-coral.glb",
+    "bytes": 1093964,
+    "nodes": 15,
+    "meshes": 2,
+    "primitives": 9,
+    "materials": [
+      "body",
+      "screen",
+      "headset",
+      "cream",
+      "glow",
+      "steel",
+      "rubber",
+      "boots",
+      "face"
+    ],
+    "textures": 2,
+    "skins": 1,
+    "joints": 13,
+    "animations": 19,
+    "vertices": 13537,
+    "triangles": 24840
+  }
+}

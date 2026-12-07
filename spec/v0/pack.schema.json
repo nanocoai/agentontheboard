@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentontheboard.dev/spec/v0/pack.schema.json",
+  "title": "Content pack manifest (pack.json)",
+  "description": "A pack is a folder (or a built archive) of data: characters, an office layout, shop items. No code. Paths are relative to the pack root.",
+  "type": "object",
+  "required": ["spec", "id", "name", "version", "license"],
+  "properties": {
+    "spec": { "const": "agent-office-pack/0.1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "license": {
+      "type": "object",
+      "required": ["default"],
+      "description": "SPDX ids. default applies to everything not listed in files.",
+      "properties": {
+        "default": { "type": "string" },
+        "files": { "type": "object", "additionalProperties": { "type": "string" } },
+        "notice": { "type": "string", "description": "Path to a NOTICE/credits file." }
+      }
+    },
+    "requires": { "type": "array", "items": { "type": "string" }, "description": "Other pack ids this pack uses (e.g. default for shared moves)." },
+    "cast": { "type": "array", "items": { "$ref": "#/$defs/character" } },
+    "layouts": { "type": "array", "items": { "$ref": "#/$defs/layout" } },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+    "tabs": {
+      "type": "array",
+      "description": "Shop tabs in display order.",
+      "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "icon": { "type": "string" } } }
+    }
+  },
+  "$defs": {
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "character": {
+      "type": "object",
+      "required": ["id", "name", "model"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "tagline": { "type": "string" },
+        "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "model": { "type": "string", "description": "glTF binary: skinned mesh, skeleton, one animation clip per move (names from the move vocabulary)." },
+        "height_m": { "type": "number", "exclusiveMinimum": 0 },
+        "face": { "type": "string", "description": "Face atlas description (JSON): tiles per expression and state. Optional for characters with mesh faces." },
+        "idle_face": { "type": "string", "description": "The expression it wears while idle when nothing else shows (one of its face atlas expressions, e.g. content for a calm smile). Default: the face description's own (neutral)." },
+        "moves": { "type": "array", "items": { "type": "string" }, "description": "Clips present in the model; must include idle and walk." },
+        "kind": { "enum": ["person", "pet"], "default": "person", "description": "A pet follows a person (the feed's avatar.companion) and never stands in for one. Its model has the pet skeleton and moves (docs/packs.md)." },
+        "lines": {
+          "type": "object",
+          "description": "Short lines the character says now and then, by moment; the client picks one at random. Plain text. Pets: trick (after a trick).",
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 80 }, "maxItems": 32 }
+        },
+        "credits": { "type": "string" }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "required": ["id", "floors"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "units": { "const": "m" },
+        "details": { "type": "string", "description": "Optional JSON file inside the pack with the layout's dressing, which the client draws: signs (place, size and kind; the words come from the feed), effects (light pools, sunbeams, dust, steam), lights with day and evening values, the look (sky, fog, glow, grade), the desks (their parts and the spots where shop items stand) and fixtures (where office upgrades stand). Keys in the layout entry win over the same keys in this file; entries with an id in both lists (rooms, seats) are merged: the entry's keys win and the file adds the rest (a room's door, a seat's chair)." },
+        "floors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "scene"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "scene": { "type": "string", "description": "Built scene file of this floor (lights and lightmaps included)." },
+              "level_y": { "type": "number" }
+            }
+          }
+        },
+        "seats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "position"],
+            "properties": {
+              "id": { "type": "string" }, "floor": { "type": "string" },
+              "position": { "$ref": "#/$defs/vec3" }, "facing": { "type": "number", "description": "Yaw in radians, 0 = +Z." },
+              "pose": { "enum": ["stand", "sit"] },
+              "fill_order": { "type": "integer", "minimum": 0, "description": "People without a seat, or with one the layout lacks, take the free seats in this order, lowest first. Seats without it are never given out that way." }
+            }
+          }
+        },
+        "rooms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "purpose"],
+            "properties": {
+              "id": { "type": "string" }, "floor": { "type": "string" },
+              "purpose": { "enum": ["desks", "focus", "meeting", "lounge", "terrace", "kitchen", "smoke", "court", "stairs", "other"] },
+              "bounds": { "type": "array", "items": { "$ref": "#/$defs/vec3" }, "minItems": 2, "maxItems": 2 },
+              "spots": { "type": "array", "items": { "$ref": "#/$defs/vec3" } },
+              "facing": { "type": "number", "description": "Yaw in radians (0 = +Z) that people face at the room's spots; without it they face the room's middle." },
+              "sign": { "type": "string", "description": "Node path of the room's dynamic sign." },
+                "screen": { "type": "string", "description": "Sign id of the room's screen (a meeting room's TV, a court's scoreboard)." }
+            }
+          }
+        },
+        "navigation": { "type": "string", "description": "Navigation mesh or waypoint graph file." },
+        "cameras": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "position", "target"],
+            "properties": {
+              "id": { "type": "string" }, "position": { "$ref": "#/$defs/vec3" }, "target": { "$ref": "#/$defs/vec3" },
+              "fov": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["id", "name", "kind"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string", "maxLength": 200, "description": "One line for the shop." },
+        "kind": {
+          "enum": ["wearable", "desk", "office", "collectible", "pet", "other"],
+          "description": "wearable (slot hat, back, aura or smack), desk (place desk or floor), office (a fixture, such as an office upgrade), collectible (a card), pet (a companion: `pet` names its cast entry), other."
+        },
+        "tab": { "type": "string" },
+        "slot": { "type": "string", "description": "Wearables: hat, back, outfit, aura, smack (and smoke, racket, which a client may not show yet). Furniture: deskset, chair. Always at the desk: gear. Pets: pet." },
+        "fits": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Outfits: the cast entries of this pack (ids) whose bodies it is made for. Only they wear it; without it, anyone does." },
+        "covers_head": { "type": "boolean", "description": "Outfits: it brings its own headwear, so a worn hat steps aside while it is on." },
+        "place": { "enum": ["desk", "floor"], "description": "Desk items: on the desk top (default) or on the floor beside the desk." },
+        "model": { "type": "string", "description": "glTF binary in the pack: a mesh tree with no skin and no animation clips, metres, +Y up, +Z the front; its origin is the slot's anchor (docs/packs.md, \"Items\"). The parts its motion names are nodes of their own." },
+        "icon": { "type": "string", "description": "256 x 256 PNG with a clear background, for the shop." },
+        "fx": { "type": "string", "description": "Auras: a built-in effect of the client (ring, sparkles, lightning, galaxy). Unknown names show nothing." },
+        "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "An aura's colour, or the item's accent." },
+        "card": { "type": "string", "description": "Collectibles: the card's face, a 512 x 768 PNG in the pack." },
+        "pet": { "type": "string", "description": "Pets: the id of a cast entry of kind pet in this pack (it walks as that pet). Without it, the item's own model follows its person, moving as a whole." },
+        "stays": { "type": "boolean", "description": "Pets: it waits at its person's desk and does not follow them (a bird on its perch)." },
+        "stats": { "type": "object", "additionalProperties": { "type": "number" }, "description": "Numbers the client shows or plays with, such as a smacker's weight (1 light to 5 heavy)." },
+        "price": { "type": "integer", "minimum": 0, "description": "Default price; the server may override." },
+        "rarity": { "enum": ["common", "rare", "epic", "legendary", "unique"] },
+        "level_min": { "type": "integer", "minimum": 1 },
+        "season": { "type": "integer", "minimum": 1 },
+        "attach": {
+          "type": "object",
+          "description": "Where a wearable attaches: a bone of the standard rig and an offset.",
+          "properties": { "bone": { "type": "string" }, "offset": { "$ref": "#/$defs/vec3" }, "rotation": { "$ref": "#/$defs/vec3" }, "scale": { "type": "number" } }
+        },
+        "fixture": { "type": "string", "description": "Office items: the layout's named place (fixtures) where it stands; without it, the item's id." },
+        "board": {
+          "type": "object",
+          "description": "Office items: a list of the upgrade's donors, most first, drawn on the item (a donor wall). With size, a panel of its own with the title on top.",
+          "properties": { "position": { "$ref": "#/$defs/vec3" }, "size": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2 }, "title": { "type": "string", "maxLength": 40 }, "lines": { "type": "integer", "minimum": 1, "maximum": 20 }, "pixel_size": { "type": "number" }, "colour": { "type": "string" } }
+        },
+        "top": { "type": "number", "description": "Desk sets: the height of the desk top in metres (desk items stand on it); 0.78 without it." },
+        "hides": { "type": "array", "items": { "enum": ["monitor", "keyboard"] }, "description": "Desk sets: standard parts of the desk it brings its own of." },
+        "replaces": { "enum": ["monitor", "keyboard"], "description": "Gear: the standard part of the desk it stands in place of." },
+        "floor_x": { "type": "number", "exclusiveMinimum": 0, "description": "Desk sets wider than the standard desk: the floor items stand out at this x on each side (metres)." },
+        "leans": { "type": "boolean", "description": "Floor items that lean over the desk (an arched lamp): as made it reaches out to -X; the client turns it so it always leans over the desk." },
+        "hit": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Smackers: what a hit with it does. stats.weight (1 light to 5 heavy) sets how hard it lands.",
+          "properties": {
+            "word": { "type": "string", "maxLength": 16, "description": "The comic word over the hit, such as CLACK!" },
+            "debris": { "enum": ["keys", "feathers", "crumbs", "sparks", "glass", "water", "bubbles"], "description": "What flies off the hit." },
+            "stars": { "type": "integer", "minimum": 1, "maximum": 9, "description": "How many stars (or birds) circle the one it hit." },
+            "sound": { "enum": ["clack", "squeak", "crunch", "boing", "splat", "clang", "zap", "thud"], "description": "One of the client's hit sounds." },
+            "grabs": { "enum": ["keyboard"], "description": "The smacker is a part of the desk: the one who swings takes it off their desk first." }
+          }
+        },
+        "motion": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/move" },
+          "description": "Hats, back items, desk items, desk sets, chairs, floor items, card figures and office items: parts that move or glow on a loop, which the client plays (docs/packs.md, \"Moving parts\"). Data only."
+        }
+      }
+    },
+    "move": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prop", "wave", "freq"],
+      "oneOf": [{ "required": ["node"], "not": { "required": ["material"] } }, { "required": ["material"], "not": { "required": ["node"] } }],
+      "description": "One move: what changes (a node or a material of the item's model, and which value) and how it changes over time.",
+      "properties": {
+        "node": {
+          "type": "string", "pattern": "^[a-z][a-z0-9_]*$",
+          "not": { "pattern": "[-_](noimp|col|convcol|colonly|convcolonly|rigid|occ|occonly|navmesh|vehicle|wheel)[0-9_]*$" },
+          "description": "The name of a node in the item's model; it moves with everything under it. A plain name that does not end in a word a scene importer reads as an order (_col, _noimp, _wheel, ...)."
+        },
+        "material": { "type": "string", "minLength": 1, "description": "The name of a material in the item's model; every surface with it changes." },
+        "prop": {
+          "enum": ["rotation.x", "rotation.y", "rotation.z", "position.x", "position.y", "position.z", "scale", "scale.x", "scale.y", "scale.z", "glow", "hue", "colour_hue", "brightness", "alpha"],
+          "description": "Nodes: rotation (radians, turned in X, Y, Z order), position (metres, in the parent's frame), scale (a factor; scale: all three). Materials: glow (a factor on its emission strength), hue (its emission colour's hue in turns), colour_hue (its base colour's hue), brightness (a factor on its base colour, in linear light), alpha (a factor on its opacity)."
+        },
+        "wave": {
+          "enum": ["sine", "half", "saw", "square", "line"],
+          "description": "With a = freq * t + phase: sine base + amp * sin(a); half base + amp * max(0, sin(a)) ^ power; saw base + amp * fract(a / 2 pi); square base + amp while sin(a) > threshold, else base; line base + freq * t."
+        },
+        "base": { "type": "number", "description": "Without it: a node's own value in the model; 1 for glow, brightness and alpha; the material's own hue for hue and colour_hue." },
+        "amp": { "type": "number", "description": "The size of the wave (1 without it)." },
+        "freq": { "type": "number", "minimum": -60, "maximum": 60, "description": "Radians a second (line: the change a second)." },
+        "phase": { "type": "number", "description": "Radians (0 without it)." },
+        "power": { "type": "number", "minimum": 1, "maximum": 8, "description": "half: the power of the wave (1 without it)." },
+        "threshold": { "type": "number", "minimum": -1, "maximum": 1, "description": "square: where sin(a) turns it on (0 without it)." }
+      }
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentontheboard.dev/spec/v0/live.schema.json",
+  "title": "Live socket messages",
+  "description": "WebSocket at /v0/live. Text frames, one JSON message each. The client authenticates in its first message. The server pushes feed changes as they happen; clients may also poll GET /v0/feed?since=cursor.",
+  "type": "object",
+  "required": ["t"],
+  "oneOf": [
+    { "$ref": "#/$defs/hello" },
+    { "$ref": "#/$defs/welcome" },
+    { "$ref": "#/$defs/feed" },
+    { "$ref": "#/$defs/watch" },
+    { "$ref": "#/$defs/shop" },
+    { "$ref": "#/$defs/clap" },
+    { "$ref": "#/$defs/matchState" },
+    { "$ref": "#/$defs/ping" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "hello": {
+      "description": "client -> server, first message.",
+      "type": "object",
+      "required": ["t", "token"],
+      "properties": {
+        "t": { "const": "hello" },
+        "token": { "type": "string", "description": "The OIDC access token (never logged by servers)." },
+        "cursor": { "type": "string", "description": "Last feed cursor the client has; the server sends what changed since." },
+        "watching": { "type": "boolean", "default": true }
+      }
+    },
+    "welcome": {
+      "description": "server -> client, after a valid hello.",
+      "type": "object",
+      "required": ["t", "person"],
+      "properties": { "t": { "const": "welcome" }, "person": { "type": "string" }, "cursor": { "type": "string" } }
+    },
+    "feed": {
+      "description": "server -> client: a change to the snapshot. Either a whole new snapshot (full) or top-level sections that replace the client's copy, plus new events to append.",
+      "type": "object",
+      "required": ["t", "cursor"],
+      "properties": {
+        "t": { "const": "feed" },
+        "cursor": { "type": "string" },
+        "full": { "type": "object", "description": "A complete snapshot (feed.schema.json)." },
+        "replace": {
+          "type": "object",
+          "description": "Top-level snapshot sections that replace the client's copy, e.g. {presence: {...}, scores: {...}}.",
+          "propertyNames": { "enum": ["office", "people", "presence", "waits", "scores", "team", "shop", "rooms", "collectibles", "matches", "whats_new", "live"] }
+        },
+        "events": { "type": "array", "description": "New events to append (feed.schema.json#/$defs/event)." }
+      }
+    },
+    "watch": {
+      "description": "both ways: the sender opened or closed the office (server relays to everyone).",
+      "type": "object",
+      "required": ["t", "watching"],
+      "properties": { "t": { "const": "watch" }, "person": { "type": "string" }, "watching": { "type": "boolean" } }
+    },
+    "shop": {
+      "description": "both ways: the sender opened or closed the shop, or tried an item on. Client sends {t, on, item?}; server relays a person's first open, last close and each item tried while it is open, with person and at (the feed's live.shoppers lists who has it open).",
+      "type": "object",
+      "required": ["t", "on"],
+      "properties": {
+        "t": { "const": "shop" },
+        "person": { "type": "string" },
+        "on": { "type": "boolean" },
+        "item": { "type": "string", "maxLength": 80, "description": "the catalogue item id the person is trying on" },
+        "at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "clap": {
+      "description": "both ways: a clap everyone sees. Client sends {t, target?}; server relays with person and at.",
+      "type": "object",
+      "required": ["t"],
+      "properties": {
+        "t": { "const": "clap" },
+        "person": { "type": "string" },
+        "target": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "matchState": {
+      "description": "both ways, live 1-vs-1 matches: players send their inputs and state; the server relays each message to the other player only (all of their sockets), and only while the challenge is accepted (or for a short while after the result). A refused message gets one error with code forbidden and the match id.",
+      "type": "object",
+      "required": ["t", "match"],
+      "properties": {
+        "t": { "const": "match" },
+        "match": { "type": "string" },
+        "person": { "type": "string", "description": "server to client: the sender" },
+        "conn": { "type": "string", "description": "server to client: the sender's socket (a player keeps to one socket of the other player)" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "state": { "type": "object", "description": "Game-specific payload; padel: see docs/model.md (Matches)." }
+      }
+    },
+    "ping": {
+      "type": "object",
+      "required": ["t"],
+      "properties": { "t": { "enum": ["ping", "pong"] } }
+    },
+    "error": {
+      "type": "object",
+      "required": ["t", "code"],
+      "properties": { "t": { "const": "error" }, "code": { "type": "string" }, "message": { "type": "string" }, "match": { "type": "string", "description": "code forbidden: the match the refused message was for" } }
+    }
+  }
+}

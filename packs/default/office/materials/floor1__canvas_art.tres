@@ -1,0 +1,16 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/office/floor1_3.jpg" id="1_dhmds"]
+
+[resource]
+resource_name = "canvas_art"
+albedo_texture = ExtResource("1_dhmds")
+roughness = 0.45
+texture_filter = 5
+texture_repeat = false
+metadata/extras = {
+"env_intensity": 0.5,
+"note": "drawn in code by the web office; embedded",
+"source": "canvas"
+}
+metadata/_gltf_primary_texture_coord = 0

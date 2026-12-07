@@ -1,0 +1,10 @@
+[
+  { "id": "wear", "name": "Wear" },
+  { "id": "desk", "name": "Desk" },
+  { "id": "furniture", "name": "Desks and chairs" },
+  { "id": "pets", "name": "Pets" },
+  { "id": "smack", "name": "Smackers" },
+  { "id": "racket", "name": "Rackets", "icon": "🎾" },
+  { "id": "office", "name": "Office upgrades" },
+  { "id": "cards", "name": "Cards" }
+]

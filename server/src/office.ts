@@ -1,0 +1,556 @@
+// The office: config + store + identity map + rules engine + connectors, and the loop that keeps them in step.
+// Sources are synced on their poll interval (or pushed by webhooks); every sync stores events, pays rules, keeps the
+// list of open waits and presence, and tells listeners (the live socket) which feed sections changed.
+import { createHash } from 'node:crypto';
+import { join, resolve } from 'node:path';
+import { loadConfig, scopesOf, readOverrides, writeOverrides, gameName, type OfficeConfig, type Overrides, type SourceConfig } from './config.ts';
+import { Store, type Section } from './store.ts';
+import { IdentityMap } from './identity.ts';
+import { RulesEngine } from './rules/engine.ts';
+import { deriveBalance, type Balance } from './rules/balances.ts';
+import { notPaidLines, type NotPaidLine } from './rules/not-paid.ts';
+import { makeConnector, type Connector, type SyncOutput, type WaitInput, type ScopeInfo, type PresenceInput } from './connectors/types.ts';
+import type { PushOutput } from './connectors/webhook.ts';
+import { FEED_KINDS, INTERNAL_KINDS, systemClock, type Clock, type NormalizedEvent, type Privacy, type StoredEvent, type Viewer, type WaitRecord } from './types.ts';
+import { DAY, HOUR, MINUTE, iso, ms, clockCrossing, clockMs } from './time.ts';
+import { log, errMsg } from './log.ts';
+import './connectors/github.ts';
+import './connectors/webhook.ts';
+import './connectors/plugins.ts';
+
+const KNOWN_KINDS = new Set<string>([...FEED_KINDS, ...INTERNAL_KINDS]);
+const CHANGE_LOG_KEEP = 20_000;
+/** The source whose scopes give this source's privacy: a GitHub source in referenced mode takes it from refs_from. */
+function privacyFrom(s: SourceConfig): string | null {
+  const o = (s.options || {}) as Record<string, unknown>;
+  return s.type === 'github' && o.mode === 'referenced' && typeof o.refs_from === 'string' && o.refs_from !== s.id ? o.refs_from : null;
+}
+export interface ChangeNote { sections: Set<Section>; events: StoredEvent[]; cursor: string }
+export interface PresenceState { state: 'working' | 'around' | 'away' | 'offline'; since: string; last_active_at?: string; task?: { title: string; until?: string; scope?: string; source?: string }; activity?: string }
+
+export class Office {
+  cfg: OfficeConfig;
+  store: Store;
+  ids: IdentityMap;
+  engine: RulesEngine;
+  clock: Clock;
+  connectors = new Map<string, Connector>();
+  private timers: NodeJS.Timeout[] = [];
+  private listeners = new Set<(c: ChangeNote) => void>();
+  private syncing = new Map<string, Promise<void>>();
+  private balanceCache: { key: string; map: Map<string, Balance> } | null = null;
+  private notPaidCache: { key: string; map: Map<string, NotPaidLine[]> } | null = null;
+  watchers = new Map<string, number>();
+  /** people with the shop open: person → open sockets */
+  shoppers = new Map<string, number>();
+  claps = 0;
+
+  constructor(cfg: OfficeConfig, opts: { clock?: Clock; store?: Store; dataDir?: string } = {}) {
+    this.cfg = cfg;
+    this.clock = opts.clock || systemClock;
+    const dir = opts.dataDir || resolve(cfg.dir, cfg.server.data_dir || 'data');
+    this.store = opts.store || new Store(join(dir, `${cfg.office.id}.sqlite`));
+    this.ids = new IdentityMap(cfg, this.store);
+    this.engine = new RulesEngine(cfg, this.store, this.ids);
+    this.buildConnectors();
+    this.store.tx(() => { this.engine.applyOpening(); this.syncNews(); });
+  }
+
+  static fromFile(path: string, opts: { clock?: Clock; dataDir?: string } = {}): Office { return new Office(loadConfig(path), opts); }
+  now(): number { return this.clock.now(); }
+
+  private buildConnectors(): void {
+    for (const c of this.connectors.values()) c.close?.();
+    this.connectors.clear();
+    for (const s of this.cfg.sources) {
+      if (s.enabled === false) continue;
+      try {
+        this.connectors.set(s.id, makeConnector({
+          source: s, config: this.cfg, store: this.store, now: () => this.now(),
+          token: () => (s.token_env ? process.env[s.token_env] || null : null),
+          secret: () => (s.secret_env ? process.env[s.secret_env] || null : null),
+          cache: { get: (k) => this.store.kv<unknown>(`judge:${s.id}:${k}`, undefined), set: (k, v) => this.store.setKv(`judge:${s.id}:${k}`, v) },
+        }));
+      } catch (e) {
+        log.error('source not started', { source: s.id, error: errMsg(e) });
+        this.store.setSourceState(s.id, { ok: false, error: errMsg(e) });
+      }
+    }
+  }
+
+  // ---- change notifications (cursor = "<change version>.<event seq>") ----
+  cursor(): string { return `${this.store.version()}.${this.store.eventSeq()}`; }
+  onChange(fn: (c: ChangeNote) => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  changed(sections: Iterable<Section>, events: StoredEvent[] = []): void {
+    const set = new Set(sections);
+    if (!set.size && !events.length) return;
+    if (set.has('scores')) { this.balanceCache = null; this.notPaidCache = null; }
+    this.store.touch(set.size ? set : ['live']);
+    const note = { sections: set, events, cursor: this.cursor() };
+    for (const fn of this.listeners) { try { fn(note); } catch (e) { log.warn('listener failed', { error: errMsg(e) }); } }
+  }
+
+  // ---- running ----
+  start(): void {
+    for (const [id, c] of this.connectors) {
+      const s = this.cfg.sources.find((x) => x.id === id)!;
+      if (c.push && s.mode !== 'recorded') continue;
+      const every = Math.max(5, s.poll_seconds ?? 60) * 1000;
+      void this.syncSource(id);
+      this.timers.push(setInterval(() => void this.syncSource(id), every));
+    }
+    this.timers.push(setInterval(() => { try { this.tick(); } catch (e) { log.error('tick failed', { error: errMsg(e) }); } }, 30_000));
+    this.tick();
+  }
+  stop(): void {
+    for (const t of this.timers) clearInterval(t);
+    this.timers = [];
+    for (const c of this.connectors.values()) c.close?.();
+  }
+  close(): void { this.stop(); this.store.close(); }
+
+  /** One sync of one polling source (never two at once for the same source). */
+  syncSource(id: string): Promise<void> {
+    const running = this.syncing.get(id);
+    if (running) return running;
+    const p = this.doSync(id).finally(() => this.syncing.delete(id));
+    this.syncing.set(id, p);
+    return p;
+  }
+  async syncAll(): Promise<void> {
+    // sources other sources read from (boards before the GitHub check of their PRs) go first
+    const order = [...this.connectors.keys()].sort((a, b) => this.syncRank(a) - this.syncRank(b));
+    for (const id of order) await this.syncSource(id);
+    this.tick();
+  }
+  private syncRank(id: string): number {
+    const s = this.cfg.sources.find((x) => x.id === id);
+    return s?.options?.refs_from ? 1 : 0;
+  }
+  private async doSync(id: string): Promise<void> {
+    const c = this.connectors.get(id);
+    if (!c) return;
+    const st = this.store.sourceState(id);
+    try {
+      const r = await c.fetchSince(st.cursor);
+      let out: SyncOutput | PushOutput;
+      if (c.push) {
+        const { batchOutput, toBatch } = await import('./connectors/webhook.ts');
+        const parts = r.items.map((d) => batchOutput(toBatch(d), this.now()));
+        out = { events: parts.flatMap((p) => p.events), open: parts.flatMap((p) => p.open || []), close: parts.flatMap((p) => p.close || []), presence: parts.flatMap((p) => p.presence || []) };
+      } else if (c.analyze) out = await c.analyze(this.now());
+      else out = { events: r.items.flatMap((it) => c.normalize(it)) };
+      const n = this.ingest(id, out);
+      this.store.setSourceState(id, { cursor: r.cursor, ok: true, items: r.items.length, events: n });
+      if (out.stats) this.store.setKv(`stats:${id}`, out.stats);
+    } catch (e) {
+      log.warn('source sync failed', { source: id, error: errMsg(e) });
+      this.store.setSourceState(id, { ok: false, error: errMsg(e) });
+    }
+  }
+
+  /** Stores what a source produced, pays the rules, keeps waits and presence. Returns how many events were new or changed. */
+  ingest(sourceId: string, out: SyncOutput | PushOutput): number {
+    const c = this.connectors.get(sourceId);
+    const now = this.now();
+    const sections = new Set<Section>();
+    const fresh: StoredEvent[] = [];
+    this.store.tx(() => {
+      for (const e of out.events) {
+        if (!KNOWN_KINDS.has(e.kind) || !e.id || !Number.isFinite(ms(e.at))) continue;
+        const hash = createHash('sha1').update(JSON.stringify([e.kind, e.at, e.actor, e.targets, e.subject, e.text, e.scope, e.data])).digest('hex');
+        const r = this.store.putEvent(sourceId, e, hash);
+        if (r !== 'same') { const se = this.store.event(sourceId + ':' + e.id); if (se) fresh.push(se); }
+      }
+      if (out.scopes) this.putScopes(sourceId, out.scopes);
+      const paid = this.engine.scoreEvents(fresh, now);
+      if (paid.size) sections.add('scores');
+      for (const p of this.settleOwes(fresh)) { sections.add('scores'); sections.add('matches'); void p; }
+      if (c?.ownsWaits && out.waits) { if (this.reconcileWaits(sourceId, out.waits, out.closed || [], now, fresh)) sections.add('waits'); }
+      const push = out as PushOutput;
+      if (push.open?.length || push.close?.length) { if (this.applyWaitDeltas(sourceId, push.open || [], push.close || [], now, fresh)) sections.add('waits'); }
+      if (out.presence?.length && this.putPresence(sourceId, out.presence)) sections.add('presence');
+      if (out.queue !== undefined) { this.store.setKv(`queue:${sourceId}`, out.queue); sections.add('team'); }
+      if (fresh.some((e) => e.kind !== 'seen')) { sections.add('team'); sections.add('presence'); }
+    });
+    const visible = fresh.filter((e) => (FEED_KINDS as readonly string[]).includes(e.kind));
+    if (sections.size || visible.length) { this.tickInner(now, sections); this.changed(sections, visible); }
+    return fresh.length;
+  }
+
+  private putScopes(sourceId: string, scopes: ScopeInfo[]): void {
+    const cur = this.store.kv<Record<string, ScopeInfo>>(`scopes:${sourceId}`, {});
+    let diff = false;
+    for (const s of scopes) { if (JSON.stringify(cur[s.id]) !== JSON.stringify(s)) { cur[s.id] = s; diff = true; } }
+    if (diff) this.store.setKv(`scopes:${sourceId}`, cur);
+  }
+
+  // ---- waits ----
+  private waitEvent(w: WaitRecord & { toIdentities: string[] }, kind: 'wait_opened' | 'wait_closed', at: number): StoredEvent | null {
+    const id = `wait:${w.id}:${kind === 'wait_opened' ? 'opened' : 'closed'}:${ms(w.since)}`;
+    const e: NormalizedEvent = {
+      id, kind, at: iso(at), actor: w.from ?? undefined, targets: w.toIdentities, scope: w.scope ?? undefined,
+      subject: w.subject, text: kind === 'wait_opened' ? w.text : undefined, data: { wait: w.id, reason: w.closed_reason ?? undefined },
+    };
+    const src = w.source;
+    if (this.store.putEvent(src, e, id) === 'same') return null;
+    return this.store.event(src + ':' + id);
+  }
+  private rowFor(sourceId: string, w: WaitInput): WaitRecord & { fromIdentity: string | null; toIdentities: string[] } {
+    return {
+      id: `${sourceId}:${w.id}`, source: sourceId, from: this.ids.payee(this.ids.resolve(w.from, sourceId)), fromIdentity: w.from,
+      to: [], toIdentities: w.to, since: iso(w.since), kind: w.kind, subject: w.subject, text: w.text, full_text: w.full_text, summary: w.summary,
+      refs: w.refs, scope: w.scope ?? null, state: 'open', closed_at: null, closed_reason: null,
+      data: { ...(w.data || {}), exempt: w.exempt ?? null, reply_to: w.reply_to ?? null, follow_ups: w.follow_ups?.length ? w.follow_ups : null, links: w.links?.length ? w.links : null },
+    };
+  }
+  private sameWait(a: WaitRecord & { toIdentities: string[] }, b: WaitRecord & { toIdentities: string[] }): boolean {
+    const k = (x: WaitRecord & { toIdentities: string[] }) => JSON.stringify([x.from, x.toIdentities, x.since, x.kind, x.subject, x.text, x.full_text, x.summary, x.refs, x.scope, x.state, x.data]);
+    return k(a) === k(b);
+  }
+  /** Sources that see all their open waits: upsert the list, close what is gone. */
+  private reconcileWaits(sourceId: string, list: WaitInput[], closed: Array<{ id: string; why: string; at: number }>, now: number, fresh: StoredEvent[]): boolean {
+    let changed = false;
+    const seen = new Set<string>();
+    const lockMs = this.cfg.rules.waits.reopen_lock_days * DAY;
+    for (const w of list) {
+      const row = this.rowFor(sourceId, w);
+      seen.add(row.id);
+      const old = this.store.waitRows('id = ?', row.id)[0];
+      if (old && old.state === 'closed') {
+        // an expired ask stays closed while it is the same ask (same start)
+        if (old.closed_reason === 'expired' && old.since === row.since) continue;
+        row.data = { ...row.data, locked_until: old.data?.locked_until ?? iso(ms(old.closed_at || iso(now)) + lockMs), reopened: true };
+      } else if (old?.data?.locked_until) row.data = { ...row.data, locked_until: old.data.locked_until, reopened: true };
+      if (old && this.sameWait(old, row)) continue;
+      this.store.putWait(row);
+      changed = true;
+      if (!old || old.state === 'closed' || old.since !== row.since) { const e = this.waitEvent(row, 'wait_opened', row.since > iso(now) ? now : ms(row.since)); if (e) fresh.push(e); }
+    }
+    const why = new Map(closed.map((c) => [`${sourceId}:${c.id}`, c]));
+    for (const old of this.store.waitRows("source = ? AND state = 'open'", sourceId)) {
+      if (seen.has(old.id)) continue;
+      const c = why.get(old.id);
+      const at = Math.min(now, Math.max(ms(old.since), c?.at ?? now));
+      if (this.store.closeWait(old.id, iso(at), c?.why || 'gone')) {
+        changed = true;
+        const e = this.waitEvent({ ...old, closed_reason: c?.why || 'gone' }, 'wait_closed', at);
+        if (e) fresh.push(e);
+      }
+    }
+    return changed;
+  }
+  /** Push sources (webhooks): open these, close those. */
+  private applyWaitDeltas(sourceId: string, open: WaitInput[], close: Array<{ id: string; why: string; at: number }>, now: number, fresh: StoredEvent[]): boolean {
+    let changed = false;
+    for (const w of open) {
+      const row = this.rowFor(sourceId, w);
+      const old = this.store.waitRows('id = ?', row.id)[0];
+      if (old && this.sameWait(old, row)) continue;
+      this.store.putWait(row);
+      changed = true;
+      if (!old || old.state === 'closed') { const e = this.waitEvent(row, 'wait_opened', Math.min(now, w.since)); if (e) fresh.push(e); }
+    }
+    for (const c of close) {
+      const id = `${sourceId}:${c.id}`;
+      const old = this.store.waitRows('id = ?', id)[0];
+      if (!old || old.state !== 'open') continue;
+      const at = Math.min(now, Math.max(ms(old.since), c.at));
+      if (this.store.closeWait(id, iso(at), c.why)) { changed = true; const e = this.waitEvent({ ...old, closed_reason: c.why }, 'wait_closed', at); if (e) fresh.push(e); }
+    }
+    return changed;
+  }
+  /** Open waits that counted the expiry limit close at the moment they crossed it. */
+  private expireWaits(now: number): boolean {
+    const H = this.cfg.rules.waits.expire_hours;
+    if (H == null) return false;
+    let changed = false;
+    const c = this.engine.clock();
+    for (const w of this.store.waitRows("state = 'open'")) {
+      const at = clockCrossing(c, ms(w.since), H * HOUR);
+      if (at <= now && this.store.closeWait(w.id, iso(at), 'expired')) { changed = true; this.waitEvent({ ...w, closed_reason: 'expired' }, 'wait_closed', at); }
+    }
+    return changed;
+  }
+  openWaits(): Array<WaitRecord & { fromIdentity: string | null; toIdentities: string[] }> { return this.store.waitRows("state = 'open'"); }
+  /** Person ids a wait waits on (players and shown people). */
+  waitTargets(w: { toIdentities: string[]; source: string }): string[] {
+    return [...new Set(w.toIdentities.slice(0, this.cfg.rules.waits.max_targets).map((t) => this.ids.payee(this.ids.resolve(t, w.source))).filter((p): p is string => !!p))];
+  }
+
+  // ---- presence ----
+  private putPresence(sourceId: string, list: PresenceInput[]): boolean {
+    const cur = this.store.kv<Record<string, { lastSeen?: number; lastActive?: number; task?: PresenceInput['task'] | null; source: string }>>(`presence:${sourceId}`, {});
+    const next: typeof cur = {};
+    for (const p of list) {
+      const person = this.ids.payee(this.ids.resolve(p.identity, sourceId));
+      if (!person) continue;
+      const o = next[person] || { source: sourceId };
+      o.lastSeen = Math.max(o.lastSeen || 0, p.lastSeen || 0) || undefined;
+      o.lastActive = Math.max(o.lastActive || 0, p.lastActive || 0) || undefined;
+      if (p.task && (!o.task || (p.task.until || 0) > (o.task.until || 0))) o.task = p.task;
+      next[person] = o;
+    }
+    const diff = JSON.stringify(cur) !== JSON.stringify(next);
+    if (diff) this.store.setKv(`presence:${sourceId}`, next);
+    return diff;
+  }
+  /** When a person was last seen or active, by any source or work event (ms; 0 = never). The padel "away" rule. */
+  seenAt(person: string, now = this.now()): number {
+    const o = this.mergedPresence(now).get(person);
+    return o ? Math.max(o.lastSeen, o.lastActive) : 0;
+  }
+
+  /** The newest pull request the person wrote, seen in the last 30 days: the event id (the review a lost match owes
+   * goes to one of the winner's pull requests; the feed shows this one, as the reader may see it). */
+  lastPullRequest(person: string, now = this.now()): string | null {
+    for (const e of this.store.eventsAbout('pull_request', iso(now - 30 * DAY), 2000)) {
+      if (!e.subject?.author) continue;
+      if (this.ids.payee(this.ids.resolve(e.subject.author, e.source)) === person) return e.id;
+    }
+    return null;
+  }
+
+  /** Presence of every shown person now. */
+  presence(now = this.now()): Map<string, PresenceState> {
+    const P = this.cfg.rules.presence;
+    const merged = this.mergedPresence(now);
+    const saved = this.store.kv<Record<string, { state: string; since: string }>>('presence:states', {});
+    const out = new Map<string, PresenceState>();
+    for (const person of this.cfg.people) {
+      if (person.shown === false) continue;
+      const o = merged.get(person.id) || { lastSeen: 0, lastActive: 0 };
+      const seen = Math.max(o.lastSeen, o.lastActive);
+      const state: PresenceState['state'] = (o.lastActive && now - o.lastActive < P.working_minutes * MINUTE) || o.task ? 'working'
+        : seen && now - seen < P.around_minutes * MINUTE ? 'around' : seen && now - seen < P.away_hours * HOUR ? 'away' : 'offline';
+      const prev = saved[person.id];
+      const since = prev && prev.state === state ? prev.since : iso(now);
+      saved[person.id] = { state, since };
+      out.set(person.id, {
+        state, since,
+        last_active_at: o.lastActive ? iso(o.lastActive) : undefined,
+        task: o.task ? { title: o.task.title, until: o.task.until ? iso(o.task.until) : undefined, scope: o.task.scope, source: o.task.source } : undefined,
+      });
+    }
+    this.store.setKv('presence:states', saved);
+    return out;
+  }
+
+  /** Presence of every person merged over the sources, with work events as activity. */
+  private mergedPresence(now: number): Map<string, { lastSeen: number; lastActive: number; task?: PresenceInput['task'] & { source?: string } }> {
+    const merged = new Map<string, { lastSeen: number; lastActive: number; task?: PresenceInput['task'] & { source?: string } }>();
+    for (const s of this.cfg.sources) {
+      const kv = this.store.kv<Record<string, { lastSeen?: number; lastActive?: number; task?: PresenceInput['task'] | null }>>(`presence:${s.id}`, {});
+      for (const [p, v] of Object.entries(kv)) {
+        const o = merged.get(p) || { lastSeen: 0, lastActive: 0 };
+        o.lastSeen = Math.max(o.lastSeen, v.lastSeen || 0);
+        o.lastActive = Math.max(o.lastActive, v.lastActive || 0);
+        if (v.task && (!v.task.until || v.task.until > now)) o.task = { ...v.task, source: s.id };
+        merged.set(p, o);
+      }
+    }
+    // work events count as activity too
+    for (const r of this.store.all("SELECT source, actor, MAX(at) AS at FROM events WHERE at >= ? AND actor IS NOT NULL AND kind NOT IN ('wait_opened','wait_closed','penalty','gift') GROUP BY source, actor", iso(now - DAY))) {
+      const p = this.ids.payee(this.ids.resolve(String(r.actor), String(r.source)));
+      if (!p) continue;
+      const o = merged.get(p) || { lastSeen: 0, lastActive: 0 };
+      o.lastActive = Math.max(o.lastActive, ms(String(r.at)));
+      merged.set(p, o);
+    }
+    return merged;
+  }
+
+  // ---- time ----
+  /** Penalties, gifts, expiries, match timers. Call about every 30 seconds. */
+  tick(now = this.now()): void {
+    const sections = new Set<Section>();
+    this.tickInner(now, sections);
+    // presence states move with time
+    const before = JSON.stringify(this.store.kv('presence:states', {}));
+    this.presence(now);
+    if (JSON.stringify(this.store.kv('presence:states', {})) !== before) sections.add('presence');
+    // the open penalty amounts grow with time
+    const waitKey = this.openWaits().map((w) => `${w.id}:${this.engine.waitStatus(w, w.toIdentities.slice(0, this.cfg.rules.waits.max_targets).length, now).now}`).join('|');
+    if (waitKey !== this.store.kv('tick:waits', '')) { this.store.setKv('tick:waits', waitKey); sections.add('waits'); }
+    this.changed(sections);
+    // deltas span at most a few thousand changes (older cursors get the snapshot), so older entries are not needed
+    this.store.pruneChanges(CHANGE_LOG_KEEP);
+  }
+  private tickInner(now: number, sections: Set<Section>): void {
+    this.store.tx(() => {
+      if (this.expireWaits(now)) sections.add('waits');
+      if (this.engine.tick(now).size) sections.add('scores');
+      if (this.matchTimers(now)) { sections.add('matches'); sections.add('scores'); }
+      if (this.roomTimers(now)) sections.add('rooms');
+    });
+  }
+
+  // ---- matches: stale challenges expire, review debts lapse ----
+  private matchTimers(now: number): boolean {
+    const M = this.cfg.shop.matches;
+    let changed = false;
+    for (const c of this.store.all("SELECT id, at FROM challenges WHERE state IN ('open','accepted')")) {
+      if (ms(String(c.at)) + M.challenge_expires_hours * HOUR <= now) { this.store.run("UPDATE challenges SET state = 'expired' WHERE id = ?", String(c.id)); changed = true; }
+    }
+    for (const o of this.store.all("SELECT id, until FROM owes WHERE state = 'open'")) {
+      if (ms(String(o.until)) <= now) { this.store.run("UPDATE owes SET state = 'lapsed' WHERE id = ?", String(o.id)); changed = true; }
+    }
+    return changed;
+  }
+  /** A loser who reviews the winner's pull request in time gets the reward. */
+  private settleOwes(events: StoredEvent[]): string[] {
+    const paid: string[] = [];
+    const reviews = events.filter((e) => e.kind === 'approved' || e.kind === 'changes_requested');
+    if (!reviews.length) return paid;
+    for (const o of this.store.all("SELECT * FROM owes WHERE state = 'open'")) {
+      for (const e of reviews) {
+        const t = ms(e.at);
+        if (t < ms(String(o.at)) || t > ms(String(o.until))) continue;
+        const actor = this.ids.payee(this.ids.resolve(e.actor, e.source));
+        const author = this.ids.payee(this.ids.resolve(e.subject?.author, e.source));
+        if (actor !== o.person || author !== o.to_p) continue;
+        this.store.run("UPDATE owes SET state = 'paid' WHERE id = ?", String(o.id));
+        const text = `${gameName(this.cfg.shop.matches.game)} debt paid: reviewed ${this.ids.firstName(String(o.to_p))}'s PR`;
+        if (this.store.appendLedger({ id: `gift:owe:${o.id}`, person: String(o.person), at: e.at, rule: 'review_owed_paid', kind: 'gift', xp: 0, coins: this.cfg.shop.matches.review_reward_coins, text, group_key: null })) paid.push(String(o.person));
+        break;
+      }
+    }
+    return paid;
+  }
+  private roomTimers(now: number): boolean {
+    let changed = false;
+    for (const r of this.store.all('SELECT room, until FROM rooms WHERE permanent = 0')) if (r.until && ms(String(r.until)) <= now) { this.store.run('DELETE FROM rooms WHERE room = ?', String(r.room)); changed = true; }
+    // a room that frees up goes to the first collector who waits for one
+    return this.serveRoomQueue(now) || changed;
+  }
+
+  /** Collectors who wait for a focus room (rooms:queue), first come first served: one who rents a room keeps it for
+   * good, the others get the free rooms in catalog order. True when a room or the queue changed. */
+  serveRoomQueue(now: number): boolean {
+    const S = this.store;
+    const queue = S.kv<string[]>('rooms:queue', []);
+    if (!queue.length) return false;
+    const wait: string[] = [];
+    for (const p of queue) {
+      const mine = S.get('SELECT permanent FROM rooms WHERE holder = ?', p);
+      if (mine) { if (!Number(mine.permanent)) S.run('UPDATE rooms SET permanent = 1, until = NULL WHERE holder = ?', p); continue; }
+      const free = this.cfg.shop.rooms.list.find((r) => !S.get('SELECT 1 FROM rooms WHERE room = ?', r.id));
+      if (free) S.run('INSERT INTO rooms (room, holder, from_at, until, permanent) VALUES (?,?,?,NULL,1)', free.id, p, iso(now));
+      else wait.push(p);
+    }
+    if (wait.length === queue.length) return false;
+    S.setKv('rooms:queue', wait);
+    return true;
+  }
+
+  // ---- balances (derived, cached until the ledger or inventory changes) ----
+  balances(now = this.now()): Map<string, Balance> {
+    const key = `${this.store.ledgerSeq()}:${this.store.get('SELECT COUNT(*) AS n, MAX(at) AS m FROM inventory')?.n}:${this.store.kv('tick:waits', '')}:${this.cfg.hash}`;
+    if (this.balanceCache && this.balanceCache.key === key) return this.balanceCache.map;
+    const map = new Map<string, Balance>();
+    const waits = new Map(this.store.waitRows().map((w) => [w.id, w]));
+    const c = this.engine.clock();
+    const waitInfo = (id: string) => {
+      const w = waits.get(id); if (!w) return null;
+      const st = this.engine.waitStatus(w, w.toIdentities.slice(0, this.cfg.rules.waits.max_targets).length, now);
+      const end = w.state === 'open' ? now : ms(w.closed_at || iso(now));
+      return { open: w.state === 'open', from: w.from, capped: st.now >= st.cap, hours: Math.floor(clockMs(c, ms(w.since), end) / HOUR) };
+    };
+    for (const p of this.ids.players()) map.set(p, deriveBalance(this.cfg, this.store, this.ids, p, now, waitInfo));
+    this.balanceCache = { key, map };
+    return map;
+  }
+  /** This week's work that earned nothing, per person, and why (derived, cached until the ledger or events change). */
+  notPaid(now = this.now()): Map<string, NotPaidLine[]> {
+    const key = `${this.store.ledgerSeq()}:${this.store.eventSeq()}:${this.cfg.hash}:${Math.floor(now / HOUR)}`;
+    if (this.notPaidCache && this.notPaidCache.key === key) return this.notPaidCache.map;
+    const map = notPaidLines(this, now);
+    this.notPaidCache = { key, map };
+    return map;
+  }
+
+  // ---- privacy ----
+  /** A scope's privacy and readers: office.yaml first, then what the source says, then the source default, else restricted. */
+  access(source: string | null | undefined, scope: string | null | undefined, follow = true): { privacy: Privacy; readers: Set<string> } {
+    const s = this.cfg.sources.find((x) => x.id === source);
+    if (!s) {
+      // server-made items (gifts, the shop) have no source or the source 'office'; anything else came from a source
+      // that is no longer in office.yaml, and nothing says who may read it any more ("when in doubt, restricted")
+      return { privacy: !source || source === 'office' ? 'members' : 'private', readers: new Set() };
+    }
+    const readersOf = (list: string[] | undefined): Set<string> => {
+      const out = new Set<string>();
+      for (const r of list || []) {
+        const p = this.ids.resolve(r) ?? this.ids.resolve(r, s.id);
+        if (p) { out.add(p); const o = this.ids.payee(p); if (o) out.add(o); }
+      }
+      return out;
+    };
+    const cfgScope = scope ? scopesOf(s).find((x) => x.id === scope) : undefined;
+    // GitHub referenced mode scopes a merge to the board that named the PR (data.private: named on private boards
+    // only): that board's privacy and readers apply, as they do to the board's own items
+    const via = follow && scope && !cfgScope ? privacyFrom(s) : null;
+    if (via) return this.access(via, scope, false);
+    const fromSource = this.sourceScope(s, scope);
+    // office.yaml sets the privacy; without its own readers, the members the source reports for that scope read it
+    if (cfgScope?.privacy) return { privacy: cfgScope.privacy, readers: readersOf(cfgScope.readers || fromSource?.readers || s.readers) };
+    if (fromSource) return { privacy: fromSource.privacy, readers: readersOf(fromSource.readers) };
+    if (s.privacy) return { privacy: s.privacy, readers: readersOf(s.readers) };
+    return { privacy: 'private', readers: readersOf(s.readers) };
+  }
+  private sourceScope(s: SourceConfig, scope: string | null | undefined): ScopeInfo | undefined {
+    if (!scope) return undefined;
+    return this.store.kv<Record<string, ScopeInfo>>(`scopes:${s.id}`, {})[scope];
+  }
+  canRead(v: Viewer, source: string | null | undefined, scope: string | null | undefined): boolean {
+    const a = this.access(source, scope);
+    if (a.privacy === 'public') return true;
+    if (a.privacy === 'members') return v.member;
+    return !!v.person && v.member && a.readers.has(v.person);
+  }
+  visibility(source: string | null | undefined, scope: string | null | undefined): 'public' | 'restricted' {
+    return this.access(source, scope).privacy === 'private' ? 'restricted' : 'public';
+  }
+
+  // ---- config changes from the admin page ----
+  overrides(): Overrides { return readOverrides(this.cfg); }
+  saveOverrides(ov: Overrides): void {
+    writeOverrides(this.cfg, ov);
+    this.reload();
+  }
+  reload(): void {
+    const cfg = loadConfig(this.cfg.path);
+    this.cfg = cfg;
+    this.ids = new IdentityMap(cfg, this.store);
+    this.engine = new RulesEngine(cfg, this.store, this.ids);
+    this.buildConnectors();
+    this.balanceCache = null;
+    this.notPaidCache = null;
+    this.store.tx(() => { this.engine.applyOpening(); this.syncNews(); });
+    this.rescore();
+    this.changed(['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live']);
+  }
+  /** Pays events that could not pay before (an identity was mapped later). Idempotent. */
+  rescore(now = this.now()): number {
+    const events = this.store.eventsSince(iso(now - this.cfg.rules.window_days * DAY));
+    let n = 0;
+    this.store.tx(() => {
+      for (const w of this.store.waitRows()) {
+        const from = this.ids.payee(this.ids.resolve(w.fromIdentity, w.source));
+        if (from !== w.from) this.store.run('UPDATE waits SET from_person = ? WHERE id = ?', from, w.id);
+      }
+      n = this.engine.scoreEvents(events, now).size;
+      this.engine.tick(now);
+    });
+    return n;
+  }
+  private syncNews(): void {
+    for (const n of this.cfg.whats_new) this.store.run('INSERT INTO news (id, at, kind, title, body, by, state, horizon) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at, kind=excluded.kind, title=excluded.title, body=excluded.body, by=excluded.by, state=excluded.state, horizon=excluded.horizon',
+      n.id, iso(ms(n.at)), n.kind, n.title, n.body ?? null, n.by ?? null, n.state ?? null, n.horizon ?? null);
+  }
+  /** Server-made feed events (purchases, gifts, matches). */
+  gameEvent(e: NormalizedEvent): StoredEvent | null {
+    if (this.store.putEvent('office', e, e.id) === 'same') return null;
+    return this.store.event('office:' + e.id);
+  }
+}

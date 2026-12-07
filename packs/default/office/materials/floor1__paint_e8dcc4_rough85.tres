@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/white_plaster_rough_01/white_plaster_rough_01_nor_gl_1k.jpg" id="1_neulv"]
+
+[resource]
+resource_name = "paint_e8dcc4_rough85"
+albedo_color = Color(0.9098039, 0.8627451, 0.76862746, 1)
+roughness = 0.85
+normal_enabled = true
+normal_scale = 0.22
+normal_texture = ExtResource("1_neulv")
+uv1_scale = Vector3(0.9, 0.9, 0.9)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

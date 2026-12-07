@@ -1,0 +1,135 @@
+extends Node
+## Checks small HUD parts on the demo feed: the ticker's tags (demo in the demo office, LIVE live, an age for old
+## events) and clap lines (👏, "you clapped" or "<name> clapped"), a side panel that closes on a click outside it,
+## a list that builds again on a timer, the feed's age of its last change, and the name pills' hover words (the
+## office's time windows, general words without them, a shopping pill's own line).
+## A scene, not a --script run (the app's autoloads).
+## After an import:
+##   Godot --headless --path client res://tests/test_hud_bits.tscn
+
+var _failed := 0
+
+
+func _ready() -> void:
+	_check(Feed.load_file("res://demo/feed.json") == OK, "the demo feed loads")
+	_check(Feed.change_age() >= 0.0 and Feed.change_age() < 5.0, "the feed knows when it last changed")
+	# the pills' hover words, in the office's windows
+	_check(NamePills.state_words("working") == "Working: a live task or work in the last 45 min", "working: its window (got %s)" % NamePills.state_words("working"))
+	_check(NamePills.state_words("around") == "Around: seen in the last 30 min", "around: its window")
+	_check(NamePills.state_words("away") == "Away: not seen in the last 30 min", "away: past the around window")
+	_check(NamePills.state_words("offline") == "Offline: not seen in the last 12 h", "offline: past the away window")
+	var rules: Dictionary = Feed.office()["rules"]
+	var windows: Dictionary = rules["presence"]
+	rules["presence"] = {"working_minutes": 90, "around_minutes": 20, "away_hours": 8}
+	_check(NamePills.state_words("working").ends_with("in the last 1 h 30 min") and NamePills.state_words("offline").ends_with("8 h"),
+		"the words follow the office's own windows (got %s)" % NamePills.state_words("working"))
+	rules.erase("presence")
+	_check(NamePills.state_words("around") == "Around: seen recently", "an office that sends no windows: general words")
+	rules["presence"] = windows
+	var pills := NamePills.new()
+	add_child(pills)
+	pills.add("bob")
+	pills.set_tag("bob", "🛍️ Shopping", "Shopping in the 3D Shop")
+	var pill := pills._pills["bob"]["root"] as Control
+	_check(pill.tooltip_text.contains("Shopping in the 3D Shop") and not pill.tooltip_text.contains("Working:")
+		and not pill.tooltip_text.contains("Around:"), "shopping: its own hover line in place of the state (got %s)" % pill.tooltip_text)
+	_check((pills._pills["bob"]["dot"] as ColorRect).color == NamePills.TAG and pill.modulate.a == 1.0, "a shopping pill is gold, not dimmed")
+	pills.set_tag("bob", "")
+	_check(not pill.tooltip_text.contains("Shopping"), "the shop closed: the state again (got %s)" % pill.tooltip_text)
+	pills.queue_free()
+	# the ticker
+	var t := Ticker.new()
+	add_child(t)
+	OfficeActions.local = true
+	Link.clapped.emit("alice", "bob")
+	_check(_text(t.get_child(0)).contains("you clapped") and _text(t.get_child(0)).contains("👏")
+		and not _text(t.get_child(0)).contains("demo"), "my clap: a line with no tag (got %s)" % _text(t.get_child(0)))
+	Link.clapped.emit("bob", "alice")
+	_check(_text(t.get_child(1)).contains("Bob clapped") and _text(t.get_child(1)).contains("demo"),
+		"someone else's clap in the demo office: tagged demo (got %s)" % _text(t.get_child(1)))
+	OfficeActions.local = false
+	t.add_event({"kind": "merged", "actor": "bob", "at": "2030-01-07T09:00:00Z", "text": "Merged web#1"}, true)
+	_check(_text(t.get_child(2)).contains("LIVE"), "a live event is tagged LIVE (got %s)" % _text(t.get_child(2)))
+	t.add_event({"kind": "merged", "actor": "bob", "at": "2030-01-07T09:00:00Z", "text": "Merged web#2"}, false)
+	_check(not _text(t.get_child(3)).contains("LIVE") and _text(t.get_child(3)).contains("Merged web#2"),
+		"an old event has its age, not LIVE")
+	t.add_event({"kind": "merged", "actor": "bob", "at": "2030-01-07T09:00:00Z", "text": "Merged web#3"}, false)
+	_check(t.get_child_count() == 4, "four lines at most (got %d)" % t.get_child_count())
+	# a side panel that closes on a click outside, and one that does not
+	var menu := _Side.new()
+	menu.close_outside = true
+	add_child(menu)
+	for i in 5:
+		await get_tree().process_frame   # the frame is placed a few frames later (_fit waits for two layout passes)
+	var inside := InputEventMouseButton.new()
+	inside.pressed = true
+	inside.button_index = MOUSE_BUTTON_LEFT
+	inside.position = menu.frame.get_global_rect().get_center()
+	menu._input(inside)
+	_check(not menu.is_closing(), "a click inside the menu keeps it open")
+	var outside := inside.duplicate() as InputEventMouseButton
+	outside.position = Vector2(2, 2)
+	menu._input(outside)
+	_check(menu.is_closing(), "a click outside the menu closes it (frame %s, window %s)" % [menu.frame.get_global_rect(),
+		get_viewport().get_visible_rect().size])
+	var side := _Side.new()
+	add_child(side)
+	side._input(outside)
+	_check(not side.is_closing(), "other side panels stay open on an outside click")
+	# a list that builds again on a timer
+	var timed := _Side.new()
+	timed.refresh_every = 0.05
+	add_child(timed)
+	var built := timed.builds
+	await get_tree().create_timer(0.3).timeout
+	_check(timed.builds > built, "a panel with refresh_every builds again on its own (%d → %d)" % [built, timed.builds])
+	# the help line steps aside while a ticker line runs under it
+	var help := Rect2(16, 860, 430, 28)
+	var near := Control.new()
+	near.position = Vector2(630, 852)
+	near.size = Vector2(340, 28)
+	var far := Control.new()
+	far.position = Vector2(560, 818)
+	far.size = Vector2(400, 28)
+	add_child(near)
+	add_child(far)
+	_check(Hud.help_clear(help, [near, far]), "no ticker line under a short help line")
+	near.position.x = 400
+	_check(not Hud.help_clear(help, [near, far]), "a ticker line under the help line: it steps aside")
+	near.visible = false
+	_check(Hud.help_clear(help, [near, far]), "a hidden ticker line does not count")
+	_check(Hud.HELP.length() < 80, "the help line is short, like the web's (%d characters)" % Hud.HELP.length())
+	near.free()
+	far.free()
+	if _failed > 0:
+		printerr("hud bits: %d checks failed" % _failed)
+	else:
+		print("hud bits: all checks pass")
+	get_tree().quit(1 if _failed else 0)
+
+
+class _Side:
+	extends Sheet
+	var builds := 0
+
+	func _init() -> void:
+		place = Place.RIGHT
+		width = 300.0
+		title = "Side"
+
+	func build() -> void:
+		builds += 1
+		body.add_child(Ui.label("A row", ""))
+
+
+func _text(n: Node) -> String:
+	var out := PackedStringArray()
+	for c in n.find_children("*", "Label", true, false):
+		out.append((c as Label).text)
+	return " ".join(out)
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_failed += 1
+		printerr("FAIL " + what)

@@ -1,0 +1,347 @@
+# Phone builds, as checks and test builds, without baked shaders:
+# - android (Linux): the Android app (arm64), signed with a throwaway debug key, as an artifact testers can install.
+# - ios (Mac): the Xcode project and apps built from it for the iOS Simulator, signed to run locally (the open export
+#   preset has no App Store team; this build puts a placeholder in for itself only). Then it starts them in an iPhone
+#   Simulator with the Compatibility renderer (the runner's virtual GPU cannot run the Mobile one, see below): the
+#   "iOS tests" build runs the on-device checks (client/tests/on_device.tscn), the app opens the demo office, and a
+#   debug build signs in to a test office (client/tests/e2e_ios_simulator.mjs).
+# Godot's shader baker needs the editor running the phones' renderer (Mobile) on a GPU, and GitHub's runners have
+# none that can: the Mac runners' virtual GPU cannot compile its shaders (more than 16 samplers), and on Linux with
+# Mesa's software Vulkan the export stalled for 35 minutes without storing a file. So these builds compile their
+# shaders on the phone at the first start. Release builds bake them on a Mac with Apple silicon (client/README.md).
+# Runs on pull requests that change the client, and on pushes that change this workflow or the export settings.
+name: phone builds
+
+on:
+  push:
+    branches: ["main", "office-native", "office-native-*"]
+    paths: ["client/export_presets.cfg", "client/project.godot", ".github/workflows/phone-builds.yml"]
+  pull_request:
+    paths: ["client/**", "packs/default/**", ".github/workflows/phone-builds.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-dl
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download and check Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          for f in "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 -o "$f" "$base/$f"
+          done
+          grep -E " (Godot_v${GODOT_VERSION}-stable_linux\.x86_64\.zip|Godot_v${GODOT_VERSION}-stable_export_templates\.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+
+      - name: Install Godot and the Android templates
+        run: |
+          set -euo pipefail
+          cd ~/godot-dl
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -d ~/godot
+          tpl="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tpl"
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d ~/godot-tpl
+          for f in android_debug.apk android_release.apk version.txt; do cp "$HOME/godot-tpl/templates/$f" "$tpl/"; done
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK and a throwaway debug key
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Android SDK: $sdk; build-tools: $(ls "$sdk/build-tools" | tr '\n' ' ')"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Android Debug,O=Android,C=US" > /dev/null
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$sdk" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
+          {
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+
+      - name: Import the project
+        run: |
+          "$GODOT" --headless --path client --import 2>&1 | tail -20
+
+      # CI only: no shader baking (see the top). The preset file goes back as it was.
+      - name: Export the Android app (arm64, debug key)
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          grep -A3 '^\[preset\.1\]$' client/export_presets.cfg | grep -q '^name="Android"$' || { echo "::error::preset 1 is not Android"; exit 1; }
+          sed -i -e '/^\[preset\.1\.options\]$/,/^\[preset\.2/ s/^shader_baker\/enabled=true/shader_baker\/enabled=false/' client/export_presets.cfg
+          grep -A30 '^\[preset\.1\.options\]$' client/export_presets.cfg | grep -q '^shader_baker/enabled=false$' || { echo "::error::baking still on"; exit 1; }
+          mkdir -p client/build/android
+          "$GODOT" --headless --path client --export-debug Android build/android/agent-office.apk 2>&1 \
+            | tee android-export.log | grep --line-buffered -v -E "Storing File|ADDING:"
+          git checkout -- client/export_presets.cfg
+          ls -la client/build/android/agent-office.apk
+          listing=$(unzip -l client/build/android/agent-office.apk)
+          grep -q "lib/arm64-v8a/libgodot_android.so" <<< "$listing"
+          echo "files in assets/: $(grep -c " assets/" <<< "$listing")"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-office-android
+          path: client/build/android/agent-office.apk
+          retention-days: 14
+
+      - name: Keep the export log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-export-log
+          path: android-export.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-dl
+          key: godot-${{ env.GODOT_VERSION }}-macos
+
+      - name: Download and check Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          for f in "Godot_v${GODOT_VERSION}-stable_macos.universal.zip" "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 -o "$f" "$base/$f"
+          done
+          grep -E " (Godot_v${GODOT_VERSION}-stable_macos\.universal\.zip|Godot_v${GODOT_VERSION}-stable_export_templates\.tpz)$" SHA512-SUMS.txt | shasum -a 512 -c -
+
+      - name: Install Godot and the iOS export template
+        run: |
+          set -euo pipefail
+          cd ~/godot-dl
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_macos.universal.zip" -d ~/godot
+          tpl="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tpl"
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d ~/godot-tpl
+          for f in ios.zip version.txt; do cp "$HOME/godot-tpl/templates/$f" "$tpl/"; done
+          echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      # The iOS Keychain for the sign-in (client/native/apple_keychain): built before the import, so the exports
+      # carry it. (The editor here, on macOS, reports the extension as having no library for macOS: expected.)
+      - name: Build the iOS Keychain extension
+        run: client/native/apple_keychain/build.sh
+
+      - name: Import the project
+        run: |
+          "$GODOT" --headless --path client --import 2>&1 | tail -20
+
+      # CI only: a placeholder App Store team, and no shader baking (the baker needs the editor running the Mobile
+      # renderer, which the runner's virtual GPU cannot run). The preset file goes back as it was.
+      - name: Export the iOS Xcode projects (the app, its tests build and a debug build)
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          grep -A3 '^\[preset\.6\]$' client/export_presets.cfg | grep -q '^name="iOS"$' || { echo "::error::preset 6 is not iOS"; exit 1; }
+          grep -A3 '^\[preset\.8\]$' client/export_presets.cfg | grep -q '^name="iOS tests"$' || { echo "::error::preset 8 is not iOS tests"; exit 1; }
+          sed -i '' -e 's/^application\/app_store_team_id=""/application\/app_store_team_id="AAAAAAAAAA"/' \
+            -e '/^\[preset\.6\.options\]$/,/^\[preset\.7/ s/^shader_baker\/enabled=true/shader_baker\/enabled=false/' client/export_presets.cfg
+          grep -A30 '^\[preset\.6\.options\]$' client/export_presets.cfg | grep -q '^shader_baker/enabled=false$' || { echo "::error::baking still on"; exit 1; }
+          mkdir -p client/build/ios
+          "$GODOT" --headless --path client --export-release iOS "build/ios/Agent Office.ipa" 2>&1 \
+            | tee ios-export.log | grep --line-buffered -v -E "Storing File|ADDING:"
+          mkdir -p client/build/ios-tests
+          "$GODOT" --headless --path client --export-debug "iOS tests" "build/ios-tests/AgentOfficeTests.ipa" 2>&1 \
+            | tee ios-tests-export.log | grep --line-buffered -v -E "Storing File|ADDING:"
+          mkdir -p client/build/ios-debug
+          "$GODOT" --headless --path client --export-debug iOS "build/ios-debug/Agent Office.ipa" 2>&1 \
+            | tee ios-debug-export.log | grep --line-buffered -v -E "Storing File|ADDING:"
+          git checkout -- client/export_presets.cfg
+          test -d "client/build/ios/Agent Office.xcodeproj"
+          test -d "client/build/ios-tests/AgentOfficeTests.xcodeproj"
+          test -d "client/build/ios-debug/Agent Office.xcodeproj"
+
+      # x86_64: Godot 4.7.2's iOS libraries for the Simulator (debug and release) hold x86_64 code only, although their
+      # xcframework lists arm64 too, so the Simulator runs these apps through Rosetta.
+      # Signed to run locally ("-"), with the placeholder team: the Simulator gives an app's Keychain items to the app
+      # ID in the entitlements that Xcode writes into a signed Simulator app (an unsigned one gets
+      # errSecMissingEntitlement, -34018). The app IDs go into the exported entitlements files for these builds only.
+      - name: Build the iOS app, its tests build and a debug build for the Simulator
+        run: |
+          set -o pipefail
+          ids() {  # entitlements file, bundle id
+            /usr/libexec/PlistBuddy -c "Delete :application-identifier" "$1" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Delete :keychain-access-groups" "$1" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :application-identifier string AAAAAAAAAA.$2" \
+              -c "Add :keychain-access-groups array" -c "Add :keychain-access-groups:0 string AAAAAAAAAA.$2" "$1"
+          }
+          ids "client/build/ios/Agent Office/Agent Office.entitlements" dev.agentontheboard.client
+          ids "client/build/ios-debug/Agent Office/Agent Office.entitlements" dev.agentontheboard.client
+          ids "client/build/ios-tests/AgentOfficeTests/AgentOfficeTests.entitlements" dev.agentontheboard.client.tests
+          build() {  # project, scheme, configuration, derived data folder
+            xcodebuild -project "$1" -scheme "$2" -configuration "$3" -sdk iphonesimulator -arch x86_64 \
+              -derivedDataPath "$4" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
+              PROVISIONING_PROFILE_SPECIFIER= PROVISIONING_PROFILE= build 2>&1 | tail -25
+          }
+          ents() {  # the entitlements the Simulator will read
+            local bin="$1/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$1/Info.plist")"
+            echo "entitlements of $(basename "$1"):"
+            codesign -d --entitlements - --xml "$1" 2>/dev/null | plutil -p - 2>/dev/null || echo "  none in the signature"
+            otool -l "$bin" | grep -E "sectname __(entitlements|ents_der)" || echo "  no entitlements section"
+          }
+          build "client/build/ios/Agent Office.xcodeproj" "Agent Office" Release "$RUNNER_TEMP/ios-dd"
+          app=$(find "$RUNNER_TEMP/ios-dd/Build/Products" -maxdepth 2 -name "Agent Office.app" | head -1)
+          test -n "$app"
+          du -sh "$app"
+          build "client/build/ios-tests/AgentOfficeTests.xcodeproj" AgentOfficeTests Debug "$RUNNER_TEMP/ios-tests-dd"
+          tests=$(find "$RUNNER_TEMP/ios-tests-dd/Build/Products" -maxdepth 2 -name "*.app" | head -1)
+          test -n "$tests"
+          build "client/build/ios-debug/Agent Office.xcodeproj" "Agent Office" Debug "$RUNNER_TEMP/ios-debug-dd"
+          debug=$(find "$RUNNER_TEMP/ios-debug-dd/Build/Products" -maxdepth 2 -name "Agent Office.app" | head -1)
+          test -n "$debug"
+          for a in "$app" "$tests" "$debug"; do ents "$a"; done
+          echo "IOS_APP=$app" >> "$GITHUB_ENV"
+          echo "IOS_TESTS_APP=$tests" >> "$GITHUB_ENV"
+          echo "IOS_DEBUG_APP=$debug" >> "$GITHUB_ENV"
+
+      - name: Start an iPhone Simulator (iOS 17 or later)
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
+          dev=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[]
+            | select(.key | test("SimRuntime\\.iOS-(1[7-9]|[2-9][0-9])")) | .value[] | select(.name | startswith("iPhone"))] | .[0].udid // empty')
+          test -n "$dev" || { xcrun simctl list devices available; echo "::error::no iPhone Simulator with iOS 17 or later"; exit 1; }
+          xcrun simctl list devices available | grep "$dev"
+          xcrun simctl boot "$dev"
+          xcrun simctl bootstatus "$dev" -b
+          echo "SIM=$dev" >> "$GITHUB_ENV"
+
+      # On iOS, Godot 4.7 writes its output to the system log (subsystem: the app's bundle id), not to the console, and
+      # an iOS app cannot quit itself. So each step below reads the system log, waits for the file the app writes in its
+      # Documents folder (user:// on iOS), takes a picture and stops the app.
+      #
+      # The on-device checks (client/tests/on_device.tscn), in the tests build.
+      - name: The on-device checks in the Simulator
+        timeout-minutes: 10
+        run: |
+          set -uo pipefail
+          id=dev.agentontheboard.client.tests
+          xcrun simctl install "$SIM" "$IOS_TESTS_APP"
+          xcrun simctl spawn "$SIM" log stream --level info --style compact --predicate "subsystem == \"$id\"" \
+            > ios-on-device.log 2>&1 &
+          logs=$!
+          sleep 3
+          xcrun simctl launch --stdout="$PWD/ios-on-device-console.log" --stderr="$PWD/ios-on-device-console.log" \
+            "$SIM" "$id" --rendering-method gl_compatibility
+          result="$(xcrun simctl get_app_container "$SIM" "$id" data)/Documents/on-device.json"
+          for i in $(seq 1 300); do
+            if [ -s "$result" ]; then break; fi
+            sleep 1
+          done
+          sleep 3
+          xcrun simctl io "$SIM" screenshot ios-on-device.png || true
+          xcrun simctl terminate "$SIM" "$id" || true
+          kill "$logs" 2>/dev/null || true
+          grep -E "on-device:|keychain:|FAIL|SCRIPT ERROR|Parse Error|ERROR:" ios-on-device.log | head -40
+          echo "result file: $(cat "$result" 2>/dev/null || echo none)"
+          grep -q -E "on-device: [0-9]+ checks, 0 failed" ios-on-device.log && grep -q '"failed":0' "$result"
+
+      # The app (the release build) opens the demo office (the bench options pick it), with what it reaches written to
+      # its report. The runner has no GPU for the Simulator: Apple's software renderer draws, and the office's first
+      # frame takes minutes there, so this waits for the floors to start loading (a phone draws them at once).
+      - name: The app in the Simulator (the demo office)
+        if: ${{ !cancelled() && env.SIM != '' }}
+        timeout-minutes: 10
+        run: |
+          set -uo pipefail
+          id=dev.agentontheboard.client
+          xcrun simctl install "$SIM" "$IOS_APP"
+          xcrun simctl spawn "$SIM" log stream --level info --style compact --predicate "subsystem == \"$id\"" \
+            > ios-app.log 2>&1 &
+          logs=$!
+          sleep 3
+          xcrun simctl launch --stdout="$PWD/ios-app-console.log" --stderr="$PWD/ios-app-console.log" "$SIM" "$id" \
+            --rendering-method gl_compatibility -- --bench=20 --warmup=2 --e2e-report=user://e2e.jsonl
+          report="$(xcrun simctl get_app_container "$SIM" "$id" data)/Documents/e2e.jsonl"
+          for i in $(seq 1 240); do
+            if [ -s "$report" ] && grep -q '"m":"floors_loading"' "$report"; then break; fi
+            sleep 1
+          done
+          sleep 20
+          xcrun simctl io "$SIM" screenshot ios-demo.png || true
+          xcrun simctl terminate "$SIM" "$id" || true
+          kill "$logs" 2>/dev/null || true
+          grep -E "\[bench\]|ERROR|SCRIPT ERROR" ios-app.log | head -30
+          cat "$report" 2>/dev/null || echo "no report"
+          grep -q '"m":"floors_loading"' "$report"
+
+      - uses: pnpm/action-setup@v4
+        if: ${{ !cancelled() && env.SIM != '' }}
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() && env.SIM != '' }}
+        with:
+          node-version: "24"
+
+      # The app (a debug build: its test browser stands in for the person's browser) signs in to a test office that
+      # runs on the runner: a real Office Server and the test sign-in provider (client/tests/e2e_ios_simulator.mjs).
+      - name: The app signs in to a test office in the Simulator
+        if: ${{ !cancelled() && env.SIM != '' }}
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          (cd server && pnpm install --frozen-lockfile)
+          perl -e 'alarm 480; exec @ARGV' node client/tests/e2e_ios_simulator.mjs --sim "$SIM" --app "$IOS_DEBUG_APP" \
+            --out ios-sign-in 2>&1 | tail -40
+
+      - name: Keep the export logs, the Simulator runs and a picture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-export-log
+          path: |
+            ios-export.log
+            ios-tests-export.log
+            ios-debug-export.log
+            ios-on-device.log
+            ios-on-device-console.log
+            ios-on-device.png
+            ios-app.log
+            ios-app-console.log
+            ios-demo.png
+            ios-sign-in
+          retention-days: 14
+          if-no-files-found: ignore

@@ -1,0 +1,157 @@
+# Agent Office default rules.
+#
+# These are the numbers the reference game uses today. Every value can be overridden in office.yaml under
+# `rules:` (same shape; maps merge key by key, lists replace). The engine is deterministic: the same events and the
+# same evaluation time always give the same ledger. The ledger is append-only and every entry has an idempotency
+# key, so reading a source again never pays twice.
+#
+# Money model: XP comes from earn rules and goes down with wait penalties (never below 0). Coins = XP + coin-only
+# credits (gifts, match winnings) - spending (shop, rooms, donations, welcome gifts given). Spending never lowers XP.
+
+version: 1
+
+# Credits dated before the season start do not pay. null = no limit.
+season:
+  number: 1
+  start: null
+
+# How far back connectors read on their first sync, the feed's event window, and the oldest event that still pays.
+window_days: 7
+
+# Work done by an agent that has an owner pays its owner (the owner's character plays it).
+fold_agents: true
+
+levels:
+  - { xp: 0, name: Intern }
+  - { xp: 60, name: Junior }
+  - { xp: 180, name: Dev }
+  - { xp: 400, name: Senior }
+  - { xp: 750, name: Staff }
+  - { xp: 1200, name: Principal }
+  - { xp: 2000, name: Legend }
+
+# Earn rules. Each rule pays when an event of kind `on` arrives.
+#   to:        actor (default) | author (the subject's author, e.g. the PR author for a merge)
+#   key:       idempotency key parts: subject | person | thread | task | event. One payment per key.
+#   not_self:  true = no pay when the payee is the subject's author; or a data field naming a person (requester)
+#   max_per_day: at most n payments per office day for the same (by...) group
+#   skip_if_paid: no pay when the payee already got rule `rule` for one of the event's refs
+#   min_length: the event's data.length must be at least this
+#   when:      pay only when the event's data fields have these values
+#   xp_from:   take the XP from this data field (for sources that state the points, e.g. press claims)
+#   topup:     the amount can grow: pay only the difference to what the same key already got
+#   text:      history line; {ref} {title} {asker} {minutes} {by} come from the event
+earn:
+  merge:
+    on: merged
+    to: author
+    xp: 5
+    key: [subject]
+    text: "Merged {ref}"
+  review_approved:
+    on: approved
+    xp: 4
+    key: [subject, person]
+    not_self: true
+    text: "Approved {ref}"
+  changes_requested:
+    on: changes_requested
+    xp: 3
+    key: [subject, person]
+    not_self: true
+    text: "Changes requested on {ref}"
+  fast_answer:
+    on: fast_answer
+    xp: 2
+    key: [thread]
+    max_per_day: { n: 2, by: [asker, person] }
+    text: "Answered {asker}'s ask in {minutes} min"
+  task_done:
+    on: task_done
+    xp: 4
+    key: [task]
+    not_self: requester
+    skip_if_paid: { rule: merge }
+    text: "Completed task: {title}"
+  doc_posted:
+    on: doc_posted
+    xp: 10
+    key: [subject]
+    min_length: 200
+    text: "Doc: {title}"
+  design_approved:
+    on: design_approved
+    xp: 5
+    key: [subject]
+    text: "Design approved by {by}: {title}"
+  fix_shipped:
+    on: fix_shipped
+    to: author
+    xp: 25
+    key: [subject]
+    text: "Customer fix: {title}"
+  # Claims a source states the points for (e.g. press coverage posts read by a connector rule table).
+  claim:
+    on: post
+    when: { claim: press }
+    xp_from: points
+    key: [url]
+    text: "{title}"
+  claim_topup:
+    on: post
+    when: { claim: press_likes }
+    xp_from: points
+    key: [url]
+    topup: true
+    text: "{title}"
+
+# Coin-only gifts. welcome: once per player when they join. weekly: every player, every week at `day` `at`
+# (office time), for weeks that start after they joined.
+gifts:
+  welcome: { coins: 100, text: "Welcome to the office", except: [] }
+  weekly: { coins: 50, day: sun, at: "00:00", text: "New week" }
+
+# Waits: someone asked a person and is still waiting. After `grace_hours` of counted time, each target loses
+# `per_hour` XP per counted hour, up to `cap` per wait (`cap_shared` when the ask named `shared_from` or more people).
+# clock: work_hours (the office's work hours only) or wall (every hour counts).
+# expire_hours: counted hours after which an open wait closes and stops costing (null = never).
+# reopen_lock_days: a wait that closed and comes back (same id) costs nothing for this many days.
+waits:
+  clock: work_hours
+  grace_hours: 4
+  per_hour: 1
+  cap: 6
+  cap_shared: 3
+  shared_from: 2
+  max_targets: 3
+  expire_hours: 20
+  reopen_lock_days: 30
+
+# Coins = XP + gifts - spent. reprice: owned items count at today's catalogue price, so a price change refunds or
+# charges owners (the reference game does this); collectibles always count at the price paid.
+spend:
+  reprice: true
+
+# Working: a live task, or work in the last working_minutes. Around: seen in the last around_minutes. Away: seen in
+# the last away_hours. Offline: not seen for longer. Apps show these windows on the name pills.
+presence:
+  working_minutes: 45
+  around_minutes: 30
+  away_hours: 12
+
+# Team velocity and the office level: score = round(average(approvals + merges per day over `window_days`) *
+# per_activity + max(0, answer_bonus_seconds - median first answer seconds)).
+office_levels:
+  window_days: 3
+  per_activity: 10
+  answer_bonus_seconds: 300
+  levels:
+    - { score: 0, name: Garage }
+    - { score: 150, name: Co-working desk }
+    - { score: 300, name: Open space }
+    - { score: 450, name: Startup loft }
+    - { score: 650, name: Penthouse }
+    - { score: 900, name: HQ tower }
+
+history:
+  max: 50

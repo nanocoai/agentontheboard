@@ -1,0 +1,2720 @@
+{
+  "spec": "agent-office-pack/0.1",
+  "id": "default",
+  "name": "Agent Office default pack",
+  "version": "0.1.0",
+  "license": {
+    "default": "CC-BY-4.0",
+    "files": {
+      "sources/**": "CC0-1.0",
+      "materials/**": "CC0-1.0"
+    },
+    "notice": "LICENSE.md"
+  },
+  "layouts": [
+    {
+      "id": "studio",
+      "name": "Studio",
+      "units": "m",
+      "details": "office/layout.json",
+      "floors": [
+        {
+          "id": "ground",
+          "name": "Ground floor",
+          "scene": "office/ground.tscn",
+          "level_y": 0
+        },
+        {
+          "id": "upper",
+          "name": "Mezzanine",
+          "scene": "office/upper.tscn",
+          "level_y": 5.45
+        }
+      ],
+      "seats": [
+        {
+          "id": "desk_00",
+          "floor": "ground",
+          "position": [
+            -5.2,
+            0,
+            -3.42
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 3
+        },
+        {
+          "id": "desk_01",
+          "floor": "ground",
+          "position": [
+            -1.6,
+            0,
+            -3.42
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 1
+        },
+        {
+          "id": "desk_02",
+          "floor": "ground",
+          "position": [
+            2,
+            0,
+            -3.42
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 5
+        },
+        {
+          "id": "desk_03",
+          "floor": "ground",
+          "position": [
+            5.6,
+            0,
+            -3.42
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 9
+        },
+        {
+          "id": "desk_04",
+          "floor": "ground",
+          "position": [
+            -4.3,
+            0,
+            -0.02
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 7
+        },
+        {
+          "id": "desk_05",
+          "floor": "ground",
+          "position": [
+            -0.7,
+            0,
+            -0.02
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 0
+        },
+        {
+          "id": "desk_06",
+          "floor": "ground",
+          "position": [
+            2.9,
+            0,
+            -0.02
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 2
+        },
+        {
+          "id": "desk_07",
+          "floor": "ground",
+          "position": [
+            6.5,
+            0,
+            -0.02
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 8
+        },
+        {
+          "id": "desk_08",
+          "floor": "ground",
+          "position": [
+            -5.2,
+            0,
+            3.38
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 10
+        },
+        {
+          "id": "desk_09",
+          "floor": "ground",
+          "position": [
+            -1.6,
+            0,
+            3.38
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 4
+        },
+        {
+          "id": "desk_10",
+          "floor": "ground",
+          "position": [
+            2,
+            0,
+            3.38
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 6
+        },
+        {
+          "id": "desk_11",
+          "floor": "ground",
+          "position": [
+            5.6,
+            0,
+            3.38
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 11
+        },
+        {
+          "id": "desk_12",
+          "floor": "ground",
+          "position": [
+            -4.3,
+            0,
+            6.78
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 14
+        },
+        {
+          "id": "desk_13",
+          "floor": "ground",
+          "position": [
+            -0.7,
+            0,
+            6.78
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 12
+        },
+        {
+          "id": "desk_14",
+          "floor": "ground",
+          "position": [
+            2.9,
+            0,
+            6.78
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 13
+        },
+        {
+          "id": "desk_15",
+          "floor": "ground",
+          "position": [
+            6.5,
+            0,
+            6.78
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 15
+        },
+        {
+          "id": "focus_1",
+          "floor": "upper",
+          "position": [
+            -8.5,
+            5.45,
+            -5.92
+          ],
+          "facing": 0,
+          "pose": "sit"
+        },
+        {
+          "id": "focus_2",
+          "floor": "upper",
+          "position": [
+            -4.5,
+            5.45,
+            -5.92
+          ],
+          "facing": 0,
+          "pose": "sit"
+        },
+        {
+          "id": "focus_3",
+          "floor": "upper",
+          "position": [
+            -0.5,
+            5.45,
+            -5.92
+          ],
+          "facing": 0,
+          "pose": "sit"
+        },
+        {
+          "id": "meeting_a",
+          "floor": "upper",
+          "position": [
+            3.05,
+            5.45,
+            -5.35
+          ],
+          "facing": 1.571,
+          "pose": "sit"
+        },
+        {
+          "id": "meeting_b",
+          "floor": "upper",
+          "position": [
+            6.95,
+            5.45,
+            -5.35
+          ],
+          "facing": -1.571,
+          "pose": "sit"
+        },
+        {
+          "id": "terrace_1",
+          "floor": "upper",
+          "position": [
+            10.35,
+            5.45,
+            -4.5
+          ],
+          "facing": 0,
+          "pose": "stand"
+        },
+        {
+          "id": "terrace_2",
+          "floor": "upper",
+          "position": [
+            12.55,
+            5.45,
+            -4.5
+          ],
+          "facing": 0,
+          "pose": "stand"
+        },
+        {
+          "id": "terrace_3",
+          "floor": "upper",
+          "position": [
+            11.55,
+            5.45,
+            -6
+          ],
+          "facing": 0,
+          "pose": "stand"
+        },
+        {
+          "id": "terrace_4",
+          "floor": "upper",
+          "position": [
+            13.9,
+            5.45,
+            -5.6
+          ],
+          "facing": 0,
+          "pose": "stand"
+        },
+        {
+          "id": "smoke_1",
+          "floor": "upper",
+          "position": [
+            13.9,
+            5.45,
+            -4.85
+          ],
+          "facing": 2.356,
+          "pose": "stand"
+        },
+        {
+          "id": "smoke_2",
+          "floor": "upper",
+          "position": [
+            13.9,
+            5.45,
+            -5.95
+          ],
+          "facing": 0.785,
+          "pose": "stand"
+        },
+        {
+          "id": "smoke_3",
+          "floor": "upper",
+          "position": [
+            13.25,
+            5.45,
+            -5.4
+          ],
+          "facing": 1.571,
+          "pose": "stand"
+        }
+      ],
+      "rooms": [
+        {
+          "id": "focus_1",
+          "floor": "upper",
+          "purpose": "focus",
+          "bounds": [
+            [
+              -10,
+              5.45,
+              -7
+            ],
+            [
+              -6,
+              7.95,
+              -3.8
+            ]
+          ],
+          "spots": [
+            [
+              -8.5,
+              5.45,
+              -5.92
+            ]
+          ],
+          "sign": "focus_1_plate"
+        },
+        {
+          "id": "focus_2",
+          "floor": "upper",
+          "purpose": "focus",
+          "bounds": [
+            [
+              -6,
+              5.45,
+              -7
+            ],
+            [
+              -2,
+              7.95,
+              -3.8
+            ]
+          ],
+          "spots": [
+            [
+              -4.5,
+              5.45,
+              -5.92
+            ]
+          ],
+          "sign": "focus_2_plate"
+        },
+        {
+          "id": "focus_3",
+          "floor": "upper",
+          "purpose": "focus",
+          "bounds": [
+            [
+              -2,
+              5.45,
+              -7
+            ],
+            [
+              2,
+              7.95,
+              -3.8
+            ]
+          ],
+          "spots": [
+            [
+              -0.5,
+              5.45,
+              -5.92
+            ]
+          ],
+          "sign": "focus_3_plate"
+        },
+        {
+          "id": "meeting",
+          "floor": "upper",
+          "purpose": "meeting",
+          "bounds": [
+            [
+              2,
+              5.45,
+              -7
+            ],
+            [
+              8,
+              7.95,
+              -3.8
+            ]
+          ],
+          "spots": [
+            [
+              3.05,
+              5.45,
+              -5.35
+            ],
+            [
+              6.95,
+              5.45,
+              -5.35
+            ]
+          ],
+          "sign": "meeting_plate",
+          "screen": "meeting_tv_screen"
+        },
+        {
+          "id": "terrace",
+          "floor": "upper",
+          "purpose": "terrace",
+          "bounds": [
+            [
+              8,
+              5.45,
+              -7
+            ],
+            [
+              15,
+              8.45,
+              -3.75
+            ]
+          ],
+          "spots": [
+            [
+              10.35,
+              5.45,
+              -4.5
+            ],
+            [
+              12.55,
+              5.45,
+              -4.5
+            ],
+            [
+              11.55,
+              5.45,
+              -6
+            ],
+            [
+              13.9,
+              5.45,
+              -5.6
+            ]
+          ],
+          "sign": "terrace_plate"
+        },
+        {
+          "id": "smoke",
+          "floor": "upper",
+          "purpose": "smoke",
+          "bounds": [
+            [
+              12.9,
+              5.45,
+              -6.4
+            ],
+            [
+              15,
+              7.95,
+              -4.4
+            ]
+          ],
+          "spots": [
+            [
+              13.9,
+              5.45,
+              -4.85
+            ],
+            [
+              13.9,
+              5.45,
+              -5.95
+            ],
+            [
+              13.25,
+              5.45,
+              -5.4
+            ]
+          ],
+          "sign": "smoke_sign"
+        },
+        {
+          "id": "padel",
+          "floor": "ground",
+          "purpose": "court",
+          "screen": "padel_scoreboard_screen",
+          "bounds": [
+            [
+              11.9,
+              0,
+              -1.6
+            ],
+            [
+              14.9,
+              2.3,
+              4.4
+            ]
+          ],
+          "spots": [
+            [
+              13.4,
+              0,
+              -0.7
+            ],
+            [
+              13.4,
+              0,
+              3.5
+            ]
+          ]
+        },
+        {
+          "id": "lounge",
+          "floor": "ground",
+          "purpose": "lounge",
+          "bounds": [
+            [
+              10.3,
+              0,
+              4.6
+            ],
+            [
+              15,
+              5.2,
+              10
+            ]
+          ],
+          "spots": [
+            [
+              11.2,
+              0,
+              6.6
+            ],
+            [
+              12.75,
+              0,
+              7.6
+            ],
+            [
+              14.3,
+              0,
+              6.6
+            ]
+          ],
+          "sign": "lounge_sign"
+        },
+        {
+          "id": "sofa_corner",
+          "floor": "ground",
+          "purpose": "lounge",
+          "bounds": [
+            [
+              4.3,
+              0,
+              -6.6
+            ],
+            [
+              9.4,
+              3,
+              -2.7
+            ]
+          ],
+          "spots": [
+            [
+              8.3,
+              0,
+              -4.8
+            ],
+            [
+              8.3,
+              0,
+              -3.6
+            ],
+            [
+              5,
+              0,
+              -5.2
+            ]
+          ]
+        },
+        {
+          "id": "kitchen",
+          "floor": "ground",
+          "purpose": "kitchen",
+          "bounds": [
+            [
+              -9.8,
+              0,
+              -7
+            ],
+            [
+              -7,
+              3.6,
+              -5.2
+            ]
+          ],
+          "spots": [
+            [
+              -8.4,
+              0,
+              -5.3
+            ],
+            [
+              -7.8,
+              0,
+              -5.3
+            ]
+          ],
+          "sign": "coffee_menu"
+        },
+        {
+          "id": "reading_nook",
+          "floor": "ground",
+          "purpose": "other",
+          "bounds": [
+            [
+              -9.9,
+              0,
+              -5.1
+            ],
+            [
+              -8.9,
+              1.6,
+              0.7
+            ]
+          ],
+          "spots": [
+            [
+              -9.2,
+              0,
+              -3.4
+            ],
+            [
+              -9.2,
+              0,
+              -1.8
+            ]
+          ]
+        },
+        {
+          "id": "shop",
+          "floor": "ground",
+          "purpose": "other",
+          "bounds": [
+            [
+              -9.9,
+              0,
+              2.3
+            ],
+            [
+              -7.2,
+              2.9,
+              5.1
+            ]
+          ],
+          "spots": [
+            [
+              -8.15,
+              0,
+              3.7
+            ],
+            [
+              -8.15,
+              0,
+              3.15
+            ],
+            [
+              -8.15,
+              0,
+              4.25
+            ],
+            [
+              -8.15,
+              0,
+              2.6
+            ],
+            [
+              -8.15,
+              0,
+              4.8
+            ]
+          ],
+          "facing": 1.319,
+          "sign": "shop_booth_sign"
+        },
+        {
+          "id": "stairs",
+          "floor": "both",
+          "purpose": "stairs",
+          "bounds": [
+            [
+              8.725,
+              0,
+              -2.4
+            ],
+            [
+              9.975,
+              6.45,
+              4.11
+            ]
+          ],
+          "sign": "stairs_sign"
+        },
+        {
+          "id": "desks",
+          "floor": "ground",
+          "purpose": "desks",
+          "bounds": [
+            [
+              -6.4,
+              0,
+              -4.3
+            ],
+            [
+              7.7,
+              3,
+              8.3
+            ]
+          ],
+          "spots": [
+            [
+              -5.2,
+              0,
+              -3.55
+            ],
+            [
+              -1.6,
+              0,
+              -3.55
+            ],
+            [
+              2,
+              0,
+              -3.55
+            ],
+            [
+              5.6,
+              0,
+              -3.55
+            ],
+            [
+              -4.3,
+              0,
+              -0.15
+            ],
+            [
+              -0.7,
+              0,
+              -0.15
+            ],
+            [
+              2.9,
+              0,
+              -0.15
+            ],
+            [
+              6.5,
+              0,
+              -0.15
+            ],
+            [
+              -5.2,
+              0,
+              3.25
+            ],
+            [
+              -1.6,
+              0,
+              3.25
+            ],
+            [
+              2,
+              0,
+              3.25
+            ],
+            [
+              5.6,
+              0,
+              3.25
+            ],
+            [
+              -4.3,
+              0,
+              6.65
+            ],
+            [
+              -0.7,
+              0,
+              6.65
+            ],
+            [
+              2.9,
+              0,
+              6.65
+            ],
+            [
+              6.5,
+              0,
+              6.65
+            ]
+          ]
+        }
+      ],
+      "navigation": "office/navigation.json",
+      "cameras": [
+        {
+          "id": "default",
+          "position": [
+            12.728,
+            32.532,
+            38.803
+          ],
+          "target": [
+            2.5,
+            2.7,
+            1.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "tv",
+          "position": [
+            4.894,
+            29.335,
+            44.968
+          ],
+          "target": [
+            1.895,
+            2.944,
+            1.483
+          ],
+          "fov": 22
+        },
+        {
+          "id": "tv_tall",
+          "position": [
+            32.812,
+            63.616,
+            49.893
+          ],
+          "target": [
+            2.828,
+            3.165,
+            1.532
+          ],
+          "fov": 40
+        },
+        {
+          "id": "phone",
+          "position": [
+            19.11,
+            21.78,
+            23.433
+          ],
+          "target": [
+            0.6,
+            2.9,
+            -1
+          ],
+          "fov": 34
+        },
+        {
+          "id": "room_focus_1",
+          "position": [
+            -5.495,
+            13.756,
+            3.884
+          ],
+          "target": [
+            -8,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "room_focus_2",
+          "position": [
+            -1.495,
+            13.756,
+            3.884
+          ],
+          "target": [
+            -4,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "room_focus_3",
+          "position": [
+            2.505,
+            13.756,
+            3.884
+          ],
+          "target": [
+            0,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "room_meeting",
+          "position": [
+            7.505,
+            13.756,
+            3.884
+          ],
+          "target": [
+            5,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "room_terrace",
+          "position": [
+            14.005,
+            13.756,
+            3.884
+          ],
+          "target": [
+            11.5,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        }
+      ]
+    }
+  ],
+  "cast": [
+    {
+      "id": "bot-blue",
+      "name": "Stretch",
+      "tagline": "Stands up in every stand-up.",
+      "colour": "#3b7cf5",
+      "model": "cast/bot-blue/bot-blue.glb",
+      "face": "cast/bot-blue/face.json",
+      "height_m": 1.56,
+      "moves": [
+        "idle",
+        "walk",
+        "cheer",
+        "complain",
+        "dance",
+        "highfive",
+        "sit",
+        "type",
+        "stype",
+        "wave",
+        "sip",
+        "talk",
+        "smack",
+        "smackwalk",
+        "pongready",
+        "pong",
+        "hug",
+        "smoke",
+        "smokeH"
+      ]
+    },
+    {
+      "id": "bot-coral",
+      "name": "Tempo",
+      "tagline": "Headphones on means deep work.",
+      "colour": "#ff6a5c",
+      "model": "cast/bot-coral/bot-coral.glb",
+      "face": "cast/bot-coral/face.json",
+      "height_m": 1.56,
+      "moves": [
+        "idle",
+        "walk",
+        "cheer",
+        "complain",
+        "dance",
+        "highfive",
+        "sit",
+        "type",
+        "stype",
+        "wave",
+        "sip",
+        "talk",
+        "smack",
+        "smackwalk",
+        "pongready",
+        "pong",
+        "hug",
+        "smoke",
+        "smokeH"
+      ]
+    },
+    {
+      "id": "bot-gold",
+      "name": "Brewster",
+      "tagline": "Fresh pot at nine sharp.",
+      "colour": "#e7b13d",
+      "model": "cast/bot-gold/bot-gold.glb",
+      "face": "cast/bot-gold/face.json",
+      "height_m": 1.56,
+      "moves": [
+        "idle",
+        "walk",
+        "cheer",
+        "complain",
+        "dance",
+        "highfive",
+        "sit",
+        "type",
+        "stype",
+        "wave",
+        "sip",
+        "talk",
+        "smack",
+        "smackwalk",
+        "pongready",
+        "pong",
+        "hug",
+        "smoke",
+        "smokeH"
+      ]
+    },
+    {
+      "id": "bot-mint",
+      "name": "Boxley",
+      "tagline": "Reply-all survivor.",
+      "colour": "#3fcf9f",
+      "model": "cast/bot-mint/bot-mint.glb",
+      "face": "cast/bot-mint/face.json",
+      "height_m": 1.56,
+      "moves": [
+        "idle",
+        "walk",
+        "cheer",
+        "complain",
+        "dance",
+        "highfive",
+        "sit",
+        "type",
+        "stype",
+        "wave",
+        "sip",
+        "talk",
+        "smack",
+        "smackwalk",
+        "pongready",
+        "pong",
+        "hug",
+        "smoke",
+        "smokeH"
+      ]
+    },
+    {
+      "id": "bot-sky",
+      "name": "Nimbus",
+      "tagline": "Antenna up, still one bar.",
+      "colour": "#4cc3f7",
+      "model": "cast/bot-sky/bot-sky.glb",
+      "face": "cast/bot-sky/face.json",
+      "height_m": 1.56,
+      "moves": [
+        "idle",
+        "walk",
+        "cheer",
+        "complain",
+        "dance",
+        "highfive",
+        "sit",
+        "type",
+        "stype",
+        "wave",
+        "sip",
+        "talk",
+        "smack",
+        "smackwalk",
+        "pongready",
+        "pong",
+        "hug",
+        "smoke",
+        "smokeH"
+      ]
+    },
+    {
+      "id": "bot-violet",
+      "name": "Yolanda",
+      "tagline": "Hatches a plan before lunch.",
+      "colour": "#8d5cf6",
+      "model": "cast/bot-violet/bot-violet.glb",
+      "face": "cast/bot-violet/face.json",
+      "height_m": 1.56,
+      "moves": [
+        "idle",
+        "walk",
+        "cheer",
+        "complain",
+        "dance",
+        "highfive",
+        "sit",
+        "type",
+        "stype",
+        "wave",
+        "sip",
+        "talk",
+        "smack",
+        "smackwalk",
+        "pongready",
+        "pong",
+        "hug",
+        "smoke",
+        "smokeH"
+      ]
+    },
+    {
+      "id": "corgi",
+      "name": "Biscuit",
+      "tagline": "Herds the team to stand-up.",
+      "colour": "#e8803a",
+      "kind": "pet",
+      "model": "cast/corgi/corgi.glb",
+      "face": "cast/corgi/face.json",
+      "height_m": 0.44,
+      "moves": [
+        "idle",
+        "walk",
+        "sit",
+        "jump",
+        "snap"
+      ],
+      "lines": {
+        "trick": [
+          "Stand-up time! Everyone, stand up!",
+          "Herding done. All tasks in a line.",
+          "Who's a good dev? You are!",
+          "I heard the snack drawer open.",
+          "Short legs. Big jumps.",
+          "Walk? Did someone say walk?",
+          "Zoomies! Sorry. Zoomies.",
+          "My tail is tiny. My wag is not."
+        ]
+      }
+    },
+    {
+      "id": "dragon",
+      "name": "Ember",
+      "tagline": "Guards the build like treasure.",
+      "colour": "#8d5cf6",
+      "kind": "pet",
+      "model": "cast/dragon/dragon.glb",
+      "face": "cast/dragon/face.json",
+      "height_m": 0.48,
+      "moves": [
+        "idle",
+        "walk",
+        "sit",
+        "jump",
+        "snap"
+      ],
+      "lines": {
+        "trick": [
+          "Rawr! (That means ship it.)",
+          "I guard this build like treasure.",
+          "One day I'll breathe real fire.",
+          "Hot fix? Did someone call me?",
+          "Tiny wings, big plans.",
+          "My hoard: three coins and a rubber duck.",
+          "Behold! A very small flame. Somewhere.",
+          "Dragons don't nap. We rest our eyes."
+        ]
+      }
+    },
+    {
+      "id": "hamster",
+      "name": "Nibbles",
+      "tagline": "Stores snacks for the sprint.",
+      "colour": "#f5b971",
+      "kind": "pet",
+      "model": "cast/hamster/hamster.glb",
+      "face": "cast/hamster/face.json",
+      "height_m": 0.26,
+      "moves": [
+        "idle",
+        "walk",
+        "sit",
+        "jump",
+        "snap"
+      ],
+      "lines": {
+        "trick": [
+          "Snack break? Snack break.",
+          "My cheeks hold three days of snacks.",
+          "Wheel time is thinking time.",
+          "Did someone say seeds?",
+          "I can fit one more in here.",
+          "Tiny jump, big dreams.",
+          "Running on full cheeks.",
+          "Squeak! That means good job."
+        ]
+      }
+    },
+    {
+      "id": "robo-pup",
+      "name": "Sprocket",
+      "tagline": "Chases bugs. Catches some.",
+      "colour": "#ff8a3d",
+      "kind": "pet",
+      "model": "cast/robo-pup/robo-pup.glb",
+      "face": "cast/robo-pup/face.json",
+      "height_m": 0.68,
+      "moves": [
+        "idle",
+        "walk",
+        "sit",
+        "jump",
+        "snap"
+      ],
+      "lines": {
+        "trick": [
+          "Got the bug! …no.",
+          "That bug is fast.",
+          "Almost had it!",
+          "I'll catch it next sprint.",
+          "Did anyone see that?",
+          "Bug spotted. Bug escaped.",
+          "One more jump!",
+          "It went that way. Probably."
+        ]
+      }
+    },
+    {
+      "id": "turtle",
+      "name": "Turbo",
+      "tagline": "Slow and steady ships it.",
+      "colour": "#3fcf9f",
+      "kind": "pet",
+      "model": "cast/turtle/turtle.glb",
+      "face": "cast/turtle/face.json",
+      "height_m": 0.3,
+      "moves": [
+        "idle",
+        "walk",
+        "sit",
+        "jump",
+        "snap"
+      ],
+      "lines": {
+        "trick": [
+          "Did you see that? I was a blur.",
+          "Personal best!",
+          "Shell yeah!",
+          "Slow is smooth. Smooth is fast.",
+          "I'll be at the next meeting. Eventually.",
+          "That jump took three sprints to plan.",
+          "Ta-da! …give me a minute.",
+          "Speed is my middle name."
+        ]
+      }
+    }
+  ],
+  "tabs": [
+    {
+      "id": "wear",
+      "name": "Wear"
+    },
+    {
+      "id": "desk",
+      "name": "Desk"
+    },
+    {
+      "id": "furniture",
+      "name": "Desks and chairs"
+    },
+    {
+      "id": "pets",
+      "name": "Pets"
+    },
+    {
+      "id": "smack",
+      "name": "Smackers"
+    },
+    {
+      "id": "racket",
+      "name": "Rackets",
+      "icon": "🎾"
+    },
+    {
+      "id": "office",
+      "name": "Office upgrades"
+    },
+    {
+      "id": "cards",
+      "name": "Cards"
+    }
+  ],
+  "items": [
+    {
+      "id": "cap",
+      "name": "Cap",
+      "description": "A soft six-panel cap with a curved visor.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/cap.glb",
+      "icon": "icons/cap.png",
+      "colour": "#3b7cf5",
+      "rarity": "common"
+    },
+    {
+      "id": "beanie",
+      "name": "Beanie",
+      "description": "A warm ribbed beanie with a pompom on top.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/beanie.glb",
+      "icon": "icons/beanie.png",
+      "colour": "#ff6a5c",
+      "rarity": "common"
+    },
+    {
+      "id": "headphones",
+      "name": "Studio headphones",
+      "description": "Closed-back studio headphones. Deep work mode: on.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/headphones.glb",
+      "icon": "icons/headphones.png",
+      "colour": "#3fcf9f",
+      "rarity": "rare"
+    },
+    {
+      "id": "shades",
+      "name": "Shades",
+      "description": "Sunglasses, pushed up. Too cool for the screen glare.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/shades.glb",
+      "icon": "icons/shades.png",
+      "colour": "#1d2433",
+      "rarity": "rare"
+    },
+    {
+      "id": "top-hat",
+      "name": "Top hat",
+      "description": "A tall satin top hat with a red band. Very formal.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/top-hat.glb",
+      "icon": "icons/top-hat.png",
+      "colour": "#e5483f",
+      "rarity": "rare"
+    },
+    {
+      "id": "wizard-hat",
+      "name": "Wizard hat",
+      "description": "A tall star-spangled wizard hat. Spells not included.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/wizard-hat.glb",
+      "icon": "icons/wizard-hat.png",
+      "colour": "#8d5cf6",
+      "rarity": "epic"
+    },
+    {
+      "id": "crown",
+      "name": "Crown",
+      "description": "Solid gold, six points, real velvet. For the one who ships.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/crown.glb",
+      "icon": "icons/crown.png",
+      "colour": "#f5c451",
+      "rarity": "legendary"
+    },
+    {
+      "id": "backpack",
+      "name": "Backpack",
+      "description": "A roomy day pack for a laptop, a charger and snacks.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "back",
+      "model": "items/backpack.glb",
+      "icon": "icons/backpack.png",
+      "colour": "#3fcf9f",
+      "rarity": "common"
+    },
+    {
+      "id": "cape",
+      "name": "Cape",
+      "description": "A flowing red cape with a gold lining. Every hero needs one.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "back",
+      "model": "items/cape.glb",
+      "icon": "icons/cape.png",
+      "colour": "#e5483f",
+      "rarity": "rare"
+    },
+    {
+      "id": "jetpack",
+      "name": "Jetpack",
+      "description": "Twin-tank jetpack. Flights to the coffee machine only.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "back",
+      "model": "items/jetpack.glb",
+      "icon": "icons/jetpack.png",
+      "colour": "#ff8a3d",
+      "rarity": "epic"
+    },
+    {
+      "id": "wings",
+      "name": "Wings",
+      "description": "White feathered wings with gold tips. Legendary.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "back",
+      "model": "items/wings.glb",
+      "icon": "icons/wings.png",
+      "colour": "#f5c451",
+      "rarity": "legendary"
+    },
+    {
+      "id": "ring-aura",
+      "name": "Ring aura",
+      "description": "A calm ring of light at your feet.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "aura",
+      "icon": "icons/ring-aura.png",
+      "fx": "ring",
+      "colour": "#4cc3f7",
+      "rarity": "common"
+    },
+    {
+      "id": "sparkles",
+      "name": "Sparkles",
+      "description": "Little stars that drift up around you.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "aura",
+      "icon": "icons/sparkles.png",
+      "fx": "sparkles",
+      "colour": "#ffc94d",
+      "rarity": "rare"
+    },
+    {
+      "id": "lightning",
+      "name": "Lightning",
+      "description": "Crackling bolts. Shows you are fully charged.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "aura",
+      "icon": "icons/lightning.png",
+      "fx": "lightning",
+      "colour": "#7fb2ff",
+      "rarity": "epic"
+    },
+    {
+      "id": "galaxy",
+      "name": "Galaxy",
+      "description": "Your own little galaxy, turning slowly around you.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "aura",
+      "icon": "icons/galaxy.png",
+      "fx": "galaxy",
+      "colour": "#b06cff",
+      "rarity": "legendary"
+    },
+    {
+      "id": "rubber-duck",
+      "name": "Rubber duck",
+      "description": "Explain the bug to the duck. The duck understands.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/rubber-duck.glb",
+      "icon": "icons/rubber-duck.png",
+      "colour": "#ffd23f",
+      "rarity": "common"
+    },
+    {
+      "id": "lava-lamp",
+      "name": "Lava lamp",
+      "description": "Slow blobs of warm light for slow afternoons.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/lava-lamp.glb",
+      "icon": "icons/lava-lamp.png",
+      "colour": "#ff7a3d",
+      "rarity": "common",
+      "motion": [
+        {
+          "node": "pool",
+          "prop": "scale",
+          "wave": "sine",
+          "amp": 0.08,
+          "freq": 0.8
+        },
+        {
+          "node": "blob_big",
+          "prop": "position.y",
+          "wave": "sine",
+          "amp": 0.035,
+          "freq": 0.55
+        },
+        {
+          "node": "blob_mid",
+          "prop": "position.y",
+          "wave": "sine",
+          "amp": 0.03,
+          "freq": 0.42,
+          "phase": 2
+        },
+        {
+          "node": "blob_top",
+          "prop": "position.y",
+          "wave": "sine",
+          "amp": 0.012,
+          "freq": 0.7,
+          "phase": 4
+        },
+        {
+          "material": "wax",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.15,
+          "freq": 1.1
+        }
+      ]
+    },
+    {
+      "id": "book-stack",
+      "name": "Book stack",
+      "description": "The books you will read after this sprint.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/book-stack.glb",
+      "icon": "icons/book-stack.png",
+      "colour": "#3b7cf5",
+      "rarity": "common"
+    },
+    {
+      "id": "bonsai",
+      "name": "Bonsai",
+      "description": "A patient little tree. Prune it between builds.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/bonsai.glb",
+      "icon": "icons/bonsai.png",
+      "colour": "#3f9b5a",
+      "rarity": "common"
+    },
+    {
+      "id": "espresso",
+      "name": "Espresso machine",
+      "description": "A shot of espresso, right at the desk.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/espresso.glb",
+      "icon": "icons/espresso.png",
+      "colour": "#e5483f",
+      "rarity": "rare",
+      "motion": [
+        {
+          "material": "light",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.5,
+          "freq": 2.2
+        }
+      ]
+    },
+    {
+      "id": "trophy",
+      "name": "Gold cup",
+      "description": "For the sprint that actually shipped on time.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/trophy.glb",
+      "icon": "icons/trophy.png",
+      "colour": "#f5c451",
+      "rarity": "epic"
+    },
+    {
+      "id": "monstera",
+      "name": "Monstera",
+      "description": "Big split leaves. Makes any corner feel like a jungle.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "floor",
+      "model": "items/monstera.glb",
+      "icon": "icons/monstera.png",
+      "colour": "#3f9b5a",
+      "rarity": "common"
+    },
+    {
+      "id": "mini-fridge",
+      "name": "Mini fridge",
+      "description": "Cold drinks within arm’s reach. Retro, quiet, always on.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "floor",
+      "model": "items/mini-fridge.glb",
+      "icon": "icons/mini-fridge.png",
+      "colour": "#86c5e8",
+      "rarity": "rare"
+    },
+    {
+      "id": "arcade",
+      "name": "Arcade cabinet",
+      "description": "A real arcade cabinet right beside your desk. Insert coin to procrastinate.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "floor",
+      "model": "items/arcade.glb",
+      "icon": "icons/arcade.png",
+      "colour": "#8d5cf6",
+      "rarity": "epic",
+      "motion": [
+        {
+          "material": "marquee",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.25,
+          "freq": 1.8
+        },
+        {
+          "material": "sprite",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.35,
+          "freq": 3.2
+        }
+      ]
+    },
+    {
+      "id": "keyboard",
+      "name": "Mechanical keyboard",
+      "description": "Clicky, sculpted, satisfying. Typing feels like a reward.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/keyboard.glb",
+      "icon": "icons/keyboard.png",
+      "colour": "#3fcf9f",
+      "replaces": "keyboard",
+      "rarity": "rare",
+      "motion": [
+        {
+          "material": "underglow",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.08
+        }
+      ]
+    },
+    {
+      "id": "three-screens",
+      "name": "Three screens",
+      "description": "One for code, one for the logs, one for the build. All green.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/three-screens.glb",
+      "icon": "icons/three-screens.png",
+      "colour": "#4cc3f7",
+      "replaces": "monitor",
+      "rarity": "epic",
+      "motion": [
+        {
+          "material": "mint",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.5
+        },
+        {
+          "material": "sky",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.5,
+          "phase": 1.6
+        },
+        {
+          "material": "coral",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.5,
+          "phase": 3.2
+        },
+        {
+          "material": "gold",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.5,
+          "phase": 4.8
+        }
+      ]
+    },
+    {
+      "id": "big-desk",
+      "name": "Big desk",
+      "description": "A wide oak top on two drawer towers, with a leather pad and brass pulls. Room for five desk items.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "deskset",
+      "model": "items/big-desk.glb",
+      "icon": "icons/big-desk.png",
+      "colour": "#c8925a",
+      "top": 0.78,
+      "hides": [
+        "monitor",
+        "keyboard"
+      ],
+      "floor_x": 1.42,
+      "rarity": "rare",
+      "motion": [
+        {
+          "material": "code",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.6
+        }
+      ]
+    },
+    {
+      "id": "standing-desk",
+      "name": "Standing desk",
+      "description": "Two quiet motors lift the top to standing height. A glowing panel shows how high.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "deskset",
+      "model": "items/standing-desk.glb",
+      "icon": "icons/standing-desk.png",
+      "colour": "#3fcf9f",
+      "top": 0.92,
+      "hides": [
+        "monitor",
+        "keyboard"
+      ],
+      "rarity": "epic",
+      "motion": [
+        {
+          "material": "code",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.6
+        }
+      ]
+    },
+    {
+      "id": "ball-chair",
+      "name": "Ball chair",
+      "description": "A bouncy ball in a rolling frame, with a little backrest. Good for your back, fun to wobble on.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "chair",
+      "model": "items/ball-chair.glb",
+      "icon": "icons/ball-chair.png",
+      "colour": "#3fcf9f",
+      "rarity": "common",
+      "motion": [
+        {
+          "node": "ball",
+          "prop": "rotation.z",
+          "wave": "sine",
+          "amp": 0.04,
+          "freq": 1.7
+        },
+        {
+          "node": "ball",
+          "prop": "rotation.x",
+          "wave": "sine",
+          "amp": 0.03,
+          "freq": 1.3,
+          "phase": 1
+        }
+      ]
+    },
+    {
+      "id": "racing-chair",
+      "name": "Racing chair",
+      "description": "A bucket seat with wings, harness slots and coral pillows. Built for long stand-ups.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "chair",
+      "model": "items/racing-chair.glb",
+      "icon": "icons/racing-chair.png",
+      "colour": "#ff6a5c",
+      "rarity": "epic"
+    },
+    {
+      "id": "throne",
+      "name": "Throne",
+      "description": "Gold, red velvet and a crown on top. For whoever closed the most tickets.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "chair",
+      "model": "items/throne.glb",
+      "icon": "icons/throne.png",
+      "colour": "#f2c14e",
+      "rarity": "legendary",
+      "motion": [
+        {
+          "material": "gem",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.6,
+          "freq": 2.5
+        }
+      ]
+    },
+    {
+      "id": "turtle",
+      "name": "Turtle",
+      "description": "Turbo the turtle: a high green shell, a big smile and stubby legs. Slow and steady, never late for stand-up.",
+      "kind": "pet",
+      "tab": "pets",
+      "slot": "pet",
+      "icon": "icons/turtle.png",
+      "colour": "#3fcf9f",
+      "pet": "turtle",
+      "rarity": "common"
+    },
+    {
+      "id": "hamster",
+      "name": "Hamster",
+      "description": "Nibbles the hamster: round, golden and full of snacks. Cheeks for the sprint, a wheel for the ideas.",
+      "kind": "pet",
+      "tab": "pets",
+      "slot": "pet",
+      "icon": "icons/hamster.png",
+      "colour": "#f5b971",
+      "pet": "hamster",
+      "rarity": "common"
+    },
+    {
+      "id": "corgi",
+      "name": "Corgi",
+      "description": "Biscuit the corgi: short legs, big ears and a blue collar. Herds the whole team to stand-up.",
+      "kind": "pet",
+      "tab": "pets",
+      "slot": "pet",
+      "icon": "icons/corgi.png",
+      "colour": "#e8803a",
+      "pet": "corgi",
+      "rarity": "rare"
+    },
+    {
+      "id": "robot-dog",
+      "name": "Robot dog",
+      "description": "Sprocket the robot pup: a glossy shell, glowing eyes and a light on its tail. Chases bugs. Catches some.",
+      "kind": "pet",
+      "tab": "pets",
+      "slot": "pet",
+      "icon": "icons/robot-dog.png",
+      "colour": "#ff8a3d",
+      "pet": "robo-pup",
+      "rarity": "epic"
+    },
+    {
+      "id": "dragon",
+      "name": "Dragon",
+      "description": "Ember the baby dragon: violet scales, bat wings and a gold spade tail. Guards your build like treasure.",
+      "kind": "pet",
+      "tab": "pets",
+      "slot": "pet",
+      "icon": "icons/dragon.png",
+      "colour": "#8d5cf6",
+      "pet": "dragon",
+      "rarity": "legendary"
+    },
+    {
+      "id": "smack-keyboard",
+      "name": "Keyboard",
+      "description": "The classic. Light, loud and always at hand.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-keyboard.glb",
+      "icon": "icons/smack-keyboard.png",
+      "colour": "#f3efe6",
+      "hit": {
+        "word": "CLACK!",
+        "debris": "keys",
+        "stars": 3,
+        "sound": "clack",
+        "grabs": "keyboard"
+      },
+      "stats": {
+        "weight": 1,
+        "length": 0.41
+      },
+      "rarity": "common"
+    },
+    {
+      "id": "smack-chicken",
+      "name": "Rubber chicken",
+      "description": "Squeaks on impact. Nobody can stay angry at a rubber chicken.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-chicken.glb",
+      "icon": "icons/smack-chicken.png",
+      "colour": "#ffd23f",
+      "hit": {
+        "word": "SQUAWK!",
+        "debris": "feathers",
+        "stars": 3,
+        "sound": "squeak"
+      },
+      "stats": {
+        "weight": 1,
+        "length": 0.48
+      },
+      "rarity": "common"
+    },
+    {
+      "id": "smack-pan",
+      "name": "Frying pan",
+      "description": "Cast-iron confidence. Makes a satisfying bong.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-pan.glb",
+      "icon": "icons/smack-pan.png",
+      "colour": "#2b2f3a",
+      "hit": {
+        "word": "BONNNG!",
+        "debris": "sparks",
+        "stars": 5,
+        "sound": "clang"
+      },
+      "stats": {
+        "weight": 3,
+        "length": 0.43
+      },
+      "rarity": "rare"
+    },
+    {
+      "id": "smack-hammer",
+      "name": "Foam hammer",
+      "description": "Big, soft and squeaky. Hits hard, hurts nobody.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-hammer.glb",
+      "icon": "icons/smack-hammer.png",
+      "colour": "#e5483f",
+      "hit": {
+        "word": "BOING!",
+        "debris": "crumbs",
+        "stars": 4,
+        "sound": "boing"
+      },
+      "stats": {
+        "weight": 2,
+        "length": 0.46
+      },
+      "rarity": "rare"
+    },
+    {
+      "id": "smack-anvil",
+      "name": "Anvil",
+      "description": "The heaviest argument in the office. Legendary.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-anvil.glb",
+      "icon": "icons/smack-anvil.png",
+      "colour": "#f5c451",
+      "hit": {
+        "word": "KA-CLANK!",
+        "debris": "sparks",
+        "stars": 8,
+        "sound": "thud"
+      },
+      "stats": {
+        "weight": 5,
+        "length": 0.33
+      },
+      "rarity": "legendary"
+    },
+    {
+      "id": "upgrade-living-wall",
+      "name": "Living wall",
+      "description": "A wall of moss, ferns and ivy under a warm grow light. The office breathes easier.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-living-wall.glb",
+      "icon": "icons/upgrade-living-wall.png",
+      "colour": "#3f9b5a",
+      "fixture": "living-wall",
+      "rarity": "rare",
+      "attach": {
+        "offset": [
+          0,
+          0,
+          -0.19
+        ]
+      }
+    },
+    {
+      "id": "upgrade-espresso-bar",
+      "name": "Espresso bar",
+      "description": "A proper espresso bar: twin-group machine, fresh pastries and warm lamps. The kitchen, upgraded.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-espresso-bar.glb",
+      "icon": "icons/upgrade-espresso-bar.png",
+      "colour": "#b07a45",
+      "fixture": "espresso-bar",
+      "rarity": "rare",
+      "attach": {
+        "offset": [
+          0,
+          0,
+          -0.52
+        ]
+      }
+    },
+    {
+      "id": "upgrade-snack-bar",
+      "name": "Snack bar",
+      "description": "Hot pizza, popcorn, sweets and cold drinks, all on the house. Well, on the team.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-snack-bar.glb",
+      "icon": "icons/upgrade-snack-bar.png",
+      "colour": "#ff8a3d",
+      "fixture": "snack-bar",
+      "rarity": "rare",
+      "attach": {
+        "offset": [
+          0,
+          0,
+          -0.46
+        ]
+      },
+      "motion": [
+        {
+          "material": "neon",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.3,
+          "freq": 2
+        }
+      ]
+    },
+    {
+      "id": "upgrade-lounge",
+      "name": "Beanbag lounge",
+      "description": "Three squashy beanbags, a rug, snacks and string lights. Retros were never this comfy.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-lounge.glb",
+      "icon": "icons/upgrade-lounge.png",
+      "colour": "#8d5cf6",
+      "fixture": "lounge",
+      "rarity": "rare",
+      "attach": {
+        "offset": [
+          0,
+          0,
+          -0.35
+        ]
+      },
+      "motion": [
+        {
+          "material": "bulb-warm",
+          "prop": "glow",
+          "wave": "square",
+          "base": 0.35,
+          "amp": 0.65,
+          "freq": 3,
+          "threshold": 0.5
+        },
+        {
+          "material": "bulb-pink",
+          "prop": "glow",
+          "wave": "square",
+          "base": 0.35,
+          "amp": 0.65,
+          "freq": 3,
+          "threshold": 0.5,
+          "phase": 2.0944
+        },
+        {
+          "material": "bulb-mint",
+          "prop": "glow",
+          "wave": "square",
+          "base": 0.35,
+          "amp": 0.65,
+          "freq": 3,
+          "threshold": 0.5,
+          "phase": 4.1888
+        }
+      ]
+    },
+    {
+      "id": "upgrade-disco",
+      "name": "Disco ceiling",
+      "description": "A mirror ball and a ring of coloured spotlights. Fridays will never be the same.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-disco.glb",
+      "icon": "icons/upgrade-disco.png",
+      "colour": "#c084fc",
+      "fixture": "disco",
+      "hangs": true,
+      "rarity": "epic",
+      "motion": [
+        {
+          "node": "ball",
+          "prop": "rotation.y",
+          "wave": "line",
+          "freq": 0.6
+        },
+        {
+          "material": "magenta",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.1
+        },
+        {
+          "material": "cyan",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.1
+        },
+        {
+          "material": "yellow",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.1
+        },
+        {
+          "material": "green",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.1
+        }
+      ]
+    },
+    {
+      "id": "upgrade-arcade-corner",
+      "name": "Arcade corner",
+      "description": "Two glowing arcade cabinets and a neon sign. High scores go on the leaderboard.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-arcade-corner.glb",
+      "icon": "icons/upgrade-arcade-corner.png",
+      "colour": "#8d5cf6",
+      "fixture": "arcade-corner",
+      "rarity": "epic",
+      "attach": {
+        "offset": [
+          0,
+          0,
+          -0.67
+        ]
+      },
+      "motion": [
+        {
+          "material": "marquee",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.25,
+          "freq": 1.8
+        },
+        {
+          "material": "sprite",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.35,
+          "freq": 3.2
+        },
+        {
+          "material": "neon-cyan",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.4
+        },
+        {
+          "material": "neon-magenta",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.4,
+          "phase": 2.0944
+        },
+        {
+          "material": "neon-yellow",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.4,
+          "phase": 4.1888
+        }
+      ]
+    },
+    {
+      "id": "upgrade-aquarium",
+      "name": "Wall aquarium",
+      "description": "A long reef tank full of fish, coral and bubbles. Very calming during incidents.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-aquarium.glb",
+      "icon": "icons/upgrade-aquarium.png",
+      "colour": "#4cc3f7",
+      "fixture": "aquarium",
+      "rarity": "epic",
+      "attach": {
+        "offset": [
+          0,
+          0,
+          -0.37
+        ]
+      },
+      "motion": [
+        {
+          "node": "school_a",
+          "prop": "position.x",
+          "wave": "sine",
+          "amp": 0.06,
+          "freq": 0.35
+        },
+        {
+          "node": "school_a",
+          "prop": "position.y",
+          "wave": "sine",
+          "amp": 0.015,
+          "freq": 1.1
+        },
+        {
+          "node": "school_b",
+          "prop": "position.x",
+          "wave": "sine",
+          "amp": 0.06,
+          "freq": 0.3,
+          "phase": 3.1416
+        },
+        {
+          "node": "school_b",
+          "prop": "position.y",
+          "wave": "sine",
+          "amp": 0.012,
+          "freq": 0.9,
+          "phase": 1
+        },
+        {
+          "node": "bubbles",
+          "prop": "position.y",
+          "wave": "saw",
+          "amp": 0.1025,
+          "freq": 5
+        },
+        {
+          "material": "light",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.06,
+          "freq": 1.7
+        }
+      ]
+    },
+    {
+      "id": "upgrade-skyline",
+      "name": "Neon skyline",
+      "description": "A city skyline in neon across the back wall, its windows lit late into the night.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-skyline.glb",
+      "icon": "icons/upgrade-skyline.png",
+      "colour": "#ff4fd8",
+      "fixture": "skyline",
+      "rarity": "legendary",
+      "attach": {
+        "offset": [
+          0,
+          -0.45,
+          -0.08
+        ]
+      },
+      "motion": [
+        {
+          "material": "neon-pink",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.25,
+          "freq": 1.7
+        },
+        {
+          "material": "neon-cyan",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.25,
+          "freq": 1.7,
+          "phase": 2.0944
+        },
+        {
+          "material": "neon-yellow",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.25,
+          "freq": 1.7,
+          "phase": 4.1888
+        },
+        {
+          "material": "windows",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.1,
+          "freq": 0.4
+        }
+      ]
+    },
+    {
+      "id": "upgrade-donor-wall",
+      "name": "Donor wall",
+      "description": "A lit showcase of gold cups under a board with the name of everyone who gave.",
+      "kind": "office",
+      "tab": "office",
+      "model": "items/upgrade-donor-wall.glb",
+      "icon": "icons/upgrade-donor-wall.png",
+      "colour": "#f5c451",
+      "fixture": "donor-wall",
+      "board": {
+        "position": [
+          0,
+          1.765,
+          0.066
+        ],
+        "size": [
+          0.94,
+          0.68
+        ],
+        "title": "Thank you!",
+        "lines": 8,
+        "colour": "#ffd98a"
+      },
+      "rarity": "legendary",
+      "attach": {
+        "offset": [
+          0,
+          0,
+          -0.32
+        ]
+      }
+    },
+    {
+      "id": "card-01",
+      "name": "First Light",
+      "description": "The first card of the first season: the sun comes up on a new office.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-01.png",
+      "colour": "#ffb35c",
+      "card": "cards/card-01.png",
+      "stats": {
+        "number": 1,
+        "of": 8
+      },
+      "rarity": "unique",
+      "season": 1
+    },
+    {
+      "id": "card-02",
+      "name": "Night Shift",
+      "description": "For the ones who ship after dark. A lava lamp, a sleeping city and one more commit.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-02.png",
+      "colour": "#ff7ad9",
+      "card": "cards/card-02.png",
+      "stats": {
+        "number": 2,
+        "of": 8
+      },
+      "rarity": "unique",
+      "season": 1
+    },
+    {
+      "id": "card-03",
+      "name": "Green Build",
+      "description": "Every check passed on the first try. It happened once, and this card remembers it.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-03.png",
+      "colour": "#3fcf9f",
+      "card": "cards/card-03.png",
+      "stats": {
+        "number": 3,
+        "of": 8
+      },
+      "rarity": "unique",
+      "season": 1
+    },
+    {
+      "id": "card-04",
+      "name": "Hotfix",
+      "description": "Friday, five to six, production on fire. One small patch, and everybody went home.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-04.png",
+      "colour": "#ff6a3d",
+      "card": "cards/card-04.png",
+      "stats": {
+        "number": 4,
+        "of": 8
+      },
+      "rarity": "unique",
+      "season": 1
+    },
+    {
+      "id": "card-05",
+      "name": "Orbit",
+      "description": "Everything at the right distance, everything in its own lane, nothing ever colliding.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-05.png",
+      "colour": "#59c3ff",
+      "card": "cards/card-05.png",
+      "stats": {
+        "number": 5,
+        "of": 8
+      },
+      "rarity": "unique",
+      "season": 1
+    },
+    {
+      "id": "card-06",
+      "name": "Code Chef",
+      "description": "A pinch of tests, a splash of coffee, a fresh build served hot.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-06.png",
+      "colour": "#ff6a5c",
+      "card": "cards/card-06.png",
+      "stats": {
+        "number": 6,
+        "of": 8
+      },
+      "rarity": "unique",
+      "season": 1
+    },
+    {
+      "id": "card-07",
+      "name": "Root Access",
+      "description": "All the way down to the roots. Use it wisely.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-07.png",
+      "colour": "#5ff0a8",
+      "card": "cards/card-07.png",
+      "stats": {
+        "number": 7,
+        "of": 8
+      },
+      "rarity": "unique",
+      "season": 1
+    },
+    {
+      "id": "card-08",
+      "name": "The Crown",
+      "description": "The last card of the first season. Heavy is the head, but it looks great.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-08.png",
+      "colour": "#f5c451",
+      "card": "cards/card-08.png",
+      "stats": {
+        "number": 8,
+        "of": 8
+      },
+      "rarity": "unique",
+      "season": 1
+    },
+    {
+      "id": "card-s2-01",
+      "name": "Fire Watch",
+      "description": "The first card of the second season: someone is always on watch, so the rest can sleep.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-01.png",
+      "colour": "#ff9a3c",
+      "card": "cards/card-s2-01.png",
+      "stats": {
+        "number": 1,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-02",
+      "name": "Conflict Resolver",
+      "description": "Two branches, one file, no shouting. Merged clean.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-02.png",
+      "colour": "#59c3ff",
+      "card": "cards/card-s2-02.png",
+      "stats": {
+        "number": 2,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-03",
+      "name": "Silent Ship",
+      "description": "No announcement, no drama. It was simply there in the morning.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-03.png",
+      "colour": "#9fd8ff",
+      "card": "cards/card-s2-03.png",
+      "stats": {
+        "number": 3,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-04",
+      "name": "Release Wave",
+      "description": "It started as a small change. By Friday everyone was riding it.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-04.png",
+      "colour": "#3fa9f5",
+      "card": "cards/card-s2-04.png",
+      "stats": {
+        "number": 4,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-05",
+      "name": "Bug Hunter",
+      "description": "Explain it to the duck. The duck always knows.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-05.png",
+      "colour": "#ffd23f",
+      "card": "cards/card-s2-05.png",
+      "stats": {
+        "number": 5,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-06",
+      "name": "Solo",
+      "description": "Headphones on, world off. The deep work hour.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-06.png",
+      "colour": "#c084fc",
+      "card": "cards/card-s2-06.png",
+      "stats": {
+        "number": 6,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-07",
+      "name": "Velocity",
+      "description": "Story points per sprint went up and to the right. Then it took off.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-07.png",
+      "colour": "#ff8a3d",
+      "card": "cards/card-s2-07.png",
+      "stats": {
+        "number": 7,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-08",
+      "name": "Bisect",
+      "description": "Half the history, then half again. Seven steps later: there it is.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-08.png",
+      "colour": "#4cc3f7",
+      "card": "cards/card-s2-08.png",
+      "stats": {
+        "number": 8,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-09",
+      "name": "Court Ace",
+      "description": "One serve, off the glass, untouchable. The office still talks about it.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-09.png",
+      "colour": "#ff5a5a",
+      "card": "cards/card-s2-09.png",
+      "stats": {
+        "number": 9,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    },
+    {
+      "id": "card-s2-10",
+      "name": "The Golden One",
+      "description": "The last card of the second season. Only one person will ever hold it.",
+      "kind": "collectible",
+      "tab": "cards",
+      "icon": "icons/card-s2-10.png",
+      "colour": "#f5c451",
+      "card": "cards/card-s2-10.png",
+      "stats": {
+        "number": 10,
+        "of": 10
+      },
+      "rarity": "unique",
+      "season": 2
+    }
+  ]
+}

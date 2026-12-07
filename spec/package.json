@@ -1,0 +1,15 @@
+{
+  "name": "agent-office-spec",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Office Feed specification: JSON Schemas, examples and a validator",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "validate": "node tools/validate.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}

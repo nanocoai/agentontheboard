@@ -1,0 +1,101 @@
+// Balances are always derived from the append-only ledger (never stored):
+//   XP     = earned - penalties, applied in time order and never below 0 (a penalty on 0 XP is forgiven)
+//   coins  = max(0, XP + gifts - spent)
+//   spent  = owned items at today's catalogue price (collectibles at the price paid) + donations + rent + hello coins
+//            given (rules.spend.reprice: true, the reference behaviour), or the sum of all spending entries (false)
+import type { OfficeConfig } from '../config.ts';
+import type { Store } from '../store.ts';
+import type { IdentityMap } from '../identity.ts';
+import type { LedgerEntry } from '../types.ts';
+import { ms } from '../time.ts';
+
+export interface HistoryLine { at: string; rule: string; xp?: number; coins?: number; text?: string; event?: string; open?: boolean; source?: string | null; scope?: string | null }
+export interface Balance {
+  person: string; xp: number; coins: number; earned: number; penalties: number; gifts: number; spent: number;
+  level: { n: number; name: string; progress: number; next_xp: number | null };
+  history: HistoryLine[];
+}
+
+const ITEM_RULES = new Set(['buy', 'buy_collectible']);
+
+export function levelOf(cfg: OfficeConfig, xp: number): Balance['level'] {
+  const L = cfg.rules.levels;
+  let i = 0;
+  while (i + 1 < L.length && xp >= L[i + 1].xp) i++;
+  const next = L[i + 1]?.xp ?? null;
+  const progress = next == null ? 1 : Math.max(0, Math.min(1, (xp - L[i].xp) / (next - L[i].xp)));
+  return { n: i + 1, name: L[i].name, progress: Math.round(progress * 1000) / 1000, next_xp: next };
+}
+
+/** What a person's owned items count for in `spent`. */
+export function itemsValue(cfg: OfficeConfig, store: Store, person: string): number {
+  if (!cfg.rules.spend.reprice) return 0;
+  const price = new Map(cfg.shop.items.map((i) => [i.id, i.free ? 0 : i.price]));
+  let sum = 0;
+  for (const r of store.all('SELECT item, paid, via FROM inventory WHERE person = ?', person)) {
+    const via = String(r.via);
+    if (via === 'collectible' || via === 'opening-collectible') sum += Number(r.paid);
+    else sum += price.has(String(r.item)) ? price.get(String(r.item))! : Number(r.paid);
+  }
+  return sum;
+}
+
+export function deriveBalance(cfg: OfficeConfig, store: Store, ids: IdentityMap, person: string, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null): Balance {
+  const entries = store.ledgerOf(person);
+  const cancelled = new Set(entries.filter((e) => e.rule === 'wait_refund' && e.meta?.cancels).map((e) => String(e.meta!.cancels)));
+  let xp = 0, earned = 0, penalties = 0, gifts = 0, spentLedger = 0;
+  const reprice = cfg.rules.spend.reprice;
+  const applied = new Map<string, number>();
+  for (const e of entries) {
+    if (cancelled.has(e.id)) continue;
+    if (e.xp > 0) { xp += e.xp; earned += e.xp; }
+    else if (e.xp < 0) {
+      const a = Math.min(xp, -e.xp);
+      xp -= a; penalties += a;
+      if (e.group_key) applied.set(e.group_key, (applied.get(e.group_key) || 0) + a);
+    }
+    if (e.kind === 'gift') gifts += e.coins;
+    else if (e.kind === 'spend' && !(reprice && ITEM_RULES.has(e.rule))) spentLedger += -e.coins;
+    else if (e.kind === 'earn' && e.coins) gifts += e.coins;
+  }
+  const spent = Math.max(0, spentLedger + itemsValue(cfg, store, person));
+  const coins = Math.max(0, xp + gifts - spent);
+  return { person, xp, coins, earned, penalties, gifts, spent, level: levelOf(cfg, xp), history: historyOf(cfg, ids, entries, cancelled, applied, now, waitOpen) };
+}
+
+/** History lines, newest first: one line per wait (its steps summed), one per other entry. */
+function historyOf(cfg: OfficeConfig, ids: IdentityMap, entries: LedgerEntry[], cancelled: Set<string>, applied: Map<string, number>, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null): HistoryLine[] {
+  const lines: HistoryLine[] = [];
+  const waits = new Map<string, { at: string; steps: number; wait: string; source: string | null; scope: string | null; from: string | null }>();
+  for (const e of entries) {
+    if (cancelled.has(e.id) || e.rule === 'wait_refund') continue;
+    if (e.rule === 'wait_penalty' && e.group_key) {
+      const w = waits.get(e.group_key) || { at: e.at, steps: 0, wait: String(e.meta?.wait || ''), source: e.source ?? null, scope: e.scope ?? null, from: (e.meta?.from as string) ?? null };
+      w.at = e.at > w.at ? e.at : w.at;
+      w.steps += -e.xp;
+      waits.set(e.group_key, w);
+      continue;
+    }
+    const line: HistoryLine = { at: e.at, rule: e.rule, text: e.text ?? undefined, source: e.source ?? null, scope: e.scope ?? null };
+    if (e.xp) line.xp = e.xp;
+    if (e.coins) line.coins = e.coins;
+    if (e.event) line.event = e.event;
+    lines.push(line);
+  }
+  for (const [g, w] of waits) {
+    const st = waitOpen(w.wait);
+    const who = ids.firstName(st?.from ?? w.from);
+    const open = !!st?.open && !st.capped;
+    const xp = -(applied.get(g) ?? 0);
+    lines.push({
+      at: w.at, rule: 'wait_penalty', xp, source: w.source, scope: w.scope, open: open || undefined,
+      text: st?.open ? `${who} is still waiting on you` : `${who} waited on you ${st ? st.hours : '?'} work h`,
+    });
+  }
+  lines.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  // open waits first (they still grow), then the rest by time
+  const open = lines.filter((l) => l.open), rest = lines.filter((l) => !l.open);
+  void now; void ms;
+  // a fully forgiven wait shows 0 (never -0)
+  return [...open, ...rest].slice(0, cfg.rules.history.max).map((l) => (l.xp === 0 ? { ...l, xp: 0 } : l));
+}

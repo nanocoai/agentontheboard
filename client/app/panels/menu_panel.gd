@@ -1,0 +1,109 @@
+class_name MenuPanel
+extends Sheet
+## The ☰ menu: waits (red when someone waits on the viewer), what's new (with how many are new), the leaderboard,
+## velocity, rules, the viewer's score, the office's level, light, sound, graphics (Auto, High, Medium, Low), TV mode,
+## another office, about and licences, and a footer that says whether the office is live.
+
+
+var _foot: Label
+var _foot_in := 1.0
+
+
+func _init() -> void:
+	place = Place.RIGHT
+	phone_style = PhoneStyle.DROPDOWN
+	width = 330.0
+	title = "Menu"
+	close_outside = true
+	watch = PackedStringArray(["waits", "whats_new", "team", "scores", "viewer"])
+
+
+func build() -> void:
+	var me := OfficeActions.me()
+	var on_me := Hud.waits_on(me).size()
+	var mine := Feed.waits_by(me).size() if not me.is_empty() else 0
+	var waits := "⏳  Waiting" + ("  ·  %d on you" % on_me if on_me > 0 else "") + ("  ·  you wait on %d" % mine if mine > 0 else "")
+	_row(waits, "W", func() -> void: hud.open_panel("waits"), on_me > 0)
+	var unseen := NewsPanel.unseen()
+	if _feature("whats_new") or not Feed.snapshot.get("whats_new", []).is_empty():
+		_row("✨  What's new" + ("  ·  %s new" % NewsPanel.count_text(unseen) if unseen > 0 else ""), "N", func() -> void: hud.open_panel("news"), unseen > 0)
+	if Layout.phone:   # a phone: the leaderboard is a full-screen panel, as the web's
+		_row("🏆  Leaderboard", "L", func() -> void: hud.open_panel("leaderboard"))
+	else:
+		_row("🏆  Leaderboard  ·  " + ("on" if hud.leaderboard.visible else "off"), "L", func() -> void:
+			hud.set_leaderboard(not hud.leaderboard.visible)
+			rebuild())
+	_row("📊  Velocity · last 7 days", "V", func() -> void: hud.open_panel("velocity"))
+	_row("📜  How coins work", "R", func() -> void: hud.open_panel("rules"))
+	if not me.is_empty():
+		_row("📜  My score: paid · not paid · ask why", "", func() -> void: hud.open_panel("score"))
+	var lvl: Dictionary = (Feed.snapshot.get("team", {}) as Dictionary).get("office_level", {})
+	if not lvl.is_empty():
+		_row("🏢  Office level %d · %s" % [int(lvl.get("n", 1)), String(lvl.get("name", ""))], "", func() -> void: hud.open_panel("velocity"))
+	body.add_child(HSeparator.new())
+	var ev := hud.office.get_node_or_null("Evening") as EveningCycle if hud.office != null else null
+	if ev != null:
+		var says := {EveningCycle.Mode.AUTO: "the office's own time", EveningCycle.Mode.DAY: "day", EveningCycle.Mode.EVENING: "evening"}
+		_row("💡  Light: " + String(says.get(ev.mode, "")), "E", func() -> void:
+			hud.light_requested.emit()
+			rebuild())
+	_row("🔊  Sound: " + ("on" if Sfx.on else "off"), "", func() -> void:
+		Sfx.set_on(not Sfx.on)
+		rebuild())
+	_row("🖥️  Graphics: " + Quality.describe(), "", func() -> void:
+		Quality.choose(Quality.next_mode())
+		rebuild())
+	_row("📺  TV mode", "T", func() -> void:
+		close()
+		hud.tv_requested.emit())
+	if hud.live:
+		_row("🔌  Another office", "", func() -> void:
+			close()
+			hud.leave_requested.emit())
+	_row("ℹ️  About and licences", "", func() -> void: hud.open_panel("about"))
+	var foot := Ui.hbox(6)
+	var dot := Ui.label("●", "MintLabel" if hud.live and Link.state == "live" else "Small")
+	foot.add_child(dot)
+	_foot = Ui.label(_status(), "Small")
+	foot.add_child(_foot)
+	footer.add_child(foot)
+
+
+func _process(delta: float) -> void:
+	_foot_in -= delta
+	if _foot_in <= 0.0 and _foot != null and is_instance_valid(_foot):
+		_foot_in = 1.0
+		_foot.text = _status()
+
+
+func _row(text: String, key: String, click: Callable, hot := false) -> void:
+	var l := Ui.label(text, "Heading")
+	l.add_theme_font_size_override("font_size", 14)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if hot:
+		l.add_theme_color_override("font_color", Color("ff8aa3"))
+	var parts: Array = [l]
+	if not key.is_empty() and not Layout.phone:   # keys mean nothing on a phone
+		var k := Ui.label(key, "Small")
+		k.tooltip_text = "Key %s" % key
+		parts.append(k)
+	var r := Sheet.row(parts, hot, click)
+	r.custom_minimum_size.y = 48 if Layout.phone else 40
+	body.add_child(r)
+
+
+func _status() -> String:
+	if not hud.live:
+		return "Demo office · read from a file"
+	var says := {"live": "LIVE", "polling": "LIVE · updates every 15 s", "reconnecting": "LIVE · reconnecting",
+		"loading": "LIVE · loading", "connecting": "LIVE · joining"}
+	var age := Feed.change_age()
+	var last := ""
+	if age >= 0.0:
+		last = " · last change %s ago" % ("%d s" % roundi(age) if age < 60.0 else "%d min" % roundi(age / 60.0)
+			if age < 7200.0 else "%d h" % roundi(age / 3600.0))
+	return "%s%s · %s" % [String(says.get(Link.state, "OFFLINE")), last, String(Feed.office().get("name", ""))]
+
+
+func _feature(f: String) -> bool:
+	return bool((Feed.office().get("features", {}) as Dictionary).get(f, true))

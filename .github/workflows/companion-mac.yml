@@ -1,0 +1,57 @@
+# The Mac menu bar companion (companion/mac): its checks, the end-to-end test against a real Office Server, and the
+# app (universal, signed ad hoc) as an artifact. Runs only when the companion or the server changes.
+name: companion (mac)
+
+on:
+  push:
+    branches: ["main", "office-native", "office-native-*"]
+    paths: ["companion/mac/**", "spec/v0/examples/**", "server/src/**", "server/tools/**", "server/package.json", ".github/workflows/companion-mac.yml"]
+  pull_request:
+    paths: ["companion/mac/**", "spec/v0/examples/**", "server/src/**", "server/tools/**", "server/package.json", ".github/workflows/companion-mac.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: companion-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checks (addresses, sign-in pieces, the feed, the summary, the keychain)
+        working-directory: companion/mac
+        run: |
+          swift --version
+          swift run CompanionTests
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: End to end (a real Office Server and a test sign-in provider)
+        run: |
+          set -o pipefail
+          (cd server && pnpm install --frozen-lockfile)
+          perl -e 'alarm 480; exec @ARGV' node companion/mac/Tests/e2e.mjs 2>&1 | tail -40
+
+      - name: Build the app (Apple silicon and Intel, signed ad hoc)
+        run: |
+          companion/mac/scripts/build-app.sh --universal
+          lipo -archs "companion/mac/build/Agent Office Companion.app/Contents/MacOS/AgentOfficeCompanion"
+          cd companion/mac/build
+          ditto -c -k --keepParent "Agent Office Companion.app" agent-office-companion-mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-office-companion-mac
+          path: companion/mac/build/agent-office-companion-mac.zip
+          retention-days: 14

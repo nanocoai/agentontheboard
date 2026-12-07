@@ -1,0 +1,17 @@
+{
+  "_fill_at_launch": "The one place for the site's addresses. site_url is filled: the page is online at its address before the launch, and listed: false asks search engines not to list it. The other values stay empty until the launch. Then fill them (https:// addresses), set listed to true, run node site/build.mjs and publish site/dist. Empty: a download shows 'coming soon', and an empty repo sends the source links to the page's open-source section.",
+  "site_url": "https://agentontheboard.dev",
+  "listed": false,
+  "made_by": {
+    "name": "NanoCo",
+    "url": "https://nanoco.ai"
+  },
+  "repo": "",
+  "branch": "main",
+  "downloads": {
+    "mac": "",
+    "windows": "",
+    "ios": "",
+    "android": ""
+  }
+}

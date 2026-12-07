@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "glass_d9b98a_op85"
+transparency = 4
+cull_mode = 2
+albedo_color = Color(0.8509804, 0.7254902, 0.5411765, 0.85)
+roughness = 0.06

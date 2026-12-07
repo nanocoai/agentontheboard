@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "paint_ffffff_rough30"
+roughness = 0.3
+clearcoat_enabled = true
+clearcoat = 0.35
+clearcoat_roughness = 0.3
+texture_filter = 5

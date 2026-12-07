@@ -1,0 +1,262 @@
+# Builds the client on a Mac with Xcode, so Godot's shader baker can compile Metal libraries ahead of time
+# (without Xcode's Metal toolchain it can only store SPIR-V, and the first launch then compiles every scene
+# shader on the user's Mac: minutes, not seconds). The lightmaps, occluders and UV unwraps are committed
+# (baking needs the windowed editor and a GPU); this job only imports and exports.
+name: client builds
+
+on:
+  push:
+    branches: ["main", "office-native", "office-native-*"]
+    paths: ["client/**", "packs/default/**", "spec/v0/pack-checks/**", "server/src/**", "server/tools/**", "server/package.json", ".github/workflows/client-builds.yml"]
+  pull_request:
+    paths: ["client/**", "packs/default/**", "spec/v0/pack-checks/**", "server/src/**", "server/tools/**", "server/package.json", ".github/workflows/client-builds.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-dl
+          key: godot-${{ env.GODOT_VERSION }}-macos
+
+      - name: Download and check Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          for f in "Godot_v${GODOT_VERSION}-stable_macos.universal.zip" "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 -o "$f" "$base/$f"
+          done
+          grep -E " (Godot_v${GODOT_VERSION}-stable_macos\.universal\.zip|Godot_v${GODOT_VERSION}-stable_export_templates\.tpz)$" SHA512-SUMS.txt | shasum -a 512 -c -
+
+      - name: Install Godot and export templates
+        run: |
+          set -euo pipefail
+          cd ~/godot-dl
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_macos.universal.zip" -d ~/godot
+          tpl="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tpl"
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d ~/godot-tpl
+          cp ~/godot-tpl/templates/macos.zip ~/godot-tpl/templates/version.txt "$tpl/"
+          cp ~/godot-tpl/templates/windows_release_x86_64.exe ~/godot-tpl/templates/windows_debug_x86_64.exe "$tpl/"
+          cp ~/godot-tpl/templates/windows_release_x86_64_console.exe ~/godot-tpl/templates/windows_debug_x86_64_console.exe "$tpl/"
+          echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      - name: Metal toolchain (for the shader baker)
+        run: |
+          xcodebuild -version
+          xcrun -f metal || xcodebuild -downloadComponent MetalToolchain
+          xcrun -f metal
+
+      - name: Import the project
+        run: |
+          "$GODOT" --headless --path client --import 2>&1 | tail -20
+
+      - name: Client tests (every client/tests/test_*.gd, each alone with a time limit)
+        run: |
+          # the pack check against the shared cases, pack downloads, network helpers, walking routes, the pet, the
+          # HUD, the shop, the padel game, graphics levels, the phone layout, the emoji font and the rest
+          GODOT="$GODOT" client/tests/run.sh
+
+      - name: Keep the test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-test-logs
+          path: client/build/test-logs
+          retention-days: 14
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Connect end to end (the app, an Office Server and a test sign-in provider)
+        run: |
+          set -o pipefail
+          (cd server && pnpm install --frozen-lockfile)
+          perl -e 'alarm 480; exec @ARGV' node client/tests/e2e_connect.mjs 2>&1 | tail -60
+
+      - name: Export the macOS app
+        run: |
+          set -o pipefail
+          mkdir -p client/build/macos
+          "$GODOT" --path client --export-release macOS "build/macos/Agent Office.app" 2>&1 | tee export.log | tail -40
+          if grep -q "limited to SPIR-V" export.log; then echo "::error::the shader baker found no Metal toolchain"; exit 1; fi
+          # Godot 4.7.2 writes a shader it cannot bake for the target in a short form that the app then cannot read:
+          # the app crashes on start. The baker skips a shader that needs more than the preset's minimum macOS
+          # gives (image atomics need Metal 3.1, macOS 14), so keep application/min_macos_version_arm64 high enough.
+          if grep -q "Shader will be compiled at runtime" export.log; then
+            grep "Shader will be compiled at runtime" export.log | sort | uniq -c
+            echo "::error::the shader baker skipped shaders; this build would crash on start (raise the minimum macOS)"; exit 1
+          fi
+          test -d "client/build/macos/Agent Office.app"
+
+      - name: Keep the export log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-log-macos
+          path: export.log
+          retention-days: 14
+
+      - name: Pack the app
+        run: |
+          cd client/build/macos
+          ditto -c -k --keepParent "Agent Office.app" agent-office-macos.zip
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-office-macos
+          path: client/build/macos/agent-office-macos.zip
+          retention-days: 14
+
+      # Windows: Vulkan (the engine's default there; Direct3D 12 when Vulkan is missing). The shader baker makes
+      # Vulkan shaders on any computer with a GPU, so this Mac bakes them; Direct3D 12 shaders could only be baked
+      # on Windows, and are compiled on the player's computer the first time instead.
+      - name: Export the Windows app
+        run: |
+          set -o pipefail
+          mkdir -p client/build/windows
+          "$GODOT" --path client --export-release "Windows Desktop" "build/windows/Agent Office.exe" 2>&1 | tee export-windows.log | tail -20
+          grep -q "baking_shaders" export-windows.log || { echo "::error::the shader baker did not run for Windows"; exit 1; }
+          test -f "client/build/windows/Agent Office.exe"
+          test -f "client/build/windows/Agent Office.pck"
+          cd client/build/windows
+          zip -q -9 agent-office-windows.zip "Agent Office.exe" "Agent Office.pck"
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-office-windows
+          path: client/build/windows/agent-office-windows.zip
+          retention-days: 14
+
+  # The parts that differ on Windows, checked there with the editor binary: test_net runs every connection check,
+  # with the sign-in kept by DPAPI in the app's data folder (a test service of its own, erased again).
+  windows-checks:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot (Windows)
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-dl
+          key: godot-${{ env.GODOT_VERSION }}-windows
+
+      - name: Download and check Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          for f in "Godot_v${GODOT_VERSION}-stable_win64.exe.zip" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 -o "$f" "$base/$f"
+          done
+          grep -E " Godot_v${GODOT_VERSION}-stable_win64\.exe\.zip$" SHA512-SUMS.txt | sha512sum -c -
+
+      # Godot's imported files from an earlier run on Windows, where a fresh import takes about 13 minutes and on some
+      # runs stalls (see the import step). Godot imports again only the files whose source or settings changed (it
+      # keeps a checksum of each), so files from older sources are safe to start from: a run that restores them and
+      # changes no model imports nothing. The cache is saved only when the job passes.
+      - name: Cache Godot's imported files (Windows)
+        uses: actions/cache@v4
+        with:
+          path: client/.godot/imported
+          key: godot-imported-${{ env.GODOT_VERSION }}-windows-${{ hashFiles('client/project.godot', 'client/**/*.import', 'packs/default/**') }}
+          restore-keys: godot-imported-${{ env.GODOT_VERSION }}-windows-
+
+      # A fresh import takes about 13 minutes here. It used to hang at floor2.glb, whose materials used pictures that
+      # floor1.glb's import extracts (packs/tools/test/office.test.mjs now keeps each model to its own). Some runs
+      # still stall at floor2.glb's "Importing Scene...", at both tries (PROGRESS.md, decision 80), while on a Mac it
+      # imports in under a second; the CPU line is there to match a stall to the runner's kind. As a guard, each try
+      # gets 15 minutes, and a hung one is stopped and tried once more (the import keeps what it finished).
+      - name: Import the project
+        shell: pwsh
+        run: |
+          Write-Host "CPU: $((Get-CimInstance Win32_Processor | Select-Object -First 1).Name), $([Environment]::ProcessorCount) threads"
+          $zip = Join-Path $HOME "godot-dl/Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
+          Expand-Archive -Path $zip -DestinationPath (Join-Path $HOME "godot") -Force
+          $godot = Join-Path $HOME "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
+          if (-not (Test-Path $godot)) { throw "no Godot at $godot" }
+          "GODOT=$godot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          foreach ($try in 1, 2) {
+            $p = Start-Process -FilePath $godot -ArgumentList "--headless", "--path", "client", "--import" -NoNewWindow -PassThru `
+              -RedirectStandardOutput "import-$try.log" -RedirectStandardError "import-$try.err"
+            $null = $p.Handle   # keeps the process handle, so ExitCode is there after it ends
+            if ($p.WaitForExit(15 * 60 * 1000)) {
+              Get-Content "import-$try.log", "import-$try.err" | Select-Object -Last 20
+              if ($p.ExitCode -ne 0) { Write-Host "::error::the import failed ($($p.ExitCode))"; exit 1 }
+              exit 0
+            }
+            Write-Host "::warning::the import hung for 15 minutes (try $try); stopping it"
+            Get-Content "import-$try.log", "import-$try.err" | Select-Object -Last 20
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep -Seconds 5
+          }
+          Write-Host "::error::the import hung twice"; exit 1
+
+      - name: Connection checks on Windows (addresses, sign-in pieces, the sign-in kept with DPAPI)
+        shell: pwsh
+        run: |
+          & $env:GODOT --headless --path client --script res://tests/test_net.gd 2>&1 | Tee-Object -FilePath net.log | Select-Object -Last 30
+          $code = $LASTEXITCODE
+          if (-not (Select-String -Path net.log -Pattern "keychain: save and load on Windows" -Quiet)) {
+            Write-Host "::error::the keychain checks did not run on Windows"; exit 1
+          }
+          if ($code -ne 0) { Write-Host "::error::the connection checks failed ($code)"; exit 1 }
+
+  # The Windows app starts on Windows, reads its files and loads the demo office (headless: the runner has no GPU,
+  # so this checks the build and the scripts, not the drawing).
+  windows-smoke:
+    needs: macos
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-office-windows
+
+      - name: Start the app and load the demo office
+        shell: pwsh
+        run: |
+          Expand-Archive agent-office-windows.zip -DestinationPath app
+          $report = Join-Path $PWD "report.jsonl"
+          $argv = @("--headless", "--", "--demo", "--quit-at=people_in", "--e2e-report=$report")
+          $p = Start-Process -FilePath "app\Agent Office.exe" -ArgumentList $argv -PassThru
+          $null = $p.Handle   # keeps the exit code readable after the process ends
+          $done = $p.WaitForExit(300000)
+          if (-not $done) { $p.Kill() }
+          $log = Join-Path $env:APPDATA "Godot\app_userdata\Agent Office\logs\godot.log"
+          if (Test-Path $log) { Get-Content $log -Tail 60 }
+          if (Test-Path $report) { Get-Content $report }
+          if (-not $done) { Write-Host "::error::the app did not quit within 5 minutes"; exit 1 }
+          if (-not ((Test-Path $report) -and (Select-String -Path $report -Pattern '"m":"people_in"' -Quiet))) {
+            Write-Host "::error::the demo office's people never came in"; exit 1
+          }
+          if ($p.ExitCode -ne 0) { Write-Host "::error::the app quit with $($p.ExitCode)"; exit 1 }

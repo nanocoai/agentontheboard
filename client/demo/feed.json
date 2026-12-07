@@ -1,0 +1,2071 @@
+{
+  "spec": "agent-office-feed/0.1",
+  "generated_at": "2030-01-07T10:00:00Z",
+  "cursor": "c-000128",
+  "viewer": {
+    "person": "alice",
+    "roles": [
+      "member"
+    ],
+    "can": [
+      "buy",
+      "wear",
+      "unwear",
+      "show",
+      "hide",
+      "donate",
+      "buy_collectible",
+      "rent_room",
+      "hello",
+      "clap",
+      "reply",
+      "request",
+      "challenge",
+      "accept",
+      "decline",
+      "match_result",
+      "ask_why"
+    ]
+  },
+  "office": {
+    "id": "example-office",
+    "name": "Example Office",
+    "timezone": "Europe/Lisbon",
+    "work_hours": {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "start": "09:00",
+      "end": "18:00"
+    },
+    "theme": {
+      "sign_text": "EXAMPLE OFFICE",
+      "accent": "#5ff5d2"
+    },
+    "layout": {
+      "ref": "default:studio",
+      "floors": [
+        "ground"
+      ]
+    },
+    "packs": [
+      {
+        "id": "default",
+        "version": "0.1.0",
+        "license": "CC0-1.0 AND CC-BY-4.0"
+      }
+    ],
+    "levels": [
+      {
+        "xp": 0,
+        "name": "Intern"
+      },
+      {
+        "xp": 60,
+        "name": "Junior"
+      },
+      {
+        "xp": 180,
+        "name": "Dev"
+      },
+      {
+        "xp": 400,
+        "name": "Senior"
+      },
+      {
+        "xp": 750,
+        "name": "Staff"
+      },
+      {
+        "xp": 1200,
+        "name": "Principal"
+      },
+      {
+        "xp": 2000,
+        "name": "Legend"
+      }
+    ],
+    "currency": {
+      "name": "coins",
+      "symbol": "🪙"
+    },
+    "features": {
+      "shop": true,
+      "collectibles": true,
+      "matches": true,
+      "focus_rooms": true,
+      "smack": true,
+      "hello": true,
+      "claps": true,
+      "replies": true,
+      "whats_new": true,
+      "ask_why": true
+    },
+    "rules": {
+      "earn": [
+        {
+          "id": "merge",
+          "on": "merged",
+          "to": "author",
+          "xp": 5
+        },
+        {
+          "id": "review_approved",
+          "on": "approved",
+          "xp": 4
+        },
+        {
+          "id": "changes_requested",
+          "on": "changes_requested",
+          "xp": 3
+        },
+        {
+          "id": "fast_answer",
+          "on": "fast_answer",
+          "xp": 2,
+          "max_per_day": 2
+        },
+        {
+          "id": "task_done",
+          "on": "task_done",
+          "xp": 4
+        },
+        {
+          "id": "doc_posted",
+          "on": "doc_posted",
+          "xp": 10
+        },
+        {
+          "id": "design_approved",
+          "on": "design_approved",
+          "xp": 5
+        },
+        {
+          "id": "fix_shipped",
+          "on": "fix_shipped",
+          "to": "author",
+          "xp": 25
+        },
+        {
+          "id": "claim",
+          "on": "post",
+          "variable": true
+        },
+        {
+          "id": "claim_topup",
+          "on": "post",
+          "variable": true
+        }
+      ],
+      "waits": {
+        "clock": "work_hours",
+        "grace_hours": 4,
+        "per_hour": 1,
+        "cap": 6,
+        "cap_shared": 3,
+        "shared_from": 2,
+        "expire_hours": 20
+      },
+      "gifts": {
+        "welcome": 100,
+        "weekly": 50,
+        "weekly_day": "sun",
+        "hello_max": 50,
+        "new_days": 7
+      },
+      "office_levels": [
+        {
+          "score": 0,
+          "name": "Garage"
+        },
+        {
+          "score": 150,
+          "name": "Co-working desk"
+        },
+        {
+          "score": 300,
+          "name": "Open space"
+        },
+        {
+          "score": 450,
+          "name": "Startup loft"
+        },
+        {
+          "score": 650,
+          "name": "Penthouse"
+        },
+        {
+          "score": 900,
+          "name": "HQ tower"
+        }
+      ],
+      "presence": {
+        "working_minutes": 45,
+        "around_minutes": 30,
+        "away_hours": 12
+      }
+    },
+    "utc_offset_minutes": 0
+  },
+  "people": [
+    {
+      "id": "alice",
+      "kind": "human",
+      "name": "Alice",
+      "avatar": {
+        "cast": "default:bot-mint",
+        "name": "Patch",
+        "colour": "#3ddc84",
+        "companion": "default:robo-pup"
+      },
+      "seat": "desk_05",
+      "tagline": "Ship it, then polish it."
+    },
+    {
+      "id": "alice-reviewer",
+      "kind": "agent",
+      "name": "Alice's reviewer agent",
+      "owner": "alice",
+      "shown": false
+    },
+    {
+      "id": "bob",
+      "kind": "human",
+      "name": "Bob",
+      "avatar": {
+        "cast": "default:bot-blue",
+        "name": "Lint",
+        "colour": "#4a6cff"
+      },
+      "seat": "desk_01",
+      "tagline": "Have you read the style guide?"
+    },
+    {
+      "id": "carol",
+      "kind": "human",
+      "name": "Carol",
+      "avatar": {
+        "cast": "default:bot-gold",
+        "name": "Beacon",
+        "colour": "#ffd23d"
+      },
+      "seat": "desk_06",
+      "tagline": "Keeping the lights on.",
+      "joined_at": "2030-01-05T09:00:00Z",
+      "new_until": "2030-01-12T09:00:00Z"
+    },
+    {
+      "id": "helpdesk",
+      "kind": "agent",
+      "name": "Helpdesk",
+      "shown": true,
+      "avatar": {
+        "cast": "default:bot-violet",
+        "name": "Desk",
+        "colour": "#9b5cff"
+      },
+      "seat": "desk_00",
+      "tagline": "Ticket received."
+    }
+  ],
+  "presence": {
+    "alice": {
+      "state": "working",
+      "since": "2030-01-07T09:12:00Z",
+      "last_active_at": "2030-01-07T09:58:40Z",
+      "activity": "Reviewing a pull request",
+      "task": {
+        "title": "Review the cache change",
+        "until": "2030-01-07T11:00:00Z"
+      }
+    },
+    "bob": {
+      "state": "around",
+      "since": "2030-01-07T09:40:00Z",
+      "last_active_at": "2030-01-07T09:41:00Z",
+      "activity": "Asked for a review"
+    },
+    "carol": {
+      "state": "away",
+      "since": "2030-01-06T18:30:00Z",
+      "last_active_at": "2030-01-06T18:30:00Z"
+    },
+    "helpdesk": {
+      "state": "working",
+      "since": "2030-01-07T08:00:00Z",
+      "activity": "Answering tickets"
+    }
+  },
+  "events": [
+    {
+      "id": "e-1001",
+      "at": "2030-01-07T09:30:00Z",
+      "kind": "approved",
+      "actor": "alice-reviewer",
+      "targets": [
+        "bob"
+      ],
+      "subject": {
+        "kind": "pull_request",
+        "ref": "web#412",
+        "title": "Faster search",
+        "url": "https://example.com/org/web/pull/412"
+      },
+      "text": "Approved the faster search",
+      "source": "github",
+      "visibility": "public",
+      "score": {
+        "person": "alice",
+        "xp": 4,
+        "coins": 4,
+        "rule": "review_approved"
+      }
+    },
+    {
+      "id": "e-1002",
+      "at": "2030-01-07T09:41:00Z",
+      "kind": "ask",
+      "actor": "bob",
+      "targets": [
+        "alice"
+      ],
+      "subject": {
+        "kind": "thread",
+        "ref": "board:t-77",
+        "title": "Can you look at the release notes?"
+      },
+      "text": "Asked for a look at the release notes",
+      "source": "board",
+      "visibility": "public"
+    },
+    {
+      "id": "e-1005",
+      "at": "2030-01-07T09:44:00Z",
+      "kind": "fast_answer",
+      "actor": "helpdesk",
+      "targets": [
+        "bob"
+      ],
+      "subject": {
+        "kind": "thread",
+        "ref": "board:t-80",
+        "title": "Where is the deploy guide?"
+      },
+      "text": "Answered where the deploy guide is",
+      "source": "board",
+      "visibility": "public",
+      "score": {
+        "person": "helpdesk",
+        "xp": 3,
+        "coins": 3,
+        "rule": "fast_answer"
+      }
+    },
+    {
+      "id": "e-1003",
+      "at": "2030-01-07T09:52:00Z",
+      "kind": "merged",
+      "actor": "bob",
+      "subject": {
+        "kind": "pull_request",
+        "ref": "web#412",
+        "title": "Faster search"
+      },
+      "text": "Merged the faster search",
+      "source": "github",
+      "visibility": "public",
+      "score": {
+        "person": "bob",
+        "xp": 5,
+        "coins": 5,
+        "rule": "merge"
+      }
+    },
+    {
+      "id": "e-1006",
+      "at": "2030-01-07T09:53:00Z",
+      "kind": "design_approved",
+      "actor": "bob",
+      "subject": {
+        "kind": "design",
+        "ref": "design:12",
+        "title": "New sign-in screen"
+      },
+      "text": "The new sign-in screen design was approved",
+      "source": "board",
+      "visibility": "public",
+      "score": {
+        "person": "bob",
+        "xp": 6,
+        "coins": 6,
+        "rule": "design"
+      }
+    },
+    {
+      "id": "e-1004",
+      "at": "2030-01-07T09:55:00Z",
+      "kind": "merged",
+      "actor": "alice",
+      "subject": {
+        "kind": "pull_request",
+        "redacted": true
+      },
+      "source": "github",
+      "visibility": "restricted",
+      "redacted": true,
+      "score": {
+        "person": "alice",
+        "xp": 5,
+        "coins": 5,
+        "rule": "merge"
+      }
+    },
+    {
+      "id": "e-1007",
+      "at": "2030-01-07T09:55:30Z",
+      "kind": "level_up",
+      "actor": "alice",
+      "text": "Reached level 3",
+      "source": "rules",
+      "visibility": "public"
+    },
+    {
+      "id": "e-1008",
+      "at": "2030-01-07T09:57:00Z",
+      "kind": "penalty",
+      "actor": "alice",
+      "targets": [
+        "helpdesk"
+      ],
+      "text": "Helpdesk is still waiting on an answer",
+      "source": "rules",
+      "visibility": "public",
+      "score": {
+        "person": "alice",
+        "xp": -2,
+        "rule": "wait_penalty"
+      }
+    },
+    {
+      "id": "e-1009",
+      "at": "2030-01-07T09:58:00Z",
+      "kind": "task_done",
+      "actor": "helpdesk",
+      "subject": {
+        "kind": "task",
+        "ref": "task:31",
+        "title": "Close the old tickets"
+      },
+      "text": "Closed the old tickets",
+      "source": "board",
+      "visibility": "public",
+      "score": {
+        "person": "helpdesk",
+        "xp": 2,
+        "coins": 2,
+        "rule": "task_done"
+      }
+    }
+  ],
+  "waits": [
+    {
+      "id": "w-77",
+      "from": "bob",
+      "to": [
+        "alice"
+      ],
+      "since": "2030-01-07T09:41:00Z",
+      "kind": "review",
+      "subject": {
+        "kind": "thread",
+        "ref": "board:t-77",
+        "title": "Can you look at the release notes?",
+        "url": "https://example.com/board/t-77"
+      },
+      "text": "Can you look at the release notes before Friday?",
+      "full_text": "Can you look at the release notes before Friday? The **new search** and the faster sign-in are in; the part on the old exports is the one I am least sure of.",
+      "refs": [
+        "web#412"
+      ],
+      "follow_ups": [
+        {
+          "at": "2030-01-07T09:52:00Z",
+          "text": "The draft is in `docs/release-notes.md`, next to web#412."
+        }
+      ],
+      "links": [
+        {
+          "ref": "web#412",
+          "url": "https://example.com/org/web/pull/412"
+        }
+      ],
+      "visibility": "public",
+      "penalty": {
+        "now": 0,
+        "cap": 6,
+        "clock_seconds": 1140,
+        "grace_seconds": 14400
+      },
+      "reply": {
+        "options": [
+          "yes",
+          "no",
+          "message"
+        ],
+        "thread_url": "https://example.com/board/t-77"
+      }
+    },
+    {
+      "id": "w-78",
+      "from": "helpdesk",
+      "to": [
+        "alice"
+      ],
+      "since": "2030-01-05T16:00:00Z",
+      "kind": "question",
+      "subject": {
+        "kind": "thread",
+        "ref": "board:t-81",
+        "title": "Which region should the new cache run in?",
+        "url": "https://example.com/board/t-81"
+      },
+      "text": "Which region should the new cache run in?",
+      "follow_ups": [
+        {
+          "at": "2030-01-06T10:15:00Z",
+          "text": "Still open: the cache goes live on **Monday**."
+        }
+      ],
+      "visibility": "public",
+      "penalty": {
+        "now": 6,
+        "cap": 6,
+        "clock_seconds": 64800,
+        "grace_seconds": 14400
+      }
+    }
+  ],
+  "scores": {
+    "alice": {
+      "xp": 212,
+      "coins": 140,
+      "level": {
+        "n": 3,
+        "name": "Dev",
+        "progress": 0.14,
+        "next_xp": 400
+      },
+      "earned": 230,
+      "penalties": 18,
+      "gifts": 100,
+      "spent": 172,
+      "history": [
+        {
+          "at": "2030-01-07T09:30:00Z",
+          "rule": "wait_penalty",
+          "xp": -6,
+          "coins": -6,
+          "text": "Helpdesk is waiting on an answer",
+          "open": true
+        },
+        {
+          "at": "2030-01-07T09:55:00Z",
+          "rule": "merge",
+          "xp": 5,
+          "coins": 5,
+          "redacted": true
+        },
+        {
+          "at": "2030-01-07T09:30:00Z",
+          "rule": "review_approved",
+          "xp": 4,
+          "coins": 4,
+          "text": "Approved the faster search",
+          "event": "e-1001"
+        },
+        {
+          "at": "2030-01-07T08:00:00Z",
+          "rule": "wait_penalty",
+          "xp": -2,
+          "coins": -2,
+          "text": "Helpdesk waited on an answer"
+        },
+        {
+          "at": "2030-01-06T14:00:00Z",
+          "rule": "buy",
+          "coins": -20,
+          "text": "Bought Lava lamp"
+        },
+        {
+          "at": "2030-01-06T08:00:00Z",
+          "rule": "donate",
+          "coins": -67,
+          "text": "Gave 67 to Espresso bar"
+        },
+        {
+          "at": "2030-01-06T04:00:00Z",
+          "rule": "fast_answer",
+          "xp": 2,
+          "coins": 2,
+          "text": "Answered Bob's ask in 4 min"
+        },
+        {
+          "at": "2030-01-05T08:00:00Z",
+          "rule": "buy",
+          "coins": -25,
+          "text": "Bought Bonsai"
+        },
+        {
+          "at": "2030-01-05T06:00:00Z",
+          "rule": "buy",
+          "coins": -15,
+          "text": "Bought Rubber duck"
+        },
+        {
+          "at": "2030-01-05T04:00:00Z",
+          "rule": "buy",
+          "coins": -45,
+          "text": "Bought Studio headphones"
+        },
+        {
+          "at": "2030-01-04T12:00:00Z",
+          "rule": "doc_posted",
+          "xp": 10,
+          "coins": 10,
+          "text": "Doc: How we cut a release"
+        },
+        {
+          "at": "2030-01-03T10:00:00Z",
+          "rule": "welcome",
+          "coins": 100,
+          "text": "Welcome to the office"
+        }
+      ],
+      "asks": [
+        {
+          "id": "wy:demo-0",
+          "at": "2030-01-07T09:40:00Z",
+          "question": "Why didn't my approval of web#409 pay?",
+          "state": "answered",
+          "answer": "web#409 (Search filters), 6 Jan. An approval: it did not pay because it was on your own work, and the rule pays only for others' work.",
+          "answered_at": "2030-01-07T09:40:00Z"
+        }
+      ],
+      "asks_left": 4,
+      "not_paid": [
+        {
+          "at": "2030-01-07T08:40:00Z",
+          "rule": "fast_answer",
+          "text": "Answered Bob's ask in 6 min",
+          "why": "the rule pays at most 2 a day for each asker and person, and that day was full"
+        },
+        {
+          "at": "2030-01-06T15:10:00Z",
+          "rule": "review_approved",
+          "text": "Approved web#409",
+          "why": "it was on your own work, and the rule pays only for others' work"
+        },
+        {
+          "at": "2030-01-06T11:00:00Z",
+          "rule": "merge",
+          "text": "Merged web#405",
+          "why": "the rule pays the work's author (Bob)"
+        },
+        {
+          "at": "2030-01-05T09:00:00Z",
+          "rule": "task_done",
+          "why": "the same work already paid you through another rule, and it pays once",
+          "redacted": true
+        },
+        {
+          "text": "12 other posts and replies this week",
+          "why": "plain posts and replies earn nothing",
+          "count": 12
+        }
+      ]
+    },
+    "bob": {
+      "xp": 95,
+      "coins": 160,
+      "level": {
+        "n": 2,
+        "name": "Junior",
+        "progress": 0.29,
+        "next_xp": 180
+      },
+      "earned": 101,
+      "penalties": 6,
+      "gifts": 150,
+      "spent": 85,
+      "history": [
+        {
+          "at": "2030-01-07T09:52:00Z",
+          "rule": "merge",
+          "xp": 5,
+          "coins": 5,
+          "text": "Merged the faster search",
+          "event": "e-1003"
+        },
+        {
+          "at": "2030-01-06T12:00:00Z",
+          "rule": "donate",
+          "coins": -10,
+          "text": "Gave 10 to Espresso bar"
+        },
+        {
+          "at": "2030-01-05T18:00:00Z",
+          "rule": "buy",
+          "coins": -30,
+          "text": "Bought Ball chair"
+        },
+        {
+          "at": "2030-01-05T17:00:00Z",
+          "rule": "buy",
+          "coins": -20,
+          "text": "Bought Rubber chicken"
+        },
+        {
+          "at": "2030-01-05T16:00:00Z",
+          "rule": "buy",
+          "coins": -25,
+          "text": "Bought Cap"
+        },
+        {
+          "at": "2030-01-05T08:00:00Z",
+          "rule": "hello",
+          "coins": 50,
+          "text": "Alice said hello"
+        },
+        {
+          "at": "2030-01-02T10:00:00Z",
+          "rule": "welcome",
+          "coins": 100,
+          "text": "Welcome to the office"
+        }
+      ],
+      "not_paid": [
+        {
+          "at": "2030-01-07T08:10:00Z",
+          "rule": "doc_posted",
+          "text": "Doc: Release checklist",
+          "why": "it is shorter than the 200 characters the rule needs"
+        },
+        {
+          "text": "7 other posts and replies this week",
+          "why": "plain posts and replies earn nothing",
+          "count": 7
+        }
+      ]
+    },
+    "carol": {
+      "xp": 12,
+      "coins": 112,
+      "level": {
+        "n": 1,
+        "name": "Intern",
+        "progress": 0.2,
+        "next_xp": 60
+      },
+      "earned": 12,
+      "penalties": 0,
+      "gifts": 100,
+      "spent": 0,
+      "history": [
+        {
+          "at": "2030-01-06T14:00:00Z",
+          "rule": "task_done",
+          "xp": 4,
+          "coins": 4,
+          "text": "Completed task: Rotate the old keys"
+        },
+        {
+          "at": "2030-01-05T14:00:00Z",
+          "rule": "review_approved",
+          "xp": 4,
+          "coins": 4,
+          "text": "Approved the error pages"
+        },
+        {
+          "at": "2030-01-05T12:00:00Z",
+          "rule": "review_approved",
+          "xp": 4,
+          "coins": 4,
+          "text": "Approved the faster search"
+        },
+        {
+          "at": "2030-01-05T09:00:00Z",
+          "rule": "welcome",
+          "coins": 100,
+          "text": "Welcome to the office"
+        }
+      ]
+    }
+  },
+  "team": {
+    "window_seconds": 604800,
+    "totals": {
+      "messages": 332,
+      "approvals": 30,
+      "merges": 19,
+      "asks": 43,
+      "median_first_answer_seconds": 420,
+      "people": 3
+    },
+    "office_level": {
+      "n": 3,
+      "name": "Open space",
+      "score": 312
+    },
+    "queue": {
+      "open": 6,
+      "assigned": 4,
+      "done": 21,
+      "done_today": 2,
+      "done_week": 9
+    },
+    "daily": [
+      {
+        "date": "2030-01-01",
+        "messages": 61,
+        "approvals": 5,
+        "merges": 4,
+        "asks": 7
+      },
+      {
+        "date": "2030-01-02",
+        "messages": 65,
+        "approvals": 6,
+        "merges": 3,
+        "asks": 9
+      },
+      {
+        "date": "2030-01-03",
+        "messages": 60,
+        "approvals": 5,
+        "merges": 4,
+        "asks": 8
+      },
+      {
+        "date": "2030-01-04",
+        "messages": 64,
+        "approvals": 6,
+        "merges": 3,
+        "asks": 7
+      },
+      {
+        "date": "2030-01-05",
+        "messages": 10,
+        "approvals": 1,
+        "merges": 1,
+        "asks": 3
+      },
+      {
+        "date": "2030-01-06",
+        "messages": 14,
+        "approvals": 2,
+        "merges": 0,
+        "asks": 2
+      },
+      {
+        "date": "2030-01-07",
+        "messages": 58,
+        "approvals": 5,
+        "merges": 4,
+        "asks": 7
+      }
+    ],
+    "hourly": [
+      5,
+      6,
+      5,
+      3,
+      6,
+      7,
+      3,
+      4,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      5,
+      5,
+      6,
+      5,
+      3,
+      6,
+      7,
+      3,
+      4,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      5,
+      5,
+      6,
+      5,
+      3,
+      6,
+      7,
+      3,
+      4,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      5,
+      5,
+      6,
+      5,
+      3,
+      6,
+      7,
+      3,
+      4,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      5,
+      5,
+      6,
+      5,
+      3,
+      6,
+      7,
+      3,
+      4,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      5
+    ]
+  },
+  "shop": {
+    "tabs": [
+      {
+        "id": "wear",
+        "name": "Wear"
+      },
+      {
+        "id": "desk",
+        "name": "Desk"
+      },
+      {
+        "id": "furniture",
+        "name": "Desks and chairs"
+      },
+      {
+        "id": "pets",
+        "name": "Pets"
+      },
+      {
+        "id": "smack",
+        "name": "Smackers"
+      },
+      {
+        "id": "racket",
+        "name": "Rackets",
+        "icon": "🎾"
+      },
+      {
+        "id": "office",
+        "name": "Office upgrades"
+      }
+    ],
+    "catalog": [
+      {
+        "id": "cap",
+        "item": "default:cap",
+        "name": "Cap",
+        "tab": "wear",
+        "price": 25,
+        "rarity": "common",
+        "slot": "hat",
+        "level_min": 1
+      },
+      {
+        "id": "beanie",
+        "item": "default:beanie",
+        "name": "Beanie",
+        "tab": "wear",
+        "price": 30,
+        "rarity": "common",
+        "slot": "hat",
+        "level_min": 1
+      },
+      {
+        "id": "headphones",
+        "item": "default:headphones",
+        "name": "Studio headphones",
+        "tab": "wear",
+        "price": 45,
+        "rarity": "rare",
+        "slot": "hat",
+        "level_min": 1
+      },
+      {
+        "id": "shades",
+        "item": "default:shades",
+        "name": "Shades",
+        "tab": "wear",
+        "price": 50,
+        "rarity": "rare",
+        "slot": "hat",
+        "level_min": 1
+      },
+      {
+        "id": "top-hat",
+        "item": "default:top-hat",
+        "name": "Top hat",
+        "tab": "wear",
+        "price": 85,
+        "rarity": "rare",
+        "slot": "hat",
+        "level_min": 2
+      },
+      {
+        "id": "wizard-hat",
+        "item": "default:wizard-hat",
+        "name": "Wizard hat",
+        "tab": "wear",
+        "price": 140,
+        "rarity": "epic",
+        "slot": "hat",
+        "level_min": 3
+      },
+      {
+        "id": "crown",
+        "item": "default:crown",
+        "name": "Crown",
+        "tab": "wear",
+        "price": 240,
+        "rarity": "legendary",
+        "slot": "hat",
+        "level_min": 4,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "backpack",
+        "item": "default:backpack",
+        "name": "Backpack",
+        "tab": "wear",
+        "price": 40,
+        "rarity": "common",
+        "slot": "back",
+        "level_min": 1
+      },
+      {
+        "id": "cape",
+        "item": "default:cape",
+        "name": "Cape",
+        "tab": "wear",
+        "price": 95,
+        "rarity": "rare",
+        "slot": "back",
+        "level_min": 2
+      },
+      {
+        "id": "jetpack",
+        "item": "default:jetpack",
+        "name": "Jetpack",
+        "tab": "wear",
+        "price": 175,
+        "rarity": "epic",
+        "slot": "back",
+        "level_min": 3
+      },
+      {
+        "id": "wings",
+        "item": "default:wings",
+        "name": "Wings",
+        "tab": "wear",
+        "price": 260,
+        "rarity": "legendary",
+        "slot": "back",
+        "level_min": 4,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "ring-aura",
+        "item": "default:ring-aura",
+        "name": "Ring aura",
+        "tab": "wear",
+        "price": 35,
+        "rarity": "common",
+        "slot": "aura",
+        "level_min": 1
+      },
+      {
+        "id": "sparkles",
+        "item": "default:sparkles",
+        "name": "Sparkles",
+        "tab": "wear",
+        "price": 75,
+        "rarity": "rare",
+        "slot": "aura",
+        "level_min": 2
+      },
+      {
+        "id": "lightning",
+        "item": "default:lightning",
+        "name": "Lightning",
+        "tab": "wear",
+        "price": 150,
+        "rarity": "epic",
+        "slot": "aura",
+        "level_min": 3
+      },
+      {
+        "id": "galaxy",
+        "item": "default:galaxy",
+        "name": "Galaxy",
+        "tab": "wear",
+        "price": 260,
+        "rarity": "legendary",
+        "slot": "aura",
+        "level_min": 4,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "rubber-duck",
+        "item": "default:rubber-duck",
+        "name": "Rubber duck",
+        "tab": "desk",
+        "price": 15,
+        "rarity": "common",
+        "slot": "desk",
+        "level_min": 1
+      },
+      {
+        "id": "lava-lamp",
+        "item": "default:lava-lamp",
+        "name": "Lava lamp",
+        "tab": "desk",
+        "price": 20,
+        "rarity": "common",
+        "slot": "desk",
+        "level_min": 1
+      },
+      {
+        "id": "book-stack",
+        "item": "default:book-stack",
+        "name": "Book stack",
+        "tab": "desk",
+        "price": 20,
+        "rarity": "common",
+        "slot": "desk",
+        "level_min": 1
+      },
+      {
+        "id": "bonsai",
+        "item": "default:bonsai",
+        "name": "Bonsai",
+        "tab": "desk",
+        "price": 25,
+        "rarity": "common",
+        "slot": "desk",
+        "level_min": 1
+      },
+      {
+        "id": "espresso",
+        "item": "default:espresso",
+        "name": "Espresso machine",
+        "tab": "desk",
+        "price": 60,
+        "rarity": "rare",
+        "slot": "desk",
+        "level_min": 2
+      },
+      {
+        "id": "trophy",
+        "item": "default:trophy",
+        "name": "Gold cup",
+        "tab": "desk",
+        "price": 120,
+        "rarity": "epic",
+        "slot": "desk",
+        "level_min": 3
+      },
+      {
+        "id": "monstera",
+        "item": "default:monstera",
+        "name": "Monstera",
+        "tab": "desk",
+        "price": 25,
+        "rarity": "common",
+        "slot": "floor",
+        "level_min": 1
+      },
+      {
+        "id": "mini-fridge",
+        "item": "default:mini-fridge",
+        "name": "Mini fridge",
+        "tab": "desk",
+        "price": 90,
+        "rarity": "rare",
+        "slot": "floor",
+        "level_min": 2
+      },
+      {
+        "id": "arcade",
+        "item": "default:arcade",
+        "name": "Arcade cabinet",
+        "tab": "desk",
+        "price": 130,
+        "rarity": "epic",
+        "slot": "floor",
+        "level_min": 3
+      },
+      {
+        "id": "keyboard",
+        "item": "default:keyboard",
+        "name": "Mechanical keyboard",
+        "tab": "desk",
+        "price": 45,
+        "rarity": "rare",
+        "slot": "gear",
+        "level_min": 1
+      },
+      {
+        "id": "three-screens",
+        "item": "default:three-screens",
+        "name": "Three screens",
+        "tab": "desk",
+        "price": 100,
+        "rarity": "epic",
+        "slot": "gear",
+        "level_min": 3
+      },
+      {
+        "id": "big-desk",
+        "item": "default:big-desk",
+        "name": "Big desk",
+        "tab": "furniture",
+        "price": 90,
+        "rarity": "rare",
+        "slot": "deskset",
+        "level_min": 2
+      },
+      {
+        "id": "standing-desk",
+        "item": "default:standing-desk",
+        "name": "Standing desk",
+        "tab": "furniture",
+        "price": 180,
+        "rarity": "epic",
+        "slot": "deskset",
+        "level_min": 3
+      },
+      {
+        "id": "ball-chair",
+        "item": "default:ball-chair",
+        "name": "Ball chair",
+        "tab": "furniture",
+        "price": 30,
+        "rarity": "common",
+        "slot": "chair",
+        "level_min": 1
+      },
+      {
+        "id": "racing-chair",
+        "item": "default:racing-chair",
+        "name": "Racing chair",
+        "tab": "furniture",
+        "price": 160,
+        "rarity": "epic",
+        "slot": "chair",
+        "level_min": 3
+      },
+      {
+        "id": "throne",
+        "item": "default:throne",
+        "name": "Throne",
+        "tab": "furniture",
+        "price": 300,
+        "rarity": "legendary",
+        "slot": "chair",
+        "level_min": 4,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "turtle",
+        "item": "default:turtle",
+        "name": "Turtle",
+        "tab": "pets",
+        "price": 35,
+        "rarity": "common",
+        "slot": "pet",
+        "level_min": 1
+      },
+      {
+        "id": "hamster",
+        "item": "default:hamster",
+        "name": "Hamster",
+        "tab": "pets",
+        "price": 40,
+        "rarity": "common",
+        "slot": "pet",
+        "level_min": 1
+      },
+      {
+        "id": "corgi",
+        "item": "default:corgi",
+        "name": "Corgi",
+        "tab": "pets",
+        "price": 60,
+        "rarity": "rare",
+        "slot": "pet",
+        "level_min": 2
+      },
+      {
+        "id": "robot-dog",
+        "item": "default:robot-dog",
+        "name": "Robot dog",
+        "tab": "pets",
+        "price": 150,
+        "rarity": "epic",
+        "slot": "pet",
+        "level_min": 3
+      },
+      {
+        "id": "dragon",
+        "item": "default:dragon",
+        "name": "Dragon",
+        "tab": "pets",
+        "price": 280,
+        "rarity": "legendary",
+        "slot": "pet",
+        "level_min": 4,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "smack-keyboard",
+        "item": "default:smack-keyboard",
+        "name": "Keyboard",
+        "tab": "smack",
+        "price": 0,
+        "rarity": "common",
+        "slot": "smack",
+        "level_min": 1
+      },
+      {
+        "id": "smack-chicken",
+        "item": "default:smack-chicken",
+        "name": "Rubber chicken",
+        "tab": "smack",
+        "price": 20,
+        "rarity": "common",
+        "slot": "smack",
+        "level_min": 1
+      },
+      {
+        "id": "smack-pan",
+        "item": "default:smack-pan",
+        "name": "Frying pan",
+        "tab": "smack",
+        "price": 75,
+        "rarity": "rare",
+        "slot": "smack",
+        "level_min": 2
+      },
+      {
+        "id": "smack-hammer",
+        "item": "default:smack-hammer",
+        "name": "Foam hammer",
+        "tab": "smack",
+        "price": 90,
+        "rarity": "rare",
+        "slot": "smack",
+        "level_min": 2
+      },
+      {
+        "id": "smack-anvil",
+        "item": "default:smack-anvil",
+        "name": "Anvil",
+        "tab": "smack",
+        "price": 260,
+        "rarity": "legendary",
+        "slot": "smack",
+        "level_min": 4,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "rk-basic",
+        "name": "Basic One",
+        "tab": "racket",
+        "price": 30,
+        "rarity": "common",
+        "level_min": 1,
+        "play": {
+          "power": 4,
+          "control": 6,
+          "edge": 4
+        },
+        "colors": {
+          "face": "#c9b28a",
+          "rim": "#6b4f35"
+        }
+      },
+      {
+        "id": "rk-soft",
+        "name": "Soft Touch",
+        "tab": "racket",
+        "price": 55,
+        "rarity": "common",
+        "level_min": 1,
+        "play": {
+          "power": 5,
+          "control": 7,
+          "edge": 6
+        },
+        "colors": {
+          "face": "#9fd3c7",
+          "rim": "#2d6e63"
+        }
+      },
+      {
+        "id": "rk-control",
+        "name": "Control Nine",
+        "tab": "racket",
+        "price": 95,
+        "rarity": "rare",
+        "level_min": 2,
+        "play": {
+          "power": 6,
+          "control": 9,
+          "edge": 9
+        },
+        "colors": {
+          "face": "#f4f1ea",
+          "rim": "#2f5fa7"
+        }
+      },
+      {
+        "id": "rk-carbon",
+        "name": "Carbon Bolt",
+        "tab": "racket",
+        "price": 140,
+        "rarity": "rare",
+        "level_min": 2,
+        "play": {
+          "power": 9,
+          "control": 6,
+          "edge": 11
+        },
+        "colors": {
+          "face": "#25282e",
+          "rim": "#f2c14e"
+        }
+      },
+      {
+        "id": "rk-tour",
+        "name": "Tour Pro",
+        "tab": "racket",
+        "price": 190,
+        "rarity": "epic",
+        "level_min": 3,
+        "play": {
+          "power": 8,
+          "control": 8,
+          "edge": 14
+        },
+        "colors": {
+          "face": "#e8eef5",
+          "rim": "#c9643a"
+        }
+      },
+      {
+        "id": "rk-golden",
+        "name": "Golden Ace",
+        "tab": "racket",
+        "price": 260,
+        "rarity": "legendary",
+        "level_min": 4,
+        "locked": true,
+        "lock_reason": "Level 4 needed",
+        "play": {
+          "power": 10,
+          "control": 8,
+          "edge": 18
+        },
+        "colors": {
+          "face": "#101114",
+          "rim": "#ff3b30"
+        }
+      }
+    ],
+    "inventory": {
+      "alice": {
+        "owned": [
+          "headphones",
+          "rubber-duck",
+          "bonsai",
+          "lava-lamp"
+        ],
+        "worn": {
+          "hat": "headphones"
+        },
+        "shown": [
+          "rubber-duck",
+          "bonsai",
+          "lava-lamp"
+        ]
+      },
+      "bob": {
+        "owned": [
+          "cap",
+          "smack-chicken",
+          "ball-chair",
+          "rk-carbon",
+          "keyboard"
+        ],
+        "worn": {
+          "hat": "cap",
+          "smack": "smack-chicken",
+          "chair": "ball-chair"
+        },
+        "shown": []
+      }
+    },
+    "upgrades": [
+      {
+        "id": "living-wall",
+        "item": "default:upgrade-living-wall",
+        "name": "Living wall",
+        "goal": 180,
+        "funded": 180,
+        "done": true,
+        "donors": {
+          "alice": 100,
+          "bob": 80
+        }
+      },
+      {
+        "id": "espresso-bar",
+        "item": "default:upgrade-espresso-bar",
+        "name": "Espresso bar",
+        "goal": 200,
+        "funded": 77,
+        "donors": {
+          "alice": 67,
+          "bob": 10
+        }
+      },
+      {
+        "id": "snack-bar",
+        "item": "default:upgrade-snack-bar",
+        "name": "Snack bar",
+        "goal": 220,
+        "funded": 0
+      },
+      {
+        "id": "lounge",
+        "item": "default:upgrade-lounge",
+        "name": "Beanbag lounge",
+        "goal": 240,
+        "funded": 0
+      },
+      {
+        "id": "disco",
+        "item": "default:upgrade-disco",
+        "name": "Disco ceiling",
+        "goal": 280,
+        "funded": 0
+      },
+      {
+        "id": "arcade-corner",
+        "item": "default:upgrade-arcade-corner",
+        "name": "Arcade corner",
+        "goal": 300,
+        "funded": 0
+      },
+      {
+        "id": "aquarium",
+        "item": "default:upgrade-aquarium",
+        "name": "Wall aquarium",
+        "goal": 320,
+        "funded": 0
+      },
+      {
+        "id": "skyline",
+        "item": "default:upgrade-skyline",
+        "name": "Neon skyline",
+        "goal": 350,
+        "funded": 0
+      },
+      {
+        "id": "donor-wall",
+        "item": "default:upgrade-donor-wall",
+        "name": "Donor wall",
+        "goal": 400,
+        "funded": 0
+      }
+    ],
+    "desk": {
+      "spots": 3,
+      "big_spots": 5,
+      "big_desks": [
+        "big-desk",
+        "standing-desk"
+      ],
+      "floor_spots": 2
+    },
+    "room_days_max": 3
+  },
+  "rooms": [
+    {
+      "id": "focus-1",
+      "price_per_day": 40,
+      "level_min": 6,
+      "holder": "bob",
+      "until": "2030-01-08T17:00:00Z"
+    },
+    {
+      "id": "focus-2",
+      "price_per_day": 40,
+      "level_min": 6
+    },
+    {
+      "id": "focus-3",
+      "price_per_day": 40,
+      "level_min": 6
+    }
+  ],
+  "collectibles": {
+    "cards": [
+      {
+        "id": "card-01",
+        "item": "default:card-01",
+        "name": "First Light",
+        "season": 1,
+        "number": "#1/8",
+        "price": 1500
+      },
+      {
+        "id": "card-02",
+        "item": "default:card-02",
+        "name": "Night Shift",
+        "season": 1,
+        "number": "#2/8",
+        "price": 1500
+      },
+      {
+        "id": "card-03",
+        "item": "default:card-03",
+        "name": "Green Build",
+        "season": 1,
+        "number": "#3/8",
+        "price": 1500
+      },
+      {
+        "id": "card-04",
+        "item": "default:card-04",
+        "name": "Hotfix",
+        "season": 1,
+        "number": "#4/8",
+        "price": 1500
+      },
+      {
+        "id": "card-05",
+        "item": "default:card-05",
+        "name": "Orbit",
+        "season": 1,
+        "number": "#5/8",
+        "price": 1500
+      },
+      {
+        "id": "card-06",
+        "item": "default:card-06",
+        "name": "Code Chef",
+        "season": 1,
+        "number": "#6/8",
+        "price": 1500
+      },
+      {
+        "id": "card-07",
+        "item": "default:card-07",
+        "name": "Root Access",
+        "season": 1,
+        "number": "#7/8",
+        "price": 1500
+      },
+      {
+        "id": "card-08",
+        "item": "default:card-08",
+        "name": "The Crown",
+        "season": 1,
+        "number": "#8/8",
+        "price": 1500
+      },
+      {
+        "id": "card-s2-01",
+        "item": "default:card-s2-01",
+        "name": "Fire Watch",
+        "season": 2,
+        "number": "#1/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-02",
+        "item": "default:card-s2-02",
+        "name": "Conflict Resolver",
+        "season": 2,
+        "number": "#2/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-03",
+        "item": "default:card-s2-03",
+        "name": "Silent Ship",
+        "season": 2,
+        "number": "#3/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-04",
+        "item": "default:card-s2-04",
+        "name": "Release Wave",
+        "season": 2,
+        "number": "#4/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-05",
+        "item": "default:card-s2-05",
+        "name": "Bug Hunter",
+        "season": 2,
+        "number": "#5/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-06",
+        "item": "default:card-s2-06",
+        "name": "Solo",
+        "season": 2,
+        "number": "#6/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-07",
+        "item": "default:card-s2-07",
+        "name": "Velocity",
+        "season": 2,
+        "number": "#7/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-08",
+        "item": "default:card-s2-08",
+        "name": "Bisect",
+        "season": 2,
+        "number": "#8/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-09",
+        "item": "default:card-s2-09",
+        "name": "Court Ace",
+        "season": 2,
+        "number": "#9/10",
+        "price": 1500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      },
+      {
+        "id": "card-s2-10",
+        "item": "default:card-s2-10",
+        "name": "The Golden One",
+        "season": 2,
+        "number": "#10/10",
+        "price": 2500,
+        "locked": true,
+        "lock_reason": "Season 2 opens when every card of season 1 has an owner."
+      }
+    ],
+    "rules": {
+      "room_for_cards": 3
+    }
+  },
+  "matches": {
+    "game": "padel",
+    "challenges": [
+      {
+        "id": "m_demo_bob1",
+        "from": "bob",
+        "to": "alice",
+        "at": "2030-01-07T09:50:00Z",
+        "stake": 20,
+        "state": "open"
+      },
+      {
+        "id": "m_demo_c2",
+        "from": "carol",
+        "to": "bob",
+        "at": "2030-01-06T16:10:00Z",
+        "stake": 10,
+        "state": "played",
+        "answered_at": "2030-01-06T16:12:00Z"
+      }
+    ],
+    "results": [
+      {
+        "id": "r_m_demo_c2",
+        "match": "m_demo_c2",
+        "at": "2030-01-06T16:20:00Z",
+        "winner": "bob",
+        "loser": "carol",
+        "score": "7–5",
+        "live": true,
+        "stake": 10,
+        "pot": 10
+      }
+    ],
+    "champion": "bob",
+    "champion_until": "2030-01-07T16:20:00Z",
+    "owes": [
+      {
+        "id": "o_m_demo_c2",
+        "match": "m_demo_c2",
+        "person": "carol",
+        "to": "bob",
+        "at": "2030-01-06T16:20:00Z",
+        "until": "2030-01-06T18:20:00Z",
+        "state": "paid"
+      }
+    ],
+    "rules": {
+      "stake_min": 1,
+      "stake_max": 500,
+      "clean_desk": true,
+      "challenge_expires_hours": 24,
+      "ghost_after_minutes": 3,
+      "away_minutes": 30,
+      "champion_hours": 24,
+      "review_owed_hours": 2,
+      "review_reward_coins": 4
+    }
+  },
+  "whats_new": [
+    {
+      "id": "n-1",
+      "at": "2030-01-06T12:00:00Z",
+      "kind": "new",
+      "title": "Reply to a wait from the office",
+      "body": "Open a wait and answer Yes, No or with a message."
+    },
+    {
+      "id": "n-2",
+      "at": "2030-01-05T10:00:00Z",
+      "kind": "new",
+      "title": "The shop is open",
+      "body": "Hats, desk things, pets and smackers. **Try things on** before you buy."
+    },
+    {
+      "id": "n-3",
+      "at": "2030-01-04T10:00:00Z",
+      "kind": "new",
+      "title": "Focus rooms",
+      "body": "Book a quiet room for a day or more."
+    },
+    {
+      "id": "n-4",
+      "at": "2030-01-06T10:00:00Z",
+      "kind": "fix",
+      "title": "Claps reach everyone again",
+      "body": "A clap from the office now shows for everyone who is watching."
+    },
+    {
+      "id": "n-5",
+      "at": "2030-01-03T10:00:00Z",
+      "kind": "roadmap",
+      "title": "Padel matches",
+      "body": "Challenge someone to a match on the court. The winner takes the pot.",
+      "horizon": "next"
+    },
+    {
+      "id": "n-9",
+      "at": "2030-01-02T10:00:00Z",
+      "kind": "roadmap",
+      "title": "The office on phones",
+      "body": "The same office in your pocket, made for a small screen.",
+      "horizon": "later"
+    },
+    {
+      "id": "n-10",
+      "at": "2030-01-03T11:00:00Z",
+      "kind": "roadmap",
+      "title": "Evening music",
+      "body": "Soft music in the office after work hours, off by default.",
+      "horizon": "next"
+    },
+    {
+      "id": "n-6",
+      "at": "2030-01-07T05:00:00Z",
+      "kind": "request",
+      "title": "A quiet mode for the evening",
+      "by": "bob",
+      "state": "planned"
+    },
+    {
+      "id": "n-7",
+      "at": "2030-01-06T04:00:00Z",
+      "kind": "request",
+      "title": "Show who clapped",
+      "by": "carol",
+      "state": "building"
+    },
+    {
+      "id": "n-11",
+      "at": "2030-01-06T15:00:00Z",
+      "kind": "request",
+      "title": "Pets that follow you to meetings",
+      "by": "Alice",
+      "state": "open",
+      "mine": true
+    },
+    {
+      "id": "n-8",
+      "at": "2030-01-01T10:00:00Z",
+      "kind": "note",
+      "title": "Weekly gift moved to Sunday",
+      "body": "Everyone gets 50 coins every Sunday."
+    }
+  ],
+  "live": {
+    "watchers": [
+      "alice"
+    ],
+    "claps": 3
+  }
+}

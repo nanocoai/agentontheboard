@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/velour_velvet/velour_velvet_diff_1k.jpg" id="1_dy3ws"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/velour_velvet/velour_velvet_nor_gl_1k.jpg" id="2_jjwvg"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/velour_velvet/velour_velvet_arm_1k.jpg" id="3_h81xv"]
+
+[resource]
+resource_name = "velour_velvet"
+albedo_texture = ExtResource("1_dy3ws")
+orm_texture = ExtResource("3_h81xv")
+normal_enabled = true
+normal_texture = ExtResource("2_jjwvg")
+texture_filter = 5

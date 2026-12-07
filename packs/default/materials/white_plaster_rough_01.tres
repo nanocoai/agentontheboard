@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/white_plaster_rough_01/white_plaster_rough_01_diff_1k.jpg" id="1_s36sr"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/white_plaster_rough_01/white_plaster_rough_01_nor_gl_1k.jpg" id="2_s07gi"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/white_plaster_rough_01/white_plaster_rough_01_arm_1k.jpg" id="3_y1wm7"]
+
+[resource]
+resource_name = "white_plaster_rough_01"
+albedo_texture = ExtResource("1_s36sr")
+orm_texture = ExtResource("3_y1wm7")
+normal_enabled = true
+normal_texture = ExtResource("2_s07gi")
+texture_filter = 5

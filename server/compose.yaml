@@ -1,0 +1,29 @@
+# Demo office: made-up people, a signed webhook source fed by the built-in demo seeder, no sign-in (auth: none),
+# health check on /healthz. Everything in it is made up; do not put real people or tokens here.
+#   docker compose -f server/compose.yaml up --build
+#   curl http://localhost:8480/healthz
+#   curl http://localhost:8480/v0/feed          (anonymous: public scopes)
+#   curl -H 'X-Office-As: alice' http://localhost:8480/v0/feed   (the demo lets a viewer pick a made-up person)
+# Set OFFICE_PORT to use another host port.
+name: agent-office-demo
+services:
+  office:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: agent-office-server:dev
+    command: ["node", "src/main.ts", "--config", "examples/office.demo.yaml", "--host", "0.0.0.0"]
+    environment:
+      # signs the seeder's webhook posts; a demo value, not a secret
+      OFFICE_DEMO_SECRET: demo-only-not-a-secret
+    ports:
+      - "${OFFICE_PORT:-8480}:8080"
+    volumes:
+      - office-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+volumes:
+  office-data:

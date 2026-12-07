@@ -1,0 +1,43 @@
+# Demo office: made-up people and made-up events (the demo seeder plays them through the webhook source).
+# Run: OFFICE_DEMO_SECRET=demo-only node src/main.ts --config examples/office.demo.yaml
+office:
+  id: demo
+  name: Demo Office
+  timezone: Europe/Lisbon
+  work_hours: { days: [mon, tue, wed, thu, fri], start: "09:00", end: "18:00" }
+  theme: { sign_text: "DEMO OFFICE", accent: "#2f6fed" }
+  layout: { ref: "default:studio", floors: [ground] }
+  currency: { name: coins, symbol: "◉" }
+
+people:
+  - { id: alice, kind: human, name: Alice Example, avatar: { cast: "default:bot-mint", name: Boxley, colour: "#3fcf9f", companion: "default:robo-pup" }, seat: desk_05, identities: { demo: alice, email: alice@example.com } }
+  - { id: bob, kind: human, name: Bob Example, avatar: { cast: "default:bot-coral", name: Tempo, colour: "#ff6a5c" }, seat: desk_01, identities: { demo: bob, email: bob@example.com } }
+  - { id: carol, kind: human, name: Carol Example, avatar: { cast: "default:bot-sky", name: Nimbus, colour: "#4cc3f7" }, seat: desk_06, identities: { demo: carol, email: carol@example.com } }
+  - { id: dave, kind: human, name: Dave Example, avatar: { cast: "default:bot-gold", name: Brewster, colour: "#e7b13d" }, seat: desk_00, identities: { demo: dave, email: dave@example.com } }
+
+sources:
+  - id: demo
+    type: webhook
+    secret_env: OFFICE_DEMO_SECRET
+    # made-up data only: anyone may read it
+    privacy: public
+
+auth:
+  type: none
+  # demo only: a viewer picks who they are with the X-Office-As header (or the live hello token)
+  impersonate: true
+  admin_open: true
+
+admins: [alice]
+
+server:
+  port: 8080
+  data_dir: ./data
+
+whats_new:
+  - { id: n1, at: "2026-12-01T09:00:00Z", kind: new, title: "The demo office is open", body: "Made-up people doing made-up work." }
+
+demo:
+  seeder: true
+  seed: 7
+  interval_seconds: 20

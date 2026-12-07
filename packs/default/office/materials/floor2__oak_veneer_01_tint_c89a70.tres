@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/oak_veneer_01/oak_veneer_01_diff_1k.jpg" id="1_nwek8"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/oak_veneer_01/oak_veneer_01_nor_gl_1k.jpg" id="2_xu72p"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/oak_veneer_01/oak_veneer_01_arm_1k.jpg" id="3_mwrkn"]
+
+[resource]
+resource_name = "oak_veneer_01_tint_c89a70"
+albedo_color = Color(0.78431374, 0.6039216, 0.4392157, 1)
+albedo_texture = ExtResource("1_nwek8")
+orm_texture = ExtResource("3_mwrkn")
+normal_enabled = true
+normal_texture = ExtResource("2_xu72p")
+uv1_scale = Vector3(1, -1, 1)
+texture_filter = 5

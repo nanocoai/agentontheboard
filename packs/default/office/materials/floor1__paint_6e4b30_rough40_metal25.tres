@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "paint_6e4b30_rough40_metal25"
+albedo_color = Color(0.43137255, 0.29411766, 0.1882353, 1)
+metallic = 0.25
+roughness = 0.4
+texture_filter = 5

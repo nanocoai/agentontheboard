@@ -1,0 +1,1139 @@
+class_name PadelView
+extends Control
+## The padel arena in 3D, drawn from a PadelSim each frame: an office padel court (blue turf, white lines, the net,
+## back glass, a mesh side wall and a low glass rail in front), on a wooden floor under string lights, with a crowd
+## on both sides, a coffee machine, a water cooler, plants and the commentary desk (the reference game's room).
+## The two players are the office's own characters, in what they wear, with their rackets; the ball has its shadow
+## and its trail (flames when it is on fire). Its own 3D world in a viewport the size of the window.
+##
+## Court units → metres: x along the court (KX), y across it (KZ), z up (KY). The camera stands on the near side,
+## so the court runs left to right on the screen, as in the reference game.
+
+const KX := 0.016
+const KZ := 0.0206
+const KY := 0.0157
+const NX := PadelSim.NX
+const MIDY := PadelSim.MIDY
+const HALF_X := (PadelSim.CX1 - PadelSim.CX0) * 0.5 * KX     ## 5.92 m
+const HALF_Z := (PadelSim.CY1 - PadelSim.CY0) * 0.5 * KZ     ## 2.97 m
+const GLASS_H := 2.6
+const BALL_R := 0.095
+const VFOV := 30.0
+const RACKET_SIZE := 1.3                 ## the racket in hand, times its real length: big enough to read at play distance
+const BULBS := ["#ffd66b", "#f4b9a0", "#a9cde6", "#9cc39a"]
+const PackIndex := preload("res://app/office/pack_index.gd")
+
+var vp: SubViewport
+var cam: Camera3D
+var world: Node3D
+var crowd: PadelCrowd
+var particles: PadelParticles
+var players: Array[Dictionary] = []     ## per sim player: {rig, tilt, char, racket, fallback, swing, mood, kind}
+var _tex: TextureRect
+var _env: Environment
+var _ball: MeshInstance3D
+var _ball_mat: StandardMaterial3D
+var _ball_glow: MeshInstance3D
+var _shadow: MeshInstance3D
+var _trail: MultiMesh
+var _trail_pts: Array[Vector3] = []
+var _trail_fire: Array[bool] = []
+var _mug: Node3D
+var _glass_mats: Array[StandardMaterial3D] = []
+var _bulbs: Array[MeshInstance3D] = []
+var _cam_base := Transform3D.IDENTITY
+var _cam_dist := 16.0
+var _t := 0.0
+var _end_t := -1.0
+var _zoom := 0.0
+var _last_state := ""
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vp = SubViewport.new()
+	vp.own_world_3d = true
+	vp.handle_input_locally = false
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var root := get_tree().root
+	Quality.apply_viewport(vp)   # anti-aliasing and 3D resolution of this graphics level
+	vp.msaa_3d = root.msaa_3d
+	if Bench.args.has("scale") or Bench.args.has("upscale"):
+		vp.scaling_3d_mode = root.scaling_3d_mode
+		vp.scaling_3d_scale = root.scaling_3d_scale
+	vp.mesh_lod_threshold = root.mesh_lod_threshold
+	vp.use_debanding = true
+	vp.positional_shadow_atlas_size = 2048
+	add_child(vp)
+	_tex = TextureRect.new()
+	_tex.texture = vp.get_texture()
+	_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tex.stretch_mode = TextureRect.STRETCH_SCALE
+	_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_tex)
+	world = Node3D.new()
+	world.name = "Arena"
+	vp.add_child(world)
+	_build_environment()
+	_build_room()
+	_build_court()
+	_build_ball()
+	particles = PadelParticles.new()
+	particles.kx = KX
+	particles.ky = KY
+	particles.kz = KZ
+	world.add_child(particles)
+	crowd = PadelCrowd.new()
+	world.add_child(crowd)
+	# the near row sits low, close to the camera: heads and signs at the bottom of the picture, the court clear
+	crowd.build(-HALF_Z - 1.15, HALF_Z + 2.9, func(x: float) -> float: return (x - NX) * KX)
+	cam = Camera3D.new()
+	cam.fov = VFOV
+	cam.near = 0.1
+	cam.far = 120.0
+	world.add_child(cam)
+	cam.current = true
+	_resize()
+	get_viewport().size_changed.connect(_resize)
+	Quality.changed.connect(_on_quality)
+
+
+## The viewport draws as many pixels as the window has (not the canvas units), so the arena is as sharp as the
+## office.
+func _resize() -> void:
+	var px := Vector2i(get_viewport().get_visible_rect().size * get_viewport().get_final_transform().get_scale())
+	if px.x < 8 or px.y < 8:
+		px = Vector2i(maxi(8, int(size.x)), maxi(8, int(size.y)))
+	vp.size = px
+	_frame_camera()
+
+
+func _frame_camera() -> void:
+	var aspect := float(vp.size.x) / maxf(1.0, float(vp.size.y))
+	var half_w := HALF_X + 1.05
+	var tan_h := tan(deg_to_rad(VFOV) * 0.5) * aspect
+	_cam_dist = clampf(half_w / tan_h, 13.0, 30.0)
+	var elev := deg_to_rad(27.0)
+	var target := Vector3(0.0, 0.55, 0.55)
+	var pos := target + Vector3(0.0, sin(elev), cos(elev)) * _cam_dist
+	_cam_base = Transform3D(Basis.looking_at(target - pos, Vector3.UP), pos)
+	cam.transform = _cam_base
+
+
+static func at(x: float, y: float, z := 0.0) -> Vector3:
+	return Vector3((x - NX) * KX, z * KY, (y - MIDY) * KZ)
+
+
+# --- building the room ---------------------------------------------------------------------------------------------
+
+func _on_quality(_level: String) -> void:
+	Quality.apply_viewport(vp)
+	Quality.apply_env(_env)
+
+
+func _build_environment() -> void:
+	_env = Environment.new()
+	_env.background_mode = Environment.BG_COLOR
+	_env.background_color = Color("21180f")
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color("ffe6cc")
+	_env.ambient_light_energy = 0.5
+	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	_env.tonemap_exposure = 1.05
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.7
+	_env.glow_strength = 1.0
+	_env.glow_bloom = 0.03
+	_env.glow_hdr_threshold = 1.1
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	_env.ssao_enabled = true
+	_env.ssao_radius = 0.9
+	_env.ssao_intensity = 1.5
+	_env.ssil_enabled = true
+	_env.ssil_radius = 4.0
+	_env.ssil_intensity = 0.6
+	_env.ssr_enabled = true
+	_env.ssr_max_steps = 40
+	_env.ssr_fade_in = 0.2
+	_env.ssr_fade_out = 2.5
+	_env.volumetric_fog_enabled = true
+	_env.volumetric_fog_density = 0.008
+	_env.volumetric_fog_albedo = Color("ffe9cf")
+	_env.volumetric_fog_length = 40.0
+	_env.adjustment_enabled = true
+	_env.adjustment_saturation = 1.08
+	_env.adjustment_contrast = 1.04
+	Quality.apply_env(_env)   # the effects this graphics level draws
+	var we := WorldEnvironment.new()
+	we.environment = _env
+	world.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.name = "Key"
+	sun.rotation_degrees = Vector3(-62.0, 22.0, 0.0)
+	sun.light_color = Color("fff1de")
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 40.0
+	sun.light_volumetric_fog_energy = 0.0
+	world.add_child(sun)
+	# ceiling lamps over the court: soft pools of light and a little haze in the beams
+	for i in 3:
+		var s := SpotLight3D.new()
+		s.position = Vector3(-4.2 + 4.2 * i, 7.5, 0.2)
+		s.rotation_degrees = Vector3(-90, 0, 0)
+		s.light_color = Color("ffe7c2")
+		s.light_energy = 9.0
+		s.spot_range = 13.0
+		s.spot_angle = 34.0
+		s.spot_attenuation = 0.6
+		s.light_volumetric_fog_energy = 0.55
+		s.shadow_enabled = false
+		world.add_child(s)
+		var lamp := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.42
+		cy.bottom_radius = 0.6
+		cy.height = 0.28
+		lamp.mesh = cy
+		var lm := StandardMaterial3D.new()
+		lm.albedo_color = Color("2b2f38")
+		lm.metallic = 0.6
+		lm.roughness = 0.35
+		lamp.material_override = lm
+		lamp.position = s.position + Vector3(0, 0.1, 0)
+		world.add_child(lamp)
+		var glow := MeshInstance3D.new()
+		var cd := CylinderMesh.new()
+		cd.top_radius = 0.55
+		cd.bottom_radius = 0.55
+		cd.height = 0.02
+		glow.mesh = cd
+		var gm := StandardMaterial3D.new()
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.albedo_color = Color(4.0, 3.6, 3.0)
+		glow.material_override = gm
+		glow.position = s.position + Vector3(0, -0.05, 0)
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(glow)
+
+
+func _mat(path: String, fallback: Color, uv := Vector3.ONE, tint := Color.WHITE) -> BaseMaterial3D:
+	var m: BaseMaterial3D = null
+	if ResourceLoader.exists(path):
+		var src := load(path) as BaseMaterial3D
+		if src != null:
+			m = src.duplicate() as BaseMaterial3D
+			m.uv1_scale = uv
+			m.albedo_color = tint
+	if m == null:
+		var s := StandardMaterial3D.new()
+		s.albedo_color = fallback
+		s.roughness = 0.8
+		m = s
+	return m
+
+
+func _box(size: Vector3, pos: Vector3, m: Material, shadows := true, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size
+	mi.mesh = b
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(parent if parent != null else world).add_child(mi)
+	return mi
+
+
+func _solid(c: Color, rough := 0.7, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	return m
+
+
+func _build_room() -> void:
+	# the wooden floor of the office, and its back wall with stripes and a skirting
+	var floor_m := _mat("res://packs/default/materials/oak_veneer_01.tres", Color("c89464"), Vector3(12, 8, 1), Color("ffe2c2"))
+	floor_m.roughness = 0.55
+	_box(Vector3(44, 0.1, 30), Vector3(0, -0.05, 0), floor_m, false)
+	var wall_m := _mat("res://packs/default/materials/painted_plaster_wall.tres", Color("f1dfc2"), Vector3(8, 2, 1), Color("f6e3c6"))
+	_box(Vector3(44, 7.5, 0.3), Vector3(0, 3.75, -HALF_Z - 3.3), wall_m, false)
+	var stripe := _solid(Color(0.78, 0.58, 0.39, 1.0), 0.9)
+	stripe.albedo_color = Color("e9d2b0")
+	for i in 22:
+		_box(Vector3(0.95, 7.4, 0.02), Vector3(-21.0 + 2.0 * i, 3.75, -HALF_Z - 3.14), stripe, false)
+	_box(Vector3(44, 0.32, 0.1), Vector3(0, 0.16, -HALF_Z - 3.1), _solid(Color("a9764b"), 0.6), false)
+	# the riser the far crowd stands on
+	var riser := _solid(Color("8f623d"), 0.7)
+	_box(Vector3(16.5, 0.55, 1.1), Vector3(0, 0.275, -HALF_Z - 1.15), riser)
+	_box(Vector3(16.5, 1.1, 1.1), Vector3(0, 0.55, -HALF_Z - 2.2), riser)
+	# string lights along the back wall: 24 bulbs on a sagging wire
+	var wire_pts := PackedVector3Array()
+	for i in 24:
+		var x := -11.0 + 22.0 * i / 23.0
+		var y := 4.6 - sin(float(i) * PI / 23.0) * 0.35
+		var p := Vector3(x, y, -HALF_Z - 2.95)
+		wire_pts.append(p)
+		var b := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.075
+		sp.height = 0.17
+		sp.radial_segments = 10
+		sp.rings = 6
+		b.mesh = sp
+		var bm := StandardMaterial3D.new()
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.albedo_color = Color(BULBS[i % 4]) * 3.0
+		b.material_override = bm
+		b.position = p + Vector3(0, -0.12, 0)
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(b)
+		_bulbs.append(b)
+	for i in wire_pts.size() - 1:
+		var a := wire_pts[i]
+		var c := wire_pts[i + 1]
+		var seg := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.01
+		cy.bottom_radius = 0.01
+		cy.height = a.distance_to(c)
+		cy.radial_segments = 4
+		cy.rings = 1
+		seg.mesh = cy
+		seg.material_override = _solid(Color("6b4f36"))
+		seg.position = (a + c) * 0.5
+		seg.basis = Basis(Quaternion(Vector3.UP, (c - a).normalized()))
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(seg)
+	for i in 4:
+		var o := OmniLight3D.new()
+		o.position = Vector3(-8.0 + 5.33 * i, 4.1, -HALF_Z - 2.6)
+		o.light_color = Color(BULBS[i % 4])
+		o.light_energy = 0.9
+		o.omni_range = 5.5
+		o.light_volumetric_fog_energy = 0.0
+		world.add_child(o)
+	_props()
+
+
+func _props() -> void:
+	# coffee machine (left) and water cooler (right), beside the back glass
+	var cm := Node3D.new()
+	cm.position = Vector3(-HALF_X - 1.15, 0, -1.2)
+	world.add_child(cm)
+	_box(Vector3(0.62, 1.05, 0.5), Vector3(0, 0.525, 0), _solid(Color("8a3b2c"), 0.45, 0.2), true, cm)
+	_box(Vector3(0.44, 0.2, 0.02), Vector3(0, 0.82, 0.26), _solid(Color("5e2a20"), 0.4), true, cm)
+	var led := _box(Vector3(0.05, 0.05, 0.02), Vector3(0.14, 0.82, 0.275), _solid(Color(3.0, 2.4, 0.9)), false, cm)
+	(led.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_box(Vector3(0.3, 0.03, 0.12), Vector3(0, 0.33, 0.28), _solid(Color("3b2f26")), true, cm)
+	var cup := MeshInstance3D.new()
+	var cc := CylinderMesh.new()
+	cc.top_radius = 0.06
+	cc.bottom_radius = 0.05
+	cc.height = 0.12
+	cup.mesh = cc
+	cup.material_override = _solid(Color("fffaf2"), 0.4)
+	cup.position = Vector3(0, 0.41, 0.28)
+	cm.add_child(cup)
+	var wc := Node3D.new()
+	wc.position = Vector3(HALF_X + 1.15, 0, -1.0)
+	world.add_child(wc)
+	_box(Vector3(0.48, 0.95, 0.48), Vector3(0, 0.475, 0), _solid(Color("e9e4dc"), 0.5), true, wc)
+	var bottle := MeshInstance3D.new()
+	var bc := CylinderMesh.new()
+	bc.top_radius = 0.2
+	bc.bottom_radius = 0.2
+	bc.height = 0.55
+	bottle.mesh = bc
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.5, 0.72, 0.88, 0.55)
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.roughness = 0.05
+	bmat.metallic_specular = 0.8
+	bottle.material_override = bmat
+	bottle.position = Vector3(0, 1.25, 0)
+	wc.add_child(bottle)
+	_box(Vector3(0.05, 0.05, 0.05), Vector3(-0.08, 0.72, 0.25), _solid(Color("7fb6e0")), true, wc)
+	_box(Vector3(0.05, 0.05, 0.05), Vector3(0.08, 0.72, 0.25), _solid(Color("e46f6f")), true, wc)
+	# plants in the corners
+	for spot: Array in [[-HALF_X - 1.0, 2.2, 1.1], [HALF_X + 1.0, 2.2, 1.1], [-HALF_X - 1.5, 3.6, 0.9], [HALF_X + 1.3, -2.6, 0.95]]:
+		_plant(Vector3(float(spot[0]), 0, float(spot[1])), float(spot[2]))
+	# the commentary desk, front right
+	var desk := Node3D.new()
+	desk.position = Vector3(HALF_X - 0.2, 0, HALF_Z + 2.7)
+	world.add_child(desk)
+	_box(Vector3(2.4, 0.9, 0.8), Vector3(0, 0.45, 0), _solid(Color("8f623d"), 0.55), true, desk)
+	_box(Vector3(2.5, 0.06, 0.9), Vector3(0, 0.93, 0), _solid(Color("a9764b"), 0.5), true, desk)
+	var l := Label3D.new()
+	l.text = "COMMENTARY"
+	l.font = Ui.font(800)
+	l.font_size = 96
+	l.pixel_size = 0.0028
+	l.modulate = Color("fff4d6")
+	l.outline_size = 0
+	l.position = Vector3(0, 0.5, 0.41)
+	l.shaded = true
+	desk.add_child(l)
+	for m in 2:
+		var mic := MeshInstance3D.new()
+		var mc := CylinderMesh.new()
+		mc.top_radius = 0.02
+		mc.bottom_radius = 0.02
+		mc.height = 0.3
+		mic.mesh = mc
+		mic.material_override = _solid(Color("23262c"), 0.4, 0.5)
+		mic.position = Vector3(-0.5 + m, 1.1, -0.1)
+		mic.rotation.x = -0.35
+		desk.add_child(mic)
+
+
+func _plant(pos: Vector3, s: float) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.scale = Vector3.ONE * s
+	world.add_child(root)
+	var pot := MeshInstance3D.new()
+	var pc := CylinderMesh.new()
+	pc.top_radius = 0.26
+	pc.bottom_radius = 0.19
+	pc.height = 0.42
+	pot.mesh = pc
+	pot.material_override = _solid(Color("c97b55"), 0.8)
+	pot.position = Vector3(0, 0.21, 0)
+	root.add_child(pot)
+	var leaf := StandardMaterial3D.new()
+	leaf.albedo_color = Color("6f9f6a")
+	leaf.roughness = 0.7
+	var cols := ["#7fae7a", "#8fbf86", "#6f9f6a", "#7fb57a", "#5f8f5a"]
+	for i in 7:
+		var lm := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.12
+		sp.height = 0.24
+		sp.radial_segments = 8
+		sp.rings = 4
+		lm.mesh = sp
+		lm.material_override = _solid(Color(cols[i % 5]), 0.7)
+		var a := TAU * i / 7.0
+		lm.position = Vector3(cos(a) * 0.17, 0.62 + 0.12 * (i % 3), sin(a) * 0.17)
+		lm.scale = Vector3(1.0, 2.6, 0.55)
+		lm.rotation = Vector3(sin(a) * 0.55, -a, -cos(a) * 0.55)
+		root.add_child(lm)
+
+
+func _build_court() -> void:
+	# apron and turf (the reference game's blues), with faint stripes
+	_box(Vector3(HALF_X * 2 + 1.0, 0.04, HALF_Z * 2 + 0.7), Vector3(0, 0.02, 0), _solid(Color("3f6684"), 0.85), false)
+	var turf := StandardMaterial3D.new()
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.5
+	noise.fractal_octaves = 2
+	var nt := NoiseTexture2D.new()
+	nt.width = 512
+	nt.height = 256
+	nt.noise = noise
+	nt.seamless = true
+	nt.as_normal_map = true
+	nt.bump_strength = 2.0
+	turf.normal_enabled = true
+	turf.normal_texture = nt
+	turf.normal_scale = 0.35
+	turf.uv1_scale = Vector3(6, 3, 1)
+	var g := Gradient.new()
+	g.set_color(0, Color("74a9d2"))
+	g.set_color(1, Color("5f97c2"))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 64
+	turf.albedo_texture = gt
+	turf.uv1_scale = Vector3(1, 1, 1)
+	turf.roughness = 0.92
+	turf.albedo_color = Color(0.92, 0.96, 1.0)
+	var court := _box(Vector3(HALF_X * 2, 0.02, HALF_Z * 2), Vector3(0, 0.05, 0), turf, false)
+	court.name = "Turf"
+	var stripe_m := StandardMaterial3D.new()
+	stripe_m.albedo_color = Color(1, 1, 1, 0.045)
+	stripe_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stripe_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var n := int(HALF_X * 2 / 0.6)
+	for i in n:
+		if i % 2 == 0:
+			_box(Vector3(0.6, 0.002, HALF_Z * 2), Vector3(-HALF_X + 0.3 + 0.6 * i, 0.061, 0), stripe_m, false)
+	# lines: service lines, the centre service line, a border
+	var line_m := StandardMaterial3D.new()
+	line_m.albedo_color = Color(1.4, 1.4, 1.4)
+	line_m.roughness = 0.6
+	var sl := 370.0 * 0.695 * KX
+	for sx: float in [-sl, sl]:
+		_box(Vector3(0.05, 0.004, HALF_Z * 2), Vector3(sx, 0.062, 0), line_m, false)
+	_box(Vector3(sl * 2, 0.004, 0.05), Vector3(0, 0.062, 0), line_m, false)
+	for zz: float in [-HALF_Z + 0.025, HALF_Z - 0.025]:
+		_box(Vector3(HALF_X * 2, 0.004, 0.05), Vector3(0, 0.062, zz), line_m, false)
+	for xx: float in [-HALF_X + 0.025, HALF_X - 0.025]:
+		_box(Vector3(0.05, 0.004, HALF_Z * 2), Vector3(xx, 0.062, 0), line_m, false)
+	# the faint words on the turf
+	for w: Array in [["AGENT", -1, -0.3], ["OFFICE", -1, 0.3], ["PADEL", 1, -0.3], ["OPEN", 1, 0.3]]:
+		var l := Label3D.new()
+		l.text = String(w[0])
+		l.font = Ui.font(900)
+		l.font_size = 160
+		l.pixel_size = 0.0034
+		l.modulate = Color(1, 1, 1, 0.16)
+		l.outline_size = 0
+		l.rotation = Vector3(-PI / 2.0, 0, 0)
+		l.position = Vector3(float(w[1]) * (HALF_X - 0.95), 0.064, float(w[2]) * 1.15)
+		l.shaded = false
+		l.double_sided = false
+		l.no_depth_test = false
+		world.add_child(l)
+	_build_net()
+	_build_walls()
+
+
+func _build_net() -> void:
+	var h := PadelSim.NET_H * KY
+	var post_m := _solid(Color("34495a"), 0.4, 0.6)
+	for zz: float in [-HALF_Z - 0.06, HALF_Z + 0.06]:
+		var post := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.035
+		cy.bottom_radius = 0.035
+		cy.height = h + 0.1
+		post.mesh = cy
+		post.material_override = post_m
+		post.position = Vector3(0, (h + 0.1) * 0.5, zz)
+		world.add_child(post)
+	var net := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(HALF_Z * 2 + 0.1, h)
+	net.mesh = q
+	net.rotation.y = PI / 2.0
+	net.position = Vector3(0, h * 0.5 + 0.03, 0)
+	var sm := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_disabled;
+void fragment() {
+	vec2 g = fract(UV * vec2(120.0, 9.0));
+	float l = step(0.86, g.x) + step(0.82, g.y);
+	if (l < 0.5) { discard; }
+	ALBEDO = vec3(0.12, 0.14, 0.17);
+	ROUGHNESS = 0.8;
+}
+"""
+	sm.shader = sh
+	net.material_override = sm
+	net.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	world.add_child(net)
+	_box(Vector3(0.025, 0.035, HALF_Z * 2 + 0.1), Vector3(0, h + 0.03, 0), _solid(Color(1.3, 1.3, 1.3), 0.5), true)
+	_box(Vector3(0.02, h, HALF_Z * 2 + 0.1), Vector3(0, h * 0.5 + 0.03, 0), _solid(Color("34495a"), 0.6), false).transparency = 0.6
+
+
+func _glass_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.8, 0.92, 0.97, 0.16)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.04
+	m.metallic = 0.1
+	m.metallic_specular = 1.0
+	m.rim_enabled = true
+	m.rim = 0.4
+	m.rim_tint = 0.2
+	m.emission_enabled = true
+	m.emission = Color(0.8, 0.95, 1.0)
+	m.emission_energy_multiplier = 0.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func _build_walls() -> void:
+	var frame := _solid(Color("2f3e4a"), 0.35, 0.6)
+	# the back glass at both ends (it lights up where the ball hits it)
+	for side: float in [-1.0, 1.0]:
+		var gm := _glass_mat()
+		_glass_mats.append(gm)
+		var x := side * (HALF_X + 0.05)
+		var gl := _box(Vector3(0.03, GLASS_H, HALF_Z * 2 + 0.1), Vector3(x, GLASS_H * 0.5 + 0.04, 0), gm, false)
+		gl.name = "Glass%d" % (0 if side < 0 else 1)
+		for k in 4:
+			var zz := -HALF_Z - 0.05 + (HALF_Z * 2 + 0.1) * k / 3.0
+			_box(Vector3(0.07, GLASS_H + 0.05, 0.07), Vector3(x, (GLASS_H + 0.05) * 0.5, zz), frame)
+		_box(Vector3(0.08, 0.06, HALF_Z * 2 + 0.16), Vector3(x, GLASS_H + 0.06, 0), frame)
+	# the far side: glass near the ends, mesh in the middle
+	var zf := -HALF_Z - 0.06
+	var mesh_m := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec2 cells = vec2(40.0, 10.0);
+void fragment() {
+	vec2 u = UV * cells;
+	vec2 d = vec2(fract(u.x + u.y), fract(u.x - u.y));
+	float l = step(0.9, d.x) + step(0.9, d.y);
+	if (l < 0.5) { discard; }
+	ALBEDO = vec3(0.1, 0.11, 0.14);
+	METALLIC = 0.4;
+	ROUGHNESS = 0.6;
+}
+"""
+	mesh_m.shader = sh
+	var glass_len := 1.9
+	for side: float in [-1.0, 1.0]:
+		var gm := _glass_mat()
+		_box(Vector3(glass_len, GLASS_H, 0.03), Vector3(side * (HALF_X - glass_len * 0.5), GLASS_H * 0.5 + 0.04, zf), gm, false)
+	var mesh_w := HALF_X * 2 - glass_len * 2
+	var mw := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(mesh_w, GLASS_H)
+	mw.mesh = q
+	mw.position = Vector3(0, GLASS_H * 0.5 + 0.04, zf)
+	(mesh_m as ShaderMaterial).set_shader_parameter("cells", Vector2(mesh_w / 0.16, GLASS_H / 0.16))
+	mw.material_override = mesh_m
+	world.add_child(mw)
+	var posts := 9
+	for k in posts:
+		var xx := -HALF_X + HALF_X * 2 * k / float(posts - 1)
+		_box(Vector3(0.07, GLASS_H + 0.05, 0.07), Vector3(xx, (GLASS_H + 0.05) * 0.5, zf), frame)
+	_box(Vector3(HALF_X * 2 + 0.16, 0.06, 0.08), Vector3(0, GLASS_H + 0.06, zf), frame)
+	# the near side: a low glass rail, so the court stays in view
+	var zn := HALF_Z + 0.06
+	_box(Vector3(HALF_X * 2 + 0.1, 0.5, 0.03), Vector3(0, 0.29, zn), _glass_mat(), false)
+	_box(Vector3(HALF_X * 2 + 0.16, 0.05, 0.06), Vector3(0, 0.56, zn), frame)
+	for k in posts:
+		var xx := -HALF_X + HALF_X * 2 * k / float(posts - 1)
+		_box(Vector3(0.06, 0.58, 0.06), Vector3(xx, 0.29, zn), frame)
+
+
+func _build_ball() -> void:
+	_ball = MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = BALL_R
+	sp.height = BALL_R * 2.0
+	sp.radial_segments = 20
+	sp.rings = 10
+	_ball.mesh = sp
+	_ball_mat = StandardMaterial3D.new()
+	_ball_mat.albedo_color = Color("e8f04a")
+	_ball_mat.roughness = 0.75
+	_ball_mat.emission_enabled = true
+	_ball_mat.emission = Color("9fbf10")
+	_ball_mat.emission_energy_multiplier = 0.55
+	_ball.material_override = _ball_mat
+	_ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(_ball)
+	_ball_glow = MeshInstance3D.new()
+	var gs := SphereMesh.new()
+	gs.radius = BALL_R * 3.2
+	gs.height = BALL_R * 6.4
+	gs.radial_segments = 16
+	gs.rings = 8
+	_ball_glow.mesh = gs
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	gm.albedo_color = Color(1.0, 0.55, 0.15, 0.35)
+	_ball_glow.material_override = gm
+	_ball_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ball_glow.visible = false
+	_ball.add_child(_ball_glow)
+	# the ball's shadow straight under it (it shows where the ball will land)
+	_shadow = MeshInstance3D.new()
+	var pq := PlaneMesh.new()
+	pq.size = Vector2(0.36, 0.36)
+	_shadow.mesh = pq
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var g := Gradient.new()
+	g.set_color(0, Color(0.06, 0.12, 0.2, 0.55))
+	g.set_color(1, Color(0.06, 0.12, 0.2, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 64
+	gt.height = 64
+	sm.albedo_texture = gt
+	_shadow.material_override = sm
+	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(_shadow)
+	# the trail: the ball's last 9 places, smaller and fainter behind it
+	_trail = MultiMesh.new()
+	_trail.transform_format = MultiMesh.TRANSFORM_3D
+	_trail.use_colors = true
+	var ts := SphereMesh.new()
+	ts.radius = BALL_R
+	ts.height = BALL_R * 2.0
+	ts.radial_segments = 10
+	ts.rings = 5
+	_trail.mesh = ts
+	_trail.instance_count = 9
+	_trail.visible_instance_count = 0
+	var tmi := MultiMeshInstance3D.new()
+	tmi.multimesh = _trail
+	var tm := StandardMaterial3D.new()
+	tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tm.vertex_color_use_as_albedo = true
+	tm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	tmi.material_override = tm
+	tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(tmi)
+	# the mystery coffee mug
+	_mug = Node3D.new()
+	var mug := MeshInstance3D.new()
+	var mc := CylinderMesh.new()
+	mc.top_radius = 0.13
+	mc.bottom_radius = 0.11
+	mc.height = 0.24
+	mug.mesh = mc
+	mug.material_override = _solid(Color("fffaf2"), 0.35)
+	mug.position.y = 0.12
+	_mug.add_child(mug)
+	var coffee := MeshInstance3D.new()
+	var cd := CylinderMesh.new()
+	cd.top_radius = 0.115
+	cd.bottom_radius = 0.115
+	cd.height = 0.01
+	coffee.mesh = cd
+	coffee.material_override = _solid(Color("5b3620"), 0.2)
+	coffee.position.y = 0.235
+	_mug.add_child(coffee)
+	var handle := MeshInstance3D.new()
+	var tr := TorusMesh.new()
+	tr.inner_radius = 0.045
+	tr.outer_radius = 0.07
+	handle.mesh = tr
+	handle.material_override = mug.material_override
+	handle.rotation.x = PI / 2.0
+	handle.position = Vector3(0.14, 0.12, 0)
+	_mug.add_child(handle)
+	var q := Label3D.new()
+	q.text = "?"
+	q.font = Ui.font(900)
+	q.font_size = 96
+	q.pixel_size = 0.003
+	q.modulate = Color("c9643a")
+	q.outline_size = 12
+	q.outline_modulate = Color("fffaf2")
+	q.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	q.position = Vector3(0, 0.48, 0)
+	_mug.add_child(q)
+	_mug.visible = false
+	world.add_child(_mug)
+
+
+# --- the players -----------------------------------------------------------------------------------------------------
+
+## The players of a match: the office's own characters for these people (as the office shows them), else the
+## cast their avatar names, else a stand-in. Their rackets are their gear's colours.
+func setup_players(sim: PadelSim, office: Node = null) -> void:
+	for p: Dictionary in players:
+		(p.rig as Node3D).queue_free()
+	players.clear()
+	for sp: PadelSim.Player in sim.players:
+		var rig := Node3D.new()
+		rig.name = "Player%d" % (0 if sp.side < 0 else 1)
+		world.add_child(rig)
+		var tilt := Node3D.new()
+		rig.add_child(tilt)
+		var c := make_character(String(sp.agent.get("id", "")), office, tilt)
+		var d := {"rig": rig, "tilt": tilt, "char": c, "racket": null, "swing": 0.0, "mood": "", "move": "",
+			"steam_t": 0.0, "side": sp.side, "pos": at(sp.x, sp.y)}
+		if c != null:
+			c.position = Vector3.ZERO
+			c.rotation = Vector3.ZERO
+			c.set_base("idle")
+			_dress(c, String(sp.agent.get("id", "")))
+		else:
+			d["fallback"] = _fallback_body(Color(String(sp.agent.get("colour", "#4a6cff"))), tilt)
+		var g := sp.gear
+		var rk := PadelRacket.make(g.get("face", Color("8a6a4a")), g.get("rim", Color("e8d6bd")), float(g.get("reach", 0.0)) >= 5.0)
+		d["in_hand"] = _hold(rk, c, tilt)
+		d["racket"] = rk
+		rig.position = d.pos
+		players.append(d)
+	_end_t = -1.0
+	crowd.set_names(sim.players[0].name, sim.players[1].name)
+
+
+## A person's character, as the office shows it (its cast, or the office's stand-in), under `parent`; null when
+## there is none.
+static func make_character(id: String, office: Node, parent: Node3D) -> OfficeCharacter:
+	var p := Feed.person(id)
+	if p.is_empty():
+		return null
+	var tree := Engine.get_main_loop() as SceneTree
+	var packs := tree.root.get_node_or_null("Packs")
+	var def: Dictionary = {}
+	var dir := ""
+	var pack := ""
+	var src: OfficeCharacter = null
+	if office != null and "characters" in office:
+		src = (office.get("characters") as Dictionary).get(id)
+	if src != null and not src.pack_dir.is_empty():
+		def = src.def
+		dir = src.pack_dir
+		pack = String(src.get_meta("cast", "")).get_slice(":", 0)
+	else:
+		var ref := String((p.get("avatar", {}) as Dictionary).get("cast", ""))
+		var cp := ref.split(":", true, 1)
+		def = PackIndex.character(cp[0], cp[1] if cp.size() > 1 else "")
+		if def.is_empty() or String(def.get("kind", "person")) == "pet":
+			var ids := PackedStringArray()
+			for cd: Dictionary in PackIndex.manifest(Office.STAND_IN_PACK).get("cast", []):
+				if String(cd.get("kind", "person")) != "pet":
+					ids.append(String(cd.get("id", "")))
+			if ids.is_empty():
+				return null
+			ids.sort()
+			cp = PackedStringArray([Office.STAND_IN_PACK, ids[id.hash() % ids.size()]])
+			def = PackIndex.character(cp[0], cp[1])
+		dir = PackIndex.pack_dir(cp[0])
+		pack = cp[0]
+	if def.is_empty() or dir.is_empty():
+		return null
+	var scene := ResourceLoader.load(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
+	if scene == null:
+		return null
+	var c := OfficeCharacter.new()
+	parent.add_child(c)
+	if not c.setup(p, def, dir, scene, packs != null and bool(packs.call("downloaded", pack))):
+		c.queue_free()
+		return null
+	return c
+
+
+## What the person wears in the office (hat, back, outfit, aura) goes on in the arena too.
+func _dress(c: OfficeCharacter, id: String) -> void:
+	var shop: Dictionary = Feed.snapshot.get("shop", {}) if typeof(Feed.snapshot.get("shop")) == TYPE_DICTIONARY else {}
+	var inv: Dictionary = (shop.get("inventory", {}) as Dictionary).get(id, {})
+	var worn: Dictionary = inv.get("worn", {})
+	if worn.is_empty():
+		return
+	var catalog := {}
+	for it: Variant in shop.get("catalog", []):
+		if typeof(it) == TYPE_DICTIONARY:
+			catalog[String((it as Dictionary).get("id", ""))] = it
+	Wear.dress(c, worn, catalog, ["hat", "back", "outfit", "aura"])
+
+
+func _fallback_body(colour: Color, parent: Node3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.32
+	cap.height = 1.5
+	mi.mesh = cap
+	mi.material_override = _solid(colour, 0.5)
+	mi.position.y = 0.75
+	parent.add_child(mi)
+	return mi
+
+
+## The racket goes in the right hand (the hand bone), else beside the body.
+## Puts the racket in the character's hand (true), else beside the stand-in body (false).
+func _hold(rk: PadelRacket, c: OfficeCharacter, tilt: Node3D) -> bool:
+	if c != null and c.skeleton != null and c.skeleton.find_bone("hand") >= 0:
+		var att := BoneAttachment3D.new()
+		att.name = "RacketHand"
+		att.bone_name = "hand"
+		c.skeleton.add_child(att)
+		att.add_child(rk)
+		# the grip in the fist, the head out along the forearm's swing (set in the bone's own frame; see the tests'
+		# hand check for how it was found)
+		var s := 1.0 / maxf(0.001, c.skeleton.get_bone_global_rest(c.skeleton.find_bone("hand")).basis.get_scale().x)
+		rk.scale = Vector3.ONE * s * _rig_scale(c)
+		rk.position = Vector3(0, -0.02, 0) * s
+		rk.rotation = Vector3(deg_to_rad(90), 0, 0)
+		return true
+	rk.position = Vector3(0.38, 0.55, 0.1)
+	rk.rotation = Vector3(0.3, 0, -0.5)
+	tilt.add_child(rk)
+	return false
+
+
+## The racket in the hand, sized in the world: bone and model scales differ from cast to cast, so once the hand has
+## its pose (a few frames in) the racket is scaled to RACKET_SIZE times its own length, whatever the rig.
+func _size_racket(d: Dictionary) -> void:
+	if bool(d.get("sized", false)) or d.racket == null:
+		return
+	d["frames"] = int(d.get("frames", 0)) + 1
+	if int(d.frames) < 3:
+		return
+	var rk := d.racket as PadelRacket
+	var gs := rk.global_transform.basis.get_scale()
+	var tilt_s := (d.tilt as Node3D).global_transform.basis.get_scale()
+	var k := (gs.x + gs.y + gs.z) / maxf(0.0001, tilt_s.x + tilt_s.y + tilt_s.z)
+	if k > 0.0001:
+		rk.scale *= RACKET_SIZE / k
+	d["sized"] = true
+
+
+## Turns the racket about its handle so the face shows: the hand's pose decides where the racket points, the
+## turn only shows its face (as the reference game draws it), most of the way.
+func _face_camera(rk: PadelRacket) -> void:
+	var gt := rk.global_transform
+	var axis := gt.basis.y.normalized()
+	var to_cam := cam.global_position - gt.origin
+	var want := to_cam - axis * to_cam.dot(axis)
+	var face := gt.basis.z - axis * gt.basis.z.dot(axis)
+	if want.length() < 0.001 or face.length() < 0.001:
+		return
+	want = want.normalized()
+	face = face.normalized()
+	if face.dot(want) < 0.0:
+		want = -want   # both sides of the head look the same: turn the nearer one to the camera
+	var ang := atan2(axis.dot(face.cross(want)), face.dot(want))
+	rk.rotate_object_local(Vector3.UP, ang * 0.75)
+
+
+## Metres per model unit in the character's skeleton (bones are in model units).
+static func _rig_scale(c: OfficeCharacter) -> float:
+	var m := float(c.info.get("metresPerModelUnit", 1.0))
+	return 1.0 / maxf(0.001, m) if m > 0.0 else 1.0
+
+
+# --- each frame ------------------------------------------------------------------------------------------------------
+
+## Draws the match as it is now. `real_dt`: seconds since the last frame (animations), `frozen`: a hit-stop.
+func sync(sim: PadelSim, real_dt: float) -> void:
+	_t += real_dt
+	if sim.state != _last_state:
+		if sim.state == "end":
+			_end_t = 0.0
+		elif _last_state == "end":
+			_end_t = -1.0
+		_last_state = sim.state
+	if _end_t >= 0.0:
+		_end_t += real_dt * sim.slow
+	var b := sim.ball
+	for i in mini(players.size(), sim.players.size()):
+		_sync_player(sim, sim.players[i], players[i], real_dt)
+	# the ball (hidden before the serve) and its shadow
+	var show_ball := sim.state in ["serve", "play", "point", "end"]
+	_ball.visible = show_ball
+	_shadow.visible = show_ball
+	if show_ball:
+		var bp := at(b.x, b.y, b.z) + Vector3(0, BALL_R, 0)
+		_ball.position = bp
+		var hot := b.fire or b.ps
+		_ball_mat.albedo_color = Color("ffb347") if b.fire else Color("e8f04a")
+		_ball_mat.emission = Color("ff5a1a") if b.fire else (Color("ffd23f") if b.ps else Color("9fbf10"))
+		_ball_mat.emission_energy_multiplier = 2.4 if hot else 0.55
+		_ball_glow.visible = hot
+		if hot:
+			(_ball_glow.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.3, 0.45) if b.ps else Color(1.0, 0.5, 0.12, 0.35)
+		var s := maxf(0.35, 1.0 - b.z / 220.0)
+		_shadow.position = Vector3(bp.x, 0.066, bp.z)
+		_shadow.scale = Vector3(s * 1.2, 1, s * 0.9)
+		(_shadow.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, s)
+		_trail_step(bp, b, sim)
+	else:
+		_trail_pts.clear()
+		_trail.visible_instance_count = 0
+	# the coffee mug
+	_mug.visible = not sim.mug.is_empty()
+	if _mug.visible:
+		_mug.position = at(float(sim.mug.x), float(sim.mug.y))
+		_mug.rotation.y = -float(sim.mug.dir)
+		_mug.position.y = 0.06 + absf(sin(float(sim.mug.t) * 9.0)) * 0.05
+	# the glass lights up where the ball hit it
+	for wi in 2:
+		var f := float(sim.glass_fx[wi])
+		_glass_mats[wi].emission_energy_multiplier = f * 1.8
+		_glass_mats[wi].albedo_color.a = 0.16 + 0.3 * f
+	# the string lights breathe
+	for i in _bulbs.size():
+		var k := 0.6 + 0.4 * sin(2.0 * _t + 1.3 * i)
+		((_bulbs[i].material_override) as StandardMaterial3D).albedo_color = Color(BULBS[i % 4]) * (1.6 + 2.2 * k)
+	crowd.update(_t, sim.cheer, sim.wave_x, _end_t, _ball.position if show_ball else Vector3.ZERO)
+	_camera(sim, real_dt)
+
+
+func _trail_step(bp: Vector3, b: PadelSim.Ball, sim: PadelSim) -> void:
+	if b.hits == 0 and not b.live:
+		_trail_pts.clear()
+	_trail_pts.push_front(bp)
+	_trail_fire.push_front(b.fire or b.ps)
+	while _trail_pts.size() > 9:
+		_trail_pts.pop_back()
+		_trail_fire.pop_back()
+	var n := _trail_pts.size()
+	_trail.visible_instance_count = n
+	for i in n:
+		var a := 1.0 - float(i) / 9.0
+		var s := 0.4 + 0.5 * a
+		_trail.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * s), _trail_pts[i]))
+		var col := Color(1.0, (120.0 + 80.0 * a) / 255.0, 0.16, 0.45 * a) if _trail_fire[i] else Color(1.0, 1.0, 0.86, 0.3 * a)
+		_trail.set_instance_color(i, col)
+	if b.fire and b.live and sim.hitstop == 0:
+		particles.flames(bp, Vector3(b.vx, b.vy, b.vz))
+
+
+func _sync_player(sim: PadelSim, sp: PadelSim.Player, d: Dictionary, dt: float) -> void:
+	var rig: Node3D = d.rig
+	var tilt: Node3D = d.tilt
+	var c: OfficeCharacter = d.char
+	_size_racket(d)
+	if d.racket != null and bool(d.get("in_hand", false)):
+		_face_camera(d.racket)
+	var want := at(sp.x, sp.y, sp.jump)
+	rig.position = want
+	# face the net, turned a little toward the camera (so the face shows), and toward the ball in play
+	var base := PI / 2.0 if sp.side < 0 else -PI / 2.0
+	var to_cam := -0.42 * (1.0 if sp.side < 0 else -1.0)
+	var yaw := base + to_cam
+	if sim.state in ["play", "serve"]:
+		var dir := at(sim.ball.x, sim.ball.y) - want
+		if dir.length() > 0.3:
+			yaw = base + clampf(wrapf(atan2(dir.x, dir.z) - base, -PI, PI), -0.9, 0.9) * 0.7 + to_cam * 0.45
+	elif sim.state == "end":
+		yaw = base + to_cam * 1.7
+	rig.rotation.y = lerp_angle(rig.rotation.y, yaw, minf(1.0, dt * 10.0))
+	# the loser faints at the end (falls back), squash on a hit
+	var faint := PadelSim.ease_back(sp.faint) * PI / 2.0 * 0.92
+	tilt.rotation = Vector3(-faint, 0, 0)
+	tilt.position.y = 0.0
+	var sq := sp.squash * 0.5
+	tilt.scale = Vector3(1.0 + 0.12 * sq, 1.0 - 0.1 * sq, 1.0 + 0.12 * sq)
+	var rk: PadelRacket = d.racket
+	if rk != null:
+		rk.set_glow(maxf(sp.ps_fx, 0.22 + 0.08 * sin(6.0 * _t) if sp.ps_ready else 0.0))
+	if c == null:
+		return
+	# moves: a swing on each hit, running, the ready stance, cheers and grumbles
+	var speed := Vector2(sp.vx, sp.vy).length()
+	var mv := "idle"
+	if sim.state in ["play", "serve", "point"]:
+		mv = "walk" if speed > 40.0 else ("pongready" if c.moves.has("pongready") else "idle")
+	elif sim.state == "end":
+		mv = "idle"
+	if sp.swing > float(d.swing) + 0.3 or (sp.swing >= 0.99 and float(d.swing) < 0.99):
+		c.do_act("pong", 0.34)
+	d.swing = sp.swing
+	if c.act.is_empty():
+		if String(d.move) != mv:
+			d.move = mv
+			c.set_base(mv)
+	if mv == "walk" and c.anim_tree != null:
+		pass
+	# faces: focus while playing, the point's joy or grumble, the end
+	var face := "focus" if sim.state in ["play", "serve"] else "neutral"
+	if sp.mood == "happy":
+		face = "excited" if sim.state == "end" else "happy"
+	elif sp.mood == "sad":
+		face = "tired" if sim.state == "end" and sp.faint > 0.5 else "grumpy"
+	if sp.coffee > 0.0:
+		face = "excited"
+		d.steam_t = float(d.steam_t) - dt
+		if float(d.steam_t) <= 0.0:
+			d.steam_t = 0.25
+			particles.steam(rig.position, 1)
+	if face != String(d.mood):
+		d.mood = face
+		c.set_expression(face, false, 30.0)
+		if sp.mood == "happy" and sim.state == "point" and c.act.is_empty():
+			c.do_act("cheer", 1.0)
+		elif sp.mood == "sad" and sim.state == "point" and c.act.is_empty():
+			c.do_act("grump", 0.9)
+	if sim.state == "end" and sim.winner == sp.side and c.act.is_empty() and _end_t > 0.6:
+		c.do_act("dance" if fmod(_end_t, 6.0) < 3.2 else "cheer", 2.6)
+	c.look_at_point(_ball.global_position if _ball.visible else cam.global_position, 0.8)
+
+
+func _camera(sim: PadelSim, dt: float) -> void:
+	# match point and the last point's slow motion come a little closer; the screen shakes on a smash
+	var want := 0.0
+	if sim.slow < 0.5:
+		want = 1.0
+	elif sim.state == "play" and sim.match_point:
+		want = 0.35
+	elif sim.state == "end":
+		want = 0.55
+	_zoom = lerpf(_zoom, want, minf(1.0, dt * 2.2))
+	var t := _cam_base
+	var focus := Vector3.ZERO
+	if sim.state == "end" and sim.winner != 0:
+		var w := sim.player_of(sim.winner)
+		focus = at(w.x, w.y) * 0.5
+	elif _ball.visible:
+		focus = Vector3(_ball.position.x * 0.12, 0, _ball.position.z * 0.05)
+	var fwd := -t.basis.z
+	t.origin += fwd * _zoom * _cam_dist * 0.3 + Vector3(focus.x, 0, focus.z * 0.3)
+	var sh := sim.shake * 0.004
+	t.origin += Vector3(sin(1.9 * sim.frame) * sh, cos(2.7 * sim.frame) * sh * 0.8, 0)
+	cam.transform = t
+
+
+# --- effects ---------------------------------------------------------------------------------------------------------
+
+## Plays one effect from the match (the codes in PadelSim.FX_CODES; the HUD plays bubbles and lines).
+func play_fx(e: Array) -> void:
+	if e.is_empty():
+		return
+	match String(e[0]):
+		"k":
+			particles.sparks(at(float(e[1]), float(e[2]), float(e[3])), Color(String(e[4])), int(e[5]), float(e[6]))
+		"r":
+			particles.ring(at(float(e[1]), float(e[2]), float(e[3])), Color(String(e[4])), float(e[5]))
+		"c":
+			particles.confetti(at(float(e[1]), float(e[2]), float(e[3])), int(e[4]), float(e[5]))
+		"d":
+			particles.dust(at(float(e[1]), float(e[2])), int(e[3]))
+		"m":
+			particles.steam(at(float(e[1]), float(e[2])), int(e[3]))
+		"g":
+			var wall := int(e[1])
+			var x := PadelSim.CX0 + 6.0 if wall < 0 else PadelSim.CX1 - 6.0
+			particles.sparks(at(x, float(e[2]), float(e[3])), Color("e6f8ff"), 10, 260.0)
+			particles.ring(at(x, float(e[2]), float(e[3])), Color("dff6ff"), 40.0)
+		"clear":
+			particles.clear()
+			_trail_pts.clear()
+		"trail":
+			_trail_pts.clear()
+			_trail_fire.clear()
+
+
+# --- the screen and the court ------------------------------------------------------------------------------------------
+
+## Where a court point shows on this control (its own coordinates), and whether it is in front of the camera.
+func to_screen(world_pos: Vector3) -> Vector2:
+	var p := cam.unproject_position(world_pos)
+	return p * (size / Vector2(vp.size))
+
+
+func behind(world_pos: Vector3) -> bool:
+	return cam.is_position_behind(world_pos)
+
+
+## The court point (reference-game units) under a point of this control, on the ground; null when it misses.
+func court_at(screen: Vector2) -> Variant:
+	var px := screen * (Vector2(vp.size) / size)
+	var o := cam.project_ray_origin(px)
+	var n := cam.project_ray_normal(px)
+	if absf(n.y) < 0.0001:
+		return null
+	var k := -o.y / n.y
+	if k <= 0.0:
+		return null
+	var w := o + n * k
+	return Vector2(w.x / KX + NX, w.z / KZ + MIDY)
+
+
+## The GPU's work for this view, for the benchmark (the arena draws in its own viewport).
+func viewport_rid() -> RID:
+	return vp.get_viewport_rid()

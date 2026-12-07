@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/rough_linen/rough_linen_diff_1k.jpg" id="1_mfv11"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/rough_linen/rough_linen_nor_gl_1k.jpg" id="2_iopaj"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/rough_linen/rough_linen_arm_1k.jpg" id="3_4cs0v"]
+
+[resource]
+resource_name = "rough_linen_tint_f6ecdc"
+albedo_color = Color(0.9647059, 0.9254902, 0.8627451, 1)
+albedo_texture = ExtResource("1_mfv11")
+orm_texture = ExtResource("3_4cs0v")
+normal_enabled = true
+normal_texture = ExtResource("2_iopaj")
+uv1_scale = Vector3(1, -1, 1)
+texture_filter = 5

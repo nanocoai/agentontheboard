@@ -1,0 +1,9307 @@
+{
+ "id": "studio",
+ "name": "Studio",
+ "units": "m",
+ "axes": {
+  "up": "+Y",
+  "handedness": "right",
+  "note": "glTF and Godot axes (same): +Y up, the default camera looks toward -Z from +Z; yaw 0 faces +Z; rotations are quaternions [x, y, z, w]"
+ },
+ "generator": {
+  "tool": "a three.js (r187) scene exported with GLTFExporter in headless Chrome",
+  "source": "the original web version of the office",
+  "light_modes": [
+   "day",
+   "evening"
+  ]
+ },
+ "floors": [
+  {
+   "id": "ground",
+   "name": "Ground floor",
+   "level_y": 0,
+   "scene": "office/ground.tscn",
+   "glbs": [
+    "floor1.glb",
+    "lounge.glb",
+    "outside.glb"
+   ],
+   "areas": [
+    "floor1",
+    "lounge",
+    "outside"
+   ]
+  },
+  {
+   "id": "upper",
+   "name": "Mezzanine",
+   "level_y": 5.45,
+   "scene": "office/upper.tscn",
+   "glbs": [
+    "floor2.glb"
+   ],
+   "areas": [
+    "floor2"
+   ]
+  }
+ ],
+ "glbs": {
+  "floor1.glb": {
+   "triangles": 313882,
+   "vertices": 1130629,
+   "meshes": 305,
+   "nodes": 373,
+   "materials": 106,
+   "textures": 9
+  },
+  "floor2.glb": {
+   "triangles": 92328,
+   "vertices": 117006,
+   "meshes": 124,
+   "nodes": 165,
+   "materials": 71,
+   "textures": 6
+  },
+  "lounge.glb": {
+   "triangles": 14276,
+   "vertices": 47560,
+   "meshes": 25,
+   "nodes": 38,
+   "materials": 26,
+   "textures": 5
+  },
+  "outside.glb": {
+   "triangles": 6,
+   "vertices": 12,
+   "meshes": 3,
+   "nodes": 5,
+   "materials": 3,
+   "textures": 3
+  }
+ },
+ "props": [
+  {
+   "id": "CoffeeTable_01_1",
+   "slug": "CoffeeTable_01",
+   "area": "floor1",
+   "position": [
+    6.75,
+    -0.002,
+    -4.2
+   ],
+   "rotation": [
+    0,
+    0.7071,
+    0,
+    0.7071
+   ],
+   "scale": 1.039,
+   "place": {
+    "anchor": [
+     6.75,
+     0,
+     -4.2
+    ],
+    "yaw": 1.5708,
+    "fit": {
+     "w": 1.6
+    }
+   },
+   "bounds": [
+    [
+     6.245,
+     0,
+     -5
+    ],
+    [
+     7.255,
+     0.544,
+     -3.4
+    ]
+   ]
+  },
+  {
+   "id": "binder_notebook_1",
+   "slug": "binder_notebook",
+   "area": "floor1",
+   "position": [
+    -1.432,
+    0.786,
+    -2.284
+   ],
+   "rotation": [
+    0,
+    0.0998,
+    0,
+    0.995
+   ],
+   "scale": 0.6165,
+   "place": {
+    "anchor": [
+     -1.35,
+     0.785,
+     -2.3
+    ],
+    "yaw": 0.2,
+    "fit": {
+     "w": 0.36
+    },
+    "on": "desk_01"
+   },
+   "bounds": [
+    [
+     -1.539,
+     0.785,
+     -2.396
+    ],
+    [
+     -1.161,
+     0.801,
+     -2.204
+    ]
+   ]
+  },
+  {
+   "id": "binder_notebook_2",
+   "slug": "binder_notebook",
+   "area": "floor1",
+   "position": [
+    -1.432,
+    0.786,
+    4.516
+   ],
+   "rotation": [
+    0,
+    0.0998,
+    0,
+    0.995
+   ],
+   "scale": 0.6165,
+   "place": {
+    "anchor": [
+     -1.35,
+     0.785,
+     4.5
+    ],
+    "yaw": 0.2,
+    "fit": {
+     "w": 0.36
+    },
+    "on": "desk_09"
+   },
+   "bounds": [
+    [
+     -1.539,
+     0.785,
+     4.404
+    ],
+    [
+     -1.161,
+     0.801,
+     4.596
+    ]
+   ]
+  },
+  {
+   "id": "binder_notebook_3",
+   "slug": "binder_notebook",
+   "area": "floor1",
+   "position": [
+    -0.532,
+    0.786,
+    1.116
+   ],
+   "rotation": [
+    0,
+    0.0998,
+    0,
+    0.995
+   ],
+   "scale": 0.6165,
+   "place": {
+    "anchor": [
+     -0.45,
+     0.785,
+     1.1
+    ],
+    "yaw": 0.2,
+    "fit": {
+     "w": 0.36
+    },
+    "on": "desk_05"
+   },
+   "bounds": [
+    [
+     -0.639,
+     0.785,
+     1.004
+    ],
+    [
+     -0.261,
+     0.801,
+     1.196
+    ]
+   ]
+  },
+  {
+   "id": "binder_notebook_4",
+   "slug": "binder_notebook",
+   "area": "floor1",
+   "position": [
+    -0.532,
+    0.786,
+    7.916
+   ],
+   "rotation": [
+    0,
+    0.0998,
+    0,
+    0.995
+   ],
+   "scale": 0.6165,
+   "place": {
+    "anchor": [
+     -0.45,
+     0.785,
+     7.9
+    ],
+    "yaw": 0.2,
+    "fit": {
+     "w": 0.36
+    },
+    "on": "desk_13"
+   },
+   "bounds": [
+    [
+     -0.639,
+     0.785,
+     7.804
+    ],
+    [
+     -0.261,
+     0.801,
+     7.996
+    ]
+   ]
+  },
+  {
+   "id": "binder_notebook_5",
+   "slug": "binder_notebook",
+   "area": "floor1",
+   "position": [
+    7.036,
+    0.521,
+    -3.915
+   ],
+   "rotation": [
+    0,
+    0.8335,
+    0,
+    0.5525
+   ],
+   "scale": 0.685,
+   "place": {
+    "anchor": [
+     7,
+     0.52,
+     -4
+    ],
+    "yaw": 1.9708,
+    "fit": {
+     "w": 0.4
+    },
+    "on": "CoffeeTable_01_1"
+   },
+   "bounds": [
+    [
+     6.859,
+     0.52,
+     -4.211
+    ],
+    [
+     7.141,
+     0.537,
+     -3.789
+    ]
+   ]
+  },
+  {
+   "id": "brass_vase_01_1",
+   "slug": "brass_vase_01",
+   "area": "floor1",
+   "position": [
+    -5.254,
+    1.209,
+    -6.59
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.4332,
+   "place": {
+    "anchor": [
+     -5.254,
+     1.21,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "wooden_bookshelf_worn_1"
+   },
+   "bounds": [
+    [
+     -5.304,
+     1.21,
+     -6.639
+    ],
+    [
+     -5.205,
+     1.51,
+     -6.541
+    ]
+   ]
+  },
+  {
+   "id": "brass_vase_01_2",
+   "slug": "brass_vase_01",
+   "area": "floor1",
+   "position": [
+    2.346,
+    1.209,
+    -6.59
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.4332,
+   "place": {
+    "anchor": [
+     2.346,
+     1.21,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "wooden_bookshelf_worn_2"
+   },
+   "bounds": [
+    [
+     2.296,
+     1.21,
+     -6.639
+    ],
+    [
+     2.395,
+     1.51,
+     -6.541
+    ]
+   ]
+  },
+  {
+   "id": "ceramic_vase_01_1",
+   "slug": "ceramic_vase_01",
+   "area": "floor1",
+   "position": [
+    -5.254,
+    0.489,
+    -6.59
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.7495,
+   "place": {
+    "anchor": [
+     -5.254,
+     0.49,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "wooden_bookshelf_worn_1"
+   },
+   "bounds": [
+    [
+     -5.331,
+     0.49,
+     -6.666
+    ],
+    [
+     -5.178,
+     0.79,
+     -6.514
+    ]
+   ]
+  },
+  {
+   "id": "ceramic_vase_01_2",
+   "slug": "ceramic_vase_01",
+   "area": "floor1",
+   "position": [
+    -5.254,
+    2.099,
+    -6.59
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.7495,
+   "place": {
+    "anchor": [
+     -5.254,
+     2.1,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "wooden_bookshelf_worn_1"
+   },
+   "bounds": [
+    [
+     -5.331,
+     2.1,
+     -6.666
+    ],
+    [
+     -5.178,
+     2.4,
+     -6.514
+    ]
+   ]
+  },
+  {
+   "id": "ceramic_vase_01_3",
+   "slug": "ceramic_vase_01",
+   "area": "floor1",
+   "position": [
+    2.346,
+    0.489,
+    -6.59
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.7495,
+   "place": {
+    "anchor": [
+     2.346,
+     0.49,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "wooden_bookshelf_worn_2"
+   },
+   "bounds": [
+    [
+     2.269,
+     0.49,
+     -6.666
+    ],
+    [
+     2.422,
+     0.79,
+     -6.514
+    ]
+   ]
+  },
+  {
+   "id": "ceramic_vase_01_4",
+   "slug": "ceramic_vase_01",
+   "area": "floor1",
+   "position": [
+    2.346,
+    2.099,
+    -6.59
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.7495,
+   "place": {
+    "anchor": [
+     2.346,
+     2.1,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "wooden_bookshelf_worn_2"
+   },
+   "bounds": [
+    [
+     2.269,
+     2.1,
+     -6.666
+    ],
+    [
+     2.422,
+     2.4,
+     -6.514
+    ]
+   ]
+  },
+  {
+   "id": "ceramic_vase_01_5",
+   "slug": "ceramic_vase_01",
+   "area": "floor1",
+   "position": [
+    6.5,
+    0.519,
+    -4.35
+   ],
+   "rotation": [
+    0,
+    0.7071,
+    0,
+    0.7071
+   ],
+   "scale": 0.8494,
+   "place": {
+    "anchor": [
+     6.5,
+     0.52,
+     -4.35
+    ],
+    "yaw": 1.5708,
+    "fit": {
+     "h": 0.34
+    },
+    "on": "CoffeeTable_01_1"
+   },
+   "bounds": [
+    [
+     6.414,
+     0.52,
+     -4.436
+    ],
+    [
+     6.586,
+     0.86,
+     -4.264
+    ]
+   ]
+  },
+  {
+   "id": "desk_lamp_arm_01_1",
+   "slug": "desk_lamp_arm_01",
+   "area": "floor1",
+   "position": [
+    -4.344,
+    0.841,
+    -2.266
+   ],
+   "rotation": [
+    0,
+    0.932,
+    0,
+    -0.3624
+   ],
+   "scale": 0.6946,
+   "place": {
+    "anchor": [
+     -4.34,
+     0.78,
+     -2.28
+    ],
+    "yaw": -2.4,
+    "fit": {
+     "h": 0.62
+    },
+    "on": "desk_00"
+   },
+   "bounds": [
+    [
+     -4.536,
+     0.78,
+     -2.485
+    ],
+    [
+     -4.144,
+     1.4,
+     -2.075
+    ]
+   ]
+  },
+  {
+   "id": "desk_lamp_arm_01_2",
+   "slug": "desk_lamp_arm_01",
+   "area": "floor1",
+   "position": [
+    -3.429,
+    0.841,
+    7.929
+   ],
+   "rotation": [
+    0,
+    -0.5646,
+    0,
+    0.8253
+   ],
+   "scale": 0.6946,
+   "place": {
+    "anchor": [
+     -3.44,
+     0.78,
+     7.92
+    ],
+    "yaw": -1.2,
+    "fit": {
+     "h": 0.62
+    },
+    "on": "desk_12"
+   },
+   "bounds": [
+    [
+     -3.664,
+     0.78,
+     7.777
+    ],
+    [
+     -3.216,
+     1.4,
+     8.063
+    ]
+   ]
+  },
+  {
+   "id": "desk_lamp_arm_01_3",
+   "slug": "desk_lamp_arm_01",
+   "area": "floor1",
+   "position": [
+    -0.732,
+    0.841,
+    4.532
+   ],
+   "rotation": [
+    0,
+    -0.6816,
+    0,
+    0.7317
+   ],
+   "scale": 0.6946,
+   "place": {
+    "anchor": [
+     -0.74,
+     0.78,
+     4.52
+    ],
+    "yaw": -1.5,
+    "fit": {
+     "h": 0.62
+    },
+    "on": "desk_09"
+   },
+   "bounds": [
+    [
+     -0.958,
+     0.78,
+     4.435
+    ],
+    [
+     -0.522,
+     1.4,
+     4.605
+    ]
+   ]
+  },
+  {
+   "id": "desk_lamp_arm_01_4",
+   "slug": "desk_lamp_arm_01",
+   "area": "floor1",
+   "position": [
+    3.764,
+    0.841,
+    1.134
+   ],
+   "rotation": [
+    0,
+    -0.7833,
+    0,
+    0.6216
+   ],
+   "scale": 0.6946,
+   "place": {
+    "anchor": [
+     3.76,
+     0.78,
+     1.12
+    ],
+    "yaw": -1.8,
+    "fit": {
+     "h": 0.62
+    },
+    "on": "desk_06"
+   },
+   "bounds": [
+    [
+     3.536,
+     0.78,
+     1.003
+    ],
+    [
+     3.984,
+     1.4,
+     1.237
+    ]
+   ]
+  },
+  {
+   "id": "desk_lamp_arm_01_5",
+   "slug": "desk_lamp_arm_01",
+   "area": "floor1",
+   "position": [
+    6.46,
+    0.841,
+    -2.266
+   ],
+   "rotation": [
+    0,
+    0.8674,
+    0,
+    -0.4976
+   ],
+   "scale": 0.6946,
+   "place": {
+    "anchor": [
+     6.46,
+     0.78,
+     -2.28
+    ],
+    "yaw": -2.1,
+    "fit": {
+     "h": 0.62
+    },
+    "on": "desk_03"
+   },
+   "bounds": [
+    [
+     6.241,
+     0.78,
+     -2.448
+    ],
+    [
+     6.679,
+     1.4,
+     -2.112
+    ]
+   ]
+  },
+  {
+   "id": "desk_lamp_arm_01_6",
+   "slug": "desk_lamp_arm_01",
+   "area": "floor1",
+   "position": [
+    7.373,
+    0.841,
+    7.925
+   ],
+   "rotation": [
+    0,
+    -0.435,
+    0,
+    0.9004
+   ],
+   "scale": 0.6946,
+   "place": {
+    "anchor": [
+     7.36,
+     0.78,
+     7.92
+    ],
+    "yaw": -0.9,
+    "fit": {
+     "h": 0.62
+    },
+    "on": "desk_15"
+   },
+   "bounds": [
+    [
+     7.149,
+     0.78,
+     7.733
+    ],
+    [
+     7.571,
+     1.4,
+     8.107
+    ]
+   ]
+  },
+  {
+   "id": "hanging_picture_frame_01_1",
+   "slug": "hanging_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    -9.859,
+    3.1,
+    4
+   ],
+   "rotation": [
+    0,
+    0.7071,
+    0,
+    0.7071
+   ],
+   "scale": 1.1891,
+   "place": {
+    "anchor": [
+     -9.85,
+     2.6,
+     4
+    ],
+    "yaw": 1.5708,
+    "fit": {
+     "h": 1
+    }
+   },
+   "bounds": [
+    [
+     -9.859,
+     2.6,
+     3.647
+    ],
+    [
+     -9.841,
+     3.6,
+     4.353
+    ]
+   ]
+  },
+  {
+   "id": "hanging_picture_frame_02_1",
+   "slug": "hanging_picture_frame_02",
+   "area": "floor1",
+   "position": [
+    -9.872,
+    2.834,
+    6.6
+   ],
+   "rotation": [
+    0,
+    0.7071,
+    0,
+    0.7071
+   ],
+   "scale": 1.1971,
+   "place": {
+    "anchor": [
+     -9.85,
+     2.5,
+     6.6
+    ],
+    "yaw": 1.5708,
+    "fit": {
+     "w": 0.9
+    }
+   },
+   "bounds": [
+    [
+     -9.87,
+     2.5,
+     6.15
+    ],
+    [
+     -9.83,
+     3.098,
+     7.05
+    ]
+   ]
+  },
+  {
+   "id": "mid_century_lounge_chair_1",
+   "slug": "mid_century_lounge_chair",
+   "area": "floor1",
+   "position": [
+    5.052,
+    0,
+    -5.229
+   ],
+   "rotation": [
+    0,
+    0.8601,
+    0,
+    0.5102
+   ],
+   "scale": 0.8981,
+   "place": {
+    "anchor": [
+     5,
+     0,
+     -5.2
+    ],
+    "yaw": 2.0708,
+    "fit": {
+     "h": 1.05
+    }
+   },
+   "bounds": [
+    [
+     4.314,
+     0,
+     -5.854
+    ],
+    [
+     5.686,
+     1.05,
+     -4.546
+    ]
+   ]
+  },
+  {
+   "id": "planter_pot_clay_1",
+   "slug": "planter_pot_clay",
+   "area": "floor1",
+   "position": [
+    1.151,
+    0.78,
+    -2.907
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.631,
+   "place": {
+    "anchor": [
+     1.15,
+     0.78,
+     -2.9
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.14
+    },
+    "on": "desk_02"
+   },
+   "bounds": [
+    [
+     1.066,
+     0.78,
+     -2.983
+    ],
+    [
+     1.234,
+     0.92,
+     -2.817
+    ]
+   ]
+  },
+  {
+   "id": "planter_pot_clay_2",
+   "slug": "planter_pot_clay",
+   "area": "floor1",
+   "position": [
+    1.151,
+    0.78,
+    3.893
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.631,
+   "place": {
+    "anchor": [
+     1.15,
+     0.78,
+     3.9
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.14
+    },
+    "on": "desk_10"
+   },
+   "bounds": [
+    [
+     1.066,
+     0.78,
+     3.817
+    ],
+    [
+     1.234,
+     0.92,
+     3.983
+    ]
+   ]
+  },
+  {
+   "id": "planter_pot_clay_3",
+   "slug": "planter_pot_clay",
+   "area": "floor1",
+   "position": [
+    2.051,
+    0.78,
+    0.493
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.631,
+   "place": {
+    "anchor": [
+     2.05,
+     0.78,
+     0.5
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.14
+    },
+    "on": "desk_06"
+   },
+   "bounds": [
+    [
+     1.966,
+     0.78,
+     0.417
+    ],
+    [
+     2.134,
+     0.92,
+     0.583
+    ]
+   ]
+  },
+  {
+   "id": "planter_pot_clay_4",
+   "slug": "planter_pot_clay",
+   "area": "floor1",
+   "position": [
+    2.051,
+    0.78,
+    7.293
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.631,
+   "place": {
+    "anchor": [
+     2.05,
+     0.78,
+     7.3
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.14
+    },
+    "on": "desk_14"
+   },
+   "bounds": [
+    [
+     1.966,
+     0.78,
+     7.217
+    ],
+    [
+     2.134,
+     0.92,
+     7.383
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_01_1",
+   "slug": "potted_plant_01",
+   "area": "floor1",
+   "position": [
+    -9.302,
+    0,
+    -5.005
+   ],
+   "rotation": [
+    0,
+    0.929,
+    0,
+    -0.3702
+   ],
+   "scale": 1.572,
+   "place": {
+    "anchor": [
+     -9.2,
+     0,
+     -5
+    ],
+    "yaw": -2.3832,
+    "fit": {
+     "h": 2.1
+    }
+   },
+   "bounds": [
+    [
+     -9.877,
+     0,
+     -5.679
+    ],
+    [
+     -8.523,
+     2.1,
+     -4.321
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_01_2",
+   "slug": "potted_plant_01",
+   "area": "floor1",
+   "position": [
+    -9.014,
+    0,
+    8.854
+   ],
+   "rotation": [
+    0,
+    0.6052,
+    0,
+    0.7961
+   ],
+   "scale": 1.4972,
+   "place": {
+    "anchor": [
+     -9.1,
+     0,
+     8.9
+    ],
+    "yaw": 1.3,
+    "fit": {
+     "h": 2
+    }
+   },
+   "bounds": [
+    [
+     -9.674,
+     0,
+     8.35
+    ],
+    [
+     -8.526,
+     2,
+     9.45
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_01_3",
+   "slug": "potted_plant_01",
+   "area": "floor1",
+   "position": [
+    -4.336,
+    0,
+    -6.233
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 1.4223,
+   "place": {
+    "anchor": [
+     -4.4,
+     0,
+     -6.3
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 1.9
+    }
+   },
+   "bounds": [
+    [
+     -4.817,
+     0,
+     -6.751
+    ],
+    [
+     -3.983,
+     1.9,
+     -5.849
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_01_4",
+   "slug": "potted_plant_01",
+   "area": "floor1",
+   "position": [
+    9.063,
+    0,
+    -6.254
+   ],
+   "rotation": [
+    0,
+    0.6878,
+    0,
+    0.7259
+   ],
+   "scale": 1.2726,
+   "place": {
+    "anchor": [
+     9,
+     0,
+     -6.2
+    ],
+    "yaw": 1.5168,
+    "fit": {
+     "h": 1.7
+    }
+   },
+   "bounds": [
+    [
+     8.577,
+     0,
+     -6.594
+    ],
+    [
+     9.423,
+     1.7,
+     -5.806
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_01_5",
+   "slug": "potted_plant_01",
+   "area": "lounge",
+   "position": [
+    14.371,
+    0,
+    8.687
+   ],
+   "rotation": [
+    0,
+    -0.5155,
+    0,
+    0.8569
+   ],
+   "scale": 1.4223,
+   "place": {
+    "anchor": [
+     14.4,
+     0,
+     8.6
+    ],
+    "yaw": -1.0832,
+    "fit": {
+     "h": 1.9
+    }
+   },
+   "bounds": [
+    [
+     13.806,
+     0,
+     8.02
+    ],
+    [
+     14.994,
+     1.9,
+     9.18
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_01_6",
+   "slug": "potted_plant_01",
+   "area": "lounge",
+   "position": [
+    14.453,
+    0,
+    -6.37
+   ],
+   "rotation": [
+    0,
+    0.7623,
+    0,
+    0.6473
+   ],
+   "scale": 1.3475,
+   "place": {
+    "anchor": [
+     14.4,
+     0,
+     -6.3
+    ],
+    "yaw": 1.7336,
+    "fit": {
+     "h": 1.8
+    }
+   },
+   "bounds": [
+    [
+     13.915,
+     0,
+     -6.759
+    ],
+    [
+     14.885,
+     1.8,
+     -5.841
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_02_1",
+   "slug": "potted_plant_02",
+   "area": "floor1",
+   "position": [
+    -9.017,
+    0,
+    1.779
+   ],
+   "rotation": [
+    0,
+    0.9868,
+    0,
+    0.1617
+   ],
+   "scale": 1.1888,
+   "place": {
+    "anchor": [
+     -9,
+     0,
+     1.9
+    ],
+    "yaw": 2.8168,
+    "fit": {
+     "h": 1
+    }
+   },
+   "bounds": [
+    [
+     -9.52,
+     0,
+     1.413
+    ],
+    [
+     -8.486,
+     1,
+     2.403
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_02_2",
+   "slug": "potted_plant_02",
+   "area": "floor1",
+   "position": [
+    -8.948,
+    0,
+    9.312
+   ],
+   "rotation": [
+    0,
+    -0.4198,
+    0,
+    0.9076
+   ],
+   "scale": 1.1888,
+   "place": {
+    "anchor": [
+     -8.9,
+     0,
+     9.2
+    ],
+    "yaw": -0.8664,
+    "fit": {
+     "h": 1
+    }
+   },
+   "bounds": [
+    [
+     -9.455,
+     0,
+     8.629
+    ],
+    [
+     -8.332,
+     1,
+     9.76
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_02_3",
+   "slug": "potted_plant_02",
+   "area": "floor1",
+   "position": [
+    -8.816,
+    0,
+    -6.096
+   ],
+   "rotation": [
+    0,
+    0.1082,
+    0,
+    0.9941
+   ],
+   "scale": 1.3077,
+   "place": {
+    "anchor": [
+     -8.9,
+     0,
+     -6.2
+    ],
+    "yaw": 0.2168,
+    "fit": {
+     "h": 1.1
+    }
+   },
+   "bounds": [
+    [
+     -9.44,
+     0,
+     -6.718
+    ],
+    [
+     -8.364,
+     1.1,
+     -5.7
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_02_4",
+   "slug": "potted_plant_02",
+   "area": "floor1",
+   "position": [
+    0.967,
+    0,
+    9.283
+   ],
+   "rotation": [
+    0,
+    0.8835,
+    0,
+    -0.4685
+   ],
+   "scale": 1.3077,
+   "place": {
+    "anchor": [
+     1.1,
+     0,
+     9.3
+    ],
+    "yaw": -2.1664,
+    "fit": {
+     "h": 1.1
+    }
+   },
+   "bounds": [
+    [
+     0.502,
+     0,
+     8.69
+    ],
+    [
+     1.713,
+     1.1,
+     9.921
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_02_5",
+   "slug": "potted_plant_02",
+   "area": "floor1",
+   "position": [
+    6.291,
+    0,
+    3.072
+   ],
+   "rotation": [
+    0,
+    0.2151,
+    0,
+    0.9766
+   ],
+   "scale": 1.1294,
+   "place": {
+    "anchor": [
+     6.2,
+     0,
+     3
+    ],
+    "yaw": 0.4336,
+    "fit": {
+     "h": 0.95
+    }
+   },
+   "bounds": [
+    [
+     5.685,
+     0,
+     2.497
+    ],
+    [
+     6.708,
+     0.95,
+     3.489
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_02_6",
+   "slug": "potted_plant_02",
+   "area": "floor1",
+   "position": [
+    7.611,
+    0,
+    -6.546
+   ],
+   "rotation": [
+    0,
+    0.9636,
+    0,
+    0.2675
+   ],
+   "scale": 1.4266,
+   "place": {
+    "anchor": [
+     7.6,
+     0,
+     -6.4
+    ],
+    "yaw": 2.6,
+    "fit": {
+     "h": 1.2
+    }
+   },
+   "bounds": [
+    [
+     6.93,
+     0,
+     -7.042
+    ],
+    [
+     8.26,
+     1.2,
+     -5.74
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_02_7",
+   "slug": "potted_plant_02",
+   "area": "lounge",
+   "position": [
+    10.779,
+    0,
+    9.31
+   ],
+   "rotation": [
+    0,
+    -0.8276,
+    0,
+    0.5614
+   ],
+   "scale": 1.1888,
+   "place": {
+    "anchor": [
+     10.9,
+     0,
+     9.3
+    ],
+    "yaw": -1.9496,
+    "fit": {
+     "h": 1
+    }
+   },
+   "bounds": [
+    [
+     10.399,
+     0,
+     8.775
+    ],
+    [
+     11.417,
+     1,
+     9.832
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_02_8",
+   "slug": "potted_plant_02",
+   "area": "lounge",
+   "position": [
+    14.453,
+    0,
+    9.074
+   ],
+   "rotation": [
+    0,
+    0.9985,
+    0,
+    0.054
+   ],
+   "scale": 1.3077,
+   "place": {
+    "anchor": [
+     14.5,
+     0,
+     9.2
+    ],
+    "yaw": 3.0336,
+    "fit": {
+     "h": 1.1
+    }
+   },
+   "bounds": [
+    [
+     13.998,
+     0,
+     8.733
+    ],
+    [
+     15,
+     1.1,
+     9.677
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_04_1",
+   "slug": "potted_plant_04",
+   "area": "floor1",
+   "position": [
+    -6.386,
+    0.85,
+    -6.599
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 1.1217,
+   "place": {
+    "anchor": [
+     -6.386,
+     0.85,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "wooden_bookshelf_worn_1"
+   },
+   "bounds": [
+    [
+     -6.48,
+     0.85,
+     -6.694
+    ],
+    [
+     -6.291,
+     1.15,
+     -6.486
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_04_2",
+   "slug": "potted_plant_04",
+   "area": "floor1",
+   "position": [
+    -5.143,
+    0.78,
+    0.506
+   ],
+   "rotation": [
+    0,
+    0.9093,
+    0,
+    -0.4161
+   ],
+   "scale": 1.1217,
+   "place": {
+    "anchor": [
+     -5.15,
+     0.78,
+     0.5
+    ],
+    "yaw": -2.2832,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "desk_04"
+   },
+   "bounds": [
+    [
+     -5.29,
+     0.78,
+     0.373
+    ],
+    [
+     -5.01,
+     1.08,
+     0.639
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_04_3",
+   "slug": "potted_plant_04",
+   "area": "floor1",
+   "position": [
+    -2.458,
+    0.78,
+    -2.905
+   ],
+   "rotation": [
+    0,
+    0.4794,
+    0,
+    0.8776
+   ],
+   "scale": 1.1217,
+   "place": {
+    "anchor": [
+     -2.45,
+     0.78,
+     -2.9
+    ],
+    "yaw": 1,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "desk_01"
+   },
+   "bounds": [
+    [
+     -2.588,
+     0.78,
+     -3.035
+    ],
+    [
+     -2.312,
+     1.08,
+     -2.775
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_04_4",
+   "slug": "potted_plant_04",
+   "area": "floor1",
+   "position": [
+    -1.554,
+    0.78,
+    7.291
+   ],
+   "rotation": [
+    0,
+    0.2151,
+    0,
+    0.9766
+   ],
+   "scale": 1.1217,
+   "place": {
+    "anchor": [
+     -1.55,
+     0.78,
+     7.3
+    ],
+    "yaw": 0.4336,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "desk_13"
+   },
+   "bounds": [
+    [
+     -1.679,
+     0.78,
+     7.166
+    ],
+    [
+     -1.421,
+     1.08,
+     7.423
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_04_5",
+   "slug": "potted_plant_04",
+   "area": "floor1",
+   "position": [
+    1.155,
+    0.78,
+    3.908
+   ],
+   "rotation": [
+    0,
+    0.9589,
+    0,
+    -0.2837
+   ],
+   "scale": 1.1217,
+   "place": {
+    "anchor": [
+     1.15,
+     0.78,
+     3.9
+    ],
+    "yaw": -2.5664,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "desk_10"
+   },
+   "bounds": [
+    [
+     1.015,
+     0.78,
+     3.775
+    ],
+    [
+     1.285,
+     1.08,
+     4.038
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_04_6",
+   "slug": "potted_plant_04",
+   "area": "floor1",
+   "position": [
+    1.214,
+    0.85,
+    -6.599
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 1.1217,
+   "place": {
+    "anchor": [
+     1.214,
+     0.85,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "wooden_bookshelf_worn_2"
+   },
+   "bounds": [
+    [
+     1.12,
+     0.85,
+     -6.694
+    ],
+    [
+     1.309,
+     1.15,
+     -6.486
+    ]
+   ]
+  },
+  {
+   "id": "potted_plant_04_7",
+   "slug": "potted_plant_04",
+   "area": "floor1",
+   "position": [
+    5.644,
+    0.78,
+    0.493
+   ],
+   "rotation": [
+    0,
+    0.3508,
+    0,
+    0.9365
+   ],
+   "scale": 1.1217,
+   "place": {
+    "anchor": [
+     5.65,
+     0.78,
+     0.5
+    ],
+    "yaw": 0.7168,
+    "fit": {
+     "h": 0.3
+    },
+    "on": "desk_07"
+   },
+   "bounds": [
+    [
+     5.511,
+     0.78,
+     0.36
+    ],
+    [
+     5.789,
+     1.08,
+     0.626
+    ]
+   ]
+  },
+  {
+   "id": "side_table_tall_01_1",
+   "slug": "side_table_tall_01",
+   "area": "floor1",
+   "position": [
+    5,
+    0,
+    -3.3
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 0.7883,
+   "place": {
+    "anchor": [
+     5,
+     0,
+     -3.3
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 0.6
+    }
+   },
+   "bounds": [
+    [
+     4.849,
+     0,
+     -3.451
+    ],
+    [
+     5.151,
+     0.6,
+     -3.149
+    ]
+   ]
+  },
+  {
+   "id": "sofa_02_1",
+   "slug": "sofa_02",
+   "area": "floor1",
+   "position": [
+    8.397,
+    0,
+    -4.2
+   ],
+   "rotation": [
+    0,
+    -0.7071,
+    0,
+    0.7071
+   ],
+   "scale": 1.4941,
+   "place": {
+    "anchor": [
+     8.5,
+     0,
+     -4.2
+    ],
+    "yaw": -1.5708,
+    "fit": {
+     "w": 2.7
+    }
+   },
+   "bounds": [
+    [
+     7.889,
+     0,
+     -5.55
+    ],
+    [
+     9.111,
+     1.06,
+     -2.85
+    ]
+   ]
+  },
+  {
+   "id": "standing_picture_frame_01_1",
+   "slug": "standing_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    -5.51,
+    0.78,
+    -2.217
+   ],
+   "rotation": [
+    0,
+    0.9847,
+    0,
+    -0.1741
+   ],
+   "scale": 0.8813,
+   "place": {
+    "anchor": [
+     -5.5,
+     0.78,
+     -2.22
+    ],
+    "yaw": -2.7916,
+    "fit": {
+     "h": 0.22
+    },
+    "on": "desk_00"
+   },
+   "bounds": [
+    [
+     -5.572,
+     0.78,
+     -2.318
+    ],
+    [
+     -5.428,
+     1,
+     -2.122
+    ]
+   ]
+  },
+  {
+   "id": "standing_picture_frame_01_2",
+   "slug": "standing_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    -5.51,
+    0.78,
+    4.583
+   ],
+   "rotation": [
+    0,
+    0.9847,
+    0,
+    -0.1741
+   ],
+   "scale": 0.8813,
+   "place": {
+    "anchor": [
+     -5.5,
+     0.78,
+     4.58
+    ],
+    "yaw": -2.7916,
+    "fit": {
+     "h": 0.22
+    },
+    "on": "desk_08"
+   },
+   "bounds": [
+    [
+     -5.572,
+     0.78,
+     4.482
+    ],
+    [
+     -5.428,
+     1,
+     4.678
+    ]
+   ]
+  },
+  {
+   "id": "standing_picture_frame_01_3",
+   "slug": "standing_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    -4.61,
+    0.78,
+    1.183
+   ],
+   "rotation": [
+    0,
+    0.9847,
+    0,
+    -0.1741
+   ],
+   "scale": 0.8813,
+   "place": {
+    "anchor": [
+     -4.6,
+     0.78,
+     1.18
+    ],
+    "yaw": -2.7916,
+    "fit": {
+     "h": 0.22
+    },
+    "on": "desk_04"
+   },
+   "bounds": [
+    [
+     -4.672,
+     0.78,
+     1.082
+    ],
+    [
+     -4.528,
+     1,
+     1.278
+    ]
+   ]
+  },
+  {
+   "id": "standing_picture_frame_01_4",
+   "slug": "standing_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    -4.61,
+    0.78,
+    7.983
+   ],
+   "rotation": [
+    0,
+    0.9847,
+    0,
+    -0.1741
+   ],
+   "scale": 0.8813,
+   "place": {
+    "anchor": [
+     -4.6,
+     0.78,
+     7.98
+    ],
+    "yaw": -2.7916,
+    "fit": {
+     "h": 0.22
+    },
+    "on": "desk_12"
+   },
+   "bounds": [
+    [
+     -4.672,
+     0.78,
+     7.882
+    ],
+    [
+     -4.528,
+     1,
+     8.078
+    ]
+   ]
+  },
+  {
+   "id": "standing_picture_frame_01_5",
+   "slug": "standing_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    1.69,
+    0.78,
+    -2.217
+   ],
+   "rotation": [
+    0,
+    0.9847,
+    0,
+    -0.1741
+   ],
+   "scale": 0.8813,
+   "place": {
+    "anchor": [
+     1.7,
+     0.78,
+     -2.22
+    ],
+    "yaw": -2.7916,
+    "fit": {
+     "h": 0.22
+    },
+    "on": "desk_02"
+   },
+   "bounds": [
+    [
+     1.628,
+     0.78,
+     -2.318
+    ],
+    [
+     1.772,
+     1,
+     -2.122
+    ]
+   ]
+  },
+  {
+   "id": "standing_picture_frame_01_6",
+   "slug": "standing_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    1.69,
+    0.78,
+    4.583
+   ],
+   "rotation": [
+    0,
+    0.9847,
+    0,
+    -0.1741
+   ],
+   "scale": 0.8813,
+   "place": {
+    "anchor": [
+     1.7,
+     0.78,
+     4.58
+    ],
+    "yaw": -2.7916,
+    "fit": {
+     "h": 0.22
+    },
+    "on": "desk_10"
+   },
+   "bounds": [
+    [
+     1.628,
+     0.78,
+     4.482
+    ],
+    [
+     1.772,
+     1,
+     4.678
+    ]
+   ]
+  },
+  {
+   "id": "standing_picture_frame_01_7",
+   "slug": "standing_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    2.59,
+    0.78,
+    1.183
+   ],
+   "rotation": [
+    0,
+    0.9847,
+    0,
+    -0.1741
+   ],
+   "scale": 0.8813,
+   "place": {
+    "anchor": [
+     2.6,
+     0.78,
+     1.18
+    ],
+    "yaw": -2.7916,
+    "fit": {
+     "h": 0.22
+    },
+    "on": "desk_06"
+   },
+   "bounds": [
+    [
+     2.528,
+     0.78,
+     1.082
+    ],
+    [
+     2.672,
+     1,
+     1.278
+    ]
+   ]
+  },
+  {
+   "id": "standing_picture_frame_01_8",
+   "slug": "standing_picture_frame_01",
+   "area": "floor1",
+   "position": [
+    2.59,
+    0.78,
+    7.983
+   ],
+   "rotation": [
+    0,
+    0.9847,
+    0,
+    -0.1741
+   ],
+   "scale": 0.8813,
+   "place": {
+    "anchor": [
+     2.6,
+     0.78,
+     7.98
+    ],
+    "yaw": -2.7916,
+    "fit": {
+     "h": 0.22
+    },
+    "on": "desk_14"
+   },
+   "bounds": [
+    [
+     2.528,
+     0.78,
+     7.882
+    ],
+    [
+     2.672,
+     1,
+     8.078
+    ]
+   ]
+  },
+  {
+   "id": "throw_pillows_01_1",
+   "slug": "throw_pillows_01",
+   "area": "floor1",
+   "position": [
+    8.513,
+    0.502,
+    -4.605
+   ],
+   "rotation": [
+    0,
+    -0.7071,
+    0,
+    0.7071
+   ],
+   "scale": 0.881,
+   "place": {
+    "anchor": [
+     8.45,
+     0.5,
+     -4.6
+    ],
+    "yaw": -1.5708,
+    "fit": {
+     "w": 0.9
+    }
+   },
+   "bounds": [
+    [
+     8.174,
+     0.5,
+     -5.05
+    ],
+    [
+     8.726,
+     0.897,
+     -4.15
+    ]
+   ]
+  },
+  {
+   "id": "wicker_basket_01_1",
+   "slug": "wicker_basket_01",
+   "area": "floor1",
+   "position": [
+    -5.7,
+    2.601,
+    -6.589
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 1.3047,
+   "place": {
+    "anchor": [
+     -5.7,
+     2.6,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "w": 0.5
+    },
+    "on": "wooden_bookshelf_worn_1"
+   },
+   "bounds": [
+    [
+     -5.95,
+     2.6,
+     -6.782
+    ],
+    [
+     -5.45,
+     2.753,
+     -6.398
+    ]
+   ]
+  },
+  {
+   "id": "wicker_basket_01_2",
+   "slug": "wicker_basket_01",
+   "area": "floor1",
+   "position": [
+    1.9,
+    2.601,
+    -6.589
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 1.3047,
+   "place": {
+    "anchor": [
+     1.9,
+     2.6,
+     -6.59
+    ],
+    "yaw": 0,
+    "fit": {
+     "w": 0.5
+    },
+    "on": "wooden_bookshelf_worn_2"
+   },
+   "bounds": [
+    [
+     1.65,
+     2.6,
+     -6.782
+    ],
+    [
+     2.15,
+     2.753,
+     -6.398
+    ]
+   ]
+  },
+  {
+   "id": "wooden_bookshelf_worn_1",
+   "slug": "wooden_bookshelf_worn",
+   "area": "floor1",
+   "position": [
+    -5.8,
+    0,
+    -6.62
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 1.26,
+   "place": {
+    "anchor": [
+     -5.8,
+     0,
+     -6.62
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 2.6
+    }
+   },
+   "bounds": [
+    [
+     -6.666,
+     0,
+     -6.986
+    ],
+    [
+     -4.934,
+     2.6,
+     -6.254
+    ]
+   ]
+  },
+  {
+   "id": "wooden_bookshelf_worn_2",
+   "slug": "wooden_bookshelf_worn",
+   "area": "floor1",
+   "position": [
+    1.8,
+    0,
+    -6.62
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "scale": 1.26,
+   "place": {
+    "anchor": [
+     1.8,
+     0,
+     -6.62
+    ],
+    "yaw": 0,
+    "fit": {
+     "h": 2.6
+    }
+   },
+   "bounds": [
+    [
+     0.934,
+     0,
+     -6.986
+    ],
+    [
+     2.666,
+     2.6,
+     -6.254
+    ]
+   ]
+  }
+ ],
+ "lights": [
+  {
+   "id": "window_fill",
+   "name": "window_fill",
+   "type": "directional",
+   "colour": "#ffd8a0",
+   "intensity": 0.7,
+   "area": "floor1",
+   "position": [
+    -24,
+    10,
+    -2
+   ],
+   "target": [
+    0,
+    0,
+    0
+   ],
+   "direction": [
+    0.92,
+    -0.383,
+    0.077
+   ],
+   "castShadow": false,
+   "day": {
+    "colour": "#ffd8a0",
+    "intensity": 0.7,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#7d8fd0",
+    "intensity": 0.32,
+    "visible": true
+   }
+  },
+  {
+   "id": "floor_lamp_1",
+   "name": "floor_lamp_1",
+   "type": "point",
+   "colour": "#ffb766",
+   "intensity": 7,
+   "area": "floor1",
+   "position": [
+    -8.6,
+    2.05,
+    5.6
+   ],
+   "distance": 9,
+   "decay": 1.5,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb766",
+    "intensity": 7,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb766",
+    "intensity": 16.1,
+    "visible": true
+   }
+  },
+  {
+   "id": "floor_lamp_2",
+   "name": "floor_lamp_2",
+   "type": "point",
+   "colour": "#ffb766",
+   "intensity": 7,
+   "area": "floor1",
+   "position": [
+    9,
+    2.05,
+    -2.6
+   ],
+   "distance": 9,
+   "decay": 1.5,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb766",
+    "intensity": 7,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb766",
+    "intensity": 16.1,
+    "visible": true
+   }
+  },
+  {
+   "id": "floor_lamp_3",
+   "name": "floor_lamp_3",
+   "type": "point",
+   "colour": "#ffb766",
+   "intensity": 7,
+   "area": "floor1",
+   "position": [
+    9,
+    2.05,
+    5.4
+   ],
+   "distance": 9,
+   "decay": 1.5,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb766",
+    "intensity": 7,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb766",
+    "intensity": 16.1,
+    "visible": true
+   }
+  },
+  {
+   "id": "shop_booth",
+   "name": "shop_booth",
+   "type": "point",
+   "colour": "#ffe6b8",
+   "intensity": 3,
+   "area": "floor1",
+   "position": [
+    -8.2,
+    2.45,
+    3.7
+   ],
+   "distance": 7.5,
+   "decay": 1.5,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffe6b8",
+    "intensity": 3,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffe6b8",
+    "intensity": 3,
+    "visible": true
+   }
+  },
+  {
+   "id": "desk_lamp_00",
+   "name": "desk_lamp_00",
+   "type": "point",
+   "colour": "#ffb05a",
+   "intensity": 0,
+   "area": "floor1",
+   "position": [
+    -4.75,
+    1.25,
+    -2.5
+   ],
+   "distance": 3.2,
+   "decay": 2,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb05a",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb05a",
+    "intensity": 2.4,
+    "visible": true
+   }
+  },
+  {
+   "id": "desk_lamp_03",
+   "name": "desk_lamp_03",
+   "type": "point",
+   "colour": "#ffb05a",
+   "intensity": 0,
+   "area": "floor1",
+   "position": [
+    6.05,
+    1.25,
+    -2.5
+   ],
+   "distance": 3.2,
+   "decay": 2,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb05a",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb05a",
+    "intensity": 2.4,
+    "visible": true
+   }
+  },
+  {
+   "id": "desk_lamp_06",
+   "name": "desk_lamp_06",
+   "type": "point",
+   "colour": "#ffb05a",
+   "intensity": 0,
+   "area": "floor1",
+   "position": [
+    3.35,
+    1.25,
+    0.9
+   ],
+   "distance": 3.2,
+   "decay": 2,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb05a",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb05a",
+    "intensity": 2.4,
+    "visible": true
+   }
+  },
+  {
+   "id": "desk_lamp_09",
+   "name": "desk_lamp_09",
+   "type": "point",
+   "colour": "#ffb05a",
+   "intensity": 0,
+   "area": "floor1",
+   "position": [
+    -1.15,
+    1.25,
+    4.3
+   ],
+   "distance": 3.2,
+   "decay": 2,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb05a",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb05a",
+    "intensity": 2.4,
+    "visible": true
+   }
+  },
+  {
+   "id": "desk_lamp_12",
+   "name": "desk_lamp_12",
+   "type": "point",
+   "colour": "#ffb05a",
+   "intensity": 0,
+   "area": "floor1",
+   "position": [
+    -3.85,
+    1.25,
+    7.7
+   ],
+   "distance": 3.2,
+   "decay": 2,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb05a",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb05a",
+    "intensity": 2.4,
+    "visible": true
+   }
+  },
+  {
+   "id": "desk_lamp_15",
+   "name": "desk_lamp_15",
+   "type": "point",
+   "colour": "#ffb05a",
+   "intensity": 0,
+   "area": "floor1",
+   "position": [
+    6.95,
+    1.25,
+    7.7
+   ],
+   "distance": 3.2,
+   "decay": 2,
+   "castShadow": false,
+   "day": {
+    "colour": "#ffb05a",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffb05a",
+    "intensity": 2.4,
+    "visible": true
+   }
+  },
+  {
+   "id": "sky",
+   "name": "sky",
+   "type": "hemisphere",
+   "colour": "#dfe6ee",
+   "intensity": 0.45,
+   "area": "all",
+   "castShadow": false,
+   "day": {
+    "colour": "#dfe6ee",
+    "intensity": 0.45,
+    "ground_colour": "#6a4a30",
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ffc490",
+    "intensity": 0.36,
+    "ground_colour": "#2a1c14",
+    "visible": true
+   }
+  },
+  {
+   "id": "sun",
+   "name": "sun",
+   "type": "directional",
+   "colour": "#ffd49e",
+   "intensity": 3.78,
+   "area": "all",
+   "position": [
+    -17.5,
+    15,
+    4.5
+   ],
+   "target": [
+    2.5,
+    0,
+    1.5
+   ],
+   "direction": [
+    0.794,
+    -0.596,
+    -0.119
+   ],
+   "castShadow": true,
+   "shadow": {
+    "map_size": 4096,
+    "bias": -0.00025,
+    "normal_bias": 0.025,
+    "radius": 3.5,
+    "camera": {
+     "left": -19,
+     "right": 19,
+     "top": 16,
+     "bottom": -16,
+     "near": 1,
+     "far": 60
+    }
+   },
+   "day": {
+    "colour": "#ffd49e",
+    "intensity": 3.78,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#9cb2ff",
+    "intensity": 0.756,
+    "visible": true
+   }
+  },
+  {
+   "id": "disco_1",
+   "name": "disco_1",
+   "type": "spot",
+   "colour": "#ff3df0",
+   "intensity": 0,
+   "area": "all",
+   "position": [
+    0,
+    9,
+    2
+   ],
+   "target": [
+    2.929,
+    0,
+    4.162
+   ],
+   "direction": [
+    0.302,
+    -0.927,
+    0.223
+   ],
+   "distance": 30,
+   "decay": 1.2,
+   "angle": 0.35,
+   "penumbra": 0.6,
+   "castShadow": false,
+   "day": {
+    "colour": "#ff3df0",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#ff3df0",
+    "intensity": 0,
+    "visible": true
+   }
+  },
+  {
+   "id": "disco_2",
+   "name": "disco_2",
+   "type": "spot",
+   "colour": "#3dd6ff",
+   "intensity": 0,
+   "area": "all",
+   "position": [
+    0,
+    9,
+    2
+   ],
+   "target": [
+    3.041,
+    0,
+    -3.578
+   ],
+   "direction": [
+    0.276,
+    -0.817,
+    -0.506
+   ],
+   "distance": 30,
+   "decay": 1.2,
+   "angle": 0.35,
+   "penumbra": 0.6,
+   "castShadow": false,
+   "day": {
+    "colour": "#3dd6ff",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#3dd6ff",
+    "intensity": 0,
+    "visible": true
+   }
+  },
+  {
+   "id": "disco_3",
+   "name": "disco_3",
+   "type": "spot",
+   "colour": "#fff03d",
+   "intensity": 0,
+   "area": "all",
+   "position": [
+    0,
+    9,
+    2
+   ],
+   "target": [
+    -6,
+    0,
+    -0.549
+   ],
+   "direction": [
+    -0.54,
+    -0.81,
+    -0.229
+   ],
+   "distance": 30,
+   "decay": 1.2,
+   "angle": 0.35,
+   "penumbra": 0.6,
+   "castShadow": false,
+   "day": {
+    "colour": "#fff03d",
+    "intensity": 0,
+    "visible": true
+   },
+   "evening": {
+    "colour": "#fff03d",
+    "intensity": 0,
+    "visible": true
+   }
+  }
+ ],
+ "seats": [
+  {
+   "id": "desk_00",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 0,
+   "position": [
+    -5.2,
+    0,
+    -3.55
+   ],
+   "facing": 0,
+   "stand_position": [
+    -5.2,
+    0,
+    -3.42
+   ],
+   "chair_node": "chair_00",
+   "chair": {
+    "position": [
+     -5.2,
+     0,
+     -3.55
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      -5.2,
+      0,
+      -4.15
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 3
+  },
+  {
+   "id": "desk_01",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 1,
+   "position": [
+    -1.6,
+    0,
+    -3.55
+   ],
+   "facing": 0,
+   "stand_position": [
+    -1.6,
+    0,
+    -3.42
+   ],
+   "chair_node": "chair_01",
+   "chair": {
+    "position": [
+     -1.6,
+     0,
+     -3.55
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      -1.6,
+      0,
+      -4.15
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 1
+  },
+  {
+   "id": "desk_02",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 2,
+   "position": [
+    2,
+    0,
+    -3.55
+   ],
+   "facing": 0,
+   "stand_position": [
+    2,
+    0,
+    -3.42
+   ],
+   "chair_node": "chair_02",
+   "chair": {
+    "position": [
+     2,
+     0,
+     -3.55
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      2,
+      0,
+      -4.15
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 5
+  },
+  {
+   "id": "desk_03",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 3,
+   "position": [
+    5.6,
+    0,
+    -3.55
+   ],
+   "facing": 0,
+   "stand_position": [
+    5.6,
+    0,
+    -3.42
+   ],
+   "chair_node": "chair_03",
+   "chair": {
+    "position": [
+     5.6,
+     0,
+     -3.55
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      5.6,
+      0,
+      -4.15
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 9
+  },
+  {
+   "id": "desk_04",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 4,
+   "position": [
+    -4.3,
+    0,
+    -0.15
+   ],
+   "facing": 0,
+   "stand_position": [
+    -4.3,
+    0,
+    -0.02
+   ],
+   "chair_node": "chair_04",
+   "chair": {
+    "position": [
+     -4.3,
+     0,
+     -0.15
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      -4.3,
+      0,
+      -0.75
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 7
+  },
+  {
+   "id": "desk_05",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 5,
+   "position": [
+    -0.7,
+    0,
+    -0.15
+   ],
+   "facing": 0,
+   "stand_position": [
+    -0.7,
+    0,
+    -0.02
+   ],
+   "chair_node": "chair_05",
+   "chair": {
+    "position": [
+     -0.7,
+     0,
+     -0.15
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      -0.7,
+      0,
+      -0.75
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 0
+  },
+  {
+   "id": "desk_06",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 6,
+   "position": [
+    2.9,
+    0,
+    -0.15
+   ],
+   "facing": 0,
+   "stand_position": [
+    2.9,
+    0,
+    -0.02
+   ],
+   "chair_node": "chair_06",
+   "chair": {
+    "position": [
+     2.9,
+     0,
+     -0.15
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      2.9,
+      0,
+      -0.75
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 2
+  },
+  {
+   "id": "desk_07",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 7,
+   "position": [
+    6.5,
+    0,
+    -0.15
+   ],
+   "facing": 0,
+   "stand_position": [
+    6.5,
+    0,
+    -0.02
+   ],
+   "chair_node": "chair_07",
+   "chair": {
+    "position": [
+     6.5,
+     0,
+     -0.15
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      6.5,
+      0,
+      -0.75
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 8
+  },
+  {
+   "id": "desk_08",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 8,
+   "position": [
+    -5.2,
+    0,
+    3.25
+   ],
+   "facing": 0,
+   "stand_position": [
+    -5.2,
+    0,
+    3.38
+   ],
+   "chair_node": "chair_08",
+   "chair": {
+    "position": [
+     -5.2,
+     0,
+     3.25
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      -5.2,
+      0,
+      2.65
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 10
+  },
+  {
+   "id": "desk_09",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 9,
+   "position": [
+    -1.6,
+    0,
+    3.25
+   ],
+   "facing": 0,
+   "stand_position": [
+    -1.6,
+    0,
+    3.38
+   ],
+   "chair_node": "chair_09",
+   "chair": {
+    "position": [
+     -1.6,
+     0,
+     3.25
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      -1.6,
+      0,
+      2.65
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 4
+  },
+  {
+   "id": "desk_10",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 10,
+   "position": [
+    2,
+    0,
+    3.25
+   ],
+   "facing": 0,
+   "stand_position": [
+    2,
+    0,
+    3.38
+   ],
+   "chair_node": "chair_10",
+   "chair": {
+    "position": [
+     2,
+     0,
+     3.25
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      2,
+      0,
+      2.65
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 6
+  },
+  {
+   "id": "desk_11",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 11,
+   "position": [
+    5.6,
+    0,
+    3.25
+   ],
+   "facing": 0,
+   "stand_position": [
+    5.6,
+    0,
+    3.38
+   ],
+   "chair_node": "chair_11",
+   "chair": {
+    "position": [
+     5.6,
+     0,
+     3.25
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      5.6,
+      0,
+      2.65
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 11
+  },
+  {
+   "id": "desk_12",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 12,
+   "position": [
+    -4.3,
+    0,
+    6.65
+   ],
+   "facing": 0,
+   "stand_position": [
+    -4.3,
+    0,
+    6.78
+   ],
+   "chair_node": "chair_12",
+   "chair": {
+    "position": [
+     -4.3,
+     0,
+     6.65
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      -4.3,
+      0,
+      6.05
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 14
+  },
+  {
+   "id": "desk_13",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 13,
+   "position": [
+    -0.7,
+    0,
+    6.65
+   ],
+   "facing": 0,
+   "stand_position": [
+    -0.7,
+    0,
+    6.78
+   ],
+   "chair_node": "chair_13",
+   "chair": {
+    "position": [
+     -0.7,
+     0,
+     6.65
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      -0.7,
+      0,
+      6.05
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 12
+  },
+  {
+   "id": "desk_14",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 14,
+   "position": [
+    2.9,
+    0,
+    6.65
+   ],
+   "facing": 0,
+   "stand_position": [
+    2.9,
+    0,
+    6.78
+   ],
+   "chair_node": "chair_14",
+   "chair": {
+    "position": [
+     2.9,
+     0,
+     6.65
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      2.9,
+      0,
+      6.05
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 13
+  },
+  {
+   "id": "desk_15",
+   "floor": "ground",
+   "area": "floor1",
+   "pose": "sit",
+   "desk": 15,
+   "position": [
+    6.5,
+    0,
+    6.65
+   ],
+   "facing": 0,
+   "stand_position": [
+    6.5,
+    0,
+    6.78
+   ],
+   "chair_node": "chair_15",
+   "chair": {
+    "position": [
+     6.5,
+     0,
+     6.65
+    ],
+    "yaw": 0,
+    "pushed_back": {
+     "position": [
+      6.5,
+      0,
+      6.05
+     ],
+     "yaw": 0.5,
+     "when": "the character stands to work (characters with their own model)"
+    },
+    "hidden_when": "the person owns a shop chair"
+   },
+   "fill_order": 15
+  },
+  {
+   "id": "focus_1",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "focus_1",
+   "pose": "sit",
+   "desk": 16,
+   "position": [
+    -8.5,
+    5.45,
+    -5.92
+   ],
+   "facing": 0,
+   "chair_node": "focus_1_chair",
+   "chair": {
+    "position": [
+     -8.5,
+     5.45,
+     -5.92
+    ],
+    "yaw": 0
+   }
+  },
+  {
+   "id": "focus_2",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "focus_2",
+   "pose": "sit",
+   "desk": 17,
+   "position": [
+    -4.5,
+    5.45,
+    -5.92
+   ],
+   "facing": 0,
+   "chair_node": "focus_2_chair",
+   "chair": {
+    "position": [
+     -4.5,
+     5.45,
+     -5.92
+    ],
+    "yaw": 0
+   }
+  },
+  {
+   "id": "focus_3",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "focus_3",
+   "pose": "sit",
+   "desk": 18,
+   "position": [
+    -0.5,
+    5.45,
+    -5.92
+   ],
+   "facing": 0,
+   "chair_node": "focus_3_chair",
+   "chair": {
+    "position": [
+     -0.5,
+     5.45,
+     -5.92
+    ],
+    "yaw": 0
+   }
+  },
+  {
+   "id": "meeting_a",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "meeting",
+   "pose": "sit",
+   "position": [
+    3.05,
+    5.45,
+    -5.35
+   ],
+   "facing": 1.571
+  },
+  {
+   "id": "meeting_b",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "meeting",
+   "pose": "sit",
+   "position": [
+    6.95,
+    5.45,
+    -5.35
+   ],
+   "facing": -1.571
+  },
+  {
+   "id": "terrace_1",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "terrace",
+   "pose": "stand",
+   "position": [
+    10.35,
+    5.45,
+    -4.5
+   ],
+   "facing": 0
+  },
+  {
+   "id": "terrace_2",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "terrace",
+   "pose": "stand",
+   "position": [
+    12.55,
+    5.45,
+    -4.5
+   ],
+   "facing": 0
+  },
+  {
+   "id": "terrace_3",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "terrace",
+   "pose": "stand",
+   "position": [
+    11.55,
+    5.45,
+    -6
+   ],
+   "facing": 0
+  },
+  {
+   "id": "terrace_4",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "terrace",
+   "pose": "stand",
+   "position": [
+    13.9,
+    5.45,
+    -5.6
+   ],
+   "facing": 0
+  },
+  {
+   "id": "smoke_1",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "smoke",
+   "pose": "stand",
+   "position": [
+    13.9,
+    5.45,
+    -4.85
+   ],
+   "facing": 2.356
+  },
+  {
+   "id": "smoke_2",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "smoke",
+   "pose": "stand",
+   "position": [
+    13.9,
+    5.45,
+    -5.95
+   ],
+   "facing": 0.785
+  },
+  {
+   "id": "smoke_3",
+   "floor": "upper",
+   "area": "floor2",
+   "room": "smoke",
+   "pose": "stand",
+   "position": [
+    13.25,
+    5.45,
+    -5.4
+   ],
+   "facing": 1.571
+  }
+ ],
+ "desks": [
+  {
+   "id": "desk_00",
+   "index": 0,
+   "area": "floor1",
+   "node": "desk_00",
+   "position": [
+    -5.2,
+    0,
+    -2.6
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_00_monitor",
+   "screen_node": "desk_00_screen",
+   "keyboard_node": "desk_00_keyboard",
+   "seat": "desk_00",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_01",
+   "index": 1,
+   "area": "floor1",
+   "node": "desk_01",
+   "position": [
+    -1.6,
+    0,
+    -2.6
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_01_monitor",
+   "screen_node": "desk_01_screen",
+   "keyboard_node": "desk_01_keyboard",
+   "seat": "desk_01",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_02",
+   "index": 2,
+   "area": "floor1",
+   "node": "desk_02",
+   "position": [
+    2,
+    0,
+    -2.6
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_02_monitor",
+   "screen_node": "desk_02_screen",
+   "keyboard_node": "desk_02_keyboard",
+   "seat": "desk_02",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_03",
+   "index": 3,
+   "area": "floor1",
+   "node": "desk_03",
+   "position": [
+    5.6,
+    0,
+    -2.6
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_03_monitor",
+   "screen_node": "desk_03_screen",
+   "keyboard_node": "desk_03_keyboard",
+   "seat": "desk_03",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_04",
+   "index": 4,
+   "area": "floor1",
+   "node": "desk_04",
+   "position": [
+    -4.3,
+    0,
+    0.8
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_04_monitor",
+   "screen_node": "desk_04_screen",
+   "keyboard_node": "desk_04_keyboard",
+   "seat": "desk_04",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_05",
+   "index": 5,
+   "area": "floor1",
+   "node": "desk_05",
+   "position": [
+    -0.7,
+    0,
+    0.8
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_05_monitor",
+   "screen_node": "desk_05_screen",
+   "keyboard_node": "desk_05_keyboard",
+   "seat": "desk_05",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_06",
+   "index": 6,
+   "area": "floor1",
+   "node": "desk_06",
+   "position": [
+    2.9,
+    0,
+    0.8
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_06_monitor",
+   "screen_node": "desk_06_screen",
+   "keyboard_node": "desk_06_keyboard",
+   "seat": "desk_06",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_07",
+   "index": 7,
+   "area": "floor1",
+   "node": "desk_07",
+   "position": [
+    6.5,
+    0,
+    0.8
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_07_monitor",
+   "screen_node": "desk_07_screen",
+   "keyboard_node": "desk_07_keyboard",
+   "seat": "desk_07",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_08",
+   "index": 8,
+   "area": "floor1",
+   "node": "desk_08",
+   "position": [
+    -5.2,
+    0,
+    4.2
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_08_monitor",
+   "screen_node": "desk_08_screen",
+   "keyboard_node": "desk_08_keyboard",
+   "seat": "desk_08",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_09",
+   "index": 9,
+   "area": "floor1",
+   "node": "desk_09",
+   "position": [
+    -1.6,
+    0,
+    4.2
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_09_monitor",
+   "screen_node": "desk_09_screen",
+   "keyboard_node": "desk_09_keyboard",
+   "seat": "desk_09",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_10",
+   "index": 10,
+   "area": "floor1",
+   "node": "desk_10",
+   "position": [
+    2,
+    0,
+    4.2
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_10_monitor",
+   "screen_node": "desk_10_screen",
+   "keyboard_node": "desk_10_keyboard",
+   "seat": "desk_10",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_11",
+   "index": 11,
+   "area": "floor1",
+   "node": "desk_11",
+   "position": [
+    5.6,
+    0,
+    4.2
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_11_monitor",
+   "screen_node": "desk_11_screen",
+   "keyboard_node": "desk_11_keyboard",
+   "seat": "desk_11",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_12",
+   "index": 12,
+   "area": "floor1",
+   "node": "desk_12",
+   "position": [
+    -4.3,
+    0,
+    7.6
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_12_monitor",
+   "screen_node": "desk_12_screen",
+   "keyboard_node": "desk_12_keyboard",
+   "seat": "desk_12",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_13",
+   "index": 13,
+   "area": "floor1",
+   "node": "desk_13",
+   "position": [
+    -0.7,
+    0,
+    7.6
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_13_monitor",
+   "screen_node": "desk_13_screen",
+   "keyboard_node": "desk_13_keyboard",
+   "seat": "desk_13",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_14",
+   "index": 14,
+   "area": "floor1",
+   "node": "desk_14",
+   "position": [
+    2.9,
+    0,
+    7.6
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_14_monitor",
+   "screen_node": "desk_14_screen",
+   "keyboard_node": "desk_14_keyboard",
+   "seat": "desk_14",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "desk_15",
+   "index": 15,
+   "area": "floor1",
+   "node": "desk_15",
+   "position": [
+    6.5,
+    0,
+    7.6
+   ],
+   "size": [
+    2,
+    0.75,
+    1
+   ],
+   "sitter_facing": 0,
+   "monitor_node": "desk_15_monitor",
+   "screen_node": "desk_15_screen",
+   "keyboard_node": "desk_15_keyboard",
+   "seat": "desk_15",
+   "slots": {
+    "desk_items": [
+     [
+      0.36,
+      0.78,
+      0.14
+     ],
+     [
+      0.7,
+      0.78,
+      0.22
+     ],
+     [
+      -0.08,
+      0.78,
+      0.24
+     ],
+     [
+      -0.74,
+      0.78,
+      -0.18
+     ],
+     [
+      0.38,
+      0.78,
+      -0.18
+     ]
+    ],
+    "card_items": [
+     [
+      -0.5,
+      0.78,
+      0.26
+     ],
+     [
+      -0.24,
+      0.78,
+      0.3
+     ]
+    ],
+    "floor_items": [
+     [
+      -1.22,
+      0,
+      0.12
+     ],
+     [
+      1.22,
+      0,
+      0.12
+     ]
+    ],
+    "note": "desk-local offsets where shop items stand"
+   }
+  },
+  {
+   "id": "focus_1_desk",
+   "index": 16,
+   "area": "floor2",
+   "node": "focus_1_desk",
+   "position": [
+    -8.5,
+    5.45,
+    -5
+   ],
+   "size": [
+    1.8,
+    0.75,
+    0.9
+   ],
+   "scale": [
+    0.9,
+    1,
+    0.9
+   ],
+   "sitter_facing": 0,
+   "seat": "focus_1"
+  },
+  {
+   "id": "focus_2_desk",
+   "index": 17,
+   "area": "floor2",
+   "node": "focus_2_desk",
+   "position": [
+    -4.5,
+    5.45,
+    -5
+   ],
+   "size": [
+    1.8,
+    0.75,
+    0.9
+   ],
+   "scale": [
+    0.9,
+    1,
+    0.9
+   ],
+   "sitter_facing": 0,
+   "seat": "focus_2"
+  },
+  {
+   "id": "focus_3_desk",
+   "index": 18,
+   "area": "floor2",
+   "node": "focus_3_desk",
+   "position": [
+    -0.5,
+    5.45,
+    -5
+   ],
+   "size": [
+    1.8,
+    0.75,
+    0.9
+   ],
+   "scale": [
+    0.9,
+    1,
+    0.9
+   ],
+   "sitter_facing": 0,
+   "seat": "focus_3"
+  }
+ ],
+ "fixtures": {
+  "living-wall": {
+   "position": [
+    -1.7,
+    0,
+    -6.78
+   ],
+   "yaw": 0
+  },
+  "espresso-bar": {
+   "position": [
+    -8.4,
+    0,
+    -6.1
+   ],
+   "yaw": 0,
+   "hides": [
+    "coffee_bar"
+   ]
+  },
+  "snack-bar": {
+   "position": [
+    8.85,
+    0,
+    -0.8
+   ],
+   "yaw": -1.5708
+  },
+  "disco": {
+   "position": [
+    0,
+    4.75,
+    -0.5
+   ],
+   "yaw": 0,
+   "hangs": true
+  },
+  "arcade-corner": {
+   "position": [
+    -4.3,
+    0,
+    -6.3
+   ],
+   "yaw": 0,
+   "hides": [
+    "potted_plant_01_3"
+   ]
+  },
+  "donor-wall": {
+   "position": [
+    0.35,
+    0,
+    -6.65
+   ],
+   "yaw": 0
+  },
+  "lounge": {
+   "position": [
+    8.35,
+    0,
+    3.8
+   ],
+   "yaw": -1.5708
+  },
+  "aquarium": {
+   "position": [
+    -6.05,
+    0,
+    -6.6
+   ],
+   "yaw": 0,
+   "hides": [
+    "bookshelf_1",
+    "wooden_bookshelf_worn_1",
+    "brass_vase_01_1",
+    "ceramic_vase_01_1",
+    "ceramic_vase_01_2"
+   ]
+  },
+  "skyline": {
+   "position": [
+    5.2,
+    4.6,
+    -6.92
+   ],
+   "yaw": 0
+  },
+  "note": "named places where office upgrades stand: a pack's office item names its place (fixture), else its own id; its origin goes on position, turned by yaw (radians, 0 = +Z); hangs: it hangs from the ceiling; hides: the office's own nodes the upgrade takes the place of, hidden while it stands"
+ },
+ "rooms": [
+  {
+   "id": "focus_1",
+   "floor": "upper",
+   "purpose": "focus",
+   "bounds": [
+    [
+     -10,
+     5.45,
+     -7
+    ],
+    [
+     -6,
+     7.95,
+     -3.8
+    ]
+   ],
+   "door": {
+    "node": "focus_1_door",
+    "hinge": [
+     -7.01,
+     5.45,
+     -3.8
+    ],
+    "centre": [
+     -6.6,
+     5.45,
+     -3.8
+    ],
+    "width": 0.82,
+    "hinge_axis": "y",
+    "angles": {
+     "closed": 0,
+     "resting": -0.5,
+     "rented": -0.12,
+     "in_focus": 0,
+     "someone_at_door": -1.35,
+     "lerp_rate": 4
+    }
+   },
+   "entry": [
+    {
+     "corridor": [
+      -6.6,
+      5.45,
+      -3.1
+     ],
+     "door": [
+      -6.6,
+      5.45,
+      -3.8
+     ],
+     "inside": [
+      -6.6,
+      5.45,
+      -4.3
+     ],
+     "lane": [
+      -6.34,
+      5.45,
+      -4.3
+     ]
+    }
+   ],
+   "spots": [
+    [
+     -8.5,
+     5.45,
+     -5.92
+    ]
+   ],
+   "capacity": 1,
+   "sign": "focus_1_plate",
+   "rules": "private focus room: level 6 and up, rented per day"
+  },
+  {
+   "id": "focus_2",
+   "floor": "upper",
+   "purpose": "focus",
+   "bounds": [
+    [
+     -6,
+     5.45,
+     -7
+    ],
+    [
+     -2,
+     7.95,
+     -3.8
+    ]
+   ],
+   "door": {
+    "node": "focus_2_door",
+    "hinge": [
+     -3.01,
+     5.45,
+     -3.8
+    ],
+    "centre": [
+     -2.6,
+     5.45,
+     -3.8
+    ],
+    "width": 0.82,
+    "hinge_axis": "y",
+    "angles": {
+     "closed": 0,
+     "resting": -0.5,
+     "rented": -0.12,
+     "in_focus": 0,
+     "someone_at_door": -1.35,
+     "lerp_rate": 4
+    }
+   },
+   "entry": [
+    {
+     "corridor": [
+      -2.6,
+      5.45,
+      -3.1
+     ],
+     "door": [
+      -2.6,
+      5.45,
+      -3.8
+     ],
+     "inside": [
+      -2.6,
+      5.45,
+      -4.3
+     ],
+     "lane": [
+      -2.34,
+      5.45,
+      -4.3
+     ]
+    }
+   ],
+   "spots": [
+    [
+     -4.5,
+     5.45,
+     -5.92
+    ]
+   ],
+   "capacity": 1,
+   "sign": "focus_2_plate",
+   "rules": "private focus room: level 6 and up, rented per day"
+  },
+  {
+   "id": "focus_3",
+   "floor": "upper",
+   "purpose": "focus",
+   "bounds": [
+    [
+     -2,
+     5.45,
+     -7
+    ],
+    [
+     2,
+     7.95,
+     -3.8
+    ]
+   ],
+   "door": {
+    "node": "focus_3_door",
+    "hinge": [
+     0.99,
+     5.45,
+     -3.8
+    ],
+    "centre": [
+     1.4,
+     5.45,
+     -3.8
+    ],
+    "width": 0.82,
+    "hinge_axis": "y",
+    "angles": {
+     "closed": 0,
+     "resting": -0.5,
+     "rented": -0.12,
+     "in_focus": 0,
+     "someone_at_door": -1.35,
+     "lerp_rate": 4
+    }
+   },
+   "entry": [
+    {
+     "corridor": [
+      1.4,
+      5.45,
+      -3.1
+     ],
+     "door": [
+      1.4,
+      5.45,
+      -3.8
+     ],
+     "inside": [
+      1.4,
+      5.45,
+      -4.3
+     ],
+     "lane": [
+      1.66,
+      5.45,
+      -4.3
+     ]
+    }
+   ],
+   "spots": [
+    [
+     -0.5,
+     5.45,
+     -5.92
+    ]
+   ],
+   "capacity": 1,
+   "sign": "focus_3_plate",
+   "rules": "private focus room: level 6 and up, rented per day"
+  },
+  {
+   "id": "meeting",
+   "floor": "upper",
+   "purpose": "meeting",
+   "bounds": [
+    [
+     2,
+     5.45,
+     -7
+    ],
+    [
+     8,
+     7.95,
+     -3.8
+    ]
+   ],
+   "door": {
+    "node": "meeting_door",
+    "hinge": [
+     6.95,
+     5.45,
+     -3.8
+    ],
+    "centre": [
+     7.4,
+     5.45,
+     -3.8
+    ],
+    "width": 0.9,
+    "hinge_axis": "y",
+    "angles": {
+     "closed": 0,
+     "resting": -1.35,
+     "live_meeting": 0,
+     "lerp_rate": 3
+    }
+   },
+   "entry": [
+    {
+     "corridor": [
+      7.4,
+      5.45,
+      -3.1
+     ],
+     "door": [
+      7.4,
+      5.45,
+      -3.8
+     ],
+     "inside": [
+      7.4,
+      5.45,
+      -4.3
+     ]
+    }
+   ],
+   "spots": [
+    [
+     3.05,
+     5.45,
+     -5.35
+    ],
+    [
+     6.95,
+     5.45,
+     -5.35
+    ]
+   ],
+   "capacity": 2,
+   "sign": "meeting_plate",
+   "screen": "meeting_tv_screen",
+   "rules": "open to all; two people who wait on each other meet here"
+  },
+  {
+   "id": "terrace",
+   "floor": "upper",
+   "purpose": "terrace",
+   "bounds": [
+    [
+     8,
+     5.45,
+     -7
+    ],
+    [
+     15,
+     8.45,
+     -3.75
+    ]
+   ],
+   "entry": [
+    {
+     "corridor": [
+      8.9,
+      5.45,
+      -3.1
+     ],
+     "gate": [
+      8.9,
+      5.45,
+      -3.75
+     ],
+     "inside": [
+      8.9,
+      5.45,
+      -4.3
+     ]
+    }
+   ],
+   "spots": [
+    [
+     10.35,
+     5.45,
+     -4.5
+    ],
+    [
+     12.55,
+     5.45,
+     -4.5
+    ],
+    [
+     11.55,
+     5.45,
+     -6
+    ],
+    [
+     13.9,
+     5.45,
+     -5.6
+    ]
+   ],
+   "capacity": 4,
+   "sign": "terrace_plate",
+   "rules": "roof terrace behind a velvet rope: level 5 and up; smokers may pass"
+  },
+  {
+   "id": "smoke",
+   "floor": "upper",
+   "purpose": "smoke",
+   "inside": "terrace",
+   "bounds": [
+    [
+     12.9,
+     5.45,
+     -6.4
+    ],
+    [
+     15,
+     7.95,
+     -4.4
+    ]
+   ],
+   "ashtray": [
+    14.45,
+    5.45,
+    -5.4
+   ],
+   "spots": [
+    [
+     13.9,
+     5.45,
+     -4.85
+    ],
+    [
+     13.9,
+     5.45,
+     -5.95
+    ],
+    [
+     13.25,
+     5.45,
+     -5.4
+    ]
+   ],
+   "capacity": 3,
+   "sign": "smoke_sign",
+   "rules": "people who bought a smoke come here on breaks"
+  },
+  {
+   "id": "padel",
+   "floor": "ground",
+   "purpose": "court",
+   "bounds": [
+    [
+     11.9,
+     0,
+     -1.6
+    ],
+    [
+     14.9,
+     2.3,
+     4.4
+    ]
+   ],
+   "net": {
+    "z": 1.4,
+    "height": 0.36
+   },
+   "entry": [
+    {
+     "outside": [
+      11.5,
+      0,
+      1.08
+     ],
+     "inside": [
+      12.35,
+      0,
+      1.08
+     ],
+     "half": "north"
+    },
+    {
+     "outside": [
+      11.5,
+      0,
+      1.72
+     ],
+     "inside": [
+      12.35,
+      0,
+      1.72
+     ],
+     "half": "south"
+    }
+   ],
+   "spots": [
+    [
+     13.4,
+     0,
+     -0.7
+    ],
+    [
+     13.4,
+     0,
+     3.5
+    ]
+   ],
+   "capacity": 2,
+   "screen": "padel_scoreboard_screen",
+   "props_hidden_in_game": [
+    "padel_racket_1",
+    "padel_racket_2",
+    "padel_ball"
+   ],
+   "rules": "small padel court; entered through the side door by the net"
+  },
+  {
+   "id": "lounge",
+   "floor": "ground",
+   "purpose": "lounge",
+   "bounds": [
+    [
+     10.3,
+     0,
+     4.6
+    ],
+    [
+     15,
+     5.2,
+     10
+    ]
+   ],
+   "spots": [
+    [
+     11.2,
+     0,
+     6.6
+    ],
+    [
+     12.75,
+     0,
+     7.6
+    ],
+    [
+     14.3,
+     0,
+     6.6
+    ]
+   ],
+   "capacity": 3,
+   "sign": "lounge_sign",
+   "rules": "bean bags round a low table, right of the stair; reached round the stair foot"
+  },
+  {
+   "id": "sofa_corner",
+   "floor": "ground",
+   "purpose": "lounge",
+   "bounds": [
+    [
+     4.3,
+     0,
+     -6.6
+    ],
+    [
+     9.4,
+     3,
+     -2.7
+    ]
+   ],
+   "spots": [
+    [
+     8.3,
+     0,
+     -4.8
+    ],
+    [
+     8.3,
+     0,
+     -3.6
+    ],
+    [
+     5,
+     0,
+     -5.2
+    ]
+   ],
+   "capacity": 3,
+   "rules": "sofa, coffee table and lounge chair under the mezzanine"
+  },
+  {
+   "id": "kitchen",
+   "floor": "ground",
+   "purpose": "kitchen",
+   "bounds": [
+    [
+     -9.8,
+     0,
+     -7
+    ],
+    [
+     -7,
+     3.6,
+     -5.2
+    ]
+   ],
+   "spots": [
+    [
+     -8.4,
+     0,
+     -5.3
+    ],
+    [
+     -7.8,
+     0,
+     -5.3
+    ]
+   ],
+   "capacity": 2,
+   "sign": "coffee_menu",
+   "rules": "coffee bar with a machine that steams"
+  },
+  {
+   "id": "reading_nook",
+   "floor": "ground",
+   "purpose": "other",
+   "bounds": [
+    [
+     -9.9,
+     0,
+     -5.1
+    ],
+    [
+     -8.9,
+     1.6,
+     0.7
+    ]
+   ],
+   "spots": [
+    [
+     -9.2,
+     0,
+     -3.4
+    ],
+    [
+     -9.2,
+     0,
+     -1.8
+    ]
+   ],
+   "capacity": 2,
+   "rules": "long cushioned bench under the window (a cat sleeps on it)"
+  },
+  {
+   "id": "shop",
+   "floor": "ground",
+   "purpose": "other",
+   "bounds": [
+    [
+     -9.9,
+     0,
+     2.3
+    ],
+    [
+     -7.2,
+     2.9,
+     5.1
+    ]
+   ],
+   "spots": [
+    [
+     -8.15,
+     0,
+     3.7
+    ],
+    [
+     -8.15,
+     0,
+     3.15
+    ],
+    [
+     -8.15,
+     0,
+     4.25
+    ],
+    [
+     -8.15,
+     0,
+     2.6
+    ],
+    [
+     -8.15,
+     0,
+     4.8
+    ]
+   ],
+   "facing": 1.319,
+   "capacity": 5,
+   "sign": "shop_booth_sign",
+   "rules": "clothing shop booth: people shopping stand in a row along it, facing out at the office (the first spot first); the booth light goes up"
+  },
+  {
+   "id": "stairs",
+   "floor": "both",
+   "purpose": "stairs",
+   "bounds": [
+    [
+     8.725,
+     0,
+     -2.4
+    ],
+    [
+     9.975,
+     6.45,
+     4.11
+    ]
+   ],
+   "path": [
+    [
+     9.35,
+     0,
+     4.81
+    ],
+    [
+     9.35,
+     0,
+     4.265
+    ],
+    [
+     9.35,
+     5.45,
+     -2.245
+    ],
+    [
+     9.35,
+     5.45,
+     -3.1
+    ]
+   ],
+   "sign": "stairs_sign"
+  },
+  {
+   "id": "desks",
+   "floor": "ground",
+   "purpose": "desks",
+   "bounds": [
+    [
+     -6.4,
+     0,
+     -4.3
+    ],
+    [
+     7.7,
+     3,
+     8.3
+    ]
+   ],
+   "spots": [
+    [
+     -5.2,
+     0,
+     -3.55
+    ],
+    [
+     -1.6,
+     0,
+     -3.55
+    ],
+    [
+     2,
+     0,
+     -3.55
+    ],
+    [
+     5.6,
+     0,
+     -3.55
+    ],
+    [
+     -4.3,
+     0,
+     -0.15
+    ],
+    [
+     -0.7,
+     0,
+     -0.15
+    ],
+    [
+     2.9,
+     0,
+     -0.15
+    ],
+    [
+     6.5,
+     0,
+     -0.15
+    ],
+    [
+     -5.2,
+     0,
+     3.25
+    ],
+    [
+     -1.6,
+     0,
+     3.25
+    ],
+    [
+     2,
+     0,
+     3.25
+    ],
+    [
+     5.6,
+     0,
+     3.25
+    ],
+    [
+     -4.3,
+     0,
+     6.65
+    ],
+    [
+     -0.7,
+     0,
+     6.65
+    ],
+    [
+     2.9,
+     0,
+     6.65
+    ],
+    [
+     6.5,
+     0,
+     6.65
+    ]
+   ],
+   "capacity": 16
+  }
+ ],
+ "navigation": "navigation.json",
+ "signs": [
+  {
+   "id": "logo",
+   "kind": "logo",
+   "content": "the office logo and name, painted on a wooden board",
+   "area": "floor1",
+   "position": [
+    -1.6,
+    3.55,
+    -6.91
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    6.4,
+    1.6
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": true,
+    "transparent": true,
+    "tone_mapped": false,
+    "canvas_px": [
+     1024,
+     256
+    ]
+   }
+  },
+  {
+   "id": "whiteboard",
+   "kind": "whiteboard",
+   "content": "a whiteboard with weekly numbers and a small chart",
+   "area": "floor1",
+   "position": [
+    5.2,
+    2.9,
+    -6.94
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    3.6,
+    2.25
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "transparent": false,
+    "canvas_px": [
+     768,
+     480
+    ]
+   }
+  },
+  {
+   "id": "shop_booth_sign",
+   "kind": "shop_sign",
+   "content": "shop name over the booth",
+   "area": "floor1",
+   "position": [
+    -9.4,
+    2.66,
+    3.7
+   ],
+   "rotation": [
+    0,
+    0.7071,
+    0,
+    0.7071
+   ],
+   "size": [
+    1.16,
+    0.36
+   ],
+   "normal": [
+    1,
+    0,
+    0
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.95,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     96
+    ]
+   }
+  },
+  {
+   "id": "focus_1_dnd_hanger",
+   "kind": "door_hanger",
+   "content": "do-not-disturb hanger on the door, shown while the room is in use",
+   "area": "floor2",
+   "position": [
+    -6.495,
+    6.75,
+    -3.45
+   ],
+   "rotation": [
+    0.0074,
+    -0.2473,
+    -0.0291,
+    0.9685
+   ],
+   "size": [
+    0.3,
+    0.45
+   ],
+   "normal": [
+    -0.479,
+    0,
+    0.878
+   ],
+   "visible_by_default": false,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.35,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     384
+    ]
+   },
+   "attach_to": "focus_1_door"
+  },
+  {
+   "id": "focus_1_poster",
+   "kind": "poster",
+   "content": "a framed poster: a colour gradient, a white circle and a short motto",
+   "area": "floor2",
+   "position": [
+    -8.5,
+    7.15,
+    -6.97
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.7,
+    0.88
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     320
+    ]
+   }
+  },
+  {
+   "id": "focus_1_plate",
+   "kind": "room_plate",
+   "content": "room name and who holds it",
+   "area": "floor2",
+   "position": [
+    -8,
+    8.25,
+    -3.8
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.9,
+    0.475
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.5,
+    "transparent": true,
+    "canvas_px": [
+     512,
+     128
+    ]
+   }
+  },
+  {
+   "id": "focus_1_busy_light",
+   "kind": "busy_light",
+   "content": "lights up while the room is in focus use",
+   "area": "floor2",
+   "position": [
+    -6.6,
+    7.81,
+    -3.75
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.62,
+    0.19
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.15,
+    "transparent": true,
+    "canvas_px": [
+     320,
+     96
+    ]
+   }
+  },
+  {
+   "id": "focus_2_dnd_hanger",
+   "kind": "door_hanger",
+   "content": "do-not-disturb hanger on the door, shown while the room is in use",
+   "area": "floor2",
+   "position": [
+    -2.495,
+    6.75,
+    -3.45
+   ],
+   "rotation": [
+    0.0074,
+    -0.2473,
+    -0.0291,
+    0.9685
+   ],
+   "size": [
+    0.3,
+    0.45
+   ],
+   "normal": [
+    -0.479,
+    0,
+    0.878
+   ],
+   "visible_by_default": false,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.35,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     384
+    ]
+   },
+   "attach_to": "focus_2_door"
+  },
+  {
+   "id": "focus_2_poster",
+   "kind": "poster",
+   "content": "a framed poster: a colour gradient, a white circle and a short motto",
+   "area": "floor2",
+   "position": [
+    -4.5,
+    7.15,
+    -6.97
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.7,
+    0.88
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     320
+    ]
+   }
+  },
+  {
+   "id": "focus_2_plate",
+   "kind": "room_plate",
+   "content": "room name and who holds it",
+   "area": "floor2",
+   "position": [
+    -4,
+    8.25,
+    -3.8
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.9,
+    0.475
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.5,
+    "transparent": true,
+    "canvas_px": [
+     512,
+     128
+    ]
+   }
+  },
+  {
+   "id": "focus_2_busy_light",
+   "kind": "busy_light",
+   "content": "lights up while the room is in focus use",
+   "area": "floor2",
+   "position": [
+    -2.6,
+    7.81,
+    -3.75
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.62,
+    0.19
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.15,
+    "transparent": true,
+    "canvas_px": [
+     320,
+     96
+    ]
+   }
+  },
+  {
+   "id": "focus_3_dnd_hanger",
+   "kind": "door_hanger",
+   "content": "do-not-disturb hanger on the door, shown while the room is in use",
+   "area": "floor2",
+   "position": [
+    1.505,
+    6.75,
+    -3.45
+   ],
+   "rotation": [
+    0.0074,
+    -0.2473,
+    -0.0291,
+    0.9685
+   ],
+   "size": [
+    0.3,
+    0.45
+   ],
+   "normal": [
+    -0.479,
+    0,
+    0.878
+   ],
+   "visible_by_default": false,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.35,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     384
+    ]
+   },
+   "attach_to": "focus_3_door"
+  },
+  {
+   "id": "focus_3_poster",
+   "kind": "poster",
+   "content": "a framed poster: a colour gradient, a white circle and a short motto",
+   "area": "floor2",
+   "position": [
+    -0.5,
+    7.15,
+    -6.97
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.7,
+    0.88
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     320
+    ]
+   }
+  },
+  {
+   "id": "focus_3_plate",
+   "kind": "room_plate",
+   "content": "room name and who holds it",
+   "area": "floor2",
+   "position": [
+    0,
+    8.25,
+    -3.8
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.9,
+    0.475
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.5,
+    "transparent": true,
+    "canvas_px": [
+     512,
+     128
+    ]
+   }
+  },
+  {
+   "id": "focus_3_busy_light",
+   "kind": "busy_light",
+   "content": "lights up while the room is in focus use",
+   "area": "floor2",
+   "position": [
+    1.4,
+    7.81,
+    -3.75
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.62,
+    0.19
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.15,
+    "transparent": true,
+    "canvas_px": [
+     320,
+     96
+    ]
+   }
+  },
+  {
+   "id": "meeting_tv_screen",
+   "kind": "live_screen",
+   "content": "the item the meeting is talking through",
+   "area": "floor2",
+   "position": [
+    5,
+    7.05,
+    -6.91
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.9,
+    1.07
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 1,
+    "transparent": false,
+    "canvas_px": [
+     640,
+     360
+    ]
+   }
+  },
+  {
+   "id": "meeting_plate",
+   "kind": "room_plate",
+   "content": "room name",
+   "area": "floor2",
+   "position": [
+    5,
+    8.25,
+    -3.8
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.9,
+    0.475
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.5,
+    "transparent": true,
+    "canvas_px": [
+     512,
+     128
+    ]
+   }
+  },
+  {
+   "id": "smoke_sign",
+   "kind": "room_plate",
+   "content": "smoking area sign",
+   "area": "floor2",
+   "position": [
+    14.8,
+    7.05,
+    -5.4
+   ],
+   "rotation": [
+    0,
+    -0.7071,
+    0,
+    0.7071
+   ],
+   "size": [
+    0.5,
+    0.25
+   ],
+   "normal": [
+    -1,
+    0,
+    0
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.45,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     128
+    ]
+   }
+  },
+  {
+   "id": "terrace_plate",
+   "kind": "room_plate",
+   "content": "room name and the level needed",
+   "area": "floor2",
+   "position": [
+    11.5,
+    8.25,
+    -3.8
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.9,
+    0.475
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.5,
+    "transparent": true,
+    "canvas_px": [
+     512,
+     128
+    ]
+   }
+  },
+  {
+   "id": "terrace_vip_sign",
+   "kind": "small_sign",
+   "content": "members-only sign on the rope",
+   "area": "floor2",
+   "position": [
+    9.5,
+    6.63,
+    -3.71
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.42,
+    0.26
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "emissive_intensity": 0.4,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     160
+    ]
+   }
+  },
+  {
+   "id": "stairs_sign",
+   "kind": "wayfinding",
+   "content": "arrow up to the second floor",
+   "area": "floor1",
+   "position": [
+    9.35,
+    1.9,
+    4.46
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    1.6,
+    0.5
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": true,
+    "transparent": true,
+    "tone_mapped": false,
+    "canvas_px": [
+     512,
+     160
+    ]
+   }
+  },
+  {
+   "id": "lounge_sign",
+   "kind": "neon_sign",
+   "content": "the lounge name in neon letters",
+   "area": "lounge",
+   "position": [
+    12.75,
+    3.4,
+    -6.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    4,
+    1
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": true,
+    "transparent": true,
+    "tone_mapped": false,
+    "canvas_px": [
+     1024,
+     256
+    ]
+   }
+  },
+  {
+   "id": "coffee_menu",
+   "kind": "menu_board",
+   "content": "chalk menu over the coffee bar",
+   "area": "floor1",
+   "position": [
+    -7.45,
+    3.15,
+    -6.48
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    0.75,
+    0.94
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": false,
+    "transparent": false,
+    "canvas_px": [
+     256,
+     320
+    ]
+   }
+  },
+  {
+   "id": "padel_scoreboard_screen",
+   "kind": "live_screen",
+   "content": "live padel score",
+   "area": "lounge",
+   "position": [
+    13.4,
+    2.2,
+    -1.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ],
+   "size": [
+    2.8,
+    1.4
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "visible_by_default": true,
+   "material": {
+    "unlit": true,
+    "transparent": false,
+    "tone_mapped": false,
+    "canvas_px": [
+     1024,
+     512
+    ]
+   }
+  }
+ ],
+ "fx": [
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_00",
+   "position": [
+    -5.62,
+    0.8,
+    -2.84
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "desk_lamp",
+   "desk": "desk_00",
+   "position": [
+    -4.78,
+    0.801,
+    -2.58
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1.3,
+    1.05
+   ],
+   "colour": "#ffb257",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.55
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_01",
+   "position": [
+    -2.02,
+    0.8,
+    -2.84
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_02",
+   "position": [
+    1.58,
+    0.8,
+    -2.84
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_03",
+   "position": [
+    5.18,
+    0.8,
+    -2.84
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "desk_lamp",
+   "desk": "desk_03",
+   "position": [
+    6.02,
+    0.801,
+    -2.58
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1.3,
+    1.05
+   ],
+   "colour": "#ffb257",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.55
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_04",
+   "position": [
+    -4.72,
+    0.8,
+    0.56
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_05",
+   "position": [
+    -1.12,
+    0.8,
+    0.56
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_06",
+   "position": [
+    2.48,
+    0.8,
+    0.56
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "desk_lamp",
+   "desk": "desk_06",
+   "position": [
+    3.32,
+    0.801,
+    0.82
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1.3,
+    1.05
+   ],
+   "colour": "#ffb257",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.55
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_07",
+   "position": [
+    6.08,
+    0.8,
+    0.56
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_08",
+   "position": [
+    -5.62,
+    0.8,
+    3.96
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_09",
+   "position": [
+    -2.02,
+    0.8,
+    3.96
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "desk_lamp",
+   "desk": "desk_09",
+   "position": [
+    -1.18,
+    0.801,
+    4.22
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1.3,
+    1.05
+   ],
+   "colour": "#ffb257",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.55
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_10",
+   "position": [
+    1.58,
+    0.8,
+    3.96
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_11",
+   "position": [
+    5.18,
+    0.8,
+    3.96
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_12",
+   "position": [
+    -4.72,
+    0.8,
+    7.36
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "desk_lamp",
+   "desk": "desk_12",
+   "position": [
+    -3.88,
+    0.801,
+    7.62
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1.3,
+    1.05
+   ],
+   "colour": "#ffb257",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.55
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_13",
+   "position": [
+    -1.12,
+    0.8,
+    7.36
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_14",
+   "position": [
+    2.48,
+    0.8,
+    7.36
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "screen",
+   "desk": "desk_15",
+   "position": [
+    6.08,
+    0.8,
+    7.36
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1,
+    0.62
+   ],
+   "colour": "#8fb8ff",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.2
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "desk_lamp",
+   "desk": "desk_15",
+   "position": [
+    6.92,
+    0.801,
+    7.62
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    1.3,
+    1.05
+   ],
+   "colour": "#ffb257",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.55
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "sunbeam",
+   "position": [
+    -7.6,
+    2,
+    -5.6
+   ],
+   "rotation": [
+    -0.3234,
+    0.6288,
+    -0.3234,
+    0.6288
+   ],
+   "size": [
+    1.2,
+    6.2
+   ],
+   "colour": "#ffe2a8",
+   "texture": null,
+   "opacity": {
+    "day": 0.07,
+    "evening": 0
+   },
+   "blending": "additive",
+   "double_sided": true,
+   "fog": false,
+   "depth_write": false
+  },
+  {
+   "kind": "sunbeam",
+   "position": [
+    -7.6,
+    2,
+    -3.4
+   ],
+   "rotation": [
+    -0.3234,
+    0.6288,
+    -0.3234,
+    0.6288
+   ],
+   "size": [
+    1.2,
+    6.2
+   ],
+   "colour": "#ffe2a8",
+   "texture": null,
+   "opacity": {
+    "day": 0.07,
+    "evening": 0
+   },
+   "blending": "additive",
+   "double_sided": true,
+   "fog": false,
+   "depth_write": false
+  },
+  {
+   "kind": "sunbeam",
+   "position": [
+    -7.6,
+    2,
+    -1.2
+   ],
+   "rotation": [
+    -0.3234,
+    0.6288,
+    -0.3234,
+    0.6288
+   ],
+   "size": [
+    1.2,
+    6.2
+   ],
+   "colour": "#ffe2a8",
+   "texture": null,
+   "opacity": {
+    "day": 0.07,
+    "evening": 0
+   },
+   "blending": "additive",
+   "double_sided": true,
+   "fog": false,
+   "depth_write": false
+  },
+  {
+   "kind": "sunbeam",
+   "position": [
+    -7.6,
+    2,
+    0.9
+   ],
+   "rotation": [
+    -0.3234,
+    0.6288,
+    -0.3234,
+    0.6288
+   ],
+   "size": [
+    1.2,
+    6.2
+   ],
+   "colour": "#ffe2a8",
+   "texture": null,
+   "opacity": {
+    "day": 0.07,
+    "evening": 0
+   },
+   "blending": "additive",
+   "double_sided": true,
+   "fog": false,
+   "depth_write": false
+  },
+  {
+   "kind": "light_pool",
+   "which": "floor_lamp",
+   "position": [
+    -8.6,
+    0.02,
+    5.6
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    5.2,
+    5.2
+   ],
+   "colour": "#ffa04a",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.34
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "floor_lamp",
+   "position": [
+    9,
+    0.02,
+    -2.6
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    5.2,
+    5.2
+   ],
+   "colour": "#ffa04a",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.34
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "light_pool",
+   "which": "floor_lamp",
+   "position": [
+    9,
+    0.02,
+    5.4
+   ],
+   "rotation": [
+    -0.7071,
+    0,
+    0,
+    0.7071
+   ],
+   "size": [
+    5.2,
+    5.2
+   ],
+   "colour": "#ffa04a",
+   "texture": {
+    "kind": "radial_gradient",
+    "stops": [
+     [
+      0,
+      1
+     ],
+     [
+      0.35,
+      0.55
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    "note": "white with this alpha, times colour and opacity"
+   },
+   "opacity": {
+    "day": 0,
+    "evening": 0.34
+   },
+   "blending": "additive",
+   "double_sided": false,
+   "fog": false,
+   "depth_write": false,
+   "render_order": 2
+  },
+  {
+   "kind": "steam",
+   "where": "coffee machine",
+   "sources": [
+    [
+     -9,
+     1.72,
+     -6.05
+    ],
+    [
+     -8.9,
+     1.72,
+     -6
+    ]
+   ],
+   "colour": "#ffffff",
+   "size": 0.2,
+   "per_source": 7,
+   "rise": 0.45,
+   "life_s": 2.6,
+   "blending": "additive"
+  },
+  {
+   "kind": "steam",
+   "where": "desk mugs",
+   "sources": [
+    [
+     -4.48,
+     0.88,
+     -2.68
+    ],
+    [
+     -1,
+     0.88,
+     -2.68
+    ],
+    [
+     6.2,
+     0.88,
+     -2.68
+    ],
+    [
+     -3.58,
+     0.88,
+     0.72
+    ],
+    [
+     3.62,
+     0.88,
+     0.72
+    ],
+    [
+     7.1,
+     0.88,
+     0.72
+    ],
+    [
+     -1,
+     0.88,
+     4.12
+    ],
+    [
+     2.72,
+     0.88,
+     4.12
+    ],
+    [
+     -3.58,
+     0.88,
+     7.52
+    ],
+    [
+     -0.1,
+     0.88,
+     7.52
+    ],
+    [
+     7.1,
+     0.88,
+     7.52
+    ]
+   ],
+   "colour": "#ffffff",
+   "size": 0.12,
+   "per_source": 5,
+   "rise": 0.3,
+   "life_s": 2.2,
+   "blending": "additive"
+  },
+  {
+   "kind": "dust",
+   "where": "sunlight from the window",
+   "box": [
+    [
+     -9.6,
+     0.4,
+     -6.2
+    ],
+    [
+     -5.2,
+     3.6,
+     1.4
+    ]
+   ],
+   "count": 90,
+   "colour": "#fff0c8",
+   "size": 0.05,
+   "day_only": true,
+   "blending": "additive"
+  }
+ ],
+ "animated": [
+  {
+   "node": "focus_N_door, meeting_door",
+   "kind": "hinge",
+   "axis": "local y",
+   "note": "angles per room in rooms[].door.angles; eased toward the wanted angle each frame; a knock shakes it"
+  },
+  {
+   "node": "clock_hand_hour, clock_hand_minute",
+   "kind": "clock",
+   "axis": "local z",
+   "formula": "minute = -(m/60)*2pi, hour = -(h/12)*2pi, from local time"
+  },
+  {
+   "node": "cat_body",
+   "kind": "breathe",
+   "formula": "b = 1 + 0.035*sin(1.6t); scale = (b, 0.6b, 1.25)"
+  },
+  {
+   "node": "cat_tail",
+   "kind": "wag",
+   "axis": "local z",
+   "formula": "rot_z = 0.15*sin(0.5t)"
+  },
+  {
+   "node": "curtain_1, curtain_2",
+   "kind": "sway",
+   "axis": "local x",
+   "formula": "rot_x = 0.025*sin(0.7t + random phase)"
+  },
+  {
+   "node": "*_screen (material screen_code / screen_board / screen_chart)",
+   "kind": "emissive",
+   "formula": "emissive_intensity = 0.75 + 0.12*sin(2t + 1.3i); evening x(1 + 0.4m)"
+  },
+  {
+   "node": "terrace_string_lights",
+   "kind": "twinkle",
+   "formula": "emissive_intensity = 2.4 + 0.6*sin(2t + bulb index)"
+  },
+  {
+   "node": "smart_speaker_leds",
+   "kind": "pulse",
+   "formula": "emissive_intensity = 1.5 + 3*max(0, sin(5t - 0.8i))"
+  },
+  {
+   "node": "floor_lamp_N_shade",
+   "kind": "evening",
+   "formula": "emissive_intensity x(1 + 1.4m); its light x(1 + 1.3m)"
+  },
+  {
+   "node": "window_clouds",
+   "kind": "uv_scroll",
+   "formula": "uv offset x = 0.006*t mod 1; opacity 1 - m (hidden at m = 1)"
+  },
+  {
+   "node": "window_city_night",
+   "kind": "evening",
+   "formula": "opacity = m; hidden while m <= 0.002"
+  },
+  {
+   "node": "padel_racket_1, padel_racket_2, padel_ball",
+   "kind": "visibility",
+   "formula": "hidden while a padel game is on"
+  },
+  {
+   "node": "chair_NN",
+   "kind": "move",
+   "formula": "pushed back and turned when a standing character works (seats[].chair.pushed_back); hidden when the person owns a shop chair"
+  },
+  {
+   "node": "desk_NN_monitor, desk_NN_screen, desk_NN_keyboard",
+   "kind": "swap",
+   "formula": "hidden when a shop item takes the slot"
+  },
+  {
+   "node": "light shop_booth",
+   "kind": "intensity",
+   "formula": "3, up to 12 while someone shops (eased at rate 6/s)"
+  },
+  {
+   "node": "lights disco_N",
+   "kind": "party",
+   "formula": "intensity 140 during a fever, targets sweep: (6 sin(1.7t + 2.1i), 0, 4.5 cos(1.3t + 2.1i))"
+  },
+  {
+   "node": "light sun",
+   "kind": "flicker",
+   "formula": "intensity = 4.2*(0.9 + 0.1*sin(0.11t)*sin(0.037t + 1)) by day (clouds passing); x(1 - 0.8m) at evening"
+  },
+  {
+   "node": "sign focus_N_busy_light",
+   "kind": "emissive",
+   "formula": "0.15, 1.6 while the room is in focus use"
+  }
+ ],
+ "cameras": [
+  {
+   "id": "default",
+   "purpose": "desktop and laptop screens (aspect >= 1.2): front view of the whole ground floor; the view sways slowly",
+   "position": [
+    12.728,
+    32.532,
+    38.803
+   ],
+   "target": [
+    2.5,
+    2.7,
+    1.3
+   ],
+   "fov": 22,
+   "near": 0.5,
+   "far": 300,
+   "aspect": 1.7777777777777777,
+   "sway": {
+    "axis": "y_about_target",
+    "amp_rad": 0.06,
+    "speed_rad_s": 0.07
+   }
+  },
+  {
+   "id": "tv",
+   "purpose": "TV / full-screen mode on a 16:9 screen: the whole building edge to edge, with a slow drift",
+   "position": [
+    4.894,
+    29.335,
+    44.968
+   ],
+   "target": [
+    1.895,
+    2.944,
+    1.483
+   ],
+   "fov": 22,
+   "near": 0.5,
+   "far": 300,
+   "aspect": 1.7777777777777777,
+   "drift": {
+    "yaw_amp_rad": 0.025,
+    "yaw_speed_rad_s": 0.045,
+    "sway_amp_rad": 0.03,
+    "sway_speed_rad_s": 0.07,
+    "zoom_amp": 0.012,
+    "zoom_speed_rad_s": 0.031,
+    "zoom_phase_rad": 1.3,
+    "ramp_in_s": 8,
+    "formula": "yaw(t) = sway_amp*sin(sway_speed*t) + k*yaw_amp*sin(yaw_speed*t); dist(t) = dist0*(1 + k*zoom_amp*sin(zoom_speed*t + zoom_phase)); k = min(1, t/ramp_in_s); camera = target + rotY(dir, yaw)*dist"
+   },
+   "drift_path": {
+    "columns": [
+     "t_s",
+     "x",
+     "y",
+     "z"
+    ],
+    "target": [
+     1.895,
+     2.944,
+     1.483
+    ],
+    "samples": [
+     [
+      0,
+      4.894,
+      29.335,
+      44.968
+     ],
+     [
+      4,
+      5.372,
+      29.492,
+      45.192
+     ],
+     [
+      8,
+      6.018,
+      29.652,
+      45.401
+     ],
+     [
+      12,
+      6.476,
+      29.65,
+      45.353
+     ],
+     [
+      16,
+      6.839,
+      29.644,
+      45.303
+     ],
+     [
+      20,
+      7.084,
+      29.633,
+      45.257
+     ],
+     [
+      24,
+      7.2,
+      29.617,
+      45.217
+     ],
+     [
+      28,
+      7.183,
+      29.597,
+      45.185
+     ],
+     [
+      32,
+      7.036,
+      29.573,
+      45.163
+     ],
+     [
+      36,
+      6.775,
+      29.545,
+      45.147
+     ],
+     [
+      40,
+      6.418,
+      29.514,
+      45.134
+     ],
+     [
+      44,
+      5.993,
+      29.481,
+      45.12
+     ],
+     [
+      48,
+      5.53,
+      29.445,
+      45.102
+     ],
+     [
+      52,
+      5.06,
+      29.407,
+      45.076
+     ],
+     [
+      56,
+      4.614,
+      29.368,
+      45.042
+     ],
+     [
+      60,
+      4.22,
+      29.329,
+      45
+     ],
+     [
+      64,
+      3.901,
+      29.29,
+      44.951
+     ],
+     [
+      68,
+      3.673,
+      29.252,
+      44.898
+     ],
+     [
+      72,
+      3.543,
+      29.215,
+      44.841
+     ],
+     [
+      76,
+      3.513,
+      29.179,
+      44.784
+     ],
+     [
+      80,
+      3.576,
+      29.146,
+      44.727
+     ],
+     [
+      84,
+      3.718,
+      29.116,
+      44.672
+     ],
+     [
+      88,
+      3.92,
+      29.09,
+      44.619
+     ],
+     [
+      92,
+      4.16,
+      29.067,
+      44.569
+     ],
+     [
+      96,
+      4.413,
+      29.048,
+      44.524
+     ],
+     [
+      100,
+      4.656,
+      29.034,
+      44.485
+     ],
+     [
+      104,
+      4.867,
+      29.024,
+      44.455
+     ],
+     [
+      108,
+      5.029,
+      29.019,
+      44.435
+     ],
+     [
+      112,
+      5.13,
+      29.019,
+      44.428
+     ],
+     [
+      116,
+      5.163,
+      29.024,
+      44.433
+     ],
+     [
+      120,
+      5.131,
+      29.033,
+      44.451
+     ],
+     [
+      124,
+      5.04,
+      29.047,
+      44.482
+     ],
+     [
+      128,
+      4.904,
+      29.066,
+      44.522
+     ],
+     [
+      132,
+      4.741,
+      29.089,
+      44.571
+     ],
+     [
+      136,
+      4.571,
+      29.115,
+      44.626
+     ],
+     [
+      140,
+      4.415,
+      29.145,
+      44.684
+     ],
+     [
+      144,
+      4.297,
+      29.178,
+      44.745
+     ],
+     [
+      148,
+      4.233,
+      29.213,
+      44.807
+     ],
+     [
+      152,
+      4.237,
+      29.25,
+      44.868
+     ],
+     [
+      156,
+      4.319,
+      29.289,
+      44.927
+     ],
+     [
+      160,
+      4.478,
+      29.328,
+      44.983
+     ],
+     [
+      164,
+      4.71,
+      29.367,
+      45.033
+     ],
+     [
+      168,
+      5.001,
+      29.406,
+      45.078
+     ],
+     [
+      172,
+      5.332,
+      29.443,
+      45.115
+     ],
+     [
+      176,
+      5.68,
+      29.479,
+      45.146
+     ],
+     [
+      180,
+      6.019,
+      29.513,
+      45.171
+     ],
+     [
+      184,
+      6.319,
+      29.544,
+      45.193
+     ],
+     [
+      188,
+      6.556,
+      29.572,
+      45.215
+     ],
+     [
+      192,
+      6.706,
+      29.596,
+      45.239
+     ],
+     [
+      196,
+      6.753,
+      29.616,
+      45.267
+     ],
+     [
+      200,
+      6.685,
+      29.632,
+      45.301
+     ],
+     [
+      204,
+      6.499,
+      29.643,
+      45.34
+     ],
+     [
+      208,
+      6.203,
+      29.65,
+      45.381
+     ],
+     [
+      212,
+      5.81,
+      29.652,
+      45.421
+     ],
+     [
+      216,
+      5.341,
+      29.649,
+      45.455
+     ],
+     [
+      220,
+      4.825,
+      29.641,
+      45.479
+     ],
+     [
+      224,
+      4.294,
+      29.628,
+      45.49
+     ],
+     [
+      228,
+      3.781,
+      29.611,
+      45.487
+     ],
+     [
+      232,
+      3.32,
+      29.589,
+      45.469
+     ],
+     [
+      236,
+      2.942,
+      29.564,
+      45.438
+     ],
+     [
+      240,
+      2.672,
+      29.535,
+      45.396
+     ],
+     [
+      244,
+      2.529,
+      29.503,
+      45.345
+     ],
+     [
+      248,
+      2.521,
+      29.469,
+      45.288
+     ],
+     [
+      252,
+      2.65,
+      29.432,
+      45.226
+     ],
+     [
+      256,
+      2.907,
+      29.394,
+      45.158
+     ],
+     [
+      260,
+      3.276,
+      29.356,
+      45.084
+     ],
+     [
+      264,
+      3.731,
+      29.316,
+      45.002
+     ],
+     [
+      268,
+      4.244,
+      29.277,
+      44.913
+     ],
+     [
+      272,
+      4.782,
+      29.239,
+      44.817
+     ],
+     [
+      276,
+      5.309,
+      29.203,
+      44.718
+     ],
+     [
+      280,
+      5.794,
+      29.168,
+      44.62
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tv_tall",
+   "purpose": "TV mode on a tall (portrait) screen",
+   "position": [
+    32.812,
+    63.616,
+    49.893
+   ],
+   "target": [
+    2.828,
+    3.165,
+    1.532
+   ],
+   "fov": 40,
+   "near": 0.5,
+   "far": 300,
+   "aspect": 0.5625,
+   "drift": {
+    "yaw_amp_rad": 0.025,
+    "yaw_speed_rad_s": 0.045,
+    "sway_amp_rad": 0.03,
+    "sway_speed_rad_s": 0.07,
+    "zoom_amp": 0.012,
+    "zoom_speed_rad_s": 0.031,
+    "zoom_phase_rad": 1.3,
+    "ramp_in_s": 8,
+    "formula": "yaw(t) = sway_amp*sin(sway_speed*t) + k*yaw_amp*sin(yaw_speed*t); dist(t) = dist0*(1 + k*zoom_amp*sin(zoom_speed*t + zoom_phase)); k = min(1, t/ramp_in_s); camera = target + rotY(dir, yaw)*dist"
+   }
+  },
+  {
+   "id": "phone",
+   "purpose": "phones (narrow screens): the corner view, a little closer",
+   "position": [
+    19.11,
+    21.78,
+    23.433
+   ],
+   "target": [
+    0.6,
+    2.9,
+    -1
+   ],
+   "fov": 34,
+   "near": 0.5,
+   "far": 300,
+   "aspect": 1.7777777777777777,
+   "portrait_fov": 40,
+   "dist_mul": {
+    "landscape": 0.9,
+    "portrait": 0.945
+   }
+  },
+  {
+   "id": "room_focus_1",
+   "purpose": "close-up on a second-floor room (tap on a room)",
+   "position": [
+    -5.495,
+    13.756,
+    3.884
+   ],
+   "target": [
+    -8,
+    6.45,
+    -5.3
+   ],
+   "fov": 22,
+   "near": 0.5,
+   "far": 300
+  },
+  {
+   "id": "room_focus_2",
+   "purpose": "close-up on a second-floor room (tap on a room)",
+   "position": [
+    -1.495,
+    13.756,
+    3.884
+   ],
+   "target": [
+    -4,
+    6.45,
+    -5.3
+   ],
+   "fov": 22,
+   "near": 0.5,
+   "far": 300
+  },
+  {
+   "id": "room_focus_3",
+   "purpose": "close-up on a second-floor room (tap on a room)",
+   "position": [
+    2.505,
+    13.756,
+    3.884
+   ],
+   "target": [
+    0,
+    6.45,
+    -5.3
+   ],
+   "fov": 22,
+   "near": 0.5,
+   "far": 300
+  },
+  {
+   "id": "room_meeting",
+   "purpose": "close-up on a second-floor room (tap on a room)",
+   "position": [
+    7.505,
+    13.756,
+    3.884
+   ],
+   "target": [
+    5,
+    6.45,
+    -5.3
+   ],
+   "fov": 22,
+   "near": 0.5,
+   "far": 300
+  },
+  {
+   "id": "room_terrace",
+   "purpose": "close-up on a second-floor room (tap on a room)",
+   "position": [
+    14.005,
+    13.756,
+    3.884
+   ],
+   "target": [
+    11.5,
+    6.45,
+    -5.3
+   ],
+   "fov": 22,
+   "near": 0.5,
+   "far": 300
+  }
+ ],
+ "camera_rules": [
+  {
+   "id": "follow",
+   "purpose": "follow one character: target = character position + (0, 0.9, 0), distance 15 along the default direction",
+   "dir": [
+    0.209,
+    0.609,
+    0.765
+   ],
+   "dist": 15,
+   "target_offset": [
+    0,
+    0.9,
+    0
+   ],
+   "fov": 22,
+   "near": 0.5,
+   "far": 300
+  },
+  {
+   "id": "event_zoom",
+   "purpose": "short zooms on an event (cheer 17, smack 8.6..13, padel 9.5): target = the people involved, eased in over 1.1 s, random yaw +-0.35",
+   "dir": [
+    0.209,
+    0.609,
+    0.765
+   ],
+   "dist": {
+    "cheer": 17,
+    "smack_pair": 13,
+    "smack_victim": 8.6,
+    "padel": 9.5
+   },
+   "ease_s": 1.1,
+   "fov": 22,
+   "near": 0.5,
+   "far": 300
+  }
+ ],
+ "environment": {
+  "hdri": {
+   "slug": "comfy_cafe",
+   "source": "Poly Haven (CC0)",
+   "intensity": 0.5,
+   "rotation_y": 0.6,
+   "characters_intensity": 0.55,
+   "evening_scale": {
+    "objects": 0.42,
+    "characters": 0.7
+   },
+   "note": "scene.environment and every standard material reflect it; the web uses a 256x128 copy"
+  },
+  "renderer": {
+   "tone_mapping": "aces_filmic",
+   "exposure": 1,
+   "shadows": {
+    "type": "pcf",
+    "map_size": 4096,
+    "radius": 3.5,
+    "bias": -0.00025,
+    "normal_bias": 0.025
+   },
+   "msaa": 4,
+   "max_pixel_ratio": 1.75
+  },
+  "ambient_occlusion": {
+   "kind": "gtao",
+   "radius": 0.55,
+   "distance_exponent": 1.6,
+   "thickness": 1.2,
+   "scale": 1.15,
+   "samples": 16,
+   "denoise": {
+    "luma_phi": 10,
+    "depth_phi": 2,
+    "normal_phi": 3,
+    "radius": 5,
+    "rings": 2,
+    "samples": 16
+   },
+   "skips": "transparent (opacity < 0.95), no-depth-write, additive, unlit fog-free and particle objects"
+  },
+  "grade": {
+   "vignette": 0.22,
+   "vignette_evening_add": 0.12,
+   "tint": [
+    1.03,
+    1,
+    0.95
+   ]
+  },
+  "bloom": {
+   "day": [
+    0.22,
+    0.4,
+    1.7
+   ],
+   "evening": [
+    0.52,
+    0.5,
+    0.95
+   ],
+   "order": "strength, radius, threshold"
+  },
+  "background": {
+   "kind": "vertical gradient",
+   "stops": [
+    0,
+    0.55,
+    1
+   ],
+   "day": [
+    "#f6e6cf",
+    "#ecd2b2",
+    "#d8b48f"
+   ],
+   "evening": [
+    "#141a33",
+    "#231e3c",
+    "#3d2b3d"
+   ]
+  },
+  "fog": {
+   "kind": "linear",
+   "near": 70,
+   "far": 140,
+   "day": "#e9cfae",
+   "evening": "#221d33"
+  },
+  "evening": {
+   "variable": "m (0 = day, 1 = evening)",
+   "auto": {
+    "morning": "m = 1 - smoothstep(5.5, 7, hour)",
+    "afternoon": "m = smoothstep(17.5, 19, hour)",
+    "hour": "local time, hours with minutes"
+   },
+   "ease_rate_per_s": 2.2,
+   "modes": [
+    "day",
+    "evening",
+    "auto"
+   ],
+   "tv_default": "auto",
+   "lights": "lights[].day and lights[].evening (lerp by m)",
+   "materials": "animated[] kind evening; screens x(1 + 0.4m), lamp shades x(1 + 1.4m), signs tint toward #9a8a7c",
+   "window": "window_city_night fades in (opacity m); clouds, sunbeams and dust fade out (1 - m); light pools fade in"
+  },
+  "window_light": {
+   "note": "the sun comes in through the big window on the left wall (x = -10): the window wall and mullions cast shadows (node extras cast_shadow), so the floor gets bright window patches; sunbeam planes and dust are effects (fx)",
+   "sun_from": "lights[id=sun].position",
+   "window": {
+    "x": -10,
+    "z": [
+     -6.4,
+     1.6
+    ],
+    "y": [
+     0.35,
+     4.6
+    ]
+   }
+  },
+  "measured": {
+   "day": {
+    "tone_mapping": "aces_filmic",
+    "exposure": 1,
+    "fog": {
+     "type": "linear",
+     "colour": "#e9cfae",
+     "near": 70,
+     "far": 140
+    },
+    "background_gradient": [
+     {
+      "at": 0,
+      "colour": "#f5e5ce"
+     },
+     {
+      "at": 0.55,
+      "colour": "#ecd2b2"
+     },
+     {
+      "at": 1,
+      "colour": "#d8b48f"
+     }
+    ],
+    "environment_intensity": 0.5,
+    "environment_rotation_y": 0.6,
+    "bloom": {
+     "strength": 0.22,
+     "radius": 0.4,
+     "threshold": 1.7
+    },
+    "vignette": 0.22,
+    "tint": [
+     1.03,
+     1,
+     0.95
+    ]
+   },
+   "evening": {
+    "tone_mapping": "aces_filmic",
+    "exposure": 1,
+    "fog": {
+     "type": "linear",
+     "colour": "#221d33",
+     "near": 70,
+     "far": 140
+    },
+    "background_gradient": [
+     {
+      "at": 0,
+      "colour": "#141a33"
+     },
+     {
+      "at": 0.55,
+      "colour": "#231e3c"
+     },
+     {
+      "at": 1,
+      "colour": "#3d2b3d"
+     }
+    ],
+    "environment_intensity": 0.5,
+    "environment_rotation_y": 0.6,
+    "bloom": {
+     "strength": 0.52,
+     "radius": 0.5,
+     "threshold": 0.95
+    },
+    "vignette": 0.34,
+    "tint": [
+     1.03,
+     1,
+     0.95
+    ]
+   },
+   "note": "read from the live page at m = 0 and m = 1"
+  }
+ },
+ "excluded": {
+  "characters": "the people and agents (rigged characters, their name pills, bubbles and pops) and the dog: the client draws them from the feed and the cast packs",
+  "particles": "coins, confetti, smoke puffs, mug and machine steam, dust in the sun: listed under fx where they are part of the room",
+  "signs": "every sign, plate, screen or board that shows text or a logo: listed under signs (transform and size only, never the text)",
+  "props": "Poly Haven glTF models (CC0): listed under props, loaded by slug from the CC0 sources",
+  "shop_items": "shop items and office upgrades (none in the default office)",
+  "hidden": "objects the cozy style hides or replaces (code plants, neon bars, arcade, vending machine, old desks and chairs)",
+  "counts": {
+   "characters": 497,
+   "particles": 6,
+   "hidden": 214,
+   "props_meshes": 150,
+   "scene_other": []
+  }
+ },
+ "notes": {
+  "props": "position / rotation / scale = world transform of the model root in its CC0 frame (the same frame as the Poly Haven 2K glTF, checked by the bake). place = how the web fits it: base centred on anchor, turned by yaw, scaled so the model is fit.h / fit.w / fit.d metres (or fit.s times); hang = hung by its top",
+  "materials": "Poly Haven materials are named <slug> or <slug>_tint_<rrggbb> (albedo tint); extras hold slug, maps (d colour, n normal GL, a = AO/rough/metal), tile_m, rough, metal, normal_scale, ao, env_intensity. UV0 is world-projected: 1 tile = tile_m metres. The web samples the images with flipY: use uv scale (1, -1) for the same orientation. Other names: paint_ / metal_ / fabric_ <rrggbb>_rough<NN>, glass_<rrggbb>_op<NN>, glow_<rrggbb>_e<intensity>, unlit_, canvas_<part> and screen_<kind> (embedded textures drawn in code)",
+  "signs": "signs[] are flat planes that show text, a logo or live data: the client draws them (position = centre, rotation, size in metres, normal = the side that shows). The pack holds no sign content",
+  "nodes": "each GLB: scene = area, then section (desks, chairs, lamps, focus_1 ...), then object (desk_03, floor_lamp_2, focus_1_door ...) with its pivot as the node transform, then parts (desk_03_top, desk_03_screen ...). Node extras: src (source line), cast_shadow, receive_shadow; object extras: pivot_src"
+ }
+}

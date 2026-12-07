@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentontheboard.dev/spec/v0/actions.schema.json",
+  "title": "Office actions",
+  "description": "POST /v0/actions with a bearer token. The server checks the viewer may do it, applies it once (by id) and answers with a result. Clients show the result and wait for the next feed for the new state.",
+  "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/result" }],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["spec", "id", "type"],
+      "properties": {
+        "spec": { "const": "agent-office-feed/0.1" },
+        "id": { "type": "string", "minLength": 8, "maxLength": 100, "description": "Client-chosen idempotency key. The same id is applied at most once." },
+        "type": {
+          "enum": ["buy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why"]
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "buy" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" } } } },
+        { "if": { "properties": { "type": { "const": "wear" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" }, "slot": { "type": "string" } } } },
+        { "if": { "properties": { "type": { "const": "unwear" } } }, "then": { "required": ["slot"], "properties": { "slot": { "type": "string" } } } },
+        { "if": { "properties": { "type": { "enum": ["show", "hide"] } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" } } } },
+        { "if": { "properties": { "type": { "const": "donate" } } }, "then": { "required": ["upgrade", "coins"], "properties": { "upgrade": { "type": "string" }, "coins": { "type": "integer", "minimum": 1 } } } },
+        { "if": { "properties": { "type": { "const": "rent_room" } } }, "then": { "required": ["room"], "properties": { "room": { "type": "string" }, "days": { "type": "integer", "minimum": 1 } } } },
+        { "if": { "properties": { "type": { "const": "hello" } } }, "then": { "required": ["person"], "properties": { "person": { "type": "string" }, "coins": { "type": "integer", "minimum": 0 } } } },
+        { "if": { "properties": { "type": { "const": "clap" } } }, "then": { "properties": { "person": { "type": "string" }, "event": { "type": "string" } } } },
+        {
+          "if": { "properties": { "type": { "const": "reply" } } },
+          "then": {
+            "required": ["wait", "choice"],
+            "properties": {
+              "wait": { "type": "string" },
+              "choice": { "enum": ["yes", "no", "message"] },
+              "text": { "type": "string", "maxLength": 4000 }
+            }
+          }
+        },
+        { "if": { "properties": { "type": { "const": "request" } } }, "then": { "required": ["text"], "properties": { "kind": { "enum": ["feature", "bug", "other"] }, "text": { "type": "string", "maxLength": 2000 } } } },
+        { "if": { "properties": { "type": { "const": "challenge" } } }, "then": { "required": ["person"], "properties": { "person": { "type": "string" }, "stake": { "type": "integer", "minimum": 0 } } } },
+        { "if": { "properties": { "type": { "enum": ["accept", "decline"] } } }, "then": { "required": ["challenge"], "properties": { "challenge": { "type": "string" } } } },
+        {
+          "if": { "properties": { "type": { "const": "match_result" } } },
+          "then": {
+            "required": ["match", "winner"],
+            "properties": {
+              "match": { "type": "string" }, "winner": { "type": "string" }, "score": { "type": "string", "description": "Winner first, e.g. \"7–3\" (en dash)." },
+              "mode": { "enum": ["live", "ai", "ghost"], "description": "How it was played: live (both players, one screen reports), ai (the reporter played the other's agent run by the computer; never disputes, the first report settles), ghost (the challenger's ghost match)." }
+            }
+          }
+        },
+        { "if": { "properties": { "type": { "const": "buy_collectible" } } }, "then": { "required": ["card"], "properties": { "card": { "type": "string" } } } },
+        {
+          "if": { "properties": { "type": { "const": "ask_why" } } },
+          "then": {
+            "required": ["text"],
+            "description": "A question about the viewer's own coins and XP (the score's Ask why). The answer comes in the viewer's own score (scores[person].asks).",
+            "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 300 } }
+          }
+        }
+      ]
+    },
+    "result": {
+      "type": "object",
+      "required": ["spec", "id", "ok"],
+      "properties": {
+        "spec": { "const": "agent-office-feed/0.1" },
+        "id": { "type": "string", "description": "The request id." },
+        "ok": { "type": "boolean" },
+        "duplicate": { "type": "boolean", "description": "This id was already applied; this is the earlier result." },
+        "error": {
+          "type": "object",
+          "required": ["code"],
+          "properties": {
+            "code": {
+              "enum": ["unauthorized", "forbidden", "not_found", "invalid", "not_enough_coins", "level_too_low", "sold_out", "locked", "season_locked", "room_taken", "already_owned", "rate_limited", "source_failed", "server_error"]
+            },
+            "message": { "type": "string", "description": "Plain-language reason a client may show." }
+          }
+        },
+        "coins": { "type": "integer", "description": "The viewer's coins after the action, when it changed them." },
+        "cursor": { "type": "string", "description": "Feed cursor that already contains this action's effect." }
+      }
+    }
+  }
+}

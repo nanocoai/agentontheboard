@@ -1,0 +1,28 @@
+{
+  "name": "agent-office-server",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Office Server for Agent Office: connectors, rules engine, per-viewer feed, actions, live socket",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "demo": "OFFICE_DEMO_SECRET=demo-only-not-a-secret node src/main.ts --config examples/office.demo.yaml --port 8480",
+    "check": "node src/main.ts --check",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test --test-concurrency=1 'test/*.test.ts' 'src/connectors/*/*.test.ts'"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "jose": "6.2.19",
+    "ws": "8.23.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/ws": "8.18.2",
+    "typescript": "6.0.3"
+  }
+}

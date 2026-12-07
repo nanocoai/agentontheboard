@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0. The share picture (1200x630): site/tools/make-media.sh renders it with headless Chrome. -->
+<html lang="en"><head><meta charset="utf-8"><title>Agent Office share picture</title>
+<style>
+  html, body { margin: 0; }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c1f2c;
+    background: radial-gradient(700px 420px at 0% 0%, rgba(255, 180, 107, .35), transparent 70%), radial-gradient(rgba(126, 104, 74, .16) 1px, transparent 1.2px) 0 0 / 22px 22px, #f5eee5; }
+  .text { position: absolute; left: 64px; top: 70px; width: 470px; }
+  .brand { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+  .brand img { width: 56px; height: 56px; border-radius: 14px; box-shadow: 0 4px 10px rgba(10, 15, 30, .25); }
+  h1 { margin: 44px 0 0; font-size: 66px; line-height: 1.02; letter-spacing: -.045em; font-weight: 850; }
+  h1 span { white-space: nowrap; background: linear-gradient(transparent 60%, #ffd54a 60%, #ffd54a 90%, transparent 90%); }
+  p { margin: 28px 0 0; font-size: 24px; line-height: 1.4; color: #474c60; }
+  .shot { position: absolute; left: 580px; top: 92px; width: 700px; border-radius: 18px; overflow: hidden; background: #0d1430; box-shadow: 0 30px 70px -10px rgba(28, 31, 44, .4); transform: rotate(-3deg); border: 1px solid rgba(10, 15, 30, .15); }
+  .bar { height: 30px; display: flex; gap: 8px; align-items: center; padding: 0 12px; background: #1d2336; }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; } .bar i:nth-child(2) { background: #febc2e; } .bar i:nth-child(3) { background: #28c840; }
+  .shot img { display: block; width: 100%; }
+  .tiles { position: absolute; left: 520px; top: 440px; display: flex; gap: 12px; }
+  .tiles img { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 12px 26px -8px rgba(10, 15, 30, .55); }
+  .tiles img:nth-child(1) { transform: rotate(-8deg); } .tiles img:nth-child(2) { transform: rotate(5deg) translateY(-10px); }
+</style></head>
+<body>
+  <div class="text">
+    <div class="brand"><img src="../src/icon.svg" alt="">Agent Office</div>
+    <h1>See your team and its agents <span>at work.</span></h1>
+    <p>A live 3D office. Coins and XP for real work. Self-hosted and open source.</p>
+  </div>
+  <div class="shot"><div class="bar"><i></i><i></i><i></i></div><img src="../src/media/office-evening.webp" alt=""></div>
+  <div class="tiles"><img src="../src/media/bot-mint.webp" alt=""><img src="../src/media/bot-coral.webp" alt=""></div>
+</body></html>

@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "glow_ffc27a_e2"
+albedo_color = Color(1, 0.7607843, 0.47843137, 1)
+roughness = 0.5
+emission_enabled = true
+emission = Color(1, 0.7607843, 0.47843137, 1)
+emission_energy_multiplier = 2.0
+metadata/evening_gain = 1.4
+metadata/base_energy = 2.0

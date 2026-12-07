@@ -1,0 +1,69 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Agent Office"
+config/description="A 3D office that shows a team's humans and AI agents at work."
+config/version="0.1.0"
+run/main_scene="res://app/main.tscn"
+run/main_scene.on_device_tests="res://tests/on_device.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/bg_color=Color(0.039, 0.059, 0.118, 1)
+boot_splash/show_image=false
+config/icon="res://app/icon.svg"
+
+[autoload]
+
+Feed="*res://app/feed/feed_store.gd"
+Bench="*res://app/bench/bench.gd"
+Layout="*res://app/ui/layout.gd"
+Quality="*res://app/ui/quality.gd"
+Packs="*res://app/packs/pack_store.gd"
+Link="*res://app/net/office_link.gd"
+Sfx="*res://app/sound/sfx.gd"
+
+[debug]
+
+gdscript/warnings/untyped_declaration=1
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/office_tools/plugin.cfg")
+
+[filesystem]
+
+import/fbx2gltf/enabled=false
+import/blender/enabled=false
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+global_illumination/gi/use_half_resolution=true
+textures/default_filters/anisotropic_filtering_level=4
+environment/ssil/quality=1
+environment/volumetric_fog/volume_size=96
+lightmapping/bake_quality/medium_quality_ray_count=64
+lightmapping/bake_performance/max_rays_per_pass=32
+anti_aliasing/quality/use_taa=true
+anti_aliasing/quality/use_taa.mobile=false
+occlusion_culling/use_occlusion_culling=true
+environment/screen_space_reflection/roughness_quality=1

@@ -1,0 +1,124 @@
+# Example office.yaml: every section, with made-up people and example.com hosts. Copy it, change it, then check it:
+#   node src/main.ts --config office.yaml --check
+# The JSON Schema is schema/office.schema.json. Tokens and secrets never go in this file: each source names the
+# environment variable that holds them (token_env, secret_env).
+
+office:
+  id: example
+  name: Example Office
+  timezone: America/New_York
+  # Waits only count these hours (rules.waits.clock: work_hours).
+  work_hours: { days: [mon, tue, wed, thu, fri], start: "09:00", end: "18:00" }
+  theme: { sign_text: "EXAMPLE CO", accent: "#2f6fed" }
+  layout: { ref: "default:studio", floors: [ground] }
+  currency: { name: coins, symbol: "◉" }
+  links: { handbook: "https://wiki.example.com/office" }
+  # Asset packs the client downloads (sha256 is computed when not given).
+  packs:
+    - { id: example-skins, version: "1.0.0", license: CC-BY-4.0, dir: ./packs/example-skins, public: true }
+
+people:
+  - id: alice
+    kind: human
+    name: Alice Example
+    title: Engineering lead
+    joined_at: "2026-01-12T09:00:00Z"
+    seat: desk_05
+    # companion: a pet that follows Alice round the office (a cast entry of kind pet)
+    avatar: { cast: "default:bot-mint", name: Boxley, colour: "#3fcf9f", companion: "default:robo-pup" }
+    # How each source names this person (a connector plugin can add its own namespace).
+    identities: { email: alice@example.com, github: alice-gh }
+  - id: bob
+    kind: human
+    name: Bob Example
+    joined_at: "2026-02-02T09:00:00Z"
+    seat: desk_01
+    avatar: { cast: "default:bot-coral" }
+    identities: { email: bob@example.com, github: [bob-gh, bob-old-gh] }
+  - id: carol
+    kind: human
+    name: Carol Example
+    joined_at: "2026-11-30T09:00:00Z"
+    seat: desk_06
+    identities: { email: carol@example.com, github: carol-gh }
+  # An agent with an owner: its work pays its owner (rules.fold_agents).
+  - { id: alice-reviewer, kind: agent, name: Reviewer, owner: alice, shown: false, identities: { github: alice-review-bot } }
+
+sources:
+  # GitHub, repos mode: merges, reviews, review requests (open waits) and comments of these repos.
+  - id: github
+    type: github
+    token_env: GITHUB_TOKEN
+    poll_seconds: 120
+    repos:
+      - web
+      - api
+      # a private repo: only these people read its titles and links (others see the points, not the text)
+      - { name: payroll, privacy: private, readers: [alice, bob] }
+    options:
+      org: example-org
+      fix_label: customer-fix
+
+  # Connector plugins (folders under src/connectors/) add more source types, such as a board hub; each one's
+  # README has its options.
+
+  # A webhook: any tool posts signed event batches to /v0/hooks/ci with the headers X-Office-Delivery (a unique
+  # id), X-Office-Timestamp (Unix seconds) and X-Office-Signature: sha256=<HMAC-SHA256 of
+  # "<delivery>.<timestamp>.<raw body>">. Deliveries more than 5 minutes old and repeated ids are refused
+  # (spec/docs/transport.md, "Webhooks").
+  - id: ci
+    type: webhook
+    secret_env: CI_WEBHOOK_SECRET
+    privacy: members
+
+  # A REST endpoint that returns the same document as the webhook (polled; the cursor is passed back as ?since=).
+  - id: helpdesk
+    type: rest
+    url: https://helpdesk.example.com/api/office-events
+    token_env: HELPDESK_TOKEN
+    poll_seconds: 300
+    privacy: members
+
+# OIDC sign-in. The client signs in with PKCE; the server checks each token against the provider's JWKS.
+auth:
+  type: oidc
+  issuer: https://login.example.com
+  client_id: agent-office
+  audience: agent-office
+  # offline_access gives the apps a refresh token: people stay signed in between starts
+  scopes: [openid, email, profile, offline_access]
+  # the admin page, and the apps' sign-in in the browser (a loopback address, any port: RFC 8252)
+  redirect_uris: ["https://office.example.com/admin", "http://127.0.0.1/callback"]
+  # phones sign in with a code (the device authorization grant, RFC 8628): allow that grant for this client at the
+  # provider. Unset: phones use it when the provider offers it; false: never (spec/docs/auth.md)
+  device_grant: true
+  person_claim: email
+  admin_claim: groups
+  admin_values: [office-admins]
+
+admins: [alice]
+
+server:
+  port: 8080
+  public_url: https://office.example.com
+  data_dir: ./data
+  cors_origins: ["https://office.example.com"]
+  trust_proxy: true
+
+# Rules: the defaults are in rules/default.yaml; change only what differs.
+rules:
+  gifts:
+    weekly: { coins: 50, day: mon, at: "09:00" }
+  waits:
+    grace_hours: 4
+    expire_hours: 20
+  earn:
+    doc_posted: { xp: 12 }
+
+# Shop: the default catalogue with a few changes.
+shop:
+  prices: { cap: 30 }
+  remove: [top-hat]
+
+whats_new:
+  - { id: n1, at: "2026-12-01T09:00:00Z", kind: new, title: "The office is open", body: "Your work shows up here as it happens." }

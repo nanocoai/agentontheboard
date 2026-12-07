@@ -1,0 +1,53 @@
+@tool
+extends EditorExportPlugin
+## Pack builds (packs/tools/build-pack.mjs). When the environment variable AO_PACK_ONLY names a pack, an export
+## keeps only that pack's own files, from res://packs/<id>/ or res://packs/private/<id>/, and skips everything
+## else (the app's code, scenes and the other packs). Without AO_PACK_ONLY it changes nothing.
+## A pack's .packignore (one pattern per line, # for notes) leaves out files the app never reads, such as the
+## reference pictures: each pattern is matched against the path inside the pack folder, with * matching any
+## characters (slashes too) and ? any one character but a dot. The character kit's preview sheets are already left
+## out by the export presets.
+## Godot still writes its own bookkeeping files (project.binary and the caches in res://.godot/); the client
+## mounts a pack without replacing files it already has, so those never take the app's place.
+
+var _keep := ""
+var _ignore: PackedStringArray = []
+
+
+func _get_name() -> String:
+	return "AgentOfficePackOnly"
+
+
+func _export_begin(_features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
+	_keep = ""
+	var id := OS.get_environment("AO_PACK_ONLY")
+	if id.is_empty():
+		return
+	for dir in ["res://packs/%s/" % id, "res://packs/private/%s/" % id]:
+		if FileAccess.file_exists(dir + "pack.json"):
+			_keep = dir
+			break
+	if _keep.is_empty():
+		push_error("pack export: no pack.json for pack %s in res://packs/ or res://packs/private/" % id)
+		_keep = "res://packs/%s/" % id
+	_ignore = []
+	var f := FileAccess.open(_keep + ".packignore", FileAccess.READ)
+	if f:
+		for line in f.get_as_text().split("\n"):
+			var t := line.strip_edges()
+			if not t.is_empty() and not t.begins_with("#"):
+				_ignore.append(t)
+	print("[pack export] keeping only %s%s" % [_keep, (" (ignoring %s)" % ", ".join(_ignore)) if not _ignore.is_empty() else ""])
+
+
+func _export_file(path: String, _type: String, _features: PackedStringArray) -> void:
+	if _keep.is_empty():
+		return
+	if not path.begins_with(_keep):
+		skip()
+		return
+	var rel := path.trim_prefix(_keep)
+	for pat in _ignore:
+		if rel.match(pat):
+			skip()
+			return

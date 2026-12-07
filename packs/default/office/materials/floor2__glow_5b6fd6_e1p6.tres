@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "glow_5b6fd6_e1p6"
+albedo_color = Color(0.35686275, 0.43529412, 0.8392157, 1)
+roughness = 0.5
+emission_enabled = true
+emission = Color(0.35686275, 0.43529412, 0.8392157, 1)
+emission_energy_multiplier = 1.6
+metadata/evening_gain = 1.4
+metadata/base_energy = 1.6

@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentontheboard.dev/server/office.schema.json",
+  "title": "Office Server configuration (office.yaml)",
+  "description": "One organization's office: who is in it, which tools it reads, how points work, how people sign in. Secrets never go here: name environment variables instead (token_env, secret_env).",
+  "type": "object",
+  "required": ["office", "people", "auth"],
+  "additionalProperties": false,
+  "properties": {
+    "office": {
+      "type": "object",
+      "required": ["id", "name", "layout"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+        "name": { "type": "string" },
+        "timezone": { "type": "string", "description": "IANA zone, e.g. Europe/Lisbon. Work hours and office days use it." },
+        "work_hours": {
+          "type": "object",
+          "required": ["days", "start", "end"],
+          "additionalProperties": false,
+          "properties": {
+            "days": { "type": "array", "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } },
+            "start": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+            "end": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" }
+          }
+        },
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sign_text": { "type": "string" },
+            "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "logo_url": { "type": "string", "format": "uri" }
+          }
+        },
+        "layout": {
+          "type": "object",
+          "required": ["ref"],
+          "additionalProperties": false,
+          "properties": { "ref": { "type": "string" }, "floors": { "type": "array", "items": { "type": "string" } } }
+        },
+        "packs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "version"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+              "version": { "type": "string" },
+              "license": { "type": "string" },
+              "file": { "type": "string", "description": "A built pack archive, relative to office.yaml." },
+              "files": { "type": "object", "propertyNames": { "pattern": "^[a-z0-9][a-z0-9_-]*$" }, "additionalProperties": { "type": "string" }, "description": "Built archives per platform family, relative to office.yaml, e.g. {desktop: hats-desktop.pck, mobile: hats-mobile.pck} (packs/tools/build-pack.mjs). Listed as builds, with sha256 and size." },
+              "builds": {
+                "type": "object",
+                "description": "Builds hosted elsewhere (a CDN), per platform family; build-pack.mjs prints these values.",
+                "propertyNames": { "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["url", "sha256", "size"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "url": { "type": "string", "format": "uri" },
+                    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                    "size": { "type": "integer", "minimum": 1 },
+                    "format": { "type": "string" }
+                  }
+                }
+              },
+              "dir": { "type": "string", "description": "A pack folder; served file by file with a manifest.json of sha256 sums." },
+              "public": { "type": "boolean" },
+              "url": { "type": "string", "format": "uri" },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        },
+        "currency": { "type": "object", "properties": { "name": { "type": "string" }, "symbol": { "type": "string" } } },
+        "features": { "type": "object", "additionalProperties": { "type": "boolean" } },
+        "links": { "type": "object", "additionalProperties": { "type": "string", "format": "uri" } }
+      }
+    },
+    "people": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/person" }
+    },
+    "sources": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/source" }
+    },
+    "rules": { "type": "object", "description": "Overrides of rules/default.yaml (same shape)." },
+    "shop": {
+      "type": "object",
+      "description": "Catalogue: `catalog` names a YAML file (or default); items add or replace by id; remove drops ids; prices change prices; other sections (rooms, collectibles, upgrades, hello, matches, desk) replace the default's.",
+      "properties": {
+        "catalog": { "type": "string" },
+        "items": { "type": "array", "items": { "type": "object", "required": ["id"] } },
+        "remove": { "type": "array", "items": { "type": "string" } },
+        "prices": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["oidc", "none"] },
+        "issuer": { "type": "string", "format": "uri" },
+        "client_id": { "type": "string" },
+        "audience": { "type": "string" },
+        "scopes": { "type": "array", "items": { "type": "string" } },
+        "redirect_uris": { "type": "array", "items": { "type": "string" } },
+        "device_grant": { "type": "boolean", "description": "Whether the phone apps sign in with a code (the device authorization grant, RFC 8628): true when the provider lets the office's client use it, false never. Unset: phones use it when the provider offers it." },
+        "jwks_uri": { "type": "string", "format": "uri" },
+        "person_claim": { "type": "string", "description": "Claim naming the person: email (default), sub, preferred_username, ..." },
+        "match": { "type": "string", "description": "Identity namespace the claim value is looked up in (email, oidc, ...)." },
+        "admin_claim": { "type": "string", "description": "A claim (string or list) that marks admins, e.g. groups." },
+        "admin_values": { "type": "array", "items": { "type": "string" } },
+        "viewer": { "type": "string", "description": "none mode: every request acts as this person (demos, tests)." },
+        "admin_open": { "type": "boolean", "description": "none mode only: the admin page needs no sign-in (made-up demo data only)." },
+        "impersonate": { "type": "boolean", "description": "none mode only, for tests: a request may act as any person with the X-Office-As header." },
+        "token": { "enum": ["access", "id"] }
+      }
+    },
+    "admins": { "type": "array", "items": { "type": "string" } },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port": { "type": "integer", "minimum": 0, "maximum": 65535 },
+        "host": { "type": "string" },
+        "data_dir": { "type": "string" },
+        "public_url": { "type": "string", "format": "uri" },
+        "cors_origins": { "type": "array", "items": { "type": "string" } },
+        "trust_proxy": { "type": "boolean" }
+      }
+    },
+    "whats_new": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "at", "kind", "title"],
+        "properties": {
+          "id": { "type": "string" }, "at": { "type": "string", "format": "date-time" },
+          "kind": { "enum": ["new", "fix", "roadmap", "request", "note"] },
+          "title": { "type": "string" }, "body": { "type": "string" }, "by": { "type": "string" },
+          "state": { "enum": ["open", "planned", "building", "done", "declined"], "description": "Where an idea is." },
+          "horizon": { "enum": ["next", "later"], "description": "A roadmap item: next (soon) or later." }
+        }
+      }
+    },
+    "demo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seeder": { "type": "boolean", "description": "Play made-up events through the first webhook source (demo offices only)." },
+        "seed": { "type": "integer" },
+        "interval_seconds": { "type": "number", "minimum": 1 }
+      }
+    },
+    "opening": {
+      "type": "object",
+      "description": "Balances carried over from an earlier system as of `at`. Credits, penalties and weekly gifts dated before `at` are part of them and do not pay again.",
+      "required": ["at", "balances"],
+      "additionalProperties": false,
+      "properties": {
+        "at": { "type": "string", "format": "date-time" },
+        "balances": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "xp": { "type": "integer", "minimum": 0 },
+              "earned": { "type": "integer", "minimum": 0 },
+              "penalties": { "type": "integer", "minimum": 0 },
+              "gifts": { "type": "integer" },
+              "spent": { "type": "integer", "minimum": 0, "description": "Coins spent before on things other than items (donations, rent, hello gifts)." },
+              "owned": { "type": "array", "items": { "type": "string" } },
+              "paid": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+              "worn": { "type": "object", "additionalProperties": { "type": "string" } },
+              "shown": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identityValue": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+    "person": {
+      "type": "object",
+      "required": ["id", "kind", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
+        "kind": { "enum": ["human", "agent"] },
+        "name": { "type": "string" },
+        "owner": { "type": "string" },
+        "shown": { "type": "boolean" },
+        "player": { "type": "boolean", "description": "Earns and spends (default: humans and agents without an owner)." },
+        "avatar": {
+          "type": "object",
+          "required": ["cast"],
+          "additionalProperties": false,
+          "properties": {
+            "cast": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9_./-]*$" },
+            "name": { "type": "string" },
+            "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "companion": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9_./-]*$", "description": "A pet that follows this person: <pack id>:<pet id>, a cast entry of kind pet." }
+          }
+        },
+        "seat": { "type": "string" },
+        "title": { "type": "string" },
+        "tagline": { "type": "string" },
+        "joined_at": { "type": "string", "format": "date-time" },
+        "new_until": { "type": "string", "format": "date-time" },
+        "identities": {
+          "type": "object",
+          "description": "This person's names in each source: github (login), email, oidc (subject), or a connector plugin's namespace.",
+          "additionalProperties": { "$ref": "#/$defs/identityValue" }
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" }, "name": { "type": "string" }, "path": { "type": "string" },
+        "privacy": { "enum": ["public", "members", "private"] },
+        "readers": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+        "type": { "type": "string", "description": "github | webhook | rest, or a connector plugin's type (a folder under src/connectors/)" },
+        "enabled": { "type": "boolean" },
+        "privacy": { "enum": ["public", "members", "private"], "description": "Default privacy of this source's scopes (default members)." },
+        "readers": { "type": "array", "items": { "type": "string" }, "description": "Who may read private scopes that list no readers of their own." },
+        "scopes": { "type": "array", "items": { "$ref": "#/$defs/scope" } },
+        "token_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+        "secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+        "base_url": { "type": "string", "format": "uri" },
+        "url": { "type": "string", "format": "uri" },
+        "repos": { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/scope" }] } },
+        "boards": { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/scope" }] } },
+        "poll_seconds": { "type": "number", "minimum": 5 },
+        "mode": { "enum": ["live", "recorded"], "description": "recorded: read `fixture` instead of the network (tests, parity, demos)." },
+        "fixture": { "type": "string" },
+        "options": { "type": "object" }
+      }
+    }
+  }
+}

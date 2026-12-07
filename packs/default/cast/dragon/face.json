@@ -1,0 +1,127 @@
+{
+  "id": "dragon",
+  "kit": "agent-office-character-kit/0.1",
+  "kind": "pet",
+  "source": {
+    "character": "dragon.mjs",
+    "route": "parts"
+  },
+  "height_m": 0.48,
+  "metresPerModelUnit": 0.48,
+  "bodyTop_m": 0.5213,
+  "frame": "glTF: +Y up, faces +Z, feet at y=0, metres (model space turned by -PI/2 about Y, scaled x0.48)",
+  "bounds_m": {
+    "min": [
+      -0.1872,
+      -0.0021,
+      -0.4293
+    ],
+    "max": [
+      0.1872,
+      0.5213,
+      0.312
+    ]
+  },
+  "bodyBounds_m": {
+    "min": [
+      -0.1872,
+      -0.0021,
+      -0.4293
+    ],
+    "max": [
+      0.1872,
+      0.5213,
+      0.312
+    ]
+  },
+  "face": null,
+  "liveFace": false,
+  "faceNote": "a pet has no live face: its face is part of its model",
+  "clips": {
+    "idle": {
+      "duration": 8,
+      "keys": 241,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1
+    },
+    "walk": {
+      "duration": 0.4,
+      "keys": 13,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1
+    },
+    "sit": {
+      "duration": 4,
+      "keys": 121,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1
+    },
+    "jump": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1
+    },
+    "snap": {
+      "duration": 0.6,
+      "keys": 19,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1
+    }
+  },
+  "pet": {
+    "tricks": [
+      "jump",
+      "snap"
+    ],
+    "walkCycle_s": 0.4,
+    "rig_m": {
+      "body": [
+        0,
+        0.1824
+      ],
+      "head": [
+        0.1056,
+        0.2976
+      ],
+      "tail": [
+        -0.1344,
+        0.1728
+      ],
+      "legTop": 0.1152
+    },
+    "notes": [
+      "walk is one trot cycle at full pace: for a pet moving at v m/s play it at (6 + 3 x min(v, 3)) x walkCycle_s / (2 pi), the web office's dog",
+      "jump and snap play once (loop false): the tricks, in turn, while the pet waits by its person",
+      "sit loops: the pet rests while its person sleeps"
+    ]
+  },
+  "items": [],
+  "glb": {
+    "file": "dragon.glb",
+    "bytes": 572456,
+    "nodes": 9,
+    "meshes": 1,
+    "primitives": 7,
+    "materials": [
+      "body",
+      "belly",
+      "spikes",
+      "wings",
+      "horns",
+      "eyes",
+      "shine"
+    ],
+    "textures": 0,
+    "skins": 1,
+    "joints": 8,
+    "animations": 5,
+    "vertices": 9198,
+    "triangles": 15820
+  }
+}

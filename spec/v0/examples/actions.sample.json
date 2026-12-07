@@ -1,0 +1,9 @@
+[
+  { "spec": "agent-office-feed/0.1", "id": "a-7f3c2e91", "type": "buy", "item": "cap-red" },
+  { "spec": "agent-office-feed/0.1", "id": "a-7f3c2e91", "ok": true, "coins": 115, "cursor": "c-000131" },
+  { "spec": "agent-office-feed/0.1", "id": "a-1b2c3d4e", "type": "reply", "wait": "w-77", "choice": "yes" },
+  { "spec": "agent-office-feed/0.1", "id": "a-99aa00bb", "type": "buy_collectible", "card": "card-09" },
+  { "spec": "agent-office-feed/0.1", "id": "a-99aa00bb", "ok": false, "error": { "code": "season_locked", "message": "Season 2 opens when every Season 1 card has an owner." } },
+  { "spec": "agent-office-feed/0.1", "id": "a-0c0c0c0c", "type": "hello", "person": "carol", "coins": 20 },
+  { "spec": "agent-office-feed/0.1", "id": "a-0d0d0d0d", "type": "donate", "upgrade": "espresso-bar", "coins": 30 }
+]

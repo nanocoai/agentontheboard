@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "paint_14161c_rough35_metal10"
+albedo_color = Color(0.078431375, 0.08627451, 0.10980392, 1)
+metallic = 0.1
+roughness = 0.35
+clearcoat_enabled = true
+clearcoat = 0.35
+clearcoat_roughness = 0.3
+texture_filter = 5

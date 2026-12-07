@@ -1,0 +1,14 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/walnut_veneer/walnut_veneer_diff_1k.jpg" id="1_syspe"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/walnut_veneer/walnut_veneer_nor_gl_1k.jpg" id="2_feesk"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/walnut_veneer/walnut_veneer_arm_1k.jpg" id="3_86m0m"]
+
+[resource]
+resource_name = "walnut_veneer"
+albedo_texture = ExtResource("1_syspe")
+orm_texture = ExtResource("3_86m0m")
+normal_enabled = true
+normal_texture = ExtResource("2_feesk")
+uv1_scale = Vector3(1, -1, 1)
+texture_filter = 5

@@ -1,0 +1,16 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg" id="1_8i4p3"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg" id="2_dtd12"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg" id="3_46cxh"]
+
+[resource]
+resource_name = "painted_plaster_wall_tint_fff7ec"
+albedo_color = Color(1, 0.96862745, 0.9254902, 1)
+albedo_texture = ExtResource("1_8i4p3")
+orm_texture = ExtResource("3_46cxh")
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_dtd12")
+uv1_scale = Vector3(1, -1, 1)
+texture_filter = 5

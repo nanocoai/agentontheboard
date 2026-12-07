@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/brown_leather/brown_leather_albedo_1k.jpg" id="1_s2n6b"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/brown_leather/brown_leather_nor_gl_1k.jpg" id="2_avanb"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/brown_leather/brown_leather_arm_1k.jpg" id="3_h60q8"]
+
+[resource]
+resource_name = "brown_leather"
+albedo_texture = ExtResource("1_s2n6b")
+orm_texture = ExtResource("3_h60q8")
+normal_enabled = true
+normal_texture = ExtResource("2_avanb")
+texture_filter = 5

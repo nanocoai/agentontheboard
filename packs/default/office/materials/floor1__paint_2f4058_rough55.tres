@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "paint_2f4058_rough55"
+albedo_color = Color(0.18431373, 0.2509804, 0.34509805, 1)
+roughness = 0.55
+texture_filter = 5

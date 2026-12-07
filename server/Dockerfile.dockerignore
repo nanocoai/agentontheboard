@@ -1,0 +1,19 @@
+# Build context is the repository root: send only the server and the spec schemas, without tests.
+*
+!server/
+!spec/v0/
+**/node_modules
+server/test
+# tests and their helpers inside connector plugin folders (src/connectors/<name>/)
+server/src/**/*.test.ts
+server/src/**/test-*.ts
+# local state from a run on this machine never goes into an image: databases (with their WAL files), data folders
+# (data_dir, default ./data next to office.yaml) and admin edits
+server/**/data
+server/**/*.db
+server/**/*.db-*
+server/**/*.sqlite
+server/**/*.sqlite-wal
+server/**/*.sqlite-shm
+server/**/*.sqlite-journal
+server/**/*.overrides.yaml

@@ -1,0 +1,19 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/rough_linen/rough_linen_nor_gl_1k.jpg" id="1_xf2ou"]
+
+[resource]
+resource_name = "fabric_9cb59a_rough90"
+albedo_color = Color(0.6117647, 0.70980394, 0.6039216, 1)
+roughness = 0.9
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("1_xf2ou")
+rim_enabled = true
+rim = 0.25
+rim_tint = 0.7
+uv1_scale = Vector3(2.2, 2.2, 2.2)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 2.0
+uv1_world_triplanar = true
+texture_filter = 5

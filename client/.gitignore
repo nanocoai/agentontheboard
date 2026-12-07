@@ -1,0 +1,12 @@
+# Godot caches and builds
+.godot/
+/build/
+*.tmp
+# private packs are linked in locally, never committed here
+/packs/*
+!/packs/default
+!/packs/README.md
+# bake smoke-test outputs (regenerate with tests/make_bake_smoke.gd)
+/tests/bake_smoke.*
+# the iOS Keychain extension, built before an iOS export (native/apple_keychain/build.sh)
+/addons/apple_keychain/

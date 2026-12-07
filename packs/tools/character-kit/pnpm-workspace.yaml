@@ -1,0 +1,6 @@
+# Standalone pnpm project (no workspace packages).
+# Supply chain: resolve only versions that have been on the registry for at least 3 days.
+minimumReleaseAge: 4320
+allowBuilds:
+  # esbuild runs from its @esbuild/<platform> package; its postinstall check is not needed
+  esbuild: false

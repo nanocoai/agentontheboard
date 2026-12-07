@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/white_plaster_rough_01/white_plaster_rough_01_nor_gl_1k.jpg" id="1_lf80f"]
+
+[resource]
+resource_name = "paint_8d6cab_rough80"
+albedo_color = Color(0.5529412, 0.42352942, 0.67058825, 1)
+roughness = 0.8
+normal_enabled = true
+normal_scale = 0.22
+normal_texture = ExtResource("1_lf80f")
+uv1_scale = Vector3(0.9, 0.9, 0.9)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

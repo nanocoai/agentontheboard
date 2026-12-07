@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/dark_wood/dark_wood_diff_1k.jpg" id="1_34q12"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/dark_wood/dark_wood_nor_gl_1k.jpg" id="2_54g8g"]
+[ext_resource type="Texture2D" path="res://packs/default/assets/textures/dark_wood/dark_wood_arm_1k.jpg" id="3_u53u7"]
+
+[resource]
+resource_name = "dark_wood"
+albedo_texture = ExtResource("1_34q12")
+orm_texture = ExtResource("3_u53u7")
+normal_enabled = true
+normal_texture = ExtResource("2_54g8g")
+texture_filter = 5

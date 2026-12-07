@@ -1,0 +1,24 @@
+{
+  "name": "agent-office-character-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Turns a mesh or a procedural model into an Agent Office character: 13-bone rig, move clips, live face atlas, GLB, preview sheet",
+  "scripts": {
+    "bake": "node bake.mjs",
+    "bake:default": "node bake.mjs bots pets --out ../../default/cast",
+    "check": "node check.mjs",
+    "check:default": "node check.mjs ../../default/cast"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "esbuild": "0.24.2",
+    "meshoptimizer": "0.22.0",
+    "three": "0.187.0"
+  }
+}

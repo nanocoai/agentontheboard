@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentontheboard.dev/spec/v0/discovery.schema.json",
+  "title": "Office discovery document",
+  "description": "GET https://<server>/.well-known/agent-office (no auth). The client's connect screen reads it after the user types the server URL.",
+  "type": "object",
+  "required": ["spec_versions", "office", "auth", "endpoints"],
+  "properties": {
+    "spec_versions": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "e.g. [\"agent-office-feed/0.1\"]" },
+    "server": {
+      "type": "object",
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+    },
+    "office": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "name": { "type": "string" }, "logo_url": { "type": "string", "format": "uri" } }
+    },
+    "auth": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["oidc", "none"], "description": "none: a public demo office, read-only." },
+        "issuer": { "type": "string", "format": "uri", "description": "OIDC issuer; the client reads <issuer>/.well-known/openid-configuration." },
+        "client_id": { "type": "string", "description": "Public client id for the native apps (Authorization Code + PKCE, no secret)." },
+        "scopes": { "type": "array", "items": { "type": "string" } },
+        "audience": { "type": "string" },
+        "token": { "enum": ["access", "id"], "description": "Which token clients send as the bearer: the access token (the default), or the ID token when the provider issues opaque access tokens." },
+        "redirect_uris": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Redirects the IdP allows for this client, e.g. http://127.0.0.1/callback (loopback: desktop, and phones that do not sign in with a code)."
+        },
+        "device_grant": { "type": "boolean", "description": "Sign-in with a code on phones (the device authorization grant, RFC 8628): true when the provider lets this client use it, false never. Absent: phones use it when the provider's metadata offers it, and sign in in the browser when the provider refuses to start one." }
+      }
+    },
+    "endpoints": {
+      "type": "object",
+      "required": ["feed", "actions"],
+      "properties": {
+        "feed": { "type": "string", "description": "Absolute or server-relative URL of the snapshot, e.g. /v0/feed" },
+        "actions": { "type": "string" },
+        "live": { "type": "string", "description": "WebSocket URL (wss://...) or server-relative path." },
+        "packs": { "type": "string" }
+      }
+    }
+  }
+}

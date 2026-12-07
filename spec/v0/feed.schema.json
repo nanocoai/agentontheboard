@@ -1,0 +1,740 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentontheboard.dev/spec/v0/feed.schema.json",
+  "title": "Office Feed snapshot",
+  "description": "Everything a client needs to draw one office for one viewer. Built per viewer: private text is removed before sending.",
+  "type": "object",
+  "required": ["spec", "generated_at", "office", "people"],
+  "properties": {
+    "spec": { "const": "agent-office-feed/0.1" },
+    "generated_at": { "$ref": "#/$defs/time" },
+    "cursor": { "type": "string", "description": "Opaque position for delta sync (GET /v0/feed?since=cursor) and for the live socket." },
+    "viewer": { "$ref": "#/$defs/viewer" },
+    "office": { "$ref": "#/$defs/office" },
+    "people": { "type": "array", "items": { "$ref": "#/$defs/person" } },
+    "presence": {
+      "type": "object",
+      "description": "Keyed by person id.",
+      "additionalProperties": { "$ref": "#/$defs/presence" }
+    },
+    "events": {
+      "type": "array",
+      "description": "Recent normalized work events, newest last. Servers send a window (default the last 7 days, at most 500).",
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "waits": { "type": "array", "items": { "$ref": "#/$defs/wait" } },
+    "scores": {
+      "type": "object",
+      "description": "Keyed by person id.",
+      "additionalProperties": { "$ref": "#/$defs/score" }
+    },
+    "team": { "$ref": "#/$defs/team" },
+    "shop": { "$ref": "#/$defs/shop" },
+    "rooms": { "type": "array", "items": { "$ref": "#/$defs/roomState" } },
+    "collectibles": { "$ref": "#/$defs/collectibles" },
+    "matches": { "$ref": "#/$defs/matches" },
+    "whats_new": { "type": "array", "items": { "$ref": "#/$defs/newsItem" } },
+    "live": { "$ref": "#/$defs/liveInfo" }
+  },
+  "$defs": {
+    "packBuild": {
+      "type": "object",
+      "description": "One built archive of a content pack.",
+      "required": ["url", "sha256", "size"],
+      "properties": {
+        "url": { "type": "string", "format": "uri" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Lowercase hex of the file's SHA-256. The client refuses a file that does not match." },
+        "size": { "type": "integer", "minimum": 1, "description": "Bytes. The client stops a download that grows past it." },
+        "format": { "type": "string", "description": "Archive format and the engine version that wrote it, e.g. godot-pck/4.7. A client skips a build it cannot read (an older engine cannot read a newer pack)." }
+      }
+    },
+    "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "time": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "seconds": { "type": "number", "minimum": 0 },
+    "packRef": {
+      "type": "string",
+      "description": "A thing inside a content pack: <pack id>:<item id>, e.g. default:bot-mint.",
+      "pattern": "^[a-z0-9][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9_./-]*$"
+    },
+    "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "visibility": {
+      "type": "string",
+      "enum": ["public", "restricted"],
+      "description": "public: every member of the office may see it. restricted: only people with access to its source; others get it with redacted=true."
+    },
+
+    "viewer": {
+      "type": "object",
+      "description": "Who this snapshot was built for. Null or absent for an anonymous demo feed.",
+      "required": ["person"],
+      "properties": {
+        "person": { "$ref": "#/$defs/id" },
+        "roles": { "type": "array", "items": { "enum": ["member", "admin", "guest"] } },
+        "can": {
+          "type": "array",
+          "description": "Action types this viewer may send (see actions.schema.json). An agent viewer watches: it is never offered an action that spends coins (buy, buy_collectible, donate, rent_room, hello, challenge, accept).",
+          "items": { "type": "string" }
+        }
+      }
+    },
+
+    "office": {
+      "type": "object",
+      "required": ["id", "name", "layout"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "description": "Shown on the office sign and the connect screen." },
+        "timezone": { "type": "string", "description": "IANA zone used for work hours and the evening look, e.g. Europe/Lisbon." },
+        "utc_offset_minutes": { "type": "integer", "minimum": -840, "maximum": 840, "description": "The office's offset from UTC now (office time = UTC + offset), from timezone. Clients that carry no time zone database show office time with it (the evening look)." },
+        "utc_offset_change": {
+          "type": "object",
+          "required": ["at", "utc_offset_minutes"],
+          "description": "The next change of the offset (summer time) within 45 days, if any: clients switch to the new offset at `at` by themselves.",
+          "properties": {
+            "at": { "type": "string", "format": "date-time" },
+            "utc_offset_minutes": { "type": "integer", "minimum": -840, "maximum": 840 }
+          }
+        },
+        "work_hours": {
+          "type": "object",
+          "description": "When wait clocks run and the office lights are on.",
+          "properties": {
+            "days": { "type": "array", "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] } },
+            "start": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" },
+            "end": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" }
+          }
+        },
+        "theme": {
+          "type": "object",
+          "properties": {
+            "sign_text": { "type": "string", "description": "Text on the big office sign." },
+            "accent": { "$ref": "#/$defs/colour" },
+            "logo_url": { "type": "string", "format": "uri" }
+          }
+        },
+        "layout": {
+          "type": "object",
+          "required": ["ref"],
+          "description": "Which office layout to draw, from a pack.",
+          "properties": {
+            "ref": { "$ref": "#/$defs/packRef" },
+            "floors": { "type": "array", "items": { "type": "string" }, "description": "Floor ids to show; default all floors of the layout." }
+          }
+        },
+        "packs": {
+          "type": "array",
+          "description": "Content packs the client must have. A client bundles some packs (e.g. default) and downloads the rest: it takes the build for its platform family, checks size and sha256 before it uses the file, and keeps it (an id and version never change). See docs/packs.md.",
+          "items": {
+            "type": "object",
+            "required": ["id", "version"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+              "version": { "type": "string" },
+              "builds": {
+                "type": "object",
+                "description": "Built archives of the pack, one per platform family: desktop (macOS, Windows, Linux; S3TC/BPTC textures) and mobile (iOS, Android; ETC2/ASTC textures). A client ignores families it does not know.",
+                "propertyNames": { "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+                "additionalProperties": { "$ref": "#/$defs/packBuild" }
+              },
+              "url": { "type": "string", "format": "uri", "description": "One archive for every platform, or the pack folder's manifest.json (the folder form, file by file). Clients prefer their family's build." },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Of the file at url." },
+              "size": { "type": "integer", "minimum": 1, "description": "Bytes of the file at url." },
+              "format": { "type": "string", "description": "Format of the file at url, as in packBuild." },
+              "license": { "type": "string" }
+            }
+          }
+        },
+        "levels": {
+          "type": "array",
+          "description": "XP thresholds and names, lowest first.",
+          "items": {
+            "type": "object",
+            "required": ["xp", "name"],
+            "properties": { "xp": { "type": "integer", "minimum": 0 }, "name": { "type": "string" } }
+          }
+        },
+        "currency": {
+          "type": "object",
+          "properties": { "name": { "type": "string" }, "symbol": { "type": "string" } }
+        },
+        "features": {
+          "type": "object",
+          "description": "Modules this office turned on. Clients hide what is off.",
+          "properties": {
+            "shop": { "type": "boolean" },
+            "collectibles": { "type": "boolean" },
+            "matches": { "type": "boolean" },
+            "focus_rooms": { "type": "boolean" },
+            "smack": { "type": "boolean", "description": "People who wait walk over and tap the late person (visual only)." },
+            "hello": { "type": "boolean" },
+            "claps": { "type": "boolean" },
+            "replies": { "type": "boolean", "description": "Viewers may answer waits from the office." },
+            "whats_new": { "type": "boolean" }
+          },
+          "additionalProperties": { "type": "boolean" }
+        },
+        "links": {
+          "type": "object",
+          "description": "Optional deep links shown in the client.",
+          "additionalProperties": { "type": "string", "format": "uri" }
+        },
+        "rules": {
+          "type": "object",
+          "description": "A summary of how this office scores, for a 'how coins work' page. Clients show it; they never compute scores from it (the scores section is the truth).",
+          "properties": {
+            "earn": {
+              "type": "array",
+              "description": "What pays XP: one line per earn rule that is on.",
+              "items": {
+                "type": "object",
+                "required": ["id", "on"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "on": { "type": "string", "description": "The event kind that pays (event.kind)." },
+                  "to": { "enum": ["actor", "author"], "description": "Who is paid: the person who did it (default) or the author of what it was done to." },
+                  "xp": { "type": "integer" },
+                  "coins": { "type": "integer" },
+                  "variable": { "type": "boolean", "description": "The source states the XP (for example a claim's points)." },
+                  "max_per_day": { "type": "integer", "minimum": 1 }
+                }
+              }
+            },
+            "waits": {
+              "type": "object",
+              "description": "What waiting costs: after grace_hours of counted time, each person waited on loses per_hour XP an hour, up to cap for one wait (cap_shared when the ask named shared_from people or more).",
+              "properties": {
+                "clock": { "enum": ["work_hours", "wall"] },
+                "grace_hours": { "type": "number", "minimum": 0 },
+                "per_hour": { "type": "number", "minimum": 0 },
+                "cap": { "type": "integer", "minimum": 0 },
+                "cap_shared": { "type": "integer", "minimum": 0 },
+                "shared_from": { "type": "integer", "minimum": 1 },
+                "expire_hours": { "type": ["number", "null"] }
+              }
+            },
+            "gifts": {
+              "type": "object",
+              "properties": {
+                "welcome": { "type": "integer", "minimum": 0, "description": "Coins for everyone new." },
+                "weekly": { "type": "integer", "minimum": 0, "description": "Coins for everyone, every week." },
+                "weekly_day": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+                "hello_max": { "type": "integer", "minimum": 0, "description": "The most coins one hello may give." },
+                "new_days": { "type": "integer", "minimum": 0, "description": "How long a person counts as new (people may say hello)." }
+              }
+            },
+            "office_levels": {
+              "type": "array",
+              "description": "The office's own levels (team.office_level), lowest first.",
+              "items": {
+                "type": "object",
+                "required": ["score", "name"],
+                "properties": { "score": { "type": "integer", "minimum": 0 }, "name": { "type": "string" } }
+              }
+            },
+            "presence": {
+              "type": "object",
+              "description": "The windows behind presence.state, for words such as \"Around: seen in the last 30 min\": working is a live task or work in the last working_minutes; around, seen in the last around_minutes; away, seen in the last away_hours; offline, not seen for longer.",
+              "properties": {
+                "working_minutes": { "type": "number", "minimum": 0 },
+                "around_minutes": { "type": "number", "minimum": 0 },
+                "away_hours": { "type": "number", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "person": {
+      "type": "object",
+      "required": ["id", "kind", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "enum": ["human", "agent"] },
+        "name": { "type": "string", "description": "Display name." },
+        "owner": { "$ref": "#/$defs/id", "description": "For an agent: the human who owns it." },
+        "shown": {
+          "type": "boolean",
+          "default": true,
+          "description": "Drawn as a character in the office. A team may show each human's agent persona and fold its other agents into it (shown=false, owner set)."
+        },
+        "avatar": { "$ref": "#/$defs/avatar" },
+        "seat": { "type": "string", "description": "Seat id from the layout; absent = no fixed desk." },
+        "title": { "type": "string" },
+        "tagline": { "type": "string", "description": "The character's catchphrase." },
+        "joined_at": { "$ref": "#/$defs/time" },
+        "new_until": { "$ref": "#/$defs/time", "description": "Shown as new (hello hugs allowed) until this time." }
+      }
+    },
+    "avatar": {
+      "type": "object",
+      "required": ["cast"],
+      "properties": {
+        "cast": { "$ref": "#/$defs/packRef" },
+        "name": { "type": "string", "description": "Character name, e.g. the agent persona's name." },
+        "colour": { "$ref": "#/$defs/colour" },
+        "worn": {
+          "type": "object",
+          "description": "Slot -> shop item id currently worn (hat, glasses, cape, ...).",
+          "additionalProperties": { "type": "string" }
+        },
+        "companion": { "$ref": "#/$defs/packRef", "description": "A pet or companion that follows this character." }
+      }
+    },
+
+    "presence": {
+      "type": "object",
+      "required": ["state"],
+      "properties": {
+        "state": {
+          "enum": ["working", "around", "away", "offline"],
+          "description": "working: active now (recent work or a live task). around: seen recently. away/offline: not here (the character sleeps or is absent)."
+        },
+        "since": { "$ref": "#/$defs/time" },
+        "last_active_at": { "$ref": "#/$defs/time" },
+        "task": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "until": { "$ref": "#/$defs/time" },
+            "redacted": { "type": "boolean" }
+          }
+        },
+        "activity": { "type": "string", "description": "Short line of what they are doing, e.g. 'Reviewing a pull request'." },
+        "watching": { "type": "boolean", "description": "Has the office open right now." }
+      }
+    },
+
+    "subject": {
+      "type": "object",
+      "description": "What an event or wait is about.",
+      "properties": {
+        "kind": { "enum": ["pull_request", "issue", "thread", "task", "doc", "design", "release", "other"] },
+        "ref": { "type": "string", "description": "Source reference, e.g. repo#123 or a thread id." },
+        "title": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "redacted": { "type": "boolean" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["id", "at", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "at": { "$ref": "#/$defs/time" },
+        "kind": {
+          "description": "Normalized work or game event. Unknown kinds must be ignored by clients.",
+          "enum": [
+            "post", "reply", "ask", "answer", "fast_answer",
+            "review_requested", "approved", "changes_requested", "merged",
+            "task_created", "task_done", "doc_posted", "design_approved", "fix_shipped",
+            "wait_opened", "wait_closed", "penalty",
+            "gift", "purchase", "donation", "room_rented", "collectible_bought",
+            "level_up", "hello", "clap", "match_challenge", "match_result", "joined"
+          ]
+        },
+        "actor": { "$ref": "#/$defs/id", "description": "Person who did it (for agents, the agent id; see person.owner)." },
+        "targets": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "subject": { "$ref": "#/$defs/subject" },
+        "text": { "type": "string", "description": "Short human line, e.g. 'Merged the login fix'. Absent when redacted." },
+        "source": { "type": "string", "description": "Connector id that produced it, e.g. github." },
+        "visibility": { "$ref": "#/$defs/visibility" },
+        "redacted": { "type": "boolean" },
+        "score": { "$ref": "#/$defs/delta" }
+      }
+    },
+    "delta": {
+      "type": "object",
+      "description": "What an event paid or cost, per person.",
+      "properties": {
+        "person": { "$ref": "#/$defs/id" },
+        "xp": { "type": "integer" },
+        "coins": { "type": "integer" },
+        "rule": { "type": "string", "description": "Rule id from the server's rules config, e.g. merge." }
+      }
+    },
+    "wait": {
+      "type": "object",
+      "required": ["id", "from", "to", "since"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "from": { "$ref": "#/$defs/id", "description": "Who is waiting (the asker)." },
+        "to": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "Who it waits on." },
+        "since": { "$ref": "#/$defs/time" },
+        "kind": { "enum": ["question", "review", "request", "problem", "task", "update", "other"] },
+        "subject": { "$ref": "#/$defs/subject" },
+        "text": { "type": "string", "description": "The ask in one line. Absent when redacted." },
+        "full_text": { "type": "string", "description": "The whole ask, for the opened-wait view. Absent when redacted." },
+        "summary": { "type": "string" },
+        "refs": { "type": "array", "items": { "type": "string" } },
+        "follow_ups": {
+          "type": "array",
+          "description": "What the asker added later in the same thread, oldest first (at most three), for the opened-wait view. Markdown like full_text. Absent when redacted.",
+          "items": {
+            "type": "object",
+            "required": ["at", "text"],
+            "properties": { "at": { "$ref": "#/$defs/time" }, "text": { "type": "string" } }
+          }
+        },
+        "links": {
+          "type": "array",
+          "description": "Where refs go, such as a pull request's page (http or https). Absent when redacted.",
+          "items": {
+            "type": "object",
+            "required": ["ref", "url"],
+            "properties": { "ref": { "type": "string" }, "url": { "type": "string", "format": "uri" } }
+          }
+        },
+        "visibility": { "$ref": "#/$defs/visibility" },
+        "redacted": { "type": "boolean" },
+        "penalty": {
+          "type": "object",
+          "properties": {
+            "now": { "type": "integer", "minimum": 0, "description": "Points this wait costs its targets so far (per target)." },
+            "cap": { "type": "integer", "minimum": 0 },
+            "clock_seconds": { "type": "number", "minimum": 0, "description": "Counted (work-hours) time so far." },
+            "grace_seconds": { "type": "number", "minimum": 0 }
+          }
+        },
+        "reply": {
+          "type": "object",
+          "description": "Present when the viewer may answer this wait from the office (action reply).",
+          "properties": {
+            "options": { "type": "array", "items": { "enum": ["yes", "no", "message"] } },
+            "thread_url": { "type": "string", "format": "uri" }
+          }
+        }
+      }
+    },
+    "score": {
+      "type": "object",
+      "required": ["xp", "coins"],
+      "properties": {
+        "xp": { "type": "integer", "minimum": 0 },
+        "coins": { "type": "integer", "minimum": 0 },
+        "level": {
+          "type": "object",
+          "properties": {
+            "n": { "type": "integer", "minimum": 1 },
+            "name": { "type": "string" },
+            "progress": { "type": "number", "minimum": 0, "maximum": 1 },
+            "next_xp": { "type": ["integer", "null"] }
+          }
+        },
+        "earned": { "type": "integer", "description": "XP earned this season before penalties." },
+        "penalties": { "type": "integer", "minimum": 0 },
+        "gifts": { "type": "integer", "minimum": 0, "description": "Coins received as gifts (coins only, no XP)." },
+        "spent": { "type": "integer", "minimum": 0 },
+        "asks": {
+          "type": "array",
+          "description": "Only in the viewer's own score: their latest questions about it (Ask why), oldest first, at most 5.",
+          "items": {
+            "type": "object",
+            "required": ["id", "at", "question", "state"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "at": { "$ref": "#/$defs/time" },
+              "question": { "type": "string", "maxLength": 300 },
+              "state": { "enum": ["waiting", "answered"] },
+              "answer": { "type": "string" },
+              "answered_at": { "$ref": "#/$defs/time" }
+            }
+          }
+        },
+        "asks_left": { "type": "integer", "minimum": 0, "description": "Only in the viewer's own score: questions they may still ask today (office time)." },
+        "history": {
+          "type": "array",
+          "description": "Newest first; at most 50.",
+          "items": {
+            "type": "object",
+            "required": ["at", "rule"],
+            "properties": {
+              "at": { "$ref": "#/$defs/time" },
+              "rule": { "type": "string" },
+              "xp": { "type": "integer" },
+              "coins": { "type": "integer" },
+              "text": { "type": "string" },
+              "event": { "$ref": "#/$defs/id" },
+              "open": { "type": "boolean", "description": "Still changing (an open wait whose penalty still grows)." },
+              "redacted": { "type": "boolean" }
+            }
+          }
+        },
+        "not_paid": {
+          "type": "array",
+          "description": "This week's work by this person that earned nothing, and why, newest first (at most 20), then one line that counts their plain posts and replies (count). A line the viewer may not read is redacted: no text, and a reason without the item's own words.",
+          "items": {
+            "type": "object",
+            "required": ["why"],
+            "properties": {
+              "at": { "$ref": "#/$defs/time" },
+              "rule": { "type": "string", "description": "The earn rule that did not pay." },
+              "text": { "type": "string", "description": "What the work was, in the rule's words (\"Merged web#12\")." },
+              "why": { "type": "string", "description": "Why it did not pay, in plain words." },
+              "event": { "$ref": "#/$defs/id" },
+              "count": { "type": "integer", "minimum": 1, "description": "On the summary line: how many plain posts and replies." },
+              "redacted": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "team": {
+      "type": "object",
+      "description": "Team velocity and the office level.",
+      "properties": {
+        "window_seconds": { "type": "number" },
+        "totals": {
+          "type": "object",
+          "properties": {
+            "messages": { "type": "integer" },
+            "approvals": { "type": "integer" },
+            "merges": { "type": "integer" },
+            "asks": { "type": "integer" },
+            "median_first_answer_seconds": { "type": ["number", "null"] },
+            "people": { "type": "integer" }
+          }
+        },
+        "daily": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": { "type": "string", "format": "date" },
+              "messages": { "type": "integer" }, "approvals": { "type": "integer" },
+              "merges": { "type": "integer" }, "asks": { "type": "integer" }
+            }
+          }
+        },
+        "hourly": { "type": "array", "items": { "type": "integer" }, "description": "Messages per hour over the window, oldest first." },
+        "office_level": {
+          "type": "object",
+          "properties": { "n": { "type": "integer" }, "name": { "type": "string" }, "score": { "type": "number" } }
+        },
+        "queue": {
+          "type": "object",
+          "description": "Task queue counts.",
+          "properties": {
+            "open": { "type": "integer" }, "assigned": { "type": "integer" }, "done": { "type": "integer" },
+            "done_today": { "type": "integer" }, "done_week": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "shop": {
+      "type": "object",
+      "properties": {
+        "tabs": {
+          "type": "array",
+          "description": "The shop's tabs in order (shopItem.tab names one).",
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "icon": { "type": "string" } }
+          }
+        },
+        "desk": {
+          "type": "object",
+          "description": "How many shown items fit at a desk: spots on the desk (big_spots with one of big_desks), floor_spots next to it.",
+          "properties": {
+            "spots": { "type": "integer", "minimum": 0 },
+            "big_spots": { "type": "integer", "minimum": 0 },
+            "big_desks": { "type": "array", "items": { "type": "string" } },
+            "floor_spots": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "room_days_max": { "type": "integer", "minimum": 1, "description": "How many days ahead a focus room may be booked." },
+        "catalog": {
+          "type": "array",
+          "description": "Items on sale. Models and art come from packs; the server sets prices, gates and stock.",
+          "items": { "$ref": "#/$defs/shopItem" }
+        },
+        "inventory": {
+          "type": "object",
+          "description": "Keyed by person id.",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "owned": { "type": "array", "items": { "type": "string" } },
+              "worn": { "type": "object", "additionalProperties": { "type": "string" } },
+              "shown": { "type": "array", "items": { "type": "string" }, "description": "Items displayed on the person's desk, in the person's order. Without it (the person has not chosen), clients show the newest desk items they own, up to the desk's spots, and the newest floor items, up to floor_spots; cards the person owns stand on the desk as figures when the pack has a model for them." }
+            }
+          }
+        },
+        "upgrades": {
+          "type": "array",
+          "description": "Shared office upgrades the team funds together.",
+          "items": {
+            "type": "object",
+            "required": ["id", "goal", "funded"],
+            "properties": {
+              "id": { "type": "string" },
+              "item": { "$ref": "#/$defs/packRef" },
+              "name": { "type": "string" },
+              "goal": { "type": "integer", "minimum": 0 },
+              "funded": { "type": "integer", "minimum": 0 },
+              "done": { "type": "boolean" },
+              "donors": { "type": "object", "additionalProperties": { "type": "integer" } }
+            }
+          }
+        }
+      }
+    },
+    "shopItem": {
+      "type": "object",
+      "required": ["id", "price"],
+      "properties": {
+        "id": { "type": "string" },
+        "item": { "$ref": "#/$defs/packRef", "description": "The pack item (model, icon, slot)." },
+        "name": { "type": "string" },
+        "tab": { "type": "string" },
+        "price": { "type": "integer", "minimum": 0 },
+        "rarity": { "enum": ["common", "rare", "epic", "legendary", "unique"] },
+        "slot": { "type": "string" },
+        "level_min": { "type": "integer", "minimum": 1 },
+        "locked": { "type": "boolean" },
+        "lock_reason": { "type": "string" },
+        "play": {
+          "type": "object",
+          "description": "Game gear (a padel racket): what it changes in play.",
+          "required": ["power", "control", "edge"],
+          "properties": {
+            "power": { "type": "integer", "minimum": 0, "maximum": 10, "description": "8 and up: harder smashes and a little more speed." },
+            "control": { "type": "integer", "minimum": 0, "maximum": 10, "description": "Above 6: a bigger sweet spot; 8 and up: fewer errors." },
+            "edge": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Percent more chance to win each point of the lounge game." }
+          }
+        },
+        "brand": { "type": "string" },
+        "colors": { "type": "object", "properties": { "face": { "type": "string" }, "rim": { "type": "string" } } }
+      }
+    },
+    "roomState": {
+      "type": "object",
+      "description": "Rooms people can hold (focus rooms, meeting room).",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "description": "Room id from the layout." },
+        "holder": { "$ref": "#/$defs/id" },
+        "until": { "$ref": "#/$defs/time" },
+        "permanent": { "type": "boolean" },
+        "price_per_day": { "type": "integer" },
+        "level_min": { "type": "integer" },
+        "queue": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+      }
+    },
+    "collectibles": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "What the office calls its cards, e.g. Trading Cards (apps say cards without it)." },
+        "icon": { "type": "string", "description": "The cards' sign, one emoji (apps use 🃏 without it)." },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "season", "price"],
+            "properties": {
+              "id": { "type": "string" },
+              "item": { "$ref": "#/$defs/packRef" },
+              "name": { "type": "string" },
+              "season": { "type": "integer", "minimum": 1 },
+              "number": { "type": "string", "description": "e.g. #3/10" },
+              "price": { "type": "integer", "minimum": 0 },
+              "owner": { "$ref": "#/$defs/id" },
+              "paid": { "type": "integer", "minimum": 0 },
+              "locked": { "type": "boolean" },
+              "lock_reason": { "type": "string" }
+            }
+          }
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "room_for_cards": { "type": "integer", "description": "Cards needed to get a focus room for good (0 = off)." }
+          }
+        }
+      }
+    },
+    "matches": {
+      "type": "object",
+      "description": "Small games between people (padel).",
+      "properties": {
+        "game": { "type": "string" },
+        "challenges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "from", "to", "at"],
+            "properties": {
+              "id": { "type": "string" }, "from": { "$ref": "#/$defs/id" }, "to": { "$ref": "#/$defs/id" },
+              "at": { "$ref": "#/$defs/time" }, "stake": { "type": "integer", "minimum": 0 },
+              "state": { "enum": ["open", "accepted", "declined", "played", "expired"] },
+              "answered_at": { "$ref": "#/$defs/time" }
+            }
+          }
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "at", "winner", "loser"],
+            "properties": {
+              "id": { "type": "string" }, "match": { "type": "string", "description": "The challenge it settled." }, "at": { "$ref": "#/$defs/time" },
+              "winner": { "$ref": "#/$defs/id" }, "loser": { "$ref": "#/$defs/id" },
+              "score": { "type": "string" }, "live": { "type": "boolean" }, "ghost": { "type": "boolean" },
+              "stake": { "type": "integer", "minimum": 0, "description": "Coins each player bet." },
+              "pot": { "type": "integer", "minimum": 0, "description": "Coins that moved from the loser to the winner (the stake, or what the loser had)." }
+            }
+          }
+        },
+        "champion": { "$ref": "#/$defs/id" },
+        "champion_until": { "$ref": "#/$defs/time" },
+        "owes": {
+          "type": "array",
+          "description": "Review debts, newest first: the loser of a match owes the winner a review of one of their pull requests.",
+          "items": {
+            "type": "object",
+            "required": ["id", "person", "to", "at", "until", "state"],
+            "properties": {
+              "id": { "type": "string" }, "match": { "type": "string" },
+              "person": { "$ref": "#/$defs/id" }, "to": { "$ref": "#/$defs/id" },
+              "at": { "$ref": "#/$defs/time" }, "until": { "$ref": "#/$defs/time" },
+              "state": { "enum": ["open", "paid", "lapsed", "void"] },
+              "pr": { "$ref": "#/$defs/subject", "description": "The winner's newest pull request (redacted when the reader may not see it)." }
+            }
+          }
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "stake_min": { "type": "integer" }, "stake_max": { "type": "integer" }, "clean_desk": { "type": "boolean" },
+            "challenge_expires_hours": { "type": "number" }, "ghost_after_minutes": { "type": "number" }, "away_minutes": { "type": "number" },
+            "champion_hours": { "type": "number" }, "review_owed_hours": { "type": "number" }, "review_reward_coins": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "newsItem": {
+      "type": "object",
+      "required": ["id", "at", "kind", "title"],
+      "properties": {
+        "id": { "type": "string" },
+        "at": { "$ref": "#/$defs/time" },
+        "kind": { "enum": ["new", "fix", "roadmap", "request", "note"] },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "by": { "type": "string", "description": "Who sent it, by name." },
+        "state": { "enum": ["open", "planned", "building", "done", "declined"], "description": "Where an idea (request) is." },
+        "horizon": { "enum": ["next", "later"], "description": "A roadmap item: next (soon) or later. Apps show next first." },
+        "mine": { "type": "boolean", "description": "The viewer sent this idea (apps do not count it as new for them)." }
+      }
+    },
+    "liveInfo": {
+      "type": "object",
+      "properties": {
+        "watchers": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "shoppers": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "people with the shop open now" },
+        "claps": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
