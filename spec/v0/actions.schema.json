@@ -12,7 +12,7 @@
         "spec": { "const": "agent-office-feed/0.1" },
         "id": { "type": "string", "minLength": 8, "maxLength": 100, "description": "Client-chosen idempotency key. The same id is applied at most once." },
         "type": {
-          "enum": ["buy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why"]
+          "enum": ["buy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "message", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why"]
         }
       },
       "allOf": [
@@ -32,6 +32,17 @@
               "wait": { "type": "string" },
               "choice": { "enum": ["yes", "no", "message"] },
               "text": { "type": "string", "maxLength": 4000 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "message" } } },
+          "then": {
+            "required": ["person", "text"],
+            "description": "Direct message from the viewer to a person or agent (routed by the server to their active board, channel, or inbox).",
+            "properties": {
+              "person": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
             }
           }
         },

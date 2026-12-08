@@ -17,6 +17,8 @@ static func apply(type: String, f: Dictionary) -> Dictionary:
 			return _ok(me)
 		"reply":
 			return _reply(me, f)
+		"message":
+			return _message(me, f)
 		"hello":
 			return _hello(me, f)
 		"request":
@@ -74,6 +76,16 @@ static func _hello(me: String, f: Dictionary) -> Dictionary:
 	var ev := _event("hello", me, "Said hello to %s" % Ui.first_name(p), [to])
 	ev["score"] = {"person": to, "coins": amt, "rule": "hello"}
 	Feed.apply_update({"replace": {"scores": scores}, "events": [ev]})
+	return _ok(me)
+
+
+static func _message(me: String, f: Dictionary) -> Dictionary:
+	var target := String(f.get("person", "")).strip_edges()
+	var text := String(f.get("text", "")).strip_edges()
+	if target.is_empty() or target == me:
+		return _no("invalid", "Pick someone else to message.")
+	if text.is_empty() or text.length() > 2000:
+		return _no("invalid", "Write 1 to 2,000 characters.")
 	return _ok(me)
 
 
