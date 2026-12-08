@@ -89,7 +89,7 @@ func _presets() -> void:
 		var left_out := false
 		for part in ex.split(","):
 			left_out = left_out or part.strip_edges() == "fonts/emoji/*"
-		if platform in ["Android", "iOS"]:
+		if platform in ["Android", "iOS", "Web"]:
 			phones += 1
 			check(not left_out and inc.contains("fonts/emoji/OFL.txt"), "%s keeps the emoji font and its licence" % name)
 		else:

@@ -122,7 +122,7 @@ static func emoji_source() -> String:
 	var want := String(a.get("emoji", ""))
 	if want in ["bundled", "system"]:
 		return want
-	return "bundled" if OS.has_feature("mobile") or a.has("phone") else "system"
+	return "bundled" if OS.has_feature("mobile") or OS.has_feature("web") or a.has("phone") else "system"
 
 
 ## The emoji font from this source; the system's when the app's own is not in this build (a desktop export).

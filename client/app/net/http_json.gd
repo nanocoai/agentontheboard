@@ -16,7 +16,7 @@ static func request(parent: Node, url: String, method := HTTPClient.METHOD_GET, 
 	req.timeout = timeout_s
 	req.max_redirects = 0
 	req.body_size_limit = max_bytes
-	req.use_threads = true
+	req.use_threads = not OS.has_feature("web")
 	parent.add_child(req)
 	var err := req.request(url, headers, method, body)
 	if err != OK:

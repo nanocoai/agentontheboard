@@ -355,7 +355,8 @@ func _sign_in(interactive: bool) -> Dictionary:
 	if not interactive:
 		return {"ok": false, "error": "Sign in to %s." % office_name(), "needs_sign_in": true}
 	var md: Dictionary = await oidc.metadata(String(_auth.get("issuer", "")))
-	if code_first(String(Bench.args.get("sign-in", "")), _auth.get("device_grant"), OS.has_feature("mobile"),
+	if code_first(String(Bench.args.get("sign-in", "")), _auth.get("device_grant"),
+			OS.has_feature("mobile") or OS.has_feature("web"),
 			md["ok"] and OidcClient.offers_code(md.get("meta", {}))):
 		_set_state("signing_in", "Sign in to %s in your browser…" % office_name())
 		var c: Dictionary = await oidc.sign_in_with_code(_auth)

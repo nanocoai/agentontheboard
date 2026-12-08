@@ -40,10 +40,16 @@ static var _groups: Dictionary = {}
 const NOTE := "user://shader_cache/agent_office_warm.txt"
 
 
+## True when pipeline pre-warming does not apply: headless runs, or WebGL2/Compatibility (no Vulkan/Metal shader cache).
+static func _skip() -> bool:
+	return DisplayServer.get_name() == "headless" or OS.has_feature("web") \
+		or RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
 ## True when this start should build its pipelines before it shows what needs them: no start has built them yet
-## with this app build, this Godot, this system and this GPU (the caches would not have them). Never headless.
+## with this app build, this Godot, this system and this GPU (the caches would not have them). Never headless or Web.
 static func needed() -> bool:
-	if DisplayServer.get_name() == "headless":
+	if _skip():
 		return false
 	return not FileAccess.file_exists(NOTE) or FileAccess.get_file_as_string(NOTE).strip_edges() != cache_key()
 
@@ -51,7 +57,7 @@ static func needed() -> bool:
 ## Notes that this start has built the office's pipelines (call it once the people are in): the next starts skip the
 ## warm-up while cache_key() stays the same.
 static func mark_built() -> void:
-	if DisplayServer.get_name() == "headless" or not needed():
+	if _skip() or not needed():
 		return
 	DirAccess.make_dir_recursive_absolute(NOTE.get_base_dir())
 	var f := FileAccess.open(NOTE, FileAccess.WRITE)
@@ -90,7 +96,7 @@ static func _build_stamp() -> String:
 ## Keep them for two drawn frames, then pass the result to unprime(). None without a renderer (headless).
 static func prime(scenario: RID) -> Array[RID]:
 	var rids: Array[RID] = []
-	if DisplayServer.get_name() == "headless" or not scenario.is_valid():
+	if _skip() or not scenario.is_valid():
 		return rids
 	var rs := RenderingServer
 	var everywhere := AABB(Vector3(-5000, -5000, -5000), Vector3(10000, 10000, 10000))
@@ -125,7 +131,7 @@ static func unprime(rids: Array[RID]) -> void:
 ## Returns the task (see done()), or -1 when there is nothing to build or nothing draws (headless). Call it on the
 ## main thread, with the roots' materials as they will be drawn (the roots need not be in the tree).
 static func start(roots: Array) -> int:
-	if DisplayServer.get_name() == "headless":
+	if _skip():
 		return -1
 	return start_pairs(pairs_of(roots))
 
@@ -134,7 +140,7 @@ static func start(roots: Array) -> int:
 ## four pairs are built at once (a quarter of the CPU's threads): on a first start each waits a tenth of a second or
 ## more for the system's shader compiler, and one at a time left most of the CPU idle.
 static func start_pairs(pairs: Array) -> int:
-	if pairs.is_empty() or DisplayServer.get_name() == "headless":
+	if pairs.is_empty() or _skip():
 		return -1
 	var n := mini(clampi(OS.get_processor_count() / 4, 1, 4), pairs.size())
 	var ids: Array[int] = []

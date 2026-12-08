@@ -6,6 +6,7 @@ extends Control
 
 signal opened                ## Link is connected and Feed holds the office
 signal demo_chosen
+signal needs_attention       ## hidden auto-connect needs sign-in or hit an error: show the screen
 
 const ACCENT := Color(0.33, 0.78, 0.62)
 const INK := Color(0.93, 0.95, 0.98)
@@ -93,8 +94,16 @@ func _ready() -> void:
 	Layout.changed.connect(_fit)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
-	if not Layout.phone:   # on a phone the keyboard would cover the screen before the person asks for it
+	if visible and not Layout.phone:   # on a phone the keyboard would cover the screen before the person asks for it
 		_address.grab_focus()
+
+
+func _reveal() -> void:
+	if not visible:
+		visible = true
+		needs_attention.emit()
+		if not _busy and not Layout.phone:
+			_address.grab_focus()
 
 
 ## The card: 560 points wide on a computer; on the phone layout as wide as the screen less a margin.
@@ -122,6 +131,7 @@ func _go(interactive := true, opts := {}) -> void:
 		return
 	var u := OfficeUrl.from_input(_address.text)
 	if not String(u["error"]).is_empty():
+		_reveal()
 		_show(u["error"], true)
 		return
 	_set_busy(true)
@@ -132,6 +142,7 @@ func _go(interactive := true, opts := {}) -> void:
 	if r["ok"]:
 		opened.emit()
 		return
+	_reveal()
 	if not String(r["error"]).is_empty():
 		_show(r["error"], true)
 
@@ -147,6 +158,8 @@ func _on_link_state(state: String, msg: String) -> void:
 		_code_box.visible = false
 	if not _busy:
 		return
+	if state in ["signing_in", "signed_out", "error"]:
+		_reveal()
 	_cancel_btn.visible = state in ["connecting", "signing_in", "loading"]
 	if not msg.is_empty():
 		_show(msg, state == "error")
@@ -155,6 +168,7 @@ func _on_link_state(state: String, msg: String) -> void:
 func _on_sign_in_code(code: String, page: String) -> void:
 	if not _busy:
 		return
+	_reveal()
 	_code.text = code
 	_copy_btn.text = "Copy the code"
 	_code_where.text = "On another device? Go to %s and type the code." % page.trim_prefix("https://")

@@ -578,15 +578,20 @@ func _check_version() -> void:
 		return
 	_newv.visible = true
 	var phone := OS.has_feature("mobile")
-	_newv.text = "✨  New version of the office · " + ("close and open the app to update" if phone else "restart to update")
+	var web := OS.has_feature("web")
+	var how := "reload the page to update" if web else ("close and open the app to update" if phone else "restart to update")
+	_newv.text = "✨  New version of the office · " + how
 	if _tv and not phone:
 		var t := get_tree().create_timer(4.0)
 		t.timeout.connect(_take_new_version)
 
 
 func _take_new_version() -> void:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		JavaScriptBridge.eval("window.location.reload()")
+		return
 	if not AppQuit.restart(get_tree(), PackedStringArray(["--tv"]) if _tv else PackedStringArray()):
-		toast("Close the app and open it again to get the new version.", "info")
+		toast("Reload the page to get the new version." if OS.has_feature("web") else "Close the app and open it again to get the new version.", "info")
 
 
 # --- the office: claps, greetings, flying coins --------------------------------------------------------------------
