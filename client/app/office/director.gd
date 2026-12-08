@@ -701,7 +701,7 @@ func act_event(ev: Dictionary) -> void:
 			_begin(c)
 			c.do_act("cheer", 1.2)
 			office.fx.coin_burst(c.global_position + Vector3(0, 1.0, 0), 16)
-			office.fx.pop(c, "🏢 " + String(sub.get("title", "The office")), "Thank you!", "gift", juicy())
+			office.fx.pop(c, "%s %s" % [Words.place_icon(), String(sub.get("title", "The " + Words.place()))], "Thank you!", "gift", juicy())
 			Sfx.play("coin")
 			await _wait(1.6)
 			_done(actor)
@@ -731,7 +731,7 @@ func unlocked(up: Dictionary, at: Vector3) -> void:
 	office.fx.confetti(at + Vector3(0, 0.6, 0), 140, 2.2)
 	Sfx.play("level_up")
 	Feed.noted.emit({"kind": "unlocked", "at": Time.get_datetime_string_from_unix_time(int(Feed.now())) + "Z",
-		"text": "🎉 Unlocked %s for the office!" % String(up.get("name", up.get("id", "")))})
+		"text": "🎉 Unlocked %s for the %s!" % [String(up.get("name", up.get("id", ""))), Words.place()]})
 	if FEELS[feel]["cine"] or _juice() < 2:
 		office.camera_rig.shot(at, 3.0, 14.0, bool(FEELS[feel]["cine"]))
 	_everyone_dances()
@@ -749,7 +749,7 @@ func _check_office_level() -> void:
 		return
 	office.fx.flash(0.3)
 	Feed.noted.emit({"kind": "office_level", "at": Time.get_datetime_string_from_unix_time(int(Feed.now())) + "Z",
-		"text": "🏢 Office upgraded · level %d %s!" % [n, String(lvl.get("name", ""))]})
+		"text": "%s %s upgraded · level %d %s!" % [Words.place_icon(), Words.place_cap(), n, String(lvl.get("name", ""))]})
 	_everyone_dances()
 
 

@@ -24,6 +24,8 @@ export interface PersonConfig {
   player?: boolean;
   avatar?: { cast: string; name?: string; colour?: string; companion?: string };
   seat?: string;
+  wing?: string;
+  floor?: string;
   title?: string;
   tagline?: string;
   joined_at?: string;
@@ -97,8 +99,28 @@ export interface OfficeSection {
   name: string;
   timezone: string;
   work_hours: WorkHours;
-  theme?: { sign_text?: string; accent?: string; logo_url?: string };
-  layout: { ref: string; floors?: string[] };
+  theme?: {
+    sign_text?: string;
+    accent?: string;
+    logo_url?: string;
+    place?: string;
+    place_icon?: string;
+    seat?: string;
+    upgrades_label?: string;
+  };
+  layout: {
+    ref: string;
+    floors?: string[];
+    wings?: Array<{
+      id: string;
+      name: string;
+      floor?: string;
+      accent?: string;
+      status?: 'active' | 'upcoming';
+      summary?: string;
+      seats?: string[];
+    }>;
+  };
   packs?: PackConfig[];
   currency?: { name?: string; symbol?: string };
   features?: Record<string, boolean>;

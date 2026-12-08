@@ -25,7 +25,59 @@ static func event_text(ev: Dictionary) -> String:
 	var t := String(ev.get("text", "")).strip_edges()
 	if not t.is_empty() and not ev.get("redacted", false):
 		return t
-	return _first_up(String(EVENT_WORDS.get(String(ev.get("kind", "")), "did something")))
+	var kind := String(ev.get("kind", ""))
+	if kind == "donation":
+		return "Gave to a %s upgrade" % place()
+	if kind == "joined":
+		return "Joined the %s" % place()
+	return _first_up(String(EVENT_WORDS.get(kind, "did something")))
+
+
+static func _theme() -> Dictionary:
+	var t: Variant = Feed.office().get("theme")
+	return t as Dictionary if typeof(t) == TYPE_DICTIONARY else {}
+
+
+## Configurable venue vocabulary (from office.theme; defaults keep existing offices unchanged).
+static func place() -> String:
+	var s := String(_theme().get("place", "")).strip_edges().to_lower()
+	return s if not s.is_empty() else "office"
+
+
+static func place_cap() -> String:
+	return _first_up(place())
+
+
+static func place_icon() -> String:
+	var s := String(_theme().get("place_icon", "")).strip_edges()
+	return s if not s.is_empty() else "🏢"
+
+
+static func seat() -> String:
+	var s := String(_theme().get("seat", "")).strip_edges().to_lower()
+	return s if not s.is_empty() else "desk"
+
+
+static func seat_cap() -> String:
+	return _first_up(seat())
+
+
+static func upgrades_label() -> String:
+	var s := String(_theme().get("upgrades_label", "")).strip_edges()
+	return s if not s.is_empty() else "%s upgrades" % place_cap()
+
+
+## Display name for a wing id listed under office.layout.wings ("" when absent).
+static func wing_name(wing_id: String) -> String:
+	if wing_id.is_empty():
+		return ""
+	var layout: Variant = Feed.office().get("layout")
+	if typeof(layout) != TYPE_DICTIONARY:
+		return ""
+	for w: Variant in (layout as Dictionary).get("wings", []):
+		if typeof(w) == TYPE_DICTIONARY and String((w as Dictionary).get("id", "")) == wing_id:
+			return String((w as Dictionary).get("name", wing_id))
+	return wing_id
 
 
 ## A wait's title: its subject's title, its summary or its text; for a private wait only its kind.

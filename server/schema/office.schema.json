@@ -31,14 +31,38 @@
           "properties": {
             "sign_text": { "type": "string" },
             "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
-            "logo_url": { "type": "string", "format": "uri" }
+            "logo_url": { "type": "string", "format": "uri" },
+            "place": { "type": "string", "maxLength": 24 },
+            "place_icon": { "type": "string", "maxLength": 8 },
+            "seat": { "type": "string", "maxLength": 24 },
+            "upgrades_label": { "type": "string", "maxLength": 40 }
           }
         },
         "layout": {
           "type": "object",
           "required": ["ref"],
           "additionalProperties": false,
-          "properties": { "ref": { "type": "string" }, "floors": { "type": "array", "items": { "type": "string" } } }
+          "properties": {
+            "ref": { "type": "string" },
+            "floors": { "type": "array", "items": { "type": "string" } },
+            "wings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "type": "string" },
+                  "name": { "type": "string" },
+                  "floor": { "type": "string" },
+                  "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                  "status": { "enum": ["active", "upcoming"] },
+                  "summary": { "type": "string" },
+                  "seats": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
         },
         "packs": {
           "type": "array",
@@ -211,6 +235,8 @@
           }
         },
         "seat": { "type": "string" },
+        "wing": { "type": "string" },
+        "floor": { "type": "string" },
         "title": { "type": "string" },
         "tagline": { "type": "string" },
         "joined_at": { "type": "string", "format": "date-time" },

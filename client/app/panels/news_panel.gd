@@ -62,15 +62,16 @@ func build() -> void:
 	var items: Array = Feed.snapshot.get("whats_new", []).duplicate()
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.get("at", "")) > String(b.get("at", "")))
 	if items.is_empty():
-		body.add_child(Sheet.none("Nothing here yet. The people who build this office post every change here."))
+		body.add_child(Sheet.none("Nothing here yet. The people who build this %s post every change here." % Words.place()))
 	var more := 0
 	for sec: Array in SECTIONS:
+		var sec_label: String = ("Ideas from the %s" % Words.place()) if sec[0] == "request" else String(sec[1])
 		var list := items.filter(func(it: Dictionary) -> bool: return String(it.get("kind", "")) == sec[0])
 		if list.is_empty():
 			continue
 		if sec[0] == "roadmap":
 			list = roadmap_order(list)
-		body.add_child(Sheet.caption(sec[1]))
+		body.add_child(Sheet.caption(sec_label))
 		for it: Dictionary in (list if _all else list.slice(0, 4)):
 			body.add_child(_item(it))
 		more += maxi(0, list.size() - 4)

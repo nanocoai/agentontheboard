@@ -28,8 +28,8 @@ func build() -> void:
 	var my_n := PadelOffice.waits_on(me) if not me.is_empty() else 0
 	var my_coins := int(Feed.score(me).get("coins", 0))
 	set_titles("🎾  Padel challenge", "")
-	body.add_child(Ui.label("Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done)." % [
-		int(r.review_owed_hours), int(r.review_reward_coins), coin], "Muted", true))
+	body.add_child(Ui.label("Clean-%s rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done)." % [
+		Words.seat(), int(r.review_owed_hours), int(r.review_reward_coins), coin], "Muted", true))
 	body.add_child(_status(me, my_n, my_coins))
 	# your challenges
 	var mine := PadelOffice.challenges().filter(func(c: Dictionary) -> bool:
@@ -127,7 +127,7 @@ static func opponent_state(p: String) -> String:
 		return "🔒 answer %s to unlock" % PadelOffice.plural(n, "wait")
 	if PadelOffice.busy(p):
 		return "🎾 in a challenge"
-	return "✓ clean desk"
+	return "✓ clean %s" % Words.seat()
 
 
 func _caption(text: String) -> Label:
@@ -137,7 +137,7 @@ func _caption(text: String) -> Label:
 
 func _status(me: String, my_n: int, my_coins: int) -> Control:
 	if me.is_empty():
-		return _note("Sign in as a member of this office to play padel for coins. Practice is open to everyone.", false)
+		return _note("Sign in as a member of this %s to play padel for coins. Practice is open to everyone." % Words.place(), false)
 	if my_n > 0:
 		var b := Ui.button("🔒 Answer %s to unlock padel\nSee what is waiting on you ›" % PadelOffice.plural(my_n, "wait"), "", func() -> void:
 			hud.open_panel("waits"))
@@ -149,7 +149,7 @@ func _status(me: String, my_n: int, my_coins: int) -> Control:
 		b.add_theme_color_override("font_color", Color("ffd2a1"))
 		b.add_theme_color_override("font_hover_color", Color("ffe2bd"))
 		return b
-	return _note("✅ %s · clean desk · %s" % [PadelOffice.agent_name(me), Ui.coins(my_coins)], true)
+	return _note("✅ %s · clean %s · %s" % [PadelOffice.agent_name(me), Words.seat(), Ui.coins(my_coins)], true)
 
 
 func _note(text: String, good: bool) -> Control:

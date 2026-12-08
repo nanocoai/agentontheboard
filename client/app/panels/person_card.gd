@@ -23,7 +23,7 @@ func setup(arg: String) -> void:
 func build() -> void:
 	var p := Feed.person(person)
 	if p.is_empty():
-		set_titles("Not here", "This person left the office.")
+		set_titles("Not here", "This person left the %s." % Words.place())
 		return
 	var me := OfficeActions.me()
 	var s := Feed.score(person)
@@ -44,6 +44,9 @@ func build() -> void:
 	var sub := PackedStringArray()
 	if not kind_line.is_empty():
 		sub.append(kind_line)
+	var wing_label := Words.wing_name(String(p.get("wing", "")))
+	if not wing_label.is_empty():
+		sub.append(wing_label)
 	sub.append("Lv %d · %s" % [int(lvl.get("n", 1)), String(lvl.get("name", ""))])
 	if not String(p.get("title", "")).is_empty():
 		sub.append(String(p.get("title", "")))

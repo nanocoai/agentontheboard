@@ -667,7 +667,7 @@ func _draw_intro(sim: PadelSim) -> void:
 		_gear_box(x + 14, y + 198, w - 28, p.gear)
 		var done := t >= tc
 		_rr(Rect2(x + 28, y + 270, w - 56, 30), 15, Color("dcefd6") if done else Color("f3e9db"))
-		_txt("Clean desk", x + 46, y + 285.5, 15, 800, Color("2f6b3a") if done else Color("7a634d"), -1)
+		_txt("Clean %s" % Words.seat(), x + 46, y + 285.5, 15, 800, Color("2f6b3a") if done else Color("7a634d"), -1)
 		var note := "inbox zero" if i == 0 else "2 reviews done"
 		_txt(note if done else "checking…", x + w - 60, y + 285.5, 11, 600, Color("7a634d"), 1)
 		if done:
@@ -695,7 +695,7 @@ func _draw_intro(sim: PadelSim) -> void:
 	_txt(game.intro_line(), 480, 500, 15, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
 	_txt("Loser's owner owes the winner's owner 1 PR review within 2h", 480, 524, 15, 600, Color("e8d6bd"))
 	if bool(sim.players[0].gear.get("loan", false)) or bool(sim.players[1].gear.get("loan", false)):
-		_txt("Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge.", 480, 548, 13, 700, GOLD, 0, 0.0, INK, 900)
+		_txt("Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the %s shop to keep the edge." % Words.place(), 480, 548, 13, 700, GOLD, 0, 0.0, INK, 900)
 	if t >= 3.0:
 		var k := fmod(t - 3.0, 0.6) / 0.6
 		var n := 3 - int(floorf((t - 3.0) / 0.6))
