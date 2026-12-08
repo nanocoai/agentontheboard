@@ -38,19 +38,22 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)   # the close button and Cmd+Q go through AppQuit (_notification)
 	_status = _status_pill()
 	Link.state_changed.connect(_on_link_state)
+	Bench.ready_marked.connect(func() -> void: _web_event("ready"))
 	var a := Bench.parse_user_args()
 	var server := String(a.get("server", "")).trim_suffix("/")
 	if not server.is_empty():
-		# through the connect screen, which shows the sign-in as it goes (a code to check, on phones)
-		_show_connect()
+		# connect quietly first so zero-auth / cookie-auth / kept-token starts never flash the URL dialog;
+		# ConnectScreen reveals itself automatically if sign-in is required or connecting fails.
+		_show_connect("", "", not a.has("connect"))
 		_screen.connect_to(server, true, {"as": String(a.get("as", ""))})
 		return
 	if a.has("feed") or a.has("demo") or (Bench.enabled and not a.has("connect")):
 		_open_file(String(a.get("feed", DEMO_FEED)))
 		return
 	var last := Link.last_office()
-	_show_connect()
-	if not last.is_empty() and not a.has("connect"):
+	var auto_last := not last.is_empty() and not a.has("connect")
+	_show_connect("", "", auto_last)
+	if auto_last:
 		_screen.connect_to(String(last["url"]), false)
 
 
@@ -70,17 +73,28 @@ func _open_file(path: String) -> void:
 	_show_office()
 
 
-func _show_connect(url := "", msg := "") -> void:
+func _show_connect(url := "", msg := "", hidden := false) -> void:
 	if _screen == null:
 		_screen = ConnectScreen.new()
 		_screen.name = "Connect"
+		_screen.visible = not hidden
 		_screen.opened.connect(func() -> void:
 			_local = false
 			_show_office())
 		_screen.demo_chosen.connect(func() -> void: _open_file(DEMO_FEED))
+		_screen.needs_attention.connect(func() -> void: _web_event("connect"))
 		add_child(_screen)
+	elif not hidden:
+		_screen.visible = true
 	if not url.is_empty() or not msg.is_empty():
 		_screen.prefill(url, msg, not msg.is_empty())
+	if not hidden:
+		_web_event("connect")
+
+
+func _web_event(kind: String) -> void:
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		JavaScriptBridge.eval("window.dispatchEvent(new CustomEvent('agent-office:%s'))" % kind)
 
 
 func _show_office() -> void:
