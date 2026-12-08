@@ -107,18 +107,39 @@
         "theme": {
           "type": "object",
           "properties": {
-            "sign_text": { "type": "string", "description": "Text on the big office sign." },
+            "sign_text": { "type": "string", "description": "Text on the big venue sign." },
             "accent": { "$ref": "#/$defs/colour" },
-            "logo_url": { "type": "string", "format": "uri" }
+            "logo_url": { "type": "string", "format": "uri" },
+            "place": { "type": "string", "maxLength": 24, "description": "Singular noun for this space (default: \"office\", e.g. \"lab\", \"studio\")." },
+            "place_icon": { "type": "string", "maxLength": 8, "description": "Icon/emoji for this space (default: \"🏢\", e.g. \"🧪\")." },
+            "seat": { "type": "string", "maxLength": 24, "description": "Singular noun for a seat/workstation (default: \"desk\", e.g. \"bench\")." },
+            "upgrades_label": { "type": "string", "maxLength": 40, "description": "Heading for shared space upgrades (default: \"Office upgrades\", e.g. \"Lab upgrades\")." }
           }
         },
         "layout": {
           "type": "object",
           "required": ["ref"],
-          "description": "Which office layout to draw, from a pack.",
+          "description": "Which venue layout to draw, from a pack.",
           "properties": {
             "ref": { "$ref": "#/$defs/packRef" },
-            "floors": { "type": "array", "items": { "type": "string" }, "description": "Floor ids to show; default all floors of the layout." }
+            "floors": { "type": "array", "items": { "type": "string" }, "description": "Floor ids to show; default all floors of the layout." },
+            "wings": {
+              "type": "array",
+              "description": "Optional named wings/research areas grouped across floors and seats.",
+              "items": {
+                "type": "object",
+                "required": ["id", "name"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/id" },
+                  "name": { "type": "string" },
+                  "floor": { "type": "string" },
+                  "accent": { "$ref": "#/$defs/colour" },
+                  "status": { "enum": ["active", "upcoming"] },
+                  "summary": { "type": "string" },
+                  "seats": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
           }
         },
         "packs": {
@@ -259,7 +280,9 @@
           "description": "Drawn as a character in the office. A team may show each human's agent persona and fold its other agents into it (shown=false, owner set)."
         },
         "avatar": { "$ref": "#/$defs/avatar" },
-        "seat": { "type": "string", "description": "Seat id from the layout; absent = no fixed desk." },
+        "seat": { "type": "string", "description": "Seat id from the layout; absent = no fixed seat." },
+        "wing": { "type": "string", "description": "Optional wing id from office.layout.wings." },
+        "floor": { "type": "string", "description": "Optional floor id from office.layout.floors." },
         "title": { "type": "string" },
         "tagline": { "type": "string", "description": "The character's catchphrase." },
         "joined_at": { "$ref": "#/$defs/time" },

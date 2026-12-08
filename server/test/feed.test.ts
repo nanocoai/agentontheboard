@@ -129,3 +129,45 @@ test('presence follows the windows of the rules: working, around, away, offline'
   assert.deepEqual(['alice', 'bob', 'carol'].map((p) => st.get(p)?.state), ['working', 'around', 'away']);
   assert.equal(office.presence(now + P.away_hours * 60 * M).get('carol')?.state, 'offline', 'not seen in away_hours: offline');
 });
+
+test('custom venue theme vocabulary and multi-wing layout metadata pass feed schema', () => {
+  const { office } = testOffice({
+    office: {
+      id: 'uncommons-lab',
+      name: 'Uncommons Lab',
+      timezone: 'UTC',
+      work_hours: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' },
+      theme: {
+        sign_text: 'UNCOMMONS LAB',
+        accent: '#5ff5d2',
+        place: 'lab',
+        place_icon: '🧪',
+        seat: 'bench',
+        upgrades_label: 'Lab upgrades',
+      },
+      layout: {
+        ref: 'default:studio',
+        floors: ['ground', 'upper'],
+        wings: [
+          { id: 'inference', name: 'Inference Wing', floor: 'ground', accent: '#5ff5d2', status: 'active', seats: ['desk_00', 'desk_01'] },
+          { id: 'speech', name: 'Speech Wing', floor: 'upper', accent: '#56ccf2', status: 'upcoming', seats: ['desk_14', 'desk_15'] },
+        ],
+      },
+    },
+    people: [
+      { id: 'alice', kind: 'human', name: 'Alice', seat: 'desk_00', wing: 'inference', floor: 'ground', avatar: { cast: 'default:bot-mint' } },
+      { id: 'bob', kind: 'human', name: 'Bob', seat: 'desk_14', wing: 'speech', floor: 'upper', avatar: { cast: 'default:bot-blue' } },
+    ],
+  });
+  const doc = snapshot({ office, viewer: bob, base: 'http://localhost', now: office.now() });
+  assert.deepEqual(specErrors('feed', doc), []);
+  const o = doc.office as Record<string, any>;
+  assert.equal(o.theme.place, 'lab');
+  assert.equal(o.theme.seat, 'bench');
+  assert.equal(o.theme.place_icon, '🧪');
+  assert.equal(o.theme.upgrades_label, 'Lab upgrades');
+  assert.equal(o.layout.wings.length, 2);
+  const people = doc.people as Array<Record<string, any>>;
+  assert.equal(people.find((p) => p.id === 'alice')!.wing, 'inference');
+  assert.equal(people.find((p) => p.id === 'bob')!.floor, 'upper');
+});

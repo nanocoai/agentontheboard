@@ -93,7 +93,7 @@ function peopleDoc(ctx: FeedCtx): Doc[] {
     return clean({
       id: p.id, kind: p.kind, name: p.name, owner: p.owner, shown: p.shown,
       avatar: p.avatar ? clean({ cast: p.avatar.cast, name: p.avatar.name, colour: p.avatar.colour, companion: p.avatar.companion, worn: worn.get(p.id) }) : undefined,
-      seat: p.seat, title: p.title, tagline: p.tagline, joined_at: iso(joined), new_until: iso(newUntil),
+      seat: p.seat, wing: p.wing, floor: p.floor, title: p.title, tagline: p.tagline, joined_at: iso(joined), new_until: iso(newUntil),
     });
   });
 }

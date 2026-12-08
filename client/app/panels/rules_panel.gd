@@ -29,7 +29,7 @@ func build() -> void:
 	body.add_child(Sheet.caption("What earns XP"))
 	var earn: Array = r.get("earn", [])
 	if earn.is_empty():
-		body.add_child(Ui.label("Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your office decides how much.", "", true))
+		body.add_child(Ui.label("Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your %s decides how much." % Words.place(), "", true))
 	var said := {}
 	for e: Dictionary in earn:
 		var xp: Variant = e.get("xp")
@@ -131,8 +131,8 @@ static func room_lines(has_room: Callable) -> Array:
 	if not bool(feats.get("focus_rooms", true)) or rooms.is_empty() or not has_room.call("focus"):
 		return out
 	var r0: Dictionary = rooms[0] if rooms[0] is Dictionary else {}
-	out.append(["🔑", "Focus rooms: %s rent one for %d %s a day in the shop (Office upgrades). %d rooms, one renter each." % [
-		_from_level(levels, int(r0.get("level_min", 1))), int(r0.get("price_per_day", 0)), Ui.coin_symbol(), rooms.size()]])
+	out.append(["🔑", "Focus rooms: %s rent one for %d %s a day in the shop (%s). %d rooms, one renter each." % [
+		_from_level(levels, int(r0.get("level_min", 1))), int(r0.get("price_per_day", 0)), Ui.coin_symbol(), Words.upgrades_label(), rooms.size()]])
 	var col: Variant = Feed.snapshot.get("collectibles")
 	var need := int(((col as Dictionary).get("rules", {}) as Dictionary).get("room_for_cards", 0)) if typeof(col) == TYPE_DICTIONARY else 0
 	if bool(feats.get("collectibles", true)) and need > 0:

@@ -83,7 +83,7 @@ func build() -> void:
 		if not u.is_empty():
 			footer.add_child(Ui.button("Open the thread ↗", "Ghost", func() -> void: OS.shell_open(u)))
 		elif _is_on_viewer(w):
-			footer.add_child(Ui.label("Answer it where it was asked: the office sees it close there.", "Muted", true))
+			footer.add_child(Ui.label("Answer it where it was asked: the %s sees it close there." % Words.place(), "Muted", true))
 
 
 ## Safe markdown (bold, code, lists, links), its links opened only when they are web addresses.

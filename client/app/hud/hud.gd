@@ -338,7 +338,7 @@ func refresh() -> void:
 	var me := OfficeActions.me()
 	var n := Feed.shown_people().size()
 	_mark_name.text = String(Feed.office().get("name", "Agent Office"))
-	_mark_sub.text = ("Live office" if live else "Demo office") + " · %d people · last 7 days" % n
+	_mark_sub.text = (("Live %s" if live else "Demo %s") % Words.place()) + " · %d people · last 7 days" % n
 	var on_me := waits_on(me).size()
 	_waits_chip.text = "⏳  %d waiting on you" % on_me
 	_waits_chip.visible = on_me > 0 and not _tv and not Layout.phone   # a phone: the menu's dot and its first row
@@ -382,7 +382,7 @@ func _refresh_watchers(me: String) -> void:
 		var icon := "🤖" if String(Feed.person(id).get("kind", "")) == "agent" else "👀"
 		var chip := Ui.button("%s %s" % [icon, Words.name_of(id)], "Chip", func() -> void: open_panel("card", Feed.shown_for(id)))
 		chip.add_theme_font_size_override("font_size", 12)
-		chip.tooltip_text = "Watching the office now"
+		chip.tooltip_text = "Watching the %s now" % Words.place()
 		_watchers.add_child(chip)
 	if all.size() > 6:
 		_watchers.add_child(Ui.panel("Pill", Ui.label("+%d" % (all.size() - 6), "Small")))
@@ -418,7 +418,7 @@ func open_panel(kind: String, arg := "") -> void:
 	if not PANELS.has(kind):
 		return
 	if kind == "shop" and not _feature("shop"):
-		toast("This office has no shop.", "info")
+		toast("This %s has no shop." % Words.place(), "info")
 		return
 	if kind == "card" and arg.is_empty():
 		return
@@ -578,7 +578,7 @@ func _check_version() -> void:
 		return
 	_newv.visible = true
 	var phone := OS.has_feature("mobile")
-	_newv.text = "✨  New version of the office · " + ("close and open the app to update" if phone else "restart to update")
+	_newv.text = ("✨  New version of the %s · " % Words.place()) + ("close and open the app to update" if phone else "restart to update")
 	if _tv and not phone:
 		var t := get_tree().create_timer(4.0)
 		t.timeout.connect(_take_new_version)
@@ -679,7 +679,7 @@ func _intro() -> void:
 	t.add_theme_constant_override("shadow_offset_y", 3)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var sub := Ui.label("Live office · coins, XP and who's waiting on whom" if live else "Demo office · coins, XP and who's waiting on whom", "Heading")
+	var sub := Ui.label((("Live %s" if live else "Demo %s") % Words.place()) + " · coins, XP and who's waiting on whom", "Heading")
 	sub.add_theme_color_override("font_color", Ui.MINT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
