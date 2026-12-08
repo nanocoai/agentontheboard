@@ -5,8 +5,19 @@ extends Sheet
 ## and buttons: follow them with the camera, open the shop, say hello (someone new), see the score (your own card).
 ## Opening a card makes the person wave.
 
+const MAX_MSG_CHARS := 1000
+
 var person := ""
 var _why := false
+var _msg_draft := ""
+var _msg_sending := false
+var _msg_editing := false
+
+
+func rebuild() -> void:
+	if _msg_editing:
+		return
+	super.rebuild()
 
 
 func _init() -> void:
@@ -157,6 +168,49 @@ func build() -> void:
 	rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row2.add_child(rules)
 	body.add_child(row2)
+	if not own and OfficeActions.can("message") and not me.is_empty():
+		_message_box(p)
+
+
+func _message_box(p: Dictionary) -> void:
+	var target_name := Ui.first_name(p)
+	footer.add_child(Ui.label("💬  Message %s" % target_name, "Muted"))
+	var row := Ui.hbox(8)
+	var e := LineEdit.new()
+	e.name = "MessageInput"
+	e.placeholder_text = "Write a message to %s…" % target_name
+	e.max_length = MAX_MSG_CHARS
+	e.text = _msg_draft
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e.text_changed.connect(func(t: String) -> void: _msg_draft = t)
+	e.focus_entered.connect(func() -> void: _msg_editing = true)
+	e.focus_exited.connect(func() -> void: _msg_editing = false)
+	row.add_child(e)
+	var send := Ui.button("Send", "Mint")
+	send.name = "MessageSend"
+	var go := func() -> void:
+		var text := e.text.strip_edges()
+		if text.is_empty() or _msg_sending:
+			return
+		_msg_sending = true
+		send.disabled = true
+		e.editable = false
+		var res: Dictionary = await OfficeActions.send("message", {"person": person, "text": text})
+		_msg_sending = false
+		if not is_inside_tree():
+			return
+		send.disabled = false
+		e.editable = true
+		if res.get("ok", false):
+			_msg_draft = ""
+			e.text = ""
+			_msg_editing = false
+			e.release_focus()
+		hud.answer(res, "Sent 💬 to %s." % target_name)
+	send.pressed.connect(go)
+	e.text_submitted.connect(func(_t: String) -> void: go.call())
+	row.add_child(send)
+	footer.add_child(row)
 
 
 ## The one-of-one cards this person owns, in the collection's order.
