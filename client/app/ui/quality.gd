@@ -87,8 +87,9 @@ func next_mode() -> String:
 ## bench's --fx-off switches them off one by one, and the Mobile renderer has no SSIL, SSR or volumetric fog.
 func apply_env(e: Environment) -> void:
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
+	var compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	var high := level == "high"
-	e.ssao_enabled = level != "low" and not Bench.fx_off("ssao")
+	e.ssao_enabled = level != "low" and not compat and not Bench.fx_off("ssao")
 	e.ssil_enabled = high and forward and not Bench.fx_off("ssil")
 	e.ssr_enabled = high and forward and not Bench.fx_off("ssr")
 	e.volumetric_fog_enabled = high and forward and not Bench.fx_off("fog")

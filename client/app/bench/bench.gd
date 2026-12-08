@@ -155,13 +155,49 @@ static func fx_off(effect: String) -> bool:
 	return effect in String(parse_user_args().get("fx-off", "")).split(",", false)
 
 
+## URL query parameters accepted by Web builds (kept to viewer-facing options; never local file paths or test hooks).
+const WEB_ARGS := ["server", "as", "demo", "connect", "panel", "phone", "emoji", "quality", "tv", "evening"]
+
+
+## Parses a browser URL query string ("?server=/s/lab&tv=1") into the same dictionary shape as parse_user_args().
+## Only WEB_ARGS keys are kept; a relative `server` path starting with "/" resolves against `origin` when given.
+static func parse_query_string(query: String, origin := "") -> Dictionary:
+	var out := {}
+	var q := query.strip_edges()
+	if q.begins_with("?"):
+		q = q.substr(1)
+	if q.is_empty():
+		return out
+	var base_origin := origin.strip_edges().trim_suffix("/")
+	for part: String in q.split("&", false):
+		var kv := part.split("=", true, 1)
+		var key := kv[0].replace("+", " ").uri_decode().strip_edges()
+		if not key in WEB_ARGS:
+			continue
+		var val := kv[1].replace("+", " ").uri_decode() if kv.size() > 1 else "1"
+		if key == "server" and val.begins_with("/") and not base_origin.is_empty():
+			val = base_origin + val
+		out[key] = val
+	return out
+
+
 static func parse_user_args() -> Dictionary:
 	var out := {}
+	var web_origin := ""
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var raw_search: Variant = JavaScriptBridge.eval("window.location.search")
+		var raw_origin: Variant = JavaScriptBridge.eval("window.location.origin")
+		var search := String(raw_search) if typeof(raw_search) == TYPE_STRING else ""
+		web_origin = String(raw_origin).strip_edges().trim_suffix("/") if typeof(raw_origin) == TYPE_STRING else ""
+		out.merge(parse_query_string(search, web_origin), true)
 	for a in OS.get_cmdline_user_args():
 		if not a.begins_with("--"):
 			continue
 		var kv := a.substr(2).split("=", true, 1)
-		out[kv[0]] = kv[1] if kv.size() > 1 else "1"
+		var val := kv[1] if kv.size() > 1 else "1"
+		if kv[0] == "server" and val.begins_with("/") and not web_origin.is_empty():
+			val = web_origin + val
+		out[kv[0]] = val
 	return out
 
 

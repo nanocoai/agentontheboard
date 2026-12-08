@@ -57,6 +57,7 @@ jobs:
           cp ~/godot-tpl/templates/macos.zip ~/godot-tpl/templates/version.txt "$tpl/"
           cp ~/godot-tpl/templates/windows_release_x86_64.exe ~/godot-tpl/templates/windows_debug_x86_64.exe "$tpl/"
           cp ~/godot-tpl/templates/windows_release_x86_64_console.exe ~/godot-tpl/templates/windows_debug_x86_64_console.exe "$tpl/"
+          cp ~/godot-tpl/templates/web_nothreads_release.zip ~/godot-tpl/templates/web_nothreads_debug.zip "$tpl/"
           echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
 
       - name: Metal toolchain (for the shader baker)
@@ -151,6 +152,24 @@ jobs:
         with:
           name: agent-office-windows
           path: client/build/windows/agent-office-windows.zip
+          retention-days: 14
+
+      - name: Export the Web build
+        run: |
+          set -o pipefail
+          mkdir -p client/build/web
+          "$GODOT" --headless --path client --export-release Web "build/web/index.html" 2>&1 | tee export-web.log | tail -30
+          test -f "client/build/web/index.html"
+          test -f "client/build/web/index.wasm"
+          test -f "client/build/web/index.pck"
+          cd client/build/web
+          zip -q -9 agent-office-web.zip index.html index.js index.wasm index.pck index.png index.icon.png index.apple-touch-icon.png index.audio.worklet.js index.audio.position.worklet.js 2>/dev/null || zip -q -9 agent-office-web.zip index.*
+          ls -lh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-office-web
+          path: client/build/web/agent-office-web.zip
           retention-days: 14
 
   # The parts that differ on Windows, checked there with the editor binary: test_net runs every connection check,

@@ -293,7 +293,7 @@ func _make_environment() -> Environment:
 	e.glow_hdr_luminance_cap = 6.0   # tiny, very bright highlights (lamps on the glossy floor) glow, but do not flare
 	e.set_glow_level(0, 0.0)
 	e.set_glow_level(6, 0.0)
-	e.ssao_enabled = true
+	e.ssao_enabled = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	e.ssao_radius = 0.9
 	e.ssao_intensity = 1.6
 	e.ssao_power = 1.5

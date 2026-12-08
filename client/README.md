@@ -1,6 +1,6 @@
 # Agent Office client
 
-The app: a Godot 4.7.2 project for computers (macOS, Windows) and phones (iOS, Android). It shows an office from an
+The app: a Godot 4.7.2 project for computers (macOS, Windows), phones (iOS, Android) and browsers (WebGL2). It shows an office from an
 Office Server (`server/`), or the demo office without one.
 
 ## Run it
@@ -42,10 +42,11 @@ it.
 |---|---|---|---|
 | macOS | `macOS` | a Mac with Xcode (for the Metal toolchain) | baked |
 | Windows | `Windows Desktop` | the same Mac | Vulkan baked; Direct3D 12 shaders compile at the first start (only Windows can bake them) |
+| Web | `Web` | any machine with Godot 4.7.2 Web templates | WebGL2 (`gl_compatibility`), single-threaded (no COOP/COEP required) |
 | Android | `Android` | a Mac with Apple silicon (or another computer whose GPU runs the Mobile renderer) | baked |
 | iOS | `iOS` | a Mac with Xcode and Apple silicon (not a virtual machine) | baked |
 
-CI (`.github/workflows/client-builds.yml`) builds the macOS and Windows apps with baked shaders. The phone builds in
+CI (`.github/workflows/client-builds.yml`) builds the macOS, Windows and Web exports. The phone builds in
 CI (`phone-builds.yml`) are checks and test builds without baked shaders, so they compile their shaders on the
 phone at the first start: GitHub's runners have no GPU that runs the Mobile renderer.
 
@@ -69,6 +70,21 @@ On a Mac with Xcode and Apple silicon (not a virtual machine), with your own App
 
 The minimum is iOS 17 (Metal 3.1): Godot 4.7.2 crashes at start when the baker has to skip shaders for an older
 level.
+
+### A Web build for browsers
+
+Export the `Web` preset (single-threaded WebGL2, so any static host works without cross-origin isolation headers):
+
+    godot --headless --path client --export-release Web build/web/index.html
+
+Serve `build/web/` over HTTP(S). Viewer options can be passed in the page's query string:
+
+    https://office.example.com/?server=https://office.example.com
+    https://office.example.com/?server=/office&tv=1     # relative server path resolves against the page's origin
+    https://office.example.com/?demo=1                  # demo office, no server required
+
+Browser builds cannot bind a localhost OIDC callback, so OIDC servers should enable the device authorization grant
+(`auth.device_grant`), or use same-origin proxy/cookie authentication.
 
 ## Folders
 

@@ -68,6 +68,8 @@ func sign_in(auth: Dictionary) -> Dictionary:
 	var verifier := _random_b64url(64)
 	var state := _random_b64url(24)
 	var nonce := _random_b64url(24)
+	if OS.has_feature("web"):
+		return _fail("Browser builds cannot open a local sign-in callback. Enable sign-in with a code on the provider, or use the desktop app.")
 	_server = TCPServer.new()
 	if _server.listen(0, "127.0.0.1") != OK:
 		return _fail("Cannot open a local address for the sign-in to come back to.")

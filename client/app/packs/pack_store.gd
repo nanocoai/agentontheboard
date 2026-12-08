@@ -193,7 +193,7 @@ func _same_origin(url: String) -> bool:
 func _download(url: String, size: int, part: String) -> String:
 	DirAccess.make_dir_recursive_absolute(part.get_base_dir())
 	var req := HTTPRequest.new()
-	req.use_threads = true
+	req.use_threads = not OS.has_feature("web")
 	req.accept_gzip = false   # packs are compressed already; the bytes on the wire are the bytes the feed lists
 	req.download_file = part
 	req.body_size_limit = size
