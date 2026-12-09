@@ -34,7 +34,12 @@
     "collectibles": { "$ref": "#/$defs/collectibles" },
     "matches": { "$ref": "#/$defs/matches" },
     "whats_new": { "type": "array", "items": { "$ref": "#/$defs/newsItem" } },
-    "live": { "$ref": "#/$defs/liveInfo" }
+    "live": { "$ref": "#/$defs/liveInfo" },
+    "beats": {
+      "type": "array",
+      "description": "Optional scheduled director beats (curated scenes & contextual quips) played once at play_at on the server clock.",
+      "items": { "$ref": "#/$defs/beat" }
+    }
   },
   "$defs": {
     "packBuild": {
@@ -169,7 +174,9 @@
             "hello": { "type": "boolean" },
             "claps": { "type": "boolean" },
             "replies": { "type": "boolean", "description": "Viewers may answer waits from the office." },
-            "whats_new": { "type": "boolean" }
+            "whats_new": { "type": "boolean" },
+            "ambient_banter": { "type": "boolean", "description": "Play pack catchphrases, pet trick lines, and generic canned quips on ambient moments (default true). Set false so only server-authored speech and beats render bubbles." },
+            "idle_trips": { "type": "boolean", "description": "Send awake characters on random autonomous idle trips (visits, whiteboard, coffee, terrace, padel, smoke) (default true). Set false so movement is driven strictly by feed events and scheduled beats." }
           },
           "additionalProperties": { "type": "boolean" }
         },
@@ -340,7 +347,17 @@
         "source": { "type": "string", "description": "Connector id that produced it, e.g. github." },
         "visibility": { "$ref": "#/$defs/visibility" },
         "redacted": { "type": "boolean" },
-        "score": { "$ref": "#/$defs/delta" }
+        "score": { "$ref": "#/$defs/delta" },
+        "scene": {
+          "enum": ["talk", "visit", "whiteboard", "meeting", "coffee", "terrace", "celebrate", "check_in"],
+          "description": "Optional staging hint overriding the default animation for this event."
+        },
+        "speech": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "maxLength": 140 },
+          "description": "Optional server-authored speech lines (alternating actor, target) shown instead of canned client lines."
+        }
       }
     },
     "delta": {
@@ -734,6 +751,26 @@
         "watchers": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "shoppers": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "people with the shop open now" },
         "claps": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "beat": {
+      "type": "object",
+      "description": "A curated director beat played once at play_at on the server clock.",
+      "required": ["id", "play_at", "scene", "actor"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "play_at": { "$ref": "#/$defs/time" },
+        "scene": { "enum": ["talk", "visit", "whiteboard", "meeting", "coffee", "terrace", "celebrate", "check_in"] },
+        "actor": { "$ref": "#/$defs/id" },
+        "target": { "$ref": "#/$defs/id" },
+        "lines": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "maxLength": 140 },
+          "description": "Short alternating lines (actor, target, actor, target)."
+        },
+        "topic": { "type": "string", "maxLength": 90, "description": "Optional topic shown on the meeting room TV or scene pop." },
+        "source_ref": { "type": "string", "maxLength": 120, "description": "Optional source reference (channel, issue, node, commit) that inspired this beat." }
       }
     }
   }

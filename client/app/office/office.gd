@@ -624,7 +624,8 @@ func _add_pet(c: OfficeCharacter, pj: Dictionary) -> void:
 	pet.global_position = c.global_position
 	pets[id] = pet
 	pet.said.connect(func(text: String, secs: float) -> void:
-		float_text.say(pet, text, secs, pet.head_top()))
+		if Feed.feature("ambient_banter", true):
+			float_text.say(pet, text, secs, pet.head_top()))
 	Bench.milestone("pet_in", {"person": id, "pet": String(pj["ref"])})
 
 

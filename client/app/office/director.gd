@@ -83,6 +83,9 @@ var _fever_until := 0.0             ## _t when the fever ends
 var _waits_in := 5.0                ## seconds to the next look at how long everyone has waited (it grows with time)
 var _shop_seen: Dictionary = {}     ## person id -> _t of their last shop news (others, live)
 var _shop_quiet: Dictionary = {}    ## person id -> true: their shopping timed out; back only with new shop news
+var _beat_check_in := 1.0           ## seconds until the next scheduled-beat scan
+var _played_beats: Dictionary = {}  ## beat id -> unix time marked played/expired
+var _beat_defer: Dictionary = {}    ## beat id -> unix time first deferred while actor/target was busy
 
 
 func start(o: Office) -> void:
@@ -424,10 +427,12 @@ func refresh_presence() -> void:
 		var asleep_now := st in ["away", "offline"]
 		var asleep_before := was in ["away", "offline"]
 		if asleep_before and not asleep_now:
-			c.say(["Back! 👋", "Morning ☕", "I'm in 💻"].pick_random(), 2.2)
+			if _banter():
+				c.say(["Back! 👋", "Morning ☕", "I'm in 💻"].pick_random(), 2.2)
 			c.do_act("wave", 1.1)
 		elif asleep_now and not asleep_before:
-			c.say("Logging off 💤", 2.2)
+			if _banter():
+				c.say("Logging off 💤", 2.2)
 		_settle(id)
 
 
@@ -511,7 +516,7 @@ func _process(delta: float) -> void:
 		if _busy.get(id, false):
 			continue
 		# the person the camera follows sometimes says their line, or brags about a card (the web: dt·0.15 a frame)
-		if office.camera_rig.following == c and c.act.is_empty() and randf() < delta * 0.15:
+		if _banter() and office.camera_rig.following == c and c.act.is_empty() and randf() < delta * 0.15:
 			var line := brag(c.person_id) if randf() < 0.35 else ""
 			if line.is_empty():
 				line = line_of(c)
@@ -522,6 +527,7 @@ func _process(delta: float) -> void:
 			_ambient_in[id] = randf_range(7.0, 16.0)
 			_ambient_beat(id)
 	_trip_tick(delta)
+	_beat_tick(delta)
 	_meet_tick()
 	_shop_tick()
 	if _demo:
@@ -599,12 +605,28 @@ func act_event(ev: Dictionary) -> void:
 	var xp := int(score.get("xp", 0))
 	var kind := String(ev.get("kind", ""))
 	var what := _what(ev)
+	var speech := _clean_lines(ev.get("speech", []))
+	var scene_hint := String(ev.get("scene", ""))
 	Bench.trace("event %s by %s" % [kind, actor])
+	if scene_hint == "whiteboard" and not _whiteboard().is_empty():
+		await _play_whiteboard_scene(c, tc, speech, what, coins, xp)
+		return
+	if scene_hint == "meeting" and tc != null and _start_meeting(actor, target, {
+		"kind": "discussion",
+		"subject": ev.get("subject", {"title": what if not what.is_empty() else "Board huddle"}),
+		"since": String(ev.get("at", "")),
+	}, speech):
+		return
 	match kind:
 		"merged", "fix_shipped":
 			_begin(c)
 			c.do_act("cheer", 1.3)
-			c.say(MERGE_LINES.pick_random(), SAY_S)
+			if not speech.is_empty():
+				c.say(speech[0], SAY_S)
+			elif _banter():
+				c.say(MERGE_LINES.pick_random(), SAY_S)
+			elif not what.is_empty():
+				c.say(what.left(72), SAY_S)
 			await _wait(0.5)
 			if not _ok(c):
 				return
@@ -623,7 +645,10 @@ func act_event(ev: Dictionary) -> void:
 				return
 			_turn_to(c, tc.global_position)
 			_high_five(c, tc)
-			c.say(ANSWER_LINES.pick_random(), SAY_S)
+			if not speech.is_empty():
+				c.say(speech[0], SAY_S)
+			elif _banter():
+				c.say(ANSWER_LINES.pick_random(), SAY_S)
 			await _wait(1.5)
 			if not _ok(c):
 				return
@@ -639,13 +664,21 @@ func act_event(ev: Dictionary) -> void:
 				return
 			c.rotation.y = board["facing"]
 			c.do_act("talk", 2.0)
-			c.say("Design approved 📐", SAY_S)
+			if not speech.is_empty():
+				c.say(speech[0], SAY_S)
+			elif _banter():
+				c.say("Design approved 📐", SAY_S)
 			await _wait(1.6)
 			if not _ok(c):
 				return
 			_reward(c, coins, xp, what)
 			_go_home(c)
-		"task_done", "doc_posted", "answer":
+		"doc_posted", "task_created":
+			if not _whiteboard().is_empty():
+				await _play_whiteboard_scene(c, tc, speech, what, coins, xp)
+			else:
+				await _plain_reward(c, coins, xp, what)
+		"task_done", "answer":
 			await _plain_reward(c, coins, xp, what)
 		"level_up":
 			var level: Dictionary = ev.get("level", Feed.score(String(ev.get("actor", ""))).get("level", {}))
@@ -654,6 +687,22 @@ func act_event(ev: Dictionary) -> void:
 			_penalty(ev)
 		"approved", "changes_requested":
 			_begin(c)
+			if tc != null and _free(target):
+				if kind == "approved":
+					if not await _walk(c, _home(tc) + Vector3(0.75, 0, -0.1)):
+						return
+					if _ok(tc):
+						_turn_to(c, tc.global_position)
+						_high_five(c, tc)
+						if not speech.is_empty():
+							c.say(speech[0], SAY_S)
+						_coins(c, coins, xp, what)
+						await _wait(1.4)
+					_go_home(c)
+					return
+				await _visit(c, tc, "talk", 2.6, speech)
+				_done(actor)
+				return
 			if tc:
 				c.look_at_point(tc.global_position + Vector3(0, 1.0, 0), 1.0)
 			if kind == "approved":
@@ -661,14 +710,27 @@ func act_event(ev: Dictionary) -> void:
 				_coins(c, coins, xp, what)
 			else:
 				c.do_act("talk", 2.0)
+			if not speech.is_empty():
+				c.say(speech[0], SAY_S)
 			await _wait(2.2)
 			_done(actor)
 		"ask", "review_requested", "wait_opened":
 			if tc == null:
 				return
 			_begin(c)
-			await _visit(c, tc)
+			await _visit(c, tc, "talk", 2.8, speech)
 			_done(actor)
+		"reply", "post":
+			if tc != null and _free(target):
+				_begin(c)
+				await _visit(c, tc, "talk", 2.4, speech)
+				_done(actor)
+			elif not speech.is_empty():
+				_begin(c)
+				c.do_act("talk", 2.2)
+				c.say(speech[0], SAY_S)
+				await _wait(2.4)
+				_done(actor)
 		"hello":
 			_begin(c)
 			if tc == null:
@@ -1020,7 +1082,8 @@ func _level_up(c: OfficeCharacter, level: Dictionary) -> void:
 ## thank-you; a welcome gift's coins fly from the greeter into the newcomer, with a pop on each; the newcomer
 ## waves, the greeter goes back.
 func _hello(c: OfficeCharacter, o: OfficeCharacter, gift: int) -> void:
-	c.say(HELLO_LINES.pick_random() % first_name(o.person_id), SAY_S)
+	if _banter():
+		c.say(HELLO_LINES.pick_random() % first_name(o.person_id), SAY_S)
 	var to := _home(o) + Vector3(-0.75, 0, -0.1)   # at their desk: beside the chair, like a desk visit (the web's)
 	if not at_desk(o.person_id):
 		var side := c.global_position - o.global_position
@@ -1045,7 +1108,7 @@ func _hello(c: OfficeCharacter, o: OfficeCharacter, gift: int) -> void:
 	office.fx.puff(mid + Vector3(0, 1.7, 0), Color("ff7eb6"), 14, 1.2, 0.08)
 	office.fx.confetti(mid + Vector3(0, 0.9, 0), 60 if _juice() >= 2 else 24, 1.1)
 	Sfx.play("hug")
-	if _ok(o):
+	if _ok(o) and _banter():
 		o.say(THANKS_LINES.pick_random(), SAY_S)
 	await _wait(0.7)
 	if gift > 0 and _ok(o):
@@ -1067,7 +1130,7 @@ func _pop_later(c: OfficeCharacter, text: String, sub: String, after: float) -> 
 		office.fx.pop(c, text, sub, "gift", juicy())
 
 
-func _visit(c: OfficeCharacter, other: OfficeCharacter, act := "talk", seconds := 3.2) -> void:
+func _visit(c: OfficeCharacter, other: OfficeCharacter, act := "talk", seconds := 3.2, lines: PackedStringArray = PackedStringArray()) -> void:
 	var to := other.global_position + (c.global_position - other.global_position).normalized() * 0.95
 	to.y = other.global_position.y
 	if not await _walk(c, to):
@@ -1078,16 +1141,19 @@ func _visit(c: OfficeCharacter, other: OfficeCharacter, act := "talk", seconds :
 	_turn_to(c, other.global_position)
 	c.look_at_point(other.global_position + Vector3(0, 1.0, 0), 1.0)
 	other.look_at_point(c.global_position + Vector3(0, 1.0, 0), 0.8)
-	c.do_act(act, seconds)
-	if act == "hug":
-		_turn_to(other, c.global_position)
-		other.do_act("hug", seconds)
-		office.camera_rig.shot(c.global_position.lerp(other.global_position, 0.5), seconds + 0.6, 8.6, false)
-		await _wait(0.5)
-		Sfx.play("hug")
-		await _wait(seconds - 0.5)
+	if not lines.is_empty():
+		await _play_exchange(c, other, lines)
 	else:
-		await _wait(seconds)
+		c.do_act(act, seconds)
+		if act == "hug":
+			_turn_to(other, c.global_position)
+			other.do_act("hug", seconds)
+			office.camera_rig.shot(c.global_position.lerp(other.global_position, 0.5), seconds + 0.6, 8.6, false)
+			await _wait(0.5)
+			Sfx.play("hug")
+			await _wait(seconds - 0.5)
+		else:
+			await _wait(seconds)
 	if _ok(other):
 		other.look_at_point(Vector3.ZERO, 0.0)
 	if _ok(c):
@@ -1098,6 +1164,8 @@ func _visit(c: OfficeCharacter, other: OfficeCharacter, act := "talk", seconds :
 # ---- idle trips (the web's EVENTS): whiteboard 2, visit 2, coffee 3, terrace 1.5 ----
 
 func _trip_tick(delta: float) -> void:
+	if not _idle_trips():
+		return
 	_trip_in -= delta
 	if _trip_in > 0.0 or Bench.args.has("no-trips"):
 		return
@@ -1328,13 +1396,28 @@ func _meet_tick() -> void:
 		pool = pairs
 	var pick: Dictionary = pool.pick_random()
 	_meet_last = "%s>%s" % [pick["a"], pick["b"]]
-	_meet = {"a": pick["a"], "b": pick["b"], "wait": pick["wait"], "arrived": 0, "t0": _t, "live": false, "t1": 0.0}
+	_start_meeting(String(pick["a"]), String(pick["b"]), pick["wait"])
+
+
+func _start_meeting(a_id: String, b_id: String, wait: Dictionary, custom_lines: PackedStringArray = PackedStringArray()) -> bool:
+	if not _meet.is_empty():
+		return false
+	var seat_a := _meeting_seat(0)
+	var seat_b := _meeting_seat(1)
+	if seat_a.is_empty() or seat_b.is_empty():
+		return false
+	var a: OfficeCharacter = office.characters.get(a_id)
+	var b: OfficeCharacter = office.characters.get(b_id)
+	if a == null or b == null or not _free(a_id) or not _free(b_id):
+		return false
+	_meet = {"a": a_id, "b": b_id, "wait": wait, "arrived": 0, "t0": _t, "live": false, "t1": 0.0, "lines": custom_lines}
 	var m := _meet
 	meeting_changed.emit()
-	var a: OfficeCharacter = office.characters[pick["a"]]
-	a.say(MEET_OPENERS.pick_random(), SAY_S)
-	for pair: Array in [[a, seat_a], [office.characters[pick["b"]], seat_b]]:
+	if _banter() and custom_lines.is_empty():
+		a.say(MEET_OPENERS.pick_random(), SAY_S)
+	for pair: Array in [[a, seat_a], [b, seat_b]]:
 		_meet_walk(pair[0], pair[1], m)
+	return true
 
 
 ## Who could meet now: for each open wait, the person waiting and the one waited on, both here, free and
@@ -1380,19 +1463,30 @@ func _meet_live(m: Dictionary) -> void:
 	var w: Dictionary = m["wait"]
 	var a: OfficeCharacter = office.characters.get(m["a"])
 	var b: OfficeCharacter = office.characters.get(m["b"])
-	_set_meeting_screen("%s · %s" % [String(w.get("kind", "review")), wait_title(w)],
-		"%s has waited %s on %s" % [_name(m["a"]), age_text(Feed.now() - Feed.parse_time(String(w.get("since", "")))), _name(m["b"])], true)
+	var custom_lines: PackedStringArray = m.get("lines", PackedStringArray())
+	var sub_line := "%s & %s" % [_name(m["a"]), _name(m["b"])]
+	if custom_lines.is_empty() and not String(w.get("since", "")).is_empty():
+		sub_line = "%s has waited %s on %s" % [_name(m["a"]), age_text(Feed.now() - Feed.parse_time(String(w.get("since", "")))), _name(m["b"])]
+	_set_meeting_screen("%s · %s" % [String(w.get("kind", "review")), wait_title(w)], sub_line, true)
 	if a:
 		office.fx.pop(a, "🗣️ Meeting", "with %s" % _name(m["b"]), "up", juicy())
 	office.told.emit(String(m["a"]), "🗣️ took it to the meeting room with %s" % _name(m["b"]))
-	for i in MEET_LINES.size():
-		await _wait(1.0 if i == 0 else 1.7)
+	var script: Array = []
+	if not custom_lines.is_empty():
+		for ln: String in custom_lines:
+			script.append(ln)
+	elif _banter():
+		script = MEET_LINES
+	var turns := maxi(script.size(), 4)
+	for i in turns:
+		await _wait(1.0 if i == 0 else (2.4 if not custom_lines.is_empty() else 1.7))
 		if not is_same(_meet, m):
 			return
 		var x: OfficeCharacter = b if i % 2 else a
 		if _ok(x):
-			x.do_act("talk", 1.4)
-			x.say(MEET_LINES[i], 1.6)
+			x.do_act("talk", 1.8)
+			if i < script.size():
+				x.say(String(script[i]), 3.2 if not custom_lines.is_empty() else 1.6)
 
 
 func _meet_end() -> void:
@@ -1629,7 +1723,8 @@ func _check_waits() -> void:
 		var c: OfficeCharacter = office.characters[id]
 		if was > RED_WAIT_H and h <= RED_WAIT_H and not _busy.get(id, false) and not c.asleep:
 			c.do_act("cheer", 1.2)
-			c.say("Unblocked 🙌", SAY_S)
+			if _banter():
+				c.say("Unblocked 🙌", SAY_S)
 
 
 func _longest_wait_h(id: String) -> float:
@@ -1638,6 +1733,285 @@ func _longest_wait_h(id: String) -> float:
 	for w: Dictionary in Feed.waits_by(id):
 		h = maxf(h, (now - Feed.parse_time(String(w.get("since", "")))) / 3600.0)
 	return h
+
+
+# ---- feature flags & scheduled curated beats (spec/v0/feed.schema.json#/$defs/beat) ----
+
+const BEAT_STALE_S := 30.0
+const BEAT_DEFER_MAX_S := 20.0
+const BEAT_LINE_S := 3.8
+
+
+func _banter() -> bool:
+	return Feed.feature("ambient_banter", true)
+
+
+func _idle_trips() -> bool:
+	return Feed.feature("idle_trips", true)
+
+
+static func _clean_lines(raw: Variant) -> PackedStringArray:
+	var out := PackedStringArray()
+	if typeof(raw) != TYPE_ARRAY:
+		return out
+	for item: Variant in raw:
+		var s := String(item).strip_edges().left(140)
+		if not s.is_empty() and out.size() < 4:
+			out.append(s)
+	return out
+
+
+## Pure scheduler helper (also unit-tested): picks beats due at `now_unix` and returns
+## {ready: Array[Dictionary], expired: PackedStringArray} without mutating state.
+static func select_due_beats(beats: Array, now_unix: float, played: Dictionary, stale_s := BEAT_STALE_S) -> Dictionary:
+	var ready: Array[Dictionary] = []
+	var expired := PackedStringArray()
+	for raw: Variant in beats:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var b: Dictionary = raw
+		var id := String(b.get("id", "")).strip_edges()
+		if id.is_empty() or played.has(id):
+			continue
+		var at := Feed.parse_time(String(b.get("play_at", "")))
+		if at <= 0.0 or at > now_unix:
+			continue
+		if now_unix - at > stale_s:
+			expired.append(id)
+		else:
+			ready.append(b)
+	ready.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return Feed.parse_time(String(a.get("play_at", ""))) < Feed.parse_time(String(b.get("play_at", ""))))
+	return {"ready": ready, "expired": expired}
+
+
+func _beat_tick(delta: float) -> void:
+	_beat_check_in -= delta
+	if _beat_check_in > 0.0:
+		return
+	_beat_check_in = 0.5
+	var beats := Feed.beats()
+	if beats.is_empty():
+		return
+	var now := Feed.now()
+	# Prune old played ids so the map stays small over multi-hour sessions.
+	if _played_beats.size() > 256:
+		for bid: String in _played_beats.keys():
+			if now - float(_played_beats[bid]) > 1800.0:
+				_played_beats.erase(bid)
+	var picked := select_due_beats(beats, now, _played_beats)
+	for exp_id: String in picked["expired"]:
+		_played_beats[exp_id] = now
+		_beat_defer.erase(exp_id)
+	for b: Dictionary in picked["ready"]:
+		var bid := String(b.get("id", ""))
+		var actor := Feed.shown_for(String(b.get("actor", "")))
+		if actor.is_empty() or not office.characters.has(actor):
+			_played_beats[bid] = now
+			_beat_defer.erase(bid)
+			continue
+		var target := Feed.shown_for(String(b.get("target", "")))
+		if target == actor:
+			target = ""
+		var actor_free := _free(actor)
+		var target_free := target.is_empty() or not office.characters.has(target) or _free(target)
+		if not actor_free or not target_free:
+			var first_defer := float(_beat_defer.get(bid, now))
+			if not _beat_defer.has(bid):
+				_beat_defer[bid] = first_defer
+			if now - first_defer > BEAT_DEFER_MAX_S:
+				_played_beats[bid] = now
+				_beat_defer.erase(bid)
+			continue
+		_played_beats[bid] = now
+		_beat_defer.erase(bid)
+		_play_beat(b, actor, target)
+		break   # at most one new curated beat starts per tick so scenes stay readable
+
+
+func _play_exchange(a: OfficeCharacter, b: OfficeCharacter, lines: PackedStringArray) -> void:
+	for i in lines.size():
+		if not _ok(a):
+			return
+		var speaker: OfficeCharacter = b if (i % 2 == 1 and _ok(b)) else a
+		speaker.do_act("talk", 1.8)
+		speaker.say(lines[i], BEAT_LINE_S)
+		await _wait(3.2 if i < lines.size() - 1 else 2.6)
+
+
+func _play_whiteboard_scene(c: OfficeCharacter, tc: OfficeCharacter, lines: PackedStringArray, topic := "", coins := 0, xp := 0) -> void:
+	var board := _whiteboard()
+	if board.is_empty():
+		if coins > 0 or xp > 0:
+			await _plain_reward(c, coins, xp, topic)
+		return
+	_begin(c)
+	var partner: OfficeCharacter = tc if (tc != null and _free(tc.person_id)) else null
+	if partner != null:
+		_begin(partner)
+	var spot_a: Vector3 = board["position"] + board["along"] * (-0.45 if partner != null else randf_range(-0.7, 0.7))
+	if partner != null:
+		var spot_b: Vector3 = board["position"] + board["along"] * 0.45
+		_walk_and_face_board(partner, spot_b, float(board["facing"]))
+	if not await _walk(c, spot_a):
+		if partner != null and _ok(partner):
+			_go_home(partner)
+		return
+	c.rotation.y = board["facing"]
+	c.do_act("talk", 2.2)
+	if not topic.is_empty() and coins == 0 and xp == 0:
+		office.fx.pop(c, "📝 Whiteboard", topic.left(60), "up", false)
+	if not lines.is_empty():
+		await _play_exchange(c, partner, lines)
+	else:
+		await _wait(2.2)
+	if _ok(c) and (coins > 0 or xp > 0):
+		_reward(c, coins, xp, topic)
+	if partner != null and _ok(partner):
+		_go_home(partner)
+	_go_home(c)
+
+
+func _walk_and_face_board(c: OfficeCharacter, spot: Vector3, facing: float) -> void:
+	if await _walk(c, spot) and _ok(c):
+		c.rotation.y = facing
+
+
+func _play_beat(beat: Dictionary, actor: String, target: String) -> void:
+	var c: OfficeCharacter = office.characters.get(actor)
+	if c == null:
+		return
+	var tc: OfficeCharacter = office.characters.get(target) if not target.is_empty() else null
+	var scene := String(beat.get("scene", "talk"))
+	var lines := _clean_lines(beat.get("lines", []))
+	var topic := String(beat.get("topic", "")).strip_edges().left(90)
+	Bench.trace("beat %s %s (%s -> %s)" % [String(beat.get("id", "")), scene, actor, target])
+	match scene:
+		"visit":
+			if tc == null:
+				await _play_desk_beat(c, null, lines)
+				return
+			_begin(c)
+			_trip_ok_at[target] = maxf(float(_trip_ok_at.get(target, 0.0)), _t + 14.0)
+			await _visit(c, tc, "talk", 2.8, lines)
+			_done(actor)
+		"whiteboard":
+			await _play_whiteboard_scene(c, tc, lines, topic)
+		"meeting":
+			if tc != null and _start_meeting(actor, target, {
+				"kind": "huddle",
+				"subject": {"title": topic if not topic.is_empty() else "Lab sync"},
+				"since": String(beat.get("play_at", "")),
+			}, lines):
+				return
+			if tc != null:
+				_begin(c)
+				await _visit(c, tc, "talk", 2.8, lines)
+				_done(actor)
+			else:
+				await _play_desk_beat(c, null, lines)
+		"coffee":
+			var kitchen := office.room("kitchen")
+			var spots: Array = kitchen.get("spots", [])
+			if spots.is_empty():
+				await _play_desk_beat(c, tc, lines)
+				return
+			_begin(c)
+			var spot := _v3(spots[0]) + Vector3(randf_range(-0.2, 0.2), 0, 0)
+			var middle := _room_middle(kitchen, spot)
+			var partner: OfficeCharacter = tc if (tc != null and _free(tc.person_id) and spots.size() >= 2) else null
+			if partner != null:
+				_begin(partner)
+				_walk_coffee_partner(partner, _v3(spots[1]), middle)
+			if not await _walk(c, spot):
+				if partner != null and _ok(partner):
+					_go_home(partner)
+				return
+			_turn_to(c, partner.global_position if partner != null and _ok(partner) else middle)
+			c.do_act("sip", 2.0)
+			office.fx.puff(Vector3(middle.x, spot.y + 1.6, middle.z), Color.WHITE, 6, 0.5, 0.06)
+			if not lines.is_empty():
+				await _play_exchange(c, partner, lines)
+			else:
+				await _wait(2.2)
+			if partner != null and _ok(partner):
+				_go_home(partner)
+			_go_home(c)
+		"terrace":
+			var terrace := office.room("terrace")
+			var spots: Array = terrace.get("spots", [])
+			if spots.is_empty():
+				await _play_desk_beat(c, tc, lines)
+				return
+			_begin(c)
+			var spot := _v3(spots[0]) + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.15, 0.15))
+			var partner: OfficeCharacter = tc if (tc != null and _free(tc.person_id) and spots.size() >= 2) else null
+			if partner != null:
+				_begin(partner)
+				_walk_terrace_partner(partner, _v3(spots[1]))
+			if not await _walk(c, spot):
+				if partner != null and _ok(partner):
+					_go_home(partner)
+				return
+			if partner != null and _ok(partner):
+				_turn_to(c, partner.global_position)
+			else:
+				c.rotation.y = randf_range(-0.6, 0.6)
+			c.do_act("sip", 2.0)
+			if not lines.is_empty():
+				await _play_exchange(c, partner, lines)
+			else:
+				await _wait(3.0)
+			if partner != null and _ok(partner):
+				_go_home(partner)
+			_go_home(c)
+		"celebrate":
+			_begin(c)
+			c.do_act("cheer", 1.4)
+			office.fx.confetti(c.global_position, 45)
+			if not lines.is_empty():
+				c.say(lines[0], BEAT_LINE_S)
+			if tc != null and _ok(tc) and lines.size() > 1:
+				await _wait(1.6)
+				if _ok(tc):
+					tc.look_at_point(c.global_position + Vector3(0, 1.0, 0), 0.9)
+					tc.do_act("cheer", 1.2)
+					tc.say(lines[1], BEAT_LINE_S)
+			await _wait(2.6)
+			if tc != null and _ok(tc):
+				tc.look_at_point(Vector3.ZERO, 0.0)
+			_done(actor)
+		_:
+			await _play_desk_beat(c, tc, lines)
+
+
+func _walk_coffee_partner(c: OfficeCharacter, spot: Vector3, middle: Vector3) -> void:
+	if await _walk(c, spot) and _ok(c):
+		_turn_to(c, middle)
+		c.do_act("sip", 2.0)
+
+
+func _walk_terrace_partner(c: OfficeCharacter, spot: Vector3) -> void:
+	if await _walk(c, spot) and _ok(c):
+		c.rotation.y = randf_range(-0.6, 0.6)
+		c.do_act("sip", 2.0)
+
+
+func _play_desk_beat(c: OfficeCharacter, tc: OfficeCharacter, lines: PackedStringArray) -> void:
+	_begin(c)
+	if tc != null and _ok(tc):
+		c.look_at_point(tc.global_position + Vector3(0, 1.0, 0), 0.9)
+		tc.look_at_point(c.global_position + Vector3(0, 1.0, 0), 0.8)
+	if not lines.is_empty():
+		await _play_exchange(c, tc, lines)
+	else:
+		c.do_act("talk", 2.0)
+		await _wait(2.0)
+	if tc != null and _ok(tc):
+		tc.look_at_point(Vector3.ZERO, 0.0)
+	if _ok(c):
+		c.look_at_point(Vector3.ZERO, 0.0)
+	_done(c.person_id)
 
 
 # ---- helpers ----
