@@ -45,7 +45,7 @@
         "replace": {
           "type": "object",
           "description": "Top-level snapshot sections that replace the client's copy, e.g. {presence: {...}, scores: {...}}.",
-          "propertyNames": { "enum": ["office", "people", "presence", "waits", "scores", "team", "shop", "rooms", "collectibles", "matches", "whats_new", "live"] }
+          "propertyNames": { "enum": ["office", "people", "presence", "waits", "scores", "team", "shop", "rooms", "collectibles", "matches", "whats_new", "live", "beats"] }
         },
         "events": { "type": "array", "description": "New events to append (feed.schema.json#/$defs/event)." }
       }

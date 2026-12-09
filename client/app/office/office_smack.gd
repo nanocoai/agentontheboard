@@ -272,7 +272,7 @@ func _go(vid: String, wid: String, q: Array, opts := {}) -> bool:
 	var stand := director.home_of(v) + Vector3(clampf(0.35 + float(s["len"]) * 0.9, 0.75, 1.65), 0.0, -0.1)
 	if not String(s["line"]).is_empty():
 		a.say(String(s["line"]), OfficeDirector.SAY_S)
-	elif randf() < 0.6:
+	elif Feed.feature("ambient_banter", true) and randf() < 0.6:
 		a.say(GOING_LINES.pick_random(), OfficeDirector.SAY_S)
 	_approach(s, stand)
 	return true
@@ -300,7 +300,10 @@ func _approach(s: Dictionary, stand: Vector3) -> void:
 	var wind := _wind_s(s)
 	a.do_act("smack", wind + 0.1 + 0.6 + 0.35 + 0.5)
 	a.pace("smack", 0.57 / wind)   # the clip's wind-up is baked for the keyboard (0.57 s)
-	a.say(String(s["line"]) if not String(s["line"]).is_empty() else ARRIVE_LINES.pick_random(), OfficeDirector.SAY_S)
+	if not String(s["line"]).is_empty():
+		a.say(String(s["line"]), OfficeDirector.SAY_S)
+	elif Feed.feature("ambient_banter", true):
+		a.say(ARRIVE_LINES.pick_random(), OfficeDirector.SAY_S)
 	s["yaw"] = randf_range(-0.3, 0.3)
 	s["zoom"] = _t - _zoom_at > ZOOM_EVERY_S
 	if s["zoom"]:
@@ -371,7 +374,10 @@ func _process(delta: float) -> void:
 	_fly(delta)
 	_spin(delta)
 	if _t >= _amb_next:
-		_amb_next = _t + (randf_range(AMBIENT_EVERY.x, AMBIENT_EVERY.y) if _ambient() else AMBIENT_RETRY_S)
+		if Feed.feature("smack", true) and Feed.feature("idle_trips", true):
+			_amb_next = _t + (randf_range(AMBIENT_EVERY.x, AMBIENT_EVERY.y) if _ambient() else AMBIENT_RETRY_S)
+		else:
+			_amb_next = _t + AMBIENT_RETRY_S
 
 
 func _swing(s: Dictionary, delta: float) -> void:
@@ -417,7 +423,7 @@ func _swing(s: Dictionary, delta: float) -> void:
 				s["ph"] = "home"
 				s["t"] = 0.0
 				var a: OfficeCharacter = office.characters.get(s["a"])
-				if a and randf() < 0.5:
+				if a and Feed.feature("ambient_banter", true) and randf() < 0.5:
 					a.say(DONE_LINES.pick_random(), OfficeDirector.SAY_S)
 				_walk_back(s)
 
@@ -573,7 +579,8 @@ func _impact(s: Dictionary) -> void:
 			v.face_dir = atan2(to.x, to.z)
 			v.settle_turn = true
 	var woken := v.asleep
-	_say_after(v, 0.9, WOKEN_LINES.pick_random() if woken else OUCH_LINES.pick_random())
+	if Feed.feature("ambient_banter", true):
+		_say_after(v, 0.9, WOKEN_LINES.pick_random() if woken else OUCH_LINES.pick_random())
 
 
 func _face_after(c: OfficeCharacter, expr: String, after: float, hold: float) -> void:

@@ -618,6 +618,8 @@ func _greet(id: String) -> void:
 	if c == null or c.asleep or office.director == null or office.director.smack.busy(id):
 		return
 	c.do_act("wave", 1.1)
+	if not Feed.feature("ambient_banter", true):
+		return
 	var line := office.director.brag(id) if randf() < 0.5 else ""
 	if line.is_empty():
 		line = office.director.line_of(c)
