@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/leafy_grass/leafy_grass_diff_1k.jpg" id="1_hri65"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/leafy_grass/leafy_grass_nor_gl_1k.jpg" id="2_lby8e"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/leafy_grass/leafy_grass_arm_1k.jpg" id="3_i587t"]
+
+[resource]
+resource_name = "leafy_grass"
+albedo_texture = ExtResource("1_hri65")
+orm_texture = ExtResource("3_i587t")
+normal_enabled = true
+normal_texture = ExtResource("2_lby8e")
+texture_filter = 5

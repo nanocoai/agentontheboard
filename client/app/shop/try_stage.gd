@@ -177,20 +177,43 @@ func show_person(id: String, office: Office, worn: Dictionary, catalog: Dictiona
 func dress(worn: Dictionary, catalog: Dictionary) -> void:
 	if character == null:
 		return
-	Wear.dress(character, worn, catalog, ["hat", "back", "outfit", "aura", "smack"])
+	Wear.dress(character, worn, catalog, Wear.SLOTS + ["smack"])
 
 
-## Tries an item on: worn slots go on the character (an outfit only on a body it is made for); anything else
-## stands beside them ("" clears that).
+## Tries an item on: worn slots go on the character (an outfit only on a body it is made for); a celebration is
+## done on the stage; anything else stands beside them ("" clears that).
 func try_item(cat: Dictionary) -> void:
 	var slot := String(cat.get("slot", ""))
 	var ref := String(cat.get("item", ""))
+	if character != null and slot == "celebration":
+		_set_side("")
+		celebrate_with(String(cat.get("act", ItemArt.pack_item(ref).get("act", ""))))
+		return
 	if character != null and slot in Wear.SLOTS + ["smack"] and (slot != "outfit" or Wear.fits(character, ref)):
 		Wear.put(character, slot, ref)
 		_set_side("")
 		emote("pose" if slot != "smack" else "cheer")
 		return
 	_set_side(ref)
+
+
+## Does a celebration on the stage (a shorter run than on a pitch), then walks back to the middle.
+func celebrate_with(act: String) -> void:
+	if character == null:
+		return
+	character.position = Vector3.ZERO
+	character.rotation.y = 0.0
+	var c := character
+	var secs := Celebrate.play(c, act, 0.45)
+	await get_tree().create_timer(secs + 0.05).timeout
+	if not is_instance_valid(c) or c != character or Celebrate.playing(c) or c.position.length() < 0.02:
+		return
+	c.play("walk")
+	var tw := create_tween()
+	tw.tween_property(c, "position", Vector3.ZERO, clampf(c.position.length() / 1.6, 0.3, 1.0))
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(c):
+			c.play(c.base_move))
 
 
 func _set_side(ref: String) -> void:

@@ -97,7 +97,8 @@ func knock(victim: String, waiter: String, amount: int, unit: String, what: Stri
 	var d := door_at - a.global_position
 	a.rotation.y = atan2(d.x, d.z)
 	a.do_act("talk", 1.6)
-	a.say(KNOCK_LINES.pick_random(), 2.0)
+	if Feed.feature("ambient_banter", true):
+		a.say(KNOCK_LINES.pick_random(), 2.0)
 	room["shake"] = 1.0
 	Sfx.play("knock")
 	await get_tree().create_timer(1.8).timeout
@@ -189,7 +190,8 @@ func _go_up(room: Dictionary, c: OfficeCharacter) -> void:
 		return
 	room["occ"] = id
 	director.claim(id)
-	c.say(IN_LINES.pick_random(), 2.2)
+	if Feed.feature("ambient_banter", true):
+		c.say(IN_LINES.pick_random(), 2.2)
 	if not await director.walk_to(c, _v3(spots[0])) or room["occ"] != id:
 		if room["occ"] == id:
 			room["occ"] = ""

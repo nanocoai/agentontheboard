@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { testOffice } from './helpers.ts';
 import type { NormalizedEvent } from '../src/types.ts';
 import { workMsBetween, workCrossing } from '../src/time.ts';
+import { answerWhy } from '../src/rules/why.ts';
 
 const H = 3_600_000;
 const ev = (e: Partial<NormalizedEvent> & { id: string; kind: string; at: string }): NormalizedEvent => ({ scope: 'open-room', ...e });
@@ -44,6 +45,20 @@ test('fast answers: at most 2 per asker and responder per office day', () => {
   assert.equal(balance(office, 'bob').xp, 6, '2 on Dec 2 + 1 on Dec 1, 2 XP each');
 });
 
+test('a review on GitHub pays once per pull request and person, with no daily cap (the cap is the office board\'s)', () => {
+  const { office } = testOffice();
+  const pr = (n: number) => ({ kind: 'pull_request' as const, ref: `web#${n}`, title: `Change ${n}`, author: 'github:alice-gh' });
+  // bob approves five pull requests by alice in one morning: each pays, as a review always did
+  office.ingest('hook', { events: [1, 2, 3, 4, 5].map((n) => ev({ id: `rev-${n}`, kind: 'approved', at: `2026-12-02T09:0${n}:00Z`, actor: 'github:bob-gh', subject: pr(n) })) });
+  assert.deepEqual(office.store.ledgerOf('bob').filter((e) => e.rule === 'review_approved').map((e) => e.xp), [4, 4, 4, 4, 4]);
+  // still once per pull request and person
+  office.ingest('hook', { events: [ev({ id: 'rev-1b', kind: 'approved', at: '2026-12-02T10:00:00Z', actor: 'demo:bob', subject: pr(1) })] });
+  assert.equal(balance(office, 'bob').xp, 20);
+  // the rule's words say where the cap holds (the board's Approve: test/board-scoring.test.ts)
+  assert.match(answerWhy(office, { person: 'bob', member: true, admin: false }, 'how do approvals pay?', office.now()), /at most 3 a day per author and person on the office board/);
+  office.close();
+});
+
 test('task done: not your own request, not when the PR merge already paid you', () => {
   const { office } = testOffice();
   office.ingest('hook', { events: [
@@ -69,7 +84,8 @@ test('the work-hours clock counts office hours only', () => {
 });
 
 test('wait penalties: grace, one point per counted hour, cap, shared cap, XP never below 0, refunds', () => {
-  const { office, clock } = testOffice({}, '2026-12-01T09:00:00Z');
+  // the caps of one wait (the daily cap for one asker is the next test's)
+  const { office, clock } = testOffice({ rules: { gifts: { welcome: null, weekly: null }, waits: { max_per_pair_day: null } } }, '2026-12-01T09:00:00Z');
   office.ingest('hook', { events: [ev({ id: 'm', kind: 'merged', at: '2026-12-01T08:00:00Z', subject: { kind: 'pull_request', ref: 'web#9', author: 'demo:bob' } })] });
   office.ingest('hook', { events: [], open: [
     { id: 'w1', from: 'demo:alice', to: ['demo:bob'], since: Date.parse('2026-12-01T09:00:00Z') },
@@ -96,6 +112,41 @@ test('wait penalties: grace, one point per counted hour, cap, shared cap, XP nev
   assert.equal(balance(o2, 'bob').xp, 1);
   o2.ingest('hook', { events: [], close: [{ id: 'w', why: 'answered', at: Date.parse('2026-12-01T14:30:00Z') }] } as never);
   assert.equal(balance(o2, 'bob').xp, 4, 'steps after 14:30 refunded: one step (14:00) stays');
+});
+
+test('one asker\'s waits cost one person at most max_per_pair_day XP an office day, the earliest steps first', () => {
+  const opening = { at: '2026-11-30T00:00:00Z', balances: { bob: { xp: 50 } } };
+  const run = (cap?: number | null) => {
+    const { office, clock } = testOffice({ opening, ...(cap === undefined ? {} : { rules: { gifts: { welcome: null, weekly: null }, waits: { max_per_pair_day: cap } } }) }, '2026-12-01T09:00:00Z');
+    office.ingest('hook', { events: [], open: [
+      // three asks from alice, one from carol, all on bob
+      ...['a1', 'a2', 'a3'].map((id, i) => ({ id, from: 'demo:alice', to: ['demo:bob'], since: Date.parse('2026-12-01T09:00:00Z') + i * 60_000 })),
+      { id: 'c1', from: 'demo:carol', to: ['demo:bob'], since: Date.parse('2026-12-01T09:00:00Z') },
+    ] } as never);
+    const by = (): Record<string, number> => {
+      const out: Record<string, number> = {};
+      for (const e of office.store.ledgerOf('bob').filter((x) => x.rule === 'wait_penalty')) { const k = `${e.meta?.from} ${e.at.slice(0, 10)}`; out[k] = (out[k] || 0) + e.xp; }
+      return out;
+    };
+    clock.set('2026-12-01T17:00:00Z');
+    office.tick();
+    const first = by();
+    const a3 = office.store.ledgerOf('bob').filter((e) => e.rule === 'wait_penalty' && String(e.meta?.wait).endsWith('a3')).length;
+    clock.set('2026-12-02T17:00:00Z');
+    office.tick();
+    const r = { first, a3, both: by(), xp: balance(office, 'bob').xp };
+    office.close();
+    return r;
+  };
+  // by default 6: alice's three waits (since 9:00, 9:01, 9:02) had 10 steps due on the first day, 6 are charged, in time order
+  const d = run();
+  assert.deepEqual(d.first, { 'alice 2026-12-01': -6, 'carol 2026-12-01': -4 });
+  assert.equal(d.a3, 2, 'the earliest steps: the first two of each wait');
+  // the second day: 8 more steps are due, 6 are charged; the first day stays full
+  assert.deepEqual(d.both, { 'alice 2026-12-01': -6, 'carol 2026-12-01': -4, 'alice 2026-12-02': -6, 'carol 2026-12-02': -2 });
+  assert.equal(d.xp, 50 - 18);
+  // no cap: each wait up to its own cap
+  assert.deepEqual(run(null).both, { 'alice 2026-12-01': -10, 'carol 2026-12-01': -4, 'alice 2026-12-02': -8, 'carol 2026-12-02': -2 });
 });
 
 test('waits that come back after closing cost nothing for the lock time; expired waits close', () => {
@@ -137,6 +188,30 @@ test('gifts: welcome once, weekly on the boundary after joining, nothing twice',
   assert.equal(balance(office, 'alice').coins, 200);
 });
 
+test('gifts: the weekly gift of a Sunday whose midnight a clock change skips is paid on that Sunday', () => {
+  // Saturday and Sunday noon, local time, around the Sunday the zone's clocks skip midnight
+  const cases: Array<[tz: string, saturday: string, sunday: string, week: string, at: string]> = [
+    ['America/Santiago', '2030-09-07T16:00:00Z', '2030-09-08T15:00:00Z', '2030-09-08', '2030-09-08T04:00:00Z'],
+    ['America/Havana', '2030-03-09T17:00:00Z', '2030-03-10T16:00:00Z', '2030-03-10', '2030-03-10T05:00:00Z'],
+    ['Atlantic/Azores', '2030-03-30T13:00:00Z', '2030-03-31T12:00:00Z', '2030-03-31', '2030-03-31T01:00:00Z'],
+  ];
+  for (const [tz, saturday, sunday, week, at] of cases) {
+    const { office, clock } = testOffice({ office: { timezone: tz }, rules: { gifts: { welcome: null, weekly: { coins: 50, day: 'sun', at: '00:00' } } }, people: [
+      { id: 'alice', kind: 'human', name: 'Alice', joined_at: '2030-02-01T10:00:00Z', identities: { demo: 'alice' } },
+    ] }, saturday);
+    try {
+      office.tick();
+      const before = balance(office, 'alice').gifts;
+      clock.set(sunday);
+      office.tick();
+      assert.equal(balance(office, 'alice').gifts, before + 50, `${tz}: the gift of the week of ${week}`);
+      const gift = office.store.ledgerOf('alice').find((e) => e.id === `gift:weekly:${week}:alice`);
+      assert.equal(gift?.at, at, `${tz}: paid when that Sunday starts`);
+      assert.equal(gift?.text, `New week ${week}`);
+    } finally { office.close(); }
+  }
+});
+
 test('opening balances carry over; earlier credits and steps do not pay again', () => {
   const { office, clock } = testOffice({ opening: { at: '2026-12-01T12:00:00Z', balances: { alice: { xp: 300, penalties: 20, gifts: 250, spent: 40, owned: ['cap'] } } }, rules: { gifts: { welcome: { coins: 100 }, weekly: { coins: 50, day: 'sun', at: '00:00' } } } }, '2026-12-02T12:00:00Z');
   office.ingest('hook', { events: [
@@ -172,4 +247,11 @@ test('the ledger is append-only', () => {
   assert.throws(() => office.store.run("UPDATE ledger SET xp = 100"), /append-only/);
   assert.throws(() => office.store.run("DELETE FROM ledger"), /append-only/);
   assert.equal(office.store.appendLedger({ id: 'merge:web#5', person: 'bob', at: '2026-12-02T08:00:00Z', rule: 'merge', kind: 'earn', xp: 5, coins: 0 }), false, 'idempotency key');
+});
+
+test('a rule\'s line keeps a title\'s $& and $\' as they are', () => {
+  const { office } = testOffice();
+  const e = { id: 'hook:x', seq: 1, source: 'hook', kind: 'merged', at: '2026-12-02T08:00:00Z', subject: { kind: 'pull_request' as const, ref: 'web#9', title: 'Price is $& or $\' or $$' } };
+  assert.equal(office.engine.textOf('merge', { text: 'Merged {title} ({ref})' } as never, e), 'Merged Price is $& or $\' or $$ (web#9)');
+  office.close();
 });

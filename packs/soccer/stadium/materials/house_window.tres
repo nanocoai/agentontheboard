@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "house_window"
+albedo_color = Color(0.09, 0.11, 0.14, 1)
+metallic_specular = 0.9
+roughness = 0.06
+texture_filter = 5

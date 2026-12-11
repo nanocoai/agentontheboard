@@ -376,6 +376,18 @@ test('ask why: what a named pull request paid, why another did not, the daily li
   assert.equal((await go('bob', { type: 'ask_why', text: 'x'.repeat(301) })).error?.code, 'invalid');
 });
 
+test('an idea and a question keep no control characters, as a post on the board', async () => {
+  const { office, go } = setup();
+  assert.equal((await go('bob', { type: 'request', kind: 'feature', text: ' A coffee\u0000 machine\u0007,\r\nplease\u007f. ' })).ok, true);
+  const idea = office.store.get("SELECT title, body FROM news WHERE kind = 'request' AND by = 'bob'");
+  assert.deepEqual({ ...idea }, { title: 'A coffee machine,\nplease.', body: 'A coffee machine,\nplease.' });
+  assert.equal((await go('bob', { type: 'ask_why', text: 'How am\u0000 I\u001b doing?\u0008' })).ok, true);
+  assert.equal(office.store.get("SELECT question FROM asks WHERE person = 'bob'")?.question, 'How am I doing?');
+  // only control characters: nothing to keep
+  assert.equal((await go('bob', { type: 'request', kind: 'feature', text: '\u0000\u0001' })).error?.code, 'invalid');
+  assert.equal((await go('bob', { type: 'ask_why', text: '\u0007' })).error?.code, 'invalid');
+});
+
 test('not paid: this week\'s work that earned nothing, and why; a private line keeps its words to its readers', async () => {
   const { office, clock } = setup();
   const at = new Date(clock.now() - 3_600_000).toISOString();

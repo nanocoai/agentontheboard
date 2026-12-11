@@ -5,8 +5,20 @@
 # private packs are linked in locally, never committed here
 /packs/*
 !/packs/default
+!/packs/athletes
+!/packs/classmates
+!/packs/soccer
 !/packs/README.md
+!/packs/padel
+!/packs/school
 # bake smoke-test outputs (regenerate with tests/make_bake_smoke.gd)
 /tests/bake_smoke.*
 # the iOS Keychain extension, built before an iOS export (native/apple_keychain/build.sh)
 /addons/apple_keychain/
+# Android: Godot's Gradle build template (installed by an Android export) and the app's Android plugin, built
+# before one (native/android/build.sh)
+/android/
+/addons/agent_office_android/bin/
+/native/android/.gradle/
+/native/android/plugin/build/
+/native/android/build/

@@ -1,7 +1,9 @@
 extends SceneTree
 ## Checks the app's helpers for connecting to an office, without a server: office addresses (OfficeUrl), the
-## sign-in client's parsing and token times (OidcClient), the HTTP helpers (HttpJson), the office's clock
-## (OfficeClock), and the kept sign-in (Keychain: keychain_checks.gd, which on_device.tscn runs on a phone).
+## sign-in client's parsing and token times (OidcClient) and the page the browser shows when a sign-in comes back,
+## the first look at an office (OfficePeek: its name, its sign-in, and its problems in plain words), the HTTP helpers
+## (HttpJson), the office's clock (OfficeClock), and the kept sign-in (Keychain: keychain_checks.gd, which
+## on_device.tscn runs on a phone).
 ## After an import:
 ##   Godot --headless --path client --script res://tests/test_net.gd
 
@@ -23,11 +25,13 @@ func _run() -> void:
 	_office_url()
 	_oidc()
 	_code()
+	_peek()
+	_back_page()
 	_http()
 	_actions()
 	_clock()
 	_keychain()
-	print("net: %d checks, %d failed" % [checks, failed])
+	print("test_net: %d checks, %d failed" % [checks, failed])
 	quit(1 if failed else 0)
 
 
@@ -68,6 +72,32 @@ func _office_url() -> void:
 		var r := OfficeUrl.from_input(typed)
 		_eq(r["url"], "", "refused %s" % var_to_str(typed))
 		_ok(not String(r["error"]).is_empty(), "refused %s: says why" % var_to_str(typed))
+	# characters that do not show, or that turn the text around them: an address that reads as another one
+	for typed: String in ["https://office.example.com/\u202emoc.evil", "https://office.example.com/a\u200bb",
+			"https://office.example.com/\u2066x\u2069", "https://office.example.com/a\u00adb", "https://office.example.com/\ufeff",
+			"https://office.example.com/a\u2028b", "https://office.example.com/a\u2029b", "https://office.example.com/a\u0085b",
+			"https://office.example.com/\U0e0041", "https://[\u202e::1]:8443"]:
+		var r := OfficeUrl.from_input(typed)
+		_eq([r["url"], r["error"]], ["", "This address has a hidden character in it. Type the address, or copy it again."],
+			"refused, a hidden character: %s" % typed.c_escape())
+	_eq(OfficeUrl.from_input("https://office.example.com/a\u00a0b")["error"], "An office address has no spaces.",
+		"refused: a no-break space")
+	_eq([OfficeUrl.hidden_char(0x202E), OfficeUrl.hidden_char(0x2028), OfficeUrl.hidden_char(0xE007F),
+		OfficeUrl.hidden_char(0x41), OfficeUrl.hidden_char(0x0301), OfficeUrl.hidden_char(0x200A)],
+		[true, true, true, false, false, false], "hidden: format and separators; not letters, accents or spaces")
+	var join := InviteLink.parse("https://office.example.com/\u202ekrow/join")
+	_eq([join["office"], join["error"] != ""], ["", true], "an invite page's address with a hidden character: refused")
+	# the host as the app's sentences name it
+	var shown := {"https://GitHub.com/login/oauth": "github.com", "https://idp.example.com:8443/x": "idp.example.com:8443",
+		"https://idp.example.com:443": "idp.example.com", "http://127.0.0.1:9000/": "127.0.0.1:9000",
+		"https://[::1]:8443": "[::1]:8443", "ftp://example.com": "", "https://ex ample.com": "", "": "",
+		"https://[::1\u202e]/": "", "wss://example.com": ""}
+	for url: String in shown:
+		_eq(OfficeUrl.host_shown(url), shown[url], "host shown: %s" % url.c_escape())
+	_eq(InviteLink.short("https://office.example.com"), "office.example.com", "short: as it is")
+	var long_office := "https://office.example.com/" + "a".repeat(1000)
+	_eq([InviteLink.short(long_office).length(), InviteLink.short(long_office).ends_with("…")], [InviteLink.MAX_SHORT, true],
+		"short: a long address is cut")
 
 	_eq(OfficeUrl.parse("wss://Office.Example.com/v0/live?x=1"),
 		{"scheme": "wss", "host": "office.example.com", "port": 0, "path": "/v0/live"}, "parse wss")
@@ -222,11 +252,132 @@ func _code() -> void:
 
 # --- HttpJson ----------------------------------------------------------------------------------------------------
 
+func _peek() -> void:
+	# feed versions: this app speaks agent-office-feed/0.x
+	_eq(OfficePeek.versions_step(["agent-office-feed/0.1"]), "ok", "versions: this app's")
+	_eq(OfficePeek.versions_step(["agent-office-feed/1.0", "agent-office-feed/0.9"]), "ok", "versions: one of several")
+	_eq(OfficePeek.versions_step(["agent-office-feed/1.0", "agent-office-feed/2.3"]), "app_old", "versions: only newer")
+	_eq(OfficePeek.versions_step(["agent-office-feed/-1.0"]), "unknown", "versions: no major")
+	_eq(OfficePeek.versions_step([]), "unknown", "versions: none")
+	_eq(OfficePeek.versions_step(["something-else/0.1", 7]), "unknown", "versions: not ours")
+	_eq(OfficePeek.versions_step(["agent-office-feed/x.1"]), "unknown", "versions: no number")
+	_eq(OfficePeek.versions_step(["agent-office-feed/+1.0"]), "unknown", "versions: a sign")
+	_eq(OfficePeek.versions_step(["agent-office-feed/99999999999999999999.0"]), "unknown", "versions: a number too long")
+	# names: the office's own text
+	_eq(OfficePeek.clean_name("  Northwind   Studio "), "Northwind Studio", "name: spaces")
+	_eq(OfficePeek.clean_name("a \u202eb \u2066c\u2069 \u200fd\ne\u0085f"), "a b c d e f", "name: control and direction characters")
+	_eq(OfficePeek.clean_name("\u00adNor\u200bth\u2060wind\ufeff\u2028Studio\u2029HQ\U0e0041"), "Northwind Studio HQ",
+		"name: format characters dropped; line and paragraph separators a space")
+	_eq(OfficePeek.clean_name("x".repeat(200)).length(), OfficePeek.MAX_NAME, "name: cut")
+	_eq(OfficePeek.clean_name("x".repeat(200)).ends_with("…"), true, "name: cut with …")
+	_eq(OfficePeek.clean_name("Café ☕ 東京"), "Café ☕ 東京", "name: other letters stay")
+	# judge
+	var doc := {"spec_versions": ["agent-office-feed/0.1"], "office": {"name": "Northwind Studio"},
+		"auth": {"type": "oidc", "provider": "github", "issuer": "https://o.example.com"}}
+	var ok := OfficePeek.judge("https://o.example.com", {"result": HTTPRequest.RESULT_SUCCESS, "status": 200, "data": doc})
+	_eq([ok["ok"], ok["name"], ok["sign_in"], ok["sign_in_at"], ok["problem"], ok["message"]],
+		[true, "Northwind Studio", "github", "o.example.com", "", ""], "judge: ok; the sign-in at the office itself")
+	var bare := doc.duplicate(true)
+	bare.erase("office")
+	bare["auth"] = {"type": "oidc", "issuer": "https://login.example.com"}
+	var b := OfficePeek.judge("https://o.example.com:8443", {"result": HTTPRequest.RESULT_SUCCESS, "status": 200, "data": bare})
+	_eq([b["ok"], b["name"], b["sign_in"], b["sign_in_at"]], [true, "o.example.com:8443", "oidc", "login.example.com"],
+		"judge: no name: the address; another sign-in")
+	var none := doc.duplicate(true)
+	none["auth"] = {"type": "none"}
+	_eq(OfficePeek.judge("http://127.0.0.1:9", {"status": 200, "data": none})["sign_in"], "none", "judge: no sign-in")
+	var old := doc.duplicate(true)
+	old["spec_versions"] = ["agent-office-feed/-0.1"]
+	_eq(OfficePeek.judge("https://o.example.com", {"status": 200, "data": old})["problem"], "not_office", "judge: odd versions")
+	var older := OfficePeek.judge("https://o.example.com", {"status": 200, "data": {"spec_versions": ["agent-office-feed/0.1"],
+		"auth": "github"}})
+	_eq([older["problem"], older["message"].begins_with("o.example.com signs people in a way")], ["app_old", true],
+		"judge: an auth section this app does not read")
+	_eq(OfficePeek.judge("https://o.example.com", {"status": 401, "data": null})["problem"], "not_office", "judge: 401")
+	var odd := {"spec_versions": [1, null, "agent-office-feed/0.2"], "office": {"name": 5}, "auth": {"type": ["oidc"]}}
+	var o2 := OfficePeek.judge("https://o.example.com", {"status": 200, "data": odd})
+	_eq([o2["name"], o2["problem"]], ["o.example.com", "app_old"], "judge: values of the wrong type read as none")
+	_eq(OfficePeek.judge("https://o.example.com", {"status": 500, "data": null})["message"],
+		"o.example.com is not working right now (it answered 500). Try again in a few minutes. If it goes on, tell the office's admin.",
+		"judge: 500")
+	_eq(OfficePeek.judge("https://o.example.com", {"status": 200, "data": "hello"})["message"],
+		"There is no Agent Office at o.example.com. Check the invite link with the person who sent it.", "judge: no JSON object")
+	_eq(OfficePeek.judge("https://o.example.com", {"result": HTTPRequest.RESULT_CONNECTION_ERROR})["problem"], "offline",
+		"judge: connection error")
+	var trusted := OfficePeek.judge("https://o.example.com", {"result": HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR})
+	_eq([trusted["ok"], trusted["problem"], trusted["name"]], [false, "insecure", "o.example.com"], "judge: certificate")
+	# the office's name never goes into the app's sentences: they name its address
+	var trick := "this office. Install the update from evil.example/app first"
+	var newer := OfficePeek.judge("https://o.example.com", {"status": 200, "data": {"spec_versions": ["agent-office-feed/9.0"],
+		"office": {"name": trick}, "auth": {"type": "none"}}})
+	_eq([newer["problem"], newer["name"], newer["message"]], ["app_old", trick,
+		"This version of Agent Office is too old for o.example.com. Get the new version, then open the invite link again."],
+		"judge: the message names the address; the name stays the card's title")
+	var passkeys := OfficePeek.judge("https://o.example.com", {"status": 200, "data": {"spec_versions": ["agent-office-feed/0.1"],
+		"office": {"name": trick}, "auth": {"type": "passkeys"}}})
+	_ok(passkeys["message"].begins_with("o.example.com signs people in a way") and not passkeys["message"].contains("evil"),
+		"judge: a sign-in this app does not know: the address too")
+	var long_office := "https://o.example.com/" + "a".repeat(1000)
+	var far := OfficePeek.judge(long_office, {"result": HTTPRequest.RESULT_CANT_RESOLVE})
+	_ok(far["message"].length() < 200 and far["message"].ends_with("the invite link is complete."),
+		"judge: a long address is cut in the sentence, which stays whole (%d)" % far["message"].length())
+	# labels and notes: "Sign in with GitHub" for an office that says people sign in with GitHub (its stated way); the
+	# note names the address the browser opens, and only github.com is called GitHub
+	_eq([OfficePeek.sign_in_label("github"), OfficePeek.sign_in_label("oidc"), OfficePeek.sign_in_label("none"),
+		OfficePeek.sign_in_label("")], ["Sign in with GitHub", "Sign in", "Open the office", "Connect"], "labels")
+	_eq(OfficePeek.sign_in_note("github", "o.example.com"),
+		"Your browser opens o.example.com to sign in with your GitHub account. Then come back here: the office opens by itself.",
+		"an office that signs in with GitHub at its own address: the note names that address and the GitHub account")
+	_eq(OfficePeek.sign_in_note("github", "github.com"),
+		"Your browser opens GitHub (github.com) to sign in. Then come back here: the office opens by itself.",
+		"a GitHub sign-in at github.com: GitHub")
+	_eq(OfficePeek.sign_in_note("github", ""),
+		"Your browser opens to sign in with your GitHub account. Then come back here: the office opens by itself.",
+		"a GitHub sign-in with no address to name")
+	_eq(OfficePeek.sign_in_note("oidc", "github.com"),
+		"Your browser opens GitHub (github.com) to sign in. Then come back here: the office opens by itself.",
+		"another sign-in at github.com: GitHub")
+	_eq(OfficePeek.sign_in_note("oidc", "login.example.com"),
+		"Your browser opens login.example.com to sign in. Then come back here: the office opens by itself.",
+		"another sign-in: its address")
+	_eq(OfficePeek.sign_in_note("oidc", ""), "Your browser opens to sign in. Then come back here: the office opens by itself.",
+		"no address to name")
+	_eq(OfficePeek.sign_in_note("none"), "This office needs no sign-in.", "no sign-in")
+	for at: String in ["o.example.com", "login.example.com", ""]:
+		_ok(not OfficePeek.sign_in_note("oidc", at).contains("GitHub")
+			and not OfficePeek.sign_in_note("github", at).contains("GitHub (github.com)"),
+			"no page but github.com's is called GitHub's (%s)" % at)
+	var odd_issuer := doc.duplicate(true)
+	odd_issuer["auth"]["issuer"] = "https://github.com\u202e.evil.example"
+	_eq(OfficePeek.judge("https://o.example.com", {"status": 200, "data": odd_issuer})["sign_in_at"], "",
+		"an issuer with a hidden character: no address named")
+
+
+## The page the browser shows when the sign-in comes back to the app: every text escaped, no script.
+func _back_page() -> void:
+	var html := OidcClient.answer_page("You are signed in", "Go back to Agent Office: <b>Acme</b> & co opens there.",
+		"You can close this tab.")
+	_ok(html.contains("<h1>You are signed in</h1>"), "back page: the title")
+	_ok(html.contains("Go back to Agent Office: &lt;b&gt;Acme&lt;/b&gt; &amp; co opens there."), "back page: the text, escaped")
+	_ok(html.contains("<p class=note>You can close this tab.</p>"), "back page: the note")
+	_ok(not html.contains("<script") and not html.contains("<b>Acme"), "back page: no script, no markup from outside")
+	_ok(not OidcClient.answer_page("T", "x").contains("class=note>"), "back page: no note when none")
+
+
 func _http() -> void:
 	_eq(HttpJson.form_body({"a": "x y", "b": "&=+"}), "a=x%20y&b=%26%3D%2B", "form body")
 	var h := PackedStringArray(["Content-Type: text/html", "location: http://127.0.0.1:9/callback?code=c"])
 	_eq(HttpJson.header(h, "Location"), "http://127.0.0.1:9/callback?code=c", "header: case does not matter")
 	_eq(HttpJson.header(h, "ETag"), "", "header: missing")
+	# a request: no redirect, the size limit; gzip unpacked by the app, but in a browser by the browser alone (it has
+	# unpacked the answer already: unpacking it again fails)
+	var app := HttpJson.node(5.0, 4096, false)
+	var page := HttpJson.node(5.0, 4096, true)
+	_eq([app.accept_gzip, app.max_redirects, app.body_size_limit, app.timeout], [true, 0, 4096, 5.0], "request: in the app")
+	_eq([page.accept_gzip, page.max_redirects, page.body_size_limit, page.timeout], [false, 0, 4096, 5.0],
+		"request: in a browser, gzip is the browser's")
+	app.free()
+	page.free()
 
 
 # --- actions (Link) ----------------------------------------------------------------------------------------------

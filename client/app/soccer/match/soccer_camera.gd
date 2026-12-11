@@ -1,0 +1,337 @@
+class_name SoccerCamera
+extends RefCounted
+## Where the camera looks, as a match broadcast films it, from the plan (SoccerPlan): frame(t) gives the camera's
+## place and lens for plan time t.
+##
+## - "wide": the main camera, high on the near side, follows the ball along a rail and pans with it, framing about a
+##   third of a big pitch (more of a small one); it leads the ball a little and leans in near the goals. On a phone
+##   it is 15 % closer (`near`, PHONE_NEAR).
+## - "close": a camera near one player (the keeper after a save, a scorer with no time to celebrate), at chest height;
+##   for the scorer after their goal a camera in front of them for their celebration, which they run into, the ground
+##   it covers framed whole (a backflip from the side).
+## - "replay": a goal again, slower: low beside the play, then from behind the goal for the finish.
+## - "high": the whole pitch from high in a corner, turning slowly (before the kickoff, half time, the end).
+##
+## Cuts are hard, as on television; within a shot the camera eases (springs on the plan's time, so slow motion is
+## slow here too). After a seek, reset() puts it in place at once.
+
+var plan: SoccerPlan
+const WIDE := 1.5                  ## lenses are set for pictures this wide or wider (lens)
+const MAX_FOV := 75.0              ## the most a lens opens up and down, on an upright phone
+const CONE := 25.0                 ## a celebration's camera is at most this far off the scorer's front (degrees), seen
+                                   ## from wherever the scorer is in it (the airplane: where its loop starts and ends)
+const LEAN := 15.0                 ## and turned this far toward the near side where that holds (degrees)
+const SIDE := 70.0                 ## a backflip's: this far round from the scorer's front, on the near side (degrees)
+const CELE_UP := 1.1               ## a celebration's camera stands this far above its look point (chest height)
+const CELE_NEAR := 4.5             ## and this far from it at least, as close as frames all of the celebration
+const CELE_FAR := 9.5              ## (_fit), and this far at most
+const FIT_TOP := 1.9               ## a tall player's head (m): the picture holds the celebration up to it
+const FIT_ROOM := 0.8              ## and this much room either side of each point of its run (m: arms out wide)
+const PHONE_NEAR := 0.85           ## on a phone (Layout.phone) the wide shot shows this much of what it would: 15 %
+                                   ## closer (a narrower lens), for the sport worlds' small robots on a small screen
+
+var shot := "wide"
+var near := 1.0                    ## the wide shot shows this much of what it would (the watch: PHONE_NEAR on a phone)
+var subject := -1                  ## close: the player
+var vfov := 30.0
+var _focus := Vector3.ZERO
+var _focus_v := Vector3.ZERO
+var _pos := Vector3.ZERO
+var _pos_v := Vector3.ZERO
+var _fresh := true
+var _on_cele := false              ## the last frame was a celebration's (the first one of it is a cut)
+var _cele_t0 := INF                ## the celebration (its start) and the picture's aspect _cele_pos and _cele_fov are for
+var _cele_aspect := 0.0
+var _cele_pos := Vector3.ZERO
+var _cele_fov := 34.0
+var _replay_goal := Vector2.ZERO   ## replay: the goal the ball went into
+var _replay_to := 0.0
+var _replay_from := 0.0
+var _replay_angle := 0
+
+
+func _init(p: SoccerPlan) -> void:
+	plan = p
+
+
+## Changes the shot (a cut): the next frame starts in place.
+func cut(kind: String, who := -1) -> void:
+	if kind != shot or who != subject:
+		_fresh = true
+	shot = kind
+	subject = who
+
+
+## For a replay: the goal it ends in and its time span (the camera changes angle on the way).
+func set_replay(goal: Vector2, from_t: float, to_t: float) -> void:
+	_replay_goal = goal
+	_replay_from = from_t
+	_replay_to = to_t
+	_replay_angle = 0
+	shot = "replay"
+	_fresh = true
+
+
+func reset() -> void:
+	_fresh = true
+
+
+## A lens's vertical field of view (degrees) for this picture: `fov` as on a wide picture, and as wide across on a
+## narrower one (an upright phone shows as much of the play from side to side), up to MAX_FOV high.
+static func lens(fov: float, aspect: float) -> float:
+	if aspect >= WIDE:
+		return fov
+	var across := tan(deg_to_rad(fov) * 0.5) * WIDE
+	return minf(rad_to_deg(2.0 * atan(across / maxf(0.3, aspect))), MAX_FOV)
+
+
+## The camera's transform and vertical field of view (degrees) at plan time t; `dt` plan seconds since the last
+## frame, `aspect` the picture's width over height.
+func frame(t: float, dt: float, aspect: float) -> Dictionary:
+	var b := plan.ball(t)
+	var bv := (plan.ball(t + 0.05) - plan.ball(t - 0.05)) / 0.1
+	var look := Vector3.ZERO
+	var pos := Vector3.ZERO
+	var fov := 30.0
+	var was_cele := _on_cele
+	_on_cele = false
+	match shot:
+		"close":
+			# the scorer after their goal: the celebration's camera from the close-up's first frame, while they run
+			# into it (one cut after the goal, not a camera on the runner first and a second cut to this one)
+			var cel := plan.celebration_at(t) if subject >= 0 else {}
+			if not cel.is_empty() and int(cel.p) == subject:
+				if not was_cele:
+					_fresh = true   # a cut to the celebration's camera, not an ease round from behind the runner
+				_on_cele = true
+				var f := _celebration(cel, t, dt, aspect)
+				look = f[0]
+				pos = f[1]
+				fov = f[2]
+				_fresh = false
+				return _out(look, pos, fov)
+			var p2 := plan.pos(subject, t) if subject >= 0 else Vector2(b.x, b.z)
+			var v2 := plan.vel(subject, t) if subject >= 0 else Vector2.ZERO
+			var target := Vector3(p2.x, 1.25, p2.y) + Vector3(v2.x, 0.0, v2.y) * 0.25
+			look = _ease_focus(target, dt, 4.0)
+			# from the near side, a little ahead of where the player runs
+			var side := Vector3(0.0, 0.0, 1.0)
+			if v2.length() > 1.0:
+				side = (side + Vector3(v2.x, 0.0, v2.y).normalized() * 0.8).normalized()
+			pos = _ease_pos(look + side * 7.5 + Vector3(0.0, 1.4, 0.0), dt, 3.0)
+			fov = lens(34.0, aspect)
+		"replay":
+			var k := clampf((t - _replay_from) / maxf(0.1, _replay_to - _replay_from), 0.0, 1.0)
+			look = _ease_focus(b + Vector3(0.0, 0.3, 0.0), dt, 6.0)
+			var gs := signf(_replay_goal.x)
+			var angle := 0 if k < 0.5 else 1
+			if angle != _replay_angle:
+				_replay_angle = angle
+				_fresh = true   # the cut to behind the goal
+				look = _ease_focus(b + Vector3(0.0, 0.3, 0.0), dt, 6.0)
+			if angle == 0:
+				# low beside the play, a little behind the ball's way
+				var want := Vector3(b.x - gs * 6.5, 2.4, b.z + 10.0)
+				want.z = clampf(want.z, plan.W * 0.2, plan.W + 6.0)
+				pos = _ease_pos(want, dt, 2.5)
+				fov = lens(36.0, aspect)
+			else:
+				# just behind the net, inside the boards
+				var want2 := Vector3(_replay_goal.x + gs * (plan.net_d + 2.3), 2.3, clampf(b.z * 0.4, -plan.goal_w, plan.goal_w))
+				pos = _ease_pos(want2, dt, 3.0)
+				fov = lens(46.0, aspect)
+		"high":
+			var a := t * 0.045
+			var r := plan.L * 1.1 + 5.0
+			look = Vector3(0.0, 0.0, 0.0)
+			pos = Vector3(sin(a) * r * 0.8, plan.L * 0.5 + 6.0, cos(a) * (plan.W + 10.0) + plan.W * 0.3)
+			_focus = look
+			_pos = pos
+			fov = lens(40.0, aspect)
+		_:
+			# the main camera: a rail high over the near touchline, panning with the ball
+			var lead := Vector3(bv.x, 0.0, bv.z) * 0.32
+			var target := Vector3(clampf(b.x + lead.x, -plan.L - 1.0, plan.L + 1.0), 0.4,
+				clampf((b.z + lead.z) * 0.7, -plan.W * 0.6, plan.W * 0.75))
+			look = _ease_focus(target, dt, 2.2)
+			var h := plan.W * 0.5 + 4.5
+			var back := plan.W + 9.0
+			var rail := clampf(look.x * 0.72, -plan.L * 0.62, plan.L * 0.62)
+			pos = _ease_pos(Vector3(rail, h, back), dt, 1.6)
+			# frame about this many metres across at the ball (about 18 on the club's 30 m pitch), closer in near a goal
+			var span := clampf(plan.L * 1.2, 16.0, 46.0) * lerpf(1.0, 0.82, _ss(0.55, 0.9, absf(look.x) / plan.L))
+			var dist := pos.distance_to(look)
+			var half_v := atan((span * 0.5) / maxf(1.0, dist) / maxf(0.5, aspect))
+			fov = clampf(rad_to_deg(half_v * 2.0), 14.0, 50.0 if aspect >= 1.0 else MAX_FOV)
+			# a phone's (near): the same place, a narrower lens, the picture that much closer
+			fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * near))
+	_fresh = false
+	return _out(look, pos, fov)
+
+
+func _out(look: Vector3, pos: Vector3, fov: float) -> Dictionary:
+	var fwd := (look - pos)
+	if fwd.length() < 0.01:
+		fwd = Vector3(0, -0.3, -1)
+	var basis := Basis.looking_at(fwd.normalized(), Vector3.UP)
+	vfov = fov
+	return {"transform": Transform3D(basis, pos), "fov": fov}
+
+
+## The scorer's celebration (plan.celebration_at): the camera in front of the scorer (_place_celebration), looking at
+## the middle of the ground the celebration covers; while the scorer runs into it, turned toward them as far as keeps
+## them in the picture (_keep_in). [look, position, fov].
+func _celebration(cel: Dictionary, t: float, dt: float, aspect: float) -> Array:
+	if float(cel.t0) != _cele_t0 or aspect != _cele_aspect:
+		if float(cel.t0) == _cele_t0:
+			_fresh = true   # the picture changed shape (a phone turned, a window resized): straight to the new place
+		_place_celebration(cel, aspect)
+	var c2: Vector2 = cel.centre
+	var target := Vector3(c2.x, 0.95, c2.y)
+	if t < float(cel.t0):
+		target = _keep_in(target, plan.pos(int(cel.p), t), aspect)
+	var look := _ease_focus(target, dt, 3.0)
+	var pos := _ease_pos(_cele_pos, dt, 2.5)
+	return [look, pos, _cele_fov]
+
+
+## What the celebration's camera looks at (`target`), turned from side to side round the camera just enough to have a
+## player at `p2` in the picture with a body's room (FIT_ROOM) to spare: the scorer still running in from off the side
+## of a narrow picture (an upright phone's, a backflip filmed from the side). `target` itself when they are in it.
+## Never turned more than the lens's half width, so the celebration's middle stays in the picture: a scorer coming
+## from behind the camera does not turn it round toward them.
+func _keep_in(target: Vector3, p2: Vector2, aspect: float) -> Vector3:
+	var to_t := Vector2(target.x - _cele_pos.x, target.z - _cele_pos.z)
+	var to_p := Vector2(p2.x - _cele_pos.x, p2.y - _cele_pos.z)
+	if to_t.length() < 0.1 or to_p.length() < 1.0:
+		return target
+	var lens_half := atan(tan(deg_to_rad(_cele_fov) * 0.5) * aspect)
+	var half := lens_half - atan(FIT_ROOM / to_p.length())
+	var a := to_t.angle_to(to_p)
+	if absf(a) <= half:
+		return target
+	var r := to_t.rotated(clampf(a - signf(a) * maxf(half, 0.0), -lens_half, lens_half))
+	return Vector3(_cele_pos.x + r.x, target.y, _cele_pos.z + r.y)
+
+
+## Where the camera stands for a celebration on a picture of `aspect`, worked out once for each: in front of the
+## scorer, at most CONE off their front from wherever they are on its way (a backflip from the side, SIDE round),
+## turned LEAN toward the near side where that holds, as close as frames all of it (_fit), inside the ground: no
+## further out than the replay's cameras (behind the goal, over the near touchline); the lens opens up where the ground
+## keeps it closer than that.
+func _place_celebration(cel: Dictionary, aspect: float) -> void:
+	_cele_t0 = float(cel.t0)
+	_cele_aspect = aspect
+	var c2: Vector2 = cel.centre
+	var at := Vector3(c2.x, 0.95, c2.y)
+	var run: PackedVector2Array = cel.run
+	var front: Vector2 = cel.dir
+	var lean := deg_to_rad(LEAN)
+	if String(cel.style) == "backflip":
+		var across := Vector2(front.y, -front.x)
+		across = across if across.y >= 0.0 else -across
+		var a := deg_to_rad(90.0 - SIDE)
+		front = across.rotated(a) if across.rotated(a).dot(front) > across.rotated(-a).dot(front) else across.rotated(-a)
+		lean = 0.0
+	var pref := clampf(front.angle_to(Vector2(0.0, 1.0)), -lean, lean)
+	var ends := String(cel.style) == "airplane"
+	var fov := lens(34.0, aspect)
+	var best := INF
+	for i in 13:
+		# the turn toward the near side first, then others out from it, 5 degrees apart, never past CONE
+		var a := pref + deg_to_rad(5.0) * float((i + 1) >> 1) * (1.0 if i % 2 == 1 else -1.0)
+		if absf(a) > deg_to_rad(CONE) + 0.001:
+			continue
+		var s2 := front.rotated(a)
+		var side := Vector3(s2.x, 0.0, s2.y)
+		var want := at + side * _fit(run, at, side, fov, aspect) + Vector3(0.0, CELE_UP, 0.0)
+		want.x = clampf(want.x, -plan.L - plan.net_d - 2.3, plan.L + plan.net_d + 2.3)
+		want.z = clampf(want.z, -plan.W - 2.0, plan.W + 6.0)
+		var off := off_front(run, front, want, ends)
+		if off < best:
+			best = off
+			_cele_pos = want
+		if off <= CONE:
+			break
+	while fov < MAX_FOV and not _fits(run, at, _cele_pos, fov, aspect):
+		fov += 2.0
+	_cele_fov = minf(fov, MAX_FOV)
+
+
+## How far (degrees) a camera at `cam` is off `front` at worst, seen from the points of a celebration's run (only its
+## first and last with `ends`).
+static func off_front(run: PackedVector2Array, front: Vector2, cam: Vector3, ends := false) -> float:
+	var worst := 0.0
+	var n := run.size()
+	for i in n:
+		if ends and i > 0 and i < n - 1:
+			continue
+		var to := Vector2(cam.x - run[i].x, cam.z - run[i].y)
+		if to.length() > 0.01:
+			worst = maxf(worst, absf(rad_to_deg(front.angle_to(to))))
+	return worst
+
+
+## How far from `at` (the middle of a celebration's ground, at chest height) the camera must stand, on `side` and
+## CELE_UP above it, to have all of the celebration's run in the picture (_fits). CELE_NEAR to CELE_FAR.
+static func _fit(run: PackedVector2Array, at: Vector3, side: Vector3, fov: float, aspect: float) -> float:
+	var d := CELE_NEAR
+	while d < CELE_FAR:
+		if _fits(run, at, at + side * d + Vector3(0.0, CELE_UP, 0.0), fov, aspect):
+			return d
+		d += 0.25
+	return CELE_FAR
+
+
+## Whether a camera at `cam` looking at `at` has all of a celebration's run in the picture: each point of it from the
+## grass to a tall player's head (FIT_TOP), with a body's room round it (FIT_ROOM: arms out), inside a lens of `fov`
+## (vertical, degrees) at `aspect`.
+static func _fits(run: PackedVector2Array, at: Vector3, cam: Vector3, fov: float, aspect: float) -> bool:
+	var v_tan := tan(deg_to_rad(fov) * 0.5)
+	var h_tan := v_tan * aspect
+	var to_cam := Basis.looking_at((at - cam).normalized(), Vector3.UP).transposed()
+	for i in range(0, run.size(), 2):
+		for top in 2:
+			var q := to_cam * (Vector3(run[i].x, FIT_TOP * float(top), run[i].y) - cam)
+			if -q.z < 1.0 or absf(q.x) + FIT_ROOM > -q.z * h_tan or absf(q.y) + 0.15 > -q.z * v_tan:
+				return false
+	return true
+
+
+func _ease_focus(target: Vector3, dt: float, w: float) -> Vector3:
+	if _fresh:
+		_focus = target
+		_focus_v = Vector3.ZERO
+	else:
+		var r := _spring(_focus, _focus_v, target, dt, w)
+		_focus = r[0]
+		_focus_v = r[1]
+	return _focus
+
+
+func _ease_pos(target: Vector3, dt: float, w: float) -> Vector3:
+	if _fresh:
+		_pos = target
+		_pos_v = Vector3.ZERO
+	else:
+		var r := _spring(_pos, _pos_v, target, dt, w)
+		_pos = r[0]
+		_pos_v = r[1]
+	return _pos
+
+
+## A critically damped spring step toward the target (w: how fast, per second).
+static func _spring(x: Vector3, v: Vector3, target: Vector3, dt: float, w: float) -> Array:
+	if dt <= 0.0:
+		return [x, v]
+	var e := exp(-w * dt)
+	var d := x - target
+	var tmp := (v + d * w) * dt
+	var nx := target + (d + tmp) * e
+	var nv := (v - tmp * w) * e
+	return [nx, nv]
+
+
+static func _ss(a: float, b: float, x: float) -> float:
+	var k := clampf((x - a) / maxf(0.0001, b - a), 0.0, 1.0)
+	return k * k * (3.0 - 2.0 * k)

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Bakes a pack's shop items from the modules in items/<tab>/ (see docs/item-kit.md):
 //   node packs/tools/item-kit/bake.mjs [--pack <pack dir>] [--only <id>,<id>] [--no-sheet] [--no-index]
+//                                      [--sheet-theme <theme>,<theme> [--sheet-out <dir>]]
 // For each item module (default export: { id, name, kind, ... }) it writes into the pack:
 //   items/<id>.glb     the model (worn items, desk items, desks and chairs, office fixtures): a mesh tree, with a node
 //                      for each moving part (k.part)
@@ -44,8 +45,8 @@ export async function loadItems() {
   return { tabs, items: out };
 }
 
-// what an item is made of
-export const route = (d) => (d.kind === 'collectible' ? 'card' : d.kind === 'pet' ? 'pet' : d.slot === 'aura' ? 'aura' : 'model');
+// what an item is made of: a celebration (kind emote) is drawn like an aura, from its emblem only
+export const route = (d) => (d.kind === 'collectible' ? 'card' : d.kind === 'pet' ? 'pet' : d.slot === 'aura' || d.kind === 'emote' ? 'aura' : 'model');
 
 // its pack.json entry
 export function entry(d, tab) {
@@ -61,23 +62,28 @@ export function entry(d, tab) {
   if (d.kind === 'collectible') e.card = `cards/${d.id}.png`;
   if (d.pet) e.pet = d.pet;
   for (const k of ['top', 'hides', 'floor_x', 'replaces', 'leans', 'fixture', 'hangs', 'board', 'hit']) if (d[k] != null) e[k] = d[k]; // desk sets, gear, floor items, office upgrades, smackers
+  for (const k of ['shirt', 'act', 'keeper', 'band']) if (d[k] != null) e[k] = d[k]; // sport gear: a shirt's look, a celebration's act, keeper gloves, a headband
   const stats = { ...(d.stats || {}), ...(d.kind === 'collectible' ? { number: d.number, of: d.of } : {}) };
   if (Object.keys(stats).length) e.stats = stats;
   if (d.rarity) e.rarity = d.rarity;
   if (d.season) e.season = d.season;
   if (d.attach) e.attach = d.attach;
   if (d.motion) e.motion = d.motion; // moving parts (spec/docs/packs.md "Moving parts")
+  if (d.themes) e.themes = d.themes; // the worlds it is for (spec/docs/packs.md "Themes"); without it, every world
   return e;
 }
 
 // the camera for an item's icon (a module may override any of it with `icon: { yaw, pitch, fov, fill, tilt }`)
 function view(d) {
   const base = { hat: { yaw: 28, pitch: 16 }, back: { yaw: 150, pitch: 14 }, smack: { yaw: 32, pitch: 12, tilt: -24 }, aura: { yaw: 0, pitch: 14 },
-    deskset: { yaw: 32, pitch: 24 }, chair: { yaw: 34, pitch: 18 }, pet: { yaw: 42, pitch: 14 } }[d.slot] || (d.kind === 'office' ? { yaw: 24, pitch: 12 } : { yaw: 30, pitch: 20 });
+    deskset: { yaw: 32, pitch: 24 }, chair: { yaw: 34, pitch: 18 }, pet: { yaw: 42, pitch: 14 },
+    shirt: { yaw: 200, pitch: 8 }, feet: { yaw: 62, pitch: 22 }, hands: { yaw: 24, pitch: 18 }, neck: { yaw: 24, pitch: 18 }, racket: { yaw: 18, pitch: 8, tilt: -28 },
+    celebration: { yaw: 0, pitch: 14 } }[d.slot] || (d.kind === 'office' ? { yaw: 24, pitch: 12 } : { yaw: 30, pitch: 20 });
   return { ...base, ...(d.icon || {}) };
 }
-const standing = (d) => d.kind === 'desk' || d.slot === 'deskset' || d.slot === 'chair' || d.kind === 'pet';
-const ghostOf = (d) => ({ hat: 'head', back: 'back', smack: 'hand', deskset: 'desk', chair: 'chair', pet: 'floor' }[d.slot] || (d.kind === 'office' ? (d.hangs ? null : 'wall') : d.kind === 'desk' ? (d.place === 'floor' ? 'floor' : 'desktop') : null));
+const standing = (d) => d.kind === 'desk' || d.slot === 'deskset' || d.slot === 'chair' || d.kind === 'pet' || d.slot === 'feet';
+const ghostOf = (d) => ({ hat: 'head', back: 'back', smack: 'hand', deskset: 'desk', chair: 'chair', pet: 'floor', feet: 'foot', hands: 'mitt', shirt: 'torso', neck: 'torso', racket: 'grip' }[d.slot]
+  || (d.kind === 'office' ? (d.hangs ? null : 'wall') : d.kind === 'desk' ? (d.place === 'floor' ? 'floor' : d.place === 'shelf' ? 'shelf' : 'desktop') : null));
 
 async function bundle(dir, items) {
   const { build } = requireKit('esbuild');
@@ -147,6 +153,24 @@ async function sheet(chrome, items, PACK) {
   return res;
 }
 
+// a contact sheet of one world's items (--sheet-theme soccer): the items whose themes name it, models and emblems,
+// written to <--sheet-out dir>/items-<theme>.png (the current folder without it), not into the pack
+async function themeSheet(chrome, items, PACK, theme, outDir) {
+  const cells = [];
+  for (const { def: d } of items) {
+    if (!(d.themes || []).includes(theme)) continue;
+    const r = route(d); let key, label;
+    if (r === 'model') { const f = join(PACK, 'items', d.id + '.glb'); if (!existsSync(f)) continue; key = 's_' + d.id; await chrome.putString(key, readFileSync(f).toString('base64')); const m = readModel(f); label = `${m.triangles} tris, ${m.primitives} prims, ${kb(m.bytes)}`; }
+    else if (r === 'aura') { const { bytes } = await payloadGLB(chrome, d); key = 'a_' + d.id; await chrome.putString(key, bytes.toString('base64')); label = `${d.kind === 'emote' ? 'celebration: ' + d.act : 'aura'} (icon emblem)`; }
+    else continue;
+    cells.push({ glb: key, t: 0.4, view: { ...view(d), fill: 0.8 }, ghost: r === 'model' ? ghostOf(d) : null, axes: r === 'model' ? 0.06 : 0, label: [`${d.id}`, label] });
+  }
+  const res = await chrome.evaluate(`KIT.sheet(${JSON.stringify({ cells, cols: 6, cell: 256, title: `${theme}: ${cells.length} shop items, read back from the baked GLBs (ghosts: head, back, foot, hand, body, shelf; axes at the anchor)` })})`);
+  mkdirSync(outDir, { recursive: true }); res.file = join(outDir, `items-${theme}.png`);
+  writeFileSync(res.file, await png(chrome, 'sheet'));
+  return res;
+}
+
 async function main() {
   const args = process.argv.slice(2), arg = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
   const PACK = resolve(arg('--pack') || join(HERE, '../../default')), only = arg('--only') ? arg('--only').split(',') : null;
@@ -172,6 +196,7 @@ async function main() {
       if (c.problems.length) { bad++; log('  PROBLEMS: ' + c.problems.join('; ')); }
     }
     if (!args.includes('--no-sheet')) { const s = await sheet(chrome, items, PACK); log(`\nsheet: items/preview.png ${s.width} x ${s.height}`); }
+    for (const theme of (arg('--sheet-theme') || '').split(',').filter(Boolean)) { const s = await themeSheet(chrome, items, PACK, theme, resolve(arg('--sheet-out') || '.')); log(`sheet: ${s.file} ${s.width} x ${s.height}`); }
     if (chrome.errors.length) { log('page errors:\n  ' + chrome.errors.join('\n  ')); bad++; }
   } finally { await chrome.close(); rmSync(tmp, { recursive: true, force: true }); }
   if (!args.includes('--no-index')) {

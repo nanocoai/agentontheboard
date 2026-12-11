@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/rough_grain.png" id="1_d7ebw"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/grass005/grass005_normal_1k.jpg" id="2_lh721"]
+
+[resource]
+resource_name = "grass_rough"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_d7ebw")
+roughness = 0.9
+normal_enabled = true
+normal_texture = ExtResource("2_lh721")
+uv1_scale = Vector3(0.45454544, 0.45454544, 0.45454544)
+texture_filter = 5

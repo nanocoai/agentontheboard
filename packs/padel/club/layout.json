@@ -1,0 +1,1410 @@
+{
+  "id": "padel_club",
+  "name": "Padel club",
+  "units": "m",
+  "axes": {
+    "up": "+Y",
+    "handedness": "right",
+    "note": "glTF and Godot axes: +Y up; yaw 0 faces +Z; the default camera looks toward -Z from +Z"
+  },
+  "generator": {
+    "tool": "client/tools/build_padel_club.gd",
+    "light_modes": [
+      "day",
+      "evening"
+    ]
+  },
+  "floors": [
+    {
+      "id": "club",
+      "name": "The club",
+      "level_y": 0,
+      "scene": "club/club.tscn"
+    }
+  ],
+  "lights": [
+    {
+      "id": "sun",
+      "type": "directional",
+      "position": [
+        -26,
+        23.5,
+        21
+      ],
+      "target": [
+        0,
+        0,
+        -6
+      ],
+      "day": {
+        "colour": "#ffe6c2",
+        "intensity": 4.3
+      },
+      "evening": {
+        "colour": "#9fb4ff",
+        "intensity": 0.5
+      }
+    },
+    {
+      "id": "window_fill",
+      "type": "directional",
+      "position": [
+        24,
+        12,
+        -14
+      ],
+      "target": [
+        0,
+        0,
+        -6
+      ],
+      "day": {
+        "colour": "#ffe2c0",
+        "intensity": 0.5
+      },
+      "evening": {
+        "colour": "#5d6fb8",
+        "intensity": 0.2
+      }
+    },
+    {
+      "id": "sky",
+      "type": "hemisphere",
+      "day": {
+        "colour": "#d8e8f6",
+        "ground_colour": "#6f7d4a",
+        "intensity": 0.55
+      },
+      "evening": {
+        "colour": "#4a5a96",
+        "ground_colour": "#161c10",
+        "intensity": 0.3
+      }
+    }
+  ],
+  "environment": {
+    "exposure": 1.0,
+    "hdri": {
+      "slug": "kloofendal_48d_partly_cloudy_puresky",
+      "source": "Poly Haven (CC0)",
+      "intensity": 0.36,
+      "evening_scale": {
+        "objects": 0.25
+      },
+      "sun": [
+        0.595,
+        0.233
+      ]
+    },
+    "bloom": {
+      "day": [
+        0.16,
+        0.4,
+        1.9
+      ],
+      "evening": [
+        0.62,
+        0.55,
+        0.9
+      ]
+    },
+    "grade": {
+      "vignette": 0.2,
+      "vignette_evening_add": 0.14,
+      "tint": [
+        1.03,
+        1.0,
+        0.95
+      ]
+    },
+    "background": {
+      "stops": [
+        0,
+        0.55,
+        1
+      ],
+      "day": [
+        "#5d9bd8",
+        "#a7cdee",
+        "#e4eef3"
+      ],
+      "evening": [
+        "#0d1330",
+        "#2a2752",
+        "#6a3d58"
+      ]
+    },
+    "fog": {
+      "near": 110.0,
+      "far": 280.0,
+      "day": "#d9e5ec",
+      "evening": "#1a1a34"
+    },
+    "evening": {
+      "ease_rate_per_s": 2.2
+    }
+  },
+  "seats": [
+    {
+      "id": "lounge_front_0a",
+      "floor": "club",
+      "position": [
+        -6.9,
+        0,
+        -0.35
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 10
+    },
+    {
+      "id": "lounge_front_0b",
+      "floor": "club",
+      "position": [
+        -5.9,
+        0,
+        -0.35
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 11
+    },
+    {
+      "id": "lounge_front_1a",
+      "floor": "club",
+      "position": [
+        -3.9,
+        0,
+        -0.35
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 12
+    },
+    {
+      "id": "lounge_front_1b",
+      "floor": "club",
+      "position": [
+        -2.9,
+        0,
+        -0.35
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 13
+    },
+    {
+      "id": "lounge_front_2a",
+      "floor": "club",
+      "position": [
+        -0.9,
+        0,
+        -0.35
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 14
+    },
+    {
+      "id": "lounge_front_2b",
+      "floor": "club",
+      "position": [
+        0.1,
+        0,
+        -0.35
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 15
+    },
+    {
+      "id": "lounge_front_3a",
+      "floor": "club",
+      "position": [
+        2.1,
+        0,
+        -0.35
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 16
+    },
+    {
+      "id": "lounge_front_3b",
+      "floor": "club",
+      "position": [
+        3.1,
+        0,
+        -0.35
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 17
+    },
+    {
+      "id": "sofa_00",
+      "floor": "club",
+      "position": [
+        -5.38,
+        0,
+        2.55
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 0
+    },
+    {
+      "id": "sofa_01",
+      "floor": "club",
+      "position": [
+        -4.6,
+        0,
+        2.55
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 2
+    },
+    {
+      "id": "sofa_02",
+      "floor": "club",
+      "position": [
+        -3.82,
+        0,
+        2.55
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 4
+    },
+    {
+      "id": "sofa_10",
+      "floor": "club",
+      "position": [
+        0.62,
+        0,
+        2.55
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 1
+    },
+    {
+      "id": "sofa_11",
+      "floor": "club",
+      "position": [
+        1.4,
+        0,
+        2.55
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 3
+    },
+    {
+      "id": "sofa_12",
+      "floor": "club",
+      "position": [
+        2.18,
+        0,
+        2.55
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 5
+    },
+    {
+      "id": "armchair_0",
+      "floor": "club",
+      "position": [
+        -6.0,
+        0,
+        5.4
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 18
+    },
+    {
+      "id": "armchair_1",
+      "floor": "club",
+      "position": [
+        -3.3,
+        0,
+        5.4
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 19
+    },
+    {
+      "id": "armchair_2",
+      "floor": "club",
+      "position": [
+        -0.1,
+        0,
+        5.4
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 20
+    },
+    {
+      "id": "armchair_3",
+      "floor": "club",
+      "position": [
+        2.6,
+        0,
+        5.4
+      ],
+      "facing": 3.1416,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 21
+    },
+    {
+      "id": "bench_c1_out_0",
+      "floor": "club",
+      "position": [
+        -11.53,
+        0,
+        -15.88
+      ],
+      "facing": 1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 30
+    },
+    {
+      "id": "bench_c1_out_1",
+      "floor": "club",
+      "position": [
+        -11.53,
+        0,
+        -16.6
+      ],
+      "facing": 1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 31
+    },
+    {
+      "id": "bench_c1_out_2",
+      "floor": "club",
+      "position": [
+        -11.53,
+        0,
+        -17.32
+      ],
+      "facing": 1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 32
+    },
+    {
+      "id": "bench_c1_mid_0",
+      "floor": "club",
+      "position": [
+        -0.87,
+        0,
+        -9.32
+      ],
+      "facing": -1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 33
+    },
+    {
+      "id": "bench_c1_mid_1",
+      "floor": "club",
+      "position": [
+        -0.87,
+        0,
+        -8.6
+      ],
+      "facing": -1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 34
+    },
+    {
+      "id": "bench_c1_mid_2",
+      "floor": "club",
+      "position": [
+        -0.87,
+        0,
+        -7.88
+      ],
+      "facing": -1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 35
+    },
+    {
+      "id": "bench_c2_mid_0",
+      "floor": "club",
+      "position": [
+        0.87,
+        0,
+        -16.68
+      ],
+      "facing": 1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 36
+    },
+    {
+      "id": "bench_c2_mid_1",
+      "floor": "club",
+      "position": [
+        0.87,
+        0,
+        -17.4
+      ],
+      "facing": 1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 37
+    },
+    {
+      "id": "bench_c2_mid_2",
+      "floor": "club",
+      "position": [
+        0.87,
+        0,
+        -18.12
+      ],
+      "facing": 1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 38
+    },
+    {
+      "id": "bench_c2_out_0",
+      "floor": "club",
+      "position": [
+        11.53,
+        0,
+        -17.32
+      ],
+      "facing": -1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 39
+    },
+    {
+      "id": "bench_c2_out_1",
+      "floor": "club",
+      "position": [
+        11.53,
+        0,
+        -16.6
+      ],
+      "facing": -1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 40
+    },
+    {
+      "id": "bench_c2_out_2",
+      "floor": "club",
+      "position": [
+        11.53,
+        0,
+        -15.88
+      ],
+      "facing": -1.5708,
+      "pose": "sit",
+      "group": "stands",
+      "fill_order": 41
+    },
+    {
+      "id": "lounge_spot_0",
+      "floor": "club",
+      "position": [
+        -2.0,
+        0,
+        1.4
+      ],
+      "facing": 3.1416,
+      "pose": "stand",
+      "group": "clubhouse"
+    },
+    {
+      "id": "lounge_spot_1",
+      "floor": "club",
+      "position": [
+        3.2,
+        0,
+        1.4
+      ],
+      "facing": 3.1416,
+      "pose": "stand",
+      "group": "clubhouse"
+    },
+    {
+      "id": "lounge_spot_2",
+      "floor": "club",
+      "position": [
+        -6.5,
+        0,
+        4.3
+      ],
+      "facing": 3.1416,
+      "pose": "stand",
+      "group": "clubhouse"
+    },
+    {
+      "id": "counter_0",
+      "floor": "club",
+      "position": [
+        6.43,
+        0,
+        -0.6
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "clubhouse"
+    },
+    {
+      "id": "counter_1",
+      "floor": "club",
+      "position": [
+        6.43,
+        0,
+        0.4
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "clubhouse"
+    },
+    {
+      "id": "counter_2",
+      "floor": "club",
+      "position": [
+        6.43,
+        0,
+        1.4
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "clubhouse"
+    },
+    {
+      "id": "counter_3",
+      "floor": "club",
+      "position": [
+        6.43,
+        0,
+        2.4
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "clubhouse"
+    },
+    {
+      "id": "counter_4",
+      "floor": "club",
+      "position": [
+        6.43,
+        0,
+        3.4
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "clubhouse"
+    },
+    {
+      "id": "warmup_e0",
+      "floor": "club",
+      "position": [
+        12.2,
+        0,
+        -5.4
+      ],
+      "facing": -1.5708,
+      "pose": "stand",
+      "group": "warmup"
+    },
+    {
+      "id": "warmup_e1",
+      "floor": "club",
+      "position": [
+        12.2,
+        0,
+        -7.0
+      ],
+      "facing": -1.5708,
+      "pose": "stand",
+      "group": "warmup"
+    },
+    {
+      "id": "warmup_e2",
+      "floor": "club",
+      "position": [
+        12.2,
+        0,
+        -8.6
+      ],
+      "facing": -1.5708,
+      "pose": "stand",
+      "group": "warmup"
+    },
+    {
+      "id": "warmup_e3",
+      "floor": "club",
+      "position": [
+        12.2,
+        0,
+        -10.2
+      ],
+      "facing": -1.5708,
+      "pose": "stand",
+      "group": "warmup"
+    },
+    {
+      "id": "warmup_w0",
+      "floor": "club",
+      "position": [
+        -12.2,
+        0,
+        -5.4
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "warmup"
+    },
+    {
+      "id": "warmup_w1",
+      "floor": "club",
+      "position": [
+        -12.2,
+        0,
+        -7.0
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "warmup"
+    },
+    {
+      "id": "warmup_w2",
+      "floor": "club",
+      "position": [
+        -12.2,
+        0,
+        -8.6
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "warmup"
+    },
+    {
+      "id": "warmup_w3",
+      "floor": "club",
+      "position": [
+        -12.2,
+        0,
+        -10.2
+      ],
+      "facing": 1.5708,
+      "pose": "stand",
+      "group": "warmup"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "court_1",
+      "name": "Centre court",
+      "purpose": "other",
+      "bounds": [
+        [
+          -10.35,
+          0,
+          -21.7
+        ],
+        [
+          -1.65,
+          3.48,
+          -4.3
+        ]
+      ],
+      "net": {
+        "z": -13.0,
+        "height": 0.7656
+      },
+      "capacity": 4,
+      "rules": "a padel court: glass at both ends, mesh along the sides, entered through the side doors by the net",
+      "screen": "court_1_scoreboard",
+      "match": true
+    },
+    {
+      "id": "court_2",
+      "name": "Court 2",
+      "purpose": "court",
+      "bounds": [
+        [
+          1.65,
+          0,
+          -21.7
+        ],
+        [
+          10.35,
+          3.48,
+          -4.3
+        ]
+      ],
+      "net": {
+        "z": -13.0,
+        "height": 0.7656
+      },
+      "capacity": 2,
+      "rules": "a padel court: glass at both ends, mesh along the sides, entered through the side doors by the net",
+      "spots": [
+        [
+          6.0,
+          0,
+          -17.2
+        ],
+        [
+          6.0,
+          0,
+          -8.8
+        ]
+      ],
+      "screen": "court_2_screen"
+    },
+    {
+      "id": "lounge",
+      "name": "Lounge",
+      "purpose": "lounge",
+      "bounds": [
+        [
+          -8.5,
+          0,
+          -1.5
+        ],
+        [
+          7.0,
+          3.4,
+          9.0
+        ]
+      ],
+      "spots": [
+        [
+          -2.0,
+          0,
+          1.4
+        ],
+        [
+          3.2,
+          0,
+          1.4
+        ],
+        [
+          -6.5,
+          0,
+          4.3
+        ]
+      ],
+      "capacity": 24,
+      "rules": "the terrace under the string lights: people who are not playing sit here and watch the courts"
+    },
+    {
+      "id": "bar",
+      "name": "Bar",
+      "purpose": "kitchen",
+      "bounds": [
+        [
+          5.4,
+          0,
+          -1.4
+        ],
+        [
+          8.0,
+          3.1,
+          4.5
+        ]
+      ],
+      "spots": [
+        [
+          6.43,
+          0,
+          -0.6
+        ],
+        [
+          6.43,
+          0,
+          0.4
+        ],
+        [
+          6.43,
+          0,
+          1.4
+        ],
+        [
+          6.43,
+          0,
+          2.4
+        ],
+        [
+          6.43,
+          0,
+          3.4
+        ]
+      ],
+      "facing": 1.5707963267949,
+      "capacity": 5,
+      "sign": "bar_sign",
+      "rules": "the club bar: people stand at the counter for a drink"
+    },
+    {
+      "id": "shop",
+      "name": "Shop",
+      "purpose": "other",
+      "bounds": [
+        [
+          -13.0,
+          0,
+          1.2
+        ],
+        [
+          -9.8,
+          2.7,
+          4.2
+        ]
+      ],
+      "spots": [
+        [
+          -12.45,
+          0,
+          4.45
+        ],
+        [
+          -11.75,
+          0,
+          4.45
+        ],
+        [
+          -11.05,
+          0,
+          4.45
+        ],
+        [
+          -10.35,
+          0,
+          4.45
+        ]
+      ],
+      "facing": 0.0,
+      "capacity": 4,
+      "sign": "shop_sign",
+      "rules": "the club shop: people shopping stand in a row in front of the kiosk, facing out at the club"
+    },
+    {
+      "id": "board",
+      "name": "Club board",
+      "purpose": "other",
+      "bounds": [
+        [
+          -12.5,
+          0,
+          6.5
+        ],
+        [
+          -9.9,
+          2.3,
+          8.0
+        ]
+      ],
+      "spots": [
+        [
+          -11.7,
+          0,
+          7.8
+        ],
+        [
+          -10.7,
+          0,
+          7.8
+        ]
+      ],
+      "facing": 3.14159265358979,
+      "capacity": 2,
+      "sign": "board_sign",
+      "rules": "the club board: proof, asks and cheers (the board panel opens on a click)"
+    },
+    {
+      "id": "standing",
+      "name": "Standing room",
+      "purpose": "standing",
+      "bounds": [
+        [
+          -6.6,
+          0,
+          6.5
+        ],
+        [
+          3.6,
+          2.2,
+          8.2
+        ]
+      ],
+      "rules": "the back of the terrace: people who came when every seat was taken stand here in rows, facing the courts"
+    }
+  ],
+  "signs": [
+    {
+      "id": "court_1_print",
+      "kind": "logo",
+      "style": "print",
+      "position": [
+        -6.0,
+        1.08,
+        -21.67
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        4.6,
+        0.62
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "content": "the club's name printed on the far back glass"
+    },
+    {
+      "id": "court_1_print_near",
+      "kind": "logo",
+      "style": "print",
+      "position": [
+        -6.0,
+        0.62,
+        -4.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        4.2,
+        0.5
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "content": "the club's name printed outside the near back glass"
+    },
+    {
+      "id": "court_2_print",
+      "kind": "logo",
+      "style": "print",
+      "position": [
+        6.0,
+        1.08,
+        -21.67
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        4.6,
+        0.62
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "content": "the club's name printed on the far back glass"
+    },
+    {
+      "id": "court_2_print_near",
+      "kind": "logo",
+      "style": "print",
+      "position": [
+        6.0,
+        0.62,
+        -4.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        4.2,
+        0.5
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "content": "the club's name printed outside the near back glass"
+    },
+    {
+      "id": "bar_sign",
+      "kind": "neon_sign",
+      "position": [
+        7.05,
+        1.82,
+        4.192
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.95,
+        0.42
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "club_logo",
+      "kind": "logo",
+      "position": [
+        9.8,
+        2.65,
+        5.032
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        2.4,
+        0.4
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "content": "the world's name over the clubhouse's glass front, on the eave"
+    },
+    {
+      "id": "shop_sign",
+      "kind": "shop_sign",
+      "position": [
+        -11.4,
+        2.25,
+        3.404
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        1.5,
+        0.36
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "board_sign",
+      "kind": "board_sign",
+      "position": [
+        -11.2,
+        2.42,
+        6.92
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        1.5,
+        0.36
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "gate_logo",
+      "kind": "logo",
+      "position": [
+        0,
+        2.12,
+        -26.368
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.0,
+        0.44
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "content": "the world's name over the club's gate"
+    },
+    {
+      "id": "court_1_scoreboard",
+      "kind": "scoreboard",
+      "position": [
+        -6.0,
+        2.61,
+        -21.505
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        3.6,
+        1.5
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "content": "the match court's score, drawn by the client"
+    },
+    {
+      "id": "court_2_screen",
+      "kind": "live_screen",
+      "position": [
+        6.0,
+        2.71,
+        -21.505
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        2.6,
+        1.3
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "content": "the court's board: results, challenges, the champion"
+    }
+  ],
+  "navigation": "club/navigation.json",
+  "courts": [
+    {
+      "id": "court_1",
+      "centre": [
+        -6.0,
+        0,
+        -13.0
+      ],
+      "length": 17.4,
+      "width": 8.7,
+      "axis": "z",
+      "net_height": 0.766,
+      "service": 6.047,
+      "glass_height": 2.61,
+      "back_height": 3.48
+    },
+    {
+      "id": "court_2",
+      "centre": [
+        6.0,
+        0,
+        -13.0
+      ],
+      "length": 17.4,
+      "width": 8.7,
+      "axis": "z",
+      "net_height": 0.766,
+      "service": 6.047,
+      "glass_height": 2.61,
+      "back_height": 3.48
+    }
+  ],
+  "cameras": [
+    {
+      "id": "default",
+      "purpose": "desktop and laptop screens: the whole club from the front, over the terrace to both courts",
+      "position": [
+        9.5,
+        33.0,
+        39.0
+      ],
+      "target": [
+        -0.5,
+        0.3,
+        -7.5
+      ],
+      "fov": 22,
+      "near": 0.5,
+      "far": 400
+    },
+    {
+      "id": "phone",
+      "purpose": "phones and narrow windows: a corner view, closer",
+      "position": [
+        17.0,
+        25.0,
+        22.0
+      ],
+      "target": [
+        -1.5,
+        0.3,
+        -6.5
+      ],
+      "fov": 34,
+      "near": 0.5,
+      "far": 400,
+      "dist_mul": {
+        "landscape": 0.95,
+        "portrait": 1.0
+      },
+      "portrait_fov": 42
+    },
+    {
+      "id": "tv",
+      "purpose": "TV mode: the club fitted to the screen",
+      "position": [
+        4.0,
+        34.0,
+        44.0
+      ],
+      "target": [
+        0.0,
+        0.5,
+        -7.0
+      ],
+      "fov": 22
+    },
+    {
+      "id": "tv_tall",
+      "purpose": "TV mode on a tall screen",
+      "position": [
+        20.0,
+        56.0,
+        46.0
+      ],
+      "target": [
+        0.0,
+        0.5,
+        -7.0
+      ],
+      "fov": 40
+    },
+    {
+      "id": "room_court_1",
+      "position": [
+        -6.0,
+        12.0,
+        6.0
+      ],
+      "target": [
+        -6.0,
+        0.8,
+        -13.0
+      ],
+      "fov": 22,
+      "dist": 41.0,
+      "purpose": "the match view: the centre court from behind the home side, along the default camera's direction, dist m away"
+    },
+    {
+      "id": "room_court_2",
+      "position": [
+        6.0,
+        12.0,
+        6.0
+      ],
+      "target": [
+        6.0,
+        0.8,
+        -13.0
+      ],
+      "fov": 22,
+      "dist": 41.0
+    }
+  ],
+  "camera_rules": [
+    {
+      "id": "follow",
+      "purpose": "follow one person: target = position + (0, 0.9, 0), distance 15 along the default direction",
+      "dir": [
+        0.209,
+        0.609,
+        0.765
+      ],
+      "dist": 15,
+      "target_offset": [
+        0,
+        0.9,
+        0
+      ],
+      "fov": 22,
+      "near": 0.5,
+      "far": 400
+    }
+  ],
+  "notes": {
+    "courts": "two padel courts at 0.87 of the real size (the cast is 1.56 m tall): court_1 is the match court (the world's matches play there, its scoreboard is the sign court_1_scoreboard); court_2 is the lounge game's court (purpose court)",
+    "seats": "people who are not playing sit on the terrace (sofas, armchairs, the front row of tables) and on the benches by the courts (group stands); people around stand in the lounge and at the bar's counter (clubhouse), people active now warm up beside the courts (warmup); people with no seat stand at the terrace's back (the room standing)",
+    "light": "day: the sun and the sky; evening: the floodlights, the string lights, the lanterns, the clubhouse's lamps and the gate's, baked into the evening's lightmap; the lamps' glows (club.tscn Glows) light up in the evening only"
+  }
+}

@@ -63,6 +63,12 @@ static func enabled() -> bool:
 	return bool((Feed.office().get("features", {}) as Dictionary).get("matches", true)) and Feed.snapshot.has("matches")
 
 
+## Whether padel's marks, the court's sign and the invite card go over this world: the office (its court) and the
+## padel club, not another sport's world.
+static func plays_in(o: Office) -> bool:
+	return o is PadelWorld or not (o is SportWorld)
+
+
 static func rules() -> Dictionary:
 	var r: Dictionary = RULES.duplicate()
 	var sent: Variant = matches().get("rules")
@@ -169,13 +175,15 @@ static func bubble(c: Dictionary, me: String) -> Dictionary:
 
 
 ## The courtside TV's lines, newest first: the last 3 results, 3 challenges in play, 2 open review debts and the
-## last paid one; at most 5. Each {icon, text, sub, colour}.
+## last paid one; at most 5. Each {icon, text, sub, colour}. A debt's coins come with the review it owes (the server
+## pays them then): a club has no reviews, so its coffee debts show their time left and name no coins.
 static func tv_lines() -> Array:
 	var out: Array = []
 	var now := Feed.now()
 	var m := matches()
 	var coin := Ui.coin_symbol()
 	var reward := int(rules().review_reward_coins)
+	var pays := not WorldWords.is_club()
 	for r: Variant in (m.get("results", []) as Array).slice(0, 3):
 		if typeof(r) != TYPE_DICTIONARY:
 			continue
@@ -184,7 +192,7 @@ static func tv_lines() -> Array:
 		var l := String(res.get("loser", ""))
 		var sub := "+%d %s" % [int(res.get("stake", res.get("pot", 0))) * 2, coin]
 		if ghost:
-			sub += " · ghost match vs %s's AI" % agent_name(l)
+			sub += WorldWords.of(" · ghost match vs %s's AI", [agent_name(l)])
 		sub += " · %s ago" % ago(now - Feed.parse_time(String(res.get("at", ""))))
 		var score := String(res.get("score", ""))
 		out.append({"icon": "👻" if ghost else "🏆", "text": "%s beat %s%s" % [who(String(res.get("winner", ""))), who(l),
@@ -203,12 +211,13 @@ static func tv_lines() -> Array:
 		n += 1
 		var pr: Variant = o.get("pr")
 		var title := String((pr as Dictionary).get("title", "")) if typeof(pr) == TYPE_DICTIONARY else ""
-		out.append({"icon": "📝", "text": "%s owes %s a review" % [who(String(o.get("person", ""))), who(String(o.get("to", "")))],
-			"sub": "%s%s left · +%d %s" % [title + " · " if not title.is_empty() else "", ago(until - now), reward, coin], "colour": DEBT})
+		out.append({"icon": "📝", "text": WorldWords.of("%s owes %s a review", [who(String(o.get("person", ""))), who(String(o.get("to", "")))]),
+			"sub": "%s%s left%s" % [title + " · " if not title.is_empty() else "", ago(until - now),
+				" · +%d %s" % [reward, coin] if pays else ""], "colour": DEBT})
 	for o: Dictionary in owes:
 		if String(o.get("state", "")) == "paid":
-			out.append({"icon": "✅", "text": "%s reviewed %s's PR" % [who(String(o.get("person", ""))), who(String(o.get("to", "")))],
-				"sub": "+%d %s · debt paid" % [reward, coin], "colour": ACCEPTED})
+			out.append({"icon": "✅", "text": WorldWords.of("%s reviewed %s's PR", [who(String(o.get("person", ""))), who(String(o.get("to", "")))]),
+				"sub": ("+%d %s · " % [reward, coin] if pays else "") + "debt paid", "colour": ACCEPTED})
 			break
 	return out.slice(0, 5)
 
@@ -300,7 +309,7 @@ func refresh() -> void:
 		_sign_key = text
 		_sign.text = text
 		_style_sign(waits_on(me) > 0 and not me.is_empty())
-	_sign.visible = not text.is_empty() and not _tv()
+	_sign.visible = _sign_shows()
 	var lines := tv_lines() if on else []
 	_lower = lines[0] if not lines.is_empty() else {}
 	_refresh_invite(me if on else "")
@@ -309,6 +318,42 @@ func refresh() -> void:
 
 func _tv() -> bool:
 	return office != null and office.camera_rig != null and office.camera_rig.tv
+
+
+## The court's sign shows when it has something to say, outside TV mode; it waits while the camera frames a room (the
+## padel club's match view: it would stand over the framed court), and comes back with the overview.
+func _sign_shows() -> bool:
+	return not _sign_key.is_empty() and not _tv() and not (office != null and office.camera_rig != null
+		and office.camera_rig.frames_room())
+
+
+## The part of the screen marks may use: the view less a margin and the safe area (a phone's notch and home bar).
+func _screen() -> Rect2:
+	var r := get_viewport_rect()
+	var m := 8.0
+	var ins := Layout.insets
+	return Rect2(r.position + Vector2(m + ins.x, m + ins.y), r.size - Vector2(2.0 * m + ins.x + ins.z, 2.0 * m + ins.y + ins.w))
+
+
+## A mark's top-left corner moved so the whole mark is inside `area` (or starts at its left and top when it is
+## bigger), for marks over things near the screen's edge: the court's sign, the bubbles, the champion's tag.
+static func inside(at: Vector2, size: Vector2, area: Rect2) -> Vector2:
+	return Vector2(clampf(at.x, area.position.x, maxf(area.position.x, area.end.x - size.x)),
+		clampf(at.y, area.position.y, maxf(area.position.y, area.end.y - size.y)))
+
+
+## The court's sign on one line, or wrapped on two when it is wider than the screen (a narrow phone).
+func _fit_sign() -> void:
+	var room := floorf(_screen().size.x)
+	var key := "%s|%d" % [_sign.text, int(room)]
+	if _sign.get_meta("fit", "") != key:
+		_sign.set_meta("fit", key)
+		_sign.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_sign.custom_minimum_size = Vector2.ZERO
+		if _sign.get_combined_minimum_size().x > room:
+			_sign.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_sign.custom_minimum_size.x = room
+	_sign.size = _sign.get_combined_minimum_size()
 
 
 ## A person's desk in the office (its middle, on the floor), or null when they have none here.
@@ -384,14 +429,16 @@ func _process(delta: float) -> void:
 		return
 	var cam := office.camera_rig.camera
 	# the sign over the court
+	if _sign.visible != _sign_shows():
+		_sign.visible = _sign_shows()
 	var sp: Variant = sign_point()
 	if _sign.visible and sp != null:
 		if cam.is_position_behind(sp):
 			_sign.modulate.a = 0.0
 		else:
 			_sign.modulate.a = 1.0
-			_sign.size = _sign.get_combined_minimum_size()
-			_sign.position = (cam.unproject_position(sp) - _sign.size * 0.5).round()
+			_fit_sign()
+			_sign.position = inside((cam.unproject_position(sp) - _sign.size * 0.5).round(), _sign.size, _screen())
 	# the crown: over the champion, above their name pill, the same size on screen at any zoom (as the pill and the
 	# tag over it are); else over their desk, turning, bobbing
 	_crown_over = false
@@ -490,7 +537,8 @@ func _draw() -> void:
 		_lower_third()
 
 
-## A bubble with a point at the bottom (its tip at `at`): bold text, then a smaller part.
+## A bubble with a point at the bottom (its tip at `at`): bold text, then a smaller part. Near the screen's edge the
+## bubble moves along so all of it shows; its point stays on its person.
 func _pill(at: Vector2, text: String, small: String, bg: Color) -> void:
 	var fs := 13
 	var fs2 := 12
@@ -499,7 +547,8 @@ func _pill(at: Vector2, text: String, small: String, bg: Color) -> void:
 	var w := 18.0 + w1 + (6.0 + w2 if w2 > 0.0 else 0.0)
 	var h := 26.0
 	var r := Rect2(at - Vector2(w * 0.5, h + 6.0), Vector2(w, h)).abs()
-	r.position = r.position.round()
+	r.position = Vector2(inside(r.position, r.size, _screen()).x, r.position.y).round()
+	at.x = clampf(at.x, r.position.x + 14.0, r.end.x - 14.0)
 	var shadow := StyleBoxFlat.new()
 	shadow.bg_color = Color(0, 0, 0, 0.0)
 	shadow.shadow_color = Color(0, 0, 0, 0.35)
@@ -671,9 +720,9 @@ func _refresh_invite(me: String) -> void:
 	var t := Ui.label("🎾 %s challenged you to padel" % who(a), "Heading", true)
 	t.add_theme_font_size_override("font_size", 16)
 	v.add_child(t)
-	var s := Ui.label("%s vs %s · %d %s each, winner takes %d. Loser reviews the winner's PR within %dh (+%d %s).\nNot now? After %d min %s can play your agent's AI instead." % [
+	var s := Ui.label(WorldWords.of("%s vs %s · %d %s each, winner takes %d. Loser reviews the winner's PR within %dh (+%d %s).\nNot now? After %d min %s can play your agent's AI instead.", [
 		agent_name(a), agent_name(me), stake, coin, stake * 2, int(r.review_owed_hours), int(r.review_reward_coins), coin,
-		int(r.ghost_after_minutes), who(a)], "Muted", true)
+		int(r.ghost_after_minutes), who(a)]), "Muted", true)
 	s.custom_minimum_size.x = _invite_w() - 30.0
 	v.add_child(s)
 	var row := Ui.hbox(8)

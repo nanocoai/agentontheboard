@@ -4,10 +4,32 @@ extends Node
 ## over the bottom bar, a card at the right on a phone turned sideways); the HUD's phone parts (no coins chip, no
 ## help line, a 44-point menu button, Shop and Clap in a pill, two ticker lines across the screen) and back; and the
 ## shop stacked (34 / 66) with its tabs in one row and two cards a row, side by side (40 / 60) with three sideways;
-## and the connect screen's card inside a phone's screen, with a sign-in code showing too.
+## the connect screen's card inside a phone's screen, with a sign-in code showing too; and at the top of the HUD in
+## the office, the soccer club and the padel club, on phones, iPads and a desktop: the connection pill and the
+## new-version banner under the safe area's top (a notch, an iPad's status bar; before, they stood under it) and at
+## their own places on a screen without one; the banner inside the screen, 8 points from each side, on two lines
+## where one is wider (an upright phone; before, it ran 4 points past each side of a 390-point phone), one line as
+## before elsewhere; on an upright phone a long ticker line ends inside the screen, its words cut (before, it ended
+## 16 points past the right edge); a phone held sideways and a desktop keep their lines as before.
 ## Headless, the window is 1600 x 900 units; the phone layout is forced (Layout.force).
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_layout.tscn      (TEST_VERBOSE=1 prints every check)
+
+const BANNER := "✨  New version of the office · close and open the app to update"   ## the phone app's words
+const LONG := "played a long match on court 2 against the club's best pair and won it in three close sets"
+## [what, size (points), phone layout, landscape, safe area (left, top, right, bottom), the banner on two lines]
+const TOP_SCREENS := [
+	["a notched phone held upright", Vector2i(390, 844), true, false, Vector4(0, 47, 0, 34), true],
+	["an island phone held upright", Vector2i(393, 852), true, false, Vector4(0, 59, 0, 34), true],
+	["an upright iPad", Vector2i(820, 1180), true, false, Vector4(0, 24, 0, 20), false],
+	["an iPad held sideways", Vector2i(1180, 820), true, true, Vector4(0, 24, 0, 20), false],
+	["a notched phone held sideways", Vector2i(844, 390), true, true, Vector4(47, 0, 47, 21), false],
+	["a phone held upright", Vector2i(390, 844), true, false, Vector4.ZERO, true],
+	["a small Android phone held upright", Vector2i(360, 800), true, false, Vector4.ZERO, true],
+	["a long phone held upright", Vector2i(412, 915), true, false, Vector4.ZERO, true],
+	["an upright iPad without a safe area", Vector2i(820, 1180), true, false, Vector4.ZERO, false],
+	["a desktop screen", Vector2i(1600, 900), false, true, Vector4.ZERO, false],
+]
 
 var checks := 0
 var failed := 0
@@ -57,6 +79,7 @@ func _ready() -> void:
 	await _hud()
 	await _shop()
 	await _connect_card()
+	await _top()
 	Layout.force(false)
 	check(not Ui.phone and t.default_font_size == 14 and is_equal_approx(t.get_stylebox("normal", "Button").content_margin_top, desk_top),
 		"back on the desktop layout: the desktop sizes")
@@ -181,3 +204,105 @@ func _connect_card() -> void:
 	c._busy = false
 	vp.queue_free()
 	await frames(1)
+
+
+## The top of the HUD in the office, the soccer club and the padel club (their HUDs as the app makes them, with
+## main.gd's connection pill) on each of TOP_SCREENS, with the connection pill, the banner (the phone app's words) and
+## two ticker lines showing, a long one and a short one: where each stands.
+func _top() -> void:
+	for f: Array in [["the office", "res://demo/feed.json"], ["the soccer club", "res://demo/soccer.json"],
+			["the padel club", "res://demo/padel_feed.json"]]:
+		check(Feed.load_file(String(f[1])) == OK, "%s: the demo feed loads" % f[0])
+		var vp := SubViewport.new()
+		vp.size = Vector2i(1600, 900)
+		add_child(vp)
+		var layer := CanvasLayer.new()   # main.gd's StatusLayer, over the HUD
+		layer.layer = 10
+		vp.add_child(layer)
+		var status := _status_pill()
+		layer.add_child(status)
+		var hud := WorldTheme.hud(Feed.office())
+		hud.status_pill = status
+		vp.add_child(hud)
+		await frames(3)
+		check((hud is WorldHud) == (String(f[0]) != "the office"), "%s: its own HUD" % f[0])
+		for sc: Array in TOP_SCREENS:
+			status.visible = true
+			hud._newv.text = BANNER   # as the app shows it (Hud._check_version), then the screen comes
+			hud._newv.visible = true
+			Layout.insets = sc[4] as Vector4
+			vp.size = sc[1] as Vector2i
+			Layout.force(bool(sc[2]), bool(sc[3]))
+			hud.ticker.add_line("demo", "ana", LONG, "+40 🪙", Color.WHITE)
+			hud.ticker.add_line("demo", "ana", "won a close one", "+12 🪙", Color.WHITE)
+			await frames(4)
+			_top_checks("%s, %s" % [f[0], sc[0]], sc, hud, status)
+			status.visible = false
+			hud._newv.visible = false
+			for c in hud.ticker.get_children():
+				hud.ticker.remove_child(c)
+				c.queue_free()
+			await frames(2)
+		hud.queue_free()
+		vp.queue_free()
+		await frames(2)
+	Layout.insets = Vector4.ZERO
+	check(Feed.load_file("res://demo/feed.json") == OK, "the office's demo feed again")
+
+
+func _top_checks(what: String, sc: Array, hud: Hud, status: Label) -> void:
+	var size := Vector2(sc[1] as Vector2i)
+	var phone := bool(sc[2])
+	var upright := phone and not bool(sc[3])
+	var ins := sc[4] as Vector4
+	var edge := 8.0 if phone else 16.0
+	var pill := status.get_global_rect()
+	var banner := hud._newv.get_global_rect()
+	check(is_equal_approx(pill.position.y, 16.0 + ins.y) and is_equal_approx(banner.position.y, 14.0 + ins.y),
+		"%s: the connection pill and the banner at their own places, under the safe area's top (%d): at %.0f and %.0f"
+		% [what, ins.y, pill.position.y, banner.position.y])
+	check(banner.position.x >= ins.x + edge - 0.01 and banner.end.x <= size.x - ins.z - edge + 0.01,
+		"%s: the banner inside the screen, %d points from each side (%s)" % [what, edge, banner])
+	var two := hud._newv.text.contains("\n")
+	check(two == bool(sc[5]) and hud._newv.text.replace("\n", " · ") == BANNER,
+		"%s: the banner on %s, every word (%s)" % [what, "two lines" if bool(sc[5]) else "one line",
+			hud._newv.text.c_escape()])
+	if not two:
+		check(is_equal_approx(banner.size.x, 398.0), "%s: one line, as wide as before (%.0f)" % [what, banner.size.x])
+	var lines := hud.ticker.get_children()
+	check(lines.size() == 2, "%s: the ticker's two lines show (%d)" % [what, lines.size()])
+	for p: Node in lines:
+		var r := (p as Control).get_global_rect()
+		var words := p.find_child("What", true, false) as Label
+		var who := p.find_child("Who", true, false) as Label
+		var long := words.text.contains(LONG)
+		if upright:
+			check(r.end.x <= size.x - ins.z - edge + 0.01 and not who.clip_text,
+				"%s: the %s ticker line ends inside the screen, the name whole (%s)" % [what,
+					"long" if long else "short", r])
+			if long:
+				check(words.custom_minimum_size.x < hud.ticker.line_cap,
+					"%s: the long line's words cut to fit (%.0f of %.0f)" % [what, words.custom_minimum_size.x,
+						hud.ticker.line_cap])
+		elif long:
+			check(is_equal_approx(words.custom_minimum_size.x, hud.ticker.line_cap) and not who.clip_text,
+				"%s: the long line as before, its words at the ticker's %.0f points, the name whole (%.0f)" % [what,
+					hud.ticker.line_cap, words.custom_minimum_size.x])
+
+
+## main.gd's connection pill (_status_pill), showing "Reconnecting…".
+func _status_pill() -> Label:
+	var l := Label.new()
+	l.visible = false
+	l.add_theme_font_size_override("font_size", 16)
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	l.add_theme_stylebox_override("normal", sb)
+	l.text = "Reconnecting…"
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 16)
+	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	return l

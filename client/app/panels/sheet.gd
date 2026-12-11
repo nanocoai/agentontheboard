@@ -25,6 +25,8 @@ var subtitle := ""
 var watch := PackedStringArray()
 var close_outside := false   ## a click outside the frame closes the panel (the menu, as the web's)
 var refresh_every := 0.0     ## seconds: also build again on a timer (ages in a list), unless the person types in it
+var fill := false            ## the frame takes all the height it may, whatever its content (content that comes later,
+                             ## such as the board's, does not make it jump)
 
 var frame: PanelContainer
 var head: VBoxContainer    ## a panel's own header, next to the close button (built again with the body)
@@ -217,7 +219,7 @@ func _fit() -> void:
 	frame.size.x = w
 	var chrome := frame.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
 	var want := body.get_combined_minimum_size().y
-	_scroll.custom_minimum_size.y = maxf(max_h - chrome, 80.0) if full else clampf(want, 40.0, maxf(max_h - chrome, 80.0))
+	_scroll.custom_minimum_size.y = maxf(max_h - chrome, 80.0) if full or fill else clampf(want, 40.0, maxf(max_h - chrome, 80.0))
 	frame.reset_size()
 	frame.size.x = w
 	var h := frame.get_combined_minimum_size().y

@@ -36,7 +36,7 @@ const _APPLE_FONTS := {false: "/System/Library/Fonts/SFNS.ttf", true: "/System/L
 const _FAMILIES := [".AppleSystemUIFont", "Segoe UI", "Roboto", "Noto Sans", "Helvetica Neue", "sans-serif"]
 const _EMOJI := ["Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"]
 const _APPLE_EMOJI := "/System/Library/Fonts/Apple Color Emoji.ttc"
-const BUNDLED_EMOJI := "res://fonts/emoji/NotoColorEmoji.ttf"   ## phones only (the desktop exports leave it out)
+const BUNDLED_EMOJI := "res://fonts/emoji/NotoColorEmoji.ttf"   ## phones and web (the desktop exports leave it out)
 
 static var _fonts := {}
 static var _bases := {}
@@ -114,15 +114,16 @@ static func emoji_font() -> Font:
 	return _bases["emoji"]
 
 
-## Where the colour emoji come from: "bundled" on phones and with --phone, else "system". --emoji=bundled|system
-## picks one for a run. Phones use the app's own Noto Color Emoji (about 10 MB, decision 39): an iPhone's emoji file
-## is about 190 MB in memory, and an Android phone's differs by maker.
+## Where the colour emoji come from: "bundled" on phones, in the web build and with --phone, else "system".
+## --emoji=bundled|system picks one for a run. Phones use the app's own Noto Color Emoji (about 10 MB, decision 39):
+## an iPhone's emoji file is about 190 MB in memory, and an Android phone's differs by maker. A web page reaches no
+## system font at all (decision 88).
 static func emoji_source() -> String:
 	var a := Bench.parse_user_args()
 	var want := String(a.get("emoji", ""))
 	if want in ["bundled", "system"]:
 		return want
-	return "bundled" if OS.has_feature("mobile") or a.has("phone") else "system"
+	return "bundled" if OS.has_feature("mobile") or OS.has_feature("web") or a.has("phone") else "system"
 
 
 ## The emoji font from this source; the system's when the app's own is not in this build (a desktop export).

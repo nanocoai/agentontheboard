@@ -4,17 +4,25 @@ extends Node
 ## It fills Feed, and tells PackStore the office's address and sign-in for pack downloads.
 ##
 ## States: idle, connecting, signing_in, loading, live, polling, reconnecting, signed_out, error.
+## The office in a browser (`play`, the office's own /play page): the page is signed in already (a cookie the app never
+## reads), and the app asks the office's /play/token for a short access token, kept in memory only and asked for again
+## before it runs out (server/src/play.ts). Signing out ends that sign-in at the office.
 
 signal state_changed(state: String, message: String)
 ## A sign-in with a code is waiting for the person (phones): show `code`; `page` is where to type it on another device.
 signal sign_in_code(code: String, page: String)
+## The browser opened the office's sign-in page (a computer): the person signs in there, then comes back to the app.
+signal sign_in_browser
+## A sign-in in the browser (or with a code) went through: the person is still in the browser, and the app may come
+## to the front (main.gd).
+signal back_from_browser
 signal welcomed(person: String)
 signal clapped(person: String, target: String)
 signal watch_changed(person: String, watching: bool)
 signal shopping(person: String, on: bool, item: String)
 signal match_message(msg: Dictionary)
 
-const SPEC_MAJOR := "agent-office-feed/0."
+const SPEC_MAJOR := OfficePeek.SPEC_MAJOR
 const PING_EVERY_S := 25.0
 const SILENT_LIMIT_S := 70.0       ## no message for this long: the socket is dead
 const POLL_EVERY_S := 15.0
@@ -23,6 +31,11 @@ const REFRESH_RETRY_S := 20.0      ## a refresh that could not reach the provide
 const OFFICES_FILE := "user://offices.cfg"
 const WS_INBOUND_BYTES := 8 * 1024 * 1024
 const ACTION_SPEC := "agent-office-feed/0.1"
+const NOT_MEMBER := "You are not a member of %s yet. Ask an admin of the office to add you, then try again."
+## The office in a browser: where the page's sign-in gives the app a token, and how the app's requests say they are its.
+const PLAY_TOKEN := "/play/token"
+const PLAY_SIGNOUT := "/play/signout"
+const PLAY_HEADER := "X-Agent-Office: play"
 ## Refusals that may pass when the same request (same id) is sent again a moment later (spec/docs/transport.md).
 ## rate_limited is not one: it goes back to the person, whose next try is their own choice.
 const ACTION_RETRY := ["server_error", "source_failed"]
@@ -59,6 +72,7 @@ var _auth: Dictionary = {}         ## discovery "auth"
 var _tokens: Dictionary = {}       ## access_token, id_token, refresh_token, expires_at, refresh_at
 var _as := ""                      ## none mode with impersonate (tests, demos): the person to view as
 var _remember := true
+var play := false                  ## the office in a browser: tokens come from the page's sign-in (/play/token)
 var _ws: WebSocketPeer
 var _hello_sent := false
 var _last_heard := 0.0
@@ -88,7 +102,12 @@ func _ready() -> void:
 		keychain.keychain_path = kc   # tests: a keychain of their own, never the person's
 	if Bench.args.has("test-browser") and OS.is_debug_build():
 		oidc.open_browser = _test_browser
+	elif PhoneKit.kit().has_plugin():   # Android: sign-in pages open in a Custom Tab over the app
+		oidc.open_browser = func(url: String) -> void:
+			if not PhoneKit.kit().open_tab(url):
+				WebLink.open(url)
 	oidc.code_ready.connect(_on_code_ready)
+	oidc.browser_ready.connect(_on_browser_ready)
 	get_tree().root.focus_entered.connect(func() -> void: _set_watching(true))
 	get_tree().root.focus_exited.connect(func() -> void: _set_watching(false))
 	set_process(false)
@@ -96,8 +115,13 @@ func _ready() -> void:
 
 ## Connects to the office at `url` (what a person typed, or a base URL), signs in when the office asks for it
 ## (with a kept refresh token when there is one; in the browser when `interactive`), loads the feed into Feed and
-## goes live. Answers {ok, error, needs_sign_in}. opts: interactive (default true), as (none mode with
-## impersonate), remember (keep the sign-in in the keychain; default true).
+## goes live. Answers {ok, error, needs_sign_in, problem}: error says what went wrong and what to do, in plain
+## words; problem names it for the connect screen's buttons (OfficePeek.judge's problems; sign_in when the person
+## must sign in (again); sign_in_failed when a sign-in did not go through; not_member; setup when the office's
+## discovery is wrong (its admin's to fix); down when its feed does not load; "" only for an address that is no
+## office address). opts: interactive (default true), as (none mode with impersonate), remember (keep the sign-in in
+## the keychain; default true), play (the office in a browser: the page's own office, signed in through the page;
+## nothing is kept).
 func open(url: String, opts: Dictionary = {}) -> Dictionary:
 	close()
 	var gen := _generation
@@ -105,51 +129,69 @@ func open(url: String, opts: Dictionary = {}) -> Dictionary:
 	if not String(u["error"]).is_empty():
 		return _failed(u["error"])
 	base = u["url"]
+	discovery = {}   # the last office's: its name must not show for this one
+	_auth = {}
 	_as = String(opts.get("as", ""))
-	_remember = bool(opts.get("remember", true))
+	play = bool(opts.get("play", false))
+	_remember = bool(opts.get("remember", true)) and not play
 	_set_state("connecting", "Reading %s…" % OfficeUrl.parse(base)["host"])
 	var d: Dictionary = await HttpJson.request(self, base + "/.well-known/agent-office", HTTPClient.METHOD_GET,
 		PackedStringArray(["Accept: application/json"]), "", 10.0, 256 * 1024)
 	if gen != _generation:
-		return {"ok": false, "error": "", "needs_sign_in": false}
-	if not d["ok"] or typeof(d["data"]) != TYPE_DICTIONARY:
-		return _failed("This is not an Agent Office server: %s" % (d["error"] if d["error"] else "no office answered at this address."))
+		return {"ok": false, "error": "", "needs_sign_in": false, "problem": ""}
+	var look := OfficePeek.judge(base, d)
+	if not look["ok"]:
+		if play and (not d["ok"] or typeof(d["data"]) != TYPE_DICTIONARY):
+			# the office served this page: it is the office, out of reach now
+			return _failed("Cannot reach %s. Check the connection, then try again." % OfficeUrl.parse(base)["host"], "offline")
+		return _failed(look["message"], look["problem"])
 	var check := _read_discovery(d["data"])
 	if not check.is_empty():
-		return _failed(check)
-	Bench.milestone("discovered", {"office": String(discovery.get("office", {}).get("name", "")),
-		"auth": String(_auth.get("type", ""))})
+		return _failed(check, "setup")
+	Bench.milestone("discovered", {"office": OfficePeek.name_in(discovery), "auth": String(_auth.get("type", ""))})
 	if _auth.get("type") == "oidc":
-		var s: Dictionary = await _sign_in(bool(opts.get("interactive", true)))
+		var s: Dictionary
+		if play:
+			_set_state("connecting", "Signing in to %s…" % office_where())
+			s = await _play_token()
+		else:
+			s = await _sign_in(bool(opts.get("interactive", true)))
 		if gen != _generation:
-			return {"ok": false, "error": "", "needs_sign_in": false}
+			return {"ok": false, "error": "", "needs_sign_in": false, "problem": ""}
 		if not s["ok"]:
 			if s.get("needs_sign_in", false):
 				_set_state("signed_out", s["error"])
-				return {"ok": false, "error": s["error"], "needs_sign_in": true}
-			return _failed(s["error"])
-	_set_state("loading", "Opening %s…" % office_name())
+				return {"ok": false, "error": s["error"], "needs_sign_in": true, "problem": String(s.get("problem", "sign_in"))}
+			return _failed(s["error"], String(s.get("problem", "sign_in")))
+	_set_state("loading", "Opening %s…" % office_where())
 	var f: Dictionary = await _get_json(_endpoints["feed"])
 	if gen != _generation:
-		return {"ok": false, "error": "", "needs_sign_in": false}
+		return {"ok": false, "error": "", "needs_sign_in": false, "problem": ""}
 	if not f["ok"] or typeof(f["data"]) != TYPE_DICTIONARY:
 		if int(f["status"]) == 403:
-			return _failed("You are not a member of %s. Ask its admins to add you." % office_name())
+			# a full world says so in its own words (spec/docs/model.md, Joining, and a full world)
+			var body: Variant = f.get("data")
+			if typeof(body) == TYPE_DICTIONARY and String(body.get("code", "")) == "world_full" and not String(body.get("error", "")).is_empty():
+				return _failed(String(body["error"]).left(200), "not_member")
+			return _failed(NOT_MEMBER % office_where(), "not_member")
 		if int(f["status"]) == 401:
 			keychain.erase(_account())
-			_set_state("signed_out", "Sign in again.")
-			return {"ok": false, "error": "Sign in again.", "needs_sign_in": true}
-		return _failed("Cannot load the office: %s" % f["error"])
+			var again := "Your sign-in to %s has ended. Sign in again to open it." % office_where()
+			_set_state("signed_out", again)
+			return {"ok": false, "error": again, "needs_sign_in": true, "problem": "sign_in"}
+		return _failed("Cannot load %s: %s Try again in a minute." % [office_where(), f["error"]], "down")
 	if Feed.apply_snapshot(f["data"]) != OK:
-		return _failed("The office sent a feed this app cannot read.")
+		return _failed("%s sent something this app cannot read. Try again in a minute, or tell the office's admin."
+			% office_where(), "down")
 	cursor = String(f["data"].get("cursor", ""))
 	Bench.milestone("feed", {"people": (f["data"].get("people", []) as Array).size(), "cursor": cursor})
-	_remember_office()
+	if not play:
+		_remember_office()
 	Packs.server_origin = OfficeUrl.origin(base)
 	Packs.headers = _headers()
 	set_process(true)
 	_connect_socket()
-	return {"ok": true, "error": "", "needs_sign_in": false}
+	return {"ok": true, "error": "", "needs_sign_in": false, "problem": ""}
 
 
 ## Closes the connection (the office stays signed in; sign_out() forgets the sign-in).
@@ -163,14 +205,30 @@ func close() -> void:
 	set_process(false)
 	_fails = 0
 	_polling = false
+	_endpoints.erase("board")   # the demo office after a live one has no board
 	person = ""
 	cursor = ""
 	Packs.headers = PackedStringArray()
 	_set_state("idle", "")
 
 
-## Forgets this office's sign-in on this computer and closes the connection.
+## Forgets this office's sign-in on this computer and closes the connection. The office in a browser ends the page's
+## sign-in at the office too (and with it the tokens it gave and the live socket).
 func sign_out() -> void:
+	if play and not base.is_empty() and _auth.get("type") == "oidc":
+		# the socket closes first: the office closing it for this sign-out must not read as a sign-in that ended
+		_tokens = {}
+		close()
+		var gen := _generation
+		var r: Dictionary = await HttpJson.request(self, base + PLAY_SIGNOUT, HTTPClient.METHOD_POST,
+			PackedStringArray([PLAY_HEADER, "Accept: application/json"]), "", 15.0, 64 * 1024)
+		if gen != _generation:
+			return   # opened again meanwhile
+		if not r["ok"]:
+			_set_state("error", "The sign-out did not reach %s. Try again, then sign out." % office_where())
+			return
+		_set_state("signed_out", "You signed out.")
+		return
 	if not base.is_empty():
 		keychain.erase(_account())
 	_tokens = {}
@@ -178,8 +236,35 @@ func sign_out() -> void:
 	_set_state("signed_out", "You signed out.")
 
 
+## Whether the open office signs people in (an oidc office): the office in a browser then offers Sign out.
+func signs_in() -> bool:
+	return _auth.get("type") == "oidc"
+
+
+## The office's own name (cleaned: OfficePeek.name_in), or its host when it gives none: a title, on a line of its own.
 func office_name() -> String:
-	return String(discovery.get("office", {}).get("name", OfficeUrl.parse(base).get("host", "the office")))
+	var name := OfficePeek.name_in(discovery)
+	return name if not name.is_empty() else String(OfficeUrl.parse(base).get("host", "the office"))
+
+
+## The office as the app's own sentences name it: its address (InviteLink.short). The office's name is its own text
+## (office_name: a title, on a line of its own); inside the app's words it could pass for them ("… too old for this
+## office. Install the update from …"). The office in a browser names it: the page is the office's own.
+func office_where() -> String:
+	if play:
+		return office_name()
+	return InviteLink.short(base) if not base.is_empty() else "the office"
+
+
+## How people sign in to the office being opened (OfficePeek.judge's sign_in): github, oidc, none, or "" before
+## its discovery is read.
+func sign_in_kind() -> String:
+	return OfficePeek.sign_in_of(_auth)
+
+
+## The host of the sign-in page the browser opened (a sign-in in the browser that is waiting), or "".
+func sign_in_page_host() -> String:
+	return OfficeUrl.host_shown(oidc.browser_page)
 
 
 ## The office this app opened last, and whether a sign-in is kept for it: {url, name}, or {}.
@@ -208,9 +293,11 @@ func recent_offices() -> Array:
 
 
 ## Sends one action (spec/v0/actions.schema.json) and answers {ok, error, message, duplicate}, plus coins and cursor
-## when the server sends them. error is the server's code (forbidden, not_enough_coins, ...) or "offline", and ""
-## when ok; message says it in plain words for people. `id` is for tests; a fresh UUID otherwise. A request with no
-## answer, a server error or a failed source is sent again with the same id, so the server never applies it twice.
+## when the server sends them, and id (the action's) once it went out. error is the server's code (forbidden,
+## not_enough_coins, ...) or "offline", and "" when ok; message says it in plain words for people. `id`: the caller's,
+## to send an action again as the same one (a message after no answer: MessageBar); a fresh UUID otherwise. A request
+## with no answer, a server error or a failed source is sent again with the same id, so the server never applies it
+## twice; never after the connection changed (another office, or a sign-out), so it never goes to another office.
 func act(kind: String, fields: Dictionary = {}, id := "") -> Dictionary:
 	if not _endpoints.has("actions"):
 		return _refusal("offline")
@@ -218,6 +305,8 @@ func act(kind: String, fields: Dictionary = {}, id := "") -> Dictionary:
 	var gen := _generation
 	var res := {}
 	for attempt in 3:
+		if gen != _generation:   # it waited to try again, and the office changed meanwhile
+			return _refusal("offline", "The connection to the office changed.")
 		var r: Dictionary = await HttpJson.request(self, _endpoints["actions"], HTTPClient.METHOD_POST,
 			_headers() + PackedStringArray(["Content-Type: application/json", "Accept: application/json"]),
 			JSON.stringify(body), 15.0, 1024 * 1024)
@@ -231,6 +320,7 @@ func act(kind: String, fields: Dictionary = {}, id := "") -> Dictionary:
 		if not again or attempt == 2:
 			break
 		await get_tree().create_timer(1.0 + attempt * 2.0).timeout
+	res["id"] = String(body["id"])
 	return res
 
 
@@ -283,6 +373,48 @@ static func _refusal(code: String, message := "") -> Dictionary:
 		"message": message if not message.is_empty() else String(ACTION_MESSAGES.get(code, ACTION_MESSAGES["server_error"]))}
 
 
+## Whether the open office has a board (discovery endpoints.board, on the office's own host).
+func has_board() -> bool:
+	return _endpoints.has("board") and not base.is_empty()
+
+
+## One request to the office's board (BoardApi, spec/docs/board.md): `path` goes after the board's address ("" for
+## the board itself, "/threads?filter=open"), `body` is sent as JSON (null: no body). The sign-in is renewed once when
+## the office answers 401 (it refused the request before doing anything). A write is never sent again by itself
+## after no answer: it may have landed. Answers BoardApi.result().
+func board(method: int, path: String, body: Variant = null, timeout_s := 20.0) -> Dictionary:
+	if not has_board():
+		return BoardApi.refusal("no_board")
+	return await _signed(method, String(_endpoints["board"]) + path, body, timeout_s)
+
+
+## One request to the office's own web API with the person's sign-in, as board() (ActivityApi: /v0/activity).
+## `path` starts with "/" and goes after the office's address.
+func request(method: int, path: String, body: Variant = null, timeout_s := 20.0) -> Dictionary:
+	var url := base.trim_suffix("/") + path
+	if base.is_empty() or not path.begins_with("/") or not OfficeUrl.may_carry_token(base, url):
+		return BoardApi.refusal("offline")
+	return await _signed(method, url, body, timeout_s)
+
+
+func _signed(method: int, url: String, body: Variant, timeout_s: float) -> Dictionary:
+	var gen := _generation
+	var text := JSON.stringify(body) if body != null else ""
+	var r := {}
+	for attempt in 2:
+		var h := _headers() + PackedStringArray(["Accept: application/json"])
+		if body != null:
+			h.append("Content-Type: application/json")
+		r = await HttpJson.request(self, url, method, h, text, timeout_s)
+		if gen != _generation:
+			return BoardApi.refusal("offline")
+		if int(r["status"]) != 401 or attempt == 1 or _auth.get("type") != "oidc" or not await _refresh():
+			break
+		if gen != _generation:
+			return BoardApi.refusal("offline")
+	return BoardApi.result(r)
+
+
 ## A clap everyone sees (live socket), at a person or at nobody in particular.
 func clap(target := "") -> void:
 	_send({"t": "clap", "target": target} if not target.is_empty() else {"t": "clap"})
@@ -311,28 +443,29 @@ static func uuid() -> String:
 
 # --- discovery and sign-in ---------------------------------------------------------------------------------------
 
-## Checks the discovery document and keeps it. "" when it is fine, else why not.
+## Checks the discovery document (its versions and sign-in are judged first: OfficePeek.judge) and keeps it. "" when it
+## is fine, else why not.
 func _read_discovery(d: Dictionary) -> String:
-	var versions: Array = d.get("spec_versions", [])
-	var speaks := false
-	for v: Variant in versions:
-		speaks = speaks or String(v).begins_with(SPEC_MAJOR)
-	if not speaks:
-		return "This office speaks %s; this app speaks %s*. Update the app or the server." % [
-			", ".join(PackedStringArray(versions)), SPEC_MAJOR]
-	var ep: Dictionary = d.get("endpoints", {})
-	if not ep.has("feed") or not ep.has("actions"):
-		return "The office does not list its feed and actions."
+	var ep: Dictionary = d.get("endpoints", {}) if typeof(d.get("endpoints")) == TYPE_DICTIONARY else {}
+	if typeof(ep.get("feed")) != TYPE_STRING or typeof(ep.get("actions")) != TYPE_STRING \
+			or typeof(ep.get("live", "")) != TYPE_STRING:
+		return "%s does not list its feed and actions, so Agent Office cannot open it. Tell the office's admin." % \
+			InviteLink.display(base)
 	_endpoints = {"feed": OfficeUrl.resolve(base, String(ep["feed"])),
 		"actions": OfficeUrl.resolve(base, String(ep["actions"])),
 		"live": OfficeUrl.resolve(base, String(ep.get("live", "/v0/live")), true)}
 	for k: String in _endpoints:
 		if not OfficeUrl.may_carry_token(base, _endpoints[k]):
-			return "The office's %s address (%s) is on another host or not secure; this app sends your sign-in only to %s over https." % [
-				k, _endpoints[k], OfficeUrl.parse(base)["host"]]
+			return ("The office's %s address (%s) is on another host or not secure, and Agent Office sends your sign-in only to %s"
+				+ " over https. Tell the office's admin.") % [k, _endpoints[k], OfficeUrl.parse(base)["host"]]
+	# the board is optional: an office whose board is elsewhere (another host, plain http) opens without it
+	if typeof(ep.get("board")) == TYPE_STRING and not String(ep["board"]).is_empty():
+		var board_at := OfficeUrl.resolve(base, String(ep["board"]))
+		if OfficeUrl.may_carry_token(base, board_at):
+			_endpoints["board"] = board_at
+		else:
+			push_warning("office: the board's address is on another host or not secure; the app leaves the board out")
 	_auth = d.get("auth", {})
-	if not String(_auth.get("type", "")) in ["oidc", "none"]:
-		return "The office uses a sign-in this app does not know (%s)." % _auth.get("type", "none given")
 	discovery = d
 	return ""
 
@@ -340,8 +473,9 @@ func _read_discovery(d: Dictionary) -> String:
 ## Signs in for an oidc office: the kept refresh token first, then (interactive) the browser.
 func _sign_in(interactive: bool) -> Dictionary:
 	var kept := keychain.load(_account())
+	var ended := false
 	if not kept.is_empty():
-		_set_state("connecting", "Signing in to %s…" % office_name())
+		_set_state("connecting", "Signing in to %s…" % office_where())
 		var r: Dictionary = await oidc.refresh(_auth, kept)
 		if r["ok"]:
 			_take_tokens(r["tokens"])
@@ -349,32 +483,48 @@ func _sign_in(interactive: bool) -> Dictionary:
 			return {"ok": true}
 		if r["error"] != "expired":
 			Bench.milestone("sign_in_failed", {"how": "kept", "why": r["error"]})
-			return {"ok": false, "error": r["error"]}
+			return {"ok": false, "problem": "offline", "error": "Cannot sign in to %s right now: %s Try again in a minute." % [
+				office_where(), String(r["error"]).trim_suffix(".") + "."]}
 		Bench.milestone("kept_sign_in_ended")
 		keychain.erase(_account())
+		ended = true
 	if not interactive:
-		return {"ok": false, "error": "Sign in to %s." % office_name(), "needs_sign_in": true}
+		return {"ok": false, "needs_sign_in": true, "error": ("Your sign-in to %s has ended. Sign in again to open it."
+			if ended else "Sign in to %s to open it.") % office_where()}
+	if PhoneKit.kit().has_plugin() and _auth.get("app_redirect") == true:
+		# Android, and the provider takes the app's own return address: a Custom Tab that comes back to the app
+		_set_state("signing_in", "Sign in to %s…" % office_where())
+		var a: Dictionary = await oidc.sign_in_app(_auth, PhoneKit.kit())
+		if not a["ok"]:
+			Bench.milestone("sign_in_failed", {"how": "app", "why": a["error"]})
+			return {"ok": false, "error": a["error"], "needs_sign_in": true, "problem": "sign_in_failed"}
+		_take_tokens(a["tokens"])
+		Bench.milestone("signed_in", {"how": "app"})
+		back_from_browser.emit()
+		return {"ok": true}
 	var md: Dictionary = await oidc.metadata(String(_auth.get("issuer", "")))
 	if code_first(String(Bench.args.get("sign-in", "")), _auth.get("device_grant"), OS.has_feature("mobile"),
 			md["ok"] and OidcClient.offers_code(md.get("meta", {}))):
-		_set_state("signing_in", "Sign in to %s in your browser…" % office_name())
+		_set_state("signing_in", "Sign in to %s in your browser…" % office_where())
 		var c: Dictionary = await oidc.sign_in_with_code(_auth)
 		if c["ok"]:
 			_take_tokens(c["tokens"])
 			Bench.milestone("signed_in", {"how": "code"})
+			back_from_browser.emit()
 			return {"ok": true}
 		if not c.get("refused", false):
 			Bench.milestone("sign_in_failed", {"how": "code", "why": c["error"]})
-			return {"ok": false, "error": c["error"], "needs_sign_in": true}
+			return {"ok": false, "error": c["error"], "needs_sign_in": true, "problem": "sign_in_failed"}
 		# the provider does not let this office's client sign in with a code: the browser, as on a computer
 		Bench.milestone("code_refused", {"why": c["error"]})
-	_set_state("signing_in", "Sign in to %s in your browser…" % office_name())
-	var s: Dictionary = await oidc.sign_in(_auth)
+	_set_state("signing_in", "Sign in to %s in your browser…" % office_where())
+	var s: Dictionary = await oidc.sign_in(_auth, office_where())
 	if not s["ok"]:
 		Bench.milestone("sign_in_failed", {"how": "browser", "why": s["error"]})
-		return {"ok": false, "error": s["error"], "needs_sign_in": true}
+		return {"ok": false, "error": s["error"], "needs_sign_in": true, "problem": "sign_in_failed"}
 	_take_tokens(s["tokens"])
 	Bench.milestone("signed_in", {"how": "browser"})
+	back_from_browser.emit()
 	return {"ok": true}
 
 
@@ -390,16 +540,24 @@ static func code_first(want: String, office_says: Variant, mobile: bool, offered
 	return mobile and offered
 
 
-## Opens the page of the sign-in with a code again (the person closed it, or it did not open).
+## Opens the sign-in page again (the person closed it, or it did not open): the page of a sign-in with a code, or
+## the office's sign-in page of a sign-in in the browser that is waiting.
 func open_sign_in_page() -> void:
-	if not oidc.code_page.is_empty():
-		oidc.open_browser.call(oidc.code_page)
+	var page := oidc.code_page if not oidc.code_page.is_empty() else oidc.browser_page
+	if not page.is_empty():
+		oidc.open_browser.call(page)
+
+
+func _on_browser_ready() -> void:
+	Bench.milestone("browser_page")
+	_set_state("signing_in", "Waiting for the sign-in in your browser…")
+	sign_in_browser.emit()
 
 
 func _on_code_ready(code: String, page: String) -> void:
 	Bench.milestone("code_shown")   # never the code itself
 	_set_state("signing_in", "Sign in to %s in your browser and check that it shows this code. Then come back here."
-		% office_name())
+		% office_where())
 	sign_in_code.emit(code, page)
 
 
@@ -431,6 +589,8 @@ func _refresh() -> bool:
 		while _refreshing:
 			await get_tree().process_frame
 		return Time.get_unix_time_from_system() < float(_tokens.get("expires_at", 0.0)) - 5.0
+	if play:
+		return await _play_refresh()
 	var rt := String(_tokens.get("refresh_token", ""))
 	if rt.is_empty():
 		return false
@@ -448,11 +608,54 @@ func _refresh() -> bool:
 			keychain.erase(_account())
 			_tokens = {}
 			close()
-			_set_state("signed_out", "Your sign-in to %s has ended. Sign in again." % office_name())
+			_set_state("signed_out", "Your sign-in to %s has ended. Sign in again." % office_where())
 		return false
 	_take_tokens(r["tokens"])
 	Bench.milestone("refreshed")
 	return true
+
+
+## The office in a browser: a token from the page's sign-in. {ok} with the tokens taken; else {ok: false, error,
+## needs_sign_in} (the page is not signed in, or its sign-in ended) or {ok: false, error, offline} (no answer).
+func _play_token() -> Dictionary:
+	var r: Dictionary = await HttpJson.request(self, base + PLAY_TOKEN, HTTPClient.METHOD_POST,
+		PackedStringArray([PLAY_HEADER, "Accept: application/json"]), "", 20.0, 64 * 1024)
+	var d: Dictionary = r["data"] if typeof(r["data"]) == TYPE_DICTIONARY else {}
+	var status := int(r["status"])
+	if r["ok"] and typeof(d.get("access_token")) == TYPE_STRING and typeof(d.get("expires_in")) in [TYPE_INT, TYPE_FLOAT]:
+		var now := Time.get_unix_time_from_system()
+		var life := clampf(float(d["expires_in"]), 0.0, 3600.0)
+		_take_tokens({"access_token": String(d["access_token"]), "expires_at": now + life,
+			"refresh_at": now + maxf(life * 0.75, life - 60.0)})
+		Bench.milestone("signed_in", {"how": "page"})
+		return {"ok": true}
+	if status == 401:
+		return {"ok": false, "error": "Sign in to %s." % office_where(), "needs_sign_in": true}
+	if status == 0:
+		return {"ok": false, "error": "Cannot reach %s. Check the connection, then try again." % office_where(), "offline": true}
+	var says := String(d.get("message", "")) if typeof(d.get("message")) == TYPE_STRING else ""
+	return {"ok": false, "error": says.left(300) if not says.is_empty() else "%s could not sign you in (%d). Try again."
+		% [office_where(), status]}
+
+
+## The office in a browser's refresh: a new token from the page's sign-in. A sign-in that has ended (signed out here or
+## in another tab, ended by an admin, run out) ends the connection; no answer is tried again later.
+func _play_refresh() -> bool:
+	_refreshing = true
+	var gen := _generation
+	var r: Dictionary = await _play_token()
+	_refreshing = false
+	if gen != _generation:
+		return false
+	if r["ok"]:
+		Bench.milestone("refreshed")
+		return true
+	Bench.milestone("refresh_failed", {"why": String(r["error"])})
+	if r.get("needs_sign_in", false):
+		_tokens = {}
+		close()
+		_set_state("signed_out", "Your sign-in to %s has ended. Sign in again." % office_where())
+	return false
 
 
 func _bearer() -> String:
@@ -541,7 +744,7 @@ func _process(_delta: float) -> void:
 				_on_closed(code)
 	elif _retry_at > 0.0 and now >= _retry_at:
 		_retry_at = 0.0
-		_set_state("reconnecting", "Reconnecting to %s…" % office_name())
+		_set_state("reconnecting", "Reconnecting to %s…" % office_where())
 		_connect_socket()
 	if _polling and now >= _poll_at:
 		_poll_at = now + POLL_EVERY_S
@@ -599,7 +802,7 @@ func _on_closed(code: int) -> void:
 		_refresh_and_reconnect()
 	elif code == 4403:
 		close()
-		_set_state("error", "You are not a member of %s any more." % office_name())
+		_set_state("error", "You are no longer a member of %s. If that is a mistake, ask an admin of the office." % office_where())
 	elif code == 4429:
 		_fails = BACKOFF_S.size() - 1
 		_socket_failed("The office asked this app to slow down.")
@@ -634,7 +837,7 @@ func _refresh_and_reconnect() -> void:
 	if not ok:
 		_refresh_retry_at = _now() + REFRESH_RETRY_S
 		if _ws == null and _retry_at == 0.0:
-			_socket_failed("Cannot renew the sign-in to %s." % office_name())
+			_socket_failed("Cannot renew the sign-in to %s." % office_where())
 		return
 	_refresh_retry_at = 0.0
 	if _ws != null:
@@ -675,10 +878,10 @@ func _set_state(s: String, msg: String) -> void:
 	state_changed.emit(s, msg)
 
 
-func _failed(why: String) -> Dictionary:
+func _failed(why: String, problem := "") -> Dictionary:
 	_set_state("error", why)
-	Bench.milestone("error", {"why": why})
-	return {"ok": false, "error": why, "needs_sign_in": false}
+	Bench.milestone("error", {"why": why, "problem": problem})
+	return {"ok": false, "error": why, "needs_sign_in": false, "problem": problem}
 
 
 static func _now() -> float:

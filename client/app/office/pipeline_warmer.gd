@@ -22,9 +22,14 @@ extends RefCounted
 ##
 ## Only a start with nothing cached needs the building (needed()): with the caches warm the office's own pipelines
 ## take a millisecond or two each as it appears, while the warm-up itself took about a second. A start that has built
-## everything says so (mark_built()), and the next starts skip it until something the caches depend on changes.
+## everything says so in its scene's note (mark_built()), and the next starts of that scene skip it until something
+## the caches depend on changes (cache_key(): a new app build or a new version of a pack the scene's feed lists makes
+## the scene cold again). Each scene has its own note: the office's says nothing about a sport club's materials.
 ## Every start primes (prime() costs two frames): so a start with the caches warm asks for the same pipelines as the
 ## first start built, and not for the floors' pipelines without lightmaps first, which no start had built.
+## None of it runs without a renderer (headless) or on the Compatibility renderer (the web build, decision 88): that
+## one compiles a shader when it first draws it, and a stand-in mesh builds nothing there, so the warm-up and the
+## priming would only take time (and a web page has no worker threads: the tasks would run on the main thread).
 
 ## Pairs built this run (or being built): "<material signature>|<format>|<primitive>" -> true.
 static var _seen: Dictionary = {}
@@ -34,45 +39,97 @@ static var _kept: Array[Material] = []
 ## Tasks of one start_pairs(): its first task id -> all of them.
 static var _groups: Dictionary = {}
 
-## What a start that built everything leaves: the things the caches depend on, as one line. In Godot's shader cache
-## folder, so that whatever clears that cache (the user, a reinstall that drops the app's data, the benchmark's cold
-## starts) brings the warm-up back with it.
-const NOTE := "user://shader_cache/agent_office_warm.txt"
+## Where a start that built everything leaves its scene's note (note_path()): the things the caches depend on, as one
+## line. In Godot's shader cache folder, so that whatever clears that cache (the user, a reinstall that drops the app's
+## data, the benchmark's cold starts) brings the warm-up back with it.
+const NOTE_DIR := "user://shader_cache"
+## The app build's id: each export of the app writes a new one into it (addons/office_tools/pack_export.gd).
+const BUILD_ID := "res://build_id.txt"
 
 
-## True when this start should build its pipelines before it shows what needs them: no start has built them yet
-## with this app build, this Godot, this system and this GPU (the caches would not have them). Never headless.
-static func needed() -> bool:
-	if DisplayServer.get_name() == "headless":
-		return false
-	return not FileAccess.file_exists(NOTE) or FileAccess.get_file_as_string(NOTE).strip_edges() != cache_key()
+## True when this start of a scene (its layout, as "default:studio") should build its pipelines before it shows what
+## needs them: no start of that scene has built them yet with this `key` (cache_key() as the scene starts: this app
+## build, these packs, this Godot, this system and this GPU), so the caches would not have them. Never where off(). A
+## scene reads it once, as it starts (Office._check_warm).
+static func needed(scene: String, key: String) -> bool:
+	return not off() and not built(scene, key)
 
 
-## Notes that this start has built the office's pipelines (call it once the people are in): the next starts skip the
-## warm-up while cache_key() stays the same.
-static func mark_built() -> void:
-	if DisplayServer.get_name() == "headless" or not needed():
-		return
-	DirAccess.make_dir_recursive_absolute(NOTE.get_base_dir())
-	var f := FileAccess.open(NOTE, FileAccess.WRITE)
+## Whether the scene's note says that a start with this key built its pipelines.
+static func built(scene: String, key: String) -> bool:
+	var note := note_path(scene)
+	return FileAccess.file_exists(note) and FileAccess.get_file_as_string(note).strip_edges() == key
+
+
+## True where nothing is built ahead: headless, and the Compatibility renderer (the web build).
+static func off() -> bool:
+	return DisplayServer.get_name() == "headless" or RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+## Notes that this start has built the scene's pipelines (call it once the people are in), with the key the start
+## began with (a pack that changed since then is not what it built): the next starts of that scene with that key skip
+## the warm-up.
+static func mark_built(scene: String, key: String) -> void:
+	if not off() and not built(scene, key):
+		_write_note(scene, key)
+
+
+static func _write_note(scene: String, key: String) -> void:
+	var note := note_path(scene)
+	DirAccess.make_dir_recursive_absolute(note.get_base_dir())
+	var f := FileAccess.open(note, FileAccess.WRITE)
 	if f != null:
-		f.store_line(cache_key())
+		f.store_line(key)
 		f.close()
 
 
-## What the system's and Godot's caches of compiled shaders and pipelines depend on: the app build (the time its
-## pack was written: an update writes a new one), Godot's build, the system's version (which brings the GPU's
-## driver on a Mac), the GPU, its driver's API version and the renderer.
-static func cache_key() -> String:
-	var parts := PackedStringArray([String(ProjectSettings.get_setting("application/config/version", "")), _build_stamp(),
-		String(Engine.get_version_info().get("hash", "")), OS.get_name(), OS.get_version(),
-		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(),
-		RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_current_rendering_method()])
+## A scene's note: agent_office_warm_<layout>.txt in NOTE_DIR (the layout's ref made a safe file name).
+static func note_path(scene: String) -> String:
+	return NOTE_DIR.path_join("agent_office_warm_%s.txt" % scene.validate_filename())
+
+
+## What the system's and Godot's caches of compiled shaders and pipelines depend on: the app build (its build id:
+## every export writes a new one, _build_stamp()), the content packs the scene's feed lists (`packs`: packs_key()),
+## Godot's build, the system's version (which brings the GPU's driver on a Mac), the GPU, its driver's API version and
+## the renderer. `stamp` stands in for the build's own (tests).
+static func cache_key(packs := "", stamp := "") -> String:
+	var parts := PackedStringArray([String(ProjectSettings.get_setting("application/config/version", "")),
+		stamp if not stamp.is_empty() else _build_stamp(), packs, String(Engine.get_version_info().get("hash", "")),
+		OS.get_name(), OS.get_version(), RenderingServer.get_video_adapter_name(),
+		RenderingServer.get_video_adapter_api_version(), RenderingServer.get_current_rendering_driver_name(),
+		RenderingServer.get_current_rendering_method()])
 	return " | ".join(parts)
 
 
-## When the app's pack was written (an exported app), "editor" when the project runs from its folder.
-static func _build_stamp() -> String:
+## The content packs a feed lists (office.packs), for cache_key(): each one's id, its version and the start of the
+## SHA-256 of its build for this platform (the build PackStore downloads and checks), sorted. A pack's new version, or
+## a new build under the same version, changes it. `mounted` (PackStore.status()) holds the version and build this run
+## mounts for each pack it has seen: a newer one the feed lists now waits for the app's next start, so the key keeps
+## the one this run loads (else this run would note the new version's shaders as built).
+static func packs_key(list: Array, mounted := {}) -> String:
+	var out := PackedStringArray()
+	for item: Variant in list:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var p: Dictionary = item
+		var id := String(p.get("id", ""))
+		var version := String(p.get("version", ""))
+		var sha := String(PackStore.pick_build(p).get("sha256", ""))
+		if typeof(mounted.get(id)) == TYPE_DICTIONARY:
+			var m: Dictionary = mounted[id]
+			version = String(m.get("version", version))
+			sha = String(m.get("sha256", sha))
+		out.append("%s %s %s" % [id, version, sha.left(16)])
+	out.sort()
+	return ", ".join(out)
+
+
+## The app build's id (BUILD_ID, written by its export; `id_file` stands in for it in tests); for a build exported
+## without one, when its pack was written; "editor" when the project runs from its folder. On Android the executable's
+## path is "apk", which names no file: there only the build id tells one build from the next.
+static func _build_stamp(id_file := BUILD_ID) -> String:
+	if FileAccess.file_exists(id_file):
+		return FileAccess.get_file_as_string(id_file).strip_edges()
 	if not OS.has_feature("template"):
 		return "editor"
 	var exe := OS.get_executable_path()
@@ -87,10 +144,10 @@ static func _build_stamp() -> String:
 ## Makes the renderer turn on, now, every kind of drawing the office uses, so the pipelines built from here on are the
 ## ones it will draw with: an empty lightmap and a reflection probe in view, and a lamp with cube shadows. Nothing of
 ## it is seen (the lightmap has no pictures and lights nothing; the probe draws the empty office into its own atlas).
-## Keep them for two drawn frames, then pass the result to unprime(). None without a renderer (headless).
+## Keep them for two drawn frames, then pass the result to unprime(). None where off().
 static func prime(scenario: RID) -> Array[RID]:
 	var rids: Array[RID] = []
-	if DisplayServer.get_name() == "headless" or not scenario.is_valid():
+	if off() or not scenario.is_valid():
 		return rids
 	var rs := RenderingServer
 	var everywhere := AABB(Vector3(-5000, -5000, -5000), Vector3(10000, 10000, 10000))
@@ -122,10 +179,10 @@ static func unprime(rids: Array[RID]) -> void:
 
 
 ## Starts building the pipelines of the (surface, material) pairs under the roots that this run has not built yet.
-## Returns the task (see done()), or -1 when there is nothing to build or nothing draws (headless). Call it on the
+## Returns the task (see done()), or -1 when there is nothing to build or where off(). Call it on the
 ## main thread, with the roots' materials as they will be drawn (the roots need not be in the tree).
 static func start(roots: Array) -> int:
-	if DisplayServer.get_name() == "headless":
+	if off():
 		return -1
 	return start_pairs(pairs_of(roots))
 
@@ -134,7 +191,7 @@ static func start(roots: Array) -> int:
 ## four pairs are built at once (a quarter of the CPU's threads): on a first start each waits a tenth of a second or
 ## more for the system's shader compiler, and one at a time left most of the CPU idle.
 static func start_pairs(pairs: Array) -> int:
-	if pairs.is_empty() or DisplayServer.get_name() == "headless":
+	if pairs.is_empty() or off():
 		return -1
 	var n := mini(clampi(OS.get_processor_count() / 4, 1, 4), pairs.size())
 	var ids: Array[int] = []

@@ -19,9 +19,11 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0.039, 0.059, 0.118, 1)
 boot_splash/show_image=false
 config/icon="res://app/icon.svg"
+config/disable_project_settings_override.template=true
 
 [autoload]
 
+Instance="*res://app/net/instance_link.gd"
 Feed="*res://app/feed/feed_store.gd"
 Bench="*res://app/bench/bench.gd"
 Layout="*res://app/ui/layout.gd"
@@ -41,10 +43,11 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=6
+window/frame_pacing/android/enable_frame_pacing.on_device_tests=false
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/office_tools/plugin.cfg")
+enabled=PackedStringArray("res://addons/office_tools/plugin.cfg", "res://addons/agent_office_android/plugin.cfg")
 
 [filesystem]
 
@@ -67,3 +70,6 @@ anti_aliasing/quality/use_taa=true
 anti_aliasing/quality/use_taa.mobile=false
 occlusion_culling/use_occlusion_culling=true
 environment/screen_space_reflection/roughness_quality=1
+renderer/rendering_method.web="gl_compatibility"
+anti_aliasing/quality/use_taa.web=false
+occlusion_culling/use_occlusion_culling.web=false

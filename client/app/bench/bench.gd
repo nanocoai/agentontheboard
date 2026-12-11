@@ -33,6 +33,11 @@ extends Node
 ##                         end-to-end tests (client/tests/e2e); never tokens
 ##   --e2e-act             once live, send a clap, the same clap again and a hello to oneself, and write each
 ##                         answer as an "action" milestone (debug builds; client/tests/e2e_connect.mjs)
+##   --e2e-board           once the office's board is in, post, reply, resolve and approve through the board panel,
+##                         a milestone a step (debug builds; BoardE2E, client/tests/e2e_board.mjs)
+##   --spread-loads=off    on or off: whether every scene's threaded loads spread its parts over the worker pool, to
+##                         measure the loads; without it, they do except on the Mobile renderer while the scene is
+##                         cold (AppQuit.spread_loads)
 ##   --quit-at=characters_loading   quit (the app's own way) when the app reaches this milestone (floors_loading,
 ##                         characters_loading, live...): checks that quitting in the middle of loading is clean
 ##   --soak=600            once the people are in, sample memory and object counts every --soak-every seconds
@@ -157,6 +162,14 @@ static func fx_off(effect: String) -> bool:
 
 static func parse_user_args() -> Dictionary:
 	var out := {}
+	# a click on an invite link starts the app with the link as a user argument (Windows, LinkScheme): the app then
+	# follows no other user argument, whatever a crafted link put on the command line
+	for a in OS.get_cmdline_user_args():
+		if InviteLink.is_link_arg(a):
+			return out
+	# a web page: the safe options of its address (WebPage); the page's own start options below win
+	if OS.has_feature("web"):
+		out = WebPage.args()
 	for a in OS.get_cmdline_user_args():
 		if not a.begins_with("--"):
 			continue
@@ -173,6 +186,7 @@ func mark_people_in(count: int) -> void:
 	_people_wall_ms = Time.get_unix_time_from_system() * 1000.0
 	_context["people_in"] = count
 	print("[bench] %d people in after %d ms (engine)" % [count, people_in_ms])
+	WebPage.shown("people")
 	people_in.emit()
 
 
@@ -185,6 +199,7 @@ func mark_office_ready(context: Dictionary = {}) -> void:
 	office_ready_ms = Time.get_ticks_msec()
 	ready_wall_ms = Time.get_unix_time_from_system() * 1000.0
 	print("[bench] office ready after %d ms (engine) %s" % [office_ready_ms, ("" if _t0_ms < 0 else "/ %d ms from launch" % int(ready_wall_ms - _t0_ms))])
+	WebPage.shown("office")   # a web page takes its loading screen away
 	ready_marked.emit()
 	if args.has("provoke-errors"):
 		# checks that engine errors reach the render watch's counts: each call logs one engine error

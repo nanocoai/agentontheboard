@@ -25,11 +25,27 @@ func _init() -> void:
 
 func build() -> void:
 	var r: Dictionary = Feed.office().get("rules", {}) if typeof(Feed.office().get("rules")) == TYPE_DICTIONARY else {}
-	set_titles("How coins work here", "Work earns XP. Coins are XP plus gifts, minus what you spend.")
+	# a sport world pays for real activity (office.rules.sport), not for work events
+	var sport: Dictionary = r.get("sport", {}) if typeof(r.get("sport")) == TYPE_DICTIONARY else {}
+	var earns := "Work earns"
+	if WorldWords.is_school():   # a class: its tasks
+		earns = "Finished tasks earn"
+	elif not sport.is_empty() or WorldWords.is_club():
+		earns = "Moving earns"
+	set_titles("How coins work here", earns + " XP. Coins are XP plus gifts, minus what you spend.")
 	body.add_child(Sheet.caption("What earns XP"))
-	var earn: Array = r.get("earn", [])
-	if earn.is_empty():
-		body.add_child(Ui.label("Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your office decides how much.", "", true))
+	var earn: Array = r.get("earn", []) if sport.is_empty() else []
+	if earn.is_empty() and sport.is_empty():
+		body.add_child(Ui.label(WorldWords.of("Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your office decides how much."), "", true))
+	for line: Array in (sport_lines(sport) if not sport.is_empty() else []):
+		if String(line[0]).is_empty():
+			body.add_child(Ui.label(String(line[1]), "Muted", true))
+			continue
+		var sa := Ui.label(String(line[0]), "Coins")
+		sa.custom_minimum_size.x = 92
+		var st := Ui.label(String(line[1]), "", true)
+		st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(Sheet.row([sa, st]))
 	var said := {}
 	for e: Dictionary in earn:
 		var xp: Variant = e.get("xp")
@@ -56,7 +72,7 @@ func build() -> void:
 	if w.is_empty():
 		body.add_child(Ui.label("When someone waits on you for long, you lose a little XP every hour, up to a limit, until you answer.", "", true))
 	else:
-		var clock := "work hours" if String(w.get("clock", "work_hours")) == "work_hours" else "hours"
+		var clock := WorldWords.of("work hours") if String(w.get("clock", "work_hours")) == "work_hours" else "hours"
 		var line := "When someone waits on you, the first %s %s are free. Then you lose %s XP an hour, at most %d XP for one wait" % [
 			_num(float(w.get("grace_hours", 0.0))), clock, _num(float(w.get("per_hour", 1.0))), int(w.get("cap", 0))]
 		if w.has("cap_shared") and int(w.get("cap_shared", 0)) != int(w.get("cap", 0)):
@@ -115,6 +131,28 @@ func build() -> void:
 	footer.add_child(row)
 
 
+## A sport world's earnings (office.rules.sport, spec/docs/activity.md), [amount, words] each: the active minutes, the
+## weekly bonus and the month's award, then what counts (amount "": a plain line).
+static func sport_lines(s: Dictionary) -> Array:
+	var pct: Dictionary = s.get("percent", {}) if typeof(s.get("percent")) == TYPE_DICTIONARY else {}
+	var week: Dictionary = s.get("weekly", {}) if typeof(s.get("weekly")) == TYPE_DICTIONARY else {}
+	var month: Dictionary = s.get("monthly", {}) if typeof(s.get("monthly")) == TYPE_DICTIONARY else {}
+	var out: Array = [["+%d XP" % int(s.get("per_minute", 1)),
+		"For each active minute (moderate effort or harder), up to %d minutes a day" % int(s.get("daily_cap_minutes", 90))]]
+	if int(week.get("xp", 0)) > 0:
+		out.append(["+%d XP" % int(week.get("xp", 0)), "When you have %d active days in a week (Monday to Sunday): days with %d active minutes or more" % [
+			int(week.get("days", 4)), int(s.get("active_day_minutes", 20))]])
+	if int(month.get("xp", 0)) > 0:
+		out.append(["+%d XP" % int(month.get("xp", 0)), "For the most improved player of the month: the most minutes more than their own month before (at least %d more)" % int(month.get("min_gain_minutes", 0))])
+	var photo := int(pct.get("photo", 70))
+	var peer := int(pct.get("peer", 70))
+	var phone := int(pct.get("health_connect", 100))
+	var counts := ("Minutes on a proof photo or a teammate's word count %d %%" % photo) if photo == peer else ("Minutes on a proof photo count %d %%, a teammate's word %d %%" % [photo, peer])
+	counts += ". Your phone's minutes count %s. Only the last %d days can still earn XP." % ["in full" if phone >= 100 else "%d %%" % phone, int(s.get("pay_days", 7))]
+	out.append(["", counts])
+	return out
+
+
 ## The rooms' lines, [sign, words], for the rooms the office has (has_room(purpose): its layout): the meeting room,
 ## the terrace (from its level), and the focus rooms when the office rents them (their level, rent and number; the
 ## cards that bring one for good; the shield). The words follow the feed: levels, rooms, collectibles.
@@ -131,8 +169,8 @@ static func room_lines(has_room: Callable) -> Array:
 	if not bool(feats.get("focus_rooms", true)) or rooms.is_empty() or not has_room.call("focus"):
 		return out
 	var r0: Dictionary = rooms[0] if rooms[0] is Dictionary else {}
-	out.append(["🔑", "Focus rooms: %s rent one for %d %s a day in the shop (Office upgrades). %d rooms, one renter each." % [
-		_from_level(levels, int(r0.get("level_min", 1))), int(r0.get("price_per_day", 0)), Ui.coin_symbol(), rooms.size()]])
+	out.append(["🔑", WorldWords.of("Focus rooms: %s rent one for %d %s a day in the shop (Office upgrades). %d rooms, one renter each.", [
+		_from_level(levels, int(r0.get("level_min", 1))), int(r0.get("price_per_day", 0)), Ui.coin_symbol(), rooms.size()])])
 	var col: Variant = Feed.snapshot.get("collectibles")
 	var need := int(((col as Dictionary).get("rules", {}) as Dictionary).get("room_for_cards", 0)) if typeof(col) == TYPE_DICTIONARY else 0
 	if bool(feats.get("collectibles", true)) and need > 0:

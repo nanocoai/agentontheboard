@@ -7,6 +7,7 @@ extends Node
 ## After an import:
 ##   Godot --headless --path client res://tests/test_hud_bits.tscn
 
+var _checks := 0
 var _failed := 0
 
 
@@ -55,6 +56,20 @@ func _ready() -> void:
 		"an old event has its age, not LIVE")
 	t.add_event({"kind": "merged", "actor": "bob", "at": "2030-01-07T09:00:00Z", "text": "Merged web#3"}, false)
 	_check(t.get_child_count() == 4, "four lines at most (got %d)" % t.get_child_count())
+	# the Game Master's posts (actor _game_master): its name with its mark, in gold; never "Someone" or its id
+	t.add_event({"kind": "post", "actor": "_game_master", "at": "2030-01-07T09:00:00Z", "text": "This week's challenges: 7–13 Jan"}, true)
+	var gm_line := t.get_child(t.get_child_count() - 1)
+	var gm_who := gm_line.find_child("Who", true, false) as Label
+	var gm_mark := gm_line.find_child("Mark", true, false) as HexBadge
+	_check(gm_who.text == "Game Master" and _text(gm_line).contains("This week's challenges") and not _text(gm_line).contains("Someone")
+		and not _text(gm_line).contains("_game_master"), "the Game Master's line: its name (got %s)" % _text(gm_line))
+	_check(gm_who.get_theme_color("font_color") == Ui.GOLD and gm_mark != null and gm_mark.star and gm_mark.colour == Ui.GOLD,
+		"its name in gold after its mark, a gold badge with a star")
+	t.add_event({"kind": "post", "actor": "bob", "at": "2030-01-07T09:00:00Z", "text": "Not the Game Master"}, true)
+	var bob_line := t.get_child(t.get_child_count() - 1)
+	_check(bob_line.find_child("Mark", true, false) == null
+		and (bob_line.find_child("Who", true, false) as Label).get_theme_color("font_color") != Ui.GOLD, "a person's line has neither")
+	_check(Words.name_of("_game_master") == "Game Master" and Words.name_of("") == "Someone", "Words: the Game Master's name")
 	# a side panel that closes on a click outside, and one that does not
 	var menu := _Side.new()
 	menu.close_outside = true
@@ -101,10 +116,7 @@ func _ready() -> void:
 	_check(Hud.HELP.length() < 80, "the help line is short, like the web's (%d characters)" % Hud.HELP.length())
 	near.free()
 	far.free()
-	if _failed > 0:
-		printerr("hud bits: %d checks failed" % _failed)
-	else:
-		print("hud bits: all checks pass")
+	print("test_hud_bits: %d checks, %d failed" % [_checks, _failed])
 	get_tree().quit(1 if _failed else 0)
 
 
@@ -130,6 +142,7 @@ func _text(n: Node) -> String:
 
 
 func _check(ok: bool, what: String) -> void:
+	_checks += 1
 	if not ok:
 		_failed += 1
 		printerr("FAIL " + what)

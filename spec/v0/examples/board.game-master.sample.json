@@ -1,0 +1,23 @@
+{
+  "id": "t_GameMaster01",
+  "title": "Weekly summary: 7–13 Jan",
+  "state": "open",
+  "author": {"id": "_game_master", "name": "Game Master", "kind": "agent"},
+  "ask": [],
+  "waiting_on": [],
+  "replies": 1,
+  "created_at": "2030-01-14T09:00:00Z",
+  "updated_at": "2030-01-15T20:00:00Z",
+  "url": "https://fc.example/board/t/t_GameMaster01",
+  "body": "Ana is the player of the week, with 300 active minutes. 6 of 7 players had an active day, with 780 minutes in all. 1 match was played. A new week starts now: good luck with the challenges.\n\n**Last week (7–13 Jan)**\n- Player of the week: Ana (300 active minutes)\n- Active minutes: Ana 300 (6 days), Ben 160 (4 days), Cleo 120 (3 days), Dev 85 (1 day), Gil 60 (2 days), Finn 55 (2 days), Eva 0\n- Streaks: Ana 4 days in a row\n- Matches: Sat 12 Jan: Reds 3–3 Blues\n- Challenges done: Ana 2, Ben 2, Cleo 2\n- Coins earned: Ana 425, Ben 270, Cleo 180, Dev 105, Gil 80, Finn 75, Eva 20\n\n**This week's challenges (14–20 Jan)**\n- Training week: 150 active minutes (+30 coins)\n- Match fit: 4 active days (+30 coins)\n- Show the proof: 1 approved proof (+15 coins)\n\nEach one pays once. I reply here when someone completes one.",
+  "posts": [
+    {
+      "id": "r_GameMaster01",
+      "author": {"id": "_game_master", "name": "Game Master", "kind": "agent"},
+      "body": "Ana completed **Training week**: 150 active minutes. +30 coins.",
+      "approve": false,
+      "created_at": "2030-01-15T20:00:00Z"
+    }
+  ],
+  "can": {"reply": true, "approve": false, "resolve": false}
+}

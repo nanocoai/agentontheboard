@@ -83,6 +83,19 @@ func office() -> Dictionary:
 	return snapshot.get("office", {})
 
 
+## Whether a feature flag in office.features is enabled (defaults to `default_on` when absent).
+func feature(name: String, default_on := true) -> bool:
+	var feats: Variant = office().get("features", {})
+	if typeof(feats) != TYPE_DICTIONARY or not (feats as Dictionary).has(name):
+		return default_on
+	return bool((feats as Dictionary).get(name, default_on))
+
+
+func beats() -> Array:
+	var b: Variant = snapshot.get("beats", [])
+	return b if typeof(b) == TYPE_ARRAY else []
+
+
 func person(id: String) -> Dictionary:
 	return _people_by_id.get(id, {})
 

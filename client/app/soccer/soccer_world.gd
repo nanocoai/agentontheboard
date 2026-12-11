@@ -1,0 +1,237 @@
+class_name SoccerWorld
+extends SportWorld
+## The soccer club (docs/worlds.md): a small club ground for a group of friends, from the soccer pack's layout
+## `soccer_stadium` (spec/docs/packs.md, "Layouts for worlds"). The ground itself (the pitch, the goals and nets, the
+## stands, the benches, the floodlights, the clubhouse, the fence, the trees, its baked light) is the pack's floor
+## scene; this adds what changes: the scoreboard's and the clubhouse's words, and the pitch's anchor for the match view.
+##
+## The match view (players and the ball) works in the pitch's own frame (match_area, PITCH):
+##   pitch.add_child(node)         a node at pitch-local coordinates: origin on the centre spot on the grass, +X along
+##                                 the pitch's length toward goal B, +Z across it toward the near touchline (the side of
+##                                 the main camera and the benches' opposite side), +Y up; metres
+##   area["size"]                  Vector2(length, width) between the lines' outer edges
+##   area["goal_a"], ["goal_b"]    the goal lines' middles, pitch-local (x = -length / 2 and +length / 2)
+##   to_world(p), to_pitch(p)      pitch-local <-> world
+##   pitch_point(x, y)             a timeline point (spec/docs/matches.md: 0 to 1 both ways as the broadcast camera
+##                                 sees it, x along the length from the left goal line, y across from the far
+##                                 touchline) in the pitch's frame; to_timeline(p) is the other way
+##   crowd.hold(ids) / release(ids)  take people out of the stands for the match, and give them back
+##   crowd.bench_seat(team, i)     a substitute's seat on a bench
+##   camera_rig.view("broadcast")  the broadcast view (WorldCamera)
+
+## Where the scoreboard's words go on its face (fractions of the face's size from its top left) and their sizes.
+const BOARD_ROWS := {"name": [0.5, 0.2, 0.17], "teams": [0.5, 0.56, 0.15], "score": [0.5, 0.82, 0.2]}
+
+var area: Dictionary = {}          ## the layout's match_area, read: {centre, size, yaw, goal, goal_a, goal_b, ...}
+var pitch: Node3D                  ## the pitch's anchor (match_area): the match view adds its nodes here
+var turf: PitchTurf                ## the pitch's turf over the ground's grass and lines (docs/pitch-turf.md), or null
+var rough: RoughGrass              ## the rough grass round the pitch, with the paths people wear (docs/pitch-turf.md), or null
+var lamps: ClubLamps               ## the club's warm lamps in the evening (the terrace, the warm-up), or null
+var _extras: Node3D
+var _board: Dictionary = {}        ## the scoreboard's labels
+var _club_sign: Label3D
+var _board_shows: Dictionary = {}  ## what the scoreboard shows instead of the feed's (show_on_board), or {}
+
+
+func _build_world() -> Node3D:
+	_extras = Node3D.new()
+	_extras.name = "SoccerExtras"
+	add_child(_extras)
+	area = read_area(layout)
+	pitch = Node3D.new()
+	pitch.name = "Pitch"
+	pitch.position = area["centre"]
+	pitch.rotation.y = float(area["yaw"])
+	add_child(pitch)
+	turf = PitchTurf.dress(_extras, pitch, area, floors_root, $Evening as EveningCycle)
+	rough = RoughGrass.dress(_extras, floors_root, layout, PackIndex.pack_dir(layout_pack), $Evening as EveningCycle, area)
+	lamps = ClubLamps.dress(_extras, layout, $Evening as EveningCycle)
+	people_ready.connect(_warm_people, CONNECT_ONE_SHOT)   # the people's own shaders for the evening
+	_build_scoreboard()
+	_build_club_sign()
+	refresh_words()
+	Feed.changed.connect(func(s: PackedStringArray) -> void:
+		if "matches" in s or "office" in s:
+			refresh_words())
+	return _extras
+
+
+## The web build's shaders for the evening's lamps (the floodlights and the club's), built while the club loads and
+## not in the frame where the evening starts (EveningCycle.warm_lamps: two frames with the lamps on at a strength that
+## changes no pixel; the web only): the floors' and the extras' before the club shows, and the people's once they have
+## landed (they drop in from above the view, where nothing of them is drawn), one mesh at a time
+## (EveningCycle.warm_meshes: on screen, a frame that builds all of theirs would be a hitch).
+func _before_shown() -> void:
+	await _warm_evening()
+
+
+func _warm_people() -> void:
+	while characters.values().any(func(c: Variant) -> bool: return is_instance_valid(c) and (c as OfficeCharacter).dropping()):
+		await get_tree().process_frame
+	var cam := get_viewport().get_camera_3d()
+	var seen := {}
+	var meshes: Array = []   # one of each mesh, of the people in view (a shader is built only where it is drawn)
+	for c: Variant in characters.values():
+		if not is_instance_valid(c) or (cam != null and not cam.is_position_in_frustum((c as Node3D).global_position)):
+			continue
+		for mi: MeshInstance3D in (c as Node).find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh != null and mi.is_visible_in_tree() and not seen.has(mi.mesh):
+				seen[mi.mesh] = true
+				meshes.append(mi)
+	await ($Evening as EveningCycle).warm_meshes(meshes, lamps.lights() if lamps != null else [])
+
+
+func _warm_evening() -> void:
+	await ($Evening as EveningCycle).warm_lamps(lamps.lights() if lamps != null else [])
+
+
+## A layout's match_area (spec/docs/packs.md, "The soccer ground layout"), read with the soccer pack's ground as the
+## defaults: {sport, centre (Vector3), size (Vector2: length, width), yaw, goal (Vector3: width, height, depth),
+## goal_a, goal_b (pitch-local Vector3), penalty_area, goal_area (Vector2: depth, width), penalty_spot,
+## centre_circle, run_off, line_width, camera (the broadcast view's camera id), mowing (the turf's: stripes or checks)}.
+static func read_area(l: Dictionary) -> Dictionary:
+	var m: Dictionary = l.get("match_area", {}) if l.get("match_area") is Dictionary else {}
+	var size := _v2(m.get("size"), Vector2(30, 20))
+	var g: Dictionary = m.get("goal", {}) if m.get("goal") is Dictionary else {}
+	return {
+		"sport": String(m.get("sport", "soccer")),
+		"centre": _v3(m.get("centre"), Vector3.ZERO),
+		"size": size,
+		"yaw": float(m.get("yaw", 0.0)),
+		"goal": Vector3(float(g.get("width", 2.4)), float(g.get("height", 1.7)), float(g.get("depth", 1.0))),
+		"goal_a": Vector3(-size.x / 2.0, 0, 0),
+		"goal_b": Vector3(size.x / 2.0, 0, 0),
+		"penalty_area": _v2(m.get("penalty_area"), Vector2(5.5, 11)),
+		"goal_area": _v2(m.get("goal_area"), Vector2(2, 5)),
+		"penalty_spot": float(m.get("penalty_spot", 4.0)),
+		"centre_circle": float(m.get("centre_circle", 3.0)),
+		"run_off": float(m.get("run_off", 1.5)),
+		"line_width": float(m.get("line_width", 0.1)),
+		"camera": String(m.get("camera", "broadcast")),
+		"mowing": String(m.get("mowing", "stripes")),
+	}
+
+
+## A timeline point (spec/docs/matches.md, "The soccer timeline": [x, y], 0 to 1 both ways) in the pitch's frame, on
+## the grass: x = 0 is the left goal line as the broadcast camera sees it (goal A, -X), y = 0 the far touchline (-Z).
+static func timeline_to_pitch(a: Dictionary, x: float, y: float) -> Vector3:
+	var size: Vector2 = a["size"]
+	return Vector3((x - 0.5) * size.x, 0.0, (y - 0.5) * size.y)
+
+
+## A pitch-local point as a timeline point [x, y] (spec/docs/matches.md).
+static func pitch_to_timeline(a: Dictionary, p: Vector3) -> Vector2:
+	var size: Vector2 = a["size"]
+	return Vector2(p.x / size.x + 0.5, p.z / size.y + 0.5)
+
+
+## A timeline point in the pitch's frame (add the node under `pitch`; to_world for a world point).
+func pitch_point(x: float, y: float) -> Vector3:
+	return timeline_to_pitch(area, x, y)
+
+
+## A pitch-local point as a timeline point.
+func to_timeline(p: Vector3) -> Vector2:
+	return pitch_to_timeline(area, p)
+
+
+## A pitch-local point in the world.
+func to_world(p: Vector3) -> Vector3:
+	return pitch.global_transform * p if pitch != null else p
+
+
+## A world point in the pitch's frame.
+func to_pitch(p: Vector3) -> Vector3:
+	return pitch.global_transform.affine_inverse() * p if pitch != null else p
+
+
+## The scoreboard's and the clubhouse's words from the feed: the world's name, the teams and the score (the match being
+## played, else the last result, else the next match at 0-0: WorldFeed.scoreboard).
+func refresh_words() -> void:
+	var name := String(Feed.office().get("name", "Soccer club"))
+	if _club_sign != null:
+		_club_sign.text = name.to_upper()
+	if _board.is_empty():
+		return
+	var sb := WorldFeed.scoreboard() if _board_shows.is_empty() else _board_shows
+	(_board["name"] as Label3D).text = name.to_upper()
+	(_board["teams"] as Label3D).text = "%s   v   %s" % [String(sb["home"]).to_upper().left(10), String(sb["away"]).to_upper().left(10)]
+	var sc: Array = sb["score"]
+	(_board["score"] as Label3D).text = "%d  –  %d" % [int(sc[0]), int(sc[1])]
+	(_board["score"] as Label3D).modulate = Color("ff5c6c") if bool(sb["live"]) else Color("ffd166")
+
+
+## The scoreboard shows `sb` ({home, away, score: [a, b], live}, as WorldFeed.scoreboard) instead of the feed's: the
+## match view's match while it is open (SoccerWatch), so a match watched again does not give its result away. {}
+## gives the board back to the feed.
+func show_on_board(sb: Dictionary) -> void:
+	_board_shows = sb
+	refresh_words()
+
+
+## The words on the scoreboard's face (the layout's sign "scoreboard": its middle, turn and size).
+func _build_scoreboard() -> void:
+	var sg := sign_of("scoreboard")
+	if sg.is_empty():
+		return
+	var face := _sign_frame(sg)
+	var size := _v2(sg.get("size"), Vector2(6, 2.4))
+	for key: String in BOARD_ROWS:
+		var row: Array = BOARD_ROWS[key]
+		var l := _label3d(float(row[2]) * size.y, Color("ffd166") if key == "score" else Color("fff4dc"))
+		l.position = Vector3((float(row[0]) - 0.5) * size.x, (0.5 - float(row[1])) * size.y, 0.03)
+		l.width = size.x / l.pixel_size * 0.94
+		face.add_child(l)
+		_board[key] = l
+
+
+## The world's name on the clubhouse's roof (the layout's sign "club_name").
+func _build_club_sign() -> void:
+	var sg := sign_of("club_name")
+	if sg.is_empty():
+		return
+	var face := _sign_frame(sg)
+	var size := _v2(sg.get("size"), Vector2(6, 0.8))
+	_club_sign = _label3d(size.y * 0.62, Color("fff8e6"))
+	_club_sign.width = size.x / _club_sign.pixel_size * 0.96
+	_club_sign.position = Vector3(0, 0, 0.03)
+	face.add_child(_club_sign)
+
+
+## A node on a sign's face: at its middle, turned as the sign (its quaternion), +Z out of the face.
+func _sign_frame(sg: Dictionary) -> Node3D:
+	var n := Node3D.new()
+	n.name = "sign_" + String(sg.get("id", "sign"))
+	var r: Variant = sg.get("rotation", null)
+	var q := Quaternion.IDENTITY
+	if r is Array and (r as Array).size() == 4:
+		q = Quaternion(float(r[0]), float(r[1]), float(r[2]), float(r[3])).normalized()
+	n.transform = Transform3D(Basis(q), _v3(sg.get("position"), Vector3.ZERO))
+	_extras.add_child(n)
+	return n
+
+
+## Bright text for a sign (unshaded, as an LED face), `height` metres tall.
+static func _label3d(height: float, colour: Color) -> Label3D:
+	var l := Label3D.new()
+	l.font = Ui.font(900, true)
+	l.font_size = 96
+	l.pixel_size = height / 96.0
+	l.outline_size = 0
+	l.modulate = colour
+	l.shaded = false
+	l.double_sided = false
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return l
+
+
+static func _v3(a: Variant, d: Vector3) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a is Array and (a as Array).size() >= 3 else d
+
+
+static func _v2(a: Variant, d: Vector2) -> Vector2:
+	return Vector2(float(a[0]), float(a[1])) if a is Array and (a as Array).size() >= 2 else d

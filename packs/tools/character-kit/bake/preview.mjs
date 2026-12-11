@@ -16,7 +16,8 @@ async function parseGLB(GLTFLoader, buf) {
 }
 
 // cfg: { glb: key in window.__IN, atlas: key in window.__IN (PNG data URL) or null, face: face.json's face block or null,
-//        height (m), faceY (m, centre of the decal) or null, cells: [{ clip, t, view, label } | { tile, view, label } | { rest }], title }
+//        height (m), faceY (m, centre of the decal) or null, cells: [{ clip, t, view, label } | { tile, view, label } | { rest }], title,
+//        hide: node names to leave out (optional) }
 export async function renderPreview(THREE, GLTFLoader, RoomEnvironment, cfg) {
   const T = THREE, buf = fromB64(window.__IN[cfg.glb], Uint8Array).buffer;
   const { gltf, path } = await parseGLB(GLTFLoader, buf);
@@ -37,6 +38,7 @@ export async function renderPreview(THREE, GLTFLoader, RoomEnvironment, cfg) {
       if (x.renderOrder) o.renderOrder = x.renderOrder; if (x.depthWrite === false) o.material.depthWrite = false;
       o.material.needsUpdate = true; }
     if (o.name === 'face' && o.isMesh) faceMesh = o;
+    if ((cfg.hide || []).includes(o.name)) o.visible = false; // alternatives a client shows one at a time (an athlete's hair styles)
   });
   let atlas = null;
   if (cfg.atlas && faceMesh) {

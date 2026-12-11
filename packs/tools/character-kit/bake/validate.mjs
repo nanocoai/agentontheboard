@@ -44,23 +44,28 @@ export async function validateGLB(file, expect) {
   if (expect.face && !nodes.some((n) => n.getName() === 'face' && n.getParentNode() && n.getParentNode().getName() === 'body')) problems.push('no face node under body');
   const mats = r.listMaterials().map((m) => m.getName());
   if (expect.face && !mats.includes('face')) problems.push('no face material');
-  // clips: names, one channel per bone (except root) + pelvis translation, keys at 30 fps
+  // clips: names, one channel per bone (except root) + pelvis translation (+ the school's skirt translation), keys at 30 fps
   const clips = anims.map((a) => { const ch = a.listChannels(), inp = ch[0].getSampler().getInput(); return { name: a.getName(), channels: ch.length, keys: inp.getCount(), duration: +inp.getMax([])[0].toFixed(4) }; });
   const cn = clips.map((c) => c.name);
   if (expect.clips && cn.join() !== expect.clips.join()) problems.push(`clips ${cn.join()} != ${expect.clips.join()}`);
   for (const need of expect.requiredClips || []) if (!cn.includes(need)) problems.push(`missing clip ${need}`);
-  const perClip = expect.bones.length - 1 + 1; // a rotation per bone except root, plus pelvis translation
+  const perClip = expect.bones.length - 1 + 1 + (expect.bones.includes('skirt') ? 1 : 0); // a rotation per bone except root, plus pelvis translation (and skirt's)
   for (const c of clips) if (c.channels !== perClip) problems.push(`${c.name}: ${c.channels} channels (want ${perClip})`);
   // the whole model's size, for the budgets in check.mjs: every mesh (attachments too), every embedded picture
   let allVertices = 0, allTriangles = 0;
   for (const m of meshes) for (const pr of m.listPrimitives()) { const P = pr.getAttribute('POSITION'), I = pr.getIndices(); if (!P) continue;
     allVertices += P.getCount(); allTriangles += (I ? I.getCount() : P.getCount()) / 3; }
+  // per mesh node, for a character whose looks group nodes it shows one at a time (check.mjs, drawnAtOnce)
+  const perNode = nodes.filter((n) => n.getMesh()).map((n) => { let v = 0, t = 0; const ps = n.getMesh().listPrimitives();
+    for (const pr of ps) { const P = pr.getAttribute('POSITION'), I = pr.getIndices(); if (P) { v += P.getCount(); t += (I ? I.getCount() : P.getCount()) / 3; } }
+    const nb = getBounds(n); // in the scene's frame at the bind pose (an attachment under its bone)
+    return { node: n.getName(), vertices: v, triangles: t, primitives: ps.length, min: nb.min.map((x) => +x.toFixed(4)), max: nb.max.map((x) => +x.toFixed(4)) }; });
   const textureSizes = r.listTextures().map((t) => { const sz = t.getSize(); return { name: t.getName() || t.getURI() || '(unnamed)', mime: t.getMimeType(), width: sz ? sz[0] : null, height: sz ? sz[1] : null }; });
   const b = getBounds(r.listScenes()[0]);
   return {
     file, bytes: readFileSync(file).length, nodes: nodes.length, meshes: meshes.length, primitives: meshes.reduce((s, m) => s + m.listPrimitives().length, 0),
     materials: mats, textures: r.listTextures().length, skins: skins.length, joints: jn.length, jointNames: jn, animations: clips.length, clips,
-    vertices, triangles, allVertices, allTriangles, textureSizes, bounds: { min: b.min.map((v) => +v.toFixed(4)), max: b.max.map((v) => +v.toFixed(4)) },
+    vertices, triangles, allVertices, allTriangles, perNode, textureSizes, bounds: { min: b.min.map((v) => +v.toFixed(4)), max: b.max.map((v) => +v.toFixed(4)) },
     body: { min: bmin.map((v) => +v.toFixed(4)), max: bmax.map((v) => +v.toFixed(4)), height: +(bmax[1] - bmin[1]).toFixed(4) },
     ibmError: ibmErr, weightError: wErr, problems,
   };

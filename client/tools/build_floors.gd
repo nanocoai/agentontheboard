@@ -162,8 +162,10 @@ func _build_floor(f: Dictionary) -> Node3D:
 		rp.box_projection = true
 		rp.interior = true
 		rp.enable_shadows = true
-		rp.size = Vector3(13, 5.2, 17)
-		rp.position = Vector3(-3.5 + i * 12.5, level + 2.6, 1.5)
+		# the box from 5 mm above the floor to 5.2 m: a floor exactly on its bottom face takes the probe's picture or the
+		# sky's by the rounding of each pixel on the web (the Compatibility renderer), a look that flips from load to load
+		rp.size = Vector3(13, 5.195, 17)
+		rp.position = Vector3(-3.5 + i * 12.5, level + 2.6025, 1.5)
 		rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 		root.add_child(rp)
 		rp.owner = root

@@ -1,40 +1,184 @@
 # Phone builds, as checks and test builds, without baked shaders:
-# - android (Linux): the Android app (arm64), signed with a throwaway debug key, as an artifact testers can install.
+# - android (Linux): the app's Android plugin (client/native/android: Health Connect, proof photos, Custom Tabs,
+#   the links that open the app) with its unit tests, then the Android app (arm64) through Godot's Gradle build,
+#   signed with a throwaway debug key, as an artifact testers can install, and its tests build.
+# - android on-device (Linux, three at once, after android): the on-device checks (client/tests/on_device.tscn) on an
+#   Android emulator, drawn with the phones' renderer (Mobile, on Vulkan): the keychain, the plugin with Health
+#   Connect, and a world, one per emulator (the soccer club and a match watched again in its match view; the padel
+#   club and its live match, then its warm second start; the school's classroom by day and in the evening), with a
+#   picture of each view as an artifact. The
+#   emulator's GPU is software (SwiftShader), so this checks that the Mobile renderer compiles the app's shaders and
+#   draws the worlds without an error, not how fast a phone draws them (the frame rates it prints are for
+#   information only).
 # - ios (Mac): the Xcode project and apps built from it for the iOS Simulator, signed to run locally (the open export
 #   preset has no App Store team; this build puts a placeholder in for itself only). Then it starts them in an iPhone
 #   Simulator with the Compatibility renderer (the runner's virtual GPU cannot run the Mobile one, see below): the
-#   "iOS tests" build runs the on-device checks (client/tests/on_device.tscn), the app opens the demo office, and a
-#   debug build signs in to a test office (client/tests/e2e_ios_simulator.mjs).
+#   "iOS tests" build runs the on-device checks (client/tests/on_device.tscn, without the sport worlds: the Android
+#   emulator runs those with the phones' own renderer), the app opens the demo office, and a debug build signs in to
+#   a test office (client/tests/e2e_ios_simulator.mjs).
 # Godot's shader baker needs the editor running the phones' renderer (Mobile) on a GPU, and GitHub's runners have
 # none that can: the Mac runners' virtual GPU cannot compile its shaders (more than 16 samplers), and on Linux with
 # Mesa's software Vulkan the export stalled for 35 minutes without storing a file. So these builds compile their
 # shaders on the phone at the first start. Release builds bake them on a Mac with Apple silicon (client/README.md).
-# Runs on pull requests that change the client, and on pushes that change this workflow or the export settings.
+#
+# When they run (decision 98). The on-device checks take an hour of two runners, so they do not run on every push:
+# - android and ios: on every pull request that changes the client or the packs.
+# - android on-device: on a pull request only when it touches the core list (the changes job below: the loads and the
+#   render pipelines' warm-up, the characters, the shaders, the engine's and the export's settings, the graphics
+#   levels, the app's plugins, the worlds' scenes, packs and content, what a club makes in code as it starts, the
+#   padel game and the soccer match view, the evening's lights, and the on-device checks themselves); or when it has
+#   the on-device label: add it to run them on any pull request (adding it starts a run). The changes job's summary
+#   says whether they run, and why.
+# - After each merge to office-native that changes the client or the packs: android and the on-device checks, and ios
+#   when the merge changes the export settings, project.godot or this workflow. A pull request's new push stops its
+#   run before; a merge's run is never stopped: at most one run waits behind it, and a newer merge replaces the one
+#   that waits, whose change the newer run checks too (its tree holds it). Not its iOS build: a replaced merge that
+#   changed the export settings, project.godot or this workflow gets no iOS build on office-native (its pull
+#   request's run built iOS).
+# No nightly run, and none by hand: GitHub starts scheduled runs and workflow_dispatch only for a workflow on the
+# default branch (main), which has no workflows.
 name: phone builds
 
 on:
+  # Working branches run through pull_request only. A push run there repeated the PR's run and could not
+  # restore office-native's caches (a push run reads only its own branch's and the default branch's), so it
+  # did all the work again (decision 80).
   push:
-    branches: ["main", "office-native", "office-native-*"]
-    paths: ["client/export_presets.cfg", "client/project.godot", ".github/workflows/phone-builds.yml"]
+    branches: ["main", "office-native"]
+    paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", ".github/workflows/phone-builds.yml"]
   pull_request:
-    paths: ["client/**", "packs/default/**", ".github/workflows/phone-builds.yml"]
+    types: [opened, synchronize, reopened, labeled]   # labeled: the on-device label starts the on-device checks
+    paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", ".github/workflows/phone-builds.yml"]
+  # by hand (every job, the on-device checks too): GitHub offers it only for a workflow on the default branch, main,
+  # which has no workflows, so it does not run now; the on-device label is the way to ask for the checks
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# One run at a time for each pull request or branch. A pull request's new run stops the one before it; after merges
+# (push) at most one run waits, and a newer merge replaces it. Any label starts a whole run, as a push does: a run for
+# another label that skipped its jobs would report them as passed on the same commit, over the results of the run
+# before it.
 concurrency:
   group: phone-builds-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   GODOT_VERSION: "4.7.2"
 
 jobs:
-  android:
+  # What this run checks (see the top), from a plain git diff of the files the change touches (names only: no file
+  # contents are fetched): a pull request's merge commit against the base it merges into, a merge against
+  # office-native before it.
+  changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 10
+    outputs:
+      on_device: ${{ steps.pick.outputs.on_device }}
+      ios: ${{ steps.pick.outputs.ios }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2             # the merge commit and the base it merges into
+          sparse-checkout: .github   # no other file: the diff reads names only
+
+      - name: The files the change touches, and the jobs they need
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          LABELED: ${{ contains(github.event.pull_request.labels.*.name, 'on-device') }}
+        run: |
+          set -euo pipefail
+          # The core list: what changes the phone's loads and the shaders it compiles at its start, and the on-device
+          # checks themselves. A * spans folders.
+          core=(
+            # the loads and the warm-up of the render pipelines (decisions 81, 82 and 98), the characters
+            client/app/app_quit.gd client/app/office/office.gd client/app/office/pipeline_warmer.gd
+            client/app/worlds/sport_world.gd "client/app/cast/*"
+            # every shader is compiled on the phone at its first start
+            "*.gdshader" "*.gdshaderinc"
+            # the engine's and the export's settings, the app's plugins and its Android plugin
+            client/project.godot client/export_presets.cfg "client/addons/*" "client/native/android/*"
+            # the worlds' content: the stadium, the club, their models and pictures, the athletes, what each pack offers
+            "packs/*/stadium/*" "packs/*/assets/*" "packs/*/club/*" "packs/*/classroom/*" "packs/athletes/*" "packs/classmates/*" "packs/*/pack.json"
+            # the worlds' scenes and what they build as they start (_build_world), which world a feed opens
+            "client/app/*_world.tscn" "client/app/*_world.gd" client/app/worlds/world_theme.gd
+            # what a club makes in code as it starts: its people, the padel court's board and players (round 4's
+            # freeze came from those players), the soccer pitch's turf and grass (their meshes and materials)
+            client/app/worlds/world_crowd.gd client/app/worlds/padel/padel_club.gd
+            client/app/worlds/padel/club_match.gd "client/app/soccer/turf/*" "client/app/worlds/school/*"
+            # the padel game (its arena and players, made on the main thread: the freeze's way in), the soccer match
+            # view (the warm-up the checks time) and the evening's lights (the checks switch to them; the soccer club
+            # warms them up as it starts)
+            client/app/padel/padel_game.gd client/app/padel/padel_view.gd
+            client/app/soccer/match/soccer_match_view.gd client/app/soccer/match/soccer_arena.gd
+            client/app/office/evening.gd
+            # the graphics level (anti-aliasing, 3D scale, effects) and the packs' store (what mounts at the start)
+            client/app/ui/quality.gd "client/app/packs/*"
+            # the on-device checks, their parts and their runner, and this workflow
+            "client/tests/on_device*" client/tests/world_checks.gd client/tests/keychain_checks.gd
+            client/tests/phone_checks.gd client/tests/error_log.gd client/tests/run_android.sh
+            .github/workflows/phone-builds.yml
+          )
+          changed=""
+          every=0
+          case "$EVENT" in
+            pull_request) changed=$(git diff --name-only --no-renames HEAD^1 HEAD) ;;
+            push)
+              if [ -n "${BEFORE//0/}" ] && git fetch -q --no-tags --depth=1 --filter=blob:none origin "$BEFORE"; then
+                changed=$(git diff --name-only --no-renames "$BEFORE" HEAD)
+              else
+                every=1   # no commit before it (a new branch): as if it changed everything
+              fi ;;
+            *) every=1 ;;
+          esac
+          hit=""
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            for p in "${core[@]}"; do
+              # shellcheck disable=SC2053 # the pattern as a pattern
+              if [[ $f == $p ]]; then hit=$f; break 2; fi
+            done
+          done <<< "$changed"
+          case "$EVENT" in
+            workflow_dispatch) on=true; why="the workflow was started by hand" ;;
+            push) on=true; why="a merge to $GITHUB_REF_NAME" ;;
+            *)
+              if [ -n "$hit" ]; then on=true; why="the pull request changes $hit, on the core list"
+              elif [ "$LABELED" = true ]; then on=true; why="the pull request has the on-device label"
+              else on=false; why="the pull request changes nothing on the core list, and has no on-device label"; fi ;;
+          esac
+          ios=true
+          if [ "$EVENT" = push ] && [ $every -eq 0 ] \
+              && ! grep -q -x -E 'client/export_presets\.cfg|client/project\.godot|\.github/workflows/phone-builds\.yml' <<< "$changed"; then
+            ios=false
+          fi
+          echo "on_device=$on" >> "$GITHUB_OUTPUT"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+          echo "the on-device checks: $on ($why); ios: $ios"
+          {
+            echo "### What this run checks"
+            echo
+            echo "- The on-device checks: $([ "$on" = true ] && echo "yes" || echo "no"): $why."
+            if [ "$on" = false ]; then
+              echo "  To run them on this pull request, add the on-device label."
+            fi
+            echo "- iOS: $([ "$ios" = true ] && echo "yes" || echo "no, this merge does not change the export settings, project.godot or this workflow")."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      # run_android.sh's watchdog, its one more start after a freeze, its job summary lines and the warm second start,
+      # with a stand-in for adb and the app (seconds)
+      - name: The on-device script's freeze retry and warm start, with a stand-in for adb
+        run: client/tests/test_run_android.sh
 
       - name: Cache Godot and export templates
         id: godot-cache
@@ -62,7 +206,7 @@ jobs:
           tpl="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tpl"
           unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d ~/godot-tpl
-          for f in android_debug.apk android_release.apk version.txt; do cp "$HOME/godot-tpl/templates/$f" "$tpl/"; done
+          for f in android_debug.apk android_release.apk android_source.zip version.txt; do cp "$HOME/godot-tpl/templates/$f" "$tpl/"; done
           echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
@@ -86,9 +230,45 @@ jobs:
             echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android"
           } >> "$GITHUB_ENV"
 
-      - name: Import the project
+      # What Godot 4.7.2's Gradle build template compiles with (the app's plugin uses the same).
+      - name: Android SDK packages for the Gradle build
         run: |
-          "$GODOT" --headless --path client --import 2>&1 | tail -20
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.1.0" > /dev/null
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.gradle/agent-office
+          key: gradle-${{ hashFiles('client/native/android/**/*.kts', 'client/native/android/build.sh') }}-${{ env.GODOT_VERSION }}
+
+      # Before the import: the export plugin (client/addons/agent_office_android) adds this AAR to the app.
+      - name: The app's Android plugin, and its unit tests
+        run: client/native/android/build.sh
+
+      - name: Keep the plugin's test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-plugin-tests
+          path: client/native/android/plugin/build/reports/tests
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # The whole log goes to android-import.log (kept with the export logs): an import that hangs prints nothing
+      # through tail, which waits for the end. It takes about 17 minutes here (the athletes' and the stadium's models
+      # and pictures; 9 before them), so it may take 30.
+      - name: Import the project
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          "$GODOT" --headless --path client --import 2>&1 | tee android-import.log | tail -20
 
       # CI only: no shader baking (see the top). The preset file goes back as it was.
       - name: Export the Android app (arm64, debug key)
@@ -99,13 +279,26 @@ jobs:
           sed -i -e '/^\[preset\.1\.options\]$/,/^\[preset\.2/ s/^shader_baker\/enabled=true/shader_baker\/enabled=false/' client/export_presets.cfg
           grep -A30 '^\[preset\.1\.options\]$' client/export_presets.cfg | grep -q '^shader_baker/enabled=false$' || { echo "::error::baking still on"; exit 1; }
           mkdir -p client/build/android
-          "$GODOT" --headless --path client --export-debug Android build/android/agent-office.apk 2>&1 \
+          "$GODOT" --headless --path client --install-android-build-template --export-debug Android build/android/agent-office.apk 2>&1 \
             | tee android-export.log | grep --line-buffered -v -E "Storing File|ADDING:"
           git checkout -- client/export_presets.cfg
           ls -la client/build/android/agent-office.apk
+          echo "APK size: $(du -h client/build/android/agent-office.apk | cut -f1)"
           listing=$(unzip -l client/build/android/agent-office.apk)
           grep -q "lib/arm64-v8a/libgodot_android.so" <<< "$listing"
           echo "files in assets/: $(grep -c " assets/" <<< "$listing")"
+          # the kids' gate (docs/worlds.md): the app leaves out the school's two packs and its demo, as the web build does
+          school=$(grep -E ' assets/(packs/(classmates|school)/|demo/school\.json$)' <<< "$listing" || true)
+          if [ -n "$school" ]; then
+            echo "::error::the Android app holds the school: $(head -3 <<< "$school" | awk '{print $NF}' | tr '\n' ' ')"
+            exit 1
+          fi
+          # the app's plugin is in: its registration, Health Connect's read permissions, the links that open the app
+          manifest=$("$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree --file AndroidManifest.xml client/build/android/agent-office.apk)
+          for want in org.godotengine.plugin.v2.AgentOfficeAndroid android.permission.health.READ_EXERCISE \
+              '"agentoffice"' '"dev.agentontheboard.client"' HealthPrivacyActivity; do
+            grep -q -- "$want" <<< "$manifest" || { echo "::error::the app's manifest has no $want"; exit 1; }
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -113,16 +306,281 @@ jobs:
           path: client/build/android/agent-office.apk
           retention-days: 14
 
-      - name: Keep the export log
+      # The tests build: the app with its tests folder, as its own app (dev.agentontheboard.client.tests), for arm64
+      # phones and the x86_64 emulator. Its preset never bakes shaders.
+      - name: Export the Android tests build
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          grep -A3 '^\[preset\.7\]$' client/export_presets.cfg | grep -q '^name="Android tests"$' || { echo "::error::preset 7 is not Android tests"; exit 1; }
+          grep -A30 '^\[preset\.7\.options\]$' client/export_presets.cfg | grep -q '^shader_baker/enabled=false$' || { echo "::error::the tests build bakes shaders"; exit 1; }
+          "$GODOT" --headless --path client --install-android-build-template --export-debug "Android tests" build/android/agent-office-tests.apk 2>&1 \
+            | tee android-tests-export.log | grep --line-buffered -v -E "Storing File|ADDING:"
+          ls -la client/build/android/agent-office-tests.apk
+
+      # for the on-device checks (android on-device): kept a day
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-tests-build
+          path: client/build/android/agent-office-tests.apk
+          retention-days: 1
+
+      # The internal school app ("Android school"): the app with the school's two packs, its demo and its feature,
+      # which opens the classroom's demo at start, for the owner's own phones until the school is public
+      # (docs/worlds.md, "The kids' gate"). Exported only to check that it builds, holds the school and opens it, and
+      # takes no invite links; never uploaded. Without the school's pack (the open mirror leaves it out) there is
+      # nothing to check. No shader baking, as above; the preset file goes back as it was.
+      - name: Export the internal school app, for the check only (never uploaded)
+        if: hashFiles('packs/school/pack.json') != ''
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          grep -A3 '^\[preset\.10\]$' client/export_presets.cfg | grep -q '^name="Android school"$' || { echo "::error::preset 10 is not Android school"; exit 1; }
+          sed -i -e '/^\[preset\.10\.options\]$/,$ s/^shader_baker\/enabled=true/shader_baker\/enabled=false/' client/export_presets.cfg
+          grep -A30 '^\[preset\.10\.options\]$' client/export_presets.cfg | grep -q '^shader_baker/enabled=false$' || { echo "::error::baking still on"; exit 1; }
+          "$GODOT" --headless --path client --install-android-build-template --export-debug "Android school" build/android/agent-office-school.apk 2>&1 \
+            | tee android-school-export.log | grep --line-buffered -v -E "Storing File|ADDING:"
+          git checkout -- client/export_presets.cfg
+          apk=client/build/android/agent-office-school.apk
+          ls -la "$apk"
+          listing=$(unzip -l "$apk")
+          for want in assets/packs/school/pack.json assets/packs/classmates/pack.json assets/demo/school.json; do
+            grep -q " $want\$" <<< "$listing" || { echo "::error::the school app has no $want"; exit 1; }
+          done
+          # its start options (Godot's assets/_cl_): the user arguments after --, so the app opens the classroom's demo
+          start=$(unzip -p "$apk" assets/_cl_ | tr -c '[:print:]' ' ')
+          grep -qE '(^| )-- +--world=school( |$)' <<< "$start" || { echo "::error::the school app does not open the classroom (start options: $start)"; exit 1; }
+          # it takes no invite links and no /join pages (the export plugin: they open the public app, so a phone with
+          # both apps does not ask which), only its own sign-in's return
+          manifest=$("$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
+          grep -q '"dev.agentontheboard.client.school"' <<< "$manifest" || { echo "::error::the school app's manifest has no dev.agentontheboard.client.school"; exit 1; }
+          links=$(grep -E '"agentoffice"|autoVerify|"/join"' <<< "$manifest" || true)
+          if [ -n "$links" ]; then
+            echo "::error::the school app takes invite links: $(head -3 <<< "$links" | tr '\n' ' ')"
+            exit 1
+          fi
+          rm "$apk"
+
+      - name: Keep the export logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: android-export-log
-          path: android-export.log
+          path: |
+            android-import.log
+            android-export.log
+            android-tests-export.log
+            android-school-export.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The on-device checks on three emulators at once, after the build: the soccer club on one; the padel club and its
+  # warm second start on another; the school's classroom on the third. Each runs the keychain and phone checks first
+  # (half a minute) and installs the tests build the android job made, so none imports or exports. The soccer club's
+  # checks are the longer ones (since the stadium's new look its first load alone took 15 minutes on the emulator, its
+  # ground 11 of them, and the whole start 52 to 56). CI's runners differ: one ran the emulator twice as slowly as
+  # another. So a start may take 150 minutes, and a freeze adds its 10 minutes of silence and a second start: the
+  # checks may take 330 minutes and the job 340. Those limits catch a hang; the soft lines catch a slowdown
+  # (client/tests/run_android.sh): each run's job summary lists its times with their soft lines, and a time past its
+  # soft line gets a warning while the job passes. They run when the changes job says so (see the top).
+  android-on-device:
+    name: android on-device (${{ matrix.worlds }})
+    needs: [changes, android]
+    if: needs.changes.outputs.on_device == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        # soft, warm_soft: the soft lines of the whole first start and of the warm second start (TEST_SOFT_S), about
+        # 1.3 times the slowest of round 4's CI runs: soccer 2240 to 3407 s, padel 1100 to 1985 s, its warm start 567
+        # to 933 s (decision 98). The padel club's also has room for the padel game its checks open now (about 345 s
+        # on the slowest runner: world_checks.gd's SOFT_S): 1.3 times 1985 + 345 s.
+        include:
+          - worlds: soccer
+            soft: 4400
+          - worlds: padel
+            soft: 3000
+            warm: padel
+            warm_soft: 1200
+          # not measured in CI yet: the padel club's soft line until it is (the classroom has fewer materials than
+          # the padel club, and no game to open)
+          - worlds: school
+            soft: 3000
+    env:
+      # The emulator's system image, pinned: Android 15 (API 35) with Google APIs, x86_64, revision 9. A new image can
+      # change the Health Connect screens client/tests/run_android.sh taps by their text.
+      SYSTEM_IMAGE: x86_64-35_r09.zip
+      SYSTEM_IMAGE_SHA256: c67b9ba0ff5bc0eb6d046871bfa228af14d4d47b02f0cdae94f048e511b7566e
+      # The emulator's options, for its start and its restart: a software GPU (SwiftShader: Vulkan 1.3, OpenGL ES 3),
+      # four cores and 3 GB, no window, no snapshot, a 2 GB data partition.
+      EMULATOR_OPTS: >-
+        -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect
+        -memory 3072 -cores 4 -partition-size 2048 -accel on
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # The emulator boots while the tests build downloads: Android 15 (x86_64, on the runner's KVM), with a software
+      # GPU (SwiftShader: Vulkan 1.3, OpenGL ES 3). Four cores, as a small phone: Godot's thread pool takes a thread per
+      # core, and a phone's deadlocks need few threads (app_quit.gd). A smaller screen than the Pixel 7's (720 x 1600):
+      # the runner's two CPUs draw every pixel. Room on the disk first: the emulator's data partition takes 2 GB of a
+      # nearly full disk (.NET and Haskell are not used). The system image is the pinned one (SYSTEM_IMAGE, checked by
+      # its SHA-256; its download takes seconds, so it is not cached); the emulator itself comes from sdkmanager
+      # (avdmanager wants it installed as a package), and the log names its version.
+      - name: Start an Android emulator
+        run: |
+          set -euo pipefail
+          t0=$SECONDS
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q --no-install-recommends libpulse0 > /dev/null   # the emulator links it
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools > /dev/null
+          echo "the emulator: $(grep -h '^Pkg.Revision=' "$ANDROID_HOME/emulator/source.properties")"
+          zip="$RUNNER_TEMP/$SYSTEM_IMAGE"
+          curl -fsSL --retry 3 -o "$zip" "https://dl.google.com/android/repository/sys-img/google_apis/$SYSTEM_IMAGE"
+          echo "$SYSTEM_IMAGE_SHA256  $zip" | sha256sum -c -
+          img="$ANDROID_HOME/system-images/android-35/google_apis"
+          rm -rf "$img/x86_64" && mkdir -p "$img" && unzip -q "$zip" -d "$img"
+          rm -f "$zip"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"   # without the folder, avdmanager quietly puts the AVD somewhere else
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n phone \
+            -k "system-images;android-35;google_apis;x86_64" -d pixel_7 > /dev/null
+          ini="$ANDROID_AVD_HOME/phone.avd/config.ini"
+          [ -f "$ini" ] || { "$ANDROID_HOME/emulator/emulator" -list-avds; echo "::error::no AVD at $ini"; exit 1; }
+          for kv in hw.lcd.width=720 hw.lcd.height=1600 hw.lcd.density=280; do
+            if grep -q "^${kv%%=*}=" "$ini"; then sed -i "s/^${kv%%=*}=.*/$kv/" "$ini"; else echo "$kv" >> "$ini"; fi
+          done
+          grep -E '^hw.lcd.(width|height|density)=' "$ini"
+          # shellcheck disable=SC2086 # the options are words
+          nohup "$ANDROID_HOME/emulator/emulator" $EMULATOR_OPTS > emulator.log 2>&1 &
+          echo "EMULATOR_PID=$!" >> "$GITHUB_ENV"
+          df -h / | tail -1
+          echo "emulator started after $((SECONDS - t0)) s"
+
+      - name: The tests build from the android job
+        uses: actions/download-artifact@v4
+        with:
+          name: android-tests-build
+          path: client/build/android
+
+      # client/tests/run_android.sh installs the tests build as a first start (no data, no shader cache) and runs the
+      # checks: the keychain, the plugin with Health Connect (the script taps its permission screen through adb), and
+      # the sport worlds on the Mobile renderer. Any failed check, shader error or script error fails the step, and so
+      # does another renderer than Mobile (Godot falls back to OpenGL when Vulkan does not start). The first start
+      # compiles every shader on the software GPU: minutes. An emulator that does not start, or a run where adb did not
+      # reach it (run_android.sh's status 3), gets one more try on a new emulator (the first try's log and files stay,
+      # as on_device-1.log and on-device-1). An app that writes no log line for 10 minutes froze (Godot's loading
+      # deadlock, godotengine/godot#125817, decision 98): with FREEZE_RETRY=1, when it froze in a world, run_android.sh
+      # keeps its threads, writes a warning that names the world, and starts the app once more from that world; a
+      # second freeze fails the step. Each freeze also gets a line in the job summary. A phone has no such retry: there
+      # the app can still freeze on a cold start, until the Godot update. Each emulator checks one world (WORLDS). The
+      # padel one then starts the padel club once more, alone, with the first run's data (WARM_START): it must start
+      # warm, with no warm-up and its loads spread over the worker pool, as most starts on a phone do (decision 98). A
+      # warm start compiles no shaders, so it gets no second start: a freeze there fails the step (spread loads would
+      # not be safe). Each first start of the app may take 150 minutes (TEST_LIMIT_S), the warm one 30. Each run of
+      # run_android.sh ends with its times (a club's load, the soccer match's warm-up, the whole run) in the job
+      # summary, with their soft lines (the whole run's: TEST_SOFT_S, from the matrix); a time past its soft line gets
+      # a warning, and the step still passes.
+      - name: The on-device checks on the emulator (the Mobile renderer)
+        timeout-minutes: 330
+        env:
+          WORLDS: ${{ matrix.worlds }}
+          WARM: ${{ matrix.warm }}
+          SOFT: ${{ matrix.soft }}
+          WARM_SOFT: ${{ matrix.warm_soft }}
+        run: |
+          set -u
+          export ADB="$ANDROID_HOME/platform-tools/adb"
+          pid=$EMULATOR_PID
+          # booted: the system says so and its package manager answers; then a short wait (an app started in the first
+          # seconds after the boot once failed to start)
+          booted() {
+            local t0=$SECONDS
+            until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] \
+                && "$ADB" shell pm path android > /dev/null 2>&1; do
+              kill -0 "$pid" 2>/dev/null || { tail -30 emulator.log; echo "the emulator stopped"; return 1; }
+              [ $((SECONDS - t0)) -lt 600 ] || { tail -30 emulator.log; echo "the emulator did not start in 10 minutes"; return 1; }
+              sleep 3
+            done
+            sleep 15
+            echo "the emulator was ready $((SECONDS - t0)) s after the download; its screen: $("$ADB" shell wm size | tr -d '\r')"
+          }
+          # a new emulator in place of the one that failed (its log: emulator.log, the first one's: emulator-1.log)
+          restart() {
+            kill "$pid" 2>/dev/null || true
+            sleep 10
+            kill -9 "$pid" 2>/dev/null || true
+            mv emulator.log emulator-1.log || true
+            "$ADB" kill-server || true
+            # shellcheck disable=SC2086 # the options are words
+            nohup "$ANDROID_HOME/emulator/emulator" $EMULATOR_OPTS -wipe-data > emulator.log 2>&1 &
+            pid=$!
+          }
+          checks() {
+            APK="$PWD/client/build/android/agent-office-tests.apk" WANT_RENDERER=mobile TEST_LIMIT_S=9000 FREEZE_RETRY=1 \
+              TEST_SOFT_S="$SOFT" client/tests/run_android.sh
+          }
+          if ! booted; then
+            echo "::warning::the emulator did not start: once more, on a new one"
+            restart
+            booted || { echo "::error::the emulator did not start, twice"; exit 1; }
+          fi
+          t1=$SECONDS
+          status=0
+          checks || status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "::warning::adb did not reach the emulator: once more, on a new one"
+            # the first try's log and files (a freeze's threads among them): run_android.sh starts its own afresh
+            mv client/build/test-logs/on-device client/build/test-logs/on-device-1 2> /dev/null || true
+            mv client/build/test-logs/on_device.log client/build/test-logs/on_device-1.log 2> /dev/null || true
+            restart
+            booted || { echo "::error::the second emulator did not start"; exit 1; }
+            t1=$SECONDS
+            status=0
+            checks || status=$?
+          fi
+          echo "the checks took $((SECONDS - t1)) s"
+          [ "$status" -eq 0 ] || exit "$status"
+          [ -n "$WARM" ] || exit 0
+          t2=$SECONDS
+          APK="$PWD/client/build/android/agent-office-tests.apk" WANT_RENDERER=mobile TEST_LIMIT_S=1800 \
+            TEST_SOFT_S="$WARM_SOFT" WARM_START="$WARM" client/tests/run_android.sh || status=$?
+          echo "the warm start took $((SECONDS - t2)) s"
+          exit "$status"
+
+      - name: Keep the on-device pictures and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-on-device-${{ matrix.worlds }}
+          path: |
+            client/build/test-logs/on-device
+            client/build/test-logs/on_device.log
+            client/build/test-logs/on-device-1
+            client/build/test-logs/on_device-1.log
+            client/build/test-logs/on-device-warm
+            client/build/test-logs/on_device-warm.log
+            emulator.log
+            emulator-1.log
           retention-days: 14
           if-no-files-found: ignore
 
   ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
     timeout-minutes: 70
     steps:
@@ -162,9 +620,13 @@ jobs:
       - name: Build the iOS Keychain extension
         run: client/native/apple_keychain/build.sh
 
+      # A fresh import takes about 8 minutes here; one hung for 50 minutes and printed nothing (tail waits for the
+      # end). The whole log goes to ios-import.log, kept with the export logs.
       - name: Import the project
+        timeout-minutes: 20
         run: |
-          "$GODOT" --headless --path client --import 2>&1 | tail -20
+          set -o pipefail
+          "$GODOT" --headless --path client --import 2>&1 | tee ios-import.log | tail -20
 
       # CI only: a placeholder App Store team, and no shader baking (the baker needs the editor running the Mobile
       # renderer, which the runner's virtual GPU cannot run). The preset file goes back as it was.
@@ -263,7 +725,7 @@ jobs:
           logs=$!
           sleep 3
           xcrun simctl launch --stdout="$PWD/ios-on-device-console.log" --stderr="$PWD/ios-on-device-console.log" \
-            "$SIM" "$id" --rendering-method gl_compatibility
+            "$SIM" "$id" --rendering-method gl_compatibility --no-worlds
           result="$(xcrun simctl get_app_container "$SIM" "$id" data)/Documents/on-device.json"
           for i in $(seq 1 300); do
             if [ -s "$result" ]; then break; fi
@@ -273,9 +735,13 @@ jobs:
           xcrun simctl io "$SIM" screenshot ios-on-device.png || true
           xcrun simctl terminate "$SIM" "$id" || true
           kill "$logs" 2>/dev/null || true
-          grep -E "on-device:|keychain:|FAIL|SCRIPT ERROR|Parse Error|ERROR:" ios-on-device.log | head -40
+          # a print only (the checks below decide); under pipefail, `| head` failed the step when grep found no line,
+          # or had more lines than head read (SIGPIPE)
+          grep -m 40 -E "on-device:|keychain:|FAIL|SCRIPT ERROR|Parse Error|ERROR:" ios-on-device.log || true
           echo "result file: $(cat "$result" 2>/dev/null || echo none)"
-          grep -q -E "on-device: [0-9]+ checks, 0 failed" ios-on-device.log && grep -q '"failed":0' "$result"
+          # as client/tests/run.sh: a script error stops a check part way, and the checks can still say 0 failed
+          grep -q -E "on-device: [0-9]+ checks, 0 failed" ios-on-device.log && grep -q '"failed":0' "$result" \
+            && ! grep -q -E "SCRIPT ERROR|Parse Error" ios-on-device.log
 
       # The app (the release build) opens the demo office (the bench options pick it), with what it reaches written to
       # its report. The runner has no GPU for the Simulator: Apple's software renderer draws, and the office's first
@@ -302,7 +768,7 @@ jobs:
           xcrun simctl io "$SIM" screenshot ios-demo.png || true
           xcrun simctl terminate "$SIM" "$id" || true
           kill "$logs" 2>/dev/null || true
-          grep -E "\[bench\]|ERROR|SCRIPT ERROR" ios-app.log | head -30
+          grep -m 30 -E "\[bench\]|ERROR|SCRIPT ERROR" ios-app.log || true   # a print only (the check below decides)
           cat "$report" 2>/dev/null || echo "no report"
           grep -q '"m":"floors_loading"' "$report"
 
@@ -333,6 +799,7 @@ jobs:
         with:
           name: ios-export-log
           path: |
+            ios-import.log
             ios-export.log
             ios-tests-export.log
             ios-debug-export.log

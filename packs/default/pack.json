@@ -1020,7 +1020,23 @@
         "pong",
         "hug",
         "smoke",
-        "smokeH"
+        "smokeH",
+        "run",
+        "dribble",
+        "kick",
+        "shoot",
+        "keeper",
+        "dive",
+        "catch",
+        "hold",
+        "throw",
+        "punt",
+        "tackle",
+        "poke",
+        "lunge",
+        "fall",
+        "airplane",
+        "kneeslide"
       ]
     },
     {
@@ -1050,7 +1066,23 @@
         "pong",
         "hug",
         "smoke",
-        "smokeH"
+        "smokeH",
+        "run",
+        "dribble",
+        "kick",
+        "shoot",
+        "keeper",
+        "dive",
+        "catch",
+        "hold",
+        "throw",
+        "punt",
+        "tackle",
+        "poke",
+        "lunge",
+        "fall",
+        "airplane",
+        "kneeslide"
       ]
     },
     {
@@ -1080,7 +1112,23 @@
         "pong",
         "hug",
         "smoke",
-        "smokeH"
+        "smokeH",
+        "run",
+        "dribble",
+        "kick",
+        "shoot",
+        "keeper",
+        "dive",
+        "catch",
+        "hold",
+        "throw",
+        "punt",
+        "tackle",
+        "poke",
+        "lunge",
+        "fall",
+        "airplane",
+        "kneeslide"
       ]
     },
     {
@@ -1110,7 +1158,23 @@
         "pong",
         "hug",
         "smoke",
-        "smokeH"
+        "smokeH",
+        "run",
+        "dribble",
+        "kick",
+        "shoot",
+        "keeper",
+        "dive",
+        "catch",
+        "hold",
+        "throw",
+        "punt",
+        "tackle",
+        "poke",
+        "lunge",
+        "fall",
+        "airplane",
+        "kneeslide"
       ]
     },
     {
@@ -1140,7 +1204,23 @@
         "pong",
         "hug",
         "smoke",
-        "smokeH"
+        "smokeH",
+        "run",
+        "dribble",
+        "kick",
+        "shoot",
+        "keeper",
+        "dive",
+        "catch",
+        "hold",
+        "throw",
+        "punt",
+        "tackle",
+        "poke",
+        "lunge",
+        "fall",
+        "airplane",
+        "kneeslide"
       ]
     },
     {
@@ -1170,7 +1250,23 @@
         "pong",
         "hug",
         "smoke",
-        "smokeH"
+        "smokeH",
+        "run",
+        "dribble",
+        "kick",
+        "shoot",
+        "keeper",
+        "dive",
+        "catch",
+        "hold",
+        "throw",
+        "punt",
+        "tackle",
+        "poke",
+        "lunge",
+        "fall",
+        "airplane",
+        "kneeslide"
       ]
     },
     {
@@ -1352,6 +1448,26 @@
     {
       "id": "cards",
       "name": "Cards"
+    },
+    {
+      "id": "kit",
+      "name": "Kit",
+      "icon": "👕"
+    },
+    {
+      "id": "fans",
+      "name": "Fan gear",
+      "icon": "🧣"
+    },
+    {
+      "id": "trophies",
+      "name": "Trophies",
+      "icon": "🏆"
+    },
+    {
+      "id": "moves",
+      "name": "Moves",
+      "icon": "🎉"
     }
   ],
   "items": [
@@ -2061,6 +2177,102 @@
       "rarity": "legendary"
     },
     {
+      "id": "rk-basic",
+      "name": "Basic One",
+      "description": "A round racket that forgives. Good for a first match.",
+      "kind": "other",
+      "tab": "racket",
+      "slot": "racket",
+      "model": "items/rk-basic.glb",
+      "icon": "icons/rk-basic.png",
+      "colour": "#c9b28a",
+      "rarity": "common",
+      "themes": [
+        "office",
+        "padel"
+      ]
+    },
+    {
+      "id": "rk-soft",
+      "name": "Soft Touch",
+      "description": "Soft core, easy on the arm. Good touch at the net.",
+      "kind": "other",
+      "tab": "racket",
+      "slot": "racket",
+      "model": "items/rk-soft.glb",
+      "icon": "icons/rk-soft.png",
+      "colour": "#9fd3c7",
+      "rarity": "common",
+      "themes": [
+        "office",
+        "padel"
+      ]
+    },
+    {
+      "id": "rk-control",
+      "name": "Control Nine",
+      "description": "Every ball where you want it. A control racket.",
+      "kind": "other",
+      "tab": "racket",
+      "slot": "racket",
+      "model": "items/rk-control.glb",
+      "icon": "icons/rk-control.png",
+      "colour": "#2f5fa7",
+      "rarity": "rare",
+      "themes": [
+        "office",
+        "padel"
+      ]
+    },
+    {
+      "id": "rk-carbon",
+      "name": "Carbon Bolt",
+      "description": "A diamond head for power. Smash and watch it fly.",
+      "kind": "other",
+      "tab": "racket",
+      "slot": "racket",
+      "model": "items/rk-carbon.glb",
+      "icon": "icons/rk-carbon.png",
+      "colour": "#f2c14e",
+      "rarity": "rare",
+      "themes": [
+        "office",
+        "padel"
+      ]
+    },
+    {
+      "id": "rk-tour",
+      "name": "Tour Pro",
+      "description": "A teardrop head: power and control. What the pros pick.",
+      "kind": "other",
+      "tab": "racket",
+      "slot": "racket",
+      "model": "items/rk-tour.glb",
+      "icon": "icons/rk-tour.png",
+      "colour": "#c9643a",
+      "rarity": "epic",
+      "themes": [
+        "office",
+        "padel"
+      ]
+    },
+    {
+      "id": "rk-golden",
+      "name": "Golden Ace",
+      "description": "The best racket in the club. Gold flames, all power.",
+      "kind": "other",
+      "tab": "racket",
+      "slot": "racket",
+      "model": "items/rk-golden.glb",
+      "icon": "icons/rk-golden.png",
+      "colour": "#ff3b30",
+      "rarity": "legendary",
+      "themes": [
+        "office",
+        "padel"
+      ]
+    },
+    {
       "id": "upgrade-living-wall",
       "name": "Living wall",
       "description": "A wall of moss, ferns and ivy under a warm grow light. The office breathes easier.",
@@ -2715,6 +2927,551 @@
       },
       "rarity": "unique",
       "season": 2
+    },
+    {
+      "id": "shirt-classic",
+      "name": "Classic shirt",
+      "description": "A plain red shirt with a white number 9. Simple works.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "shirt",
+      "model": "items/shirt-classic.glb",
+      "icon": "icons/shirt-classic.png",
+      "colour": "#d64541",
+      "shirt": {
+        "pattern": "plain",
+        "colours": [
+          "#d64541",
+          "#ffffff",
+          "#ffffff"
+        ],
+        "number": 9
+      },
+      "rarity": "common",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "shirt-stripes",
+      "name": "Striped shirt",
+      "description": "Blue and white stripes, and the number 10 on the back.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "shirt",
+      "model": "items/shirt-stripes.glb",
+      "icon": "icons/shirt-stripes.png",
+      "colour": "#2e6fd8",
+      "shirt": {
+        "pattern": "stripes",
+        "colours": [
+          "#2e6fd8",
+          "#ffffff",
+          "#1d2433"
+        ],
+        "number": 10
+      },
+      "rarity": "rare",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "shirt-hoops",
+      "name": "Hooped shirt",
+      "description": "Green and white hoops all the way round. Number 7.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "shirt",
+      "model": "items/shirt-hoops.glb",
+      "icon": "icons/shirt-hoops.png",
+      "colour": "#1f9d55",
+      "shirt": {
+        "pattern": "hoops",
+        "colours": [
+          "#1f9d55",
+          "#ffffff",
+          "#ffffff"
+        ],
+        "number": 7
+      },
+      "rarity": "rare",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "shirt-sash",
+      "name": "Sash shirt",
+      "description": "White with a bold red sash. A classic number 5.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "shirt",
+      "model": "items/shirt-sash.glb",
+      "icon": "icons/shirt-sash.png",
+      "colour": "#d64541",
+      "shirt": {
+        "pattern": "sash",
+        "colours": [
+          "#f4f1ea",
+          "#d64541",
+          "#d64541"
+        ],
+        "number": 5
+      },
+      "rarity": "rare",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "shirt-halves",
+      "name": "Halves shirt",
+      "description": "Half orange, half navy. Number 11, right down the middle.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "shirt",
+      "model": "items/shirt-halves.glb",
+      "icon": "icons/shirt-halves.png",
+      "colour": "#f08a2c",
+      "shirt": {
+        "pattern": "halves",
+        "colours": [
+          "#f08a2c",
+          "#1d2433",
+          "#ffffff"
+        ],
+        "number": 11
+      },
+      "rarity": "epic",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "shirt-keeper",
+      "name": "Keeper shirt",
+      "description": "Bright yellow, long sleeves, number 1. Nobody gets past.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "shirt",
+      "model": "items/shirt-keeper.glb",
+      "icon": "icons/shirt-keeper.png",
+      "colour": "#e8e337",
+      "shirt": {
+        "pattern": "plain",
+        "colours": [
+          "#e8e337",
+          "#1d2433",
+          "#1d2433"
+        ],
+        "number": 1
+      },
+      "rarity": "rare",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "boots-classic",
+      "name": "Classic boots",
+      "description": "Black boots with white studs. They never go out of style.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "feet",
+      "model": "items/boots-classic.glb",
+      "icon": "icons/boots-classic.png",
+      "colour": "#1a1c22",
+      "rarity": "common",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "boots-blaze",
+      "name": "Blaze boots",
+      "description": "Loud orange boots for loud goals.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "feet",
+      "model": "items/boots-blaze.glb",
+      "icon": "icons/boots-blaze.png",
+      "colour": "#ff5a1f",
+      "rarity": "rare",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "boots-gold",
+      "name": "Golden boots",
+      "description": "For the top scorer. Everyone will look at your feet.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "feet",
+      "model": "items/boots-gold.glb",
+      "icon": "icons/boots-gold.png",
+      "colour": "#f5c451",
+      "rarity": "legendary",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "keeper-gloves",
+      "name": "Keeper gloves",
+      "description": "Big padded gloves. Every save feels like a win.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "hands",
+      "model": "items/keeper-gloves.glb",
+      "icon": "icons/keeper-gloves.png",
+      "colour": "#7ddc1f",
+      "keeper": true,
+      "rarity": "rare",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "wristbands",
+      "name": "Wristbands",
+      "description": "Terry wristbands. Keep the sweat off your grip.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "hands",
+      "model": "items/wristbands.glb",
+      "icon": "icons/wristbands.png",
+      "colour": "#e5483f",
+      "rarity": "common",
+      "themes": [
+        "soccer",
+        "padel"
+      ]
+    },
+    {
+      "id": "headband",
+      "name": "Headband",
+      "description": "A terry headband. Looks fast, even standing still.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "hat",
+      "model": "items/headband.glb",
+      "icon": "icons/headband.png",
+      "colour": "#e5483f",
+      "band": true,
+      "rarity": "common",
+      "themes": [
+        "soccer",
+        "padel"
+      ]
+    },
+    {
+      "id": "court-shoes",
+      "name": "Court shoes",
+      "description": "Light court shoes with a grippy sole for quick turns.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "feet",
+      "model": "items/court-shoes.glb",
+      "icon": "icons/court-shoes.png",
+      "colour": "#3fcf9f",
+      "rarity": "common",
+      "themes": [
+        "padel"
+      ]
+    },
+    {
+      "id": "court-shoes-pro",
+      "name": "Pro court shoes",
+      "description": "What the pros wear. Fast feet, faster smashes.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "feet",
+      "model": "items/court-shoes-pro.glb",
+      "icon": "icons/court-shoes-pro.png",
+      "colour": "#d7ff3a",
+      "rarity": "epic",
+      "themes": [
+        "padel"
+      ]
+    },
+    {
+      "id": "sport-shades",
+      "name": "Sport shades",
+      "description": "Wraparound shades with a mirror lens. For the sunny court.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "hat",
+      "model": "items/sport-shades.glb",
+      "icon": "icons/sport-shades.png",
+      "colour": "#3fa9f5",
+      "rarity": "rare",
+      "themes": [
+        "padel"
+      ]
+    },
+    {
+      "id": "padel-bag",
+      "name": "Padel bag",
+      "description": "A racket backpack: two rackets, shoes and a towel.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "back",
+      "model": "items/padel-bag.glb",
+      "icon": "icons/padel-bag.png",
+      "colour": "#3fcf9f",
+      "rarity": "common",
+      "themes": [
+        "padel"
+      ]
+    },
+    {
+      "id": "tour-bag",
+      "name": "Tour bag",
+      "description": "Room for three rackets. You are on tour now.",
+      "kind": "wearable",
+      "tab": "kit",
+      "slot": "back",
+      "model": "items/tour-bag.glb",
+      "icon": "icons/tour-bag.png",
+      "colour": "#d7ff3a",
+      "rarity": "rare",
+      "themes": [
+        "padel"
+      ]
+    },
+    {
+      "id": "scarf-stripes",
+      "name": "Club scarf",
+      "description": "Red and white bars. Wave it when we score.",
+      "kind": "wearable",
+      "tab": "fans",
+      "slot": "neck",
+      "model": "items/scarf-stripes.glb",
+      "icon": "icons/scarf-stripes.png",
+      "colour": "#d64541",
+      "rarity": "common",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "scarf-blocks",
+      "name": "Block scarf",
+      "description": "Navy, sky and white blocks. Warm on a cold match day.",
+      "kind": "wearable",
+      "tab": "fans",
+      "slot": "neck",
+      "model": "items/scarf-blocks.glb",
+      "icon": "icons/scarf-blocks.png",
+      "colour": "#4cc3f7",
+      "rarity": "rare",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "flag-cape",
+      "name": "Flag cape",
+      "description": "The club flag over your shoulders. Wear the colours.",
+      "kind": "wearable",
+      "tab": "fans",
+      "slot": "back",
+      "model": "items/flag-cape.glb",
+      "icon": "icons/flag-cape.png",
+      "colour": "#2e6fd8",
+      "rarity": "common",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "flag-pole",
+      "name": "Big flag",
+      "description": "A big flag that waves over your head. Hard to miss.",
+      "kind": "wearable",
+      "tab": "fans",
+      "slot": "back",
+      "model": "items/flag-pole.glb",
+      "icon": "icons/flag-pole.png",
+      "colour": "#d64541",
+      "rarity": "rare",
+      "motion": [
+        {
+          "node": "flag",
+          "prop": "rotation.y",
+          "wave": "sine",
+          "amp": 0.32,
+          "freq": 3.1
+        },
+        {
+          "node": "flag",
+          "prop": "rotation.z",
+          "wave": "sine",
+          "amp": 0.05,
+          "freq": 6.2,
+          "phase": 1
+        }
+      ],
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "match-ball",
+      "name": "Match ball",
+      "description": "The ball from your first match. Keep it close.",
+      "kind": "desk",
+      "tab": "trophies",
+      "place": "shelf",
+      "model": "items/match-ball.glb",
+      "icon": "icons/match-ball.png",
+      "colour": "#f4f1ea",
+      "rarity": "common",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "medal-bronze",
+      "name": "Bronze medal",
+      "description": "On the podium. That counts.",
+      "kind": "desk",
+      "tab": "trophies",
+      "place": "shelf",
+      "model": "items/medal-bronze.glb",
+      "icon": "icons/medal-bronze.png",
+      "colour": "#c47a43",
+      "rarity": "common",
+      "themes": [
+        "soccer",
+        "padel"
+      ]
+    },
+    {
+      "id": "medal-silver",
+      "name": "Silver medal",
+      "description": "Second place, and hungry for more.",
+      "kind": "desk",
+      "tab": "trophies",
+      "place": "shelf",
+      "model": "items/medal-silver.glb",
+      "icon": "icons/medal-silver.png",
+      "colour": "#d7dce3",
+      "rarity": "rare",
+      "themes": [
+        "soccer",
+        "padel"
+      ]
+    },
+    {
+      "id": "medal-gold",
+      "name": "Gold medal",
+      "description": "First place. Say no more.",
+      "kind": "desk",
+      "tab": "trophies",
+      "place": "shelf",
+      "model": "items/medal-gold.glb",
+      "icon": "icons/medal-gold.png",
+      "colour": "#f5c451",
+      "rarity": "epic",
+      "themes": [
+        "soccer",
+        "padel"
+      ]
+    },
+    {
+      "id": "padel-trophy",
+      "name": "Padel trophy",
+      "description": "Champions of the club. Golden racket, golden ball.",
+      "kind": "desk",
+      "tab": "trophies",
+      "place": "shelf",
+      "model": "items/padel-trophy.glb",
+      "icon": "icons/padel-trophy.png",
+      "colour": "#f5c451",
+      "rarity": "epic",
+      "themes": [
+        "padel"
+      ]
+    },
+    {
+      "id": "golden-ball",
+      "name": "Golden ball",
+      "description": "For the best player of the season.",
+      "kind": "desk",
+      "tab": "trophies",
+      "place": "shelf",
+      "model": "items/golden-ball.glb",
+      "icon": "icons/golden-ball.png",
+      "colour": "#f5c451",
+      "rarity": "epic",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "club-cup",
+      "name": "Club cup",
+      "description": "The big one. Lift it over your head.",
+      "kind": "desk",
+      "tab": "trophies",
+      "place": "shelf",
+      "model": "items/club-cup.glb",
+      "icon": "icons/club-cup.png",
+      "colour": "#e6e9ee",
+      "rarity": "legendary",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "move-knee-slide",
+      "name": "Knee slide",
+      "description": "Score, run to the corner, slide on your knees.",
+      "kind": "emote",
+      "tab": "moves",
+      "slot": "celebration",
+      "icon": "icons/move-knee-slide.png",
+      "colour": "#ff8a3d",
+      "act": "knee-slide",
+      "rarity": "rare",
+      "themes": [
+        "soccer"
+      ]
+    },
+    {
+      "id": "move-airplane",
+      "name": "Airplane",
+      "description": "Arms out, fly round the pitch. Everyone sees you.",
+      "kind": "emote",
+      "tab": "moves",
+      "slot": "celebration",
+      "icon": "icons/move-airplane.png",
+      "colour": "#4cc3f7",
+      "act": "airplane",
+      "rarity": "rare",
+      "themes": [
+        "soccer",
+        "padel"
+      ]
+    },
+    {
+      "id": "move-backflip",
+      "name": "Backflip",
+      "description": "The big one: a full backflip. Stick the landing.",
+      "kind": "emote",
+      "tab": "moves",
+      "slot": "celebration",
+      "icon": "icons/move-backflip.png",
+      "colour": "#8d5cf6",
+      "act": "backflip",
+      "rarity": "epic",
+      "themes": [
+        "soccer",
+        "padel"
+      ]
     }
   ]
 }

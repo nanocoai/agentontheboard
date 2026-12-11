@@ -4,9 +4,13 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { loadConfig, merge, ajv } from '../src/config.ts';
+import { loadConfig, merge } from '../src/config.ts';
 import { Office } from '../src/office.ts';
+import { Store } from '../src/store.ts';
+import { WORLD_LIMITS } from '../src/db/driver.ts';
+import { nodeSqliteCanLimit, openNodeSqlite } from '../src/db/node-sqlite.ts';
 import { log } from '../src/log.ts';
+import { runtimeAjv } from '../tools/validators.ts';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const SPEC_V0 = join(ROOT, '..', 'spec', 'v0');
@@ -37,19 +41,25 @@ export function tempConfig(over: Record<string, unknown> = {}): string {
   return file;
 }
 
+/** A hosted world's SQL limits (a Durable Object's: db/driver.ts) where this Node's node:sqlite can set them (Node 24):
+ *  a test office's statements fail past them as a world's would. */
+export const SQL_LIMITS = nodeSqliteCanLimit() ? { limits: WORLD_LIMITS } : {};
+
 export function testOffice(over: Record<string, unknown> = {}, at = '2026-12-02T12:00:00Z'): { office: Office; clock: TestClock; file: string } {
   process.env.TEST_HOOK_SECRET = 'test-secret';
   log.setLevel('error');
   const file = tempConfig(over);
   const clock = new TestClock(at);
-  const office = new Office(loadConfig(file), { clock, dataDir: join(dirname(file), 'data') });
+  const cfg = loadConfig(file), dataDir = join(dirname(file), 'data');
+  const store = new Store(openNodeSqlite(join(dataDir, `${cfg.office.id}.sqlite`), SQL_LIMITS));
+  const office = new Office(cfg, { clock, dataDir, store });
   return { office, clock, file };
 }
 
-const compiled = new Map<string, ReturnType<ReturnType<typeof ajv>['compile']>>();
-/** Errors of a document against a spec schema (feed, actions, live, discovery). */
-export function specErrors(name: 'feed' | 'actions' | 'live' | 'discovery', doc: unknown, def?: string): string[] {
-  const a = ajv();
+const compiled = new Map<string, ReturnType<ReturnType<typeof runtimeAjv>['compile']>>();
+/** Errors of a document against a spec schema (feed, actions, live, discovery, board, activity, league). */
+export function specErrors(name: 'feed' | 'actions' | 'live' | 'discovery' | 'board' | 'activity' | 'league', doc: unknown, def?: string): string[] {
+  const a = runtimeAjv();
   const key = name + (def || '');
   let v = compiled.get(key);
   if (!v) {

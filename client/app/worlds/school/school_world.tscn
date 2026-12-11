@@ -1,0 +1,34 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://app/worlds/school/school_world.gd" id="1_world"]
+[ext_resource type="Script" path="res://app/worlds/world_camera.gd" id="2_cam"]
+[ext_resource type="Script" path="res://app/office/office_fx.gd" id="3_fx"]
+[ext_resource type="Script" path="res://app/office/evening.gd" id="4_eve"]
+
+[node name="SchoolWorld" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0.6, 0, -0.6, 0.8, 0, 12, 0)
+shadow_enabled = true
+
+[node name="Evening" type="Node" parent="."]
+script = ExtResource("4_eve")
+
+[node name="Floors" type="Node3D" parent="."]
+
+[node name="People" type="Node3D" parent="."]
+
+[node name="Fx" type="Node3D" parent="."]
+script = ExtResource("3_fx")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("2_cam")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+current = true
+fov = 22.0
+near = 0.5
+far = 400.0

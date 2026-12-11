@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/factory_wall/factory_wall_diff_1k.jpg" id="1_0bb70"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/factory_wall/factory_wall_nor_gl_1k.jpg" id="2_64rpk"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/factory_wall/factory_wall_arm_1k.jpg" id="3_2885a"]
+
+[resource]
+resource_name = "factory_wall"
+albedo_texture = ExtResource("1_0bb70")
+orm_texture = ExtResource("3_2885a")
+normal_enabled = true
+normal_texture = ExtResource("2_64rpk")
+texture_filter = 5

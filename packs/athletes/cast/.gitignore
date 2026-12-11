@@ -1,0 +1,13 @@
+# Godot extracts each GLB's embedded textures next to it on import (<id>_<texture>.png); they are rebuilt on every import
+*/*_face.png
+*/*_face.png.import
+*/*_palette.png
+*/*_palette.png.import
+*/*_palette_rough.png
+*/*_palette_rough.png.import
+*/*_shirt.png
+*/*_shirt.png.import
+*/*_shirt_knit.png
+*/*_shirt_knit.png.import
+*/*_palette_glow.png
+*/*_palette_glow.png.import

@@ -1,0 +1,16 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_albedo.png" id="1_m3e5v"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_normal.png" id="2_c3pj2"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_orm.png" id="3_ueg06"]
+
+[resource]
+resource_name = "ball"
+albedo_color = Color(0.95, 0.95, 0.95, 1)
+albedo_texture = ExtResource("1_m3e5v")
+orm_texture = ExtResource("3_ueg06")
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_c3pj2")
+uv1_scale = Vector3(1.6666666, 1.6666666, 1.6666666)
+texture_filter = 5

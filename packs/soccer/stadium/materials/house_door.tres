@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/paint.png" id="1_ndoqj"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg" id="2_r111t"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/blue_metal_plate/blue_metal_plate_arm_1k.jpg" id="3_dvvai"]
+
+[resource]
+resource_name = "house_door"
+albedo_color = Color(0.22, 0.24, 0.32, 1)
+albedo_texture = ExtResource("1_ndoqj")
+orm_texture = ExtResource("3_dvvai")
+normal_enabled = true
+normal_texture = ExtResource("2_r111t")
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+texture_filter = 5

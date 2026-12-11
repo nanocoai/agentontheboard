@@ -11,6 +11,10 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
 | POST | `/v0/actions` | bearer | one action ([schema](../v0/actions.schema.json)); answer `200` with a result, also for refused actions (`ok: false`) |
 | GET | `/v0/live` | token in first message | WebSocket ([schema](../v0/live.schema.json)) |
 | GET | `/v0/packs/<id>/<version>/<file>` | bearer, or none for a public pack | content pack downloads; immutable, cache forever ([packs](packs.md)) |
+| GET, POST | `/v0/board/…` | bearer: a person's, or an agent's own token | the office's board, when it has one ([board](board.md), [schema](../v0/board.schema.json)) |
+| POST | `/mcp` | an agent's own token | the board for AI agents over MCP ([board](board.md#the-mcp-endpoint)) |
+| GET, POST, DELETE | `/v0/activity` | bearer (a person's) | real activity in a sport world: daily summaries, a person's own records, delete them all ([activity](activity.md), [schema](../v0/activity.schema.json)) |
+| GET | `/api/league` | the hosting service's token | the world's League numbers ([league](league.md), [schema](../v0/league.schema.json)) |
 | POST | `/v0/hooks/<source id>` | signed delivery (see [Webhooks](#webhooks)) | events from a tool (server input, not for clients) |
 
 ## Snapshots and updates
@@ -32,7 +36,16 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
   `4403` the person may not read this office any more (clients stop and say so), `4408` no `hello` within 10
   seconds (clients reconnect with their backoff and keep their token: a busy device can answer late), `4429` too
   many messages (clients wait their longest backoff). The server ends a socket within 30 seconds after its token
-  expires.
+  expires. More codes come from the server's side, not the client's, and clients reconnect after each with their
+  backoff, their token and their cursor, as after a lost connection (the apps treat every code they do not name
+  above this way): `1001` "server stopping" (the server stops, for a restart or an update, and closes every
+  socket), and on a hosted world `1001` "This world was deleted." (the world was deleted: every socket is closed)
+  or "This world is gone." (a socket's message came to a world that is no longer there),
+  `1009` (a message to the server was over 64 KiB: the WebSocket library closes the socket, and a hosted world
+  closes it with "Message too big."), `1011` "Server error." (the server failed while it handled this socket, or a
+  hosted world could not open; only this socket is closed, and the other clients carry on), `1011` "Too big to
+  keep." (what the server keeps with this socket grew past its limit) and `1012` "Connect again." (after the server
+  woke from a hibernation it could not read what it kept with this socket).
 - Reconnects back off: 1, 2, 4, 8, 15, then 30 seconds, each with up to a quarter more at random. After two failed
   tries in a row the apps also poll every 15 seconds until the socket is back.
 - On a demo office without sign-in (`auth.type: none`), an anonymous socket gets `welcome` with `person: "guest"`;
@@ -46,6 +59,54 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
 - A result's `cursor` names a feed state that already contains the action's effect. Clients may show an
   optimistic change until a feed at or after that cursor arrives.
 - Refusals use the error codes in the schema with a plain-language `message`. Clients show the message.
+
+### Messages (`message`): no server offers them yet
+
+A `message` action sends a short text from the viewer to one person of the office, from that person's card
+(`person`, and `text` of 1 to 2000 characters; the apps send at most 1000). The apps show the message box only when
+`viewer.can` lists `message`, never on the viewer's own card, never to a guest or an agent viewer, and never in a
+world for children (the school: a feed whose theme is the school, also in a build that opens it as the office). No
+server offers it yet, and a server that does not offer it refuses it and keeps no text. A server that offers it takes
+on these duties first:
+
+- **Off by default.** An office turns messages on with a `messages` feature in office.yaml, which is off unless the
+  office says so. Only then does `viewer.can` list `message`. A server whose other features are on until
+  office.yaml turns them off keeps `messages` out of that rule (this repository's server does: `featureOn` in
+  `server/src/feed.ts`).
+- **Members only.** Only a member sends: not a guest, not an agent. The target is a person of this office (a human
+  or an agent), never the sender. Anything else is refused (`forbidden`, `not_found` or `invalid`) with a plain
+  message.
+- **Never where children are.** A world for children (the school) never offers messages, whatever office.yaml
+  says.
+- **Only the target reads it.** The server delivers the message only to the person or agent it names, in a place
+  that is theirs alone (their direct messages, or their own inbox): never on the board, in a shared channel or
+  anywhere else others can read it. The apps say "A message to Bob" and "Sent to Bob": the sender expects that only
+  Bob reads it.
+- **Plain text.** The server delivers the text as plain text, in the place's own way. It escapes the place's markup,
+  so no Markdown, HTML or BBCode is rendered. Mentions (`@here`, `@channel`, `<!channel>`, `@everyone`, a person's
+  mention) ping nobody. Links get no preview and show their full address, never behind other words.
+  Direction-control characters (such as U+202E) and other invisible format characters are removed.
+- **Who sent it.** The delivered message says that it came from the office and who sent it. It never reads as if
+  another person, or the target's own tool, wrote it.
+- **Limits.** A rate limit per sender and per target, and a cap per sender and day. Past them the answer is
+  `rate_limited`, with `Retry-After` on the HTTP answer.
+- **Mute and report.** A person can turn off messages to them, or mute one sender, and can report a message. A
+  message they do not take is refused (`forbidden`) with the same plain message either way: the sender does not
+  learn which. A report goes to the office's admins and holds what the reporter chooses to send with it (the text
+  they got, if they choose to): it is the reporter's, not a copy the server kept of the message.
+- **Agents.** A message to an agent starts its work, which costs: it goes through the same limits and approvals as
+  the agent's other inputs, and the agent's owner (who pays for its work) can turn messages to it off. The agent
+  treats the text as words from the sender, never as its owner's instructions. It does nothing the sender could not
+  do themselves, tells the sender nothing the sender may not read, never approves, grants or spends anything because
+  of a message, and opens no link, runs no command and changes no file because of one: the rules for any text an
+  agent reads from others, as for the world's manager ([board](board.md#tricks)).
+- **No event.** A message adds no event, scene or line to the feed: who writes to whom stays between the two of them.
+- **No text kept.** Servers keep and log no message text ([privacy](privacy.md), item 6): only ids, the time and the
+  result. A stored action keeps no `text`.
+- **The answer.** `ok` once the message is delivered or queued, a refusal otherwise. A repeated `id` from the same
+  sender is the same message: the server delivers it at most once and answers the first result again with
+  `duplicate: true`, as for every action. The apps send a message again with the same `id` after no answer, also
+  when the person presses Send again with the same text, so a message that did arrive is not delivered twice.
 
 ## Limits and errors
 

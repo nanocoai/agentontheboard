@@ -1,0 +1,16 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/roof_slates_03/roof_slates_03_diff_1k.jpg" id="1_3csp5"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/roof_slates_03/roof_slates_03_nor_gl_1k.jpg" id="2_y1cni"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/roof_slates_03/roof_slates_03_arm_1k.jpg" id="3_rcdjy"]
+
+[resource]
+resource_name = "house_roof"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_3csp5")
+orm_texture = ExtResource("3_rcdjy")
+normal_enabled = true
+normal_texture = ExtResource("2_y1cni")
+uv1_scale = Vector3(0.33333334, 0.33333334, 0.33333334)
+texture_filter = 5

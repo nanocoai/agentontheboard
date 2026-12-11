@@ -19,9 +19,13 @@ const MOVE_FACE := {
 const ACT_MOVE := {
 	"cheer": "cheer", "dance": "dance", "wave": "wave", "grump": "complain", "sip": "sip", "five": "highfive",
 	"talk": "talk", "pong": "pong", "hug": "hug", "smoke": "smoke", "smokeH": "smokeH", "smack": "smack",
+	"forehand": "forehand", "backhand": "backhand", "volley": "volley", "smash": "smash",   # the athletes' padel strokes
+	"desk": "desk", "write": "write", "read": "read", "raisehand": "raisehand", "clap": "clap", "paint": "paint",
+	"water": "water", "petbunny": "petbunny", "starjump": "starjump",   # the classmates' school moves
 }
-## Clips whose speed the office changes while they play (the smack's wind-up is longer for heavier smackers).
-const PACED := ["smack"]
+## Clips whose speed the office changes while they play (the smack's wind-up is longer for heavier smackers; the
+## padel game plays the athletes' strokes quicker).
+const PACED := ["smack", "forehand", "backhand", "volley", "smash"]
 const WALK_SPEED := 2.5            ## m/s, the web office's walking pace
 ## Moves that only use the arms and body, so they can play over walking or sitting.
 const UPPER_BONES := ["body", "armS", "armE", "cardS", "cardE", "cards", "hand"]
@@ -50,16 +54,20 @@ var walk_speed := WALK_SPEED
 var walk_move := "walk"            ## the move while walking ("smackwalk" while carrying a smacker)
 var rush := 1.0                    ## walking speed factor (a smacker hurries: 1.8)
 var moves: PackedStringArray = []
+var worn_top := 0.0                ## the top of what is worn over the head (an athlete's hair), metres over the feet
+var still := 0.0                   ## 0..1: how much of the idle bob (a doze's nod), the breath and the head turn to hold back (hold_still)
 
 var _path: PackedVector3Array = []
 ## Root layer state (the web game's animBot: bob, hop, lean, spin and squash on top of the clips).
 var base_move := "idle"            ## what presence wants when no act plays
+var _usual_fade := -1.0             ## the base layer's own cross-fade, kept while a switch fades in its own time (play)
 var act := ""
 var asleep := false
 var face_dir := 0.0                ## yaw to face when settled (desk direction)
 var settle_turn := false
 var _act_t := 0.0
 var _act_dur := 0.0
+var _act_fresh := false            ## an act started this frame `ago` in (do_act): this frame's time is in already
 var _t := 0.0
 var _smash_t := -1.0
 var _smash_amp := 0.0
@@ -83,6 +91,29 @@ var _face_override_left := 0.0
 var _upper_tile := 0
 var _time_scales: Dictionary = {}
 var _lower_tile := 0
+var _kept: Array[Material] = []    ## the model's own materials while the character goes (_notification)
+var _props: Dictionary = {}        ## a prop's node -> the moves it shows in (face.json looks.props): hidden otherwise
+var _gest_move := ""               ## the move the gesture layer plays, for the props ("" when none)
+var _xfade := XFADE                ## the base move's cross-fade (s)
+var _props_in := 0.0               ## seconds until the base move's props show (its cross-fade is done)
+var _gest_n := 0
+
+
+## When the character goes, its model's own materials (the upgraded copies, an athlete's paint) stay till its mesh
+## instances are gone. Godot frees a mesh instance's materials before its render instance, and a render update still
+## pending then (always in a headless run, which never draws) reads them freed: "Parameter "material" is null".
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE or model == null or not is_instance_valid(model):
+		return
+	for gi: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		for m: Material in [gi.material_override, gi.material_overlay]:
+			if m != null:
+				_kept.append(m)
+		if gi is MeshInstance3D:
+			for s in (gi as MeshInstance3D).get_surface_override_material_count():
+				var m := (gi as MeshInstance3D).get_surface_override_material(s)
+				if m != null:
+					_kept.append(m)
 
 
 ## `clean`: the model comes from a downloaded pack; PackSafety cleans it before it joins the tree.
@@ -127,7 +158,10 @@ func setup(person: Dictionary, char_def: Dictionary, pack_dir: String, scene: Pa
 		move_face = move_face.duplicate()
 		move_face["idle"] = String(def["idle_face"])
 	upgrade_materials(model)
+	Athletes.dress(self, person)   # an athlete: their look and their kit (nothing for anyone else)
+	Classmates.dress(self, person)   # a classmate: the class's look (nothing for anyone else)
 	_setup_animation()
+	_setup_props()
 	if not info_path.is_empty():
 		_setup_face(info_path)
 	if skeleton:
@@ -203,6 +237,7 @@ func _setup_animation() -> void:
 		lib.get_animation(n).loop_mode = Animation.LOOP_LINEAR if bool(c.get("loop", true)) else Animation.LOOP_NONE
 		moves.append(String(n))
 	var xfade := float(info.get("office", {}).get("crossfade_s", XFADE))
+	_xfade = xfade
 	# base layer: one full-body move at a time, cross-faded; gesture layer: arms and body only, blended on top
 	var bt := AnimationNodeBlendTree.new()
 	var base := AnimationNodeTransition.new()
@@ -258,6 +293,39 @@ func _setup_animation() -> void:
 	# packs without office info get a walking speed from the clip's stride, so feet do not slide
 	if not info.has("office"):
 		walk_speed = _stride_speed()
+
+
+## The props the bake lists (face.json looks.props: {node: [moves]}, the classmates' pencil, book, brush, watering can
+## and mug): each shows only while one of its moves plays, as the base move or as a gesture (_show_props).
+func _setup_props() -> void:
+	var looks: Variant = info.get("looks")
+	var props: Variant = (looks as Dictionary).get("props") if looks is Dictionary else null
+	if not (props is Dictionary) or model == null:
+		return
+	for k: Variant in props:
+		var n := model.find_child(String(k), true, false) as Node3D
+		var mv: Variant = (props as Dictionary)[k]
+		if n != null and mv is Array:
+			_props[n] = PackedStringArray(mv)
+	_show_props()
+
+
+## A gesture shows its own props only (a pencil leaves the hand that claps); the base move's props show once its
+## cross-fade is done (_props_in: in the cross-fade the hand is on its way, and a prop there would go through the desk),
+## and the last move's go at once.
+func _show_props() -> void:
+	for n: Variant in _props:
+		if is_instance_valid(n):
+			var mv: PackedStringArray = _props[n]
+			(n as Node3D).visible = mv.has(_gest_move) if not _gest_move.is_empty() else (mv.has(move) and _props_in <= 0.0)
+
+
+## The base move's props come once its cross-fade is done (_show_props).
+func _tick_props(delta: float) -> void:
+	if _props_in > 0.0:
+		_props_in -= delta
+		if _props_in <= 0.0:
+			_show_props()
 
 
 func _ease_curve() -> Curve:
@@ -323,16 +391,51 @@ func _tile(expr: String, state: String) -> int:
 
 
 ## Switch the base move (cross-faded). A face follows the move unless one is forced with set_expression(hold).
-func play(move_name: String) -> void:
+## `fade` (seconds, 0 or more): this switch's cross-fade, not the base layer's own; the next switch without one fades
+## in the layer's own time again (a quick stroke that blends in fast and back as ever: PadelView). Left out, as ever.
+func play(move_name: String, fade := -1.0) -> void:
 	if anim_tree == null or move_name == move:
 		return
 	if not moves.has(move_name):
 		move_name = "idle" if moves.has("idle") else (moves[0] if moves.size() else "")
 	move = move_name
+	_fade_for(fade)
 	anim_tree.set("parameters/base/transition_request", move_name)
+	if not _props.is_empty():
+		_props_in = fade if fade >= 0.0 else _xfade   # once this switch's own cross-fade is done
+		_show_props()
 	_talking = move_name == "talk"
 	if _face_override_left <= 0.0:
 		set_expression(rest_face())
+
+
+## The base layer's cross-fade for the switch about to be asked: `fade` when it is 0 or more, else the layer's own
+## (put back after a switch with a fade of its own). The transition reads its fade through the whole cross-fade, so it
+## changes only as a switch is asked.
+func _fade_for(fade: float) -> void:
+	if fade < 0.0 and _usual_fade < 0.0:
+		return   # the layer's own, as ever
+	var bt := anim_tree.tree_root as AnimationNodeBlendTree
+	var base := bt.get_node(&"base") as AnimationNodeTransition if bt != null and bt.has_node(&"base") else null
+	if base == null:
+		return
+	if fade < 0.0:
+		base.xfade_time = _usual_fade
+		_usual_fade = -1.0
+		return
+	if _usual_fade < 0.0:
+		_usual_fade = base.xfade_time
+	base.xfade_time = fade
+
+
+## The base layer's own cross-fade in seconds, the one a switch without a fade of its own takes (play), also while a
+## switch with its own plays.
+func usual_fade() -> float:
+	if _usual_fade >= 0.0:
+		return _usual_fade
+	var bt := anim_tree.tree_root as AnimationNodeBlendTree if anim_tree != null else null
+	var base := bt.get_node(&"base") as AnimationNodeTransition if bt != null and bt.has_node(&"base") else null
+	return base.xfade_time if base != null else XFADE
 
 
 ## Set the move presence wants (typing at the desk, idle, asleep). Acts play over it and return to it.
@@ -343,20 +446,43 @@ func set_base(move_name: String) -> void:
 
 
 ## Play an office act for some seconds: its rig move (if any) plus the root layer, then back to the base move.
-func do_act(a: String, seconds: float) -> void:
+## `ago` (seconds, 0 or more) starts it now as if it had begun that long ago, its clip already that far in: an act timed
+## to a moment that fell between two frames (a padel stroke meeting the ball: ClubMatch, which steps the tree itself).
+## Left out, the act starts with the tree's next step, as ever. `fade`: the act's own cross-fade in (play), else the
+## base layer's.
+func do_act(a: String, seconds: float, ago := -1.0, fade := -1.0) -> void:
 	Bench.trace("act %s %s" % [person_id, a])
 	act = a
-	_act_t = 0.0
+	_act_t = maxf(ago, 0.0)
 	_act_dur = maxf(0.05, seconds)
+	_act_fresh = ago >= 0.0
 	var mv := _act_move(a)
 	if not mv.is_empty() and _path.is_empty():
-		play(mv)
+		if ago >= 0.0 and mv == move and anim_tree != null:
+			play(base_move)          # the same clip still plays (a stroke right after the same stroke): it starts again
+			anim_tree.advance(0.0)
+		play(mv, fade)
+		if ago >= 0.0 and anim_tree != null:
+			anim_tree.advance(0.0)   # the change of clip now: the act's clip from its start
+			if ago > 0.0:
+				anim_tree.advance(ago)
+				anim_tree.advance(0.0)   # a step's cross-fade weight is its start's: this brings it to `ago`
+
+
+## Holds back the signs of life by `k` (0..1): the idle bob and squash (a doze's bob and nod too), the breath and the
+## head turn (LifeModifier).
+## At 1 the body is where its clip has it: a padel stroke's racket meets the ball where the clip meets it (ClubMatch).
+func hold_still(k: float) -> void:
+	still = clampf(k, 0.0, 1.0)
+	if life:
+		life.damp = still
 
 
 ## Ends the act now (a scene cut short), back to the base move.
 func stop_act() -> void:
 	act = ""
 	_act_t = 0.0
+	_act_fresh = false
 	if _path.is_empty():
 		play(base_move)
 
@@ -409,9 +535,10 @@ func hand_position() -> Vector3:
 	return global_transform * Vector3(0.3, 1.0, 0.2)
 
 
-## The top of the head above the feet in metres (the web's headTop), kept within 1.3-2.5.
+## The top of the head above the feet in metres (the web's headTop), over an athlete's hair or a robot's antenna too,
+## kept within 1.0-2.5 (the sport worlds' robots are 1.2 m tall; the office's bots 1.39-1.79 m).
 func head_top() -> float:
-	return clampf(float(info.get("bodyTop_m", def.get("height_m", 1.78))), 1.3, 2.5)
+	return clampf(maxf(float(info.get("bodyTop_m", def.get("height_m", 1.78))), worn_top), 1.0, 2.5)
 
 
 ## Fall in from above and bounce (first appearance).
@@ -437,6 +564,16 @@ func gesture(move_name: String, seconds: float) -> void:
 	tw.tween_property(anim_tree, "parameters/layer/blend_amount", 1.0, XFADE)
 	tw.tween_interval(maxf(0.0, seconds - XFADE * 2.0))
 	tw.tween_property(anim_tree, "parameters/layer/blend_amount", 0.0, XFADE)
+	if not _props.is_empty():   # a prop of the gesture's move shows while it plays
+		_gest_move = move_name
+		_gest_n += 1
+		var n := _gest_n
+		_show_props()
+		var done := func() -> void:
+			if n == _gest_n:
+				_gest_move = ""
+				_show_props()
+		tw.tween_callback(done)
 
 
 func set_expression(expr: String, instant := false, hold := 0.0) -> void:
@@ -513,6 +650,7 @@ func is_walking() -> bool:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_tick_props(delta)
 	_walk(delta)
 	_root_layer(delta)
 	_face(delta)
@@ -535,14 +673,17 @@ func _root_layer(delta: float) -> void:
 		lean = 0.12
 		sq = 1.0 + cos(ph * 2.0) * 0.03
 	else:
-		bob = sin(_t * 2.1) * 0.012
-		sq = 1.0 + sin(_t * 2.1) * 0.012
+		bob = sin(_t * 2.1) * 0.012 * (1.0 - still)
+		sq = 1.0 + sin(_t * 2.1) * 0.012 * (1.0 - still)
 		if asleep:
-			bob = sin(_t * 1.1) * 0.02
+			bob = sin(_t * 1.1) * 0.02 * (1.0 - still)
 		if settle_turn:
 			rotation.y = lerp_angle(rotation.y, face_dir, minf(1.0, delta * 5.0))
 	if not act.is_empty():
-		_act_t += delta
+		if _act_fresh:
+			_act_fresh = false   # started in this frame, `ago` in: its clock is this frame's already
+		else:
+			_act_t += delta
 		var k := _act_t / _act_dur
 		if k >= 1.0:
 			act = ""
@@ -605,7 +746,7 @@ func _root_layer(delta: float) -> void:
 		sq *= maxf(0.25, 1.0 - _smash_amp * (u2 if _smash_t < hold else exp(-tt * 4.2) * cos(tt * 21.0)))
 		if tt > 1.4:
 			_smash_t = -1.0
-	var nod := 0.13 + sin(_t * 1.1) * 0.03 if (asleep and act.is_empty() and _path.is_empty()) else 0.0
+	var nod := (0.13 + sin(_t * 1.1) * 0.03) * (1.0 - still) if (asleep and act.is_empty() and _path.is_empty()) else 0.0
 	var back := float(info.get("office", {}).get("deskStepBack_m", 0.28)) if (at_desk and move != "stype" and _path.is_empty()) else 0.0
 	_step_back = lerpf(_step_back, back, minf(1.0, delta * 6.0))
 	# knocked back by a smack: out fast, hold, slide back; one turn (two for heavy smackers); a hop; a dazed sway

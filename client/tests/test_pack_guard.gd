@@ -36,8 +36,7 @@ func _init() -> void:
 					printerr("FAIL %s: %s names %s, not a file in %s" % [name, ResourceUID.id_to_text(u),
 						named if not named.is_empty() else "nothing", got.own_folder])
 	var ms := (Time.get_ticks_usec() - started) / 1000.0
-	if failed > 0:
-		printerr("pack guard: %d of %d cases differ from the server's check" % [failed, cases.size()])
-		return
-	print("pack guard: all %d cases match the server's check (%.0f ms)" % [cases.size(), ms])
-	quit(0)
+	# each case is one check: this copy of the pack check against the server's
+	print("test_pack_guard: %d checks, %d failed (%.0f ms)" % [cases.size(), failed, ms])
+	if failed == 0:
+		quit(0)

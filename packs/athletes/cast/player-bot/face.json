@@ -1,0 +1,822 @@
+{
+  "id": "player-bot",
+  "kit": "agent-office-character-kit/0.1",
+  "source": {
+    "character": "player-bot.mjs",
+    "route": "parts"
+  },
+  "height_m": 1.2,
+  "metresPerModelUnit": 1.2,
+  "bodyTop_m": 1.2,
+  "frame": "glTF: +Y up, faces +Z, feet at y=0, metres (model space turned by -PI/2 about Y, scaled x1.2)",
+  "bounds_m": {
+    "min": [
+      -0.5232,
+      -0.0088,
+      -0.246
+    ],
+    "max": [
+      0.5232,
+      1.3356,
+      0.2861
+    ]
+  },
+  "bodyBounds_m": {
+    "min": [
+      -0.5232,
+      -0.0088,
+      -0.246
+    ],
+    "max": [
+      0.5232,
+      1.2,
+      0.2843
+    ]
+  },
+  "face": {
+    "atlas": "face_atlas.png",
+    "tile": 256,
+    "columns": 8,
+    "rows": 5,
+    "width": 2048,
+    "height": 1280,
+    "states": [
+      "open",
+      "blink",
+      "talk1",
+      "talk2"
+    ],
+    "map": {
+      "focus": {
+        "open": 0,
+        "blink": 1,
+        "talk1": 2,
+        "talk2": 3
+      },
+      "neutral": {
+        "open": 4,
+        "blink": 5,
+        "talk1": 6,
+        "talk2": 7
+      },
+      "happy": {
+        "open": 8,
+        "blink": 9,
+        "talk1": 10,
+        "talk2": 11
+      },
+      "excited": {
+        "open": 12,
+        "blink": 13,
+        "talk1": 14,
+        "talk2": 15
+      },
+      "wink": {
+        "open": 16,
+        "blink": 17,
+        "talk1": 18,
+        "talk2": 19
+      },
+      "surprised": {
+        "open": 20,
+        "blink": 21,
+        "talk1": 22,
+        "talk2": 23
+      },
+      "grumpy": {
+        "open": 24,
+        "blink": 25,
+        "talk1": 26,
+        "talk2": 27
+      },
+      "content": {
+        "open": 28,
+        "blink": 29,
+        "talk1": 30,
+        "talk2": 31
+      },
+      "tired": {
+        "open": 32,
+        "blink": 33,
+        "talk1": 34,
+        "talk2": 35
+      },
+      "talk": {
+        "open": 36,
+        "blink": 37,
+        "talk1": 38,
+        "talk2": 39
+      }
+    },
+    "split_v": 0.5455,
+    "split": {
+      "v": 0.5455,
+      "from": "profile",
+      "noClean": [],
+      "profile": {
+        "v": 0.5455,
+        "y": 0.773,
+        "eyeBottomY": 0.7809,
+        "mouthTopY": 0.7651,
+        "clean": true
+      },
+      "validRows": [
+        130,
+        147
+      ],
+      "perFace": {
+        "focus": [
+          130,
+          169
+        ],
+        "neutral": [
+          128,
+          171
+        ],
+        "happy": [
+          0,
+          165
+        ],
+        "excited": [
+          129,
+          164
+        ],
+        "wink": [
+          127,
+          163
+        ],
+        "surprised": [
+          130,
+          147
+        ],
+        "grumpy": [
+          125,
+          166
+        ],
+        "content": [
+          0,
+          165
+        ],
+        "tired": [
+          121,
+          169
+        ],
+        "talk": [
+          128,
+          167
+        ]
+      }
+    },
+    "talk": {
+      "open": 0,
+      "talk1": 0.22,
+      "talk2": 0.44,
+      "min": -0.35,
+      "max": 0.45
+    },
+    "edgeInk": [],
+    "start": "focus",
+    "glbTexture": "neutral/open",
+    "colours": {
+      "ink": "#1d2433",
+      "lip": "#5a1d2a",
+      "tongue": "#ee7a8a",
+      "teeth": "#f4f1ea"
+    },
+    "style": {
+      "eyes": "oval",
+      "brows": true,
+      "glasses": false,
+      "moustache": false,
+      "cock": 0
+    },
+    "decal": {
+      "node": "face",
+      "bone": "body",
+      "material": "face",
+      "area_model": [
+        0.653,
+        0.917,
+        0.132
+      ],
+      "uv": "one tile: u 0..1 = viewer left..right, v 0..1 = top..bottom (glTF / Godot UV origin)"
+    }
+  },
+  "liveFace": true,
+  "looks": {
+    "robot": true,
+    "palette": {
+      "material": "athlete",
+      "cells": [
+        "skin",
+        "collar",
+        "sleeve_p",
+        "sleeve_n",
+        "cuff_p",
+        "cuff_n",
+        "shorts",
+        "shorts_trim",
+        "socks",
+        "sock_trim",
+        "ankle",
+        "boots",
+        "soles",
+        "boot_trim",
+        "hands",
+        "band",
+        "studs",
+        "wrists",
+        "screen",
+        "steel",
+        "rubber",
+        "accent"
+      ],
+      "columns": 5,
+      "cell_px": 8,
+      "size_px": 40,
+      "colours": {
+        "collar": "#f4f4f2",
+        "sleeve_p": "#2f6fd6",
+        "sleeve_n": "#2f6fd6",
+        "cuff_p": "#f4f4f2",
+        "cuff_n": "#f4f4f2",
+        "shorts": "#f4f4f2",
+        "shorts_trim": "#2f6fd6",
+        "socks": "#2f6fd6",
+        "sock_trim": "#f4f4f2",
+        "ankle": "#2f6fd6",
+        "boots": "#22262f",
+        "soles": "#e9e9e4",
+        "boot_trim": "#f0c14b",
+        "band": "#f4f4f2",
+        "studs": "#d9d9d4",
+        "skin": "#dfe3e8",
+        "hands": "#f7f7f5",
+        "wrists": "#c7ccd4",
+        "screen": "#f6fbfc",
+        "steel": "#c9ced6",
+        "rubber": "#30343c",
+        "accent": "#56e3ff"
+      },
+      "uv": "each part samples one cell at its centre; cell k is at column k % columns, row floor(k / columns) from the top left"
+    },
+    "shirt": {
+      "material": "shirt",
+      "hem": 0.27,
+      "top": 0.624,
+      "big_y": 0.447,
+      "small_y": 0.486,
+      "back": 0.1605,
+      "front": 0.1628,
+      "front_room": 0.294,
+      "uv": "u round the body by arc length from the front (0.25 toward the wearer's left, Godot +X), v from 1 at the hem to 0 at the top"
+    },
+    "shell": {
+      "material": "body",
+      "note": "the robot's own shell: painted plastic, its colour kept (not a kit cell)"
+    },
+    "accent": {
+      "cell": "accent",
+      "energy": 2.4,
+      "note": "the ear lights and the antenna's ball: a palette cell that glows (the palette's glow picture lights it alone, at this energy); a client colours it per person, and its glow"
+    },
+    "antenna": "antenna",
+    "skirt": "skirt"
+  },
+  "moveFace": {
+    "idle": "neutral",
+    "walk": "neutral",
+    "stype": "focus",
+    "type": "focus",
+    "sit": "neutral",
+    "cheer": "happy",
+    "dance": "happy",
+    "wave": "wink",
+    "complain": "grumpy",
+    "sip": "content",
+    "highfive": "excited",
+    "talk": "talk",
+    "smack": "neutral",
+    "smackwalk": "neutral",
+    "pongready": "neutral",
+    "pong": "neutral",
+    "hug": "happy",
+    "smoke": "content",
+    "smokeH": "neutral",
+    "run": "focus",
+    "dribble": "focus",
+    "kick": "focus",
+    "shoot": "excited",
+    "keeper": "focus",
+    "dive": "surprised",
+    "catch": "focus",
+    "hold": "content",
+    "throw": "focus",
+    "punt": "focus",
+    "tackle": "focus",
+    "poke": "focus",
+    "lunge": "surprised",
+    "fall": "surprised",
+    "airplane": "excited",
+    "kneeslide": "excited",
+    "jog": "neutral",
+    "sprint": "focus",
+    "pass": "focus",
+    "header": "excited",
+    "padel_ready": "focus",
+    "padel_jog": "focus",
+    "padel_sprint": "focus",
+    "forehand": "focus",
+    "backhand": "focus",
+    "volley": "focus",
+    "smash": "excited"
+  },
+  "faces": [
+    "focus",
+    "neutral",
+    "happy",
+    "excited",
+    "wink",
+    "surprised",
+    "grumpy",
+    "content",
+    "tired",
+    "talk"
+  ],
+  "clips": {
+    "idle": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": false
+    },
+    "walk": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1.75,
+      "face": "neutral",
+      "officeOnly": false
+    },
+    "cheer": {
+      "duration": 1.6,
+      "keys": 49,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "happy",
+      "officeOnly": false
+    },
+    "complain": {
+      "duration": 2,
+      "keys": 61,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "grumpy",
+      "officeOnly": false
+    },
+    "dance": {
+      "duration": 1.6,
+      "keys": 49,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "happy",
+      "officeOnly": false
+    },
+    "highfive": {
+      "duration": 1.4,
+      "keys": 43,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    },
+    "sit": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": false
+    },
+    "type": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "stype": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "wave": {
+      "duration": 1,
+      "keys": 31,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "wink",
+      "officeOnly": false
+    },
+    "sip": {
+      "duration": 2,
+      "keys": 61,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "content",
+      "officeOnly": false
+    },
+    "talk": {
+      "duration": 1.4,
+      "keys": 43,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "talk",
+      "officeOnly": false
+    },
+    "smack": {
+      "duration": 1.62,
+      "keys": 50,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": true
+    },
+    "smackwalk": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1.75,
+      "face": "neutral",
+      "officeOnly": true
+    },
+    "pongready": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": true
+    },
+    "pong": {
+      "duration": 0.32,
+      "keys": 11,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": true
+    },
+    "hug": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "happy",
+      "officeOnly": false
+    },
+    "smoke": {
+      "duration": 2.6,
+      "keys": 79,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "content",
+      "officeOnly": false
+    },
+    "smokeH": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": false
+    },
+    "run": {
+      "duration": 0.6,
+      "keys": 19,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "dribble": {
+      "duration": 0.5,
+      "keys": 16,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "kick": {
+      "duration": 0.62,
+      "keys": 20,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "shoot": {
+      "duration": 0.85,
+      "keys": 27,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    },
+    "keeper": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "dive": {
+      "duration": 1.9,
+      "keys": 58,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "surprised",
+      "officeOnly": false
+    },
+    "catch": {
+      "duration": 1.1,
+      "keys": 34,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "hold": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "content",
+      "officeOnly": false
+    },
+    "throw": {
+      "duration": 0.8,
+      "keys": 25,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "punt": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "tackle": {
+      "duration": 1.25,
+      "keys": 39,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "poke": {
+      "duration": 0.6,
+      "keys": 19,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "lunge": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "surprised",
+      "officeOnly": false
+    },
+    "fall": {
+      "duration": 1.4,
+      "keys": 43,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "surprised",
+      "officeOnly": false
+    },
+    "airplane": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    },
+    "kneeslide": {
+      "duration": 1.6,
+      "keys": 49,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    },
+    "jog": {
+      "duration": 0.72,
+      "keys": 23,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "neutral",
+      "officeOnly": false
+    },
+    "sprint": {
+      "duration": 0.5,
+      "keys": 16,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "pass": {
+      "duration": 0.62,
+      "keys": 20,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "header": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    },
+    "padel_ready": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "padel_jog": {
+      "duration": 0.72,
+      "keys": 23,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "padel_sprint": {
+      "duration": 0.5,
+      "keys": 16,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "forehand": {
+      "duration": 0.75,
+      "keys": 24,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "backhand": {
+      "duration": 0.75,
+      "keys": 24,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "volley": {
+      "duration": 0.5,
+      "keys": 16,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "smash": {
+      "duration": 0.95,
+      "keys": 30,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    }
+  },
+  "smack": {
+    "heavy": 1,
+    "wind_s": 0.57,
+    "aimDeg": 35,
+    "armHitDeg": 25,
+    "note": "swing baked for the default smacker (heavy 1) and a same-size target; heavier smackers wind 0.07 s longer per heavy point"
+  },
+  "items": [
+    {
+      "node": "antenna",
+      "bone": "body",
+      "item": "antenna",
+      "materials": [
+        "athlete"
+      ],
+      "top_m": 1.3356
+    },
+    {
+      "node": "skirt",
+      "bone": "pelvis",
+      "item": "skirt",
+      "materials": [
+        "athlete"
+      ],
+      "top_m": 0.2556
+    }
+  ],
+  "racketHand": "right",
+  "office": {
+    "walkTimeScale": 1.75,
+    "crossfade_s": 0.22,
+    "deskStepBack_m": 0.216,
+    "notes": [
+      "play walk and smackwalk at timeScale 1.75 (office stride)",
+      "crossfade 0.22 s between moves (smoothstep)",
+      "away from the desk typing spot the root steps back deskStepBack_m for every move but stype",
+      "smack, pong, hug and smoke play once (loop false); smokeH loops; the office also moves the whole character (bob, hop, lean, spin, squash, knock-back, nod): game code, not clips"
+    ]
+  },
+  "glb": {
+    "file": "player-bot.glb",
+    "bytes": 1494804,
+    "nodes": 17,
+    "meshes": 4,
+    "primitives": 6,
+    "materials": [
+      "body",
+      "athlete",
+      "shirt",
+      "athlete_2",
+      "athlete_3",
+      "face"
+    ],
+    "textures": 6,
+    "skins": 1,
+    "joints": 13,
+    "animations": 46,
+    "vertices": 13816,
+    "triangles": 24596
+  }
+}

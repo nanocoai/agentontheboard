@@ -70,13 +70,37 @@ export function officeClock(t: number, tz: string): { utc_offset_minutes: number
 }
 const clockCache = new Map<string, { doc: ReturnType<typeof officeClock>; change: { atMs: number; offset: number } | null }>();
 
-/** The instant of a local wall time in tz (DST gaps resolve forward, overlaps to the first occurrence). */
+/** The instant of a local wall time in tz. Near a clock change the answer depends on the zone's side of UTC: a time
+ *  the change skips comes out an hour late east of UTC and an hour early west of it (a skipped midnight is then the
+ *  day before's 23:00), and a time that occurs twice is its second occurrence east of UTC and its first west of it.
+ *  localToUtcForward puts a skipped time after it on both sides. */
 export function localToUtc(y: number, mo: number, d: number, h: number, mi: number, tz: string): number {
   const guess = Date.UTC(y, mo - 1, d, h, mi);
   let t = guess - tzOffset(guess, tz);
   t = guess - tzOffset(t, tz);
   return t;
 }
+/** A local date and time as one number that sorts as the time does: 2030-03-10 02:30 is 203003100230. */
+const wallKey = (y: number, mo: number, d: number, h: number, mi: number): number => (((y * 100 + mo) * 100 + d) * 100 + h) * 100 + mi;
+const wallAt = (t: number, tz: string): number => { const p = localParts(t, tz); return wallKey(p.y, p.mo, p.d, p.h, p.mi); };
+/** As localToUtc, but a local time that a clock change skips is the first minute after it that exists, on both sides
+ *  of UTC: 02:30 on the spring night in New York is 03:00 there, and a skipped midnight (Santiago in September,
+ *  Havana and the Azores in March) is the day's first minute, 01:00. */
+export function localToUtcForward(y: number, mo: number, d: number, h: number, mi: number, tz: string): number {
+  const want = wallKey(y, mo, d, h, mi), t = localToUtc(y, mo, d, h, mi, tz);
+  if (wallAt(t, tz) === want) return t;
+  // skipped: the first minute whose local time is `want` or later, near t (an hour off at most; clocks change on
+  // whole minutes, and no other change is that near)
+  let lo = Math.floor((t - 3 * HOUR) / MINUTE), hi = Math.ceil((t + 3 * HOUR) / MINUTE);
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (wallAt(mid * MINUTE, tz) >= want) hi = mid; else lo = mid + 1;
+  }
+  return lo * MINUTE;
+}
+/** When a local date (YYYY-MM-DD) starts in tz: its midnight, or the minute the clock jumps to where a clock change
+ *  skips midnight. */
+export const dayStart = (date: string, tz: string): number => localToUtcForward(+date.slice(0, 4), +date.slice(5, 7), +date.slice(8, 10), 0, 0, tz);
 /** Office-local calendar date, YYYY-MM-DD. */
 export function localDate(t: number, tz: string): string {
   const p = localParts(t, tz);
@@ -85,6 +109,18 @@ export function localDate(t: number, tz: string): string {
 function addDays(y: number, mo: number, d: number, n: number): [number, number, number] {
   const x = new Date(Date.UTC(y, mo - 1, d + n));
   return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()];
+}
+/** When the next local day starts in tz, after t: its midnight, or when the clock changes where a clock change skips
+ *  midnight (localToUtc puts such a midnight in the hour before it in zones west of UTC). */
+export function nextMidnight(t: number, tz: string): number {
+  const p = localParts(t, tz), today = localDate(t, tz);
+  const [y, mo, d] = addDays(p.y, p.mo, p.d, 1);
+  let a = localToUtc(y, mo, d, 0, 0, tz);
+  if (localDate(a, tz) !== today) return a;
+  // today at a, tomorrow at b: the change, to the minute (clocks change on whole minutes)
+  let b = a + 3 * HOUR;
+  while (b - a > MINUTE) { const mid = a + Math.floor((b - a) / 2); if (localDate(mid, tz) === today) a = mid; else b = mid; }
+  return Math.floor(b / MINUTE) * MINUTE;
 }
 const hm = (s: string): [number, number] => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(s);
@@ -156,7 +192,9 @@ export function weeklyBoundaries(a: number, b: number, day: Weekday, at: string,
   for (let i = 0; i < 5000; i++) {
     const wd = WEEKDAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
     if (wd === day) {
-      const t = localToUtc(y, mo, d, h, mi, tz);
+      // a boundary that a clock change skips (a Sunday midnight in Santiago, Havana or the Azores) is the minute the
+      // clock jumps to, on its own day: so its week's gift is not lost as one of the week before
+      const t = localToUtcForward(y, mo, d, h, mi, tz);
       if (t > b) break;
       if (t > a) out.push(t);
     }

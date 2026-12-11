@@ -31,7 +31,8 @@
           "items": { "type": "string" },
           "description": "Redirects the IdP allows for this client, e.g. http://127.0.0.1/callback (loopback: desktop, and phones that do not sign in with a code)."
         },
-        "device_grant": { "type": "boolean", "description": "Sign-in with a code on phones (the device authorization grant, RFC 8628): true when the provider lets this client use it, false never. Absent: phones use it when the provider's metadata offers it, and sign in in the browser when the provider refuses to start one." }
+        "device_grant": { "type": "boolean", "description": "Sign-in with a code on phones (the device authorization grant, RFC 8628): true when the provider lets this client use it, false never. Absent: phones use it when the provider's metadata offers it, and sign in in the browser when the provider refuses to start one." },
+        "app_redirect": { "type": "boolean", "description": "true: the provider takes the Android app's own return address for this client, <package>:/oauth/callback (a private-use scheme, RFC 8252 7.1), so the Android app signs in in a Custom Tab that comes back to it. Absent: it signs in with a code (device_grant)." }
       }
     },
     "endpoints": {
@@ -41,7 +42,9 @@
         "feed": { "type": "string", "description": "Absolute or server-relative URL of the snapshot, e.g. /v0/feed" },
         "actions": { "type": "string" },
         "live": { "type": "string", "description": "WebSocket URL (wss://...) or server-relative path." },
-        "packs": { "type": "string" }
+        "packs": { "type": "string" },
+        "board": { "type": "string", "description": "The office's board (board.schema.json): absolute or server-relative URL, e.g. /v0/board. Absent when the office has no board." },
+        "mcp": { "type": "string", "description": "The board's MCP endpoint for AI agents (Streamable HTTP; an agent sends its own token as a bearer), e.g. https://office.example.com/mcp." }
       }
     }
   }

@@ -1,0 +1,2275 @@
+{
+  "id": "soccer_stadium",
+  "units": "m",
+  "method": "a waypoint graph searched with A* (OfficeNav): a point off the graph steps to its nearest node",
+  "graph": {
+    "nodes": [
+      {
+        "id": "walk_-17.6",
+        "position": [
+          -17.6,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_-14.0",
+        "position": [
+          -14.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_-10.0",
+        "position": [
+          -10.05,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_-7.0",
+        "position": [
+          -7.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_-5.0",
+        "position": [
+          -5.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_-2.0",
+        "position": [
+          -2.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_0.0",
+        "position": [
+          0.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_2.0",
+        "position": [
+          2.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_5.0",
+        "position": [
+          5.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_7.0",
+        "position": [
+          7.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_10.1",
+        "position": [
+          10.05,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_14.0",
+        "position": [
+          14.0,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "walk_17.8",
+        "position": [
+          17.8,
+          0.0,
+          -13.9
+        ]
+      },
+      {
+        "id": "aisle_w_r1",
+        "position": [
+          -10.05,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "aisle_w_r2",
+        "position": [
+          -10.05,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "aisle_w_r3",
+        "position": [
+          -10.05,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "aisle_w_r4",
+        "position": [
+          -10.05,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "aisle_e_r1",
+        "position": [
+          10.05,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "aisle_e_r2",
+        "position": [
+          10.05,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "aisle_e_r3",
+        "position": [
+          10.05,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "aisle_e_r4",
+        "position": [
+          10.05,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r1_s01",
+        "position": [
+          -8.525,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s03",
+        "position": [
+          -7.425,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s05",
+        "position": [
+          -6.325,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s07",
+        "position": [
+          -5.225,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s09",
+        "position": [
+          -4.125,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s11",
+        "position": [
+          -3.025,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s13",
+        "position": [
+          -1.925,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s15",
+        "position": [
+          -0.825,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s17",
+        "position": [
+          0.275,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s19",
+        "position": [
+          1.375,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s21",
+        "position": [
+          2.475,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s23",
+        "position": [
+          3.575,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s25",
+        "position": [
+          4.675,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s27",
+        "position": [
+          5.775,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s29",
+        "position": [
+          6.875,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s31",
+        "position": [
+          7.975,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r1_s33",
+        "position": [
+          9.075,
+          0.45,
+          -14.725
+        ]
+      },
+      {
+        "id": "stand_r2_s01",
+        "position": [
+          -8.525,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s03",
+        "position": [
+          -7.425,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s05",
+        "position": [
+          -6.325,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s07",
+        "position": [
+          -5.225,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s09",
+        "position": [
+          -4.125,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s11",
+        "position": [
+          -3.025,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s13",
+        "position": [
+          -1.925,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s15",
+        "position": [
+          -0.825,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s17",
+        "position": [
+          0.275,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s19",
+        "position": [
+          1.375,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s21",
+        "position": [
+          2.475,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s23",
+        "position": [
+          3.575,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s25",
+        "position": [
+          4.675,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s27",
+        "position": [
+          5.775,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s29",
+        "position": [
+          6.875,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s31",
+        "position": [
+          7.975,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r2_s33",
+        "position": [
+          9.075,
+          0.87,
+          -15.575
+        ]
+      },
+      {
+        "id": "stand_r3_s01",
+        "position": [
+          -8.525,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s03",
+        "position": [
+          -7.425,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s05",
+        "position": [
+          -6.325,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s07",
+        "position": [
+          -5.225,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s09",
+        "position": [
+          -4.125,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s11",
+        "position": [
+          -3.025,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s13",
+        "position": [
+          -1.925,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s15",
+        "position": [
+          -0.825,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s17",
+        "position": [
+          0.275,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s19",
+        "position": [
+          1.375,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s21",
+        "position": [
+          2.475,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s23",
+        "position": [
+          3.575,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s25",
+        "position": [
+          4.675,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s27",
+        "position": [
+          5.775,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s29",
+        "position": [
+          6.875,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s31",
+        "position": [
+          7.975,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r3_s33",
+        "position": [
+          9.075,
+          1.29,
+          -16.425
+        ]
+      },
+      {
+        "id": "stand_r4_s01",
+        "position": [
+          -8.525,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s03",
+        "position": [
+          -7.425,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s05",
+        "position": [
+          -6.325,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s07",
+        "position": [
+          -5.225,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s09",
+        "position": [
+          -4.125,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s11",
+        "position": [
+          -3.025,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s13",
+        "position": [
+          -1.925,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s15",
+        "position": [
+          -0.825,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s17",
+        "position": [
+          0.275,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s19",
+        "position": [
+          1.375,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s21",
+        "position": [
+          2.475,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s23",
+        "position": [
+          3.575,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s25",
+        "position": [
+          4.675,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s27",
+        "position": [
+          5.775,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s29",
+        "position": [
+          6.875,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s31",
+        "position": [
+          7.975,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "stand_r4_s33",
+        "position": [
+          9.075,
+          1.71,
+          -17.275
+        ]
+      },
+      {
+        "id": "west_-10.5",
+        "position": [
+          -17.6,
+          0.0,
+          -10.5
+        ]
+      },
+      {
+        "id": "west_-7.0",
+        "position": [
+          -17.6,
+          0.0,
+          -7.0
+        ]
+      },
+      {
+        "id": "west_-4.5",
+        "position": [
+          -17.6,
+          0.0,
+          -4.5
+        ]
+      },
+      {
+        "id": "west_-1.5",
+        "position": [
+          -17.6,
+          0.0,
+          -1.5
+        ]
+      },
+      {
+        "id": "west_1.5",
+        "position": [
+          -17.6,
+          0.0,
+          1.5
+        ]
+      },
+      {
+        "id": "west_4.5",
+        "position": [
+          -17.6,
+          0.0,
+          4.5
+        ]
+      },
+      {
+        "id": "west_7.0",
+        "position": [
+          -17.6,
+          0.0,
+          7.0
+        ]
+      },
+      {
+        "id": "terrace_r1_s1",
+        "position": [
+          -18.67,
+          0.3,
+          -4.5
+        ]
+      },
+      {
+        "id": "terrace_r1_s2",
+        "position": [
+          -18.67,
+          0.3,
+          -3.0
+        ]
+      },
+      {
+        "id": "terrace_r1_s3",
+        "position": [
+          -18.67,
+          0.3,
+          -1.5
+        ]
+      },
+      {
+        "id": "terrace_r1_s4",
+        "position": [
+          -18.67,
+          0.3,
+          0.0
+        ]
+      },
+      {
+        "id": "terrace_r1_s5",
+        "position": [
+          -18.67,
+          0.3,
+          1.5
+        ]
+      },
+      {
+        "id": "terrace_r1_s6",
+        "position": [
+          -18.67,
+          0.3,
+          3.0
+        ]
+      },
+      {
+        "id": "terrace_r1_s7",
+        "position": [
+          -18.67,
+          0.3,
+          4.5
+        ]
+      },
+      {
+        "id": "terrace_r2_s1",
+        "position": [
+          -19.57,
+          0.62,
+          -4.5
+        ]
+      },
+      {
+        "id": "terrace_r2_s2",
+        "position": [
+          -19.57,
+          0.62,
+          -3.0
+        ]
+      },
+      {
+        "id": "terrace_r2_s3",
+        "position": [
+          -19.57,
+          0.62,
+          -1.5
+        ]
+      },
+      {
+        "id": "terrace_r2_s4",
+        "position": [
+          -19.57,
+          0.62,
+          0.0
+        ]
+      },
+      {
+        "id": "terrace_r2_s5",
+        "position": [
+          -19.57,
+          0.62,
+          1.5
+        ]
+      },
+      {
+        "id": "terrace_r2_s6",
+        "position": [
+          -19.57,
+          0.62,
+          3.0
+        ]
+      },
+      {
+        "id": "terrace_r2_s7",
+        "position": [
+          -19.57,
+          0.62,
+          4.5
+        ]
+      },
+      {
+        "id": "terrace_r3_s1",
+        "position": [
+          -20.47,
+          0.94,
+          -4.5
+        ]
+      },
+      {
+        "id": "terrace_r3_s2",
+        "position": [
+          -20.47,
+          0.94,
+          -3.0
+        ]
+      },
+      {
+        "id": "terrace_r3_s3",
+        "position": [
+          -20.47,
+          0.94,
+          -1.5
+        ]
+      },
+      {
+        "id": "terrace_r3_s4",
+        "position": [
+          -20.47,
+          0.94,
+          0.0
+        ]
+      },
+      {
+        "id": "terrace_r3_s5",
+        "position": [
+          -20.47,
+          0.94,
+          1.5
+        ]
+      },
+      {
+        "id": "terrace_r3_s6",
+        "position": [
+          -20.47,
+          0.94,
+          3.0
+        ]
+      },
+      {
+        "id": "terrace_r3_s7",
+        "position": [
+          -20.47,
+          0.94,
+          4.5
+        ]
+      },
+      {
+        "id": "east_1",
+        "position": [
+          17.8,
+          0.0,
+          -10.7
+        ]
+      },
+      {
+        "id": "east_2",
+        "position": [
+          17.8,
+          0.0,
+          -8.0
+        ]
+      },
+      {
+        "id": "deck_18.9",
+        "position": [
+          18.9,
+          0.2,
+          -11.55
+        ]
+      },
+      {
+        "id": "deck_20.3",
+        "position": [
+          20.3,
+          0.2,
+          -11.55
+        ]
+      },
+      {
+        "id": "deck_21.6",
+        "position": [
+          21.6,
+          0.2,
+          -11.55
+        ]
+      },
+      {
+        "id": "deck_23.0",
+        "position": [
+          23.0,
+          0.2,
+          -11.55
+        ]
+      },
+      {
+        "id": "deck_24.4",
+        "position": [
+          24.4,
+          0.2,
+          -11.55
+        ]
+      },
+      {
+        "id": "deck_26.0",
+        "position": [
+          26.0,
+          0.2,
+          -11.55
+        ]
+      },
+      {
+        "id": "deck_27.2",
+        "position": [
+          27.2,
+          0.2,
+          -11.55
+        ]
+      },
+      {
+        "id": "deck_28.0",
+        "position": [
+          28.0,
+          0.2,
+          -11.55
+        ]
+      },
+      {
+        "id": "deck_steps",
+        "position": [
+          27.2,
+          0.1,
+          -9.1
+        ]
+      },
+      {
+        "id": "gate_-8.7",
+        "position": [
+          27.2,
+          0.0,
+          -8.7
+        ]
+      },
+      {
+        "id": "gate_-4.0",
+        "position": [
+          27.2,
+          0.0,
+          -4.0
+        ]
+      },
+      {
+        "id": "gate_-0.4",
+        "position": [
+          27.2,
+          0.0,
+          -0.4
+        ]
+      },
+      {
+        "id": "gate_2.4",
+        "position": [
+          27.2,
+          0.0,
+          2.4
+        ]
+      },
+      {
+        "id": "gate_5.2",
+        "position": [
+          27.2,
+          0.0,
+          5.2
+        ]
+      },
+      {
+        "id": "gate_9.0",
+        "position": [
+          27.2,
+          0.0,
+          9.0
+        ]
+      },
+      {
+        "id": "gate_13.0",
+        "position": [
+          27.2,
+          0.0,
+          13.0
+        ]
+      },
+      {
+        "id": "gate_17.5",
+        "position": [
+          27.2,
+          0.0,
+          17.5
+        ]
+      },
+      {
+        "id": "warmup_1",
+        "position": [
+          18.4,
+          0.0,
+          -3.2
+        ]
+      },
+      {
+        "id": "warmup_2",
+        "position": [
+          18.4,
+          0.0,
+          -0.4
+        ]
+      },
+      {
+        "id": "warmup_3",
+        "position": [
+          18.4,
+          0.0,
+          2.4
+        ]
+      },
+      {
+        "id": "warmup_4",
+        "position": [
+          18.4,
+          0.0,
+          5.2
+        ]
+      },
+      {
+        "id": "warmup_5",
+        "position": [
+          20.0,
+          0.0,
+          -3.2
+        ]
+      },
+      {
+        "id": "warmup_6",
+        "position": [
+          20.0,
+          0.0,
+          -0.4
+        ]
+      },
+      {
+        "id": "warmup_7",
+        "position": [
+          20.0,
+          0.0,
+          2.4
+        ]
+      },
+      {
+        "id": "warmup_8",
+        "position": [
+          20.0,
+          0.0,
+          5.2
+        ]
+      },
+      {
+        "id": "warmup_9",
+        "position": [
+          21.6,
+          0.0,
+          -3.2
+        ]
+      },
+      {
+        "id": "warmup_10",
+        "position": [
+          21.6,
+          0.0,
+          -0.4
+        ]
+      },
+      {
+        "id": "warmup_11",
+        "position": [
+          21.6,
+          0.0,
+          2.4
+        ]
+      },
+      {
+        "id": "warmup_12",
+        "position": [
+          21.6,
+          0.0,
+          5.2
+        ]
+      },
+      {
+        "id": "near_-17.3",
+        "position": [
+          -17.3,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_-14.0",
+        "position": [
+          -14.0,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_-10.0",
+        "position": [
+          -10.0,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_-6.0",
+        "position": [
+          -6.0,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_-2.0",
+        "position": [
+          -2.0,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_2.0",
+        "position": [
+          2.0,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_6.0",
+        "position": [
+          6.0,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_10.0",
+        "position": [
+          10.0,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_14.0",
+        "position": [
+          14.0,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "near_17.3",
+        "position": [
+          17.3,
+          0.0,
+          12.6
+        ]
+      },
+      {
+        "id": "bench_home_1",
+        "position": [
+          -6.32,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_home_2",
+        "position": [
+          -5.66,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_home_3",
+        "position": [
+          -5.0,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_home_4",
+        "position": [
+          -4.34,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_home_5",
+        "position": [
+          -3.68,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_home_end_w",
+        "position": [
+          -7.15,
+          0.0,
+          -12.95
+        ]
+      },
+      {
+        "id": "bench_home_end_e",
+        "position": [
+          -2.85,
+          0.0,
+          -12.95
+        ]
+      },
+      {
+        "id": "bench_away_1",
+        "position": [
+          3.68,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_away_2",
+        "position": [
+          4.34,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_away_3",
+        "position": [
+          5.0,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_away_4",
+        "position": [
+          5.66,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_away_5",
+        "position": [
+          6.32,
+          0.06,
+          -13.03
+        ]
+      },
+      {
+        "id": "bench_away_end_w",
+        "position": [
+          2.85,
+          0.0,
+          -12.95
+        ]
+      },
+      {
+        "id": "bench_away_end_e",
+        "position": [
+          7.15,
+          0.0,
+          -12.95
+        ]
+      },
+      {
+        "id": "clubhouse_1",
+        "position": [
+          19.8,
+          0.2,
+          -9.52
+        ]
+      },
+      {
+        "id": "clubhouse_2",
+        "position": [
+          20.8,
+          0.2,
+          -10.88
+        ]
+      },
+      {
+        "id": "clubhouse_3",
+        "position": [
+          22.4,
+          0.2,
+          -9.52
+        ]
+      },
+      {
+        "id": "clubhouse_4",
+        "position": [
+          23.4,
+          0.2,
+          -10.88
+        ]
+      },
+      {
+        "id": "clubhouse_5",
+        "position": [
+          19.6,
+          0.2,
+          -11.4
+        ]
+      },
+      {
+        "id": "clubhouse_6",
+        "position": [
+          21.1,
+          0.2,
+          -11.35
+        ]
+      },
+      {
+        "id": "clubhouse_7",
+        "position": [
+          24.6,
+          0.2,
+          -9.9
+        ]
+      },
+      {
+        "id": "clubhouse_8",
+        "position": [
+          25.9,
+          0.2,
+          -11.2
+        ]
+      },
+      {
+        "id": "clubhouse_9",
+        "position": [
+          26.9,
+          0.2,
+          -11.0
+        ]
+      },
+      {
+        "id": "clubhouse_10",
+        "position": [
+          27.6,
+          0.2,
+          -10.0
+        ]
+      }
+    ],
+    "edges": [
+      [
+        "walk_-17.6",
+        "walk_-14.0"
+      ],
+      [
+        "walk_-14.0",
+        "walk_-10.0"
+      ],
+      [
+        "walk_-10.0",
+        "walk_-7.0"
+      ],
+      [
+        "walk_-7.0",
+        "walk_-5.0"
+      ],
+      [
+        "walk_-5.0",
+        "walk_-2.0"
+      ],
+      [
+        "walk_-2.0",
+        "walk_0.0"
+      ],
+      [
+        "walk_0.0",
+        "walk_2.0"
+      ],
+      [
+        "walk_2.0",
+        "walk_5.0"
+      ],
+      [
+        "walk_5.0",
+        "walk_7.0"
+      ],
+      [
+        "walk_7.0",
+        "walk_10.1"
+      ],
+      [
+        "walk_10.1",
+        "walk_14.0"
+      ],
+      [
+        "walk_14.0",
+        "walk_17.8"
+      ],
+      [
+        "walk_-10.0",
+        "aisle_w_r1"
+      ],
+      [
+        "aisle_w_r1",
+        "aisle_w_r2"
+      ],
+      [
+        "aisle_w_r2",
+        "aisle_w_r3"
+      ],
+      [
+        "aisle_w_r3",
+        "aisle_w_r4"
+      ],
+      [
+        "walk_10.1",
+        "aisle_e_r1"
+      ],
+      [
+        "aisle_e_r1",
+        "aisle_e_r2"
+      ],
+      [
+        "aisle_e_r2",
+        "aisle_e_r3"
+      ],
+      [
+        "aisle_e_r3",
+        "aisle_e_r4"
+      ],
+      [
+        "aisle_w_r1",
+        "stand_r1_s01"
+      ],
+      [
+        "stand_r1_s01",
+        "stand_r1_s03"
+      ],
+      [
+        "stand_r1_s03",
+        "stand_r1_s05"
+      ],
+      [
+        "stand_r1_s05",
+        "stand_r1_s07"
+      ],
+      [
+        "stand_r1_s07",
+        "stand_r1_s09"
+      ],
+      [
+        "stand_r1_s09",
+        "stand_r1_s11"
+      ],
+      [
+        "stand_r1_s11",
+        "stand_r1_s13"
+      ],
+      [
+        "stand_r1_s13",
+        "stand_r1_s15"
+      ],
+      [
+        "stand_r1_s15",
+        "stand_r1_s17"
+      ],
+      [
+        "stand_r1_s17",
+        "stand_r1_s19"
+      ],
+      [
+        "stand_r1_s19",
+        "stand_r1_s21"
+      ],
+      [
+        "stand_r1_s21",
+        "stand_r1_s23"
+      ],
+      [
+        "stand_r1_s23",
+        "stand_r1_s25"
+      ],
+      [
+        "stand_r1_s25",
+        "stand_r1_s27"
+      ],
+      [
+        "stand_r1_s27",
+        "stand_r1_s29"
+      ],
+      [
+        "stand_r1_s29",
+        "stand_r1_s31"
+      ],
+      [
+        "stand_r1_s31",
+        "stand_r1_s33"
+      ],
+      [
+        "stand_r1_s33",
+        "aisle_e_r1"
+      ],
+      [
+        "aisle_w_r2",
+        "stand_r2_s01"
+      ],
+      [
+        "stand_r2_s01",
+        "stand_r2_s03"
+      ],
+      [
+        "stand_r2_s03",
+        "stand_r2_s05"
+      ],
+      [
+        "stand_r2_s05",
+        "stand_r2_s07"
+      ],
+      [
+        "stand_r2_s07",
+        "stand_r2_s09"
+      ],
+      [
+        "stand_r2_s09",
+        "stand_r2_s11"
+      ],
+      [
+        "stand_r2_s11",
+        "stand_r2_s13"
+      ],
+      [
+        "stand_r2_s13",
+        "stand_r2_s15"
+      ],
+      [
+        "stand_r2_s15",
+        "stand_r2_s17"
+      ],
+      [
+        "stand_r2_s17",
+        "stand_r2_s19"
+      ],
+      [
+        "stand_r2_s19",
+        "stand_r2_s21"
+      ],
+      [
+        "stand_r2_s21",
+        "stand_r2_s23"
+      ],
+      [
+        "stand_r2_s23",
+        "stand_r2_s25"
+      ],
+      [
+        "stand_r2_s25",
+        "stand_r2_s27"
+      ],
+      [
+        "stand_r2_s27",
+        "stand_r2_s29"
+      ],
+      [
+        "stand_r2_s29",
+        "stand_r2_s31"
+      ],
+      [
+        "stand_r2_s31",
+        "stand_r2_s33"
+      ],
+      [
+        "stand_r2_s33",
+        "aisle_e_r2"
+      ],
+      [
+        "aisle_w_r3",
+        "stand_r3_s01"
+      ],
+      [
+        "stand_r3_s01",
+        "stand_r3_s03"
+      ],
+      [
+        "stand_r3_s03",
+        "stand_r3_s05"
+      ],
+      [
+        "stand_r3_s05",
+        "stand_r3_s07"
+      ],
+      [
+        "stand_r3_s07",
+        "stand_r3_s09"
+      ],
+      [
+        "stand_r3_s09",
+        "stand_r3_s11"
+      ],
+      [
+        "stand_r3_s11",
+        "stand_r3_s13"
+      ],
+      [
+        "stand_r3_s13",
+        "stand_r3_s15"
+      ],
+      [
+        "stand_r3_s15",
+        "stand_r3_s17"
+      ],
+      [
+        "stand_r3_s17",
+        "stand_r3_s19"
+      ],
+      [
+        "stand_r3_s19",
+        "stand_r3_s21"
+      ],
+      [
+        "stand_r3_s21",
+        "stand_r3_s23"
+      ],
+      [
+        "stand_r3_s23",
+        "stand_r3_s25"
+      ],
+      [
+        "stand_r3_s25",
+        "stand_r3_s27"
+      ],
+      [
+        "stand_r3_s27",
+        "stand_r3_s29"
+      ],
+      [
+        "stand_r3_s29",
+        "stand_r3_s31"
+      ],
+      [
+        "stand_r3_s31",
+        "stand_r3_s33"
+      ],
+      [
+        "stand_r3_s33",
+        "aisle_e_r3"
+      ],
+      [
+        "aisle_w_r4",
+        "stand_r4_s01"
+      ],
+      [
+        "stand_r4_s01",
+        "stand_r4_s03"
+      ],
+      [
+        "stand_r4_s03",
+        "stand_r4_s05"
+      ],
+      [
+        "stand_r4_s05",
+        "stand_r4_s07"
+      ],
+      [
+        "stand_r4_s07",
+        "stand_r4_s09"
+      ],
+      [
+        "stand_r4_s09",
+        "stand_r4_s11"
+      ],
+      [
+        "stand_r4_s11",
+        "stand_r4_s13"
+      ],
+      [
+        "stand_r4_s13",
+        "stand_r4_s15"
+      ],
+      [
+        "stand_r4_s15",
+        "stand_r4_s17"
+      ],
+      [
+        "stand_r4_s17",
+        "stand_r4_s19"
+      ],
+      [
+        "stand_r4_s19",
+        "stand_r4_s21"
+      ],
+      [
+        "stand_r4_s21",
+        "stand_r4_s23"
+      ],
+      [
+        "stand_r4_s23",
+        "stand_r4_s25"
+      ],
+      [
+        "stand_r4_s25",
+        "stand_r4_s27"
+      ],
+      [
+        "stand_r4_s27",
+        "stand_r4_s29"
+      ],
+      [
+        "stand_r4_s29",
+        "stand_r4_s31"
+      ],
+      [
+        "stand_r4_s31",
+        "stand_r4_s33"
+      ],
+      [
+        "stand_r4_s33",
+        "aisle_e_r4"
+      ],
+      [
+        "walk_-17.6",
+        "west_-10.5"
+      ],
+      [
+        "west_-10.5",
+        "west_-7.0"
+      ],
+      [
+        "west_-7.0",
+        "west_-4.5"
+      ],
+      [
+        "west_-4.5",
+        "west_-1.5"
+      ],
+      [
+        "west_-1.5",
+        "west_1.5"
+      ],
+      [
+        "west_1.5",
+        "west_4.5"
+      ],
+      [
+        "west_4.5",
+        "west_7.0"
+      ],
+      [
+        "terrace_r1_s1",
+        "west_-4.5"
+      ],
+      [
+        "terrace_r1_s1",
+        "terrace_r1_s2"
+      ],
+      [
+        "terrace_r1_s2",
+        "terrace_r1_s3"
+      ],
+      [
+        "terrace_r1_s3",
+        "west_-1.5"
+      ],
+      [
+        "terrace_r1_s3",
+        "terrace_r1_s4"
+      ],
+      [
+        "terrace_r1_s4",
+        "terrace_r1_s5"
+      ],
+      [
+        "terrace_r1_s5",
+        "west_1.5"
+      ],
+      [
+        "terrace_r1_s5",
+        "terrace_r1_s6"
+      ],
+      [
+        "terrace_r1_s6",
+        "terrace_r1_s7"
+      ],
+      [
+        "terrace_r1_s7",
+        "west_4.5"
+      ],
+      [
+        "terrace_r2_s1",
+        "terrace_r1_s1"
+      ],
+      [
+        "terrace_r2_s1",
+        "terrace_r2_s2"
+      ],
+      [
+        "terrace_r2_s2",
+        "terrace_r2_s3"
+      ],
+      [
+        "terrace_r2_s3",
+        "terrace_r2_s4"
+      ],
+      [
+        "terrace_r2_s4",
+        "terrace_r2_s5"
+      ],
+      [
+        "terrace_r2_s5",
+        "terrace_r2_s6"
+      ],
+      [
+        "terrace_r2_s6",
+        "terrace_r2_s7"
+      ],
+      [
+        "terrace_r2_s7",
+        "terrace_r1_s7"
+      ],
+      [
+        "terrace_r3_s1",
+        "terrace_r2_s1"
+      ],
+      [
+        "terrace_r3_s1",
+        "terrace_r3_s2"
+      ],
+      [
+        "terrace_r3_s2",
+        "terrace_r3_s3"
+      ],
+      [
+        "terrace_r3_s3",
+        "terrace_r3_s4"
+      ],
+      [
+        "terrace_r3_s4",
+        "terrace_r3_s5"
+      ],
+      [
+        "terrace_r3_s5",
+        "terrace_r3_s6"
+      ],
+      [
+        "terrace_r3_s6",
+        "terrace_r3_s7"
+      ],
+      [
+        "terrace_r3_s7",
+        "terrace_r2_s7"
+      ],
+      [
+        "walk_17.8",
+        "east_1"
+      ],
+      [
+        "east_1",
+        "east_2"
+      ],
+      [
+        "deck_18.9",
+        "deck_20.3"
+      ],
+      [
+        "deck_20.3",
+        "deck_21.6"
+      ],
+      [
+        "deck_21.6",
+        "deck_23.0"
+      ],
+      [
+        "deck_23.0",
+        "deck_24.4"
+      ],
+      [
+        "deck_24.4",
+        "deck_26.0"
+      ],
+      [
+        "deck_26.0",
+        "deck_27.2"
+      ],
+      [
+        "deck_27.2",
+        "deck_28.0"
+      ],
+      [
+        "east_1",
+        "deck_18.9"
+      ],
+      [
+        "deck_27.2",
+        "deck_steps"
+      ],
+      [
+        "deck_steps",
+        "gate_-8.7"
+      ],
+      [
+        "gate_-8.7",
+        "gate_-4.0"
+      ],
+      [
+        "gate_-4.0",
+        "gate_-0.4"
+      ],
+      [
+        "gate_-0.4",
+        "gate_2.4"
+      ],
+      [
+        "gate_2.4",
+        "gate_5.2"
+      ],
+      [
+        "gate_5.2",
+        "gate_9.0"
+      ],
+      [
+        "gate_9.0",
+        "gate_13.0"
+      ],
+      [
+        "gate_13.0",
+        "gate_17.5"
+      ],
+      [
+        "warmup_1",
+        "warmup_5"
+      ],
+      [
+        "warmup_1",
+        "warmup_2"
+      ],
+      [
+        "warmup_2",
+        "warmup_6"
+      ],
+      [
+        "warmup_2",
+        "warmup_3"
+      ],
+      [
+        "warmup_3",
+        "warmup_7"
+      ],
+      [
+        "warmup_3",
+        "warmup_4"
+      ],
+      [
+        "warmup_4",
+        "warmup_8"
+      ],
+      [
+        "warmup_5",
+        "warmup_9"
+      ],
+      [
+        "warmup_5",
+        "warmup_6"
+      ],
+      [
+        "warmup_6",
+        "warmup_10"
+      ],
+      [
+        "warmup_6",
+        "warmup_7"
+      ],
+      [
+        "warmup_7",
+        "warmup_11"
+      ],
+      [
+        "warmup_7",
+        "warmup_8"
+      ],
+      [
+        "warmup_8",
+        "warmup_12"
+      ],
+      [
+        "warmup_9",
+        "warmup_10"
+      ],
+      [
+        "warmup_10",
+        "warmup_11"
+      ],
+      [
+        "warmup_11",
+        "warmup_12"
+      ],
+      [
+        "east_2",
+        "warmup_1"
+      ],
+      [
+        "warmup_10",
+        "gate_-0.4"
+      ],
+      [
+        "warmup_12",
+        "gate_5.2"
+      ],
+      [
+        "west_7.0",
+        "near_-17.3"
+      ],
+      [
+        "near_-17.3",
+        "near_-14.0"
+      ],
+      [
+        "near_-14.0",
+        "near_-10.0"
+      ],
+      [
+        "near_-10.0",
+        "near_-6.0"
+      ],
+      [
+        "near_-6.0",
+        "near_-2.0"
+      ],
+      [
+        "near_-2.0",
+        "near_2.0"
+      ],
+      [
+        "near_2.0",
+        "near_6.0"
+      ],
+      [
+        "near_6.0",
+        "near_10.0"
+      ],
+      [
+        "near_10.0",
+        "near_14.0"
+      ],
+      [
+        "near_14.0",
+        "near_17.3"
+      ],
+      [
+        "near_17.3",
+        "gate_13.0"
+      ],
+      [
+        "near_17.3",
+        "warmup_4"
+      ],
+      [
+        "bench_home_1",
+        "bench_home_2"
+      ],
+      [
+        "bench_home_2",
+        "bench_home_3"
+      ],
+      [
+        "bench_home_3",
+        "bench_home_4"
+      ],
+      [
+        "bench_home_4",
+        "bench_home_5"
+      ],
+      [
+        "bench_home_end_w",
+        "bench_home_1"
+      ],
+      [
+        "bench_home_end_w",
+        "walk_-7.0"
+      ],
+      [
+        "bench_home_end_e",
+        "bench_home_5"
+      ],
+      [
+        "bench_home_end_e",
+        "walk_-2.0"
+      ],
+      [
+        "bench_away_1",
+        "bench_away_2"
+      ],
+      [
+        "bench_away_2",
+        "bench_away_3"
+      ],
+      [
+        "bench_away_3",
+        "bench_away_4"
+      ],
+      [
+        "bench_away_4",
+        "bench_away_5"
+      ],
+      [
+        "bench_away_end_w",
+        "bench_away_1"
+      ],
+      [
+        "bench_away_end_w",
+        "walk_2.0"
+      ],
+      [
+        "bench_away_end_e",
+        "bench_away_5"
+      ],
+      [
+        "bench_away_end_e",
+        "walk_7.0"
+      ],
+      [
+        "clubhouse_1",
+        "deck_20.3"
+      ],
+      [
+        "clubhouse_2",
+        "deck_20.3"
+      ],
+      [
+        "clubhouse_3",
+        "deck_23.0"
+      ],
+      [
+        "clubhouse_4",
+        "deck_23.0"
+      ],
+      [
+        "clubhouse_5",
+        "deck_20.3"
+      ],
+      [
+        "clubhouse_6",
+        "deck_21.6"
+      ],
+      [
+        "clubhouse_7",
+        "deck_24.4"
+      ],
+      [
+        "clubhouse_8",
+        "deck_26.0"
+      ],
+      [
+        "clubhouse_9",
+        "deck_27.2"
+      ],
+      [
+        "clubhouse_10",
+        "deck_27.2"
+      ]
+    ]
+  }
+}

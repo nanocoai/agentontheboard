@@ -222,7 +222,23 @@
     "pong": "neutral",
     "hug": "happy",
     "smoke": "content",
-    "smokeH": "neutral"
+    "smokeH": "neutral",
+    "run": "focus",
+    "dribble": "focus",
+    "kick": "focus",
+    "shoot": "excited",
+    "keeper": "focus",
+    "dive": "surprised",
+    "catch": "focus",
+    "hold": "content",
+    "throw": "focus",
+    "punt": "focus",
+    "tackle": "focus",
+    "poke": "focus",
+    "lunge": "surprised",
+    "fall": "surprised",
+    "airplane": "excited",
+    "kneeslide": "excited"
   },
   "faces": [
     "focus",
@@ -407,6 +423,150 @@
       "timeScale": 1,
       "face": "neutral",
       "officeOnly": false
+    },
+    "run": {
+      "duration": 0.6,
+      "keys": 19,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "dribble": {
+      "duration": 0.5,
+      "keys": 16,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "kick": {
+      "duration": 0.62,
+      "keys": 20,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "shoot": {
+      "duration": 0.85,
+      "keys": 27,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    },
+    "keeper": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "dive": {
+      "duration": 1.9,
+      "keys": 58,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "surprised",
+      "officeOnly": false
+    },
+    "catch": {
+      "duration": 1.1,
+      "keys": 34,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "hold": {
+      "duration": 2.4,
+      "keys": 73,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "content",
+      "officeOnly": false
+    },
+    "throw": {
+      "duration": 0.8,
+      "keys": 25,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "punt": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "tackle": {
+      "duration": 1.25,
+      "keys": 39,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "poke": {
+      "duration": 0.6,
+      "keys": 19,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "focus",
+      "officeOnly": false
+    },
+    "lunge": {
+      "duration": 0.9,
+      "keys": 28,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "surprised",
+      "officeOnly": false
+    },
+    "fall": {
+      "duration": 1.4,
+      "keys": 43,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "surprised",
+      "officeOnly": false
+    },
+    "airplane": {
+      "duration": 1.2,
+      "keys": 37,
+      "fps": 30,
+      "loop": true,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
+    },
+    "kneeslide": {
+      "duration": 1.6,
+      "keys": 49,
+      "fps": 30,
+      "loop": false,
+      "timeScale": 1,
+      "face": "excited",
+      "officeOnly": false
     }
   },
   "smack": {
@@ -430,7 +590,7 @@
   },
   "glb": {
     "file": "bot-blue.glb",
-    "bytes": 1124576,
+    "bytes": 1289032,
     "nodes": 15,
     "meshes": 2,
     "primitives": 8,
@@ -447,7 +607,7 @@
     "textures": 2,
     "skins": 1,
     "joints": 13,
-    "animations": 19,
+    "animations": 35,
     "vertices": 12664,
     "triangles": 23406
   }

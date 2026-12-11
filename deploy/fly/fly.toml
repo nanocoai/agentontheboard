@@ -1,0 +1,43 @@
+# Agent Office: one Office Server on Fly.io. deploy/fly/README.md has the steps. Run fly from the repository's top
+# folder (it is the build context) and name your app:
+#   fly deploy --config deploy/fly/fly.toml --app <your-app> --ha=false
+# - The server builds from server/Dockerfile (paths in this file are relative to this file).
+# - Its data (the store, the keys and the office.yaml that setup writes) is on the volume office_data at /data. The
+#   first deploy makes the volume, in primary_region.
+# - Fly's proxy is in front of it, so OFFICE_TRUST_PROXY is 1. The caller's address is in Fly-Client-IP, which Fly's
+#   proxy sets (the last X-Forwarded-For entry is the app's own address on Fly.io, the same for every caller).
+# - The public address: the image's start takes FLY_APP_NAME (https://<your-app>.fly.dev) when OFFICE_PUBLIC_URL
+#   is not set. For your own domain, set OFFICE_PUBLIC_URL under [env] before you open the setup link.
+
+primary_region = "iad"          # where the machine and its volume live: pick one near your team (fly platform regions)
+
+[build]
+  dockerfile = "../../server/Dockerfile"
+  ignorefile = "../../server/Dockerfile.dockerignore"
+
+[env]
+  OFFICE_TRUST_PROXY = "1"
+  OFFICE_CLIENT_IP_HEADER = "Fly-Client-IP"
+
+[[mounts]]
+  source = "office_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"    # the office keeps live connections and reads GitHub in the background
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

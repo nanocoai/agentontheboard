@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en" data-agent-office="loading">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>$GODOT_PROJECT_NAME</title>
+<!--
+  The web build's page (Godot's custom HTML shell, export preset "Web"): the canvas, and over it a loading screen
+  with the app's name and the download's progress. The loading screen stays until the app says what it shows
+  (window.agentOffice.shown, called by WebPage.shown in the app), so the first frames of a page that is still
+  starting are never seen. <html data-agent-office> keeps the page's state: loading, starting, connect, office,
+  people, or no-webgl, error and stalled (then #notice says why). "stalled" (no download progress for a minute while
+  the page was shown) goes away when the start goes on after all; the others stay. Everything comes from this folder:
+  no fonts or scripts from elsewhere.
+-->
+<style>
+html, body { margin: 0; padding: 0; height: 100%; background: #0a0f1e; overflow: hidden; }
+body { color: #eafffa; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Helvetica, Arial, sans-serif; touch-action: none; }
+#canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+#canvas:focus { outline: none; }
+#loading {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center;
+  background: radial-gradient(ellipse at 50% 38%, #18213d 0%, #0a0f1e 70%); transition: opacity 0.45s ease;
+}
+#loading.gone { opacity: 0; pointer-events: none; }
+#mark { width: 76px; height: 76px; filter: drop-shadow(0 0 24px rgba(95, 245, 210, 0.22)); }
+#name { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.3px; }
+#status { margin: 0; min-height: 1.45em; color: #8fa3c7; }
+#bar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: rgba(143, 163, 199, 0.18); overflow: hidden; }
+#fill { width: 0; height: 100%; border-radius: 3px; background: #5ff5d2; transition: width 0.2s linear; }
+#bar.busy #fill { width: 30%; animation: busy 1.4s ease-in-out infinite; }
+@keyframes busy { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+#hint { margin: 0; max-width: 420px; color: #8fa3c7; font-size: 13px; min-height: 1.45em; }
+#notice { display: none; max-width: 460px; padding: 14px 18px; border-radius: 12px; border: 1px solid #9b3943;
+  background: #3a2430; color: #f3e3e6; }
+#notice h2 { margin: 0 0 6px; font-size: 16px; }
+#notice p { margin: 0; }
+.failed #bar, .failed #status, .failed #hint { display: none; }
+.failed #notice { display: block; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="-1">Agent Office needs a browser that can draw on a canvas.</canvas>
+<noscript>Agent Office needs JavaScript.</noscript>
+<div id="loading" role="status" aria-live="polite">
+  <svg id="mark" aria-hidden="true" viewBox="0 0 128 128"><!-- the app's icon (app/icon.svg) -->
+    <path d="M64 14 L107 39 L107 89 L64 114 L21 89 L21 39 Z" fill="#5ff5d2" stroke="#06221d" stroke-width="6"/>
+    <circle cx="50" cy="62" r="7" fill="#06221d"/><circle cx="78" cy="62" r="7" fill="#06221d"/>
+    <path d="M48 80 Q64 92 80 80" fill="none" stroke="#06221d" stroke-width="6" stroke-linecap="round"/>
+  </svg>
+  <h1 id="name">Agent Office</h1>
+  <p id="status">Loading…</p>
+  <div id="bar" class="busy" aria-hidden="true"><div id="fill"></div></div>
+  <p id="hint"></p>
+  <div id="notice"></div>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+(function () {
+  'use strict';
+  const root = document.documentElement;
+  const loading = document.getElementById('loading');
+  const status = document.getElementById('status');
+  const bar = document.getElementById('bar');
+  const fill = document.getElementById('fill');
+  const hint = document.getElementById('hint');
+  const notice = document.getElementById('notice');
+  const FALLBACK_MS = 120000;   // the loading screen goes after this even when the app never says what it shows
+  const HINT_MS = 15000;        // then the page explains the wait (a first visit prepares the graphics)
+  const STALL_MS = 60000;       // no download progress for this long while the page is shown: the start has stalled
+  let hintTimer = 0;
+  let fallbackTimer = 0;
+
+  function state(s) { root.dataset.agentOffice = s; }
+
+  function fail(title, text, s) {
+    state(s || 'error');
+    loading.classList.add('failed');
+    notice.textContent = '';
+    const h = document.createElement('h2');
+    h.textContent = title;
+    const p = document.createElement('p');
+    p.textContent = text;
+    notice.append(h, p);
+    clearTimeout(hintTimer);
+    clearTimeout(fallbackTimer);
+  }
+
+  // The watchdog's notice ("stalled") can be wrong: the start goes on, and more progress, the start's end or the
+  // app's first screen take the notice away. The other notices stay.
+  function recover() {
+    if (root.dataset.agentOffice !== 'stalled') return;
+    loading.classList.remove('failed');
+    notice.textContent = '';
+    state('loading');
+  }
+
+  function hide() {
+    clearTimeout(hintTimer);
+    clearTimeout(fallbackTimer);
+    if (!loading.classList.contains('gone')) {
+      loading.classList.add('gone');
+      setTimeout(() => loading.remove(), 600);
+    }
+  }
+
+  // The app calls this (WebPage.shown) with what it shows: connect, office (the floors are drawn), people.
+  window.agentOffice = {
+    shown(what) {
+      recover();
+      const now = root.dataset.agentOffice;
+      // "office" can come just after "people": the floors' first frame is drawn after the people have loaded
+      if (now === 'error' || now === 'no-webgl' || (what === 'office' && now === 'people')) return;
+      state(String(what));
+      hide();
+    },
+  };
+
+  const mb = (n) => (n / 1e6).toFixed(n < 1e7 ? 1 : 0);
+
+  function probeWebGL2() {
+    try {
+      const c = document.createElement('canvas');
+      return !!(window.WebGL2RenderingContext && c.getContext('webgl2'));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  if (!probeWebGL2()) {
+    fail('This browser cannot show the office',
+      'Agent Office needs WebGL 2. Turn on hardware acceleration in the browser\'s settings, or open the page in a ' +
+      'recent Chrome, Edge, Firefox or Safari.', 'no-webgl');
+    return;
+  }
+  if (typeof Engine === 'undefined') {   // index.js did not load
+    fail('Agent Office could not start', 'Its files did not load. Check the connection, then reload the page.');
+    return;
+  }
+  const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+  if (missing.length !== 0) {
+    fail('This browser cannot run Agent Office', 'It is missing: ' + missing.join('; ') + '.');
+    return;
+  }
+
+  // A start that fails on the way may never settle (index.wasm did not download, or did not start). A rejection
+  // nobody handled says so instead of "Loading…" for ever, and so does no progress for STALL_MS while the page is
+  // shown (the watchdog; the start may still end well: recover()). Godot reports the progress from animation
+  // frames, which stop while the page is hidden (a background tab), so the time hidden never counts.
+  const starting = () => root.dataset.agentOffice === 'loading' || root.dataset.agentOffice === 'stalled';
+  window.addEventListener('unhandledrejection', (e) => {
+    if (!starting()) return;
+    console.error(e.reason);
+    fail('Agent Office could not start',
+      e.reason instanceof Error ? e.reason.message : String(e.reason || 'An unknown error.'));
+  });
+  let progressAt = Date.now();
+  document.addEventListener('visibilitychange', () => { progressAt = Date.now(); });
+  const watchdog = setInterval(() => {
+    if (!starting()) clearInterval(watchdog);
+    else if (document.hidden) progressAt = Date.now();
+    else if (root.dataset.agentOffice === 'loading' && Date.now() - progressAt > STALL_MS) {
+      fail('Agent Office could not start', 'Its files stopped loading. Check the connection, then reload the page.',
+        'stalled');
+    }
+  }, 1000);
+
+  const engine = new Engine(GODOT_CONFIG);
+  engine.startGame({
+    onProgress(current, total) {
+      progressAt = Date.now();
+      recover();
+      if (current > 0 && total > 0) {
+        bar.classList.remove('busy');
+        fill.style.width = Math.min(100, (100 * current) / total).toFixed(1) + '%';
+        status.textContent = 'Loading · ' + mb(current) + ' of ' + mb(total) + ' MB';
+      }
+    },
+  }).then(() => {
+    recover();
+    if (root.dataset.agentOffice !== 'loading') return;   // the app has already said what it shows
+    state('starting');
+    status.textContent = 'Opening the office…';
+    bar.classList.add('busy');
+    hintTimer = setTimeout(() => {
+      hint.textContent = 'The first visit prepares the office\'s graphics for this computer. It can take a minute; ' +
+        'the next visits are quicker.';
+    }, HINT_MS);
+    fallbackTimer = setTimeout(hide, FALLBACK_MS);
+  }, (err) => {
+    console.error(err);
+    fail('Agent Office could not start', err instanceof Error ? err.message : String(err || 'An unknown error.'));
+  });
+}());
+</script>
+</body>
+</html>

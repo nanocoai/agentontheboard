@@ -1,0 +1,16 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_albedo.png" id="1_2vlnq"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_normal.png" id="2_ydohu"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_orm.png" id="3_hacfg"]
+
+[resource]
+resource_name = "cone"
+albedo_color = Color(0.98, 0.45, 0.1, 1)
+albedo_texture = ExtResource("1_2vlnq")
+orm_texture = ExtResource("3_hacfg")
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_ydohu")
+uv1_scale = Vector3(1.6666666, 1.6666666, 1.6666666)
+texture_filter = 5

@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/factory_wall/factory_wall_diff_1k.jpg" id="1_t0nj6"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/factory_wall/factory_wall_nor_gl_1k.jpg" id="2_xc8kx"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/factory_wall/factory_wall_arm_1k.jpg" id="3_0t7ns"]
+
+[resource]
+resource_name = "under_roof"
+albedo_color = Color(0.9, 0.91, 0.9, 1)
+albedo_texture = ExtResource("1_t0nj6")
+orm_texture = ExtResource("3_0t7ns")
+normal_enabled = true
+normal_texture = ExtResource("2_xc8kx")
+uv1_scale = Vector3(0.33333334, 0.33333334, 0.33333334)
+texture_filter = 5

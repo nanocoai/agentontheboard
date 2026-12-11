@@ -2,7 +2,10 @@ class_name Markdown
 extends RefCounted
 ## A small, safe part of markdown for text from tools (asks, news): **bold**, `code`, lists, headings and links,
 ## as BBCode for a RichTextLabel. Everything else is plain text: square brackets in the source are escaped first,
-## so a source cannot add its own BBCode (no images, no colours, no tags). Links: http and https only.
+## so a source cannot add its own BBCode (no images, no colours, no tags). Links: http and https only, each address
+## percent-encoded by BoardMarkdown.safe_url (all but letters, digits and -._~:/?#@!$&()*+,;=%), so no quote or
+## bracket stays in a [url=...] tag: a " or ' there hid the words after the link, up to the next quote. An address
+## safe_url refuses (no host, too long) stays text.
 
 static var _link: RegEx
 static var _bold: RegEx
@@ -40,8 +43,23 @@ static func to_bbcode(text: String) -> String:
 	text = "\n".join(lines)
 	text = _bold.sub(text, "[b]$1[/b]", true)
 	text = _code.sub(text, "[code]$1[/code]", true)
-	text = _url.sub(text, "[url=$1]$1[/url]", true)
+	text = _addresses(text)
 	for k in links.size():
 		var label := String(links[k][0]).replace("[", "[lb]")
-		text = text.replace("\u0001%d\u0001" % k, "[url=%s]%s[/url]" % [String(links[k][1]).replace("]", "%5D"), label])
+		var address := BoardMarkdown.safe_url(String(links[k][1]))
+		text = text.replace("\u0001%d\u0001" % k, ("[url=%s]%s[/url]" % [address, label]) if not address.is_empty() else label)
 	return text
+
+
+## The bare web addresses in `text` as links, each to its encoded address; one safe_url refuses stays text.
+static func _addresses(text: String) -> String:
+	var out := PackedStringArray()
+	var at := 0
+	for m in _url.search_all(text):
+		var raw := m.get_string(1)
+		var address := BoardMarkdown.safe_url(raw)
+		out.append(text.substr(at, m.get_start(1) - at))
+		out.append(("[url=%s]%s[/url]" % [address, raw]) if not address.is_empty() else raw)
+		at = m.get_end(1)
+	out.append(text.substr(at))
+	return "".join(out)

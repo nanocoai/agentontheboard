@@ -7,7 +7,7 @@ The Office Server keeps its dependencies few and permissive. Versions are pinned
 
 | Package | Version | License | Why |
 |---------|---------|---------|-----|
-| ajv | 8.20.0 | MIT | JSON Schema validation (office.yaml, webhook documents, actions against `spec/v0`) |
+| ajv | 8.20.0 | MIT | JSON Schema validation (office.yaml, webhook documents, actions against `spec/v0`): the validators are made at build time (`tools/validators.ts`), so at run time only ajv's small helpers are used |
 | ajv-formats | 3.0.1 | MIT | `date-time`, `uri` and other formats for ajv |
 | jose | 6.2.19 | MIT | OIDC: JWT checks against the identity provider's JWKS |
 | ws | 8.23.1 | MIT | The live WebSocket at `/v0/live` |

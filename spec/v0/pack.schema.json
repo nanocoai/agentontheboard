@@ -62,6 +62,7 @@
         "id": { "type": "string" },
         "name": { "type": "string" },
         "units": { "const": "m" },
+        "world": { "type": "string", "description": "The world that draws this layout (soccer, padel); without it, the world the feed's theme names (spec/docs/packs.md, \"The soccer ground layout\")." },
         "details": { "type": "string", "description": "Optional JSON file inside the pack with the layout's dressing, which the client draws: signs (place, size and kind; the words come from the feed), effects (light pools, sunbeams, dust, steam), lights with day and evening values, the look (sky, fog, glow, grade), the desks (their parts and the spots where shop items stand) and fixtures (where office upgrades stand). Keys in the layout entry win over the same keys in this file; entries with an id in both lists (rooms, seats) are merged: the entry's keys win and the file adds the rest (a room's door, a seat's chair)." },
         "floors": {
           "type": "array",
@@ -85,6 +86,7 @@
               "id": { "type": "string" }, "floor": { "type": "string" },
               "position": { "$ref": "#/$defs/vec3" }, "facing": { "type": "number", "description": "Yaw in radians, 0 = +Z." },
               "pose": { "enum": ["stand", "sit"] },
+              "group": { "type": "string", "description": "A world's place for the seat: stands, bench_home, bench_away, warmup, clubhouse (spec/docs/packs.md); none: stands." },
               "fill_order": { "type": "integer", "minimum": 0, "description": "People without a seat, or with one the layout lacks, take the free seats in this order, lowest first. Seats without it are never given out that way." }
             }
           }
@@ -96,7 +98,7 @@
             "required": ["id", "purpose"],
             "properties": {
               "id": { "type": "string" }, "floor": { "type": "string" },
-              "purpose": { "enum": ["desks", "focus", "meeting", "lounge", "terrace", "kitchen", "smoke", "court", "stairs", "other"] },
+              "purpose": { "enum": ["desks", "focus", "meeting", "lounge", "terrace", "kitchen", "smoke", "court", "stairs", "pitch", "stands", "bench", "warmup", "clubhouse", "shop", "board", "standing", "other"] },
               "bounds": { "type": "array", "items": { "$ref": "#/$defs/vec3" }, "minItems": 2, "maxItems": 2 },
               "spots": { "type": "array", "items": { "$ref": "#/$defs/vec3" } },
               "facing": { "type": "number", "description": "Yaw in radians (0 = +Z) that people face at the room's spots; without it they face the room's middle." },
@@ -113,7 +115,9 @@
             "required": ["id", "position", "target"],
             "properties": {
               "id": { "type": "string" }, "position": { "$ref": "#/$defs/vec3" }, "target": { "$ref": "#/$defs/vec3" },
-              "fov": { "type": "number" }
+              "fov": { "type": "number" },
+              "view": { "type": "string", "description": "A world's camera view (overview, broadcast, ...): the HUD's camera button goes through them." },
+              "name": { "type": "string", "description": "The view's name for people." }
             }
           }
         }
@@ -127,14 +131,29 @@
         "name": { "type": "string" },
         "description": { "type": "string", "maxLength": 200, "description": "One line for the shop." },
         "kind": {
-          "enum": ["wearable", "desk", "office", "collectible", "pet", "other"],
-          "description": "wearable (slot hat, back, aura or smack), desk (place desk or floor), office (a fixture, such as an office upgrade), collectible (a card), pet (a companion: `pet` names its cast entry), other."
+          "enum": ["wearable", "desk", "office", "collectible", "pet", "emote", "other"],
+          "description": "wearable (slot hat, back, outfit, aura, smack, shirt, feet, hands or neck), desk (place desk, floor or shelf), office (a fixture, such as an office upgrade), collectible (a card), pet (a companion: `pet` names its cast entry), emote (a celebration: `act` names it), other (such as a racket)."
         },
         "tab": { "type": "string" },
-        "slot": { "type": "string", "description": "Wearables: hat, back, outfit, aura, smack (and smoke, racket, which a client may not show yet). Furniture: deskset, chair. Always at the desk: gear. Pets: pet." },
+        "slot": { "type": "string", "description": "Wearables: hat, back, outfit, aura, smack, shirt, feet, hands, neck (and smoke, which a client may not show yet). Emotes: celebration. Padel rackets: racket. Furniture: deskset, chair. Always at the desk: gear. Pets: pet." },
         "fits": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "Outfits: the cast entries of this pack (ids) whose bodies it is made for. Only they wear it; without it, anyone does." },
         "covers_head": { "type": "boolean", "description": "Outfits: it brings its own headwear, so a worn hat steps aside while it is on." },
-        "place": { "enum": ["desk", "floor"], "description": "Desk items: on the desk top (default) or on the floor beside the desk." },
+        "themes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["office", "soccer", "padel"] }, "description": "The worlds it is for (docs/packs.md, \"Themes\"). Without it, every world. A world's shop sells only what is for its theme." },
+        "shirt": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pattern", "colours", "number"],
+          "description": "Shirts (slot shirt): how the client draws it on the wearer's body (docs/packs.md, \"Sport gear\"). The model is the shop's picture.",
+          "properties": {
+            "pattern": { "enum": ["plain", "stripes", "hoops", "sash", "halves"] },
+            "colours": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }, "description": "The main colour, the second, and the number's (the second without it)." },
+            "number": { "type": "integer", "minimum": 0, "maximum": 99 }
+          }
+        },
+        "act": { "enum": ["knee-slide", "airplane", "backflip"], "description": "Emotes (slot celebration): the client's built-in celebration it plays." },
+        "keeper": { "type": "boolean", "description": "Gloves (slot hands): a keeper's gloves, worn in a match by the player in goal only." },
+        "band": { "type": "boolean", "description": "Hats: a band that goes round the head (a headband); the client fits it to the wearer's head." },
+        "place": { "enum": ["desk", "floor", "shelf"], "description": "Desk items: on the desk top (default), on the floor beside the desk, or on the world's trophy shelf (a trophy)." },
         "model": { "type": "string", "description": "glTF binary in the pack: a mesh tree with no skin and no animation clips, metres, +Y up, +Z the front; its origin is the slot's anchor (docs/packs.md, \"Items\"). The parts its motion names are nodes of their own." },
         "icon": { "type": "string", "description": "256 x 256 PNG with a clear background, for the shop." },
         "fx": { "type": "string", "description": "Auras: a built-in effect of the client (ring, sparkles, lightning, galaxy). Unknown names show nothing." },

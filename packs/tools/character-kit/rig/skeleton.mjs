@@ -9,13 +9,17 @@
 //   rest               how far the arms hang below level at rest (radians, 1.25 by default)
 //   propBend           the prop arm's elbow bend at rest (0 = hanging straight; 1.35 holds a prop up in front)
 export const BONE_NAMES = ['root', 'pelvis', 'body', 'hipL', 'kneeL', 'hipR', 'kneeR', 'armS', 'armE', 'cardS', 'cardE', 'cards', 'hand'];
+// The classroom's characters (rig.school) have one bone more, `skirt`: on the pelvis, where the pelvis binds, so standing
+// a skirt on it moves as on the pelvis. The seated moves lift it (rig/moves.mjs SCHOOL_SEAT.skirt, a position key in
+// each clip), so a skirt's or a pinafore's back and sides rest on the chair's seat instead of hanging through it.
+export const SCHOOL_BONE_NAMES = [...BONE_NAMES, 'skirt'];
+export const boneNamesOf = (R) => (R && R.school ? SCHOOL_BONE_NAMES : BONE_NAMES);
 
 export const RIG_DEFAULTS = { pelvis: [0, 0.22, 0], hipZ: 0.085, kneeY: 0.11, armX: 0, armY: 0.5, sh: 0.3, el: 0.43, hand: 0.57, rest: 1.25, propBend: 0 };
 
 // [name, parent, world bind position]
 export function boneLayout(R) {
-  const P = R.pelvis;
-  return [
+  const P = R.pelvis, L = [
     ['root', null, [0, 0, 0]],
     ['pelvis', 'root', P],
     ['body', 'pelvis', P],
@@ -25,9 +29,11 @@ export function boneLayout(R) {
     ['cardS', 'body', [R.armX, R.armY, R.sh]], ['cardE', 'cardS', [R.armX, R.armY, R.el]], ['cards', 'cardE', [R.armX, R.armY, R.hand]],
     ['hand', 'armE', [R.armX, R.armY, -R.hand]],
   ];
+  if (R.school) L.push(['skirt', 'pelvis', P]);
+  return L;
 }
 
-// three.js bones at bind (T-pose, no rotations): { bones: {name: Bone}, list: [Bone] in BONE_NAMES order, world: {name: [x,y,z]} }
+// three.js bones at bind (T-pose, no rotations): { bones: {name: Bone}, list: [Bone] in boneNamesOf(R) order, world: {name: [x,y,z]} }
 export function makeSkeleton(THREE, R) {
   const L = boneLayout(R), bones = {}, list = [], world = {};
   for (const [name, parent, p] of L) {

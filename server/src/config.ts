@@ -1,16 +1,20 @@
-// office.yaml: one organization's office. Loaded, validated against schema/office.schema.json, merged with the
-// overrides file the admin page writes (office.overrides.yaml next to it), the default rules and the default catalogue.
+// office.yaml: one organization's office. Validated against schema/office.schema.json, merged with the overrides the
+// admin page writes (office.overrides.yaml next to it), the default rules and the default catalogue. buildConfig does
+// that from objects; on Node, loadConfig reads the two files for it, and a ConfigSource keeps an office's config and
+// the admin page's edits (configFiles: those files).
 import { readFileSync, existsSync, writeFileSync, renameSync } from 'node:fs';
-import { dirname, resolve, join } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { Ajv2020 } from 'ajv/dist/2020.js';
-import addFormatsModule from 'ajv-formats';
+import { catalogForTheme, themeProblems } from './shop-themes.ts';
+import * as validators from './generated/validators.js';
+import { defaults } from './defaults.ts';
 import type { Privacy } from './types.ts';
 import { isWeekday, type Weekday, type WorkHours } from './time.ts';
+import { themeOf, worldOf, worldProblem, THEME_PRESET, type ThemeLook, type WorldConfig } from './world.ts';
+import { feedLayout, layoutWorld, type LayoutRef, type LayoutWing } from './world-layout.ts';
+import { sportPreset, sportProblem, type SportRules } from './activity/sport.ts';
 
-export const SERVER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SPEC = 'agent-office-feed/0.1';
 export const SERVER_VERSION = '0.1.0';
 
@@ -24,6 +28,8 @@ export interface PersonConfig {
   player?: boolean;
   avatar?: { cast: string; name?: string; colour?: string; companion?: string };
   seat?: string;
+  /** One of office.layout.wings, by id: the person's card names it. */
+  wing?: string;
   title?: string;
   tagline?: string;
   joined_at?: string;
@@ -50,7 +56,8 @@ export interface SourceConfig {
   options?: Record<string, unknown>;
 }
 export interface AuthConfig {
-  type: 'oidc' | 'none';
+  /** github: the office is its own OpenID Connect provider and people sign in with GitHub (oauth.ts). */
+  type: 'oidc' | 'none' | 'github';
   issuer?: string;
   client_id?: string;
   audience?: string;
@@ -58,6 +65,8 @@ export interface AuthConfig {
   redirect_uris?: string[];
   /** Phones sign in with a code (RFC 8628): true when the provider lets the client use it, false never; unset: when the provider offers it. */
   device_grant?: boolean;
+  /** The provider takes the Android app's own return address (<package>:/oauth/callback, RFC 8252 7.1). */
+  app_redirect?: boolean;
   jwks_uri?: string;
   /** Token claim that names the person (email, sub, preferred_username, ...). */
   person_claim?: string;
@@ -73,6 +82,27 @@ export interface AuthConfig {
   impersonate?: boolean;
   /** Clients send the access token (default) or the ID token when the provider issues opaque access tokens. */
   token?: 'access' | 'id';
+  /** oidc: someone the provider signs in who is not in people yet is added at their first sign-in, unless the world
+   * is full (the provider decides who may sign in, as a hosting service that keeps each office's members does). */
+  add_members?: boolean;
+  /** oidc: the client id of the office's own pages (the office in a browser at /play, the board page). With it they
+   * sign people in through the provider (rp.ts); without it they offer the apps only. */
+  web_client_id?: string;
+  /** oidc: the environment variable with the pages' client secret, for a provider that gives web clients one. */
+  web_client_secret_env?: string;
+  /** oidc: where this server itself calls the provider (its metadata, keys and token endpoint), when that is not the
+   * issuer's address (a hosting service that runs the provider next to the office). Browsers and apps use the issuer. */
+  backchannel_url?: string;
+  /** github only: whose members may sign in (the account the office's GitHub App is installed on). */
+  github?: {
+    account: string; account_type?: 'org' | 'user';
+    /** The account's numeric id: a personal account's office lets in only this id (a login can be renamed). */
+    account_id?: number;
+    /** A member who is nobody yet is added at their first sign-in (default true). */
+    add_members?: boolean;
+    /** Sign-in with a code (RFC 8628), default true. */
+    device_grant?: boolean;
+  };
 }
 export interface PackConfig {
   id: string;
@@ -97,14 +127,21 @@ export interface OfficeSection {
   name: string;
   timezone: string;
   work_hours: WorkHours;
-  theme?: { sign_text?: string; accent?: string; logo_url?: string };
-  layout: { ref: string; floors?: string[] };
+  /** The office's look (office.theme's object form, without its kind; the world's theme is cfg.world.theme). */
+  theme?: ThemeLook;
+  /** The people limit as office.yaml has it (the limit in force is cfg.world.max_players). */
+  max_players?: number;
+  /** As office.yaml has it, else the theme's layout (world.ts THEME_LAYOUT); a sport world's office layout gives way
+   *  to the theme's (world-layout.ts), and its wings with it. */
+  layout: LayoutRef;
   packs?: PackConfig[];
   currency?: { name?: string; symbol?: string };
   features?: Record<string, boolean>;
   links?: Record<string, string>;
 }
-export interface ServerSection { port?: number; host?: string; data_dir?: string; public_url?: string; cors_origins?: string[]; trust_proxy?: boolean }
+export interface ServerSection { port?: number; host?: string; data_dir?: string; public_url?: string; cors_origins?: string[]; trust_proxy?: boolean; client_ip_header?: string; proxy_hops?: number; download_url?: string;
+  /** A hosting service's page where an admin gives the world's own AI key (the admin page's AI card links it). */
+  ai_key_url?: string }
 /** horizon: a roadmap item comes next or later. state: where an idea is (open, planned, building, done, declined). */
 export interface NewsConfig { id: string; at: string; kind: 'new' | 'fix' | 'roadmap' | 'request' | 'note'; title: string; body?: string; by?: string; state?: string; horizon?: 'next' | 'later' }
 
@@ -116,7 +153,9 @@ export interface EarnRule {
   coins?: number;
   key?: string[];
   not_self?: boolean | string;
-  max_per_day?: { n: number; by: string[] };
+  /** At most n payments per office day for the same `by` group. `source_types`: the cap counts and limits only the
+   *  events of sources of these types (e.g. [board]); events of other sources pay as if there were no cap. */
+  max_per_day?: { n: number; by: string[]; source_types?: string[] };
   skip_if_paid?: { rule: string };
   min_length?: number;
   text?: string;
@@ -130,6 +169,10 @@ export interface EarnRule {
 }
 export interface Rules {
   version: number;
+  /** office (rules/default.yaml) or sport (rules/sport.yaml over it): the theme picks it unless office.yaml says. */
+  preset?: 'office' | 'sport';
+  /** The sport preset's values (src/activity/sport.ts SPORT_LIMITS). */
+  sport?: SportRules;
   season: { number: number; start: string | null };
   window_days: number;
   fold_agents: boolean;
@@ -150,6 +193,8 @@ export interface Rules {
     expire_hours: number | null;
     /** A wait that closed and comes back costs nothing for this many days (reference behaviour). */
     reopen_lock_days: number;
+    /** The most XP the waits of one asker may cost one person in an office day, however many asks they send (null = no limit). */
+    max_per_pair_day?: number | null;
   };
   spend: {
     /** Items count at today's catalogue price (a price change refunds or charges owners); collectibles at the price paid. */
@@ -166,7 +211,7 @@ export const gameName = (g: string | undefined): string => { const s = String(g 
 // ---- catalogue ----
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'unique';
 export interface CatalogItem {
-  id: string; name: string; tab?: string; slot?: string; place?: 'desk' | 'floor' | 'gear';
+  id: string; name: string; tab?: string; slot?: string; place?: 'desk' | 'floor' | 'gear' | 'shelf';
   price: number; level_min?: number; rarity?: Rarity; item?: string; free?: boolean;
   only_for?: string[]; requires?: string[]; hidden?: boolean; auto_wear?: boolean;
   /** Game gear (a padel racket): power and control out of 10, and the edge, in percent, on every point of the lounge game. */
@@ -175,13 +220,17 @@ export interface CatalogItem {
   brand?: string;
   /** Colours of the item in games: the racket's face and rim (CSS hex). */
   colors?: { face?: string; rim?: string };
+  /** The worlds it is for (office, soccer, padel); without it, every world (shop-themes.ts). */
+  themes?: string[];
 }
-export interface CardConfig { id: string; name?: string; season: number; number?: string; price: number; item?: string; level_min?: number }
+export interface CardConfig { id: string; name?: string; season: number; number?: string; price: number; item?: string; level_min?: number; themes?: string[] }
 export interface Catalog {
-  tabs: Array<{ id: string; name: string; icon?: string }>;
+  /** themes: the worlds where this tab comes first. */
+  tabs: Array<{ id: string; name: string; icon?: string; themes?: string[] }>;
   items: CatalogItem[];
-  desk: { spots: number; big_spots: number; big_desks: string[]; floor_spots: number };
-  upgrades: Array<{ id: string; name?: string; goal: number; item?: string }>;
+  /** shelf_spots: how many trophies a person may show on the world's trophy shelf (place: shelf). */
+  desk: { spots: number; big_spots: number; big_desks: string[]; floor_spots: number; shelf_spots?: number };
+  upgrades: Array<{ id: string; name?: string; goal: number; item?: string; themes?: string[] }>;
   rooms: { max_days_ahead: number; list: Array<{ id: string; price_per_day: number; level_min?: number }> };
   /** name and icon: what the office calls its cards and their sign (apps say "cards" and 🃏 without them). */
   collectibles: { name?: string; icon?: string; room_for_cards: number; cards: CardConfig[] };
@@ -199,12 +248,17 @@ export interface Catalog {
 
 export interface OfficeConfig {
   office: OfficeSection;
+  /** The world: its theme, people limit, teams, bots and match calendar (world.ts). */
+  world: WorldConfig;
   people: PersonConfig[];
   sources: SourceConfig[];
   rules: Rules;
   shop: Catalog;
   auth: AuthConfig;
   admins: string[];
+  /** office.yaml's own list of admins (the admin page's list, when it has one, takes its place in admins): where the
+   *  office's people are kept elsewhere (a hosted world: its owner), they stay admins (member-changes.ts reports). */
+  fileAdmins?: string[];
   server: ServerSection;
   whats_new: NewsConfig[];
   demo?: { seeder?: boolean; seed?: number; interval_seconds?: number };
@@ -229,7 +283,20 @@ export interface Overrides {
   rules?: Record<string, unknown>;
   /** Extra people added on the admin page. */
   people?: PersonConfig[];
+  /** The office's name, time zone and work hours, as changed on the admin page (over office.yaml's). */
+  office?: { name?: string; timezone?: string; work_hours?: WorkHours; max_players?: number | null };
+  /** The admins, as set on the admin page (in place of office.yaml's list). */
+  admins?: string[];
+  /** auth github: whether a member who is nobody yet joins at their first sign-in (over auth.github.add_members). */
+  add_members?: boolean;
+  /** Agents removed on the admin page (board/agent-ids.ts): each id stays taken, and its owner is kept, so that its
+   *  posts stay the owner's side, until the owner deletes all their activity or leaves the office. */
+  removed_agents?: RemovedAgent[];
+  /** The ids of people removed on the admin page (board/agent-ids.ts), and nothing else of them: each id stays
+   *  taken, so that nobody new gets it, and with it what the person left. */
+  removed_people?: string[];
 }
+export interface RemovedAgent { id: string; owner?: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 /** Deep merge: objects merge key by key, arrays and scalars replace, undefined keeps the base. */
@@ -242,25 +309,19 @@ export function merge<T>(base: T, over: unknown): T {
 }
 const readYaml = (p: string): unknown => YAML.parse(readFileSync(p, 'utf8'));
 
-let ajvInst: Ajv2020 | null = null;
-export function ajv(): Ajv2020 {
-  if (!ajvInst) {
-    ajvInst = new Ajv2020({ allErrors: true, strict: false, useDefaults: false });
-    const addFormats = (addFormatsModule as unknown as { default?: (a: Ajv2020) => void }).default ?? (addFormatsModule as unknown as (a: Ajv2020) => void);
-    addFormats(ajvInst);
-  }
-  return ajvInst;
-}
-export function schemaErrors(schemaFile: string, doc: unknown): string[] {
-  const a = ajv();
-  const schema = JSON.parse(readFileSync(schemaFile, 'utf8'));
-  const v = a.getSchema(schema.$id) || a.compile(schema);
+/** The schemas the server checks documents against: office (office.yaml), event (a webhook's or a rest source's
+ *  document) and actions (an action request). Their validators are made at build time (tools/validators.ts writes
+ *  src/generated/validators.js): no schema is compiled at run time. */
+export type SchemaName = keyof typeof validators;
+/** Why a document does not fit the schema: at most 20 lines, none when it fits. */
+export function schemaErrors(schema: SchemaName, doc: unknown): string[] {
+  const v = validators[schema];
   if (v(doc)) return [];
   return (v.errors || []).slice(0, 20).map((e) => `${e.instancePath || '/'} ${e.message}${e.params ? ' ' + JSON.stringify(e.params) : ''}`);
 }
 
-export function defaultRules(): Rules { return readYaml(join(SERVER_ROOT, 'rules', 'default.yaml')) as Rules; }
-export function defaultCatalog(): Catalog { return readYaml(join(SERVER_ROOT, 'catalog', 'default.yaml')) as Catalog; }
+export function defaultRules(): Rules { return defaults().rules(); }
+export function defaultCatalog(): Catalog { return defaults().catalog(); }
 
 /** Merge a shop section over a catalogue: `catalog:` names a file (or default), `items` add or replace by id, `remove` drops ids. */
 function buildCatalog(shop: Record<string, unknown> | undefined, dir: string): Catalog {
@@ -276,22 +337,47 @@ function buildCatalog(shop: Record<string, unknown> | undefined, dir: string): C
   }
   if (Array.isArray(remove)) cat.items = cat.items.filter((x) => !remove.includes(x.id));
   if (isObj(prices)) for (const it of cat.items) if (typeof prices[it.id] === 'number') it.price = prices[it.id];
+  const bad = themeProblems(cat);
+  if (bad.length) throw new ConfigError(`the shop's catalogue is not valid:\n  ${bad.join('\n  ')}`);
   return cat;
 }
 
 export class ConfigError extends Error {}
 
+/** Where a config comes from: its file and folder (relative paths in it start there) and where the admin page's edits
+ *  are kept. A runtime without files names its own (no file is read for them). */
+export interface ConfigOrigin { path: string; dir: string; overridesPath: string }
+
+/** office.yaml's document and the admin page's overrides, as objects: checked against the schema, merged over the
+ *  default rules and catalogue, and checked across fields. No file is read, unless the document names one (an
+ *  office's own catalogue in shop.catalog, a pack folder's pack.json for the layout). */
+export function buildConfig(raw: unknown, ov: Overrides, origin: ConfigOrigin): OfficeConfig {
+  checkSchema(raw);
+  // merged() changes what it is given (on Node, a fresh parse of the files): copies keep the caller's objects as they are
+  return merged(structuredClone(raw), structuredClone(ov), origin);
+}
+
+/** Node: office.yaml and the admin page's overrides file, read from disk and built (buildConfig). */
 export function loadConfig(path: string): OfficeConfig {
   const file = resolve(path);
   if (!existsSync(file)) throw new ConfigError(`config not found: ${file}`);
   const raw = readYaml(file);
-  const errs = schemaErrors(join(SERVER_ROOT, 'schema', 'office.schema.json'), raw);
-  if (errs.length) throw new ConfigError(`office.yaml is not valid:\n  ${errs.join('\n  ')}`);
-  const dir = dirname(file);
+  checkSchema(raw);
   // the admin page's edits: next to office.yaml, or where OFFICE_OVERRIDES_FILE says (the image keeps them in /data,
   // so office.yaml can be mounted read-only)
   const overridesPath = process.env.OFFICE_OVERRIDES_FILE ? resolve(process.env.OFFICE_OVERRIDES_FILE) : file.replace(/(\.ya?ml)?$/, '.overrides.yaml');
   const ov: Overrides = existsSync(overridesPath) ? ((readYaml(overridesPath) as Overrides) || {}) : {};
+  return merged(raw, ov, { path: file, dir: dirname(file), overridesPath });
+}
+
+function checkSchema(raw: unknown): void {
+  const errs = schemaErrors('office', raw);
+  if (errs.length) throw new ConfigError(`office.yaml is not valid:\n  ${errs.join('\n  ')}`);
+}
+
+/** The config from a document that fits the schema and the overrides. */
+function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin): OfficeConfig {
+  const { dir } = origin;
   const r = raw as Record<string, any>;
   const people: PersonConfig[] = [...(r.people || [])];
   for (const p of ov.people || []) { const i = people.findIndex((x) => x.id === p.id); if (i >= 0) people[i] = { ...people[i], ...p }; else people.push(p); }
@@ -305,39 +391,67 @@ export function loadConfig(path: string): OfficeConfig {
     }
     p.identities = cur;
   }
-  const rules = merge(merge(defaultRules(), r.rules), ov.rules);
-  const wh = r.office.work_hours || { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' };
-  const office: OfficeSection = { ...r.office, timezone: r.office.timezone || 'UTC', work_hours: wh };
+  // the world: its theme picks the layout and the rules preset unless office.yaml names them (world.ts)
+  const oo = isObj(ov.office) ? ov.office : {};
+  const world = worldOf(r.office, r.world, oo.max_players);
+  const preset = r.rules?.preset === 'sport' || r.rules?.preset === 'office' ? r.rules.preset : THEME_PRESET[world.theme];
+  const rules = merge(merge(merge(defaultRules(), preset === 'sport' ? sportPreset() : {}), r.rules), ov.rules);
+  rules.preset = preset;
+  // the admin page's settings win over office.yaml's (office.id stays: it names the office's data)
+  const wh = (isObj(oo.work_hours) ? oo.work_hours : null) || r.office.work_hours || { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' };
+  const { theme: _theme, ...rawOffice } = r.office as Record<string, unknown>;
+  const look = themeOf(r.office.theme).look;
+  const office: OfficeSection = { ...(rawOffice as unknown as OfficeSection), ...(look ? { theme: look } : {}), layout: feedLayout(world.theme, r.office.layout, (ref) => layoutWorld(ref, r.office.packs, dir)),
+    ...(typeof oo.name === 'string' && oo.name.trim() ? { name: oo.name.trim() } : {}), timezone: (typeof oo.timezone === 'string' && oo.timezone) || r.office.timezone || 'UTC', work_hours: wh };
+  // the admin page's list of admins, without anyone who is no longer in the office (none left: office.yaml's list)
+  const ovAdmins = (Array.isArray(ov.admins) ? ov.admins : []).map(String).filter((id) => people.some((p) => p.id === id));
+  let auth: AuthConfig = r.auth || { type: 'none' };
+  if (auth.type === 'github' && auth.github && typeof ov.add_members === 'boolean') auth = { ...auth, github: { ...auth.github, add_members: ov.add_members } };
   const cfg: OfficeConfig = {
     office,
+    world,
     people,
     sources: r.sources || [],
     rules,
-    shop: buildCatalog(r.shop, dir),
-    auth: r.auth || { type: 'none' },
-    admins: r.admins || [],
+    shop: catalogForTheme(buildCatalog(r.shop, dir), world.theme),
+    auth,
+    admins: ovAdmins.length ? ovAdmins : r.admins || [],
+    fileAdmins: r.admins || [],
     server: r.server || {},
     whats_new: r.whats_new || [],
     demo: r.demo,
     opening: r.opening,
-    path: file,
+    path: origin.path,
     dir,
-    overridesPath,
+    overridesPath: origin.overridesPath,
     hash: '',
   };
-  checkConfig(cfg);
+  // the office's own board is a source like any other (board/connector.ts), unless office.features.board is false
+  if (office.features?.board !== false && !cfg.sources.some((s) => s.type === 'board')) {
+    cfg.sources = [...cfg.sources, { id: cfg.sources.some((s) => s.id === 'board') ? 'office-board' : 'board', type: 'board', privacy: 'members' }];
+  }
+  checkConfig(cfg, Array.isArray(r.office.layout?.wings) ? r.office.layout.wings : []);
   cfg.hash = createHash('sha256').update(JSON.stringify({ ...cfg, path: undefined, dir: undefined, overridesPath: undefined })).digest('hex').slice(0, 16);
   return cfg;
 }
 
-/** Cross-field checks the JSON Schema cannot express. */
-function checkConfig(c: OfficeConfig): void {
+/** Cross-field checks the JSON Schema cannot express. `wings`: the wings office.yaml lists (office.layout.wings),
+ *  whatever layout the world draws (a sport world draws its own, without them). */
+function checkConfig(c: OfficeConfig, wings: LayoutWing[]): void {
   const ids = new Set<string>();
   for (const p of c.people) {
     if (ids.has(p.id)) throw new ConfigError(`people: duplicate id ${p.id}`);
     ids.add(p.id);
   }
   for (const p of c.people) if (p.owner && !ids.has(p.owner)) throw new ConfigError(`people: ${p.id} has unknown owner ${p.owner}`);
+  // a person's wing is one of the wings office.yaml lists (by id), each with a name a card can show
+  const wingIds = new Set<string>();
+  for (const w of wings) {
+    if (wingIds.has(w.id)) throw new ConfigError(`office.layout.wings: duplicate id ${w.id}`);
+    if (!w.name.trim()) throw new ConfigError(`office.layout.wings: ${w.id} needs a name`);
+    wingIds.add(w.id);
+  }
+  for (const p of c.people) if (p.wing && !wingIds.has(p.wing)) throw new ConfigError(`people: ${p.id}'s wing ${p.wing} is not one of office.layout.wings`);
   // a character comes from the app's own default pack or from a pack this office serves; any other pack would
   // leave the person drawn as a stand-in
   const packIds = new Set<string>(['default', ...(c.office.packs || []).map((x) => x.id)]);
@@ -352,9 +466,22 @@ function checkConfig(c: OfficeConfig): void {
   const srcIds = new Set<string>();
   for (const s of c.sources) { if (srcIds.has(s.id)) throw new ConfigError(`sources: duplicate id ${s.id}`); srcIds.add(s.id); }
   for (const d of c.office.work_hours.days) if (!isWeekday(d)) throw new ConfigError(`office.work_hours.days: bad day ${d}`);
+  const wh = c.office.work_hours;
+  if (!Array.isArray(wh.days) || ![wh.start, wh.end].every((t) => typeof t === 'string' && /^[0-2][0-9]:[0-5][0-9]$/.test(t))) throw new ConfigError('office.work_hours: days, and a start and end such as 09:00 and 18:00');
+  if (typeof c.office.name !== 'string' || !c.office.name.trim()) throw new ConfigError('office.name: the office needs a name');
   try { new Intl.DateTimeFormat('en-US', { timeZone: c.office.timezone }); } catch { throw new ConfigError(`office.timezone: unknown zone ${c.office.timezone}`); }
   if (c.auth.type === 'oidc' && (!c.auth.issuer || !c.auth.audience && !c.auth.client_id)) throw new ConfigError('auth: oidc needs issuer and audience (or client_id)');
+  if (c.auth.type !== 'oidc' && (c.auth.add_members !== undefined || c.auth.web_client_id || c.auth.web_client_secret_env || c.auth.backchannel_url)) throw new ConfigError('auth: add_members, web_client_id, web_client_secret_env and backchannel_url are for auth type oidc');
+  if (c.auth.type === 'github' && !c.auth.github?.account) throw new ConfigError('auth: github needs github.account (the organization or account people must belong to)');
   if (c.auth.type === 'none' && c.auth.viewer && !ids.has(c.auth.viewer)) throw new ConfigError(`auth.viewer: unknown person ${c.auth.viewer}`);
+  // how the office finds a caller's address behind its proxy (web.ts clientIp): only with trust_proxy, and one way
+  const sv = c.server;
+  if ((sv.client_ip_header || sv.proxy_hops) && !sv.trust_proxy) throw new ConfigError('server: client_ip_header and proxy_hops are for a proxy the office trusts: set trust_proxy: true too');
+  if (sv.client_ip_header && sv.proxy_hops) throw new ConfigError('server: set client_ip_header or proxy_hops, not both');
+  if (sv.client_ip_header && /^(x-forwarded-for|forwarded)$/i.test(sv.client_ip_header)) throw new ConfigError(`server.client_ip_header: ${sv.client_ip_header} is a list that callers can add to: leave client_ip_header out, and the office takes the entry the proxy added (proxy_hops)`);
+  const wp = worldProblem(c.world);
+  if (wp) throw new ConfigError(wp);
+  if (c.rules.preset === 'sport') { const sp = sportProblem(c.rules.sport); if (sp) throw new ConfigError(sp); }
   const lv = c.rules.levels.map((l) => l.xp);
   if (lv.some((x, i) => i > 0 && x <= lv[i - 1])) throw new ConfigError('rules.levels: xp thresholds must rise');
   const itemIds = new Set<string>();
@@ -370,6 +497,23 @@ export function writeOverrides(c: OfficeConfig, ov: Overrides): void {
 export function readOverrides(c: OfficeConfig): Overrides {
   return existsSync(c.overridesPath) ? ((readYaml(c.overridesPath) as Overrides) || {}) : {};
 }
+
+/** Where an office's config is kept, with the admin page's edits: office.yaml and its overrides file on Node
+ *  (configFiles); a runtime without files keeps both in its own storage. */
+export interface ConfigSource {
+  /** The config again, with the edits as kept now (after an edit). */
+  reload(c: OfficeConfig): OfficeConfig;
+  /** The admin page's edits as kept now. */
+  overrides(c: OfficeConfig): Overrides;
+  /** Keeps the admin page's edits; the next reload merges them. */
+  saveOverrides(c: OfficeConfig, ov: Overrides): void;
+}
+/** Node: office.yaml and its overrides file (next to it, or OFFICE_OVERRIDES_FILE). */
+export const configFiles: ConfigSource = {
+  reload: (c) => loadConfig(c.path),
+  overrides: (c) => readOverrides(c),
+  saveOverrides: (c, ov) => writeOverrides(c, ov),
+};
 
 /** A source's scopes as configured (a scope is a repo, a board, a channel); privacy is set only where office.yaml says it. */
 export function scopesOf(s: SourceConfig): ScopeConfig[] {

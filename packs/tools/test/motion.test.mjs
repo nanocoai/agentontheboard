@@ -85,7 +85,7 @@ test('budgets: an office fixture with moving parts may have 24 primitives, one w
   assert.match(over(desk([arm]), 9).join(), /over the budget of 8/, 'a desk item that moves keeps 8');
 });
 
-const MOVING = ['arcade', 'ball-chair', 'big-desk', 'espresso', 'keyboard', 'lava-lamp', 'standing-desk', 'three-screens', 'throne',
+const MOVING = ['arcade', 'ball-chair', 'big-desk', 'espresso', 'flag-pole', 'keyboard', 'lava-lamp', 'standing-desk', 'three-screens', 'throne',
   'upgrade-aquarium', 'upgrade-arcade-corner', 'upgrade-disco', 'upgrade-lounge', 'upgrade-skyline', 'upgrade-snack-bar'];
 
 test("the default pack's moving items: each part a node of its own under the item's node, materials that glow, no clips", () => {

@@ -11,7 +11,7 @@ extends Sheet
 
 const TAB_ICONS := {"all": "✨", "wear": "🎩", "headgear": "🎩", "back": "🎒", "outfit": "👔", "aura": "⚡",
 	"desk": "🪴", "furniture": "🪑", "pets": "🐾", "smack": "🔨", "smoke": "🚬", "racket": "🎾", "office": "🏢",
-	"cards": "🃏", "owned": "📦"}
+	"cards": "🃏", "owned": "📦", "kit": "👕", "fans": "🧣", "trophies": "🏆", "moves": "🎉"}
 ## What a person can do in the demo office once "Acting as" them (the demo plays these locally).
 const DEMO_CAN := ["buy", "wear", "unwear", "show", "hide", "donate", "buy_collectible", "rent_room", "hello", "clap",
 	"reply", "request", "ask_why"]
@@ -19,7 +19,8 @@ const CARD_W := 152.0
 const CARD_H := 206.0
 const KIND_WORDS := {"hat": "headgear", "back": "back", "outfit": "outfit", "aura": "aura", "pet": "pet",
 	"deskset": "desk set", "chair": "chair", "desk": "on the desk", "floor": "by the desk", "gear": "desk gear",
-	"smoke": "smoke break", "racket": "racket"}
+	"smoke": "smoke break", "racket": "racket", "shirt": "shirt", "feet": "shoes", "hands": "on the hands",
+	"neck": "scarf", "celebration": "celebration", "shelf": "trophy"}
 const DONATE := [10, 25, 50]
 
 var _who := ""                 ## whose character the stage shows
@@ -187,7 +188,7 @@ func _build_right() -> Control:
 	_acting = OptionButton.new()
 	_acting.name = "ActingAs"
 	_acting.focus_mode = Control.FOCUS_NONE
-	_acting.tooltip_text = "The demo office: shop as anyone in it"
+	_acting.tooltip_text = WorldWords.of("The demo office: shop as anyone in it")
 	_acting.visible = false
 	_acting.item_selected.connect(func(i: int) -> void: _act_as(String(_acting.get_item_metadata(i))))
 	top.add_child(_acting)
@@ -456,7 +457,9 @@ func _tab_list() -> Array:
 		var keep := false
 		match id:
 			"office":
-				keep = _feature("focus_rooms") or not (_shop().get("upgrades", []) as Array).is_empty()
+				# upgrades or focus rooms to show (a world that is not an office has no rooms: packs.md, "Themes")
+				var rooms := _feature("focus_rooms") and not _rooms().is_empty()
+				keep = rooms or not (_shop().get("upgrades", []) as Array).is_empty()
 			"cards":
 				keep = has_cards
 			_:
@@ -501,7 +504,7 @@ func _build_list() -> void:
 	_info.visible = true
 	match _tab:
 		"office":
-			_info.text = "Things the whole office shares. Everyone can give coins; giving never lowers your XP."
+			_info.text = WorldWords.of("Things the whole office shares. Everyone can give coins; giving never lowers your XP.")
 			if _feature("focus_rooms") and not _rooms().is_empty():
 				_list.add_child(_room_card())
 			_donors_line()
@@ -520,7 +523,7 @@ func _build_list() -> void:
 					continue
 				_section("%s %s" % [t[2], t[1]], cat.filter(func(it: Dictionary) -> bool: return String(it.get("tab", "")) == t[0]))
 		_:
-			_info.text = _desk_words() if _tab == "desk" else ""
+			_info.text = _desk_words() if _tab == "desk" else (_shelf_words() if _tab == "trophies" else "")
 			_info.visible = not _info.text.is_empty()
 			_section("", cat.filter(func(it: Dictionary) -> bool: return String(it.get("tab", "")) == _tab))
 
@@ -541,7 +544,7 @@ func _section(title: String, items: Array) -> void:
 
 ## "On your desk 2 of 3 · by the desk 0 of 2".
 func _desk_words() -> String:
-	if OfficeActions.me().is_empty():
+	if OfficeActions.me().is_empty() or WorldWords.is_club():   # a club has no desks
 		return ""
 	var d: Variant = _shop().get("desk")
 	if typeof(d) != TYPE_DICTIONARY:
@@ -554,6 +557,18 @@ func _desk_words() -> String:
 		on_desk += 1 if sl == "desk" else 0
 		on_floor += 1 if sl == "floor" else 0
 	return "On your desk %d of %d · by your desk %d of %d." % [on_desk, _desk_spots(), on_floor, int((d as Dictionary).get("floor_spots", 2))]
+
+
+## "On the trophy shelf 1 of 3." (a sport world's trophies: place shelf).
+func _shelf_words() -> String:
+	if OfficeActions.me().is_empty():
+		return ""
+	var d: Variant = _shop().get("desk")
+	var cat := _catalog()
+	var on := 0
+	for id: String in _shown():
+		on += 1 if String((cat.get(id, {}) as Dictionary).get("slot", "")) == "shelf" else 0
+	return "On the trophy shelf %d of %d." % [on, int((d as Dictionary).get("shelf_spots", 3)) if d is Dictionary else 3]
 
 
 func _desk_spots() -> int:
@@ -661,7 +676,7 @@ func _badge(it: Dictionary) -> Control:
 		text = "WEARING" if slot in ItemArt.WORN else "IN USE"
 		colour = Ui.MINT
 	elif _shown().has(id):
-		text = "ON YOUR DESK"
+		text = "ON THE SHELF" if slot == "shelf" else WorldWords.of("ON YOUR DESK")
 		colour = Ui.MINT
 	elif _owned(id):
 		text = "OWNED"
@@ -792,7 +807,7 @@ func _fill_dock(h: HBoxContainer) -> void:
 func _status_line(it: Dictionary) -> String:
 	var id := String(it.get("id", ""))
 	if OfficeActions.me().is_empty():
-		return "Sign in as a member of this office to buy."
+		return WorldWords.of("Sign in as a member of this office to buy.")
 	if _owned(id):
 		return "Yours."
 	if int(it.get("price", 0)) == 0:
@@ -816,7 +831,7 @@ func _actions(it: Dictionary) -> Array[Button]:
 		out.append(b)
 		return out
 	if me.is_empty() or not OfficeActions.can("buy"):
-		var b := Ui.button("🤖 Agents watch · only people buy" if String(Feed.person(me).get("kind", "")) == "agent"
+		var b := Ui.button(WorldWords.of("🤖 Agents watch · only people buy") if String(Feed.person(me).get("kind", "")) == "agent"
 			else "Only members can buy", "Ghost")
 		b.disabled = true
 		out.append(b)
@@ -835,12 +850,15 @@ func _actions(it: Dictionary) -> Array[Button]:
 			b.disabled = true
 			out.append(b)
 		else:
-			var verb := "Buy & wear" if slot in ItemArt.WORN or slot == "pet" else ("Buy & place" if slot in ["desk", "floor"] else "Buy")
+			var verb := "Buy & wear" if slot in ItemArt.WORN or slot == "pet" else ("Buy & place" if slot in ["desk", "floor", "shelf"] else ("Buy & use" if slot == "celebration" else "Buy"))
 			out.append(Ui.button("%s · %s" % [verb, Ui.coins(price)], "Mint", func() -> void: _buy(it)))
 		return out
-	if slot in ["desk", "floor"]:
+	if slot in ["desk", "floor", "shelf"]:
 		if _shown().has(id):
 			out.append(Ui.button("Put it away", "Ghost", func() -> void: _act("hide", {"item": id}, "Put away.")))
+		elif slot == "shelf":
+			out.append(Ui.button("Put it on the trophy shelf", "Mint",
+				func() -> void: _act("show", {"item": id}, "On the trophy shelf now.")))
 		else:
 			out.append(Ui.button("Put it on your desk" if slot == "desk" else "Put it by your desk", "Mint",
 				func() -> void: _act("show", {"item": id}, "On your desk now.")))
@@ -854,9 +872,10 @@ func _actions(it: Dictionary) -> Array[Button]:
 		out.append(b)
 	elif not slot.is_empty():
 		if _worn_of(me).get(slot, "") == id:
-			out.append(Ui.button("Take it off", "Ghost", func() -> void:
+			var off := slot == "celebration"
+			out.append(Ui.button("Stop using it" if off else "Take it off", "Ghost", func() -> void:
 				_tried.erase(slot)
-				_act("unwear", {"slot": slot}, "Taken off.")))
+				_act("unwear", {"slot": slot}, "Not in use now." if off else "Taken off.")))
 		else:
 			out.append(Ui.button("Wear it" if slot in ItemArt.WORN or slot == "pet" else "Use it", "Mint", func() -> void:
 				_tried.erase(slot)
@@ -864,12 +883,12 @@ func _actions(it: Dictionary) -> Array[Button]:
 	return out
 
 
-## What the item is, in its pack's words (the catalogue may say it too).
+## What the item is, in its pack's words (the catalogue may say it too); in a club, in the club's (WorldWords).
 static func description(it: Dictionary) -> String:
 	var d := String(it.get("description", ""))
 	if d.is_empty():
 		d = String(ItemArt.pack_item(String(it.get("item", ""))).get("description", ""))
-	return d
+	return WorldWords.of(d)
 
 
 func _can_try_hit() -> bool:
@@ -885,7 +904,7 @@ func _owner_line() -> void:
 	if me.is_empty():
 		_owner_lbl.text = "👀 Guest · try anything on anyone; members buy"
 	elif String(Feed.person(me).get("kind", "")) == "agent":
-		_owner_lbl.text = "🤖 Agents watch the office · only people buy"
+		_owner_lbl.text = WorldWords.of("🤖 Agents watch the office · only people buy")
 	elif _who == me or _who.is_empty():
 		_owner_lbl.text = "✓ You · buy and wear"
 		colour = Ui.MINT
@@ -953,7 +972,7 @@ func _upgrade_dock(h: HBoxContainer, id: String) -> void:
 	var name_l := Ui.label(String(u.get("name", id)), "Title")
 	name_l.add_theme_font_size_override("font_size", 19)
 	v.add_child(name_l)
-	v.add_child(Ui.label("Office upgrade · %s of %s" % [Ui.number(funded), Ui.coins(goal)], "Small"))
+	v.add_child(Ui.label(WorldWords.of("Office upgrade · %s of %s", [Ui.number(funded), Ui.coins(goal)]), "Small"))
 	var desc := String(ItemArt.pack_item(String(u.get("item", ""))).get("description", ""))
 	v.add_child(Ui.label(desc if not desc.is_empty() else "Everyone can give coins; giving never lowers your XP.",
 		"Muted", true))
@@ -961,7 +980,7 @@ func _upgrade_dock(h: HBoxContainer, id: String) -> void:
 	var amt := mini(25, goal - funded)
 	var b: Button
 	if done:
-		b = Ui.button("✓ Active in the office", "Ghost")
+		b = Ui.button(WorldWords.of("✓ Active in the office"), "Ghost")
 		b.disabled = true
 	elif OfficeActions.me().is_empty() or not OfficeActions.can("donate"):
 		b = Ui.button("Only members can give", "Ghost")
@@ -992,7 +1011,7 @@ func _buy(it: Dictionary) -> void:
 	_sending = true
 	_build_dock()
 	var res: Dictionary = await OfficeActions.send("buy", {"item": id})
-	if res.get("ok", false) and slot in ["desk", "floor"]:
+	if res.get("ok", false) and slot in ["desk", "floor", "shelf"]:
 		var placed: Dictionary = await OfficeActions.send("show", {"item": id})
 		if not placed.get("ok", false) and is_inside_tree():
 			hud.toast(String(placed.get("message", "")) + " It is in your locker.", "info")
@@ -1112,7 +1131,7 @@ func _upgrade_card(u: Dictionary) -> Control:
 	var n := Ui.label(String(u.get("name", id)), "Heading")
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(n)
-	top.add_child(Ui.label("✅ In the office" if done else "%s of %s" % [Ui.number(funded), Ui.coins(goal)], "MintLabel" if done else "Coins"))
+	top.add_child(Ui.label(WorldWords.of("✅ In the office") if done else "%s of %s" % [Ui.number(funded), Ui.coins(goal)], "MintLabel" if done else "Coins"))
 	v.add_child(top)
 	v.add_child(Ui.xp_bar(float(funded) / goal, 10.0))
 	var dn: Variant = u.get("donors")
@@ -1133,7 +1152,7 @@ func _upgrade_card(u: Dictionary) -> Control:
 			b.disabled = _sending or a > _coins()
 			row.add_child(b)
 		var fin := Ui.button("Finish it · %s" % Ui.coins(left), "Mint", func() -> void:
-			_act("donate", {"upgrade": id, "coins": left}, "🎉 %s is in the office!" % String(u.get("name", id))))
+			_act("donate", {"upgrade": id, "coins": left}, WorldWords.of("🎉 %s is in the office!", [String(u.get("name", id))])))
 		fin.disabled = _sending or left > _coins()
 		row.add_child(fin)
 		v.add_child(row)

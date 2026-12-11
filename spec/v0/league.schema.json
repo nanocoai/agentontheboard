@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentontheboard.dev/spec/v0/league.schema.json",
+  "title": "League numbers",
+  "description": "GET /api/league with the hosting service's token (OFFICE_HUB_TOKEN): one world's numbers for the League (docs/league.md). Counted with the default sport values; only totals, never a person's numbers.",
+  "type": "object",
+  "required": ["spec", "generated_at", "world", "activity", "week", "last_week", "season", "last_season"],
+  "properties": {
+    "spec": { "const": "agent-office-league/0.1" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "world": {
+      "type": "object",
+      "required": ["id", "name", "theme", "timezone", "players"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "theme": { "enum": ["office", "soccer", "padel"] },
+        "timezone": { "type": "string" },
+        "players": { "type": "integer", "minimum": 0, "description": "People (humans) in the world now." },
+        "max_players": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "activity": { "type": "boolean", "description": "Whether the world counts real activity (the sport rules)." },
+    "week": { "$ref": "#/$defs/period" },
+    "last_week": { "$ref": "#/$defs/period" },
+    "season": { "$ref": "#/$defs/period" },
+    "last_season": { "$ref": "#/$defs/period" }
+  },
+  "$defs": {
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "period": {
+      "type": "object",
+      "required": ["start", "end", "players", "active_players", "points", "average_points", "active_minutes", "active_days"],
+      "properties": {
+        "start": { "$ref": "#/$defs/date" },
+        "end": { "$ref": "#/$defs/date" },
+        "month": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$", "description": "A season's month." },
+        "players": { "type": "integer", "minimum": 0 },
+        "active_players": { "type": "integer", "minimum": 0, "description": "Players with at least one active day in the period." },
+        "points": { "type": "integer", "minimum": 0, "description": "The days' points and the weekly bonuses reached in the period, with the default sport values." },
+        "average_points": { "type": "number", "minimum": 0, "description": "points / active_players, to one decimal; 0 without active players." },
+        "active_minutes": { "type": "integer", "minimum": 0, "description": "Counted minutes in all." },
+        "active_days": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

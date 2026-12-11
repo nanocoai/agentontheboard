@@ -11,12 +11,14 @@ static var _seq := 0
 static func apply(type: String, f: Dictionary) -> Dictionary:
 	var me := OfficeActions.me()
 	if me.is_empty():
-		return _no("forbidden", "Sign in as a member of this office to do that.")
+		return _no("forbidden", WorldWords.of("Sign in as a member of this office to do that."))
 	match type:
 		"clap":
 			return _ok(me)
 		"reply":
 			return _reply(me, f)
+		"message":
+			return _message(me, f)
 		"hello":
 			return _hello(me, f)
 		"request":
@@ -37,7 +39,7 @@ static func apply(type: String, f: Dictionary) -> Dictionary:
 			return _answer(me, type, f)
 		"match_result":
 			return _match_result(me, f)
-	return _no("invalid", "The demo office cannot do that.")
+	return _no("invalid", WorldWords.of("The demo office cannot do that."))
 
 
 static func _reply(me: String, f: Dictionary) -> Dictionary:
@@ -50,6 +52,22 @@ static func _reply(me: String, f: Dictionary) -> Dictionary:
 			Feed.apply_update({"replace": {"waits": waits}, "events": [ev]})
 			return _ok(me)
 	return _no("not_found", "This ask is closed or unknown.")
+
+
+## A message to a person of the office (spec/docs/transport.md, "Messages"): never to yourself, never in the school, 1
+## to 2000 characters. The demo delivers it nowhere and keeps nothing.
+static func _message(me: String, f: Dictionary) -> Dictionary:
+	if WorldTheme.for_children(Feed.office()):   # the school, also a school feed in a build without the school
+		return _no("forbidden", "Messages are off here.")
+	var to := String(f.get("person", ""))
+	if Feed.person(to).is_empty():
+		return _no("not_found", "There is no such person here.")
+	if to == me:
+		return _no("invalid", "Pick someone else to message.")
+	var text := String(f.get("text", "")).strip_edges()
+	if text.is_empty() or text.length() > 2000:
+		return _no("invalid", "Write 1 to 2,000 characters.")
+	return _ok(me)
 
 
 static func _hello(me: String, f: Dictionary) -> Dictionary:
@@ -141,7 +159,7 @@ static func _shop(me: String, type: String, f: Dictionary) -> Dictionary:
 				return _no("forbidden", "You do not own this item.")
 			worn[slot] = id
 		"show":
-			if place != "desk" and place != "floor":
+			if place != "desk" and place != "floor" and place != "shelf":
 				return _no("invalid", "This item does not go on a desk.")
 			if id not in owned:
 				return _no("forbidden", "You do not own this item.")
@@ -152,14 +170,18 @@ static func _shop(me: String, type: String, f: Dictionary) -> Dictionary:
 					big = big or String(b) in owned
 				var on_desk := 0
 				var on_floor := 0
+				var on_shelf := 0
 				for s: String in shown:
 					var sl := String(_item(shop, s).get("slot", ""))
 					on_desk += 1 if sl == "desk" else 0
 					on_floor += 1 if sl == "floor" else 0
+					on_shelf += 1 if sl == "shelf" else 0
 				if place == "desk" and on_desk >= int(d.get("big_spots" if big else "spots", 5 if big else 3)):
 					return _no("invalid", "Your desk is full.")
 				if place == "floor" and on_floor >= int(d.get("floor_spots", 2)):
 					return _no("invalid", "There is no more floor space at your desk.")
+				if place == "shelf" and on_shelf >= int(d.get("shelf_spots", 3)):
+					return _no("invalid", "Your part of the trophy shelf is full.")
 				shown.append(id)
 		"hide":
 			shown.erase(id)
@@ -187,8 +209,8 @@ static func _donate(me: String, f: Dictionary) -> Dictionary:
 		u["done"] = int(u["funded"]) >= int(u.get("goal", 0))
 		_pay(scores, me, -amt, "donate", "Gave %d to %s" % [amt, String(u.get("name", u["id"]))], "spent")
 		var uname := String(u.get("name", u["id"]))
-		var ev := _event("donation", me, ("%s gave %d coins and unlocked %s for the office!" if u["done"] else "%s gave %d coins to %s")
-			% [Words.name_of(me), amt, uname], [])
+		var ev := _event("donation", me, WorldWords.of("%s gave %d coins and unlocked %s for the office!" if u["done"] else "%s gave %d coins to %s",
+			[Words.name_of(me), amt, uname]), [])
 		ev["subject"] = {"kind": "other", "ref": String(u["id"]), "title": uname}
 		Feed.apply_update({"replace": {"shop": shop, "scores": scores}, "events": [ev]})
 		return _ok(me)
@@ -303,7 +325,7 @@ static func _challenge(me: String, f: Dictionary) -> Dictionary:
 	if to == me:
 		return _no("invalid", "Pick someone else.")
 	if String(p.get("kind", "human")) == "agent":
-		return _no("invalid", "%s is an agent; agents do not bet coins." % Words.name_of(to))
+		return _no("invalid", WorldWords.of("%s is an agent; agents do not bet coins.", [Words.name_of(to)]))
 	var r := match_rules()
 	var stake := int(f.get("stake", r.stake_min))
 	if stake < int(r.stake_min) or stake > int(r.stake_max):

@@ -7,17 +7,20 @@ extends RefCounted
 const PackIndex := preload("res://app/office/pack_index.gd")
 
 ## Where a desk item goes (the feed's slot for desk items is its place).
-const PLACES := ["desk", "floor", "gear"]
+const PLACES := ["desk", "floor", "gear", "shelf"]
 ## Slots a person wears (the rest stand at the desk or follow them).
-const WORN := ["hat", "back", "aura", "smack"]
+const WORN := ["hat", "back", "aura", "smack", "shirt", "feet", "hands", "neck"]
 const SLOT_EMOJI := {
 	"hat": "🎩", "back": "🎒", "aura": "✨", "outfit": "👔", "deskset": "🖥️", "chair": "🪑", "pet": "🐾", "smack": "🔨",
 	"desk": "🪴", "floor": "🪴", "gear": "⌨️", "office": "🏢", "card": "🃏", "smoke": "🚬", "racket": "🎾",
+	"shirt": "👕", "feet": "👟", "hands": "🧤", "neck": "🧣", "celebration": "🎉", "shelf": "🏆",
 }
 const SLOT_WORDS := {
 	"hat": "Worn on the head", "back": "Worn on the back", "aura": "An aura around you", "outfit": "An outfit",
 	"deskset": "Your desk", "chair": "Your chair", "pet": "Follows you around", "smack": "What you tap late people with",
 	"desk": "Stands on your desk", "floor": "Stands by your desk", "gear": "Always at your desk",
+	"shirt": "Worn on the body", "feet": "Worn on your feet", "hands": "Worn on your hands", "neck": "Worn round your neck",
+	"celebration": "What you do when you score or win", "shelf": "Stands on the trophy shelf", "racket": "What you play padel with",
 }
 
 static var _icons := {}

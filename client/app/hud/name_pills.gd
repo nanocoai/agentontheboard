@@ -3,8 +3,8 @@ extends Control
 ## Name pills over people's heads, drawn as crisp 2D UI that follows the 3D characters: a status dot (mint, amber
 ## after 8 h of waiting, red after 48 h), the name, the longest wait, and 😤 or 💤 (or what they are up to, such as
 ## "🛍️ Shopping", in gold). An asleep pill is dimmed. Hidden when behind the camera. Hovering a pill shows who it is,
-## what their state means in the office's own time windows, and what they do; a click on it picks the person, like a
-## click on the character.
+## what their state means in the office's own time windows, and what they do; a click or a tap on it picks the person,
+## like a click on the character. A finger on a pill still turns and zooms the camera, as a finger anywhere does.
 
 signal pill_clicked(id: String)
 
@@ -89,6 +89,27 @@ func pill_height(id: String) -> float:
 	return root.size.y if root.visible else 0.0
 
 
+## The size on screen of a person's pill (zero when they have none or it is hidden), so a moved speech bubble's tail
+## can run down beside it (FloatText.tip_for).
+func pill_size(id: String) -> Vector2:
+	var p: Dictionary = _pills.get(id, {})
+	if p.is_empty():
+		return Vector2.ZERO
+	var root := p["root"] as Control
+	return root.size if root.visible else Vector2.ZERO
+
+
+## The pills that show now, each one's box on screen as the last frame placed it (id -> Rect2, global): a world that
+## keeps bubbles off the names can tell where they are (SchoolWorld.free_spot).
+func shown_rects() -> Dictionary:
+	var out := {}
+	for id: String in _pills:
+		var root := _pills[id]["root"] as Control
+		if root.is_visible_in_tree() and root.modulate.a > 0.5:
+			out[id] = root.get_global_rect()
+	return out
+
+
 func remove(id: String) -> void:
 	var p: Dictionary = _pills.get(id, {})
 	if p.is_empty():
@@ -115,9 +136,13 @@ func _make_pill(id: String) -> Dictionary:
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	panel.gui_input.connect(func(e: InputEvent) -> void:
+		if e.device == InputEvent.DEVICE_ID_EMULATION:
+			return   # a finger's mouse copy (or the mouse's touch copy): each acts from its own device only
 		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			pill_clicked.emit(id)
-			panel.accept_event())
+			panel.accept_event()
+		elif e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed:
+			_touched(id, (e as InputEventScreenTouch).index))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,6 +165,15 @@ func _make_pill(id: String) -> Dictionary:
 	var p := {"root": panel, "dot": dot, "name": name_l, "wait": wait_l, "emoji": emoji_l}
 	_resize(p)
 	return p
+
+
+## A finger down on a person's pill. The camera keeps it: it turns and zooms with it as with any finger (a pinch with a
+## finger on a pill, a swipe that starts on one). A tap with it picks the person instead of a place in the world: the
+## camera's tap (the finger hardly moves, and no other finger comes meanwhile), slow or quick, as on the character.
+func _touched(id: String, index: int) -> void:
+	var rig: CameraRig = office.get("camera_rig") if office != null else null
+	if rig != null:
+		rig.claim_tap(index, func() -> void: pill_clicked.emit(id))
 
 
 func _label(size: int, colour: Color) -> Label:
@@ -203,7 +237,7 @@ func _title(id: String, longest: float) -> String:
 	var lines := PackedStringArray([String(person.get("name", id))])
 	var owner := String(person.get("owner", ""))
 	if String(person.get("kind", "")) == "agent":
-		lines[0] += "  ·  " + ("%s's agent" % String(Feed.person(owner).get("name", owner)) if not owner.is_empty() else "agent")
+		lines[0] += "  ·  " + (WorldWords.of("%s's agent", [String(Feed.person(owner).get("name", owner))]) if not owner.is_empty() else WorldWords.of("agent"))
 	var pr := Feed.presence(id)
 	var doing := String(pr.get("activity", ""))
 	var state := String(pr.get("state", ""))
@@ -229,14 +263,14 @@ static func state_words(state: String) -> String:
 	var away := float(win.get("away_hours", 0))
 	match state:
 		"working" when work > 0:
-			return "Working: a live task or work in the last %s" % _window(work)
+			return WorldWords.of("Working: a live task or work in the last %s", [_window(work)])
 		"around" when around > 0:
 			return "Around: seen in the last %s" % _window(around)
 		"away" when around > 0:
 			return "Away: not seen in the last %s" % _window(around)
 		"offline" when away > 0:
 			return "Offline: not seen in the last %s" % _window(away * 60.0)
-	return String(STATE_WORDS.get(state, ""))
+	return WorldWords.of(String(STATE_WORDS.get(state, "")))
 
 
 ## "45 min", "2 h", "1 h 30 min".

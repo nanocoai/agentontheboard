@@ -97,6 +97,14 @@ function ghost(THREE, kind, box) {
   else if (kind === 'desk') { outline(2.0, 0.78, 1.0, 0, 0.39, 0); add(new THREE.BoxGeometry(2.0, 0.055, 1.0), 0, 0.7525, 0); }
   else if (kind === 'chair') { add(new THREE.BoxGeometry(0.52, 0.132, 0.48), 0, 0.494, 0); add(new THREE.BoxGeometry(0.54, 0.5, 0.116), 0, 0.72, -0.248); outline(0.54, 0.97, 0.557, 0, 0.485, -0.0285); }
   else if (kind === 'wall') { add(new THREE.BoxGeometry(Math.max(3, box.max.x - box.min.x + 1.6), 3.0, 0.04), 0, 1.5, -0.02); person(box.min.x - 0.45); }
+  // sport gear on the default cast's body (1.56 m): a shin and boot under the ankle, a mitten hand and forearm, the body
+  // under a shirt (the origin at its hem) or a scarf (the origin at its height), a shelf under a trophy
+  else if (kind === 'foot') { add(new THREE.CapsuleGeometry(0.047, 0.26, 6, 16), 0, 0.27, 0); const b = add(new THREE.BoxGeometry(0.164, 0.117, 0.234), 0, 0.0585, 0.044); b.scale.set(0.98, 0.98, 0.98); }
+  else if (kind === 'mitt') { add(new THREE.SphereGeometry(0.078, 24, 16), 0.019, 0, 0); const a = add(new THREE.CapsuleGeometry(0.04, 0.2, 6, 16), -0.16, 0, 0); a.rotation.z = Math.PI / 2; }
+  else if (kind === 'torso') { const b = add(new THREE.CapsuleGeometry(0.33, 0.62, 10, 32), 0, 0.53, 0); b.scale.set(1.08, 1, 1); }
+  else if (kind === 'neck') { const b = add(new THREE.CapsuleGeometry(0.33, 0.62, 10, 32), 0, 0.02, 0); b.scale.set(1.08, 1, 1); }
+  else if (kind === 'shelf') { add(new THREE.BoxGeometry(Math.max(0.5, box.max.x - box.min.x + 0.24), 0.03, 0.32), 0, -0.015, 0); add(new THREE.BoxGeometry(Math.max(0.5, box.max.x - box.min.x + 0.24), 0.62, 0.02), 0, 0.28, -0.17); }
+  else if (kind === 'grip') add(new THREE.SphereGeometry(0.05, 24, 16), 0, 0.07, 0);
   return g;
 }
 

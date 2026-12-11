@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://app/soccer/turf/pitch_turf_blades.gdshader" id="1_turf"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/grass005/grass005_albedo_1k.jpg" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/grass005/grass005_normal_1k.jpg" id="3_normal"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/grass005/grass005_orh_1k.jpg" id="4_orh"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/grass005/turf_noise.png" id="5_noise"]
+
+[resource]
+resource_name = "pitch_turf_blades"
+shader = ExtResource("1_turf")
+shader_parameter/albedo_tex = ExtResource("2_albedo")
+shader_parameter/normal_tex = ExtResource("3_normal")
+shader_parameter/orh_tex = ExtResource("4_orh")
+shader_parameter/noise_tex = ExtResource("5_noise")

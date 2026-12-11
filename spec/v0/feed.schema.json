@@ -33,8 +33,19 @@
     "rooms": { "type": "array", "items": { "$ref": "#/$defs/roomState" } },
     "collectibles": { "$ref": "#/$defs/collectibles" },
     "matches": { "$ref": "#/$defs/matches" },
+    "activity": {
+      "type": "object",
+      "description": "Real activity, in worlds that count it (docs/activity.md): each player's numbers for the HUD, keyed by person id. Every member reads everyone's; no sessions or raw data.",
+      "additionalProperties": { "$ref": "#/$defs/activity" }
+    },
     "whats_new": { "type": "array", "items": { "$ref": "#/$defs/newsItem" } },
-    "live": { "$ref": "#/$defs/liveInfo" }
+    "live": { "$ref": "#/$defs/liveInfo" },
+    "game_master": { "$ref": "#/$defs/gameMaster" },
+    "beats": {
+      "type": "array",
+      "description": "Scenes the server schedules (docs/model.md, Scenes): each plays once, at its play_at on the server's clock. Built per viewer like events: a beat the viewer may not read is left out, or sent redacted (docs/privacy.md).",
+      "items": { "$ref": "#/$defs/beat" }
+    }
   },
   "$defs": {
     "packBuild": {
@@ -50,6 +61,48 @@
     },
     "id": { "type": "string", "minLength": 1, "maxLength": 200 },
     "time": { "type": "string", "format": "date-time", "pattern": "Z$" },
+    "gameMaster": {
+      "type": "object",
+      "description": "The Game Master's week (docs/game-master.md), in worlds that count activity: this week's challenges with each player's progress, the week's thread on the board, and when the next thread posts.",
+      "required": ["next_post", "challenges"],
+      "properties": {
+        "week": {
+          "type": "object",
+          "description": "The week the challenges are for (Monday to Sunday, world time). Missing before the world's first weekly thread.",
+          "required": ["start", "end"],
+          "properties": { "start": { "type": "string", "format": "date" }, "end": { "type": "string", "format": "date" } }
+        },
+        "thread": { "type": "string", "description": "The week's thread on the board (GET <board>/threads/<id>): the summary of the week before and these challenges; the Game Master replies on it when someone completes one." },
+        "summary": {
+          "type": "object",
+          "description": "Who wrote the text of the summary on the week's thread: the server's template, the AI service, or the world's manager (an admin's own AI agent; agent: the name its admin gave it). Missing when the thread has no summary.",
+          "required": ["by"],
+          "if": { "properties": { "by": { "const": "agent" } } },
+          "then": { "required": ["agent"] },
+          "properties": {
+            "by": { "enum": ["template", "ai", "agent"] },
+            "agent": { "type": "string", "minLength": 1, "maxLength": 60 }
+          }
+        },
+        "next_post": { "$ref": "#/$defs/time", "description": "When the next weekly thread posts (Monday 09:00 world time). In the past while a thread that is due is on its way." },
+        "challenges": { "type": "array", "items": { "$ref": "#/$defs/challenge" } }
+      }
+    },
+    "challenge": {
+      "type": "object",
+      "description": "One of the week's challenges. Each pays its coins once to each player who reaches its goal.",
+      "required": ["id", "kind", "title", "text", "goal", "coins", "progress", "done"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["active_minutes", "active_days", "proofs", "matches_played", "matches_won"], "description": "What it counts in the week: counted active minutes, active days, approved proofs (by the day of their activity), matches played or won." },
+        "title": { "type": "string", "description": "Its name, e.g. Training week." },
+        "text": { "type": "string", "description": "What it asks, in words, e.g. 150 active minutes." },
+        "goal": { "type": "integer", "minimum": 1 },
+        "coins": { "type": "integer", "minimum": 0 },
+        "progress": { "type": "object", "description": "Each player's count this week, by person id.", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "done": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "The players it paid, in the order they completed it." }
+      }
+    },
     "seconds": { "type": "number", "minimum": 0 },
     "packRef": {
       "type": "string",
@@ -57,6 +110,11 @@
       "pattern": "^[a-z0-9][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9_./-]*$"
     },
     "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "oneLine": {
+      "type": "string",
+      "description": "Text an app shows on one line: no new line, tab or other control character.",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*$"
+    },
     "visibility": {
       "type": "string",
       "enum": ["public", "restricted"],
@@ -72,7 +130,7 @@
         "roles": { "type": "array", "items": { "enum": ["member", "admin", "guest"] } },
         "can": {
           "type": "array",
-          "description": "Action types this viewer may send (see actions.schema.json). An agent viewer watches: it is never offered an action that spends coins (buy, buy_collectible, donate, rent_room, hello, challenge, accept).",
+          "description": "Action types this viewer may send (see actions.schema.json). An agent viewer watches: it is never offered an action that spends coins (buy, buy_collectible, donate, rent_room, hello, challenge, accept), nor message (only people send messages: docs/transport.md, Messages).",
           "items": { "type": "string" }
         }
       }
@@ -109,7 +167,11 @@
           "properties": {
             "sign_text": { "type": "string", "description": "Text on the big office sign." },
             "accent": { "$ref": "#/$defs/colour" },
-            "logo_url": { "type": "string", "format": "uri" }
+            "logo_url": { "type": "string", "format": "uri" },
+            "place": { "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The office's word for itself, such as lab: the apps say it where they say office. Absent: office (docs/model.md, Worlds)." },
+            "place_icon": { "$ref": "#/$defs/oneLine", "maxLength": 8, "description": "The place's icon, such as 🧪, where the apps show 🏢." },
+            "seat": { "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The word for a person's seat, such as bench, where the apps say desk." },
+            "upgrades_label": { "$ref": "#/$defs/oneLine", "maxLength": 40, "description": "The name of the office's upgrades as the apps say it. Absent: the place's word and upgrades (Lab upgrades)." }
           }
         },
         "layout": {
@@ -118,7 +180,19 @@
           "description": "Which office layout to draw, from a pack.",
           "properties": {
             "ref": { "$ref": "#/$defs/packRef" },
-            "floors": { "type": "array", "items": { "type": "string" }, "description": "Floor ids to show; default all floors of the layout." }
+            "floors": { "type": "array", "items": { "type": "string" }, "description": "Floor ids to show; default all floors of the layout." },
+            "wings": {
+              "type": "array",
+              "description": "The office's wings: groups of people (person.wing names one by its id); a person's card shows its name.",
+              "items": {
+                "type": "object",
+                "required": ["id", "name"],
+                "properties": {
+                  "id": { "$ref": "#/$defs/id" },
+                  "name": { "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 }
+                }
+              }
+            }
           }
         },
         "packs": {
@@ -169,7 +243,11 @@
             "hello": { "type": "boolean" },
             "claps": { "type": "boolean" },
             "replies": { "type": "boolean", "description": "Viewers may answer waits from the office." },
-            "whats_new": { "type": "boolean" }
+            "whats_new": { "type": "boolean" },
+            "ask_why": { "type": "boolean", "description": "Members may ask about their own score (action ask_why). Off in a sport world unless its office.yaml turns it on: the answers speak of work." },
+            "ambient_banter": { "type": "boolean", "description": "The client's canned lines: catchphrases, card brags, pets' lines, greetings, the lines of idle trips and smacks (default true). False: none of them; events' own text and speech, beats' lines and what the office tells (a smack's wait, a knock's card) still show (docs/model.md, Scenes)." },
+            "idle_trips": { "type": "boolean", "description": "Idle trips of awake people (a visit, the whiteboard, coffee, the terrace, padel, a smoke break) and smacks for show over long waits (default true). False: none of them; people still move for events, beats and what the feed itself shows (a meeting about a long wait, a focus room, the shop)." },
+            "event_scenes": { "type": "boolean", "description": "A fuller staging of events (default false): an approval walks to the target's desk, a reply or a post visits the person it answers, a doc posted or a task created goes to the whiteboard. An event with its own scene or speech gets it even when this is off (docs/model.md, Scenes)." }
           },
           "additionalProperties": { "type": "boolean" }
         },
@@ -177,6 +255,56 @@
           "type": "object",
           "description": "Optional deep links shown in the client.",
           "additionalProperties": { "type": "string", "format": "uri" }
+        },
+        "world": {
+          "type": "object",
+          "required": ["theme"],
+          "description": "What kind of world this is (docs/model.md, Worlds): its theme, how full it is, and the settings the apps draw with. Older servers send none: the office.",
+          "properties": {
+            "theme": { "enum": ["office", "soccer", "padel"], "description": "office: work on GitHub and the board. soccer, padel: a sport world for friends (real activity pays)." },
+            "max_players": { "type": "integer", "minimum": 1, "description": "People (humans) who may be in the world; none: no limit." },
+            "players": { "type": "integer", "minimum": 0, "description": "People (humans) in the world now." },
+            "full": { "type": "boolean", "description": "players has reached max_players: nobody new can join." },
+            "activity": { "type": "boolean", "description": "The world counts real activity (the sport rules): the apps show the activity HUD (the feed's activity) and offer proof posts on the board." },
+            "teams": {
+              "type": "object",
+              "required": ["mode", "list"],
+              "properties": {
+                "mode": { "enum": ["split", "balance"], "description": "split: two fixed teams. balance: even teams made for each match." },
+                "list": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "name", "colour"],
+                    "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "colour": { "$ref": "#/$defs/colour" } }
+                  }
+                }
+              }
+            },
+            "bots": {
+              "type": "object",
+              "required": ["fill_to", "level"],
+              "properties": {
+                "fill_to": { "type": "integer", "minimum": 0, "maximum": 11, "description": "Players a side; bots take the empty places." },
+                "level": { "enum": ["easy", "normal", "hard"] }
+              }
+            },
+            "calendar": {
+              "type": "array",
+              "maxItems": 14,
+              "description": "When the world's matches start, in the world's time zone.",
+              "items": {
+                "type": "object",
+                "required": ["day", "time"],
+                "properties": {
+                  "day": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+                  "time": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$" }
+                }
+              }
+            }
+          }
         },
         "rules": {
           "type": "object",
@@ -239,6 +367,27 @@
                 "around_minutes": { "type": "number", "minimum": 0 },
                 "away_hours": { "type": "number", "minimum": 0 }
               }
+            },
+            "sport": {
+              "type": "object",
+              "description": "The sport rules' values (docs/activity.md), in worlds that count real activity: what a counted active minute pays, the daily cap, what each source's minute counts for, the active day, the weekly bonus and the monthly award.",
+              "properties": {
+                "per_minute": { "type": "integer", "minimum": 0, "description": "XP (and coins) for each counted minute." },
+                "daily_cap_minutes": { "type": "integer", "minimum": 0 },
+                "percent": {
+                  "type": "object",
+                  "description": "What a minute of each source counts for, in percent.",
+                  "properties": {
+                    "health_connect": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "photo": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "peer": { "type": "integer", "minimum": 0, "maximum": 100 }
+                  }
+                },
+                "active_day_minutes": { "type": "integer", "minimum": 0 },
+                "weekly": { "type": "object", "properties": { "days": { "type": "integer", "minimum": 1, "maximum": 7 }, "xp": { "type": "integer", "minimum": 0 } } },
+                "monthly": { "type": "object", "properties": { "xp": { "type": "integer", "minimum": 0 }, "min_gain_minutes": { "type": "integer", "minimum": 0 } } },
+                "pay_days": { "type": "integer", "minimum": 1 }
+              }
             }
           }
         }
@@ -260,6 +409,7 @@
         },
         "avatar": { "$ref": "#/$defs/avatar" },
         "seat": { "type": "string", "description": "Seat id from the layout; absent = no fixed desk." },
+        "wing": { "type": "string", "description": "The id of one of office.layout.wings: the person's card shows its name. Absent, or one the layout does not list: no wing." },
         "title": { "type": "string" },
         "tagline": { "type": "string", "description": "The character's catchphrase." },
         "joined_at": { "$ref": "#/$defs/time" },
@@ -333,14 +483,24 @@
             "level_up", "hello", "clap", "match_challenge", "match_result", "joined"
           ]
         },
-        "actor": { "$ref": "#/$defs/id", "description": "Person who did it (for agents, the agent id; see person.owner)." },
+        "actor": { "$ref": "#/$defs/id", "description": "Person who did it (for agents, the agent id; see person.owner). `_game_master` for the Game Master's posts and replies, which no person is (docs/game-master.md)." },
         "targets": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "subject": { "$ref": "#/$defs/subject" },
         "text": { "type": "string", "description": "Short human line, e.g. 'Merged the login fix'. Absent when redacted." },
         "source": { "type": "string", "description": "Connector id that produced it, e.g. github." },
         "visibility": { "$ref": "#/$defs/visibility" },
         "redacted": { "type": "boolean" },
-        "score": { "$ref": "#/$defs/delta" }
+        "score": { "$ref": "#/$defs/delta" },
+        "scene": {
+          "enum": ["talk", "visit", "whiteboard", "meeting", "coffee", "terrace", "celebrate", "check_in"],
+          "description": "A staging hint: the event gets the fuller staging of office.features.event_scenes, and whiteboard or meeting plays that scene (docs/model.md, Scenes)."
+        },
+        "speech": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "maxLength": 140 },
+          "description": "Lines said in place of the client's canned line: in turn in a visit, a meeting or a scene at the whiteboard (the actor and the event's first target taking turns when both are in it), the first one in a short reaction; the event gets the fuller staging (docs/model.md, Scenes). Absent when redacted: a client says no speech of a redacted event (docs/privacy.md)."
+        }
       }
     },
     "delta": {
@@ -425,6 +585,7 @@
         "penalties": { "type": "integer", "minimum": 0 },
         "gifts": { "type": "integer", "minimum": 0, "description": "Coins received as gifts (coins only, no XP)." },
         "spent": { "type": "integer", "minimum": 0 },
+        "stats": { "$ref": "#/$defs/playerStats" },
         "asks": {
           "type": "array",
           "description": "Only in the viewer's own score: their latest questions about it (Ask why), oldest first, at most 5.",
@@ -450,7 +611,7 @@
             "required": ["at", "rule"],
             "properties": {
               "at": { "$ref": "#/$defs/time" },
-              "rule": { "type": "string" },
+              "rule": { "type": "string", "description": "The rule that paid it. activity_deleted: the points (xp) or the coins of activity its person deleted, in one line each, without words or days (docs/activity.md)." },
               "xp": { "type": "integer" },
               "coins": { "type": "integer" },
               "text": { "type": "string" },
@@ -540,7 +701,8 @@
             "spots": { "type": "integer", "minimum": 0 },
             "big_spots": { "type": "integer", "minimum": 0 },
             "big_desks": { "type": "array", "items": { "type": "string" } },
-            "floor_spots": { "type": "integer", "minimum": 0 }
+            "floor_spots": { "type": "integer", "minimum": 0 },
+            "shelf_spots": { "type": "integer", "minimum": 0, "description": "Trophies (place shelf) a person may show on the world's trophy shelf." }
           }
         },
         "room_days_max": { "type": "integer", "minimum": 1, "description": "How many days ahead a focus room may be booked." },
@@ -605,7 +767,8 @@
           }
         },
         "brand": { "type": "string" },
-        "colors": { "type": "object", "properties": { "face": { "type": "string" }, "rim": { "type": "string" } } }
+        "colors": { "type": "object", "properties": { "face": { "type": "string" }, "rim": { "type": "string" } } },
+        "themes": { "type": "array", "minItems": 1, "items": { "enum": ["office", "soccer", "padel"] }, "description": "The worlds it is for; without it, every world. A world's shop lists only what is for its theme; in a match, worn items of the match's sport are the player's own gear (docs/packs.md, \"Themes\")." }
       }
     },
     "roomState": {
@@ -703,6 +866,7 @@
             }
           }
         },
+        "world": { "$ref": "#/$defs/worldMatches" },
         "rules": {
           "type": "object",
           "properties": {
@@ -710,6 +874,189 @@
             "challenge_expires_hours": { "type": "number" }, "ghost_after_minutes": { "type": "number" }, "away_minutes": { "type": "number" },
             "champion_hours": { "type": "number" }, "review_owed_hours": { "type": "number" }, "review_reward_coins": { "type": "integer" }
           }
+        }
+      }
+    },
+    "statValue": { "type": "integer", "minimum": 1, "maximum": 99 },
+    "playerStats": {
+      "type": "object",
+      "description": "A person's stats (spec/docs/matches.md): from the 28 office days before as_of. Only in a world that plays matches.",
+      "required": ["stamina", "speed", "power", "form", "overall"],
+      "properties": {
+        "stamina": { "$ref": "#/$defs/statValue" }, "speed": { "$ref": "#/$defs/statValue" }, "power": { "$ref": "#/$defs/statValue" },
+        "form": { "$ref": "#/$defs/statValue" }, "overall": { "$ref": "#/$defs/statValue" },
+        "streak": { "type": "integer", "minimum": 0, "description": "Weeks in a row with at least 4 active days, up to yesterday." },
+        "minutes": { "type": "integer", "minimum": 0, "description": "Counted active minutes in the window." },
+        "active_days": { "type": "integer", "minimum": 0, "maximum": 28 },
+        "as_of": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The office day the stats are for." }
+      }
+    },
+    "point": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2, "description": "[x, y] on the 0 to 1 pitch." },
+    "pair": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2, "description": "[home, away]." },
+    "rewardValue": { "type": "object", "properties": { "xp": { "type": "integer", "minimum": 0 }, "coins": { "type": "integer", "minimum": 0 } } },
+    "worldMatches": {
+      "type": "object",
+      "description": "The world's team matches (spec/docs/matches.md): teams, bots, the calendar, and the next, live and played matches.",
+      "required": ["sport", "teams"],
+      "properties": {
+        "sport": { "enum": ["soccer", "padel"] },
+        "format": { "$ref": "#/$defs/matchFormat" },
+        "mode": { "enum": ["balance", "split"], "description": "balance: even teams by stats before each match; split: fixed teams (office.world.teams.mode, or the admin page's choice)." },
+        "teams": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "people", "bots"],
+            "properties": {
+              "id": { "type": "string", "description": "The team's id in the world's settings (office.world.teams)." }, "name": { "type": "string" }, "colour": { "$ref": "#/$defs/colour" },
+              "people": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+              "bots": { "type": "array", "items": { "type": "string" } },
+              "bots_only": { "type": "boolean", "description": "A small world's opponent: a team of bots only." }
+            }
+          }
+        },
+        "bots": { "type": "array", "items": { "$ref": "#/$defs/bot" } },
+        "calendar": {
+          "type": "array",
+          "description": "The weekly matches, in the world's time zone (as office.world.calendar).",
+          "items": {
+            "type": "object",
+            "required": ["day", "time"],
+            "properties": {
+              "day": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+              "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+            }
+          }
+        },
+        "rewards": {
+          "type": "object",
+          "properties": {
+            "play": { "$ref": "#/$defs/rewardValue" }, "win": { "$ref": "#/$defs/rewardValue" }, "draw": { "$ref": "#/$defs/rewardValue" },
+            "best": { "$ref": "#/$defs/rewardValue" }, "per_day": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "next": { "$ref": "#/$defs/worldMatch" },
+        "live": { "$ref": "#/$defs/worldMatch" },
+        "played": { "type": "array", "description": "Done matches, newest first, at most 20 (practice only from the last day); the newest 3 carry their timeline.", "items": { "$ref": "#/$defs/worldMatch" } }
+      }
+    },
+    "bot": {
+      "type": "object",
+      "required": ["id", "name", "cast", "level"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^bot:" }, "name": { "type": "string" }, "cast": { "$ref": "#/$defs/packRef" },
+        "level": { "enum": ["easy", "normal", "hard"] }, "stats": { "$ref": "#/$defs/playerStats" }
+      }
+    },
+    "matchFormat": {
+      "type": "object",
+      "properties": {
+        "team_size": { "type": "integer", "minimum": 3, "maximum": 11, "description": "Soccer: players a side." },
+        "sets": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "games": { "type": "integer", "minimum": 1, "maximum": 9 },
+        "tiebreak_at": { "type": "integer", "minimum": 1 },
+        "golden_point": { "type": "boolean" }
+      }
+    },
+    "lineupPlayer": {
+      "type": "object",
+      "required": ["id", "role"],
+      "properties": {
+        "id": { "type": "string" },
+        "bot": { "type": "boolean" }, "name": { "type": "string" }, "cast": { "$ref": "#/$defs/packRef" }, "level": { "enum": ["easy", "normal", "hard"] },
+        "role": { "enum": ["gk", "def", "mid", "fwd", "left", "right"] },
+        "spot": { "$ref": "#/$defs/point" },
+        "stats": { "$ref": "#/$defs/playerStats" }
+      }
+    },
+    "matchSide": {
+      "type": "object",
+      "required": ["team", "name", "players"],
+      "properties": {
+        "team": { "type": "string" }, "name": { "type": "string" }, "colour": { "$ref": "#/$defs/colour" },
+        "players": { "type": "array", "items": { "$ref": "#/$defs/lineupPlayer" } },
+        "bench": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "bots_only": { "type": "boolean", "description": "A side of bots only." }
+      }
+    },
+    "worldMatch": {
+      "type": "object",
+      "required": ["id", "kind", "sport", "state", "at", "home", "away"],
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["weekly", "now", "practice"] },
+        "sport": { "enum": ["soccer", "padel"] },
+        "state": { "enum": ["scheduled", "live", "done"] },
+        "at": { "$ref": "#/$defs/time" },
+        "ends_at": { "$ref": "#/$defs/time" },
+        "duration": { "$ref": "#/$defs/seconds" },
+        "engine": { "type": "integer", "minimum": 1 },
+        "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+        "format": { "$ref": "#/$defs/matchFormat" },
+        "home": { "$ref": "#/$defs/matchSide" },
+        "away": { "$ref": "#/$defs/matchSide" },
+        "score": { "$ref": "#/$defs/pair" },
+        "sets": { "type": "array", "items": { "$ref": "#/$defs/pair" } },
+        "winner": { "type": "string" },
+        "draw": { "type": "boolean" },
+        "best": { "$ref": "#/$defs/id" },
+        "rewards": { "type": "object", "description": "What each person got: XP, and all the coins it added (XP's coins included).", "additionalProperties": { "$ref": "#/$defs/rewardValue" } },
+        "timeline": { "type": "array", "items": { "oneOf": [{ "$ref": "#/$defs/soccerMoment" }, { "$ref": "#/$defs/padelMoment" }] } },
+        "commentary": {
+          "type": "object",
+          "description": "The Game Master's lines for the match's key moments (docs/game-master.md, Match commentary). Only with the timeline. Made when the match starts, and never changed after.",
+          "required": ["lines"],
+          "properties": {
+            "lines": {
+              "type": "array",
+              "description": "Oldest first, at most one a moment, at most 20.",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "required": ["moment", "text"],
+                "properties": {
+                  "moment": { "type": "integer", "minimum": 0, "description": "The index in timeline of the moment the line is about: show it when that moment plays." },
+                  "text": { "type": "string", "minLength": 1, "description": "Plain text, a caption: the template's facts of the moment, and maybe one short colour sentence of the AI's (at most 60 characters) after them." }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "soccerMoment": {
+      "type": "object",
+      "required": ["t", "minute", "kind"],
+      "properties": {
+        "t": { "$ref": "#/$defs/seconds" },
+        "minute": { "type": "integer", "minimum": 0, "maximum": 90 },
+        "kind": { "enum": ["kickoff", "pass", "dribble", "tackle", "shot", "save", "goal", "half_time", "end"] },
+        "side": { "enum": ["home", "away"] },
+        "by": { "type": "string" }, "to": { "type": "string" }, "from": { "type": "string" }, "past": { "type": "string" }, "assist": { "type": "string" },
+        "at": { "$ref": "#/$defs/point" }, "end": { "$ref": "#/$defs/point" },
+        "result": { "enum": ["goal", "save", "wide"] },
+        "score": { "$ref": "#/$defs/pair" }
+      }
+    },
+    "padelMoment": {
+      "type": "object",
+      "required": ["t", "d", "kind", "score"],
+      "properties": {
+        "t": { "$ref": "#/$defs/seconds" }, "d": { "$ref": "#/$defs/seconds" },
+        "kind": { "enum": ["start", "point", "game", "set", "end"] },
+        "set": { "type": "integer", "minimum": 1 }, "game": { "type": "integer", "minimum": 1 },
+        "serve": { "type": "string" },
+        "side": { "enum": ["home", "away"] },
+        "how": { "enum": ["winner", "smash", "volley", "error"] },
+        "by": { "type": "string" },
+        "shots": { "type": "integer", "minimum": 1 },
+        "tiebreak": { "type": "boolean" }, "golden": { "type": "boolean" }, "highlight": { "type": "boolean" },
+        "score": {
+          "type": "object",
+          "required": ["sets", "games", "points"],
+          "properties": { "sets": { "$ref": "#/$defs/pair" }, "games": { "$ref": "#/$defs/pair" }, "points": { "$ref": "#/$defs/pair" } }
         }
       }
     },
@@ -728,12 +1075,71 @@
         "mine": { "type": "boolean", "description": "The viewer sent this idea (apps do not count it as new for them)." }
       }
     },
+    "activity": {
+      "type": "object",
+      "required": ["today", "week", "streak"],
+      "description": "One player's activity numbers (docs/activity.md, In the feed).",
+      "properties": {
+        "today": {
+          "type": "object",
+          "required": ["date", "minutes", "counted", "active", "xp"],
+          "properties": {
+            "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The world's date now." },
+            "minutes": { "type": "integer", "minimum": 0, "description": "The day's recorded minutes, all sources, before the percents and the cap." },
+            "counted": { "type": "integer", "minimum": 0, "description": "What pays: after the percents and the daily cap." },
+            "active": { "type": "boolean", "description": "An active day (counted >= rules.sport.active_day_minutes)." },
+            "xp": { "type": "integer", "minimum": 0, "description": "What the day paid." }
+          }
+        },
+        "week": {
+          "type": "object",
+          "required": ["start", "minutes", "counted", "active_days", "goal_days", "bonus"],
+          "properties": {
+            "start": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "This week's Monday." },
+            "minutes": { "type": "integer", "minimum": 0 },
+            "counted": { "type": "integer", "minimum": 0 },
+            "active_days": { "type": "integer", "minimum": 0, "maximum": 7 },
+            "goal_days": { "type": "integer", "minimum": 1, "maximum": 7 },
+            "bonus": { "type": "boolean", "description": "This week paid the weekly bonus." }
+          }
+        },
+        "streak": {
+          "type": "object",
+          "required": ["days", "weeks"],
+          "properties": {
+            "days": { "type": "integer", "minimum": 0, "description": "Active days in a row up to today (a day not over yet never breaks it)." },
+            "weeks": { "type": "integer", "minimum": 0, "description": "Weeks in a row that reached the weekly goal, up to this week." }
+          }
+        }
+      }
+    },
     "liveInfo": {
       "type": "object",
       "properties": {
         "watchers": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "shoppers": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "people with the shop open now" },
         "claps": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "beat": {
+      "type": "object",
+      "description": "A scene the server schedules, played once at play_at on the server's clock; dropped when its people stay asleep or busy for 20 s (docs/model.md, Scenes). It names no source: no channel, thread, issue or commit (docs/privacy.md).",
+      "required": ["id", "play_at", "scene", "actor"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id", "description": "Plays once per id." },
+        "play_at": { "$ref": "#/$defs/time" },
+        "scene": { "enum": ["talk", "visit", "whiteboard", "meeting", "coffee", "terrace", "celebrate", "check_in"] },
+        "actor": { "$ref": "#/$defs/id" },
+        "target": { "$ref": "#/$defs/id" },
+        "lines": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "type": "string", "maxLength": 140 },
+          "description": "Short lines the actor and the target say in turn. Absent when redacted."
+        },
+        "topic": { "type": "string", "maxLength": 90, "description": "What it is about: the meeting room's screen, or a pop at the whiteboard. Absent when redacted." },
+        "visibility": { "$ref": "#/$defs/visibility" },
+        "redacted": { "type": "boolean", "description": "The viewer may not read what the beat came from: it comes without lines and topic, and a client plays it without words." }
       }
     }
   }

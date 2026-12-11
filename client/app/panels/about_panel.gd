@@ -2,12 +2,14 @@ class_name AboutPanel
 extends Sheet
 ## About Agent Office: the app's version and licence (Apache-2.0, res://LICENSE), the content packs in use with their
 ## licences (each pack's pack.json "license", and its notice file), the colour emoji font when the app draws its own
-## (phones: Noto Color Emoji, SIL Open Font License 1.1) and Godot Engine with its third-party parts and their
-## licences (Engine.get_license_text, get_copyright_info, get_license_info). Each licence text opens in the panel,
+## (phones: Noto Color Emoji, SIL Open Font License 1.1), on Android the libraries of the app's Android plugin
+## (res://licenses/android.txt), and Godot Engine with its third-party parts and their licences
+## (Engine.get_license_text, get_copyright_info, get_license_info). Each licence text opens in the panel,
 ## with the lines of a paragraph joined so it reads well on a narrow screen.
 
 const PackIndex := preload("res://app/office/pack_index.gd")
 const APP_LICENCE := "res://LICENSE"
+const ANDROID_LICENCES := "res://licenses/android.txt"   ## the Android plugin's libraries (Android builds)
 const EMOJI_LICENCE := "res://fonts/emoji/OFL.txt"
 const EMOJI_COPYRIGHT := "© 2022 Google Inc."
 const GODOT := "Godot Engine"
@@ -62,6 +64,10 @@ func _build_list() -> void:
 		body.add_child(Sheet.caption("Emoji"))
 		_entry(String(emoji["name"]), String(emoji["words"]), "Read the licence",
 			func() -> void: _open_text(String(emoji["name"]), String(emoji["text"])))
+	if PhoneKit.kit().has_plugin():   # Android: the app's plugin and its libraries
+		body.add_child(Sheet.caption("Android"))
+		_entry("Android libraries", "AndroidX, Kotlin and others · Apache 2.0, BSD 3-Clause, MIT", "Read the licences",
+			func() -> void: _open_text("Android libraries", _file_text(ANDROID_LICENCES)))
 	body.add_child(Sheet.caption(GODOT))
 	_entry(GODOT, "MIT licence · " + godot_copyright(), "Read the licence",
 		func() -> void: _open_text("Godot Engine licence", Engine.get_license_text()))

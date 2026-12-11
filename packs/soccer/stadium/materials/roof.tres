@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/corrugated_iron/corrugated_iron_diff_1k.jpg" id="1_p8321"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/corrugated_iron/corrugated_iron_nor_gl_1k.jpg" id="2_53kyh"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/corrugated_iron/corrugated_iron_arm_1k.jpg" id="3_flrrp"]
+
+[resource]
+resource_name = "roof"
+albedo_color = Color(0.56, 0.74, 0.62, 1)
+albedo_texture = ExtResource("1_p8321")
+orm_texture = ExtResource("3_flrrp")
+normal_enabled = true
+normal_texture = ExtResource("2_53kyh")
+uv1_scale = Vector3(0.89285713, 0.89285713, 0.89285713)
+texture_filter = 5

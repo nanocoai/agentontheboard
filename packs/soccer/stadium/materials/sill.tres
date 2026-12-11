@@ -1,0 +1,14 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_layers_02/concrete_layers_02_diff_1k.jpg" id="1_o8oy5"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_layers_02/concrete_layers_02_nor_gl_1k.jpg" id="2_fyrjg"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_layers_02/concrete_layers_02_arm_1k.jpg" id="3_fkrly"]
+
+[resource]
+resource_name = "sill"
+albedo_color = Color(0.93, 0.91, 0.87, 1)
+albedo_texture = ExtResource("1_o8oy5")
+orm_texture = ExtResource("3_fkrly")
+normal_enabled = true
+normal_texture = ExtResource("2_fyrjg")
+texture_filter = 5

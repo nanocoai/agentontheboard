@@ -16,9 +16,18 @@ export class RulesEngine {
   private cfg: OfficeConfig;
   private store: Store;
   private ids: IdentityMap;
+  /** Each source's type: as office.yaml says, else as it was when the office last had the source (kept for good). */
+  private sourceTypes: Map<string, string>;
 
   constructor(cfg: OfficeConfig, store: Store, ids: IdentityMap) {
     this.cfg = cfg; this.store = store; this.ids = ids;
+    // A source's type outlives its place in office.yaml: turning the board off (office.features.board: false) takes the
+    // board's source out of the config, and its events in the store must still count as the board's when the office
+    // scores the window again.
+    const known = store.kv<Record<string, string>>('source_types', {});
+    const types = { ...known, ...Object.fromEntries(cfg.sources.map((s) => [s.id, s.type])) };
+    if (cfg.sources.some((s) => known[s.id] !== s.type)) store.setKv('source_types', types);
+    this.sourceTypes = new Map(Object.entries(types));
   }
   get rules(): Rules { return this.cfg.rules; }
   clock(): WaitClock { return { kind: this.rules.waits.clock, hours: this.cfg.office.work_hours, tz: this.cfg.office.timezone }; }
@@ -132,11 +141,13 @@ export class RulesEngine {
         }
       }
     }
-    if (rule.max_per_day) {
-      const by = rule.max_per_day.by.map((p) => (p === 'person' ? payee : p === 'asker' ? (this.payeeOf(String(e.data?.asker ?? e.targets?.[0] ?? ''), e.source) ?? String(e.data?.asker ?? '')) : part(p)));
+    if (rule.max_per_day && this.capped(rule.max_per_day, e.source)) {
+      const by = rule.max_per_day.by.map((p) => (p === 'person' ? payee : p === 'asker' ? (this.payeeOf(String(e.data?.asker ?? e.targets?.[0] ?? ''), e.source) ?? String(e.data?.asker ?? ''))
+        : p === 'author' ? (this.payeeOf(e.subject?.author, e.source) ?? String(e.subject?.author ?? '')) : part(p)));
       group = `${ruleId}:${by.join('>')}@${localDate(at, this.cfg.office.timezone)}`;
       if (this.store.countGroup(group) >= rule.max_per_day.n) {
-        return no('max_per_day', `the rule pays at most ${rule.max_per_day.n} a day${rule.max_per_day.by.length > 1 ? ` for each ${rule.max_per_day.by.join(' and ')}` : ''}, and that day was full`);
+        const only = rule.max_per_day.source_types, where = !only ? '' : only.length === 1 && only[0] === 'board' ? ' on the office board' : ` from ${only.join(' and ')} sources`;
+        return no('max_per_day', `the rule pays at most ${rule.max_per_day.n} a day${rule.max_per_day.by.length > 1 ? ` for each ${rule.max_per_day.by.join(' and ')}` : ''}${where}, and that day was full`);
       }
     }
     return {
@@ -153,11 +164,12 @@ export class RulesEngine {
   textOf(ruleId: string, rule: EarnRule, e: StoredEvent): string {
     const asker = e.data?.asker ? this.ids.firstName(this.payeeOf(String(e.data.asker), e.source) || String(e.data.asker)) : 'someone';
     const by = e.data?.by ? this.ids.firstName(this.payeeOf(String(e.data.by), e.source) || String(e.data.by)) : 'a teammate';
+    // functions: a title's $& or $' stays as it is (a string would be read for them)
     return (rule.text || ruleId)
-      .replace('{ref}', String(e.subject?.ref ?? e.subject?.title ?? ''))
-      .replace('{title}', String(e.subject?.title ?? e.text ?? e.subject?.ref ?? ''))
-      .replace('{asker}', asker).replace('{by}', by)
-      .replace('{minutes}', String(e.data?.minutes ?? '<15')).trim();
+      .replace('{ref}', () => String(e.subject?.ref ?? e.subject?.title ?? ''))
+      .replace('{title}', () => String(e.subject?.title ?? e.text ?? e.subject?.ref ?? ''))
+      .replace('{asker}', () => asker).replace('{by}', () => by)
+      .replace('{minutes}', () => String(e.data?.minutes ?? '<15')).trim();
   }
 
   /** Penalty steps of one wait for one target up to `now`: one step per counted hour past the grace, up to the cap. */
@@ -203,11 +215,33 @@ export class RulesEngine {
     return false;
   }
 
+  /** Whether a daily cap applies to an event of this source: always, or only to sources of its `source_types`. The
+   *  type is the source's own even when the source is off or gone, so scoring again never pays what the cap refused;
+   *  a source of no known type is capped. */
+  private capped(cap: { source_types?: string[] }, source: string | null | undefined): boolean {
+    if (!cap.source_types) return true;
+    const type = source ? this.sourceTypes.get(source) : undefined;
+    return !type || cap.source_types.includes(type);
+  }
+
+  /** Wait penalties the waits of one asker (`from`) already cost a person on the office day of `at`. */
+  private pairDay(from: string, person: string, at: number): number {
+    const tz = this.cfg.office.timezone, day = localDate(at, tz);
+    let n = 0;
+    for (const r of this.store.all("SELECT at, xp FROM ledger WHERE person = ? AND rule = 'wait_penalty' AND at >= ? AND at <= ? AND json_extract(meta, '$.from') = ?", person, iso(at - 2 * DAY), iso(at + 2 * DAY), from))
+      if (localDate(ms(String(r.at)), tz) === day) n -= Number(r.xp);
+    return n;
+  }
+
   /** Time-driven entries: wait penalties (and refunds of steps charged after a wait closed) and gifts. */
   tick(now: number): Set<string> {
     const changed = new Set<string>();
     const opening = this.openingAt();
+    const pairCap = this.rules.waits.max_per_pair_day ?? null;
     this.store.tx(() => {
+      // new steps are charged in time order (all waits together), so the daily cap per asker and person takes the
+      // earliest ones whatever the order of the waits
+      const due: LedgerEntry[] = [];
       for (const w of this.store.waitRows()) {
         const targets = w.toIdentities.slice(0, this.rules.waits.max_targets);
         const persons = [...new Set(targets.map((t) => this.ids.payee(this.ids.resolve(t, w.source))).filter((p): p is string => !!p && this.ids.isPlayer(p)))];
@@ -218,12 +252,12 @@ export class RulesEngine {
           const steps = free ? [] : this.penaltySteps(w, targets.length, now);
           for (const s of steps) {
             if (s.at < opening) continue;
-            const entry: LedgerEntry = {
-              id: `penalty:${w.id}@${p}:${s.k}`, person: p, at: iso(s.at), rule: 'wait_penalty', kind: 'penalty', xp: -s.points, coins: 0,
+            const id = `penalty:${w.id}@${p}:${s.k}`;
+            if (!this.store.hasLedger(id)) due.push({
+              id, person: p, at: iso(s.at), rule: 'wait_penalty', kind: 'penalty', xp: -s.points, coins: 0,
               event: null, text: null, source: w.source, scope: w.scope ?? null, group_key: `wait:${w.id}@${p}`,
               meta: { wait: w.id, from: fromP, step: s.k },
-            };
-            if (this.store.appendLedger(entry)) changed.add(p);
+            });
           }
           // steps charged for time after the wait closed (it closed earlier than we learned) are refunded
           if (w.state === 'closed' && w.closed_at) {
@@ -237,6 +271,13 @@ export class RulesEngine {
             }
           }
         }
+      }
+      due.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      for (const e of due) {
+        // one asker's waits cost one person at most max_per_pair_day a day, however many asks they send
+        const from = e.meta?.from;
+        if (pairCap != null && typeof from === 'string' && from && this.pairDay(from, e.person, ms(e.at)) - e.xp > pairCap) continue;
+        if (this.store.appendLedger(e)) changed.add(e.person);
       }
       for (const p of this.gifts(now)) changed.add(p);
     });

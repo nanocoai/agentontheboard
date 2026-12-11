@@ -1,0 +1,111 @@
+{
+  "player-bot": {
+    "name": "Player bot",
+    "tagline": "Small, quick and always ready for the next match.",
+    "colour": "#56e3ff",
+    "lines": {
+      "soccer_warmup": [
+        "Hamstrings… 😬",
+        "Two more laps!",
+        "Feeling quick today ⚡",
+        "Legs are fresh 💪",
+        "Who's timing me?",
+        "Stretch it out!",
+        "Quick feet, quick feet!",
+        "One more sprint!",
+        "Pass it here! 👋",
+        "Nice touch!",
+        "My first touch is back 😎",
+        "Calves are tight today",
+        "Watch this cross!",
+        "Keep it low!",
+        "Shooting drills next?",
+        "Warm-up done 💪"
+      ],
+      "soccer_clubhouse": [
+        "Who's in goal?",
+        "Same teams again?",
+        "Coffee after? ☕",
+        "That last goal 😂",
+        "I ran 5 k this morning",
+        "Rematch on Sunday?",
+        "Did you see that free kick?",
+        "New boots! 👟",
+        "Training at seven tomorrow?",
+        "We need a left back",
+        "Who's bringing the bibs?",
+        "That was offside 😅",
+        "My legs are still sore",
+        "Penalties after training?",
+        "Good game last week!",
+        "Pizza after the match? 🍕"
+      ],
+      "soccer_stands": [
+        "Come on! 📣",
+        "What a ball!",
+        "Next match is ours.",
+        "Great day for it ☀️",
+        "Let's go!",
+        "Shoot! ⚽",
+        "Great save! 🧤",
+        "Pass it! Pass it!",
+        "What a goal! 🙌",
+        "Keep it tight!",
+        "Up the club! 💪",
+        "Man on!"
+      ],
+      "padel_warmup": [
+        "Shoulders first… 😬",
+        "A few more volleys!",
+        "Feeling quick today ⚡",
+        "Legs are fresh 💪",
+        "Lob me one!",
+        "Off the back glass!",
+        "Split step, split step",
+        "Grip feels good today",
+        "Two more smashes!",
+        "Watch the wall!",
+        "Racket's ready 🎾",
+        "Nice and low over the net",
+        "Bandeja practice?",
+        "My serve is back 😎"
+      ],
+      "padel_clubhouse": [
+        "Who's on the left side?",
+        "Same pairs again?",
+        "Coffee after? ☕",
+        "That last smash 😂",
+        "Court 2 at seven?",
+        "New racket! 🎾",
+        "Who's my partner today?",
+        "That lob was perfect",
+        "My wrist needs a rest",
+        "Rematch on Sunday?",
+        "Did you see that volley?",
+        "Golden point again 😅",
+        "I ran 5 k this morning",
+        "Doubles after lunch?"
+      ],
+      "padel_stands": [
+        "Come on! 📣",
+        "What a rally!",
+        "Off the glass! 😮",
+        "Great day for it ☀️",
+        "Let's go!",
+        "Smash it! 💥",
+        "What a lob!",
+        "Nice volley!",
+        "Great point!",
+        "Keep it going!"
+      ],
+      "laugh": [
+        "😂",
+        "Ha!",
+        "No way!"
+      ],
+      "doze": [
+        "Zzz…"
+      ]
+    }
+  }
+}

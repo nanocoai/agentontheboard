@@ -1,6 +1,8 @@
-// GitHub connector (REST API with a token from an environment variable).
+// GitHub connector (REST API with a token from an environment variable, or through the office's GitHub App).
 //   mode repos       - polls the listed repositories: merged PRs, reviews (approved / changes requested), review
-//                      requests (open waits on the requested reviewers) and comments.
+//                      requests (open waits on the requested reviewers) and comments. With options.app and no
+//                      repos listed, the repositories are the ones the app's installation may read; the app's
+//                      webhook (/hooks/github) asks for a sync when something happens, and polling stays the fallback.
 //   mode referenced  - checks the pull requests a board source mentions (refs_from: its id, see refs.ts). Pays merges by
 //                      the PR author's GitHub login and shares each PR's state with that source (wait closing).
 // Recorded mode reads a fixture instead of the network.
@@ -38,6 +40,9 @@ class GithubConnector implements Connector {
   private repoPrivate = new Map<string, boolean>();
   private budget = 0;
   private rateLeft = Infinity;
+  /** options.app: read through the office's GitHub App (installation tokens). */
+  private app: boolean;
+  private appRepos: { at: number; names: string[] } | null = null;
 
   constructor(ctx: ConnectorContext) {
     this.ctx = ctx;
@@ -46,11 +51,12 @@ class GithubConnector implements Connector {
     this.ownsWaits = this.mode === 'repos';
     this.org = opt(ctx, 'org', '') as string;
     this.api = (opt(ctx, 'api_url', 'https://api.github.com') as string).replace(/\/+$/, '');
+    this.app = opt<unknown>(ctx, 'app', false) === true;
     if (ctx.source.mode === 'recorded') {
       if (!ctx.source.fixture) throw new Error(`source ${this.id}: recorded mode needs fixture`);
       this.fixture = JSON.parse(readFileSync(resolve(ctx.config.dir, ctx.source.fixture), 'utf8')) as Fixture;
     }
-    if (this.mode === 'repos' && !(ctx.source.repos || []).length) throw new Error(`source ${this.id}: github repos mode needs repos`);
+    if (this.mode === 'repos' && !(ctx.source.repos || []).length && !this.app) throw new Error(`source ${this.id}: github repos mode needs repos (or options.app)`);
     if (this.mode === 'referenced' && !opt(ctx, 'refs_from', null)) throw new Error(`source ${this.id}: github referenced mode needs options.refs_from`);
   }
 
@@ -60,12 +66,21 @@ class GithubConnector implements Connector {
   private async get<T>(path: string): Promise<{ status: number; body: T | null }> {
     if (this.rateLeft < (opt(this.ctx, 'rate_floor', 1500) as number)) throw new Error('GitHub rate limit floor reached');
     this.budget--;
-    const token = this.ctx.token();
-    const res = await fetch(this.api + path, {
+    const ask = (token: string | null): Promise<Response> => fetch(this.api + path, {
       headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'agent-office-server', ...(token ? { authorization: 'Bearer ' + token } : {}) },
       signal: AbortSignal.timeout(15_000),
     });
-    const left = Number(res.headers.get('x-ratelimit-remaining'));
+    const token = this.ctx.freshToken ? await this.ctx.freshToken() : this.ctx.token();
+    let res = await ask(token);
+    // a GitHub App's installation token that GitHub ended (the app was installed again): a new token, once
+    if (res.status === 401 && token && this.ctx.freshToken && this.ctx.tokenRefused) {
+      this.ctx.tokenRefused(token);
+      const again = await this.ctx.freshToken();
+      if (again && again !== token) { await res.body?.cancel().catch(() => {}); this.budget--; res = await ask(again); }
+    }
+    // no header is no limit (a GitHub Enterprise Server with rate limits off sends none): not a limit of 0
+    const header = res.headers.get('x-ratelimit-remaining');
+    const left = header === null || header.trim() === '' ? NaN : Number(header);
     if (Number.isFinite(left)) this.rateLeft = left;
     if (res.status === 403 || res.status === 429) throw new Error(`GitHub refused (HTTP ${res.status})`);
     if (!res.ok) return { status: res.status, body: null };
@@ -76,7 +91,6 @@ class GithubConnector implements Connector {
   async fetchSince(cursor: string | null): Promise<FetchResult> {
     if (this.mode === 'referenced') { await this.checkReferenced(); return { items: [], cursor: iso(this.ctx.now()) }; }
     const now = this.ctx.now();
-    const since = cursor ? Date.parse(cursor) - 5 * MIN : now - WEEK;
     const items: RepoItem[] = [];
     const comments: Array<GhComment & { repo: string }> = [];
     if (this.fixture) {
@@ -87,11 +101,25 @@ class GithubConnector implements Connector {
       }
     } else {
       this.budget = opt(this.ctx, 'max_calls_per_sync', 200) as number;
-      for (const r of this.ctx.source.repos || []) {
-        const repo = this.repoName(r as string | Record<string, unknown>);
+      const listed = this.ctx.source.repos || [];
+      const repos = (listed.length || !this.app ? listed : await this.installationRepos()).map((r) => this.repoName(r as string | Record<string, unknown>));
+      // the repositories read longest ago go first, each from its own last full read: when the call budget runs out,
+      // the rest go first at the next sync, and nothing changed in between is missed
+      const readKey = `github:read:${this.id}`, readAt = this.ctx.store.kv<Record<string, string>>(readKey, {});
+      const order = [...repos].sort((a, b) => (readAt[a] || '').localeCompare(readAt[b] || ''));
+      const read: Record<string, string> = {};
+      let full = 0;
+      for (const repo of order) {
+        if (readAt[repo]) read[repo] = readAt[repo];
+        // a repository is read whole (its pull requests and comments) or left for the next sync
+        if (this.budget < 2) continue;
+        // from its last full read (a little before); a repository never read: a week back
+        const since = readAt[repo] ? Date.parse(readAt[repo]) - 5 * MIN : now - WEEK;
+        let whole = true;
         try {
           if (!this.repoPrivate.has(repo)) { const info = await this.get<{ private: boolean }>(`/repos/${this.full(repo)}`); if (info.body) this.repoPrivate.set(repo, info.body.private); }
-          for (let page = 1; page <= 5 && this.budget > 0; page++) {
+          for (let page = 1; page <= 5; page++) {
+            if (this.budget <= 0) { whole = false; break; }
             const res = await this.get<GhPull[]>(`/repos/${this.full(repo)}/pulls?state=all&sort=updated&direction=desc&per_page=50&page=${page}`);
             const list = res.body || [];
             let older = false;
@@ -111,8 +139,12 @@ class GithubConnector implements Connector {
             const cs = await this.get<GhComment[]>(`/repos/${this.full(repo)}/issues/comments?since=${iso(since)}&per_page=100`);
             for (const c of cs.body || []) comments.push({ ...c, repo });
           }
+          // to the millisecond: a sync soon after another (a webhook's) still puts the ones it read last
+          if (whole) { read[repo] = new Date(now).toISOString(); full++; }
         } catch (e) { log.warn('github: repo read failed', { source: this.id, repo, error: errMsg(e) }); }
       }
+      this.ctx.store.setKv(readKey, read);
+      if (full < order.length) log.info('github: the call budget ran out; the other repositories are read first at the next sync', { source: this.id, read: full, repos: order.length, max_calls_per_sync: opt(this.ctx, 'max_calls_per_sync', 200) });
     }
     // keep every PR seen in the window (open waits need the full list of open PRs)
     const S = this.ctx.store;
@@ -121,6 +153,26 @@ class GithubConnector implements Connector {
     this.items = S.raws(this.id).filter((r) => r.id.startsWith('pr:')).map((r) => r.json as RepoItem);
     this.comments = comments;
     return { items, cursor: iso(now) };
+  }
+
+  /** The installation's repositories (asked again every 10 minutes): a short name inside the org, else owner/name. */
+  private async installationRepos(): Promise<string[]> {
+    if (this.appRepos && this.ctx.now() - this.appRepos.at < 10 * MIN) return this.appRepos.names;
+    const names: string[] = [];
+    for (let page = 1; page <= 10 && this.budget > 0; page++) {
+      const res = await this.get<{ repositories?: Array<{ name: string; full_name: string; private?: boolean; owner?: { login: string } }> }>(`/installation/repositories?per_page=100&page=${page}`);
+      // a failed answer is not "no repositories": the sync fails (and says so) instead of keeping an empty list
+      if (!res.body) throw new Error(`GitHub did not list the installation's repositories (HTTP ${res.status})`);
+      const list = res.body.repositories || [];
+      for (const r of list) {
+        const name = this.org && r.owner?.login?.toLowerCase() === this.org.toLowerCase() ? r.name : r.full_name;
+        names.push(name);
+        this.repoPrivate.set(name, !!r.private);
+      }
+      if (list.length < 100) break;
+    }
+    this.appRepos = { at: this.ctx.now(), names };
+    return names;
   }
 
   normalize(item: unknown): NormalizedEvent[] {

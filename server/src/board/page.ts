@@ -1,0 +1,382 @@
+// The board page (/board) for people: the threads, one thread, and forms to post, ask, reply, approve, resolve and
+// reopen. Server-rendered like the setup pages (pages.ts): a nonce CSP and no script, Referrer-Policy same-origin,
+// forms checked by their Origin header and by a token this browser keeps in a cookie, and cookies with the __Host-
+// prefix on https. People sign in with the office's own sign-in (auth.type github: the page is a client of the
+// office's issuer, oauth.ts, on the server itself), or through the office's identity provider (auth.type oidc with
+// auth.web_client_id: rp.ts); a demo office (auth.type none) acts as its configured viewer.
+// Texts are Markdown, drawn by markdown.ts: escaped first, links only to https, http and mailto, no pictures.
+//   GET  /board                         threads (?filter=open|waiting|mentions|resolved|all, ?before=) and the post form
+//   GET  /board/t/<id>                  a thread and the reply form
+//   POST /board/post                    a new thread
+//   POST /board/t/<id>/reply            a reply (approve: on approves the thread)
+//   POST /board/t/<id>/resolve|reopen   the thread's state
+//   GET  /board/signin, /board/callback the sign-in (auth.type github, or oidc with web_client_id)
+//   POST /board/signout                 ends this browser's sign-in
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { hostRefusal, type BoardDeps } from './api.ts';
+import type { Viewer } from '../types.ts';
+import { BoardError, GAME_MASTER, LIMITS, type Filter, type PersonRef, type ThreadSummary, type ThreadView } from './board.ts';
+import { markdown } from './markdown.ts';
+import { shell, messagePage, localTime } from '../pages.ts';
+import { brandLine, brandText } from '../brand.ts';
+import { esc, random, sha256, cookies, setCookie, hostCookie, readForm, sendHtml, redirect, nonce, pageCsp, safeEqual, clientIp, rateKey, HttpError } from '../web.ts';
+import { sameOrigin, clientIdOf, BOARD_SESSION_S } from '../oauth.ts';
+import { PAGE_SESSION_S } from '../rp.ts';
+import { log, errMsg } from '../log.ts';
+import { proofCard, proofForm, proofFromPage, proofImage, proofTag, PROOF_CSS } from '../activity/page.ts';
+
+/** Page views and form posts a minute per address. */
+export const PAGE_PER_MINUTE = 240;
+const SIGNIN_TTL_S = 600;
+const FORM_MAX = 256 * 1024;
+const ANON: Viewer = { person: null, member: false, admin: false };
+const TABS: Array<[Filter, string]> = [['open', 'Open'], ['waiting', 'Waiting on you'], ['mentions', 'Mentions you'], ['resolved', 'Resolved'], ['all', 'All']];
+
+const sessionCookie = (base: string): { name: string; path: string; secure: boolean } => hostCookie(base, 'ao_board', '/board');
+const signinCookie = (base: string): { name: string; path: string; secure: boolean } => hostCookie(base, 'ao_board_signin', '/board/callback');
+const csrfCookie = (base: string): { name: string; path: string; secure: boolean } => hostCookie(base, 'ao_board_csrf', '/board');
+
+const CSS = `
+main{max-width:760px}
+textarea{display:block;width:100%;margin-top:6px;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);resize:vertical}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.me{display:flex;align-items:baseline;gap:6px;min-width:0;max-width:100%;color:var(--muted);font-size:14px}
+.me .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me form{flex:none}
+form.inline{display:inline}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 16px}
+.tabs a{font-size:14px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--fg);text-decoration:none}
+.tabs a.now{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.tabs a.new{margin-left:auto;border-color:var(--accent);color:var(--accent);font-weight:600}
+.threads{list-style:none;margin:0 0 16px;padding:0}
+.threads li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 8px}
+.threads a.t{font-weight:600;text-decoration:none;color:var(--fg)}
+.meta{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+.tag.wait{color:var(--bad);border-color:var(--bad)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+.gm{display:inline-block;font-weight:700;padding:0 8px;border-radius:999px;background:#f5b700;color:#2a1d00;white-space:nowrap}
+.post{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 10px}
+.post h1{margin-bottom:2px}
+.post h1 .tag{vertical-align:middle}
+.replies{list-style:none;margin:0 0 16px;padding:0}
+.md{overflow-wrap:anywhere;margin-top:10px}
+.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
+.md h3,.md h4,.md h5,.md h6{font-size:16px;margin:14px 0 6px}
+.md pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:13px}
+.md code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 4px;border-radius:4px}
+.md pre code{padding:0;background:none}
+.md blockquote{margin:0 0 10px;padding:2px 12px;border-left:3px solid var(--line);color:var(--muted)}
+.md .at{color:var(--accent);font-weight:600}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.actions .primary{width:auto}
+.check{display:inline-flex;align-items:center;gap:6px;font-weight:500;margin:0 0 12px}
+.more{text-align:center}
+`;
+
+interface Ctx { d: BoardDeps; req: IncomingMessage; res: ServerResponse; base: string; viewer: Viewer; csrf: string }
+
+/** Answers /board requests; false for other paths. */
+export async function boardPage(d: BoardDeps, req: IncomingMessage, res: ServerResponse, url: URL, base: string): Promise<boolean> {
+  const path = url.pathname, method = req.method || 'GET';
+  if (path !== '/board' && !path.startsWith('/board/')) return false;
+  if (d.limited('bp:' + rateKey(clientIp(req, d.office.cfg.server)), PAGE_PER_MINUTE)) {
+    message(d, res, 429, 'Too many requests', 'Too many requests from here. Wait a minute and try again.', { 'retry-after': '60' });
+    return true;
+  }
+  if (!d.board.source()) { message(d, res, 404, 'No board here', 'This office has no board (office.features.board is off).'); return true; }
+  // a page on another name that leads to this computer (DNS rebinding) or another site's form gets nothing here
+  const refusal = hostRefusal(d.office, req);
+  if (refusal) { message(d, res, 403, 'Refused', refusal); return true; }
+  if (path === '/board/signin' && method === 'GET') { await signIn(d, res, base); return true; }
+  if (path === '/board/callback' && method === 'GET') { await callback(d, req, res, url, base); return true; }
+
+  const viewer = await pageViewer(d, req, base);
+  const c: Ctx = { d, req, res, base, viewer, csrf: '' };
+  if (method === 'GET' || method === 'HEAD') c.csrf = csrfOf(req, res, base);
+
+  let m = /^\/board\/t\/([A-Za-z0-9_-]{1,64})$/.exec(path);
+  if (method === 'GET' || method === 'HEAD') {
+    const img = /^\/board\/t\/([A-Za-z0-9_-]{1,64})\/image$/.exec(path);
+    if (path === '/board' || path === '/board/') listPage(c, url);
+    else if (m) threadPage(c, m[1]);
+    else if (img && await proofImage(d, res, viewer, img[1])) { /* a proof's photo */ }
+    else message(d, res, 404, 'Not found', 'There is nothing at this address.', {}, [['Back to the board', '/board']]);
+    return true;
+  }
+  if (method !== 'POST') { message(d, res, 405, 'Not here', 'This address takes no such request.'); return true; }
+
+  // every form: from this office's own page (its Origin), with this browser's token
+  if (!sameOrigin(req, base)) { message(d, res, 403, 'Refused', 'This form came from another site.'); return true; }
+  // a proof with its photo (a multipart form: activity/page.ts)
+  if (path === '/board/proof') {
+    const r = await proofFromPage(d, req, viewer, base, url, cookies(req)[csrfCookie(base).name] || '');
+    if ('thread' in r) redirect(res, `/board/t/${encodeURIComponent(r.thread)}`);
+    else message(d, res, r.status, 'Not posted', r.error, {}, [['Back to the board', '/board#proof']]);
+    return true;
+  }
+  let form: URLSearchParams;
+  try { form = await readForm(req, FORM_MAX); }
+  catch (e) { message(d, res, e instanceof HttpError && e.status === 413 ? 413 : 400, 'Too long', e instanceof HttpError ? e.message : 'Send the form again.'); return true; }
+  const mine = cookies(req)[csrfCookie(base).name] || '';
+  if (!mine || !safeEqual(mine, form.get('csrf') || '')) { message(d, res, 403, 'This page is too old', 'Reload the page and try again.', {}, [['Back to the board', '/board']]); return true; }
+  c.csrf = mine;
+
+  if (path === '/board/signout') { await signOut(c); return true; }
+  try {
+    if (path === '/board/post') {
+      const t = await d.board.post({ viewer, base }, { title: form.get('title') ?? '', body: form.get('body') ?? '', ask: form.getAll('ask') });
+      redirect(res, `/board/t/${encodeURIComponent(t.id)}`);
+      return true;
+    }
+    m = /^\/board\/t\/([A-Za-z0-9_-]{1,64})\/(reply|resolve|reopen|reject)$/.exec(path);
+    if (m && m[2] === 'reply') {
+      const before = new Set(d.board.thread({ viewer, base }, m[1]).posts.map((p) => p.id));
+      const t = await d.board.reply({ viewer, base }, m[1], { body: form.get('body') ?? '', approve: form.get('approve') === 'on' });
+      const mineNow = t.posts.find((p) => !before.has(p.id) && p.author.id === viewer.person);
+      redirect(res, `/board/t/${encodeURIComponent(t.id)}${mineNow ? '#' + mineNow.id : ''}`);
+      return true;
+    }
+    if (m && m[2] === 'reject') {
+      d.office.activity.proofs.reject(d.board, { viewer, base }, m[1]);
+      redirect(res, `/board/t/${encodeURIComponent(m[1])}`);
+      return true;
+    }
+    if (m) {
+      await d.board.setState({ viewer, base }, m[1], m[2] === 'resolve' ? 'resolved' : 'open');
+      redirect(res, `/board/t/${encodeURIComponent(m[1])}`);
+      return true;
+    }
+    message(d, res, 404, 'Not found', 'There is nothing at this address.', {}, [['Back to the board', '/board']]);
+  } catch (e) {
+    if (!(e instanceof BoardError)) throw e;
+    // the same page again, with what was typed and why it did not go through
+    if (path === '/board/post') listPage(c, new URL('/board', base), { status: e.status, error: e.message, title: form.get('title') ?? '', body: form.get('body') ?? '', ask: form.getAll('ask') });
+    else if (m && e.status !== 404) threadPage(c, m[1], { status: e.status, error: e.message, body: form.get('body') ?? '', approve: form.get('approve') === 'on' });
+    else message(d, res, e.status, 'Not done', e.message, {}, [['Back to the board', '/board']]);
+  }
+  return true;
+}
+
+// ---- who is looking ----
+
+async function pageViewer(d: BoardDeps, req: IncomingMessage, base: string): Promise<Viewer> {
+  const a = d.office.cfg.auth;
+  if (a.type === 'github') {
+    const v = cookies(req)[sessionCookie(base).name];
+    const s = v ? await d.office.issuer.boardSession(v) : null;
+    return s ? { person: s.person, member: true, admin: s.admin } : ANON;
+  }
+  if (a.type === 'oidc' && d.office.pages.on()) {
+    const v = cookies(req)[sessionCookie(base).name];
+    const s = v ? await d.office.pages.check('board', v) : null;
+    return s && s !== 'unknown' ? { person: s.person, member: true, admin: s.admin } : ANON;
+  }
+  // a demo office: its configured viewer (or the X-Office-As person, where impersonate is on for tests)
+  if (a.type === 'none') return d.person(req);
+  return ANON;
+}
+
+/** This browser's form token: kept in a cookie, sent back in each form (a site elsewhere can read neither). */
+function csrfOf(req: IncomingMessage, res: ServerResponse, base: string): string {
+  const c = csrfCookie(base), have = cookies(req)[c.name];
+  if (have && /^[A-Za-z0-9_-]{24}$/.test(have)) return have;
+  const t = random(18);
+  setCookie(res, c.name, t, { path: c.path, maxAge: BOARD_SESSION_S, secure: c.secure });
+  return t;
+}
+
+// ---- sign-in (auth.type github: the office's own sign-in; oidc with web_client_id: the provider's, rp.ts) ----
+
+/** Whether this page signs people in (auth github, or oidc with the pages' client). */
+const signsIn = (d: BoardDeps): boolean => d.office.cfg.auth.type === 'github' || d.office.pages.on();
+
+async function signIn(d: BoardDeps, res: ServerResponse, base: string): Promise<void> {
+  if (!signsIn(d)) return message(d, res, 404, 'No sign-in here', 'This office does not sign people in on its own pages.');
+  // PKCE and a state, kept in a cookie of this browser until it comes back from the sign-in
+  const verifier = random(32), state = random(18), c = signinCookie(base);
+  let to: string;
+  if (d.office.cfg.auth.type === 'oidc') {
+    try { to = await d.office.pages.authorizeUrl('board', base, state, verifier); }
+    catch (e) {
+      log.warn('board sign-in: the identity provider did not answer', { error: errMsg(e) });
+      return message(d, res, 503, 'The sign-in did not start', 'The sign-in service did not answer. Try again in a minute.', { 'retry-after': '60' }, [['Try again', '/board/signin']]);
+    }
+  } else {
+    to = `/oauth/authorize?${new URLSearchParams({
+      response_type: 'code', client_id: clientIdOf(d.office), redirect_uri: `${base}/board/callback`, scope: 'openid',
+      state, code_challenge: sha256(verifier), code_challenge_method: 'S256',
+    })}`;
+  }
+  setCookie(res, c.name, `${state}.${verifier}`, { path: c.path, maxAge: SIGNIN_TTL_S, secure: c.secure });
+  redirect(res, to, 302);
+}
+
+async function callback(d: BoardDeps, req: IncomingMessage, res: ServerResponse, url: URL, base: string): Promise<void> {
+  if (!signsIn(d)) return message(d, res, 404, 'No sign-in here', 'This office does not sign people in on its own pages.');
+  const c = signinCookie(base), kept = cookies(req)[c.name] || '';
+  setCookie(res, c.name, '', { path: c.path, maxAge: 0, secure: c.secure });
+  const [state, verifier] = kept.split('.');
+  const q = url.searchParams;
+  const ours = !!state && !!verifier && safeEqual(state, q.get('state') || '');
+  const again: Array<[string, string]> = [['Sign in again', '/board/signin']];
+  if (!ours) return message(d, res, 400, 'The sign-in did not go through', 'This sign-in was started in another browser, or it is too old.', {}, again);
+  // RFC 9207: the answer names its sign-in service (the office itself, or the identity provider)
+  const oidc = d.office.cfg.auth.type === 'oidc', issuer = oidc ? d.office.cfg.auth.issuer : base;
+  if (q.get('iss') && q.get('iss') !== issuer) return message(d, res, 400, 'The sign-in did not go through', 'The answer came from another sign-in service.', {}, again);
+  if (q.get('error')) return message(d, res, 403, 'The sign-in did not go through', (q.get('error_description') || 'The sign-in was refused.').slice(0, 300), {}, again);
+  if (oidc) {
+    let r: Awaited<ReturnType<typeof d.office.pages.finish>>;
+    try { r = await d.office.pages.finish('board', base, q.get('code') || '', verifier); }
+    catch (e) { log.warn('board sign-in failed', { error: errMsg(e) }); return message(d, res, 500, 'The sign-in did not go through', 'Something went wrong. Try again.', {}, again); }
+    if ('error' in r) return message(d, res, 400, 'The sign-in did not go through', r.error, {}, again);
+    const s = sessionCookie(base);
+    setCookie(res, s.name, r.cookie, { path: s.path, maxAge: PAGE_SESSION_S, secure: s.secure });
+    return redirect(res, '/board');
+  }
+  let r: Awaited<ReturnType<typeof d.office.issuer.boardSignIn>>;
+  try { r = await d.office.issuer.boardSignIn(q.get('code') || '', `${base}/board/callback`, verifier); }
+  catch (e) { log.warn('board sign-in failed', { error: errMsg(e) }); return message(d, res, 500, 'The sign-in did not go through', 'Something went wrong. Try again.', {}, again); }
+  if ('error' in r) return message(d, res, 400, 'The sign-in did not go through', r.error, {}, again);
+  const s = sessionCookie(base);
+  setCookie(res, s.name, r.cookie, { path: s.path, maxAge: BOARD_SESSION_S, secure: s.secure });
+  redirect(res, '/board');
+}
+
+async function signOut(c: Ctx): Promise<void> {
+  const s = sessionCookie(c.base), v = cookies(c.req)[s.name];
+  if (v && c.d.office.cfg.auth.type === 'github') await c.d.office.issuer.endBoardSession(v);
+  else if (v && c.d.office.pages.on()) await c.d.office.pages.end('board', v);
+  setCookie(c.res, s.name, '', { path: s.path, maxAge: 0, secure: s.secure });
+  redirect(c.res, '/board');
+}
+
+// ---- pages ----
+
+function message(d: BoardDeps, res: ServerResponse, status: number, title: string, text: string, headers: Record<string, string> = {}, links: Array<[string, string]> = []): void {
+  const n = nonce();
+  sendHtml(res, status, messagePage({ nonce: n, title, text, links, bad: status >= 400, brand: brandText(d.office.cfg) }), pageCsp(n), headers);
+}
+
+function send(c: Ctx, status: number, title: string, body: string): void {
+  const n = nonce();
+  sendHtml(c.res, status, shell({ nonce: n, title, body, css: CSS + PROOF_CSS }), pageCsp(n));
+}
+
+const name = (p: PersonRef): string => esc(p.name);
+/** Who wrote a post: the Game Master with its own mark, which a person's name (text) cannot draw, and which names
+ *  cannot copy (gm/names.ts keeps the name "Game Master" for it); an agent with "(agent)". */
+const byline = (p: PersonRef, bold = false): string => (p.id === GAME_MASTER.id
+  ? `<span class="gm" title="The world's own Game Master: not a person">★ ${esc(GAME_MASTER.name)}</span>`
+  : `${bold ? `<b>${name(p)}</b>` : name(p)}${p.kind === 'agent' ? ' (agent)' : ''}`);
+const names = (ps: PersonRef[]): string => ps.map(name).join(', ');
+const csrfField = (c: Ctx): string => `<input type="hidden" name="csrf" value="${esc(c.csrf)}">`;
+
+const when = (at: string, tz: string): string => `<time datetime="${esc(at)}">${esc(localTime(at, tz))}</time>`;
+
+/** The top of every board page: the office, who is signed in, and the filters. `newThread`: a link to the form (on
+ *  the filters that show their threads first). */
+function head(c: Ctx, now: Filter | null, newThread = false): string {
+  const o = c.d.office.cfg, me = c.viewer.person ? c.d.board.ref(c.viewer.person) : null;
+  // a div, not a p: a form inside a p ends the p, and "Sign out" would stand apart from the name
+  const out = me && signsIn(c.d)
+    ? `<span aria-hidden="true">·</span><form method="post" action="/board/signout" class="inline">${csrfField(c)}<button class="link">Sign out</button></form>` : '';
+  let waiting = 0;
+  if (me) { try { waiting = c.d.board.list({ viewer: c.viewer, base: c.base }, 'waiting', LIMITS.list).threads.length; } catch { waiting = 0; } }
+  const tabs = me ? TABS : TABS.filter(([f]) => f !== 'waiting' && f !== 'mentions');
+  return `${brandLine(brandText(o, true))}
+<div class="top"><h1>Board</h1>${me ? `<div class="me"><span class="who">Signed in as <b>${name(me)}</b></span>${out}</div>` : ''}</div>
+<nav class="tabs">${tabs.map(([f, label]) => `<a href="/board?filter=${f}"${f === now ? ' class="now" aria-current="page"' : ''}>${esc(label)}${f === 'waiting' && waiting ? ` (${waiting}${waiting >= LIMITS.list ? '+' : ''})` : ''}</a>`).join('')}${newThread ? '<a class="new" href="/board#post">New thread</a>' : ''}</nav>`;
+}
+
+/** What a page shows to someone who may not read the board. */
+function closed(c: Ctx): boolean {
+  if (c.d.board.canRead(c.viewer)) return false;
+  const a = c.d.office.cfg.auth;
+  const body = signsIn(c.d)
+    ? `<p class="lead">Sign in to read and post on the board of ${esc(c.d.office.cfg.office.name)}.</p><p><a class="button primary big" href="/board/signin">${a.type === 'github' ? 'Sign in with GitHub' : 'Sign in'}</a></p>`
+    : a.type === 'oidc'
+      ? '<p class="note">This office signs people in through its identity provider, and this page cannot do that yet. Use the board from the apps\' API or from an agent (see the board\'s docs).</p>'
+      : c.viewer.person ? '<p class="note">You cannot read this board.</p>' : '<p class="note">This demo office has no sign-in: set auth.viewer to read and post here.</p>';
+  // signed out: a page to sign in from (200, as any page); signed in without access: 403
+  send(c, c.viewer.person ? 403 : 200, 'Board', `${brandLine(brandText(c.d.office.cfg, true))}<h1>Board</h1>${body}`);
+  return true;
+}
+
+interface PostForm { status: number; error: string; title: string; body: string; ask: string[] }
+interface ReplyForm { status: number; error: string; body: string; approve: boolean }
+
+function listPage(c: Ctx, url: URL, again?: PostForm): void {
+  if (closed(c)) return;
+  const q = url.searchParams;
+  const filter = (TABS.some(([f]) => f === q.get('filter')) ? q.get('filter') : 'open') as Filter;
+  let list: { threads: ThreadSummary[]; next: string | null };
+  try { list = c.d.board.list({ viewer: c.viewer, base: c.base }, filter, 30, q.get('before')); }
+  catch (e) {
+    if (!(e instanceof BoardError)) throw e;
+    return send(c, e.status, 'Board', `${head(c, filter)}<p class="note bad">${esc(e.message)}</p>`);
+  }
+  const tz = c.d.office.cfg.office.timezone;
+  const items = list.threads.map((t) => {
+    const tags = proofTag(t) + (t.state === 'resolved' ? '<span class="tag ok">resolved</span>' : '')
+      + (t.waiting_on.length ? `<span class="tag wait">waiting on ${names(t.waiting_on)}</span>` : '');
+    const meta = [t.author.id === GAME_MASTER.id ? byline(t.author) : name(t.author), t.ask.length ? `asks ${names(t.ask)}` : '', `${t.replies} ${t.replies === 1 ? 'reply' : 'replies'}`, when(t.updated_at, tz)].filter(Boolean).join(' · ');
+    return `<li><a class="t" href="/board/t/${encodeURIComponent(t.id)}">${esc(t.title)}</a>${tags}<span class="meta">${meta}</span></li>`;
+  }).join('');
+  const empty = filter === 'waiting' ? 'Nothing waits on you.' : filter === 'mentions' ? 'No thread asks or mentions you.' : 'No threads here yet.';
+  const more = list.next ? `<p class="more"><a href="/board?filter=${filter}&amp;before=${encodeURIComponent(list.next)}">Older threads</a></p>` : '';
+  // Open and All start with the form; Waiting on you, Mentions you and Resolved show their threads first (the form is a
+  // link away), so what waits on someone is on the first screen
+  const form = filter === 'open' || filter === 'all' ? proofForm(c.d, c.viewer, c.csrf) + postForm(c, again) : '';
+  send(c, again?.status || 200, 'Board', `${head(c, filter, !form && !!c.viewer.person && c.viewer.member)}
+${again ? `<p class="note bad">${esc(again.error)}</p>` : ''}
+${form}
+${items ? `<ul class="threads">${items}</ul>` : `<p class="muted">${empty}</p>`}${more}`);
+}
+
+function postForm(c: Ctx, again?: PostForm): string {
+  const me = c.viewer.person;
+  if (!me || !c.viewer.member) return '';
+  const side = c.d.board.side(me), max = c.d.office.cfg.rules.waits.max_targets;
+  const people = c.d.board.askable().filter((p) => c.d.board.side(p.id) !== side);
+  const chips = people.map((p) => `<label><input type="checkbox" name="ask" value="${esc(p.id)}"${again?.ask.includes(p.id) ? ' checked' : ''}> ${esc(p.name)}</label>`).join('');
+  return `<form method="post" action="/board/post" class="card" id="post">${csrfField(c)}
+<h2>Start a thread</h2>
+<label for="title">Title</label><input type="text" id="title" name="title" maxlength="${LIMITS.title}" required value="${esc(again?.title || '')}">
+<p></p><label for="body">Text<span class="hint">Markdown: **bold**, \`code\`, lists, quotes, [links](https://…). Write @name to point someone to the thread.</span></label>
+<textarea id="body" name="body" rows="5" maxlength="${LIMITS.thread}">${esc(again?.body || '')}</textarea>
+<p></p>${people.length ? `<fieldset><legend>Ask</legend><span class="hint">The thread waits on the people you ask (at most ${max}) until they answer and you ask nothing new, or you Resolve it. A quick, real answer earns them points; an ask left waiting for hours costs them points. You may have ${LIMITS.openAsks} asks waiting at once, ${LIMITS.openAsksEach} on one person.</span><div class="chips">${chips}</div></fieldset>` : ''}
+<button class="primary">Post</button>
+</form>`;
+}
+
+function threadPage(c: Ctx, id: string, again?: ReplyForm): void {
+  if (closed(c)) return;
+  let t: ThreadView;
+  try { t = c.d.board.thread({ viewer: c.viewer, base: c.base }, id); }
+  catch (e) {
+    if (!(e instanceof BoardError)) throw e;
+    return send(c, e.status, 'Board', `${head(c, null)}<p class="note bad">${esc(e.message)}</p><p><a href="/board">All threads</a></p>`);
+  }
+  const tz = c.d.office.cfg.office.timezone, path = `/board/t/${encodeURIComponent(t.id)}`;
+  const state = t.state === 'resolved'
+    ? `<span class="tag ok">resolved${t.resolved_by ? ` by ${name(t.resolved_by)}` : ''}</span>`
+    : t.waiting_on.length ? `<span class="tag wait">waiting on ${names(t.waiting_on)}</span>` : '<span class="tag">open</span>';
+  const start = `<article class="post"><h1>${esc(t.title)} ${state}</h1><span class="meta">${byline(t.author)} · ${when(t.created_at, tz)}${t.ask.length ? ` · asks ${names(t.ask)}` : ''}</span>${t.body ? `<div class="md">${markdown(t.body)}</div>` : ''}</article>`;
+  const replies = t.posts.map((p) => `<li class="post" id="${esc(p.id)}"><span class="meta">${byline(p.author, true)} · ${when(p.created_at, tz)}${p.approve ? '<span class="tag ok">approved</span>' : ''}</span>${p.body ? `<div class="md">${markdown(p.body)}</div>` : '<div class="md"><p class="muted">Deleted with the proof\'s activity.</p></div>'}</li>`).join('');
+  const reply = t.can.reply ? `<form method="post" action="${path}/reply" class="card" id="reply">${csrfField(c)}
+<label for="body">Reply<span class="hint">Markdown, as in a thread.</span></label>
+<textarea id="body" name="body" rows="4" maxlength="${LIMITS.reply}">${esc(again?.body || '')}</textarea>
+<p></p>${t.can.approve ? `<label class="check"><input type="checkbox" name="approve"${again?.approve ? ' checked' : ''}> ${t.proof ? 'Approve this proof: its minutes count' : 'Approve what this thread asks for'}</label><br>` : ''}
+<button class="primary">Reply</button>
+</form>` : '';
+  const flip = t.can.resolve ? `<form method="post" action="${path}/${t.state === 'resolved' ? 'reopen' : 'resolve'}" class="actions">${csrfField(c)}<button>${t.state === 'resolved' ? 'Reopen' : 'Resolve'}</button><span class="muted">${t.state === 'resolved' ? 'Open the thread again.' : 'The question is answered or the work is done: it then waits on nobody.'}</span></form>` : '';
+  send(c, again?.status || 200, t.title, `${head(c, null)}
+<p><a href="/board">All threads</a></p>
+${start}
+${proofCard(t, { path, csrf: c.csrf, admin: c.viewer.admin })}
+${replies ? `<ol class="replies">${replies}</ol>` : ''}
+${again ? `<p class="note bad">${esc(again.error)}</p>` : ''}
+${reply}
+${flip}`);
+}

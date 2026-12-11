@@ -8,12 +8,10 @@
 // Recorded mode (both) reads a fixture file with the same document.
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { resolve } from 'node:path';
 import { registerConnector, type Connector, type ConnectorContext, type FetchResult, type SyncOutput, type WaitInput } from './types.ts';
 import type { NormalizedEvent } from '../types.ts';
-import { schemaErrors, SERVER_ROOT } from '../config.ts';
-
-const SCHEMA = join(SERVER_ROOT, 'schema', 'event.schema.json');
+import { schemaErrors } from '../config.ts';
 
 interface Batch {
   events?: NormalizedEvent[];
@@ -24,7 +22,7 @@ interface Batch {
 /** Webhook and rest output: waits are deltas (open these, close those), not the full list. */
 export interface PushOutput extends SyncOutput { open?: WaitInput[]; close?: Array<{ id: string; why: string; at: number }> }
 
-export function validateBatch(doc: unknown): string[] { return schemaErrors(SCHEMA, doc); }
+export function validateBatch(doc: unknown): string[] { return schemaErrors('event', doc); }
 export function toBatch(doc: unknown): Batch { return doc && typeof doc === 'object' && 'kind' in (doc as object) ? { events: [doc as NormalizedEvent] } : (doc as Batch); }
 export function batchOutput(b: Batch, now: number): PushOutput {
   return {

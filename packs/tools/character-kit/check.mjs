@@ -9,9 +9,10 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FACES } from './rig/face.mjs';
-import { MOVE_NAMES } from './rig/moves.mjs';
+import { ATHLETE_MOVES, MOVE_NAMES, SCHOOL_MOVES } from './rig/moves.mjs';
 import { PET_BONE_NAMES, PET_MOVE_NAMES } from './rig/pet.mjs';
-import { BONE_NAMES } from './rig/skeleton.mjs';
+import { BONE_NAMES, SCHOOL_BONE_NAMES } from './rig/skeleton.mjs';
+import { RACKET_MOVES } from './rig/moves.mjs';
 import { validateGLB } from './bake/validate.mjs';
 
 export const STATES = ['open', 'blink', 'talk1', 'talk2'];
@@ -52,7 +53,7 @@ export function checkFaceJson(dir, info, glbClips) {
   if (info.id !== id) P(`face.json id "${info.id}" != folder "${id}"`);
   if (info.kind != null && info.kind !== 'person' && !pet) P(`kind "${info.kind}" must be person or pet`);
   if (!isNum(info.height_m) || info.height_m <= 0) P('height_m must be a positive number');
-  const faces = info.faces, vocabulary = pet ? PET_MOVE_NAMES : MOVE_NAMES;
+  const faces = info.faces, vocabulary = pet ? PET_MOVE_NAMES : [...MOVE_NAMES, ...ATHLETE_MOVES, ...SCHOOL_MOVES]; // the athletes' and the school's own moves too
   if (pet) { if (info.face) P('a pet has no live face (face must be null)'); }
   else if (!Array.isArray(faces) || !faces.length || !faces.includes('neutral')) P('faces must list the expressions (with "neutral")');
   const faceSet = new Set(faces || []);
@@ -68,7 +69,10 @@ export function checkFaceJson(dir, info, glbClips) {
   if (info.moveFace) for (const [m, f] of Object.entries(info.moveFace)) if (!faceSet.has(f)) P(`moveFace.${m} "${f}" is not a face`);
   for (const need of REQUIRED_CLIPS) if (!glbClips.includes(need)) P(`missing required clip ${need}`);
   for (const c of glbClips) if (!vocabulary.includes(c)) warnings.push(`clip "${c}" is not in the ${pet ? 'pet ' : ''}move vocabulary`);
-  for (const m of vocabulary) if (!glbClips.includes(m)) warnings.push(`no clip for move "${m}"`);
+  // a curated set (face.json moves) has only its own moves; the others: every person move
+  const own = Array.isArray(info.moves) ? info.moves : null;
+  if (own) for (const m of own) if (!vocabulary.includes(m)) P(`moves: "${m}" is not in the move vocabulary`);
+  for (const m of pet ? vocabulary : own || MOVE_NAMES) if (!glbClips.includes(m)) warnings.push(`no clip for move "${m}"`);
   if (!pet) for (const f of Object.keys(FACES)) if (faces && !faceSet.has(f)) warnings.push(`face "${f}" from the vocabulary is missing`);
   const F = info.face;
   if (F) {
@@ -85,6 +89,10 @@ export function checkFaceJson(dir, info, glbClips) {
     }
     for (const nc of (F.split && F.split.noClean) || []) for (const s of ['blink_talk1', 'blink_talk2']) if (!F.map[nc] || !Number.isInteger(F.map[nc][s])) P(`face.map.${nc}.${s} missing (noClean expression)`);
   } else if (info.liveFace) P('liveFace is true but face is null');
+  // the racket's hand (rig/moves.mjs RACKET_MOVES): a right-handed character plays every racket move mirrored, so it
+  // needs them all (a client would otherwise fall back to a move written for the left hand, the racket in the right)
+  if (info.racketHand != null && !['left', 'right'].includes(info.racketHand)) P(`racketHand "${info.racketHand}" must be left or right`);
+  if (info.racketHand === 'right') for (const m of RACKET_MOVES) if (!glbClips.includes(m)) P(`racketHand right: no clip "${m}"`);
   return { problems, warnings };
 }
 
@@ -94,7 +102,19 @@ export function characterBudgets(dir, V, info) {
   const textures = [...V.textureSizes];
   const atlas = info && info.face ? join(dir, info.face.atlas || 'face_atlas.png') : null, asz = atlas && existsSync(atlas) ? pngSize(atlas) : null;
   if (asz) textures.push({ name: basename(atlas), width: asz[0], height: asz[1], atlas: true });
-  return checkBudgets({ triangles: V.allTriangles, vertices: V.allVertices, primitives: V.primitives, glbBytes: V.bytes, textures });
+  return checkBudgets({ ...drawnAtOnce(V, info), glbBytes: V.bytes, textures });
+}
+
+// What a client draws at once: every mesh, except that of each group in face.json looks.groups (an athlete's hair
+// styles: alternatives a client shows one at a time) only the largest counts.
+export function drawnAtOnce(V, info) {
+  const out = { triangles: V.allTriangles, vertices: V.allVertices, primitives: V.primitives }, groups = info && info.looks && info.looks.groups;
+  if (!groups || !V.perNode) return out;
+  for (const names of Object.values(groups)) {
+    const ms = V.perNode.filter((n) => names.includes(n.node)); if (ms.length < 2) continue;
+    for (const k of ['triangles', 'vertices', 'primitives']) out[k] -= ms.reduce((a, n) => a + n[k], 0) - Math.max(...ms.map((n) => n[k]));
+  }
+  return out;
 }
 
 // one character folder: <id>.glb + face.json (+ face_atlas.png)
@@ -102,7 +122,7 @@ export async function checkCharacter(dir) {
   const id = basename(dir), glb = join(dir, id + '.glb'), fj = join(dir, 'face.json'), out = { id, problems: [], warnings: [] };
   if (!existsSync(glb)) { out.problems.push(`${id}.glb missing`); return out; }
   const info = existsSync(fj) ? JSON.parse(readFileSync(fj, 'utf8')) : null, pet = !!(info && info.kind === 'pet');
-  const V = await validateGLB(glb, { bones: pet ? PET_BONE_NAMES : BONE_NAMES, requiredClips: REQUIRED_CLIPS, face: !!(info && info.face), attachments: info && info.items ? info.items.map((a) => ({ node: a.node, bone: a.bone })) : [] });
+  const V = await validateGLB(glb, { bones: pet ? PET_BONE_NAMES : info && info.looks && info.looks.school ? SCHOOL_BONE_NAMES : BONE_NAMES, requiredClips: REQUIRED_CLIPS, face: !!(info && info.face), attachments: info && info.items ? info.items.map((a) => ({ node: a.node, bone: a.bone })) : [] });
   out.kind = pet ? 'pet' : 'person';
   out.problems.push(...V.problems); out.glb = V;
   if (!info) out.warnings.push('no face.json (the client then has no clip table, loops or face)');

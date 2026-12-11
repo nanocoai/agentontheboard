@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/forest_ground_04/forest_ground_04_diff_512.jpg" id="1_k38kx"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/forest_ground_04/forest_ground_04_nor_gl_512.jpg" id="2_6ef6k"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/forest_ground_04/forest_ground_04_arm_512.jpg" id="3_oiflr"]
+
+[resource]
+resource_name = "forest_ground_04"
+albedo_texture = ExtResource("1_k38kx")
+orm_texture = ExtResource("3_oiflr")
+normal_enabled = true
+normal_texture = ExtResource("2_6ef6k")
+texture_filter = 5

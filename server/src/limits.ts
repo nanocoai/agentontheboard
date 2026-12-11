@@ -24,6 +24,12 @@ export class WindowLimiter {
     return b.n > max;
   }
 
+  /** True when the key already has `max` hits in its current window (counts nothing). */
+  over(key: string, max: number, now = Date.now()): boolean {
+    const b = this.buckets.get(key);
+    return !!b && now - b.at < this.windowMs && b.n >= max;
+  }
+
   /** Forgets the keys whose window has ended. */
   prune(now = Date.now()): void {
     this.prunedAt = now;

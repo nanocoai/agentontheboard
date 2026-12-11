@@ -10,6 +10,8 @@ extends Node
 
 ## A sign-in with a code has started: show `code` to the person. `page` is where they can type it on another device.
 signal code_ready(code: String, page: String)
+## A sign-in in the browser has started: the office's sign-in page is open (browser_page holds its address).
+signal browser_ready
 
 const CALLBACK_PATH := "/callback"
 const WAIT_FOR_BROWSER_S := 300.0
@@ -19,8 +21,8 @@ const DEVICE_GRANT := "urn:ietf:params:oauth:grant-type:device_code"
 const DEFAULT_SCOPES := ["openid", "email", "profile", "offline_access"]
 const CODE_RAN_OUT := "The code ran out before the sign-in was done. Try again."
 
-## Opens a URL for the person to sign in: the system browser. Tests replace it.
-var open_browser: Callable = func(url: String) -> void: OS.shell_open(url)
+## Opens a URL for the person to sign in: the system browser (web addresses only, WebLink). Tests replace it.
+var open_browser: Callable = func(url: String) -> void: WebLink.open(url)
 
 var _meta: Dictionary = {}       ## the provider's metadata (.well-known/openid-configuration)
 var _meta_for := ""
@@ -28,6 +30,10 @@ var _server: TCPServer
 var _cancelled := false
 ## The page of the sign-in with a code that is going on, with the code filled in ("" when none is): to open it again.
 var code_page := ""
+## The sign-in page of the sign-in in the browser that is waiting ("" when none is): to open it again. Not a secret:
+## the code that comes back is worth nothing without this app's PKCE verifier, and it comes back only to this app.
+var browser_page := ""
+var _office := ""            ## the office (its address), for the page the browser shows when it comes back
 
 
 ## The provider's metadata, checked: it names the same issuer, and its endpoints use https (or http on this
@@ -54,9 +60,11 @@ func metadata(issuer: String) -> Dictionary:
 	return {"ok": true, "error": "", "meta": m}
 
 
-## Signs in in the browser. `auth` is the office's discovery "auth" section (issuer, client_id, scopes, audience).
-func sign_in(auth: Dictionary) -> Dictionary:
+## Signs in in the browser. `auth` is the office's discovery "auth" section (issuer, client_id, scopes, audience);
+## `office` names the office (its address: Link.office_where) on the page the browser shows at the end.
+func sign_in(auth: Dictionary, office := "") -> Dictionary:
 	_cancelled = false
+	_office = office
 	var issuer := String(auth.get("issuer", ""))
 	var client_id := String(auth.get("client_id", ""))
 	if issuer.is_empty() or client_id.is_empty():
@@ -79,8 +87,11 @@ func sign_in(auth: Dictionary) -> Dictionary:
 	if auth.has("audience"):
 		q["audience"] = String(auth["audience"])
 	var endpoint := String(meta["authorization_endpoint"])
-	open_browser.call(endpoint + ("&" if endpoint.contains("?") else "?") + HttpJson.form_body(q))
+	browser_page = endpoint + ("&" if endpoint.contains("?") else "?") + HttpJson.form_body(q)
+	open_browser.call(browser_page)
+	browser_ready.emit()
 	var back: Dictionary = await _wait_for_callback(state, issuer)
+	browser_page = ""
 	_server.stop()
 	_server = null
 	if not back["ok"]:
@@ -88,6 +99,83 @@ func sign_in(auth: Dictionary) -> Dictionary:
 	var r: Dictionary = await _post(String(meta["token_endpoint"]), {"grant_type": "authorization_code",
 		"code": back["code"], "redirect_uri": redirect, "client_id": client_id, "code_verifier": verifier})
 	return _tokens(r, issuer, client_id, nonce)
+
+
+## Signs in on Android in a Custom Tab that comes back to the app: Authorization Code with PKCE (S256), the return
+## address a private-use scheme of the app's package name, <package>:/oauth/callback (RFC 8252 7.1), which only this
+## app takes (the app's plugin, PhoneKit; the link reaches the sign-in through InstanceLink). For offices whose
+## provider takes that address for the apps' client: discovery says so with auth.app_redirect (spec/docs/auth.md).
+## Answers as sign_in().
+func sign_in_app(auth: Dictionary, kit: PhoneKit) -> Dictionary:
+	_cancelled = false
+	var issuer := String(auth.get("issuer", ""))
+	var client_id := String(auth.get("client_id", ""))
+	var redirect := kit.sign_in_return()
+	if issuer.is_empty() or client_id.is_empty():
+		return _fail("The office does not say how to sign in (no issuer or client id).")
+	if redirect.is_empty():
+		return _fail("This app cannot take the sign-in back from the browser.")
+	var md: Dictionary = await metadata(issuer)
+	if not md["ok"]:
+		return md
+	var meta: Dictionary = md["meta"]
+	var verifier := _random_b64url(64)
+	var state := _random_b64url(24)
+	var nonce := _random_b64url(24)
+	var q := {"response_type": "code", "client_id": client_id, "redirect_uri": redirect,
+		"scope": " ".join(PackedStringArray(auth.get("scopes", DEFAULT_SCOPES))), "state": state, "nonce": nonce,
+		"code_challenge": _b64url(_sha256(verifier.to_ascii_buffer())), "code_challenge_method": "S256"}
+	if auth.has("audience"):
+		q["audience"] = String(auth["audience"])
+	var endpoint := String(meta["authorization_endpoint"])
+	browser_page = endpoint + ("&" if endpoint.contains("?") else "?") + HttpJson.form_body(q)
+	var links: Array = []
+	var take := func(link: String) -> void: links.append(link)
+	kit.sign_in_link.connect(take)
+	open_browser.call(browser_page)
+	browser_ready.emit()
+	var back := {}
+	var waited := 0.0
+	var last := Time.get_ticks_msec()
+	while back.is_empty():
+		if _cancelled:
+			back = _fail("Sign-in cancelled.")
+		elif waited > WAIT_FOR_BROWSER_S:
+			back = _fail("The sign-in did not come back from the browser in %d minutes. Try again." % int(WAIT_FOR_BROWSER_S / 60.0))
+		elif not links.is_empty():
+			back = app_return(String(links.pop_front()), redirect, state, issuer)
+			if back.get("other", false):
+				back = {}   # an old sign-in's page: keep waiting for this one
+			continue
+		if back.is_empty():
+			await get_tree().process_frame
+			var now := Time.get_ticks_msec()
+			waited += minf(float(now - last) / 1000.0, 0.25)   # only the time the app is in front counts
+			last = now
+	kit.sign_in_link.disconnect(take)
+	browser_page = ""
+	if not back["ok"]:
+		return back
+	var r: Dictionary = await _post(String(meta["token_endpoint"]), {"grant_type": "authorization_code",
+		"code": back["code"], "redirect_uri": redirect, "client_id": client_id, "code_verifier": verifier})
+	return _tokens(r, issuer, client_id, nonce)
+
+
+## The sign-in coming back to the app as a link (<package>:/oauth/callback?…), checked as the loopback's: {ok, error,
+## code}; other is true for a link of another sign-in (another state), which the app ignores.
+static func app_return(link: String, redirect: String, state: String, issuer: String) -> Dictionary:
+	if not (link == redirect or link.begins_with(redirect + "?")):
+		return {"ok": false, "error": "Not a sign-in.", "other": true}
+	var q := _query(link.substr(redirect.length() + 1) if link.length() > redirect.length() else "")
+	if String(q.get("state", "")) != state:
+		return {"ok": false, "error": "Another sign-in.", "other": true}
+	if q.has("iss") and String(q["iss"]).trim_suffix("/") != issuer.trim_suffix("/"):
+		return _fail("The sign-in came back from another provider (%s)." % String(q["iss"]).left(200))
+	if q.has("error"):
+		return _fail("The sign-in did not go through: %s" % String(q.get("error_description", q["error"])).left(200))
+	if String(q.get("code", "")).is_empty():
+		return _fail("The sign-in came back without a code. Try again.")
+	return {"ok": true, "error": "", "code": String(q["code"])}
 
 
 ## True when the provider's metadata offers sign-in with a code.
@@ -172,6 +260,7 @@ func refresh(auth: Dictionary, refresh_token: String) -> Dictionary:
 ## Stops waiting for the browser (or for a sign-in with a code).
 func cancel() -> void:
 	_cancelled = true
+	browser_page = ""
 
 
 func _post(url: String, fields: Dictionary) -> Dictionary:
@@ -254,7 +343,7 @@ func _wait_for_callback(state: String, issuer: String) -> Dictionary:
 		if _cancelled:
 			return _fail("Sign-in cancelled.")
 		if Time.get_ticks_msec() - t0 > WAIT_FOR_BROWSER_S * 1000.0:
-			return _fail("The sign-in did not come back from the browser in %d minutes." % int(WAIT_FOR_BROWSER_S / 60.0))
+			return _fail("The sign-in did not come back from the browser in %d minutes. Try again." % int(WAIT_FOR_BROWSER_S / 60.0))
 		while _server.is_connection_available():
 			conns.append([_server.take_connection(), PackedByteArray(), Time.get_ticks_msec()])
 		for c: Array in conns.duplicate():
@@ -274,38 +363,61 @@ func _wait_for_callback(state: String, issuer: String) -> Dictionary:
 			conns.erase(c)
 			var target := head.get_slice(" ", 1)
 			if head.get_slice(" ", 0) != "GET" or target.get_slice("?", 0) != CALLBACK_PATH:
-				_answer(peer, 404, "Not found.")
+				_answer(peer, 404, "Not found", "Nothing is here.")
 				continue
 			var q := _query(target.get_slice("?", 1) if target.contains("?") else "")
 			if String(q.get("state", "")) != state:
 				# not our sign-in (an old tab, or someone else's request): keep waiting for ours
-				_answer(peer, 400, "This sign-in is not the one Agent Office is waiting for. Go back to the app.")
+				_answer(peer, 400, "Not this sign-in", "This page is from another sign-in, not the one Agent Office is"
+					+ " waiting for. Go back to Agent Office and finish the sign-in it shows.")
 				continue
 			if q.has("iss") and String(q["iss"]).trim_suffix("/") != issuer.trim_suffix("/"):
-				_answer(peer, 400, "The sign-in came back from another provider.")
+				_answer(peer, 400, "The sign-in did not go through", "It came back from another sign-in service. Go back"
+					+ " to Agent Office.")
 				return _fail("The sign-in came back from another provider (%s)." % q["iss"])
 			if q.has("error"):
-				_answer(peer, 200, "The sign-in did not go through. You can close this tab.")
+				_answer(peer, 200, "The sign-in did not go through", "Go back to Agent Office: it says why, and you can"
+					+ " try again there. You can close this tab.")
 				var why := String(q.get("error_description", q["error"]))
 				return _fail("The sign-in did not go through: %s" % why.left(200))
 			if String(q.get("code", "")).is_empty():
-				_answer(peer, 400, "The sign-in came back without a code.")
-				return _fail("The sign-in came back without a code.")
-			_answer(peer, 200, "You are signed in. You can close this tab and go back to Agent Office.")
+				_answer(peer, 400, "The sign-in did not go through", "It came back without a code. Go back to Agent"
+					+ " Office and try again.")
+				return _fail("The sign-in came back without a code. Try again.")
+			_answer(peer, 200, "You are signed in", ("Go back to Agent Office: %s opens there." % _office) if not
+				_office.is_empty() else "Go back to Agent Office: your office opens there.", "You can close this tab.")
 			return {"ok": true, "error": "", "code": String(q["code"])}
 		await get_tree().process_frame
 	return _fail("unreachable")
 
 
-func _answer(peer: StreamPeerTCP, status: int, text: String) -> void:
-	var html := ("<!doctype html><meta charset=utf-8><title>Agent Office</title><body style=\"font: 16px system-ui;"
-		+ " margin: 4em auto; max-width: 30em; color: #223\"><h2>Agent Office</h2><p>%s</p>") % text.xml_escape()
-	var body := html.to_utf8_buffer()
+## The page the browser shows when the sign-in comes back to this app: a title, what to do next, and a small note.
+## Light and dark, no script, nothing loaded from elsewhere (the policy says so too).
+func _answer(peer: StreamPeerTCP, status: int, title: String, text: String, note := "") -> void:
+	var body := answer_page(title, text, note).to_utf8_buffer()
 	var reason := {200: "OK", 400: "Bad Request", 404: "Not Found"}.get(status, "OK") as String
 	var head := ("HTTP/1.1 %d %s\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\n"
-		+ "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n") % [status, reason, body.size()]
+		+ "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"
+		+ "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';"
+		+ " frame-ancestors 'none'\r\nConnection: close\r\n\r\n") % [status, reason, body.size()]
 	peer.put_data(head.to_ascii_buffer() + body)
 	peer.disconnect_from_host()
+
+
+## The HTML of that page (tests read it). Every text is escaped: the office's name is the office's own text.
+static func answer_page(title: String, text: String, note := "") -> String:
+	return ("<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width,"
+		+ " initial-scale=1\"><title>%s - Agent Office</title><style>"
+		+ ":root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--fg:#1b2330;--muted:#5d6a79;--line:#dfe4ea;--accent:#2f8f6f}"
+		+ "@media (prefers-color-scheme:dark){:root{--bg:#11151b;--card:#1a2028;--fg:#e9edf2;--muted:#9ba6b3;--line:#2b333d;"
+		+ "--accent:#54c7a0}}body{margin:0;background:var(--bg);color:var(--fg);"
+		+ "font:17px/1.5 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif}"
+		+ "main{max-width:30em;margin:12vh auto;padding:28px;background:var(--card);border:1px solid var(--line);"
+		+ "border-radius:16px}p.brand{margin:0 0 10px;color:var(--accent);font-weight:700;letter-spacing:.06em;"
+		+ "font-size:13px;text-transform:uppercase}h1{font-size:26px;line-height:1.25;margin:0 0 10px}"
+		+ "p.note{color:var(--muted);font-size:15px;margin:14px 0 0}</style><main><p class=brand>Agent Office</p>"
+		+ "<h1>%s</h1><p>%s</p>%s</main></html>") % [title.xml_escape(), title.xml_escape(), text.xml_escape(),
+		("<p class=note>%s</p>" % note.xml_escape()) if not note.is_empty() else ""]
 
 
 func _tokens(r: Dictionary, issuer: String, client_id: String, nonce: String) -> Dictionary:

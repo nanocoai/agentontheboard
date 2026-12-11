@@ -59,7 +59,7 @@ func build() -> void:
 			chips.add_child(_chip(where, url))
 		var links := {}
 		for l in (w.get("links", []) if typeof(w.get("links")) == TYPE_ARRAY else []):
-			if l is Dictionary and (String(l.get("url", "")).begins_with("https://") or String(l.get("url", "")).begins_with("http://")):
+			if l is Dictionary and WebLink.ok(String(l.get("url", ""))):
 				links[String(l.get("ref", ""))] = String(l["url"])
 		for r in w.get("refs", []):
 			var s := String(r)
@@ -81,9 +81,9 @@ func build() -> void:
 	else:
 		var u := Words.wait_url(w)
 		if not u.is_empty():
-			footer.add_child(Ui.button("Open the thread ↗", "Ghost", func() -> void: OS.shell_open(u)))
+			footer.add_child(Ui.button("Open the thread ↗", "Ghost", func() -> void: WebLink.open(u)))
 		elif _is_on_viewer(w):
-			footer.add_child(Ui.label("Answer it where it was asked: the office sees it close there.", "Muted", true))
+			footer.add_child(Ui.label(WorldWords.of("Answer it where it was asked: the office sees it close there."), "Muted", true))
 
 
 ## Safe markdown (bold, code, lists, links), its links opened only when they are web addresses.
@@ -97,10 +97,7 @@ func _markdown(text: String, size: int) -> RichTextLabel:
 	rt.add_theme_font_size_override("normal_font_size", size)
 	rt.add_theme_font_size_override("bold_font_size", size)
 	rt.add_theme_color_override("default_color", Color("e8eefb"))
-	rt.meta_clicked.connect(func(meta: Variant) -> void:
-		var u := String(meta)
-		if u.begins_with("https://") or u.begins_with("http://"):
-			OS.shell_open(u))
+	rt.meta_clicked.connect(func(meta: Variant) -> void: WebLink.open(String(meta)))
 	return rt
 
 
@@ -119,12 +116,14 @@ func _is_on_viewer(w: Dictionary) -> bool:
 	return false
 
 
+## A chip that opens `url` when it is a web address (WebLink; the subject's page comes from the office as it is).
 func _chip(text: String, url: String) -> Button:
-	var b := Ui.button(text + (" ↗" if not url.is_empty() else ""), "Chip")
+	var link := WebLink.ok(url)
+	var b := Ui.button(text + (" ↗" if link else ""), "Chip")
 	b.add_theme_font_size_override("font_size", 13)
-	if not url.is_empty():
+	if link:
 		b.tooltip_text = url
-		b.pressed.connect(func() -> void: OS.shell_open(url))
+		b.pressed.connect(func() -> void: WebLink.open(url))
 	return b
 
 

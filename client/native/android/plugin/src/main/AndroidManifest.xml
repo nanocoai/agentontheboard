@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The plugin's part of the app's manifest (merged into it by the app's Gradle build). The links that open the app
+     (intent filters on Godot's activity) come from the export plugin: client/addons/agent_office_android. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Health Connect: read only. Exercise sessions are what the app needs; distance and heart rate add detail to
+         a session; activity intensity (Android 14 and later, where Health Connect has it) gives the minutes of
+         moderate and vigorous effort. No write permission, no background reading. -->
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVITY_INTENSITY" />
+
+    <queries>
+        <!-- Health Connect as an app of its own (Android 13 and earlier) -->
+        <package android:name="com.google.android.apps.healthdata" />
+        <!-- browsers with Custom Tabs, for the sign-in -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <!-- the camera app, for a proof photo -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
+    <application>
+        <meta-data
+            android:name="org.godotengine.plugin.v2.AgentOfficeAndroid"
+            android:value="dev.agentontheboard.android.AgentOfficePlugin" />
+
+        <!-- What the app does with Health Connect: Health Connect shows its permission screen only to apps that have
+             this screen. Android 13 and earlier ask for it with ACTION_SHOW_PERMISSIONS_RATIONALE, Android 14 and later
+             with VIEW_PERMISSION_USAGE (and only the system may start that one). -->
+        <activity
+            android:name="dev.agentontheboard.android.HealthPrivacyActivity"
+            android:exported="true"
+            android:label="@string/agent_office_health_title">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name="dev.agentontheboard.android.HealthPermissionUsage"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity="dev.agentontheboard.android.HealthPrivacyActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- the camera app writes the proof photo here (the app's cache, proofs/) -->
+        <provider
+            android:name="dev.agentontheboard.android.PhotoFileProvider"
+            android:authorities="${applicationId}.agentoffice.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/agent_office_photo_paths" />
+        </provider>
+
+        <!-- lets Google Play services bring Android's photo picker to phones that do not have it yet -->
+        <service
+            android:name="com.google.android.gms.metadata.ModuleDependencies"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES" />
+            </intent-filter>
+            <meta-data
+                android:name="photopicker_activity:0:required"
+                android:value="" />
+        </service>
+    </application>
+</manifest>

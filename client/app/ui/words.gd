@@ -14,6 +14,17 @@ const EVENT_WORDS := {
 	"hello": "said hello", "clap": "clapped", "match_challenge": "challenged someone", "match_result": "played a match",
 	"joined": "joined the office",
 }
+## The Game Master's id (spec/docs/game-master.md): the world's own voice on the board, never a person. The events of
+## its posts have it as their actor.
+const GAME_MASTER := "_game_master"
+## Its name is in gold after its mark (HexBadge.game_master): a person's name cannot draw either, and the server
+## keeps the name for it.
+const GAME_MASTER_NAME := "Game Master"
+## A reply that lost its text when its author deleted their activity (a reply under their proof, theirs or their
+## agent's): the words the board's web page shows (server/src/board/page.ts).
+const DELETED_REPLY := "Deleted with the proof's activity."
+## The most characters of a wing's name, as the spec has it (spec/v0/feed.schema.json, office.layout.wings).
+const WING_MAX := 40
 const WAIT_KINDS := {"review": "👀", "question": "❓", "request": "🙏", "problem": "🚨", "task": "✅", "update": "📣",
 	"other": "💬"}
 const WAIT_WORDS := {"review": "a review", "question": "a question", "request": "a request", "problem": "a problem",
@@ -25,7 +36,7 @@ static func event_text(ev: Dictionary) -> String:
 	var t := String(ev.get("text", "")).strip_edges()
 	if not t.is_empty() and not ev.get("redacted", false):
 		return t
-	return _first_up(String(EVENT_WORDS.get(String(ev.get("kind", "")), "did something")))
+	return _first_up(WorldWords.of(String(EVENT_WORDS.get(String(ev.get("kind", "")), "did something"))))
 
 
 ## A wait's title: its subject's title, its summary or its text; for a private wait only its kind.
@@ -44,12 +55,30 @@ static func wait_icon(w: Dictionary) -> String:
 	return String(WAIT_KINDS.get(String(w.get("kind", "")), "💬"))
 
 
-## A person's first name (an agent that folds into its owner keeps its own name).
+## A person's first name (an agent that folds into its owner keeps its own name); the Game Master's name.
 static func name_of(id: String) -> String:
+	if id == GAME_MASTER:
+		return GAME_MASTER_NAME
 	var p := Feed.person(id)
 	if p.is_empty():
 		return id if not id.is_empty() else "Someone"
 	return String(p.get("name", id)) if String(p.get("kind", "")) == "agent" else Ui.first_name(p)
+
+
+## A wing's name (office.layout.wings, by its id): "" for no wing, or for a wing the layout does not list. One line
+## of at most WING_MAX characters (WorldWords.one_line: the spec's limit).
+static func wing_name(id: String) -> String:
+	if id.is_empty():
+		return ""
+	var layout: Variant = Feed.office().get("layout")
+	var wings: Variant = (layout as Dictionary).get("wings") if layout is Dictionary else null
+	if not (wings is Array):
+		return ""
+	for w: Variant in wings:
+		if w is Dictionary and String((w as Dictionary).get("id", "")) == id:
+			var n: Variant = (w as Dictionary).get("name")
+			return WorldWords.one_line(n as String, WING_MAX) if n is String else ""
+	return ""
 
 
 ## What the office calls its collectible cards ("cards" when it does not say: feed collectibles.name).
@@ -90,7 +119,7 @@ static func wait_url(w: Dictionary) -> String:
 	var s: Variant = w.get("subject")
 	for u: String in [String((r as Dictionary).get("thread_url", "")) if typeof(r) == TYPE_DICTIONARY else "",
 			String((s as Dictionary).get("url", "")) if typeof(s) == TYPE_DICTIONARY else ""]:
-		if u.begins_with("https://") or u.begins_with("http://"):
+		if WebLink.ok(u):
 			return u
 	return ""
 

@@ -13,6 +13,14 @@ const BURST_STAR := [[0.5, 0.0], [0.59, 0.27], [0.82, 0.06], [0.74, 0.34], [1.0,
 	[0.72, 0.66], [0.78, 0.96], [0.57, 0.74], [0.46, 1.0], [0.4, 0.72], [0.16, 0.92], [0.24, 0.63], [0.0, 0.66],
 	[0.2, 0.47], [0.02, 0.22], [0.3, 0.3], [0.24, 0.02], [0.42, 0.25]]
 const BURST_SIZE := Vector2(290, 196)
+## A moved bubble's tail (say with a shift): half its width where it leaves the bubble, how far in from the bubble's
+## round corners it may leave, how far under the bubble it starts (the bubble hides the join), the gap it leaves over
+## (or beside) its speaker's pill, and how far at least it runs down from the bubble (tip_for) (pixels).
+const TAIL_HALF := 6.0
+const TAIL_INSET := 16.0
+const TAIL_UNDER := 6.0
+const TAIL_GAP := 2.0
+const TAIL_MIN := 10.0
 
 ## The name pills (set by the office): a speech bubble sits just above its speaker's pill on screen. Placed in
 ## 3D the gap would shrink to nothing under the office's high, narrow camera and the bubble would cover the name.
@@ -22,7 +30,13 @@ var _heavy: SystemFont
 var _weights: Dictionary = {}          ## font weight -> SystemFont (the pops' bold and small lines)
 var _star_tex: GradientTexture2D
 ## {kind, node: Control, follow: Node3D, offset: Vector3, point: Vector3, rise: float (m, or px for pops), t, life}
+## (a bubble also: id, shift, and when it is moved, tip: where its tail points, this frame)
 var _items: Array[Dictionary] = []
+## The tails of the moved bubbles, drawn under the name pills and the bubbles: a name a tail passes stays whole, and
+## the tail shows on both sides of it. Made at the first moved bubble: a world that moves none (the office) has none.
+var _tails: Control
+## A hidden bubble that say_size measures a line in (made at its first call: a world that asks none has none).
+var _measure: PanelContainer
 
 
 func _ready() -> void:
@@ -53,13 +67,50 @@ func _warm_up() -> void:
 	b.queue_free()
 
 
-## A speech bubble over a character for some seconds (replaces that character's previous bubble).
-func say(who: Node3D, text: String, seconds: float, height: float) -> void:
+## A speech bubble over a character for some seconds (replaces that character's previous bubble), over their name pill,
+## or moved from there on screen by `shift` pixels, with a tail down to the pill (or beside it: tip_for) so it still
+## points at its speaker (a world that keeps bubbles off names and off one another moves some: SchoolWorld.take_line;
+## every other caller leaves it at zero, and its bubbles have no tail).
+func say(who: Node3D, text: String, seconds: float, height: float, shift := Vector2.ZERO) -> void:
 	for it in _items:
 		if it["follow"] == who and it.get("kind") == "say":
 			it["node"].queue_free()
 			_items.erase(it)
 			break
+	var panel := _say_panel(text)
+	panel.pivot_offset = Vector2(0, 0)
+	panel.scale = Vector2(0.4, 0.4)
+	panel.modulate.a = 0.0
+	add_child(panel)
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.12)
+	tw.parallel().tween_property(panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# anchored where the pill is (NamePills: the head + 0.25 m), then lifted on screen above the pill
+	_items.append({"kind": "say", "node": panel, "follow": who, "offset": Vector3(0, height + 0.25, 0), "rise": 0.0, "t": 0.0, "life": seconds,
+		"id": String(who.get("person_id")) if "person_id" in who else "", "shift": shift})
+	if shift != Vector2.ZERO:
+		_items[-1]["tip"] = Vector2.INF   # placed by _process
+		_add_tails()
+
+
+## The size on screen of the bubble say() makes for `text` (its shadow left out), before it shows: a world that keeps
+## bubbles off other things can tell where one would go (SchoolWorld.take_line). Measured in a hidden bubble that
+## _say_panel makes as it makes every bubble, so it is the bubble's own size.
+func say_size(text: String) -> Vector2:
+	if not is_instance_valid(_measure):
+		_measure = _say_panel("")
+		_measure.name = "SayMeasure"
+		_measure.visible = false
+		add_child(_measure)
+	var l := _measure.get_child(0) as Label
+	l.add_theme_font_size_override("font_size", 13 if Layout.phone else 15)
+	l.text = text
+	return _measure.get_combined_minimum_size()
+
+
+## A speech bubble for `text` (say), not yet shown: a white panel with round corners and a soft shadow, its line in
+## the bubbles' font (smaller on a phone).
+func _say_panel(text: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(1, 1, 1, 0.97)
@@ -79,16 +130,179 @@ func say(who: Node3D, text: String, seconds: float, height: float) -> void:
 	l.add_theme_font_size_override("font_size", 13 if Layout.phone else 15)
 	l.add_theme_color_override("font_color", Color(0.08, 0.09, 0.12))
 	panel.add_child(l)
-	panel.pivot_offset = Vector2(0, 0)
-	panel.scale = Vector2(0.4, 0.4)
-	panel.modulate.a = 0.0
-	add_child(panel)
-	var tw := panel.create_tween()
-	tw.tween_property(panel, "modulate:a", 1.0, 0.12)
-	tw.parallel().tween_property(panel, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# anchored where the pill is (NamePills: the head + 0.25 m), then lifted on screen above the pill
-	_items.append({"kind": "say", "node": panel, "follow": who, "offset": Vector3(0, height + 0.25, 0), "rise": 0.0, "t": 0.0, "life": seconds,
-		"id": String(who.get("person_id")) if "person_id" in who else ""})
+	return panel
+
+
+## Where the bubble say() would show `text` in over `who` now, moved by `shift` (a global box at full size, its shadow
+## left out; empty when the point over them is behind the camera): placed as _process places a bubble.
+func say_box(who: Node3D, text: String, height: float, shift := Vector2.ZERO) -> Rect2:
+	var id := String(who.get("person_id")) if "person_id" in who else ""
+	return _say_at(who, Vector3(0, height + 0.25, 0), id, say_size(text), shift)
+
+
+## Where the tail of a moved bubble over `who` would point now, for the bubble at `box` (say_box; without one, as for
+## a bubble well over them): just over their pill, or beside it (tip_for), as a global point in say_box's frame;
+## Vector2.INF when the point over them is behind the camera.
+func say_tip(who: Node3D, height: float, box := Rect2()) -> Vector2:
+	var id := String(who.get("person_id")) if "person_id" in who else ""
+	return _tip_of(who, Vector3(0, height + 0.25, 0), id, box)
+
+
+## Where the tail of a moved bubble at `box` points, for a speaker whose name pill (`pill`: its size on screen; zero
+## without one) sits on the point `sp` (its bottom middle), both in one frame: TAIL_GAP over the pill's middle; or, when
+## that is less than TAIL_MIN under the bubble (a bubble moved only sideways, whose bottom is just over the name),
+## TAIL_GAP beside the pill on the bubble's side, half way down it, so the tail still runs down far enough to see whose
+## line it is.
+static func tip_for(box: Rect2, sp: Vector2, pill: Vector2) -> Vector2:
+	var over := sp - Vector2(0.0, pill.y + TAIL_GAP)
+	if over.y - box.end.y >= TAIL_MIN:
+		return over
+	var side := 1.0 if box.get_center().x >= sp.x else -1.0
+	return Vector2(sp.x + side * (pill.x * 0.5 + TAIL_GAP), sp.y - pill.y * 0.5)
+
+
+## The box round a moved bubble's tail, from the bubble at `box` down to `tip` (both in one frame: say_box, say_tip);
+## empty when there is none (the tip is not below the bubble).
+static func tail_box(box: Rect2, tip: Vector2) -> Rect2:
+	var poly := tail_of(box, tip)
+	if poly.is_empty():
+		return Rect2()
+	var r := Rect2(poly[0], Vector2.ZERO)
+	for q: Vector2 in poly:
+		r = r.expand(q)
+	r.position.y = box.end.y   # the part under the bubble does not show
+	r.size.y = maxf(0.0, tip.y - box.end.y)
+	return r if r.size.y > 0.0 else Rect2()
+
+
+## A moved bubble's tail, from the bubble at `box` to `tip`: a narrow triangle leaving the bubble's bottom edge (under
+## it by TAIL_UNDER, clear of its round corners), as near over the tip as it can; empty when the tip is not below the
+## bubble.
+static func tail_of(box: Rect2, tip: Vector2) -> PackedVector2Array:
+	if not tip.is_finite() or tip.y <= box.end.y + 1.0 or box.size.x <= 0.0:
+		return PackedVector2Array()
+	var left := box.position.x + TAIL_INSET + TAIL_HALF
+	var right := box.end.x - TAIL_INSET - TAIL_HALF
+	var x := clampf(tip.x, left, right) if left <= right else box.get_center().x
+	var top := box.end.y - TAIL_UNDER
+	return PackedVector2Array([Vector2(x - TAIL_HALF, top), Vector2(x + TAIL_HALF, top), tip])
+
+
+## The boxes of the moved bubbles' tails showing now, but `but`'s, global (tail_box), as say_rects finds their bubbles
+## (a bubble said since the last frame: where its tail will be). A world that keeps a bubble off the others keeps it
+## off their tails too (SchoolWorld.take_line).
+func tail_rects(but := "") -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for it: Dictionary in _items:
+		var node: Control = it["node"]
+		if it.get("kind") != "say" or not it.has("tip") or String(it.get("id", "")) == but or not is_instance_valid(node):
+			continue
+		var box := Rect2()
+		var tip := Vector2.INF
+		if float(it["t"]) > 0.0:
+			var at: Vector2 = it["tip"]
+			if node.visible and at.is_finite():
+				box = Rect2(get_global_rect().position + node.position, node.size)
+				tip = get_global_rect().position + at
+		elif it["follow"] != null and is_instance_valid(it["follow"]):
+			var id := String(it.get("id", ""))
+			box = _say_at(it["follow"], it["offset"], id, node.get_combined_minimum_size(), it.get("shift", Vector2.ZERO))
+			tip = _tip_of(it["follow"], it["offset"], id, box)
+		var r := tail_box(box, tip) if box.has_area() else Rect2()
+		if r.has_area():
+			out.append(r)
+	return out
+
+
+## The bubbles showing now, but `but`'s (a speaker's id), as global boxes at full size: where _process put each one,
+## or, for a bubble said since the last frame, where it will put it. A world that keeps bubbles off one another asks
+## (SchoolWorld.take_line).
+func say_rects(but := "") -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for it: Dictionary in _items:
+		var node: Control = it["node"]
+		if it.get("kind") != "say" or String(it.get("id", "")) == but or not is_instance_valid(node):
+			continue
+		if float(it["t"]) > 0.0:
+			if node.visible:
+				out.append(Rect2(get_global_rect().position + node.position, node.size))
+		elif it["follow"] != null and is_instance_valid(it["follow"]):
+			var r := _say_at(it["follow"], it["offset"], String(it.get("id", "")), node.get_combined_minimum_size(),
+				it.get("shift", Vector2.ZERO))
+			if r.has_area():
+				out.append(r)
+	return out
+
+
+## A bubble's box (`box`: its size) over `who`'s point `offset` up, as _process places it: over their pill, moved by
+## `shift`, kept whole across the screen.
+func _say_at(who: Node3D, offset: Vector3, id: String, box: Vector2, shift: Vector2) -> Rect2:
+	var cam := get_viewport().get_camera_3d()
+	var base := who.global_position + offset
+	if cam == null or cam.is_position_behind(base):
+		return Rect2()
+	var lift := 6.0 + (pills.pill_height(id) if pills else 0.0)
+	var at := (cam.unproject_position(base) - Vector2(box.x * 0.5, box.y + lift) + shift).round()
+	at.x = clampf(at.x, 4.0, maxf(4.0, size.x - box.x - 4.0))
+	return Rect2(get_global_rect().position + at, box)
+
+
+## Where a moved bubble's tail points, for the bubble at `box` and the point `sp` on screen over a person (`id`), both
+## in this node's frame: over their pill, or beside it (tip_for).
+func _tip_at(sp: Vector2, id: String, box: Rect2) -> Vector2:
+	return tip_for(box, sp, pills.pill_size(id) if pills else Vector2.ZERO)
+
+
+## As _tip_at, for `who`'s point `offset` up and the bubble at `box` (global), now: a global point; Vector2.INF when it
+## is behind the camera.
+func _tip_of(who: Node3D, offset: Vector3, id: String, box: Rect2) -> Vector2:
+	var cam := get_viewport().get_camera_3d()
+	var base := who.global_position + offset
+	if cam == null or cam.is_position_behind(base):
+		return Vector2.INF
+	var at := get_global_rect().position
+	var local := Rect2(box.position - at, box.size) if box.has_area() else Rect2()
+	return at + _tip_at(cam.unproject_position(base), id, local)
+
+
+## Makes the tails' node, once: just under the name pills when they share this node's parent (so a tail passes under a
+## name), else first under this node (under the bubbles).
+func _add_tails() -> void:
+	if is_instance_valid(_tails):
+		return
+	_tails = Control.new()
+	_tails.name = "BubbleTails"
+	_tails.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tails.draw.connect(_draw_tails)
+	if pills != null and pills.get_parent() == get_parent() and get_parent() != null:
+		get_parent().add_child(_tails)
+		get_parent().move_child(_tails, pills.get_index())
+	else:
+		add_child(_tails)
+		move_child(_tails, 0)
+	_tails.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## The moved bubbles' tails, each as its bubble shows now (its size as it pops in, its fade), with a soft shadow as
+## the bubble's.
+func _draw_tails() -> void:
+	var o := get_global_rect().position - _tails.get_global_rect().position
+	for it: Dictionary in _items:
+		var node: Control = it["node"]
+		var tip: Vector2 = it.get("tip", Vector2.INF)
+		if it.get("kind") != "say" or not tip.is_finite() or not is_instance_valid(node) or not node.visible:
+			continue
+		var poly := tail_of(Rect2(node.position, node.size * node.scale), tip)
+		if poly.is_empty():
+			continue
+		var a := node.modulate.a
+		var shadow := PackedVector2Array()
+		var fill := PackedVector2Array()
+		for q: Vector2 in poly:
+			shadow.append(q + o + Vector2(0, 3))
+			fill.append(q + o)
+		_tails.draw_colored_polygon(shadow, Color(0, 0, 0, 0.16 * a))
+		_tails.draw_colored_polygon(fill, Color(1, 1, 1, 0.97 * a))
 
 
 ## The height on screen of what a person is saying now (0 when they say nothing), so a mark over them can sit above it.
@@ -343,11 +557,15 @@ func _process(delta: float) -> void:
 				node.position = (sp - Vector2(node.size.x * 0.5, node.size.y * 0.7)).round()
 				node.modulate.a = 1.0 if k < 0.8 else 1.0 - (k - 0.8) / 0.2
 			else:
-				node.position = (sp - Vector2(node.size.x * 0.5, node.size.y + lift)).round()
+				node.position = (sp - Vector2(node.size.x * 0.5, node.size.y + lift) + Vector2(it.get("shift", Vector2.ZERO))).round()
 				if kind == "say" or kind == "banner":   # a bubble by the screen's edge stays whole on screen
 					node.position.x = clampf(node.position.x, 4.0, maxf(4.0, size.x - node.size.x - 4.0))
+				if it.has("tip"):   # a moved bubble's tail points at its speaker's pill
+					it["tip"] = _tip_at(sp, String(it["id"]), Rect2(node.position, node.size))
 			if kind == "banner":
 				node.modulate.a = 1.0 - clampf((k - 0.75) / 0.25, 0.0, 1.0)
 			elif kind == "say" and t > life - 0.28:
 				node.modulate.a = (life - t) / 0.28
 		i -= 1
+	if is_instance_valid(_tails):
+		_tails.queue_redraw()

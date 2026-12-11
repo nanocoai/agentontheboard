@@ -17,7 +17,7 @@ for (const f of readdirSync(join(root, 'v0')).filter((f) => f.endsWith('.schema.
 const pick = (file, doc) => {
   const name = basename(file);
   if (doc && doc.spec === 'agent-office-pack/0.1') return 'pack';
-  for (const k of ['discovery', 'actions', 'live', 'pack', 'feed']) if (name.startsWith(k)) return k;
+  for (const k of ['discovery', 'actions', 'live', 'pack', 'feed', 'board', 'activity', 'league']) if (name.startsWith(k)) return k;
   if (name === 'pack.json') return 'pack';
   return 'feed';
 };

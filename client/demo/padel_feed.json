@@ -1,0 +1,2141 @@
+{
+  "spec": "agent-office-feed/0.1",
+  "generated_at": "2030-01-07T10:00:00Z",
+  "cursor": "c-000128",
+  "viewer": {
+    "person": "alice",
+    "roles": [
+      "member"
+    ],
+    "can": [
+      "buy",
+      "wear",
+      "unwear",
+      "show",
+      "hide",
+      "donate",
+      "buy_collectible",
+      "rent_room",
+      "hello",
+      "clap",
+      "reply",
+      "request",
+      "challenge",
+      "accept",
+      "decline",
+      "match_result"
+    ]
+  },
+  "office": {
+    "id": "padel-friends",
+    "name": "Padel Friends",
+    "timezone": "Europe/Lisbon",
+    "work_hours": {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri"
+      ],
+      "start": "09:00",
+      "end": "18:00"
+    },
+    "theme": {
+      "sign_text": "PADEL FRIENDS",
+      "accent": "#5ff5d2"
+    },
+    "layout": {
+      "ref": "default:padel_club"
+    },
+    "packs": [
+      {
+        "id": "default",
+        "version": "0.1.0",
+        "license": "CC0-1.0 AND CC-BY-4.0"
+      }
+    ],
+    "levels": [
+      {
+        "xp": 0,
+        "name": "Rookie"
+      },
+      {
+        "xp": 150,
+        "name": "Amateur"
+      },
+      {
+        "xp": 500,
+        "name": "Regular"
+      },
+      {
+        "xp": 1200,
+        "name": "Semi-pro"
+      },
+      {
+        "xp": 2500,
+        "name": "Pro"
+      },
+      {
+        "xp": 4500,
+        "name": "Star"
+      },
+      {
+        "xp": 8000,
+        "name": "Legend"
+      }
+    ],
+    "currency": {
+      "name": "coins",
+      "symbol": "🪙"
+    },
+    "features": {
+      "shop": true,
+      "collectibles": true,
+      "matches": true,
+      "focus_rooms": false,
+      "smack": false,
+      "hello": true,
+      "claps": true,
+      "replies": true,
+      "whats_new": true,
+      "ask_why": false
+    },
+    "rules": {
+      "earn": [],
+      "waits": {
+        "clock": "wall",
+        "grace_hours": 4.0,
+        "per_hour": 1.0,
+        "cap": 6.0,
+        "cap_shared": 3.0,
+        "shared_from": 2.0,
+        "expire_hours": 20.0
+      },
+      "gifts": {
+        "welcome": 0,
+        "weekly": 0,
+        "hello_max": 50.0,
+        "new_days": 7.0
+      },
+      "office_levels": [
+        {
+          "score": 0.0,
+          "name": "Garage"
+        },
+        {
+          "score": 150.0,
+          "name": "Co-working desk"
+        },
+        {
+          "score": 300.0,
+          "name": "Open space"
+        },
+        {
+          "score": 450.0,
+          "name": "Startup loft"
+        },
+        {
+          "score": 650.0,
+          "name": "Penthouse"
+        },
+        {
+          "score": 900.0,
+          "name": "HQ tower"
+        }
+      ],
+      "presence": {
+        "working_minutes": 45.0,
+        "around_minutes": 30.0,
+        "away_hours": 12.0
+      },
+      "sport": {
+        "per_minute": 1,
+        "daily_cap_minutes": 90,
+        "percent": {
+          "health_connect": 100,
+          "photo": 70,
+          "peer": 70
+        },
+        "active_day_minutes": 20,
+        "weekly": {
+          "days": 4,
+          "xp": 50
+        },
+        "monthly": {
+          "xp": 150,
+          "min_gain_minutes": 60
+        },
+        "pay_days": 7
+      }
+    },
+    "utc_offset_minutes": 0.0,
+    "world": {
+      "theme": "padel",
+      "max_players": 12,
+      "players": 8,
+      "full": false,
+      "activity": true,
+      "teams": {
+        "mode": "balance",
+        "list": [
+          {
+            "id": "home",
+            "name": "Home",
+            "colour": "#d64541"
+          },
+          {
+            "id": "away",
+            "name": "Away",
+            "colour": "#2e6fd8"
+          }
+        ]
+      },
+      "bots": {
+        "fill_to": 2,
+        "level": "normal"
+      },
+      "calendar": [
+        {
+          "day": "sat",
+          "time": "10:00"
+        }
+      ]
+    }
+  },
+  "people": [
+    {
+      "id": "alice",
+      "kind": "human",
+      "name": "Alice",
+      "avatar": {
+        "cast": "default:bot-mint",
+        "colour": "#3ddc84"
+      }
+    },
+    {
+      "id": "bob",
+      "kind": "human",
+      "name": "Bob",
+      "avatar": {
+        "cast": "default:bot-blue",
+        "colour": "#4a6cff"
+      }
+    },
+    {
+      "id": "carol",
+      "kind": "human",
+      "name": "Carol",
+      "avatar": {
+        "cast": "default:bot-gold",
+        "colour": "#ffd23d"
+      }
+    },
+    {
+      "id": "drew",
+      "kind": "human",
+      "name": "Drew",
+      "avatar": {
+        "cast": "default:bot-coral",
+        "colour": "#ff7a59"
+      }
+    },
+    {
+      "id": "eli",
+      "kind": "human",
+      "name": "Eli",
+      "avatar": {
+        "cast": "default:bot-sky",
+        "colour": "#4cc9f0"
+      }
+    },
+    {
+      "id": "fay",
+      "kind": "human",
+      "name": "Fay",
+      "avatar": {
+        "cast": "default:bot-violet",
+        "colour": "#9b5cff"
+      }
+    },
+    {
+      "id": "gil",
+      "kind": "human",
+      "name": "Gil",
+      "avatar": {
+        "cast": "default:bot-blue",
+        "colour": "#2e6fd8"
+      }
+    },
+    {
+      "id": "hana",
+      "kind": "human",
+      "name": "Hana",
+      "avatar": {
+        "cast": "default:bot-coral",
+        "colour": "#e5484d"
+      }
+    }
+  ],
+  "presence": {
+    "alice": {
+      "state": "around",
+      "since": "2030-01-07T09:00:00Z",
+      "last_active_at": "2030-01-07T09:50:00Z"
+    },
+    "bob": {
+      "state": "around",
+      "since": "2030-01-07T09:00:00Z",
+      "last_active_at": "2030-01-07T09:50:00Z"
+    },
+    "carol": {
+      "state": "around",
+      "since": "2030-01-07T09:00:00Z",
+      "last_active_at": "2030-01-07T09:50:00Z"
+    },
+    "drew": {
+      "state": "around",
+      "since": "2030-01-07T09:00:00Z",
+      "last_active_at": "2030-01-07T09:50:00Z"
+    },
+    "eli": {
+      "state": "around",
+      "since": "2030-01-07T09:00:00Z",
+      "last_active_at": "2030-01-07T09:50:00Z"
+    },
+    "fay": {
+      "state": "around",
+      "since": "2030-01-07T09:00:00Z",
+      "last_active_at": "2030-01-07T09:50:00Z"
+    },
+    "gil": {
+      "state": "away",
+      "since": "2030-01-07T09:00:00Z",
+      "last_active_at": "2030-01-07T09:50:00Z"
+    },
+    "hana": {
+      "state": "around",
+      "since": "2030-01-07T09:00:00Z",
+      "last_active_at": "2030-01-07T09:50:00Z"
+    }
+  },
+  "events": [],
+  "waits": [],
+  "scores": {
+    "alice": {
+      "xp": 120,
+      "coins": 60,
+      "level": {
+        "n": 1,
+        "name": "Rookie",
+        "progress": 0.8,
+        "next_xp": 150
+      },
+      "earned": 230.0,
+      "penalties": 18.0,
+      "gifts": 100.0,
+      "spent": 172.0,
+      "history": [],
+      "asks_left": 4.0,
+      "not_paid": [],
+      "stats": {
+        "stamina": 74,
+        "speed": 70,
+        "power": 68,
+        "form": 76,
+        "overall": 72,
+        "streak": 2,
+        "minutes": 420,
+        "active_days": 9,
+        "as_of": "2030-01-07"
+      }
+    },
+    "bob": {
+      "xp": 151,
+      "coins": 77,
+      "level": {
+        "n": 2,
+        "name": "Amateur",
+        "progress": 0.0,
+        "next_xp": 500
+      },
+      "earned": 230.0,
+      "penalties": 18.0,
+      "gifts": 100.0,
+      "spent": 172.0,
+      "history": [],
+      "asks_left": 4.0,
+      "not_paid": [],
+      "stats": {
+        "stamina": 61,
+        "speed": 58,
+        "power": 72,
+        "form": 55,
+        "overall": 62,
+        "streak": 3,
+        "minutes": 457,
+        "active_days": 10,
+        "as_of": "2030-01-07"
+      }
+    },
+    "carol": {
+      "xp": 182,
+      "coins": 94,
+      "level": {
+        "n": 2,
+        "name": "Amateur",
+        "progress": 0.09,
+        "next_xp": 500
+      },
+      "earned": 230.0,
+      "penalties": 18.0,
+      "gifts": 100.0,
+      "spent": 172.0,
+      "history": [],
+      "asks_left": 4.0,
+      "not_paid": [],
+      "stats": {
+        "stamina": 69,
+        "speed": 75,
+        "power": 63,
+        "form": 71,
+        "overall": 70,
+        "streak": 4,
+        "minutes": 494,
+        "active_days": 11,
+        "as_of": "2030-01-07"
+      }
+    },
+    "drew": {
+      "xp": 213,
+      "coins": 111,
+      "level": {
+        "n": 2,
+        "name": "Amateur",
+        "progress": 0.18,
+        "next_xp": 500
+      },
+      "earned": 230.0,
+      "penalties": 18.0,
+      "gifts": 100.0,
+      "spent": 172.0,
+      "history": [],
+      "asks_left": 4.0,
+      "not_paid": [],
+      "stats": {
+        "stamina": 52,
+        "speed": 49,
+        "power": 60,
+        "form": 47,
+        "overall": 52,
+        "streak": 2,
+        "minutes": 531,
+        "active_days": 12,
+        "as_of": "2030-01-07"
+      }
+    },
+    "eli": {
+      "xp": 244,
+      "coins": 128,
+      "level": {
+        "n": 2,
+        "name": "Amateur",
+        "progress": 0.27,
+        "next_xp": 500
+      },
+      "earned": 230.0,
+      "penalties": 18.0,
+      "gifts": 100.0,
+      "spent": 172.0,
+      "history": [],
+      "asks_left": 4.0,
+      "not_paid": [],
+      "stats": {
+        "stamina": 66,
+        "speed": 64,
+        "power": 59,
+        "form": 70,
+        "overall": 65,
+        "streak": 3,
+        "minutes": 568,
+        "active_days": 13,
+        "as_of": "2030-01-07"
+      }
+    },
+    "fay": {
+      "xp": 275,
+      "coins": 145,
+      "level": {
+        "n": 2,
+        "name": "Amateur",
+        "progress": 0.36,
+        "next_xp": 500
+      },
+      "earned": 230.0,
+      "penalties": 18.0,
+      "gifts": 100.0,
+      "spent": 172.0,
+      "history": [],
+      "asks_left": 4.0,
+      "not_paid": [],
+      "stats": {
+        "stamina": 58,
+        "speed": 66,
+        "power": 51,
+        "form": 62,
+        "overall": 59,
+        "streak": 4,
+        "minutes": 605,
+        "active_days": 14,
+        "as_of": "2030-01-07"
+      }
+    },
+    "gil": {
+      "xp": 306,
+      "coins": 162,
+      "level": {
+        "n": 2,
+        "name": "Amateur",
+        "progress": 0.45,
+        "next_xp": 500
+      },
+      "earned": 230.0,
+      "penalties": 18.0,
+      "gifts": 100.0,
+      "spent": 172.0,
+      "history": [],
+      "asks_left": 4.0,
+      "not_paid": [],
+      "stats": {
+        "stamina": 47,
+        "speed": 44,
+        "power": 55,
+        "form": 40,
+        "overall": 47,
+        "streak": 2,
+        "minutes": 642,
+        "active_days": 9,
+        "as_of": "2030-01-07"
+      }
+    },
+    "hana": {
+      "xp": 337,
+      "coins": 179,
+      "level": {
+        "n": 2,
+        "name": "Amateur",
+        "progress": 0.53,
+        "next_xp": 500
+      },
+      "earned": 230.0,
+      "penalties": 18.0,
+      "gifts": 100.0,
+      "spent": 172.0,
+      "history": [],
+      "asks_left": 4.0,
+      "not_paid": [],
+      "stats": {
+        "stamina": 71,
+        "speed": 69,
+        "power": 74,
+        "form": 66,
+        "overall": 70,
+        "streak": 3,
+        "minutes": 679,
+        "active_days": 10,
+        "as_of": "2030-01-07"
+      }
+    }
+  },
+  "team": {
+    "window_seconds": 604800.0,
+    "totals": {
+      "messages": 332.0,
+      "approvals": 30.0,
+      "merges": 19.0,
+      "asks": 43.0,
+      "median_first_answer_seconds": 420.0,
+      "people": 3.0
+    },
+    "office_level": {
+      "n": 3.0,
+      "name": "Open space",
+      "score": 312.0
+    },
+    "queue": {
+      "open": 6.0,
+      "assigned": 4.0,
+      "done": 21.0,
+      "done_today": 2.0,
+      "done_week": 9.0
+    },
+    "daily": [
+      {
+        "date": "2030-01-01",
+        "messages": 61.0,
+        "approvals": 5.0,
+        "merges": 4.0,
+        "asks": 7.0
+      },
+      {
+        "date": "2030-01-02",
+        "messages": 65.0,
+        "approvals": 6.0,
+        "merges": 3.0,
+        "asks": 9.0
+      },
+      {
+        "date": "2030-01-03",
+        "messages": 60.0,
+        "approvals": 5.0,
+        "merges": 4.0,
+        "asks": 8.0
+      },
+      {
+        "date": "2030-01-04",
+        "messages": 64.0,
+        "approvals": 6.0,
+        "merges": 3.0,
+        "asks": 7.0
+      },
+      {
+        "date": "2030-01-05",
+        "messages": 10.0,
+        "approvals": 1.0,
+        "merges": 1.0,
+        "asks": 3.0
+      },
+      {
+        "date": "2030-01-06",
+        "messages": 14.0,
+        "approvals": 2.0,
+        "merges": 0.0,
+        "asks": 2.0
+      },
+      {
+        "date": "2030-01-07",
+        "messages": 58.0,
+        "approvals": 5.0,
+        "merges": 4.0,
+        "asks": 7.0
+      }
+    ],
+    "hourly": [
+      5.0,
+      6.0,
+      5.0,
+      3.0,
+      6.0,
+      7.0,
+      3.0,
+      4.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      5.0,
+      5.0,
+      6.0,
+      5.0,
+      3.0,
+      6.0,
+      7.0,
+      3.0,
+      4.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      5.0,
+      5.0,
+      6.0,
+      5.0,
+      3.0,
+      6.0,
+      7.0,
+      3.0,
+      4.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      5.0,
+      5.0,
+      6.0,
+      5.0,
+      3.0,
+      6.0,
+      7.0,
+      3.0,
+      4.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      5.0,
+      5.0,
+      6.0,
+      5.0,
+      3.0,
+      6.0,
+      7.0,
+      3.0,
+      4.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      5.0
+    ]
+  },
+  "shop": {
+    "tabs": [
+      {
+        "id": "wear",
+        "name": "Wear"
+      },
+      {
+        "id": "desk",
+        "name": "Desk"
+      },
+      {
+        "id": "furniture",
+        "name": "Desks and chairs"
+      },
+      {
+        "id": "pets",
+        "name": "Pets"
+      },
+      {
+        "id": "smack",
+        "name": "Smackers"
+      },
+      {
+        "id": "racket",
+        "name": "Rackets",
+        "icon": "🎾"
+      },
+      {
+        "id": "office",
+        "name": "Office upgrades"
+      }
+    ],
+    "catalog": [
+      {
+        "id": "cap",
+        "item": "default:cap",
+        "name": "Cap",
+        "tab": "wear",
+        "price": 25.0,
+        "rarity": "common",
+        "slot": "hat",
+        "level_min": 1.0
+      },
+      {
+        "id": "beanie",
+        "item": "default:beanie",
+        "name": "Beanie",
+        "tab": "wear",
+        "price": 30.0,
+        "rarity": "common",
+        "slot": "hat",
+        "level_min": 1.0
+      },
+      {
+        "id": "headphones",
+        "item": "default:headphones",
+        "name": "Studio headphones",
+        "tab": "wear",
+        "price": 45.0,
+        "rarity": "rare",
+        "slot": "hat",
+        "level_min": 1.0
+      },
+      {
+        "id": "shades",
+        "item": "default:shades",
+        "name": "Shades",
+        "tab": "wear",
+        "price": 50.0,
+        "rarity": "rare",
+        "slot": "hat",
+        "level_min": 1.0
+      },
+      {
+        "id": "top-hat",
+        "item": "default:top-hat",
+        "name": "Top hat",
+        "tab": "wear",
+        "price": 85.0,
+        "rarity": "rare",
+        "slot": "hat",
+        "level_min": 2.0
+      },
+      {
+        "id": "wizard-hat",
+        "item": "default:wizard-hat",
+        "name": "Wizard hat",
+        "tab": "wear",
+        "price": 140.0,
+        "rarity": "epic",
+        "slot": "hat",
+        "level_min": 3.0
+      },
+      {
+        "id": "crown",
+        "item": "default:crown",
+        "name": "Crown",
+        "tab": "wear",
+        "price": 240.0,
+        "rarity": "legendary",
+        "slot": "hat",
+        "level_min": 4.0,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "backpack",
+        "item": "default:backpack",
+        "name": "Backpack",
+        "tab": "wear",
+        "price": 40.0,
+        "rarity": "common",
+        "slot": "back",
+        "level_min": 1.0
+      },
+      {
+        "id": "cape",
+        "item": "default:cape",
+        "name": "Cape",
+        "tab": "wear",
+        "price": 95.0,
+        "rarity": "rare",
+        "slot": "back",
+        "level_min": 2.0
+      },
+      {
+        "id": "jetpack",
+        "item": "default:jetpack",
+        "name": "Jetpack",
+        "tab": "wear",
+        "price": 175.0,
+        "rarity": "epic",
+        "slot": "back",
+        "level_min": 3.0
+      },
+      {
+        "id": "wings",
+        "item": "default:wings",
+        "name": "Wings",
+        "tab": "wear",
+        "price": 260.0,
+        "rarity": "legendary",
+        "slot": "back",
+        "level_min": 4.0,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "ring-aura",
+        "item": "default:ring-aura",
+        "name": "Ring aura",
+        "tab": "wear",
+        "price": 35.0,
+        "rarity": "common",
+        "slot": "aura",
+        "level_min": 1.0
+      },
+      {
+        "id": "sparkles",
+        "item": "default:sparkles",
+        "name": "Sparkles",
+        "tab": "wear",
+        "price": 75.0,
+        "rarity": "rare",
+        "slot": "aura",
+        "level_min": 2.0
+      },
+      {
+        "id": "lightning",
+        "item": "default:lightning",
+        "name": "Lightning",
+        "tab": "wear",
+        "price": 150.0,
+        "rarity": "epic",
+        "slot": "aura",
+        "level_min": 3.0
+      },
+      {
+        "id": "galaxy",
+        "item": "default:galaxy",
+        "name": "Galaxy",
+        "tab": "wear",
+        "price": 260.0,
+        "rarity": "legendary",
+        "slot": "aura",
+        "level_min": 4.0,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "turtle",
+        "item": "default:turtle",
+        "name": "Turtle",
+        "tab": "pets",
+        "price": 35.0,
+        "rarity": "common",
+        "slot": "pet",
+        "level_min": 1.0
+      },
+      {
+        "id": "hamster",
+        "item": "default:hamster",
+        "name": "Hamster",
+        "tab": "pets",
+        "price": 40.0,
+        "rarity": "common",
+        "slot": "pet",
+        "level_min": 1.0
+      },
+      {
+        "id": "corgi",
+        "item": "default:corgi",
+        "name": "Corgi",
+        "tab": "pets",
+        "price": 60.0,
+        "rarity": "rare",
+        "slot": "pet",
+        "level_min": 2.0
+      },
+      {
+        "id": "robot-dog",
+        "item": "default:robot-dog",
+        "name": "Robot dog",
+        "tab": "pets",
+        "price": 150.0,
+        "rarity": "epic",
+        "slot": "pet",
+        "level_min": 3.0
+      },
+      {
+        "id": "dragon",
+        "item": "default:dragon",
+        "name": "Dragon",
+        "tab": "pets",
+        "price": 280.0,
+        "rarity": "legendary",
+        "slot": "pet",
+        "level_min": 4.0,
+        "locked": true,
+        "lock_reason": "Level 4 needed"
+      },
+      {
+        "id": "rk-basic",
+        "name": "Basic One",
+        "tab": "racket",
+        "price": 30.0,
+        "rarity": "common",
+        "level_min": 1.0,
+        "play": {
+          "power": 4.0,
+          "control": 6.0,
+          "edge": 4.0
+        },
+        "colors": {
+          "face": "#c9b28a",
+          "rim": "#6b4f35"
+        }
+      },
+      {
+        "id": "rk-soft",
+        "name": "Soft Touch",
+        "tab": "racket",
+        "price": 55.0,
+        "rarity": "common",
+        "level_min": 1.0,
+        "play": {
+          "power": 5.0,
+          "control": 7.0,
+          "edge": 6.0
+        },
+        "colors": {
+          "face": "#9fd3c7",
+          "rim": "#2d6e63"
+        }
+      },
+      {
+        "id": "rk-control",
+        "name": "Control Nine",
+        "tab": "racket",
+        "price": 95.0,
+        "rarity": "rare",
+        "level_min": 2.0,
+        "play": {
+          "power": 6.0,
+          "control": 9.0,
+          "edge": 9.0
+        },
+        "colors": {
+          "face": "#f4f1ea",
+          "rim": "#2f5fa7"
+        }
+      },
+      {
+        "id": "rk-carbon",
+        "name": "Carbon Bolt",
+        "tab": "racket",
+        "price": 140.0,
+        "rarity": "rare",
+        "level_min": 2.0,
+        "play": {
+          "power": 9.0,
+          "control": 6.0,
+          "edge": 11.0
+        },
+        "colors": {
+          "face": "#25282e",
+          "rim": "#f2c14e"
+        }
+      },
+      {
+        "id": "rk-tour",
+        "name": "Tour Pro",
+        "tab": "racket",
+        "price": 190.0,
+        "rarity": "epic",
+        "level_min": 3.0,
+        "play": {
+          "power": 8.0,
+          "control": 8.0,
+          "edge": 14.0
+        },
+        "colors": {
+          "face": "#e8eef5",
+          "rim": "#c9643a"
+        }
+      },
+      {
+        "id": "rk-golden",
+        "name": "Golden Ace",
+        "tab": "racket",
+        "price": 260.0,
+        "rarity": "legendary",
+        "level_min": 4.0,
+        "locked": true,
+        "lock_reason": "Level 4 needed",
+        "play": {
+          "power": 10.0,
+          "control": 8.0,
+          "edge": 18.0
+        },
+        "colors": {
+          "face": "#101114",
+          "rim": "#ff3b30"
+        }
+      }
+    ],
+    "inventory": {
+      "alice": {
+        "owned": [
+          "headphones"
+        ],
+        "worn": {
+          "hat": "headphones"
+        },
+        "shown": []
+      },
+      "bob": {
+        "owned": [
+          "cap",
+          "rk-carbon"
+        ],
+        "worn": {
+          "hat": "cap"
+        },
+        "shown": []
+      }
+    },
+    "upgrades": [],
+    "desk": {
+      "spots": 3.0,
+      "big_spots": 5.0,
+      "big_desks": [
+        "big-desk",
+        "standing-desk"
+      ],
+      "floor_spots": 2.0
+    },
+    "room_days_max": 3.0
+  },
+  "rooms": [],
+  "collectibles": {
+    "cards": [],
+    "rules": {
+      "room_for_cards": 3.0
+    }
+  },
+  "matches": {
+    "game": "padel",
+    "challenges": [
+      {
+        "id": "m_demo_bob1",
+        "from": "bob",
+        "to": "alice",
+        "at": "2030-01-07T09:50:00Z",
+        "stake": 20.0,
+        "state": "open"
+      },
+      {
+        "id": "m_demo_c2",
+        "from": "carol",
+        "to": "bob",
+        "at": "2030-01-06T16:10:00Z",
+        "stake": 10.0,
+        "state": "played",
+        "answered_at": "2030-01-06T16:12:00Z"
+      }
+    ],
+    "results": [
+      {
+        "id": "r_m_demo_c2",
+        "match": "m_demo_c2",
+        "at": "2030-01-06T16:20:00Z",
+        "winner": "bob",
+        "loser": "carol",
+        "score": "7–5",
+        "live": true,
+        "stake": 10.0,
+        "pot": 10.0
+      }
+    ],
+    "champion": "bob",
+    "champion_until": "2030-01-07T16:20:00Z",
+    "owes": [
+      {
+        "id": "o_m_demo_c2",
+        "match": "m_demo_c2",
+        "person": "carol",
+        "to": "bob",
+        "at": "2030-01-06T16:20:00Z",
+        "until": "2030-01-06T18:20:00Z",
+        "state": "lapsed"
+      }
+    ],
+    "rules": {
+      "stake_min": 1.0,
+      "stake_max": 500.0,
+      "clean_desk": true,
+      "challenge_expires_hours": 24.0,
+      "ghost_after_minutes": 3.0,
+      "away_minutes": 30.0,
+      "champion_hours": 24.0,
+      "review_owed_hours": 2.0,
+      "review_reward_coins": 4.0
+    },
+    "world": {
+      "sport": "padel",
+      "format": {
+        "sets": 1,
+        "games": 6,
+        "tiebreak_at": 6,
+        "golden_point": true
+      },
+      "mode": "balance",
+      "teams": [
+        {
+          "id": "home",
+          "name": "Home",
+          "colour": "#d64541",
+          "people": [
+            "alice",
+            "drew",
+            "bob",
+            "eli"
+          ],
+          "bots": []
+        },
+        {
+          "id": "away",
+          "name": "Away",
+          "colour": "#2e6fd8",
+          "people": [
+            "carol",
+            "hana",
+            "fay",
+            "gil"
+          ],
+          "bots": []
+        }
+      ],
+      "bots": [
+        {
+          "id": "bot:pixel",
+          "name": "Pixel",
+          "cast": "default:bot-sky",
+          "level": "normal",
+          "stats": {
+            "stamina": 52,
+            "speed": 47,
+            "power": 55,
+            "form": 50,
+            "overall": 51
+          }
+        },
+        {
+          "id": "bot:nova",
+          "name": "Nova",
+          "cast": "default:bot-gold",
+          "level": "normal",
+          "stats": {
+            "stamina": 49,
+            "speed": 53,
+            "power": 50,
+            "form": 48,
+            "overall": 50
+          }
+        }
+      ],
+      "calendar": [
+        {
+          "day": "sat",
+          "time": "10:00"
+        }
+      ],
+      "rewards": {
+        "play": {
+          "xp": 5,
+          "coins": 5
+        },
+        "win": {
+          "xp": 10,
+          "coins": 10
+        },
+        "draw": {
+          "xp": 5,
+          "coins": 5
+        },
+        "best": {
+          "xp": 5,
+          "coins": 10
+        },
+        "per_day": 1
+      },
+      "next": {
+        "id": "m_weekly_0112",
+        "kind": "weekly",
+        "sport": "padel",
+        "state": "scheduled",
+        "at": "2030-01-12T10:00:00Z",
+        "format": {
+          "sets": 1,
+          "games": 6,
+          "tiebreak_at": 6,
+          "golden_point": true
+        },
+        "home": {
+          "team": "home",
+          "name": "Home",
+          "colour": "#d64541",
+          "players": [
+            {
+              "id": "eli",
+              "role": "right",
+              "stats": {
+                "stamina": 66,
+                "speed": 64,
+                "power": 59,
+                "form": 70,
+                "overall": 65
+              }
+            },
+            {
+              "id": "alice",
+              "role": "left",
+              "stats": {
+                "stamina": 74,
+                "speed": 70,
+                "power": 68,
+                "form": 76,
+                "overall": 72
+              }
+            }
+          ],
+          "bench": [
+            "drew",
+            "bob"
+          ]
+        },
+        "away": {
+          "team": "away",
+          "name": "Away",
+          "colour": "#2e6fd8",
+          "players": [
+            {
+              "id": "carol",
+              "role": "right",
+              "stats": {
+                "stamina": 69,
+                "speed": 75,
+                "power": 63,
+                "form": 71,
+                "overall": 70
+              }
+            },
+            {
+              "id": "hana",
+              "role": "left",
+              "stats": {
+                "stamina": 71,
+                "speed": 69,
+                "power": 74,
+                "form": 66,
+                "overall": 70
+              }
+            }
+          ],
+          "bench": [
+            "fay",
+            "gil"
+          ]
+        }
+      },
+      "live": {
+        "id": "m_now_0107",
+        "kind": "now",
+        "sport": "padel",
+        "state": "live",
+        "at": "2030-01-07T09:59:20Z",
+        "engine": 1,
+        "seed": 7,
+        "format": {
+          "sets": 1,
+          "games": 6,
+          "tiebreak_at": 6,
+          "golden_point": true
+        },
+        "home": {
+          "team": "home",
+          "name": "Home",
+          "colour": "#d64541",
+          "players": [
+            {
+              "id": "drew",
+              "role": "right",
+              "stats": {
+                "stamina": 52,
+                "speed": 49,
+                "power": 60,
+                "form": 47,
+                "overall": 52
+              }
+            },
+            {
+              "id": "alice",
+              "role": "left",
+              "stats": {
+                "stamina": 74,
+                "speed": 70,
+                "power": 68,
+                "form": 76,
+                "overall": 72
+              }
+            }
+          ],
+          "bench": [
+            "bob",
+            "eli"
+          ]
+        },
+        "away": {
+          "team": "away",
+          "name": "Away",
+          "colour": "#2e6fd8",
+          "players": [
+            {
+              "id": "carol",
+              "role": "right",
+              "stats": {
+                "stamina": 69,
+                "speed": 75,
+                "power": 63,
+                "form": 71,
+                "overall": 70
+              }
+            },
+            {
+              "id": "hana",
+              "role": "left",
+              "stats": {
+                "stamina": 71,
+                "speed": 69,
+                "power": 74,
+                "form": 66,
+                "overall": 70
+              }
+            }
+          ],
+          "bench": [
+            "fay",
+            "gil"
+          ]
+        },
+        "timeline": [
+{"d":3.0,"kind":"start","t":0.0,"score":{"sets":[0,0],"games":[0,0],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":1,"serve":"drew","side":"home","how":"volley","by":"alice","shots":6,"t":3.0,"score":{"sets":[0,0],"games":[0,0],"points":[1,0]}},
+{"d":4.5,"kind":"point","set":1,"game":1,"serve":"drew","side":"away","how":"error","by":"alice","shots":7,"t":7.0,"score":{"sets":[0,0],"games":[0,0],"points":[1,1]}},
+{"d":4.5,"kind":"point","set":1,"game":1,"serve":"drew","side":"home","how":"smash","by":"alice","shots":7,"t":11.5,"score":{"sets":[0,0],"games":[0,0],"points":[2,1]}},
+{"d":3.0,"kind":"point","set":1,"game":1,"serve":"drew","side":"home","how":"winner","by":"alice","shots":4,"t":16.0,"score":{"sets":[0,0],"games":[0,0],"points":[3,1]}},
+{"d":4.0,"kind":"point","set":1,"game":1,"serve":"drew","side":"home","how":"volley","by":"drew","shots":6,"t":19.0,"score":{"sets":[0,0],"games":[0,0],"points":[4,1]}},
+{"d":1.5,"kind":"game","set":1,"game":1,"side":"home","t":23.0,"score":{"sets":[0,0],"games":[1,0],"points":[0,0]}},
+{"d":2.5,"kind":"point","set":1,"game":2,"serve":"carol","side":"home","how":"winner","by":"drew","shots":3,"t":24.5,"score":{"sets":[0,0],"games":[1,0],"points":[1,0]}},
+{"d":1.5,"kind":"point","set":1,"game":2,"serve":"carol","side":"home","how":"error","by":"carol","shots":1,"t":27.0,"score":{"sets":[0,0],"games":[1,0],"points":[2,0]}},
+{"d":3.5,"kind":"point","set":1,"game":2,"serve":"carol","side":"away","how":"smash","by":"hana","shots":5,"t":28.5,"score":{"sets":[0,0],"games":[1,0],"points":[2,1]}},
+{"d":4.5,"kind":"point","set":1,"game":2,"serve":"carol","side":"home","how":"smash","by":"alice","shots":7,"t":32.0,"score":{"sets":[0,0],"games":[1,0],"points":[3,1]}},
+{"d":7.1,"kind":"point","set":1,"game":2,"serve":"carol","side":"home","how":"error","by":"carol","shots":7,"highlight":true,"t":36.5,"score":{"sets":[0,0],"games":[1,0],"points":[4,1]}},
+{"d":1.5,"kind":"game","set":1,"game":2,"side":"home","t":43.6,"score":{"sets":[0,0],"games":[2,0],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":3,"serve":"alice","side":"away","how":"winner","by":"carol","shots":6,"t":45.1,"score":{"sets":[0,0],"games":[2,0],"points":[0,1]}},
+{"d":3.0,"kind":"point","set":1,"game":3,"serve":"alice","side":"away","how":"volley","by":"carol","shots":4,"t":49.1,"score":{"sets":[0,0],"games":[2,0],"points":[0,2]}},
+{"d":3.0,"kind":"point","set":1,"game":3,"serve":"alice","side":"away","how":"error","by":"drew","shots":4,"t":52.1,"score":{"sets":[0,0],"games":[2,0],"points":[0,3]}},
+{"d":6.3,"kind":"point","set":1,"game":3,"serve":"alice","side":"away","how":"winner","by":"carol","shots":6,"highlight":true,"t":55.1,"score":{"sets":[0,0],"games":[2,0],"points":[0,4]}},
+{"d":1.5,"kind":"game","set":1,"game":3,"side":"away","t":61.4,"score":{"sets":[0,0],"games":[2,1],"points":[0,0]}},
+{"d":4.5,"kind":"point","set":1,"game":4,"serve":"hana","side":"home","how":"error","by":"carol","shots":7,"t":62.9,"score":{"sets":[0,0],"games":[2,1],"points":[1,0]}},
+{"d":4.0,"kind":"point","set":1,"game":4,"serve":"hana","side":"away","how":"winner","by":"hana","shots":6,"t":67.4,"score":{"sets":[0,0],"games":[2,1],"points":[1,1]}},
+{"d":4.0,"kind":"point","set":1,"game":4,"serve":"hana","side":"away","how":"error","by":"drew","shots":6,"t":71.4,"score":{"sets":[0,0],"games":[2,1],"points":[1,2]}},
+{"d":5.0,"kind":"point","set":1,"game":4,"serve":"hana","side":"away","how":"smash","by":"hana","shots":8,"t":75.4,"score":{"sets":[0,0],"games":[2,1],"points":[1,3]}},
+{"d":3.0,"kind":"point","set":1,"game":4,"serve":"hana","side":"home","how":"volley","by":"alice","shots":4,"t":80.4,"score":{"sets":[0,0],"games":[2,1],"points":[2,3]}},
+{"d":2.5,"kind":"point","set":1,"game":4,"serve":"hana","side":"away","how":"error","by":"drew","shots":3,"t":83.4,"score":{"sets":[0,0],"games":[2,1],"points":[2,4]}},
+{"d":1.5,"kind":"game","set":1,"game":4,"side":"away","t":85.9,"score":{"sets":[0,0],"games":[2,2],"points":[0,0]}},
+{"d":5.0,"kind":"point","set":1,"game":5,"serve":"drew","side":"home","how":"smash","by":"alice","shots":8,"t":87.4,"score":{"sets":[0,0],"games":[2,2],"points":[1,0]}},
+{"d":4.0,"kind":"point","set":1,"game":5,"serve":"drew","side":"home","how":"winner","by":"alice","shots":6,"t":92.4,"score":{"sets":[0,0],"games":[2,2],"points":[2,0]}},
+{"d":4.0,"kind":"point","set":1,"game":5,"serve":"drew","side":"away","how":"volley","by":"hana","shots":6,"t":96.4,"score":{"sets":[0,0],"games":[2,2],"points":[2,1]}},
+{"d":4.0,"kind":"point","set":1,"game":5,"serve":"drew","side":"away","how":"volley","by":"hana","shots":6,"t":100.4,"score":{"sets":[0,0],"games":[2,2],"points":[2,2]}},
+{"d":5.5,"kind":"point","set":1,"game":5,"serve":"drew","side":"home","how":"error","by":"carol","shots":9,"t":104.4,"score":{"sets":[0,0],"games":[2,2],"points":[3,2]}},
+{"d":3.5,"kind":"point","set":1,"game":5,"serve":"drew","side":"home","how":"error","by":"hana","shots":5,"t":109.9,"score":{"sets":[0,0],"games":[2,2],"points":[4,2]}},
+{"d":1.5,"kind":"game","set":1,"game":5,"side":"home","t":113.4,"score":{"sets":[0,0],"games":[3,2],"points":[0,0]}},
+{"d":3.0,"kind":"point","set":1,"game":6,"serve":"carol","side":"away","how":"volley","by":"hana","shots":4,"t":114.9,"score":{"sets":[0,0],"games":[3,2],"points":[0,1]}},
+{"d":4.0,"kind":"point","set":1,"game":6,"serve":"carol","side":"home","how":"winner","by":"drew","shots":6,"t":117.9,"score":{"sets":[0,0],"games":[3,2],"points":[1,1]}},
+{"d":4.5,"kind":"point","set":1,"game":6,"serve":"carol","side":"away","how":"error","by":"drew","shots":7,"t":121.9,"score":{"sets":[0,0],"games":[3,2],"points":[1,2]}},
+{"d":3.0,"kind":"point","set":1,"game":6,"serve":"carol","side":"away","how":"winner","by":"hana","shots":4,"t":126.4,"score":{"sets":[0,0],"games":[3,2],"points":[1,3]}},
+{"d":4.0,"kind":"point","set":1,"game":6,"serve":"carol","side":"home","how":"smash","by":"drew","shots":6,"t":129.4,"score":{"sets":[0,0],"games":[3,2],"points":[2,3]}},
+{"d":4.5,"kind":"point","set":1,"game":6,"serve":"carol","side":"away","how":"error","by":"alice","shots":7,"t":133.4,"score":{"sets":[0,0],"games":[3,2],"points":[2,4]}},
+{"d":1.5,"kind":"game","set":1,"game":6,"side":"away","t":137.9,"score":{"sets":[0,0],"games":[3,3],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":7,"serve":"alice","side":"home","how":"error","by":"carol","shots":6,"t":139.4,"score":{"sets":[0,0],"games":[3,3],"points":[1,0]}},
+{"d":9.5,"kind":"point","set":1,"game":7,"serve":"alice","side":"away","how":"smash","by":"hana","shots":10,"highlight":true,"t":143.4,"score":{"sets":[0,0],"games":[3,3],"points":[1,1]}},
+{"d":3.5,"kind":"point","set":1,"game":7,"serve":"alice","side":"home","how":"volley","by":"alice","shots":5,"t":152.9,"score":{"sets":[0,0],"games":[3,3],"points":[2,1]}},
+{"d":4.0,"kind":"point","set":1,"game":7,"serve":"alice","side":"away","how":"winner","by":"hana","shots":6,"t":156.4,"score":{"sets":[0,0],"games":[3,3],"points":[2,2]}},
+{"d":4.0,"kind":"point","set":1,"game":7,"serve":"alice","side":"away","how":"error","by":"drew","shots":6,"t":160.4,"score":{"sets":[0,0],"games":[3,3],"points":[2,3]}},
+{"d":4.7,"kind":"point","set":1,"game":7,"serve":"alice","side":"home","how":"winner","by":"drew","shots":4,"highlight":true,"t":164.4,"score":{"sets":[0,0],"games":[3,3],"points":[3,3]}},
+{"d":3.9,"kind":"point","set":1,"game":7,"serve":"alice","side":"away","how":"winner","by":"hana","shots":3,"golden":true,"highlight":true,"t":169.1,"score":{"sets":[0,0],"games":[3,3],"points":[3,4]}},
+{"d":1.5,"kind":"game","set":1,"game":7,"side":"away","t":173.0,"score":{"sets":[0,0],"games":[3,4],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":8,"serve":"hana","side":"home","how":"volley","by":"drew","shots":6,"t":174.5,"score":{"sets":[0,0],"games":[3,4],"points":[1,0]}},
+{"d":4.0,"kind":"point","set":1,"game":8,"serve":"hana","side":"home","how":"error","by":"carol","shots":6,"t":178.5,"score":{"sets":[0,0],"games":[3,4],"points":[2,0]}},
+{"d":4.0,"kind":"point","set":1,"game":8,"serve":"hana","side":"home","how":"error","by":"hana","shots":6,"t":182.5,"score":{"sets":[0,0],"games":[3,4],"points":[3,0]}},
+{"d":4.7,"kind":"point","set":1,"game":8,"serve":"hana","side":"away","how":"error","by":"alice","shots":4,"highlight":true,"t":186.5,"score":{"sets":[0,0],"games":[3,4],"points":[3,1]}},
+{"d":3.9,"kind":"point","set":1,"game":8,"serve":"hana","side":"away","how":"volley","by":"carol","shots":3,"highlight":true,"t":191.2,"score":{"sets":[0,0],"games":[3,4],"points":[3,2]}},
+{"d":7.9,"kind":"point","set":1,"game":8,"serve":"hana","side":"away","how":"winner","by":"hana","shots":8,"highlight":true,"t":195.1,"score":{"sets":[0,0],"games":[3,4],"points":[3,3]}},
+{"d":7.1,"kind":"point","set":1,"game":8,"serve":"hana","side":"away","how":"smash","by":"hana","shots":7,"golden":true,"highlight":true,"t":203.0,"score":{"sets":[0,0],"games":[3,4],"points":[3,4]}},
+{"d":1.5,"kind":"game","set":1,"game":8,"side":"away","t":210.1,"score":{"sets":[0,0],"games":[3,5],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":9,"serve":"drew","side":"home","how":"smash","by":"drew","shots":6,"t":211.6,"score":{"sets":[0,0],"games":[3,5],"points":[1,0]}},
+{"d":5.0,"kind":"point","set":1,"game":9,"serve":"drew","side":"away","how":"smash","by":"hana","shots":8,"t":215.6,"score":{"sets":[0,0],"games":[3,5],"points":[1,1]}},
+{"d":4.5,"kind":"point","set":1,"game":9,"serve":"drew","side":"home","how":"smash","by":"drew","shots":7,"t":220.6,"score":{"sets":[0,0],"games":[3,5],"points":[2,1]}},
+{"d":3.5,"kind":"point","set":1,"game":9,"serve":"drew","side":"home","how":"error","by":"hana","shots":5,"t":225.1,"score":{"sets":[0,0],"games":[3,5],"points":[3,1]}},
+{"d":4.0,"kind":"point","set":1,"game":9,"serve":"drew","side":"home","how":"error","by":"carol","shots":6,"t":228.6,"score":{"sets":[0,0],"games":[3,5],"points":[4,1]}},
+{"d":1.5,"kind":"game","set":1,"game":9,"side":"home","t":232.6,"score":{"sets":[0,0],"games":[4,5],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":10,"serve":"carol","side":"away","how":"winner","by":"carol","shots":5,"t":234.1,"score":{"sets":[0,0],"games":[4,5],"points":[0,1]}},
+{"d":3.5,"kind":"point","set":1,"game":10,"serve":"carol","side":"home","how":"volley","by":"alice","shots":5,"t":237.6,"score":{"sets":[0,0],"games":[4,5],"points":[1,1]}},
+{"d":4.5,"kind":"point","set":1,"game":10,"serve":"carol","side":"away","how":"winner","by":"hana","shots":7,"t":241.1,"score":{"sets":[0,0],"games":[4,5],"points":[1,2]}},
+{"d":4.5,"kind":"point","set":1,"game":10,"serve":"carol","side":"away","how":"error","by":"drew","shots":7,"t":245.6,"score":{"sets":[0,0],"games":[4,5],"points":[1,3]}},
+{"d":7.9,"kind":"point","set":1,"game":10,"serve":"carol","side":"away","how":"smash","by":"hana","shots":8,"highlight":true,"t":250.1,"score":{"sets":[0,0],"games":[4,5],"points":[1,4]}},
+{"d":1.5,"kind":"game","set":1,"game":10,"side":"away","t":258.0,"score":{"sets":[0,0],"games":[4,6],"points":[0,0]}},
+{"d":4.0,"kind":"set","set":1,"side":"away","t":259.5,"score":{"sets":[0,1],"games":[4,6],"points":[0,0]}},
+{"d":0.0,"kind":"end","side":"away","t":263.5,"score":{"sets":[0,1],"games":[4,6],"points":[0,0]}}
+],
+        "duration": 263.5,
+        "ends_at": "2030-01-07T10:03:44Z"
+      },
+      "played": [
+        {
+          "id": "m_practice_0107",
+          "kind": "practice",
+          "sport": "padel",
+          "state": "done",
+          "at": "2030-01-07T08:30:00Z",
+          "engine": 1,
+          "seed": 21,
+          "format": {
+            "sets": 1,
+            "games": 6,
+            "tiebreak_at": 6,
+            "golden_point": true
+          },
+          "home": {
+            "team": "home",
+            "name": "Home",
+            "colour": "#d64541",
+            "players": [
+              {
+                "id": "eli",
+                "role": "right",
+                "stats": {
+                  "stamina": 66,
+                  "speed": 64,
+                  "power": 59,
+                  "form": 70,
+                  "overall": 65
+                }
+              },
+              {
+                "id": "bob",
+                "role": "left",
+                "stats": {
+                  "stamina": 61,
+                  "speed": 58,
+                  "power": 72,
+                  "form": 55,
+                  "overall": 62
+                }
+              }
+            ],
+            "bench": []
+          },
+          "away": {
+            "team": "bots",
+            "name": "Bots",
+            "colour": "#7d8796",
+            "players": [
+              {
+                "id": "bot:pixel",
+                "bot": true,
+                "name": "Pixel",
+                "cast": "default:bot-sky",
+                "level": "normal",
+                "role": "right",
+                "stats": {
+                  "stamina": 52,
+                  "speed": 47,
+                  "power": 55,
+                  "form": 50,
+                  "overall": 51
+                }
+              },
+              {
+                "id": "bot:nova",
+                "bot": true,
+                "name": "Nova",
+                "cast": "default:bot-gold",
+                "level": "normal",
+                "role": "left",
+                "stats": {
+                  "stamina": 49,
+                  "speed": 53,
+                  "power": 50,
+                  "form": 48,
+                  "overall": 50
+                }
+              }
+            ],
+            "bench": [],
+            "bots_only": true
+          },
+          "timeline": [
+{"d":3.0,"kind":"start","t":0.0,"score":{"sets":[0,0],"games":[0,0],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":1,"serve":"eli","side":"away","how":"volley","by":"bot:nova","shots":5,"t":3.0,"score":{"sets":[0,0],"games":[0,0],"points":[0,1]}},
+{"d":3.0,"kind":"point","set":1,"game":1,"serve":"eli","side":"away","how":"volley","by":"bot:nova","shots":4,"t":6.5,"score":{"sets":[0,0],"games":[0,0],"points":[0,2]}},
+{"d":4.0,"kind":"point","set":1,"game":1,"serve":"eli","side":"away","how":"error","by":"bob","shots":6,"t":9.5,"score":{"sets":[0,0],"games":[0,0],"points":[0,3]}},
+{"d":6.3,"kind":"point","set":1,"game":1,"serve":"eli","side":"home","how":"volley","by":"eli","shots":6,"highlight":true,"t":13.5,"score":{"sets":[0,0],"games":[0,0],"points":[1,3]}},
+{"d":3.9,"kind":"point","set":1,"game":1,"serve":"eli","side":"home","how":"error","by":"bot:nova","shots":3,"highlight":true,"t":19.8,"score":{"sets":[0,0],"games":[0,0],"points":[2,3]}},
+{"d":5.5,"kind":"point","set":1,"game":1,"serve":"eli","side":"away","how":"volley","by":"bot:nova","shots":5,"highlight":true,"t":23.7,"score":{"sets":[0,0],"games":[0,0],"points":[2,4]}},
+{"d":1.5,"kind":"game","set":1,"game":1,"side":"away","t":29.2,"score":{"sets":[0,0],"games":[0,1],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":2,"serve":"bot:pixel","side":"away","how":"error","by":"bob","shots":5,"t":30.7,"score":{"sets":[0,0],"games":[0,1],"points":[0,1]}},
+{"d":3.0,"kind":"point","set":1,"game":2,"serve":"bot:pixel","side":"home","how":"error","by":"bot:nova","shots":4,"t":34.2,"score":{"sets":[0,0],"games":[0,1],"points":[1,1]}},
+{"d":3.0,"kind":"point","set":1,"game":2,"serve":"bot:pixel","side":"home","how":"error","by":"bot:pixel","shots":4,"t":37.2,"score":{"sets":[0,0],"games":[0,1],"points":[2,1]}},
+{"d":2.5,"kind":"point","set":1,"game":2,"serve":"bot:pixel","side":"away","how":"error","by":"bob","shots":3,"t":40.2,"score":{"sets":[0,0],"games":[0,1],"points":[2,2]}},
+{"d":2.0,"kind":"point","set":1,"game":2,"serve":"bot:pixel","side":"away","how":"error","by":"bob","shots":2,"t":42.7,"score":{"sets":[0,0],"games":[0,1],"points":[2,3]}},
+{"d":3.0,"kind":"point","set":1,"game":2,"serve":"bot:pixel","side":"home","how":"error","by":"bot:pixel","shots":4,"t":44.7,"score":{"sets":[0,0],"games":[0,1],"points":[3,3]}},
+{"d":7.1,"kind":"point","set":1,"game":2,"serve":"bot:pixel","side":"away","how":"smash","by":"bot:nova","shots":7,"golden":true,"highlight":true,"t":47.7,"score":{"sets":[0,0],"games":[0,1],"points":[3,4]}},
+{"d":1.5,"kind":"game","set":1,"game":2,"side":"away","t":54.8,"score":{"sets":[0,0],"games":[0,2],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":3,"serve":"bob","side":"away","how":"error","by":"bob","shots":5,"t":56.3,"score":{"sets":[0,0],"games":[0,2],"points":[0,1]}},
+{"d":3.0,"kind":"point","set":1,"game":3,"serve":"bob","side":"home","how":"volley","by":"eli","shots":4,"t":59.8,"score":{"sets":[0,0],"games":[0,2],"points":[1,1]}},
+{"d":4.0,"kind":"point","set":1,"game":3,"serve":"bob","side":"home","how":"winner","by":"eli","shots":6,"t":62.8,"score":{"sets":[0,0],"games":[0,2],"points":[2,1]}},
+{"d":4.0,"kind":"point","set":1,"game":3,"serve":"bob","side":"home","how":"smash","by":"bob","shots":6,"t":66.8,"score":{"sets":[0,0],"games":[0,2],"points":[3,1]}},
+{"d":2.0,"kind":"point","set":1,"game":3,"serve":"bob","side":"away","how":"volley","by":"bot:nova","shots":2,"t":70.8,"score":{"sets":[0,0],"games":[0,2],"points":[3,2]}},
+{"d":2.5,"kind":"point","set":1,"game":3,"serve":"bob","side":"away","how":"smash","by":"bot:pixel","shots":3,"t":72.8,"score":{"sets":[0,0],"games":[0,2],"points":[3,3]}},
+{"d":6.3,"kind":"point","set":1,"game":3,"serve":"bob","side":"away","how":"smash","by":"bot:nova","shots":6,"golden":true,"highlight":true,"t":75.3,"score":{"sets":[0,0],"games":[0,2],"points":[3,4]}},
+{"d":1.5,"kind":"game","set":1,"game":3,"side":"away","t":81.6,"score":{"sets":[0,0],"games":[0,3],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":4,"serve":"bot:nova","side":"away","how":"error","by":"eli","shots":5,"t":83.1,"score":{"sets":[0,0],"games":[0,3],"points":[0,1]}},
+{"d":3.5,"kind":"point","set":1,"game":4,"serve":"bot:nova","side":"home","how":"winner","by":"eli","shots":5,"t":86.6,"score":{"sets":[0,0],"games":[0,3],"points":[1,1]}},
+{"d":3.5,"kind":"point","set":1,"game":4,"serve":"bot:nova","side":"home","how":"error","by":"bot:nova","shots":5,"t":90.1,"score":{"sets":[0,0],"games":[0,3],"points":[2,1]}},
+{"d":4.0,"kind":"point","set":1,"game":4,"serve":"bot:nova","side":"home","how":"error","by":"bot:nova","shots":6,"t":93.6,"score":{"sets":[0,0],"games":[0,3],"points":[3,1]}},
+{"d":6.3,"kind":"point","set":1,"game":4,"serve":"bot:nova","side":"home","how":"volley","by":"bob","shots":6,"highlight":true,"t":97.6,"score":{"sets":[0,0],"games":[0,3],"points":[4,1]}},
+{"d":1.5,"kind":"game","set":1,"game":4,"side":"home","t":103.9,"score":{"sets":[0,0],"games":[1,3],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":5,"serve":"eli","side":"home","how":"volley","by":"eli","shots":6,"t":105.4,"score":{"sets":[0,0],"games":[1,3],"points":[1,0]}},
+{"d":3.0,"kind":"point","set":1,"game":5,"serve":"eli","side":"away","how":"winner","by":"bot:nova","shots":4,"t":109.4,"score":{"sets":[0,0],"games":[1,3],"points":[1,1]}},
+{"d":4.5,"kind":"point","set":1,"game":5,"serve":"eli","side":"away","how":"error","by":"eli","shots":7,"t":112.4,"score":{"sets":[0,0],"games":[1,3],"points":[1,2]}},
+{"d":2.5,"kind":"point","set":1,"game":5,"serve":"eli","side":"away","how":"winner","by":"bot:pixel","shots":3,"t":116.9,"score":{"sets":[0,0],"games":[1,3],"points":[1,3]}},
+{"d":6.3,"kind":"point","set":1,"game":5,"serve":"eli","side":"away","how":"smash","by":"bot:nova","shots":6,"highlight":true,"t":119.4,"score":{"sets":[0,0],"games":[1,3],"points":[1,4]}},
+{"d":1.5,"kind":"game","set":1,"game":5,"side":"away","t":125.7,"score":{"sets":[0,0],"games":[1,4],"points":[0,0]}},
+{"d":2.5,"kind":"point","set":1,"game":6,"serve":"bot:pixel","side":"away","how":"winner","by":"bot:pixel","shots":3,"t":127.2,"score":{"sets":[0,0],"games":[1,4],"points":[0,1]}},
+{"d":3.5,"kind":"point","set":1,"game":6,"serve":"bot:pixel","side":"home","how":"volley","by":"eli","shots":5,"t":129.7,"score":{"sets":[0,0],"games":[1,4],"points":[1,1]}},
+{"d":4.0,"kind":"point","set":1,"game":6,"serve":"bot:pixel","side":"home","how":"winner","by":"bob","shots":6,"t":133.2,"score":{"sets":[0,0],"games":[1,4],"points":[2,1]}},
+{"d":1.5,"kind":"point","set":1,"game":6,"serve":"bot:pixel","side":"home","how":"error","by":"bot:pixel","shots":1,"t":137.2,"score":{"sets":[0,0],"games":[1,4],"points":[3,1]}},
+{"d":7.1,"kind":"point","set":1,"game":6,"serve":"bot:pixel","side":"away","how":"error","by":"eli","shots":7,"highlight":true,"t":138.7,"score":{"sets":[0,0],"games":[1,4],"points":[3,2]}},
+{"d":6.3,"kind":"point","set":1,"game":6,"serve":"bot:pixel","side":"away","how":"smash","by":"bot:nova","shots":6,"highlight":true,"t":145.8,"score":{"sets":[0,0],"games":[1,4],"points":[3,3]}},
+{"d":6.3,"kind":"point","set":1,"game":6,"serve":"bot:pixel","side":"away","how":"winner","by":"bot:nova","shots":6,"golden":true,"highlight":true,"t":152.1,"score":{"sets":[0,0],"games":[1,4],"points":[3,4]}},
+{"d":1.5,"kind":"game","set":1,"game":6,"side":"away","t":158.4,"score":{"sets":[0,0],"games":[1,5],"points":[0,0]}},
+{"d":5.5,"kind":"point","set":1,"game":7,"serve":"bob","side":"away","how":"smash","by":"bot:pixel","shots":9,"t":159.9,"score":{"sets":[0,0],"games":[1,5],"points":[0,1]}},
+{"d":4.0,"kind":"point","set":1,"game":7,"serve":"bob","side":"home","how":"error","by":"bot:pixel","shots":6,"t":165.4,"score":{"sets":[0,0],"games":[1,5],"points":[1,1]}},
+{"d":3.5,"kind":"point","set":1,"game":7,"serve":"bob","side":"away","how":"volley","by":"bot:pixel","shots":5,"t":169.4,"score":{"sets":[0,0],"games":[1,5],"points":[1,2]}},
+{"d":2.5,"kind":"point","set":1,"game":7,"serve":"bob","side":"away","how":"error","by":"bob","shots":3,"t":172.9,"score":{"sets":[0,0],"games":[1,5],"points":[1,3]}},
+{"d":6.3,"kind":"point","set":1,"game":7,"serve":"bob","side":"home","how":"winner","by":"bob","shots":6,"highlight":true,"t":175.4,"score":{"sets":[0,0],"games":[1,5],"points":[2,3]}},
+{"d":3.1,"kind":"point","set":1,"game":7,"serve":"bob","side":"home","how":"winner","by":"eli","shots":2,"highlight":true,"t":181.7,"score":{"sets":[0,0],"games":[1,5],"points":[3,3]}},
+{"d":3.1,"kind":"point","set":1,"game":7,"serve":"bob","side":"home","how":"winner","by":"eli","shots":2,"golden":true,"highlight":true,"t":184.8,"score":{"sets":[0,0],"games":[1,5],"points":[4,3]}},
+{"d":1.5,"kind":"game","set":1,"game":7,"side":"home","t":187.9,"score":{"sets":[0,0],"games":[2,5],"points":[0,0]}},
+{"d":5.5,"kind":"point","set":1,"game":8,"serve":"bot:nova","side":"home","how":"winner","by":"bob","shots":9,"t":189.4,"score":{"sets":[0,0],"games":[2,5],"points":[1,0]}},
+{"d":4.0,"kind":"point","set":1,"game":8,"serve":"bot:nova","side":"home","how":"winner","by":"bob","shots":6,"t":194.9,"score":{"sets":[0,0],"games":[2,5],"points":[2,0]}},
+{"d":3.5,"kind":"point","set":1,"game":8,"serve":"bot:nova","side":"home","how":"winner","by":"eli","shots":5,"t":198.9,"score":{"sets":[0,0],"games":[2,5],"points":[3,0]}},
+{"d":4.7,"kind":"point","set":1,"game":8,"serve":"bot:nova","side":"home","how":"volley","by":"eli","shots":4,"highlight":true,"t":202.4,"score":{"sets":[0,0],"games":[2,5],"points":[4,0]}},
+{"d":1.5,"kind":"game","set":1,"game":8,"side":"home","t":207.1,"score":{"sets":[0,0],"games":[3,5],"points":[0,0]}},
+{"d":3.0,"kind":"point","set":1,"game":9,"serve":"eli","side":"away","how":"volley","by":"bot:pixel","shots":4,"t":208.6,"score":{"sets":[0,0],"games":[3,5],"points":[0,1]}},
+{"d":4.0,"kind":"point","set":1,"game":9,"serve":"eli","side":"away","how":"error","by":"eli","shots":6,"t":211.6,"score":{"sets":[0,0],"games":[3,5],"points":[0,2]}},
+{"d":2.5,"kind":"point","set":1,"game":9,"serve":"eli","side":"home","how":"error","by":"bot:nova","shots":3,"t":215.6,"score":{"sets":[0,0],"games":[3,5],"points":[1,2]}},
+{"d":3.5,"kind":"point","set":1,"game":9,"serve":"eli","side":"home","how":"error","by":"bot:nova","shots":5,"t":218.1,"score":{"sets":[0,0],"games":[3,5],"points":[2,2]}},
+{"d":4.0,"kind":"point","set":1,"game":9,"serve":"eli","side":"away","how":"error","by":"eli","shots":6,"t":221.6,"score":{"sets":[0,0],"games":[3,5],"points":[2,3]}},
+{"d":4.7,"kind":"point","set":1,"game":9,"serve":"eli","side":"away","how":"smash","by":"bot:nova","shots":4,"highlight":true,"t":225.6,"score":{"sets":[0,0],"games":[3,5],"points":[2,4]}},
+{"d":1.5,"kind":"game","set":1,"game":9,"side":"away","t":230.3,"score":{"sets":[0,0],"games":[3,6],"points":[0,0]}},
+{"d":4.0,"kind":"set","set":1,"side":"away","t":231.8,"score":{"sets":[0,1],"games":[3,6],"points":[0,0]}},
+{"d":0.0,"kind":"end","side":"away","t":235.8,"score":{"sets":[0,1],"games":[3,6],"points":[0,0]}}
+],
+          "duration": 235.8,
+          "score": [
+            0,
+            1
+          ],
+          "sets": [
+            [
+              3,
+              6
+            ]
+          ],
+          "winner": "bots",
+          "ends_at": "2030-01-07T08:33:56Z",
+          "best": "eli"
+        },
+        {
+          "id": "m_weekly_0105",
+          "kind": "weekly",
+          "sport": "padel",
+          "state": "done",
+          "at": "2030-01-05T10:00:00Z",
+          "engine": 1,
+          "seed": 33,
+          "format": {
+            "sets": 1,
+            "games": 6,
+            "tiebreak_at": 6,
+            "golden_point": true
+          },
+          "home": {
+            "team": "home",
+            "name": "Home",
+            "colour": "#d64541",
+            "players": [
+              {
+                "id": "eli",
+                "role": "right",
+                "stats": {
+                  "stamina": 66,
+                  "speed": 64,
+                  "power": 59,
+                  "form": 70,
+                  "overall": 65
+                }
+              },
+              {
+                "id": "bob",
+                "role": "left",
+                "stats": {
+                  "stamina": 61,
+                  "speed": 58,
+                  "power": 72,
+                  "form": 55,
+                  "overall": 62
+                }
+              }
+            ],
+            "bench": [
+              "alice",
+              "drew"
+            ]
+          },
+          "away": {
+            "team": "away",
+            "name": "Away",
+            "colour": "#2e6fd8",
+            "players": [
+              {
+                "id": "fay",
+                "role": "right",
+                "stats": {
+                  "stamina": 58,
+                  "speed": 66,
+                  "power": 51,
+                  "form": 62,
+                  "overall": 59
+                }
+              },
+              {
+                "id": "gil",
+                "role": "left",
+                "stats": {
+                  "stamina": 47,
+                  "speed": 44,
+                  "power": 55,
+                  "form": 40,
+                  "overall": 47
+                }
+              }
+            ],
+            "bench": [
+              "carol",
+              "hana"
+            ]
+          },
+          "timeline": [
+{"d":3.0,"kind":"start","t":0.0,"score":{"sets":[0,0],"games":[0,0],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":1,"serve":"eli","side":"away","how":"smash","by":"fay","shots":5,"t":3.0,"score":{"sets":[0,0],"games":[0,0],"points":[0,1]}},
+{"d":4.0,"kind":"point","set":1,"game":1,"serve":"eli","side":"home","how":"error","by":"gil","shots":6,"t":6.5,"score":{"sets":[0,0],"games":[0,0],"points":[1,1]}},
+{"d":4.0,"kind":"point","set":1,"game":1,"serve":"eli","side":"away","how":"volley","by":"gil","shots":6,"t":10.5,"score":{"sets":[0,0],"games":[0,0],"points":[1,2]}},
+{"d":3.5,"kind":"point","set":1,"game":1,"serve":"eli","side":"home","how":"volley","by":"eli","shots":5,"t":14.5,"score":{"sets":[0,0],"games":[0,0],"points":[2,2]}},
+{"d":3.5,"kind":"point","set":1,"game":1,"serve":"eli","side":"away","how":"error","by":"eli","shots":5,"t":18.0,"score":{"sets":[0,0],"games":[0,0],"points":[2,3]}},
+{"d":5.5,"kind":"point","set":1,"game":1,"serve":"eli","side":"away","how":"error","by":"eli","shots":5,"highlight":true,"t":21.5,"score":{"sets":[0,0],"games":[0,0],"points":[2,4]}},
+{"d":1.5,"kind":"game","set":1,"game":1,"side":"away","t":27.0,"score":{"sets":[0,0],"games":[0,1],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":2,"serve":"fay","side":"away","how":"smash","by":"gil","shots":5,"t":28.5,"score":{"sets":[0,0],"games":[0,1],"points":[0,1]}},
+{"d":4.0,"kind":"point","set":1,"game":2,"serve":"fay","side":"away","how":"smash","by":"gil","shots":6,"t":32.0,"score":{"sets":[0,0],"games":[0,1],"points":[0,2]}},
+{"d":3.0,"kind":"point","set":1,"game":2,"serve":"fay","side":"home","how":"volley","by":"eli","shots":4,"t":36.0,"score":{"sets":[0,0],"games":[0,1],"points":[1,2]}},
+{"d":3.5,"kind":"point","set":1,"game":2,"serve":"fay","side":"away","how":"error","by":"bob","shots":5,"t":39.0,"score":{"sets":[0,0],"games":[0,1],"points":[1,3]}},
+{"d":3.0,"kind":"point","set":1,"game":2,"serve":"fay","side":"home","how":"error","by":"fay","shots":4,"t":42.5,"score":{"sets":[0,0],"games":[0,1],"points":[2,3]}},
+{"d":3.0,"kind":"point","set":1,"game":2,"serve":"fay","side":"home","how":"error","by":"gil","shots":4,"t":45.5,"score":{"sets":[0,0],"games":[0,1],"points":[3,3]}},
+{"d":5.5,"kind":"point","set":1,"game":2,"serve":"fay","side":"away","how":"winner","by":"gil","shots":5,"golden":true,"highlight":true,"t":48.5,"score":{"sets":[0,0],"games":[0,1],"points":[3,4]}},
+{"d":1.5,"kind":"game","set":1,"game":2,"side":"away","t":54.0,"score":{"sets":[0,0],"games":[0,2],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":3,"serve":"bob","side":"home","how":"winner","by":"bob","shots":6,"t":55.5,"score":{"sets":[0,0],"games":[0,2],"points":[1,0]}},
+{"d":2.0,"kind":"point","set":1,"game":3,"serve":"bob","side":"home","how":"winner","by":"eli","shots":2,"t":59.5,"score":{"sets":[0,0],"games":[0,2],"points":[2,0]}},
+{"d":5.5,"kind":"point","set":1,"game":3,"serve":"bob","side":"home","how":"smash","by":"bob","shots":9,"t":61.5,"score":{"sets":[0,0],"games":[0,2],"points":[3,0]}},
+{"d":1.5,"kind":"point","set":1,"game":3,"serve":"bob","side":"away","how":"error","by":"bob","shots":1,"t":67.0,"score":{"sets":[0,0],"games":[0,2],"points":[3,1]}},
+{"d":4.0,"kind":"point","set":1,"game":3,"serve":"bob","side":"home","how":"error","by":"fay","shots":6,"t":68.5,"score":{"sets":[0,0],"games":[0,2],"points":[4,1]}},
+{"d":1.5,"kind":"game","set":1,"game":3,"side":"home","t":72.5,"score":{"sets":[0,0],"games":[1,2],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":4,"serve":"gil","side":"away","how":"error","by":"eli","shots":5,"t":74.0,"score":{"sets":[0,0],"games":[1,2],"points":[0,1]}},
+{"d":1.5,"kind":"point","set":1,"game":4,"serve":"gil","side":"home","how":"error","by":"gil","shots":1,"t":77.5,"score":{"sets":[0,0],"games":[1,2],"points":[1,1]}},
+{"d":4.0,"kind":"point","set":1,"game":4,"serve":"gil","side":"away","how":"error","by":"bob","shots":6,"t":79.0,"score":{"sets":[0,0],"games":[1,2],"points":[1,2]}},
+{"d":2.0,"kind":"point","set":1,"game":4,"serve":"gil","side":"away","how":"error","by":"bob","shots":2,"t":83.0,"score":{"sets":[0,0],"games":[1,2],"points":[1,3]}},
+{"d":5.0,"kind":"point","set":1,"game":4,"serve":"gil","side":"away","how":"volley","by":"gil","shots":8,"t":85.0,"score":{"sets":[0,0],"games":[1,2],"points":[1,4]}},
+{"d":1.5,"kind":"game","set":1,"game":4,"side":"away","t":90.0,"score":{"sets":[0,0],"games":[1,3],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":5,"serve":"eli","side":"home","how":"winner","by":"bob","shots":6,"t":91.5,"score":{"sets":[0,0],"games":[1,3],"points":[1,0]}},
+{"d":2.0,"kind":"point","set":1,"game":5,"serve":"eli","side":"home","how":"error","by":"gil","shots":2,"t":95.5,"score":{"sets":[0,0],"games":[1,3],"points":[2,0]}},
+{"d":3.5,"kind":"point","set":1,"game":5,"serve":"eli","side":"away","how":"winner","by":"gil","shots":5,"t":97.5,"score":{"sets":[0,0],"games":[1,3],"points":[2,1]}},
+{"d":3.5,"kind":"point","set":1,"game":5,"serve":"eli","side":"away","how":"winner","by":"fay","shots":5,"t":101.0,"score":{"sets":[0,0],"games":[1,3],"points":[2,2]}},
+{"d":2.5,"kind":"point","set":1,"game":5,"serve":"eli","side":"home","how":"error","by":"fay","shots":3,"t":104.5,"score":{"sets":[0,0],"games":[1,3],"points":[3,2]}},
+{"d":3.0,"kind":"point","set":1,"game":5,"serve":"eli","side":"home","how":"volley","by":"bob","shots":4,"t":107.0,"score":{"sets":[0,0],"games":[1,3],"points":[4,2]}},
+{"d":1.5,"kind":"game","set":1,"game":5,"side":"home","t":110.0,"score":{"sets":[0,0],"games":[2,3],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":6,"serve":"fay","side":"home","how":"error","by":"gil","shots":5,"t":111.5,"score":{"sets":[0,0],"games":[2,3],"points":[1,0]}},
+{"d":4.0,"kind":"point","set":1,"game":6,"serve":"fay","side":"away","how":"winner","by":"fay","shots":6,"t":115.0,"score":{"sets":[0,0],"games":[2,3],"points":[1,1]}},
+{"d":3.5,"kind":"point","set":1,"game":6,"serve":"fay","side":"away","how":"volley","by":"fay","shots":5,"t":119.0,"score":{"sets":[0,0],"games":[2,3],"points":[1,2]}},
+{"d":3.5,"kind":"point","set":1,"game":6,"serve":"fay","side":"home","how":"smash","by":"bob","shots":5,"t":122.5,"score":{"sets":[0,0],"games":[2,3],"points":[2,2]}},
+{"d":4.5,"kind":"point","set":1,"game":6,"serve":"fay","side":"away","how":"winner","by":"gil","shots":7,"t":126.0,"score":{"sets":[0,0],"games":[2,3],"points":[2,3]}},
+{"d":5.5,"kind":"point","set":1,"game":6,"serve":"fay","side":"home","how":"smash","by":"bob","shots":9,"t":130.5,"score":{"sets":[0,0],"games":[2,3],"points":[3,3]}},
+{"d":5.5,"kind":"point","set":1,"game":6,"serve":"fay","side":"home","how":"error","by":"fay","shots":5,"golden":true,"highlight":true,"t":136.0,"score":{"sets":[0,0],"games":[2,3],"points":[4,3]}},
+{"d":1.5,"kind":"game","set":1,"game":6,"side":"home","t":141.5,"score":{"sets":[0,0],"games":[3,3],"points":[0,0]}},
+{"d":3.5,"kind":"point","set":1,"game":7,"serve":"bob","side":"home","how":"winner","by":"bob","shots":5,"t":143.0,"score":{"sets":[0,0],"games":[3,3],"points":[1,0]}},
+{"d":2.5,"kind":"point","set":1,"game":7,"serve":"bob","side":"home","how":"error","by":"gil","shots":3,"t":146.5,"score":{"sets":[0,0],"games":[3,3],"points":[2,0]}},
+{"d":4.5,"kind":"point","set":1,"game":7,"serve":"bob","side":"away","how":"winner","by":"gil","shots":7,"t":149.0,"score":{"sets":[0,0],"games":[3,3],"points":[2,1]}},
+{"d":3.5,"kind":"point","set":1,"game":7,"serve":"bob","side":"away","how":"volley","by":"gil","shots":5,"t":153.5,"score":{"sets":[0,0],"games":[3,3],"points":[2,2]}},
+{"d":3.5,"kind":"point","set":1,"game":7,"serve":"bob","side":"home","how":"error","by":"fay","shots":5,"t":157.0,"score":{"sets":[0,0],"games":[3,3],"points":[3,2]}},
+{"d":3.0,"kind":"point","set":1,"game":7,"serve":"bob","side":"home","how":"error","by":"gil","shots":4,"t":160.5,"score":{"sets":[0,0],"games":[3,3],"points":[4,2]}},
+{"d":1.5,"kind":"game","set":1,"game":7,"side":"home","t":163.5,"score":{"sets":[0,0],"games":[4,3],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":8,"serve":"gil","side":"away","how":"volley","by":"gil","shots":6,"t":165.0,"score":{"sets":[0,0],"games":[4,3],"points":[0,1]}},
+{"d":5.0,"kind":"point","set":1,"game":8,"serve":"gil","side":"away","how":"volley","by":"gil","shots":8,"t":169.0,"score":{"sets":[0,0],"games":[4,3],"points":[0,2]}},
+{"d":4.5,"kind":"point","set":1,"game":8,"serve":"gil","side":"home","how":"smash","by":"bob","shots":7,"t":174.0,"score":{"sets":[0,0],"games":[4,3],"points":[1,2]}},
+{"d":4.0,"kind":"point","set":1,"game":8,"serve":"gil","side":"away","how":"winner","by":"fay","shots":6,"t":178.5,"score":{"sets":[0,0],"games":[4,3],"points":[1,3]}},
+{"d":4.0,"kind":"point","set":1,"game":8,"serve":"gil","side":"away","how":"smash","by":"gil","shots":6,"t":182.5,"score":{"sets":[0,0],"games":[4,3],"points":[1,4]}},
+{"d":1.5,"kind":"game","set":1,"game":8,"side":"away","t":186.5,"score":{"sets":[0,0],"games":[4,4],"points":[0,0]}},
+{"d":9.5,"kind":"point","set":1,"game":9,"serve":"eli","side":"home","how":"smash","by":"bob","shots":10,"highlight":true,"t":188.0,"score":{"sets":[0,0],"games":[4,4],"points":[1,0]}},
+{"d":3.5,"kind":"point","set":1,"game":9,"serve":"eli","side":"away","how":"winner","by":"gil","shots":5,"t":197.5,"score":{"sets":[0,0],"games":[4,4],"points":[1,1]}},
+{"d":3.5,"kind":"point","set":1,"game":9,"serve":"eli","side":"home","how":"error","by":"gil","shots":5,"t":201.0,"score":{"sets":[0,0],"games":[4,4],"points":[2,1]}},
+{"d":3.0,"kind":"point","set":1,"game":9,"serve":"eli","side":"home","how":"error","by":"fay","shots":4,"t":204.5,"score":{"sets":[0,0],"games":[4,4],"points":[3,1]}},
+{"d":4.0,"kind":"point","set":1,"game":9,"serve":"eli","side":"home","how":"smash","by":"eli","shots":6,"t":207.5,"score":{"sets":[0,0],"games":[4,4],"points":[4,1]}},
+{"d":1.5,"kind":"game","set":1,"game":9,"side":"home","t":211.5,"score":{"sets":[0,0],"games":[5,4],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":10,"serve":"fay","side":"away","how":"winner","by":"gil","shots":6,"t":213.0,"score":{"sets":[0,0],"games":[5,4],"points":[0,1]}},
+{"d":3.5,"kind":"point","set":1,"game":10,"serve":"fay","side":"away","how":"error","by":"eli","shots":5,"t":217.0,"score":{"sets":[0,0],"games":[5,4],"points":[0,2]}},
+{"d":3.5,"kind":"point","set":1,"game":10,"serve":"fay","side":"home","how":"error","by":"gil","shots":5,"t":220.5,"score":{"sets":[0,0],"games":[5,4],"points":[1,2]}},
+{"d":5.0,"kind":"point","set":1,"game":10,"serve":"fay","side":"home","how":"smash","by":"bob","shots":8,"t":224.0,"score":{"sets":[0,0],"games":[5,4],"points":[2,2]}},
+{"d":4.5,"kind":"point","set":1,"game":10,"serve":"fay","side":"away","how":"smash","by":"gil","shots":7,"t":229.0,"score":{"sets":[0,0],"games":[5,4],"points":[2,3]}},
+{"d":3.5,"kind":"point","set":1,"game":10,"serve":"fay","side":"away","how":"error","by":"bob","shots":5,"t":233.5,"score":{"sets":[0,0],"games":[5,4],"points":[2,4]}},
+{"d":1.5,"kind":"game","set":1,"game":10,"side":"away","t":237.0,"score":{"sets":[0,0],"games":[5,5],"points":[0,0]}},
+{"d":3.0,"kind":"point","set":1,"game":11,"serve":"bob","side":"home","how":"error","by":"fay","shots":4,"t":238.5,"score":{"sets":[0,0],"games":[5,5],"points":[1,0]}},
+{"d":3.5,"kind":"point","set":1,"game":11,"serve":"bob","side":"home","how":"volley","by":"eli","shots":5,"t":241.5,"score":{"sets":[0,0],"games":[5,5],"points":[2,0]}},
+{"d":4.0,"kind":"point","set":1,"game":11,"serve":"bob","side":"home","how":"error","by":"fay","shots":6,"t":245.0,"score":{"sets":[0,0],"games":[5,5],"points":[3,0]}},
+{"d":4.0,"kind":"point","set":1,"game":11,"serve":"bob","side":"away","how":"smash","by":"fay","shots":6,"t":249.0,"score":{"sets":[0,0],"games":[5,5],"points":[3,1]}},
+{"d":3.0,"kind":"point","set":1,"game":11,"serve":"bob","side":"away","how":"volley","by":"gil","shots":4,"t":253.0,"score":{"sets":[0,0],"games":[5,5],"points":[3,2]}},
+{"d":3.5,"kind":"point","set":1,"game":11,"serve":"bob","side":"away","how":"error","by":"bob","shots":5,"t":256.0,"score":{"sets":[0,0],"games":[5,5],"points":[3,3]}},
+{"d":4.7,"kind":"point","set":1,"game":11,"serve":"bob","side":"away","how":"error","by":"eli","shots":4,"golden":true,"highlight":true,"t":259.5,"score":{"sets":[0,0],"games":[5,5],"points":[3,4]}},
+{"d":1.5,"kind":"game","set":1,"game":11,"side":"away","t":264.2,"score":{"sets":[0,0],"games":[5,6],"points":[0,0]}},
+{"d":2.0,"kind":"point","set":1,"game":12,"serve":"gil","side":"away","how":"error","by":"eli","shots":2,"t":265.7,"score":{"sets":[0,0],"games":[5,6],"points":[0,1]}},
+{"d":4.0,"kind":"point","set":1,"game":12,"serve":"gil","side":"home","how":"volley","by":"bob","shots":6,"t":267.7,"score":{"sets":[0,0],"games":[5,6],"points":[1,1]}},
+{"d":2.5,"kind":"point","set":1,"game":12,"serve":"gil","side":"home","how":"winner","by":"bob","shots":3,"t":271.7,"score":{"sets":[0,0],"games":[5,6],"points":[2,1]}},
+{"d":4.0,"kind":"point","set":1,"game":12,"serve":"gil","side":"away","how":"volley","by":"gil","shots":6,"t":274.2,"score":{"sets":[0,0],"games":[5,6],"points":[2,2]}},
+{"d":4.5,"kind":"point","set":1,"game":12,"serve":"gil","side":"home","how":"smash","by":"eli","shots":7,"t":278.2,"score":{"sets":[0,0],"games":[5,6],"points":[3,2]}},
+{"d":3.1,"kind":"point","set":1,"game":12,"serve":"gil","side":"home","how":"winner","by":"bob","shots":2,"highlight":true,"t":282.7,"score":{"sets":[0,0],"games":[5,6],"points":[4,2]}},
+{"d":1.5,"kind":"game","set":1,"game":12,"side":"home","t":285.8,"score":{"sets":[0,0],"games":[6,6],"points":[0,0]}},
+{"d":4.0,"kind":"point","set":1,"game":13,"serve":"eli","side":"away","how":"winner","by":"fay","shots":6,"tiebreak":true,"t":287.3,"score":{"sets":[0,0],"games":[6,6],"points":[0,1]}},
+{"d":3.5,"kind":"point","set":1,"game":13,"serve":"fay","side":"away","how":"error","by":"bob","shots":5,"tiebreak":true,"t":291.3,"score":{"sets":[0,0],"games":[6,6],"points":[0,2]}},
+{"d":3.5,"kind":"point","set":1,"game":13,"serve":"fay","side":"home","how":"smash","by":"bob","shots":5,"tiebreak":true,"t":294.8,"score":{"sets":[0,0],"games":[6,6],"points":[1,2]}},
+{"d":2.5,"kind":"point","set":1,"game":13,"serve":"bob","side":"away","how":"error","by":"eli","shots":3,"tiebreak":true,"t":298.3,"score":{"sets":[0,0],"games":[6,6],"points":[1,3]}},
+{"d":5.5,"kind":"point","set":1,"game":13,"serve":"bob","side":"home","how":"winner","by":"eli","shots":9,"tiebreak":true,"t":300.8,"score":{"sets":[0,0],"games":[6,6],"points":[2,3]}},
+{"d":5.5,"kind":"point","set":1,"game":13,"serve":"gil","side":"home","how":"winner","by":"eli","shots":9,"tiebreak":true,"t":306.3,"score":{"sets":[0,0],"games":[6,6],"points":[3,3]}},
+{"d":4.5,"kind":"point","set":1,"game":13,"serve":"gil","side":"home","how":"smash","by":"eli","shots":7,"tiebreak":true,"t":311.8,"score":{"sets":[0,0],"games":[6,6],"points":[4,3]}},
+{"d":3.0,"kind":"point","set":1,"game":13,"serve":"eli","side":"home","how":"error","by":"gil","shots":4,"tiebreak":true,"t":316.3,"score":{"sets":[0,0],"games":[6,6],"points":[5,3]}},
+{"d":4.0,"kind":"point","set":1,"game":13,"serve":"eli","side":"away","how":"smash","by":"fay","shots":6,"tiebreak":true,"t":319.3,"score":{"sets":[0,0],"games":[6,6],"points":[5,4]}},
+{"d":2.5,"kind":"point","set":1,"game":13,"serve":"fay","side":"home","how":"error","by":"gil","shots":3,"tiebreak":true,"t":323.3,"score":{"sets":[0,0],"games":[6,6],"points":[6,4]}},
+{"d":7.1,"kind":"point","set":1,"game":13,"serve":"fay","side":"home","how":"smash","by":"eli","shots":7,"tiebreak":true,"highlight":true,"t":325.8,"score":{"sets":[0,0],"games":[6,6],"points":[7,4]}},
+{"d":1.5,"kind":"game","set":1,"game":13,"side":"home","t":332.9,"score":{"sets":[0,0],"games":[7,6],"points":[0,0]}},
+{"d":4.0,"kind":"set","set":1,"side":"home","t":334.4,"score":{"sets":[1,0],"games":[7,6],"points":[0,0]}},
+{"d":0.0,"kind":"end","side":"home","t":338.4,"score":{"sets":[1,0],"games":[7,6],"points":[0,0]}}
+],
+          "duration": 338.4,
+          "score": [
+            1,
+            0
+          ],
+          "sets": [
+            [
+              7,
+              6
+            ]
+          ],
+          "winner": "home",
+          "ends_at": "2030-01-05T10:05:39Z",
+          "best": "bob",
+          "rewards": {
+            "eli": {
+              "xp": 15,
+              "coins": 30
+            },
+            "bob": {
+              "xp": 20,
+              "coins": 45
+            },
+            "fay": {
+              "xp": 5,
+              "coins": 10
+            },
+            "gil": {
+              "xp": 5,
+              "coins": 10
+            }
+          }
+        }
+      ]
+    }
+  },
+  "whats_new": [
+    {
+      "id": "n-1",
+      "at": "2030-01-06T12:00:00Z",
+      "kind": "new",
+      "title": "Court 2 takes challenges",
+      "body": "Tap court 2 and challenge a friend: 20 coins each, and the loser buys the coffee."
+    },
+    {
+      "id": "n-2",
+      "at": "2030-01-05T09:00:00Z",
+      "kind": "new",
+      "title": "Saturday doubles",
+      "body": "The weekly match is on Saturday at 10:00. The teams come out balanced."
+    },
+    {
+      "id": "n-3",
+      "at": "2030-01-04T18:00:00Z",
+      "kind": "note",
+      "title": "No phone tracker?",
+      "body": "Post a photo of your game and a friend confirms it."
+    }
+  ],
+  "live": {
+    "watchers": [
+      "alice"
+    ],
+    "claps": 3.0
+  },
+  "activity": {
+    "alice": {
+      "today": {
+        "date": "2030-01-07",
+        "minutes": 42,
+        "counted": 42,
+        "active": true,
+        "xp": 42
+      },
+      "week": {
+        "start": "2030-01-06",
+        "minutes": 196,
+        "counted": 196,
+        "active_days": 5,
+        "goal_days": 4,
+        "bonus": true
+      },
+      "streak": {
+        "days": 5,
+        "weeks": 2
+      }
+    },
+    "bob": {
+      "today": {
+        "date": "2030-01-07",
+        "minutes": 25,
+        "counted": 25,
+        "active": false,
+        "xp": 25
+      },
+      "week": {
+        "start": "2030-01-06",
+        "minutes": 140,
+        "counted": 140,
+        "active_days": 4,
+        "goal_days": 4,
+        "bonus": true
+      },
+      "streak": {
+        "days": 2,
+        "weeks": 1
+      }
+    },
+    "carol": {
+      "today": {
+        "date": "2030-01-07",
+        "minutes": 58,
+        "counted": 58,
+        "active": true,
+        "xp": 58
+      },
+      "week": {
+        "start": "2030-01-06",
+        "minutes": 230,
+        "counted": 230,
+        "active_days": 6,
+        "goal_days": 4,
+        "bonus": true
+      },
+      "streak": {
+        "days": 6,
+        "weeks": 3
+      }
+    },
+    "drew": {
+      "today": {
+        "date": "2030-01-07",
+        "minutes": 0,
+        "counted": 0,
+        "active": false,
+        "xp": 0
+      },
+      "week": {
+        "start": "2030-01-06",
+        "minutes": 65,
+        "counted": 65,
+        "active_days": 2,
+        "goal_days": 4,
+        "bonus": false
+      },
+      "streak": {
+        "days": 0,
+        "weeks": 0
+      }
+    },
+    "eli": {
+      "today": {
+        "date": "2030-01-07",
+        "minutes": 36,
+        "counted": 36,
+        "active": true,
+        "xp": 36
+      },
+      "week": {
+        "start": "2030-01-06",
+        "minutes": 175,
+        "counted": 175,
+        "active_days": 4,
+        "goal_days": 4,
+        "bonus": true
+      },
+      "streak": {
+        "days": 3,
+        "weeks": 1
+      }
+    },
+    "fay": {
+      "today": {
+        "date": "2030-01-07",
+        "minutes": 19,
+        "counted": 19,
+        "active": false,
+        "xp": 19
+      },
+      "week": {
+        "start": "2030-01-06",
+        "minutes": 120,
+        "counted": 120,
+        "active_days": 3,
+        "goal_days": 4,
+        "bonus": false
+      },
+      "streak": {
+        "days": 1,
+        "weeks": 1
+      }
+    },
+    "gil": {
+      "today": {
+        "date": "2030-01-07",
+        "minutes": 0,
+        "counted": 0,
+        "active": false,
+        "xp": 0
+      },
+      "week": {
+        "start": "2030-01-06",
+        "minutes": 30,
+        "counted": 30,
+        "active_days": 1,
+        "goal_days": 4,
+        "bonus": false
+      },
+      "streak": {
+        "days": 0,
+        "weeks": 0
+      }
+    },
+    "hana": {
+      "today": {
+        "date": "2030-01-07",
+        "minutes": 47,
+        "counted": 47,
+        "active": true,
+        "xp": 47
+      },
+      "week": {
+        "start": "2030-01-06",
+        "minutes": 210,
+        "counted": 210,
+        "active_days": 5,
+        "goal_days": 4,
+        "bonus": true
+      },
+      "streak": {
+        "days": 4,
+        "weeks": 2
+      }
+    }
+  }
+}

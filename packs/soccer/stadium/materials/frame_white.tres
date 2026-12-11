@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/paint.png" id="1_jn26k"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg" id="2_neyk5"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/blue_metal_plate/blue_metal_plate_arm_1k.jpg" id="3_drtyq"]
+
+[resource]
+resource_name = "frame_white"
+albedo_color = Color(0.96, 0.96, 0.95, 1)
+albedo_texture = ExtResource("1_jn26k")
+orm_texture = ExtResource("3_drtyq")
+normal_enabled = true
+normal_texture = ExtResource("2_neyk5")
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+texture_filter = 5

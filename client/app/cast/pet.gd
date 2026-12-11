@@ -100,7 +100,7 @@ func setup(follow: OfficeCharacter, pet_ref: String, char_def: Dictionary, pack_
 	if typeof(said_lines) == TYPE_ARRAY:
 		for l: Variant in said_lines:
 			if typeof(l) == TYPE_STRING and not String(l).strip_edges().is_empty():
-				lines.append(String(l).strip_edges().left(80))
+				lines.append(WorldWords.of(String(l).strip_edges()).left(80))   # a club's words in a club
 	var t: Variant = info.get("pet", {}).get("tricks", [])
 	if typeof(t) == TYPE_ARRAY and not (t as Array).is_empty():
 		tricks = PackedStringArray(t)

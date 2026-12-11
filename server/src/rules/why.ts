@@ -127,7 +127,8 @@ function waitsLine(o: Office, me: string, now: number): string {
   const W = o.cfg.rules.waits;
   const open = (o.balances(now).get(me)?.history || []).filter((h) => h.open && (h.xp ?? 0) < 0);
   const cost = open.reduce((n, h) => n + (h.xp ?? 0), 0);
-  return `Keeping someone waiting costs ${W.per_hour} XP an hour after ${W.grace_hours} free ${W.clock === 'work_hours' ? 'work ' : ''}hours, at most ${W.cap} a wait (${W.cap_shared} when ${W.shared_from} or more people were asked).` +
+  return `Keeping someone waiting costs ${W.per_hour} XP an hour after ${W.grace_hours} free ${W.clock === 'work_hours' ? 'work ' : ''}hours, at most ${W.cap} a wait (${W.cap_shared} when ${W.shared_from} or more people were asked)` +
+    (W.max_per_pair_day != null ? `, and the asks of one person cost you at most ${W.max_per_pair_day} XP a day.` : '.') +
     (open.length ? ` Right now ${open.length} open wait${open.length > 1 ? 's cost' : ' costs'} you ${-cost} XP; answering stops it.` : ' Nobody is waiting on you right now in a way that costs.');
 }
 
@@ -138,7 +139,11 @@ function ruleWords(r: EarnRule): string {
   const limits: string[] = [];
   if (r.key?.includes('subject')) limits.push('once per item');
   if (r.not_self) limits.push(r.not_self === true ? 'not for your own work' : 'not when you asked for it yourself');
-  if (r.max_per_day) limits.push(`at most ${r.max_per_day.n} a day${r.max_per_day.by.length > 1 ? ` per ${r.max_per_day.by.join(' and ')}` : ''}`);
+  if (r.max_per_day) {
+    const only = r.max_per_day.source_types;
+    const where = !only ? '' : only.length === 1 && only[0] === 'board' ? ' on the office board' : ` from ${only.join(' and ')} sources`;
+    limits.push(`at most ${r.max_per_day.n} a day${r.max_per_day.by.length > 1 ? ` per ${r.max_per_day.by.join(' and ')}` : ''}${where}`);
+  }
   if (r.min_length) limits.push(`at least ${r.min_length} characters`);
   if (r.skip_if_paid) limits.push(`not when the same work already paid through ${r.skip_if_paid.rule}`);
   return `${cap(kind)} pays ${r.to === 'author' ? "the work's author" : 'the person who did it'} ${amount}${limits.length ? ` (${limits.join(', ')})` : ''}.`;

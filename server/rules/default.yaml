@@ -34,7 +34,10 @@ levels:
 #   to:        actor (default) | author (the subject's author, e.g. the PR author for a merge)
 #   key:       idempotency key parts: subject | person | thread | task | event. One payment per key.
 #   not_self:  true = no pay when the payee is the subject's author; or a data field naming a person (requester)
-#   max_per_day: at most n payments per office day for the same (by...) group
+#   max_per_day: at most n payments per office day for the same (by...) group. by parts: person (the payee), asker
+#              (the event's asker), author (the subject's author: an approval's PR or thread author), or a data field.
+#              source_types: the cap counts and limits only events of sources of these types (others pay uncapped);
+#              a source keeps its type when it leaves office.yaml (the board turned off), and one of no known type is capped
 #   skip_if_paid: no pay when the payee already got rule `rule` for one of the event's refs
 #   min_length: the event's data.length must be at least this
 #   when:      pay only when the event's data fields have these values
@@ -53,6 +56,8 @@ earn:
     xp: 4
     key: [subject, person]
     not_self: true
+    # the office board's Approve: at most 3 a day for one author's threads (a GitHub review pays once per PR, uncapped)
+    max_per_day: { n: 3, by: [author, person], source_types: [board] }
     text: "Approved {ref}"
   changes_requested:
     on: changes_requested
@@ -116,6 +121,8 @@ gifts:
 # clock: work_hours (the office's work hours only) or wall (every hour counts).
 # expire_hours: counted hours after which an open wait closes and stops costing (null = never).
 # reopen_lock_days: a wait that closed and comes back (same id) costs nothing for this many days.
+# max_per_pair_day: the waits of one asker cost one person at most this many XP in an office day, however many asks
+# they send (null = no limit).
 waits:
   clock: work_hours
   grace_hours: 4
@@ -126,6 +133,7 @@ waits:
   max_targets: 3
   expire_hours: 20
   reopen_lock_days: 30
+  max_per_pair_day: 6
 
 # Coins = XP + gifts - spent. reprice: owned items count at today's catalogue price, so a price change refunds or
 # charges owners (the reference game does this); collectibles always count at the price paid.

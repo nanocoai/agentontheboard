@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_layers_02/concrete_layers_02_diff_1k.jpg" id="1_iw8ol"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_layers_02/concrete_layers_02_nor_gl_1k.jpg" id="2_yy6od"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_layers_02/concrete_layers_02_arm_1k.jpg" id="3_wom40"]
+
+[resource]
+resource_name = "concrete_layers_02"
+albedo_texture = ExtResource("1_iw8ol")
+orm_texture = ExtResource("3_wom40")
+normal_enabled = true
+normal_texture = ExtResource("2_yy6od")
+texture_filter = 5

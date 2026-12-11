@@ -18,8 +18,8 @@ Run the checks of every part you change. CI runs the same ones.
 Each folder's README has more: how to run it, build it and test it end to end.
 
 On Windows, clone with symbolic links on (`git clone -c core.symlinks=true <url>`, with Developer Mode on or as
-an administrator). `client/packs/default` is a link to `packs/default`; without links, Git writes it as a small
-text file and the app finds no default pack.
+an administrator). `client/packs/default` and `client/packs/padel` are links to `packs/default` and `packs/padel`;
+without links, Git writes each as a small text file and the app finds neither the default pack nor the padel club.
 
 ## Rules for every change
 

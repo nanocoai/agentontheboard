@@ -1,12 +1,16 @@
-// SQLite state through node:sqlite. One file per office. The ledger table is append-only (triggers refuse UPDATE
+// SQLite state through a SQL driver (db/driver.ts): node:sqlite on Node, one file per office (db/node-sqlite.ts); a
+// Durable Object's own SQLite in a hosted world. The ledger table is append-only (triggers refuse UPDATE
 // and DELETE); balances are always derived from it. Every write that changes what clients see records the feed
-// sections it touched in `changes`, which gives cursors and deltas.
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+// sections it touched in `changes`, which gives cursors and deltas. With auth.type github the office's sign-ins live
+// here too (oauth_families, and oauth_refresh with hashes of the refresh tokens, never the tokens). With auth.type
+// oidc and web_client_id, the pages' sign-ins (page_sessions: the provider's tokens, sealed with a key in
+// <data>/secrets, under the hash of the cookie's id; rp.ts). The office's own board keeps its threads and replies here (board_threads, board_replies), and the agents' tokens as hashes with a
+// short prefix to tell them apart (agent_tokens). New tables are made when an older office file opens.
+import { WORLD_LIMITS, chunks, marks, type SqlDriver, type SqlValue } from './db/driver.ts';
+import { log, errMsg } from './log.ts';
 import type { LedgerEntry, NormalizedEvent, StoredEvent, WaitRecord } from './types.ts';
 
-export const SECTIONS = ['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live'] as const;
+export const SECTIONS = ['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 const SCHEMA = `
@@ -17,6 +21,10 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_at ON events(at);
 CREATE INDEX IF NOT EXISTS events_seq ON events(seq);
+-- the people in events, for a newcomer's id (person-history.ts): actor is looked up in its index, and targets (JSON,
+-- which no index can look inside) is read from its own small index rather than from the whole table, the biggest
+CREATE INDEX IF NOT EXISTS events_actor ON events(actor);
+CREATE INDEX IF NOT EXISTS events_targets ON events(targets);
 CREATE TABLE IF NOT EXISTS ledger (
   id TEXT PRIMARY KEY, seq INTEGER NOT NULL, person TEXT NOT NULL, at TEXT NOT NULL, rule TEXT NOT NULL, kind TEXT NOT NULL,
   xp INTEGER NOT NULL, coins INTEGER NOT NULL, event TEXT, text TEXT, source TEXT, scope TEXT, group_key TEXT, meta TEXT,
@@ -52,48 +60,217 @@ CREATE INDEX IF NOT EXISTS asks_person ON asks(person, at);
 CREATE TABLE IF NOT EXISTS presence (person TEXT PRIMARY KEY, last_active_at TEXT, last_seen_at TEXT, activity TEXT, task TEXT, state TEXT, state_since TEXT);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS deliveries (source TEXT NOT NULL, id TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (source, id));
+CREATE TABLE IF NOT EXISTS oauth_families (id TEXT PRIMARY KEY, person TEXT NOT NULL, login TEXT NOT NULL, ghid INTEGER NOT NULL DEFAULT 0, client_id TEXT NOT NULL, created INTEGER NOT NULL, checked INTEGER NOT NULL, revoked INTEGER, why TEXT);
+CREATE INDEX IF NOT EXISTS oauth_families_person ON oauth_families(person);
+CREATE TABLE IF NOT EXISTS oauth_refresh (hash TEXT PRIMARY KEY, family TEXT NOT NULL, scope TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, used INTEGER);
+CREATE INDEX IF NOT EXISTS oauth_refresh_family ON oauth_refresh(family);
+CREATE TABLE IF NOT EXISTS page_sessions (id TEXT PRIMARY KEY, page TEXT NOT NULL, person TEXT NOT NULL, admin INTEGER NOT NULL DEFAULT 0, sid TEXT, sealed TEXT NOT NULL, access_exp INTEGER NOT NULL, created INTEGER NOT NULL, checked INTEGER NOT NULL, ended INTEGER);
+CREATE TABLE IF NOT EXISTS board_threads (
+  id TEXT PRIMARY KEY, author TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, ask TEXT, state TEXT NOT NULL,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, resolved_at TEXT, resolved_by TEXT, replies INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS board_threads_updated ON board_threads(updated_at);
+CREATE INDEX IF NOT EXISTS board_threads_author ON board_threads(author, created_at);
+CREATE INDEX IF NOT EXISTS board_threads_state ON board_threads(state, updated_at);
+CREATE INDEX IF NOT EXISTS board_threads_created ON board_threads(created_at);
+CREATE TABLE IF NOT EXISTS board_replies (
+  id TEXT PRIMARY KEY, thread TEXT NOT NULL, author TEXT NOT NULL, body TEXT NOT NULL, approve INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS board_replies_thread ON board_replies(thread, created_at);
+CREATE INDEX IF NOT EXISTS board_replies_author ON board_replies(author, created_at);
+CREATE TABLE IF NOT EXISTS agent_tokens (
+  id TEXT PRIMARY KEY, agent TEXT NOT NULL, prefix TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, created_by TEXT,
+  last_used_at TEXT, revoked_at TEXT, revoked_by TEXT
+);
+CREATE INDEX IF NOT EXISTS agent_tokens_agent ON agent_tokens(agent);
 `;
 
-/** Columns added after their table was first made: an older office file gets them when it opens. */
-const ADDED: Array<[table: string, column: string, type: string]> = [['news', 'horizon', 'TEXT'], ['match_reports', 'mode', 'TEXT'], ['owes', 'pr_event', 'TEXT']];
+/** Columns added after their table was first made: an older office file gets them when it opens (addColumns). */
+const ADDED: Array<[table: string, column: string, type: string]> = [['news', 'horizon', 'TEXT'], ['match_reports', 'mode', 'TEXT'], ['owes', 'pr_event', 'TEXT'],
+  ['oauth_families', 'ghid', 'INTEGER NOT NULL DEFAULT 0']];
+
+/** A thread on the office's board: its start (Markdown) and state. `ask`: person ids it asks. */
+export interface BoardThreadRow { id: string; author: string; title: string; body: string; ask: string[]; state: 'open' | 'resolved'; created_at: string; updated_at: string; resolved_at: string | null; resolved_by: string | null; replies: number }
+export interface BoardReplyRow { id: string; thread: string; author: string; body: string; approve: boolean; created_at: string }
+/** An agent's token: never the token itself, only its hash and the prefix shown to tell tokens apart. */
+export interface AgentTokenRow { id: string; agent: string; prefix: string; created_at: string; created_by: string | null; last_used_at: string | null; revoked_at: string | null; revoked_by: string | null }
 
 const j = (v: unknown): string | null => (v === undefined || v === null ? null : JSON.stringify(v));
+/** A to Z in lower case, nothing else: as SQLite's lower() and LIKE fold letter case. */
+const asciiLower = (s: string): string => s.replace(/[A-Z]+/g, (m) => m.toLowerCase());
 const pj = <T>(s: unknown, d: T): T => { if (typeof s !== 'string' || !s) return d; try { return JSON.parse(s) as T; } catch { return d; } };
 type Row = Record<string, unknown>;
 
 export class Store {
-  db: DatabaseSync;
+  private readonly sql: SqlDriver;
   private inTx = 0;
+  /** What runs once the open transaction is kept (afterCommit). */
+  private after: Array<() => void> = [];
+  /** What runs once the open transaction is kept and on disk (whenDurable). */
+  private durable: Array<() => void> = [];
+  /** Every column that addColumns was given, as table, column and type: test/store-schema.test.ts takes them out of a
+   *  store, opens it again, and compares it with a fresh one. */
+  readonly added: Array<[table: string, column: string, type: string]> = [];
 
-  constructor(path: string) {
-    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-    this.db = new DatabaseSync(path);
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-    this.db.exec(SCHEMA);
-    for (const [table, column, type] of ADDED) {
-      if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-    }
+  constructor(driver: SqlDriver) {
+    this.sql = driver;
+    this.exec(SCHEMA);
+    for (const [table, column, type] of ADDED) this.addColumns(table, [[column, type]]);
     if (!this.meta('created_at')) this.setMeta('created_at', new Date().toISOString());
   }
-  close(): void { this.db.close(); }
+  close(): void { this.sql.close(); }
 
+  /** Adds the columns that `table` does not have yet: a store an older version made gets the ones added since. Its
+   *  CREATE TABLE has them too, with the same type, NOT NULL and default, so an older store that opens matches a fresh
+   *  one (test/store-schema.test.ts checks that). */
+  addColumns(table: string, columns: ReadonlyArray<readonly [column: string, type: string]>): void {
+    const have = new Set(this.all(`PRAGMA table_info(${table})`).map((c) => String(c.name)));
+    for (const [column, type] of columns) {
+      this.added.push([table, column, type]);
+      if (!have.has(column)) this.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
+  }
+
+  /** Runs statements that bind nothing: a part's tables (its SCHEMA) and their new columns. */
+  exec(sql: string): void { this.sql.exec(sql); }
+  /** fn in one transaction; inside another one, fn is part of that one. */
   tx<T>(fn: () => T): T {
     if (this.inTx) return fn();
-    this.db.exec('BEGIN IMMEDIATE');
     this.inTx++;
-    try { const r = fn(); this.db.exec('COMMIT'); return r; }
-    catch (e) { try { this.db.exec('ROLLBACK'); } catch { /* already rolled back */ } throw e; }
+    let out: T;
+    try { out = this.sql.transaction(fn); }
+    catch (e) { this.after = []; this.durable = []; throw e; }
     finally { this.inTx--; }
+    const after = this.after, durable = this.durable;
+    this.after = [];
+    this.durable = [];
+    for (const step of after) this.runAfter(step);
+    if (durable.length) this.onDisk(durable);
+    return out;
   }
-  all(sql: string, ...p: SQLInputValue[]): Row[] { return this.db.prepare(sql).all(...p) as Row[]; }
-  get(sql: string, ...p: SQLInputValue[]): Row | undefined { return this.db.prepare(sql).get(...p) as Row | undefined; }
-  run(sql: string, ...p: SQLInputValue[]): { changes: number | bigint } { return this.db.prepare(sql).run(...p); }
+  /** fn inside the open transaction (a transaction of its own when there is none): when it throws, only fn's writes are
+   *  undone, and what fn left for afterCommit, and the throw passes on. */
+  nested<T>(fn: () => T): T {
+    if (!this.inTx) return this.tx(fn);
+    const mark = this.after.length, durableMark = this.durable.length;
+    try { return this.sql.nested(fn); }
+    catch (e) { this.after.length = mark; this.durable.length = durableMark; throw e; }
+  }
+  /** Runs step once the open transaction is kept (at once when none is open); a transaction that fails drops it. For
+   *  what changes the office's memory and must not when the writes do not stay: a count, a list that a job reads. It
+   *  runs before anything else happens in the office (on a hosted world, whose writes are confirmed only after the
+   *  event, a confirmation that fails resets the object, and this memory with it). What leaves the office goes by
+   *  whenDurable. Its error is logged, not thrown: the writes are kept by then. */
+  afterCommit(step: () => void): void { if (this.inTx) this.after.push(step); else this.runAfter(step); }
+  /** Runs step once the open transaction is kept and its writes would survive a crash (with none open: once the
+   *  writes so far would): for what leaves the office and must not when the writes do not stay, a log line or a call
+   *  to another service (a photo's removal). On Node that is when afterCommit's steps run; a hosted world runs it once
+   *  its storage confirms the writes, after the event (SqlDriver.durable), and never when it does not. A transaction
+   *  that fails drops it. Its error is logged, not thrown. */
+  whenDurable(step: () => void): void { if (this.inTx) this.durable.push(step); else this.onDisk([step]); }
+  private onDisk(steps: Array<() => void>): void {
+    const run = (): void => { for (const step of steps) this.runAfter(step); };
+    if (this.sql.durable) this.sql.durable(run); else run();
+  }
+  private runAfter(step: () => void): void {
+    try { step(); } catch (e) { log.error('a step after a kept transaction failed', { error: errMsg(e) }); }
+  }
+  all(sql: string, ...p: SqlValue[]): Row[] { return this.sql.all(sql, p); }
+  get(sql: string, ...p: SqlValue[]): Row | undefined { return this.sql.get(sql, p); }
+  run(sql: string, ...p: SqlValue[]): { changes: number } { return this.sql.run(sql, p); }
 
   meta(key: string): string | null { const r = this.get('SELECT value FROM meta WHERE key = ?', key); return r ? String(r.value) : null; }
   setMeta(key: string, value: string): void { this.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value); }
   kv<T>(key: string, d: T): T { const r = this.get('SELECT value FROM kv WHERE key = ?', key); return r ? pj<T>(r.value, d) : d; }
   setKv(key: string, v: unknown): void { this.run('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, JSON.stringify(v)); }
   private nextSeq(name: string): number { const n = Number(this.meta('seq:' + name) || 0) + 1; this.setMeta('seq:' + name, String(n)); return n; }
+
+  // ---- the office's board (board/board.ts holds its rules and limits) ----
+  private rowThread(r: Row): BoardThreadRow {
+    return { id: String(r.id), author: String(r.author), title: String(r.title), body: String(r.body), ask: pj<string[]>(r.ask, []), state: r.state === 'resolved' ? 'resolved' : 'open',
+      created_at: String(r.created_at), updated_at: String(r.updated_at), resolved_at: r.resolved_at == null ? null : String(r.resolved_at), resolved_by: r.resolved_by == null ? null : String(r.resolved_by), replies: Number(r.replies) || 0 };
+  }
+  private rowReply(r: Row): BoardReplyRow {
+    return { id: String(r.id), thread: String(r.thread), author: String(r.author), body: String(r.body), approve: !!Number(r.approve), created_at: String(r.created_at) };
+  }
+  boardThread(id: string): BoardThreadRow | null { const r = this.get('SELECT * FROM board_threads WHERE id = ?', id); return r ? this.rowThread(r) : null; }
+  /** Threads with activity at or after `since` (newest activity first), at most `limit`; `before`: after this one in
+   *  that order; `state`: only open or only resolved ones. */
+  boardThreads(since: string, limit: number, before?: { at: string; id: string } | null, state?: 'open' | 'resolved' | null): BoardThreadRow[] {
+    const where = ['updated_at >= ?'], p: SqlValue[] = [since];
+    if (before) { where.push('(updated_at < ? OR (updated_at = ? AND id < ?))'); p.push(before.at, before.at, before.id); }
+    if (state) { where.push('state = ?'); p.push(state); }
+    return this.all(`SELECT * FROM board_threads WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, id DESC LIMIT ?`, ...p, limit).map((r) => this.rowThread(r));
+  }
+  /** These threads (any order; ids that are gone are left out), read 100 at a time (a world's SQL binds at most 100
+   *  values in a statement). */
+  boardThreadsIn(ids: string[]): BoardThreadRow[] {
+    const out: BoardThreadRow[] = [];
+    for (const part of chunks(ids)) out.push(...this.all(`SELECT * FROM board_threads WHERE id IN (${marks(part)})`, ...part).map((r) => this.rowThread(r)));
+    return out;
+  }
+  /** Threads started after `at` (at most `limit`). */
+  boardThreadsSince(at: string, limit = 1000): BoardThreadRow[] {
+    return this.all('SELECT * FROM board_threads WHERE created_at > ? ORDER BY created_at LIMIT ?', at, limit).map((r) => this.rowThread(r));
+  }
+  /** Threads that may name a person (newest activity first, as boardThreads): its ask list holds the id, or its title,
+   *  start or a reply holds "@id", in any letter case (A to Z only), so "@Alice" still names alice. A first sieve only:
+   *  the caller checks each one (board.ts). LIKE when its pattern fits a world's SQL (50 bytes): it reads each text
+   *  as it is, twice as fast on a full board as lower(), which copies it; for a longer id, instr on both sides in lower
+   *  case, the same match. */
+  boardThreadsNaming(person: string, limit: number, before?: { at: string; id: string } | null): BoardThreadRow[] {
+    const like = (s: string): string => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const patterns = [like(`"${person}"`), like(`@${person}`)];
+    const fits = patterns.every((x) => new TextEncoder().encode(x).length <= WORLD_LIMITS.likePatternLength);
+    const has = fits ? (col: string): string => `${col} LIKE ? ESCAPE '\\'` : (col: string): string => `instr(lower(${col}), ?) > 0`;
+    const [ask, at] = fits ? patterns : [asciiLower(`"${person}"`), asciiLower(`@${person}`)];
+    const where = [`(${has('ask')} OR ${has('title')} OR ${has('body')} OR EXISTS (SELECT 1 FROM board_replies r WHERE r.thread = board_threads.id AND ${has('r.body')}))`];
+    const p: SqlValue[] = [ask, at, at, at];
+    if (before) { where.push('(updated_at < ? OR (updated_at = ? AND id < ?))'); p.push(before.at, before.at, before.id); }
+    return this.all(`SELECT * FROM board_threads WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, id DESC LIMIT ?`, ...p, limit).map((r) => this.rowThread(r));
+  }
+  /** A thread's replies in the order they were written. */
+  boardReplies(thread: string): BoardReplyRow[] { return this.all('SELECT * FROM board_replies WHERE thread = ? ORDER BY created_at, rowid', thread).map((r) => this.rowReply(r)); }
+  addBoardThread(t: BoardThreadRow): void {
+    this.run('INSERT INTO board_threads (id, author, title, body, ask, state, created_at, updated_at, resolved_at, resolved_by, replies) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+      t.id, t.author, t.title, t.body, t.ask.length ? JSON.stringify(t.ask) : null, t.state, t.created_at, t.updated_at, t.resolved_at, t.resolved_by, t.replies);
+  }
+  /** Adds a reply and moves its thread's activity time; false when the thread is gone. */
+  addBoardReply(r: BoardReplyRow): boolean {
+    return this.tx(() => {
+      if (!Number(this.run('UPDATE board_threads SET replies = replies + 1, updated_at = MAX(updated_at, ?) WHERE id = ?', r.created_at, r.thread).changes)) return false;
+      this.run('INSERT INTO board_replies (id, thread, author, body, approve, created_at) VALUES (?,?,?,?,?,?)', r.id, r.thread, r.author, r.body, r.approve ? 1 : 0, r.created_at);
+      return true;
+    });
+  }
+  setBoardState(id: string, state: 'open' | 'resolved', at: string, by: string): boolean {
+    return Number(this.run('UPDATE board_threads SET state = ?, resolved_at = ?, resolved_by = ?, updated_at = MAX(updated_at, ?) WHERE id = ? AND state != ?',
+      state, state === 'resolved' ? at : null, state === 'resolved' ? by : null, at, id, state).changes) > 0;
+  }
+  /** Threads and replies an author wrote at or after `since`. */
+  boardPostsBy(author: string, since: string): number {
+    return Number(this.get('SELECT (SELECT COUNT(*) FROM board_threads WHERE author = ? AND created_at >= ?) + (SELECT COUNT(*) FROM board_replies WHERE author = ? AND created_at >= ?) AS n', author, since, author, since)?.n || 0);
+  }
+  boardPostCount(): number { return Number(this.get('SELECT (SELECT COUNT(*) FROM board_threads) + (SELECT COUNT(*) FROM board_replies) AS n')?.n || 0); }
+
+  // ---- agents' tokens ----
+  private rowToken(r: Row): AgentTokenRow {
+    const s = (k: string): string | null => (r[k] == null ? null : String(r[k]));
+    return { id: String(r.id), agent: String(r.agent), prefix: String(r.prefix), created_at: String(r.created_at), created_by: s('created_by'), last_used_at: s('last_used_at'), revoked_at: s('revoked_at'), revoked_by: s('revoked_by') };
+  }
+  addAgentToken(t: AgentTokenRow, hash: string): void {
+    this.run('INSERT INTO agent_tokens (id, agent, prefix, hash, created_at, created_by) VALUES (?,?,?,?,?,?)', t.id, t.agent, t.prefix, hash, t.created_at, t.created_by);
+  }
+  /** The live (not revoked) token with this hash. */
+  agentTokenByHash(hash: string): AgentTokenRow | null { const r = this.get('SELECT * FROM agent_tokens WHERE hash = ? AND revoked_at IS NULL', hash); return r ? this.rowToken(r) : null; }
+  /** The revoked token with this hash, or null (none, or it is live). */
+  endedAgentToken(hash: string): AgentTokenRow | null { const r = this.get('SELECT * FROM agent_tokens WHERE hash = ? AND revoked_at IS NOT NULL', hash); return r ? this.rowToken(r) : null; }
+  agentToken(id: string): AgentTokenRow | null { const r = this.get('SELECT * FROM agent_tokens WHERE id = ?', id); return r ? this.rowToken(r) : null; }
+  agentTokens(): AgentTokenRow[] { return this.all('SELECT * FROM agent_tokens ORDER BY created_at DESC, id').map((r) => this.rowToken(r)); }
+  agentTokenUsed(id: string, at: string): void { this.run('UPDATE agent_tokens SET last_used_at = ? WHERE id = ?', at, id); }
+  revokeAgentToken(id: string, at: string, by: string | null): boolean {
+    return Number(this.run('UPDATE agent_tokens SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL', at, by, id).changes) > 0;
+  }
 
   // ---- webhook deliveries (a delivery id is taken once while its signature window lasts) ----
   /** Records a delivery id of a source. False when the source sent that id before. Forgets ids past their `until`. */
@@ -193,7 +370,7 @@ export class Store {
     const r = this.run("UPDATE waits SET state='closed', closed_at=?, closed_reason=?, updated_seq=? WHERE id=? AND state='open'", at, reason, this.nextSeq('waits'), id);
     return Number(r.changes) > 0;
   }
-  waitRows(where = '1=1', ...p: SQLInputValue[]): Array<WaitRecord & { fromIdentity: string | null; toIdentities: string[] }> {
+  waitRows(where = '1=1', ...p: SqlValue[]): Array<WaitRecord & { fromIdentity: string | null; toIdentities: string[] }> {
     return this.all(`SELECT * FROM waits WHERE ${where} ORDER BY since, id`, ...p).map((r) => ({
       id: String(r.id), source: String(r.source), from: (r.from_person as string) ?? null, fromIdentity: (r.from_identity as string) ?? null,
       toIdentities: pj<string[]>(r.to_identities, []), to: [], since: String(r.since), kind: (r.kind as string) ?? undefined,

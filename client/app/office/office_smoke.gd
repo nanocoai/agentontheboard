@@ -105,7 +105,8 @@ func _go(id: String, s: Dictionary, spot: Vector3, ashtray: Vector3) -> void:
 		_end(id, true)
 		return
 	var icon := ItemArt.emoji(s["it"])
-	c.say(String(START_LINES.pick_random()).replace("{i}", icon), 2.6)
+	if Feed.feature("ambient_banter", true):
+		c.say(String(START_LINES.pick_random()).replace("{i}", icon), 2.6)
 
 
 ## The prop in the hand, its glowing end, and the two smoke emitters (the lit end's thin curl, the breath).
@@ -188,7 +189,8 @@ func _process(delta: float) -> void:
 				breath.global_position = c.global_position + Vector3(sin(ry) * 0.2, c.head_top() * 0.56, cos(ry) * 0.2)
 				breath.restart()
 		if t >= float(s["dur"]):
-			c.say(String(END_LINES.pick_random()), 2.2)
+			if Feed.feature("ambient_banter", true):
+				c.say(String(END_LINES.pick_random()), 2.2)
 			_end(id, true)
 
 

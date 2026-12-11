@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/red_brick_03/red_brick_03_diff_1k.jpg" id="1_s4pdd"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/red_brick_03/red_brick_03_nor_gl_1k.jpg" id="2_obk11"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/red_brick_03/red_brick_03_arm_1k.jpg" id="3_r3u1e"]
+
+[resource]
+resource_name = "brick"
+albedo_texture = ExtResource("1_s4pdd")
+orm_texture = ExtResource("3_r3u1e")
+normal_enabled = true
+normal_texture = ExtResource("2_obk11")
+texture_filter = 5

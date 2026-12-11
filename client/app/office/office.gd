@@ -38,7 +38,12 @@ var floors_shown := PackedStringArray()
 ## arrive as they happen); a local feed file does not, and its events replay as a demo.
 var live := false
 var _built := false
+var _when_in: Dictionary = {}         ## what waits for the people (when_in): a name -> the call its last ask gave
 var _warm_up := false   ## this start builds render pipelines before what needs them appears (PipelineWarmer.needed)
+var _spread := true     ## this scene's threaded loads spread over the worker pool (AppQuit.spread_loads)
+var _warm_key := ""     ## the warm note's key as this scene started (PipelineWarmer.cache_key, with its feed's packs)
+## The feed's layout was one of a world only its own theme opens (the school): the office draws the studio, all of it
+var _own_layout := false
 
 
 func _ready() -> void:
@@ -51,10 +56,16 @@ func _ready() -> void:
 	# Load on worker threads, the floors first and then the characters. A loading thread waits for a rendered frame
 	# for each texture it uploads, so one thread per scene is slow (2.7 s for the ground floor at 120 Hz) and many
 	# scenes at once queue behind each other (58 s with 2 floors and 13 characters). Sub-threads spread a scene's
-	# textures over the worker pool: 0.4 s for the ground floor.
+	# textures over the worker pool: 0.4 s for the ground floor. On the Mobile renderer (phones) a cold start (no
+	# start of this scene has built its pipelines, so its shaders compile as it loads) takes one thread per scene
+	# instead: with sub-threads there the engine can deadlock (AppQuit.spread_loads).
 	# Packs the feed lists may still be on their way (PackStore): the layout's first, then, while the floors load,
 	# the cast's.
 	await Packs.wait_for(PackedStringArray([ref.split(":")[0]]))
+	var own := WorldTheme.office_layout(office, ref)   # the studio for a world only its own theme opens (the school)
+	_own_layout = own != ref
+	ref = own
+	await _check_warm(ref)
 	await _settle_shader_groups()   # the empty office: TAA and SSR
 	var floor_paths := _resolve_layout(ref)
 	for path in floor_paths:
@@ -72,8 +83,8 @@ func _ready() -> void:
 	var primer := PipelineWarmer.prime(get_world_3d().scenario)
 	await _settle_shader_groups()
 	PipelineWarmer.unprime(primer)
-	# The render pipelines are built before what needs them appears, on a start with nothing cached (decision 81).
-	_warm_up = PipelineWarmer.needed()
+	# The render pipelines are built before what needs them appears, on a start with nothing cached (decision 81;
+	# _check_warm).
 	var occlusion := get_viewport().use_occlusion_culling
 	if _warm_up:
 		# The floors and what the office adds to them come in hidden, with the materials they are drawn with; their
@@ -88,7 +99,7 @@ func _ready() -> void:
 	dressing = OfficeDressing.new()
 	dressing.name = "Dressing"
 	add_child(dressing)
-	dressing.build(layout, Feed.office())
+	dressing.build(layout, _feed_for_floors())
 	evening.changed.connect(dressing.set_evening)
 	dressing.set_evening(evening.m)
 	ambient = OfficeAmbient.new()
@@ -159,18 +170,40 @@ func _ready() -> void:
 	Bench.trace("all %d people in after %d ms" % [characters.size(), Time.get_ticks_msec() - t0])
 	Bench.mark_people_in(characters.size())
 	if _warm_up:
-		PipelineWarmer.mark_built()
+		PipelineWarmer.mark_built(ref, _warm_key)
+	AppQuit.release_cold(self)
 	Bench.milestone("people_in", {"count": characters.size()})
 	Quality.watch(self)
 	_built = true
 	people_ready.emit()
 	sync_people()   # people who changed while the first ones loaded
 	items.sync()
+	for then: Callable in _when_in.values():   # what waited for the people (when_in)
+		then.call_deferred()
+	_when_in.clear()
 
 
 signal people_ready
 signal on_screen                         ## the office is drawn and its director runs (people still dropping in)
 signal told(who: String, text: String)   ## a line for the ticker that is no feed event (a meeting starts)
+
+
+## Whether the office's people are in (people_ready has been sent). A sport world's are once its crowd is in place too
+## (SportWorld).
+func people_in() -> bool:
+	return _built
+
+
+## For what must wait for the people (people_in): false when they are in (it goes on now); else true, and `then` is
+## called once they are (deferred, after people_ready; in a sport world after crowd_ready). Asked again under the same
+## name while it waits, the last ask's call replaces the one before: one call. The padel game waits so (main.gd's
+## open_padel), in the office as in a club: its arena and players are made on the main thread, which can freeze a first
+## start while the loads fill the worker threads (decisions 98 and 100).
+func when_in(what: StringName, then: Callable) -> bool:
+	if people_in():
+		return false
+	_when_in[what] = then
+	return true
 
 
 ## Draws two frames before a batch of threaded loads starts, so that no loading thread sets up a material shader
@@ -269,13 +302,19 @@ func _resolve_layout(ref: String) -> PackedStringArray:
 	if layout.is_empty():
 		push_warning("office: layout %s not found; drawing a placeholder floor" % ref)
 		return out
-	var want: Array = Feed.office().get("layout", {}).get("floors", [])
+	var want: Array = _feed_for_floors().get("layout", {}).get("floors", [])
 	var shown := PackedStringArray()
 	for fl: Dictionary in layout.get("floors", []):
 		if not want.is_empty() and not want.has(fl.get("id")):
 			continue
+		var scene := PackIndex.pack_dir(layout_pack).path_join(String(fl["scene"]))
+		if OS.has_feature("web") and not ResourceLoader.exists(scene):
+			# the web build leaves out the floors the demo office does not show (decision 88); elsewhere a missing
+			# floor stays an error (_instance_floors)
+			push_warning("office: floor %s is not in this build; the office shows the others" % fl.get("id"))
+			continue
 		shown.append(String(fl.get("id", "")))
-		out.append(PackIndex.pack_dir(layout_pack).path_join(String(fl["scene"])))
+		out.append(scene)
 	floors_shown = shown
 	nav = OfficeNav.for_layout(layout, PackIndex.pack_dir(layout_pack), shown)
 	for st: Dictionary in layout.get("seats", []):
@@ -285,6 +324,16 @@ func _resolve_layout(ref: String) -> PackedStringArray:
 		seats[String(st["id"])] = {"position": Vector3(p[0], p[1], p[2]), "facing": float(st.get("facing", 0.0)),
 			"pose": String(st.get("pose", "stand")), "fill_order": int(st.get("fill_order", -1))}
 	return out
+
+
+## The feed's office as the floors read it: the floors it names belong to its layout, so the studio the office draws in
+## place of a school's layout (_own_layout) shows all its own.
+func _feed_for_floors() -> Dictionary:
+	if not _own_layout:
+		return Feed.office()
+	var office: Dictionary = Feed.office().duplicate()
+	office["layout"] = {"ref": WorldTheme.LAYOUTS[WorldTheme.OFFICE]}
+	return office
 
 
 func _instance_floors(paths: PackedStringArray) -> void:
@@ -389,7 +438,7 @@ func _character_jobs(people: Array[Dictionary] = Feed.shown_people(), taken: Dic
 func _job_for(p: Dictionary, stood_in: Dictionary) -> Dictionary:
 	var cast_ref := String(p.get("avatar", {}).get("cast", ""))
 	var cp := cast_ref.split(":", true, 1)
-	var cdef := PackIndex.character(cp[0], cp[1] if cp.size() > 1 else "")
+	var cdef := WorldTheme.cast_def(cp[0], cp[1] if cp.size() > 1 else "")
 	if String(cdef.get("kind", "person")) == "pet":
 		cdef = {}
 	if cdef.is_empty():
@@ -423,7 +472,7 @@ func _pet_job(p: Dictionary) -> Dictionary:
 		return {"ref": ref, "def": {"id": ip[1], "kind": "pet", "stays": bool(it.get("stays", false))}, "dir": String(it["_dir"]),
 			"path": String(it["_dir"]).path_join(file), "pack": ip[0]}
 	var rp := ref.split(":", true, 1)
-	var pdef := PackIndex.character(rp[0], rp[1] if rp.size() > 1 else "")
+	var pdef := WorldTheme.cast_def(rp[0], rp[1] if rp.size() > 1 else "")
 	if pdef.is_empty() or String(pdef.get("kind", "person")) != "pet":
 		var pid := String(p.get("id", ""))
 		if _pets_missing.get(pid, "") != ref:   # once, not on every feed update
@@ -468,13 +517,29 @@ func _fill_order() -> Array:
 	return ids
 
 
+## Reads the scene's warm note once, as the scene starts (`ref`: its layout): whether this start builds its render
+## pipelines before what needs them appears (PipelineWarmer.needed: no start of the scene has built them yet with this
+## app build and the packs its feed lists, as this run mounts them), and whether its threaded loads spread over the
+## worker pool (AppQuit.spread_loads: not on the Mobile renderer then). A cold scene on one thread holds every load in
+## the app to one thread until its people are in (AppQuit.hold_cold), and first waits for loads that still spread: a
+## scene left while it loaded leaves them running.
+func _check_warm(ref: String) -> void:
+	_warm_key = PipelineWarmer.cache_key(PipelineWarmer.packs_key(Feed.office().get("packs", []), Packs.status()))
+	_warm_up = PipelineWarmer.needed(ref, _warm_key)
+	_spread = AppQuit.spread_loads(_warm_up, String(Bench.args.get("spread-loads", "")))
+	if not _spread:
+		AppQuit.hold_cold(self)
+		tree_exiting.connect(func() -> void: AppQuit.release_cold(self))
+		await AppQuit.wait_spread(get_tree())
+
+
 ## Starts loading a scene on worker threads. Headless (tests, CI, servers) loads it on the main thread when it is
 ## taken instead: Godot's headless renderer keeps its meshes in a table that is not safe across threads, so a
 ## loading thread that builds meshes while the main thread builds others (the effects, a ring) breaks the table
 ## ("Initializing already initialized RID", then missing meshes). The real renderers' tables are thread-safe.
 func _request(path: String) -> void:
 	if DisplayServer.get_name() != "headless":
-		AppQuit.request_load(path, "PackedScene")
+		AppQuit.request_load(path, "PackedScene", _spread, not _spread)
 
 
 ## The loaded scene (after _await_loaded), or null. Its vertex colours are on (ItemArt.use_vertex_colours: a shop
@@ -624,7 +689,8 @@ func _add_pet(c: OfficeCharacter, pj: Dictionary) -> void:
 	pet.global_position = c.global_position
 	pets[id] = pet
 	pet.said.connect(func(text: String, secs: float) -> void:
-		float_text.say(pet, text, secs, pet.head_top()))
+		if Feed.feature("ambient_banter", true):
+			float_text.say(pet, text, secs, pet.head_top()))
 	Bench.milestone("pet_in", {"person": id, "pet": String(pj["ref"])})
 
 

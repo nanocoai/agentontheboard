@@ -1,0 +1,46 @@
+# Agent Office: one Office Server on your own machine, with Caddy in front for HTTPS (a free certificate from Let's
+# Encrypt, renewed by Caddy). deploy/compose/README.md has the steps. You need a domain name that points at this
+# machine, and ports 80 and 443 open to the internet. In this folder:
+#   cp .env.example .env              then set OFFICE_DOMAIN in .env
+#   docker compose up -d --build
+#   docker compose logs office        the setup link with its code
+# - The server builds from server/Dockerfile.
+# - Its data (the store, the keys and the office.yaml that setup writes) is in the volume office-data, at /data.
+# - Only Caddy publishes ports, so every call comes through Caddy: OFFICE_TRUST_PROXY is 1. Caddy puts the caller's
+#   address in X-Forwarded-For (and drops a caller's own), where the office reads it.
+# - The public address is https://OFFICE_DOMAIN.
+name: agent-office
+services:
+  office:
+    build:
+      context: ../..
+      dockerfile: server/Dockerfile
+    image: agent-office-server:local
+    environment:
+      OFFICE_PUBLIC_URL: https://${OFFICE_DOMAIN:?set OFFICE_DOMAIN in .env}
+      OFFICE_TRUST_PROXY: "1"
+    volumes:
+      - office-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    environment:
+      OFFICE_DOMAIN: ${OFFICE_DOMAIN:?set OFFICE_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [office]
+    restart: unless-stopped
+volumes:
+  office-data:
+  caddy-data:
+  caddy-config:

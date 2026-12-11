@@ -108,6 +108,7 @@ class Player:
 	var jump := 0.0
 	var ps_ready := false
 	var ps_fx := 0.0
+	var fx: Dictionary = PadelStats.NEUTRAL   ## the person's stats in the game (PadelStats)
 	var said := false             ## the catchphrase was said in this match
 	var sweet_at := -99.0
 	## what the person at the keys (or the touch screen) wants: a direction, or a point to run to
@@ -150,6 +151,8 @@ var stats: Dictionary = {}
 var bet := 20
 var ghost := false
 var loaners := true
+var lines: Dictionary = LINES       ## the commentary, by moment: the office's (LINES), or a club's (the game sets them)
+var text_of := Callable()           ## a club's text for an office text and its values (the game's); none: the office's
 var players: Array[Player] = []
 var ball := Ball.new()
 var fx: Array = []                ## effects since the last drain: [code, ...args]
@@ -221,7 +224,8 @@ func new_match(mode_in: String, a: Dictionary, b: Dictionary, ga: Dictionary, gb
 		p.name = String(p.agent.get("name", "Player"))
 		p.x = CX0 + 130.0 if i == 0 else CX1 - 130.0
 		p.y = MIDY
-		p.speed = RUN_SPEED * (1.0 + float(p.gear.get("spd", 0.0)))
+		p.fx = PadelStats.effects(p.agent.get("stats"))
+		p.speed = RUN_SPEED * (1.0 + float(p.gear.get("spd", 0.0))) * float(p.fx.speed)
 		p.ps_ready = bool(p.gear.get("power", false))
 		players.append(p)
 	if mode == "demo":
@@ -259,7 +263,7 @@ func new_match(mode_in: String, a: Dictionary, b: Dictionary, ga: Dictionary, gb
 	ball.y = MIDY
 	fx.clear()
 	fx.append(["clear"])
-	_say(("Ghost match! " if ghost else "") + "Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review." % (bet * 2))
+	_say(("Ghost match! " if ghost else "") + _w("Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review.", [bet * 2]))
 
 
 func me() -> Player:
@@ -464,7 +468,7 @@ func _drive(p: Player, dx: float, dy: float, dt: float, mag := 1.0) -> void:
 	if l > 1.0:
 		dx /= l
 		dy /= l
-	var spd := p.speed * (1.45 if p.coffee > 0.0 else 1.0) * mag
+	var spd := p.speed * (1.45 if p.coffee > 0.0 else 1.0) * mag * PadelStats.tired(p.fx, ball.hits)
 	var k := minf(1.0, 14.0 * dt)
 	p.vx += (dx * spd - p.vx) * k
 	p.vy += (dy * spd - p.vy) * k
@@ -528,7 +532,7 @@ func _ai_plan(p: Player) -> void:
 	var b := ball.copy()
 	var cands: Array[Dictionary] = []
 	var bx := _bounds(p)
-	var run := p.speed * (1.45 if p.coffee > 0.0 else 1.0)
+	var run := p.speed * (1.45 if p.coffee > 0.0 else 1.0) * PadelStats.tired(p.fx, ball.hits)
 	for i in 170:
 		if _phys(b, DT, false) == "dead":
 			break
@@ -630,7 +634,7 @@ func _hit(p: Player, kind: String) -> void:
 			T = R(0.33, 0.38)
 		"smash":
 			u = R(0.5, 0.85)
-			T = R(0.36, 0.46) / float(p.gear.get("smash", 1.0))
+			T = R(0.36, 0.46) / (float(p.gear.get("smash", 1.0)) * float(p.fx.power))
 		"power":
 			u = R(0.55, 0.9)
 			T = R(0.55, 0.65) / speed_up
@@ -646,7 +650,7 @@ func _hit(p: Player, kind: String) -> void:
 			T = R(0.8, 1.02) / speed_up
 	var into_net := false
 	if not p.ai.is_empty() and kind != "serve" and kind != "ps":
-		var ep := maxf(0.02, float(p.ai.err) - float(p.gear.get("ctl_err", 0.0))) + mini(ball.hits, 14) * 0.011 + (0.05 if kind == "smash" else 0.0)
+		var ep := (maxf(0.02, float(p.ai.err) - float(p.gear.get("ctl_err", 0.0))) + mini(ball.hits, 14) * 0.011 + (0.05 if kind == "smash" else 0.0)) * float(p.fx.errors)
 		if rand() < ep:
 			if rand() < 0.55:
 				u = R(1.12, 1.35)
@@ -900,7 +904,7 @@ func _end_match(side: int) -> void:
 	_bubble("YESSS!", w.x, w.y, 120.0, {"size": 1.2, "life": 1.5})
 	var wo := String(w.agent.get("owner", w.name))
 	var lo := String(l.agent.get("owner", l.name))
-	_say("%s wins! %s owes %s 1 PR review. Clock starts now: 2 hours." % [w.name, lo, wo])
+	_say(_w("%s wins! %s owes %s 1 PR review. Clock starts now: 2 hours.", [w.name, lo, wo]))
 	events.append({"f": frame, "type": "end", "score": [players[0].score, players[1].score]})
 	_sfx("win")
 
@@ -1003,12 +1007,17 @@ func _say(text: String) -> void:
 	fx.append(["s", text])
 
 
+## The match's words for a text: the office's (with its values), or a club's (text_of).
+func _w(text: String, args: Array) -> String:
+	return text % args if not text_of.is_valid() else String(text_of.call(text, args))
+
+
 func _sfx(name: String) -> void:
 	fx.append(["x", name])
 
 
 func _line(kind: String, names: Dictionary = {}) -> void:
-	var list: Array = LINES.get(kind, [])
+	var list: Array = lines.get(kind, [])
 	if list.is_empty():
 		return
 	var s := String(pick(list))

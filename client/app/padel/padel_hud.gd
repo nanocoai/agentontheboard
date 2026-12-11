@@ -28,6 +28,8 @@ var _o := Vector2.ZERO
 var _t := 0.0
 var _sb := StyleBoxFlat.new()
 var _rng := RandomNumberGenerator.new()
+var record := false                  ## tests: keep every text drawn (in drawn) while on
+var drawn := {}                      ## tests: text -> where _txt drew it last (a Rect2 on the game's W x H canvas)
 
 
 func _ready() -> void:
@@ -181,6 +183,28 @@ func _font(weight: int) -> Font:
 	return Ui.font(weight, weight >= 800)
 
 
+## The game's words for a text: the office's (with its values, in the office's own words: WorldWords.office_of), or
+## a club's (PadelGame.words, WorldWords).
+func _w(text: String, args: Array = [], context := "") -> String:
+	if game == null or game.words.is_empty():
+		return WorldWords.office_of(text, args)
+	return WorldWords.club_of(text, game.words, args, context)
+
+
+## Whose player this is, under the player's name: their owner's first name. In a club, "" when that is the name
+## itself (a friend who plays as themselves); the office always names it ("Alice's agent", "Alice · Alice"), also
+## for a person with no avatar name, whose agent has their own first name.
+func _owner(a: Dictionary) -> String:
+	var o := String(a.get("owner", ""))
+	return "" if game != null and not game.words.is_empty() and o == String(a.get("name", "")) else o
+
+
+## Tests: keeps a drawn text (record on), and where _txt drew it.
+func _rec(text: String, at := Rect2()) -> void:
+	if record:
+		drawn[text] = at
+
+
 ## Text centred on (x, y) (align 0), or starting at x (align -1), or ending at x (align 1); y is the middle.
 func _txt(text: String, x: float, y: float, fs: float, weight: int, col: Color, align := 0, outline := 0.0,
 		ocol := INK, max_w := 0.0) -> float:
@@ -192,6 +216,7 @@ func _txt(text: String, x: float, y: float, fs: float, weight: int, col: Color, 
 		isz = maxi(1, roundi(fs * k))
 		w = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
 	var left := x - w * 0.5 if align == 0 else (x if align < 0 else x - w)
+	_rec(text, Rect2(left, y - isz * 0.5, w, isz))
 	var base := y + (f.get_ascent(isz) - f.get_descent(isz)) * 0.5
 	if outline > 0.0:
 		draw_string_outline(f, Vector2(left, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz, roundi(outline), ocol)
@@ -321,7 +346,7 @@ func _draw_tags(sim: PadelSim) -> void:
 		var a := p.agent
 		var col := Color(String(a.get("colour", "#888888")))
 		var name := String(a.get("name", "?"))
-		var owner := " · " + String(a.get("owner", ""))
+		var owner := " · " + _owner(a) if not _owner(a).is_empty() else ""
 		var f1 := 13.0 * s
 		var f2 := 11.0 * s
 		var w1 := _font(800).get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(f1)).x
@@ -334,6 +359,7 @@ func _draw_tags(sim: PadelSim) -> void:
 		var tc := INK if luma > 0.6 else Color.WHITE
 		var base := r.position.y + ph * 0.5
 		var f := _font(800)
+		_rec(name + owner)
 		draw_string(f, Vector2(r.position.x + 8 * s, base + (f.get_ascent(roundi(f1)) - f.get_descent(roundi(f1))) * 0.5), name, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(f1), tc)
 		var f6 := _font(600)
 		draw_string(f6, Vector2(r.position.x + 8 * s + w1, base + (f6.get_ascent(roundi(f2)) - f6.get_descent(roundi(f2))) * 0.5), owner, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(f2), Color(tc, 0.85))
@@ -386,6 +412,7 @@ func _crown_screen(c: Vector2, s: float) -> void:
 
 
 func _txt_screen(text: String, c: Vector2, fs: float, col: Color) -> void:
+	_rec(text)
 	var f := _font(700)
 	var isz := maxi(1, roundi(fs))
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
@@ -433,6 +460,7 @@ func _draw_bubbles(sim: PadelSim) -> void:
 		var f := _font(900)
 		var base := (f.get_ascent(roundi(fs)) - f.get_descent(roundi(fs))) * 0.5
 		draw_string_outline(f, Vector2(-tw * 0.5, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), 4, Color(INK, alpha))
+		_rec(text)
 		draw_string(f, Vector2(-tw * 0.5, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), Color(b.col as Color, alpha))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -455,7 +483,7 @@ func _draw_bar(sim: PadelSim) -> void:
 		var al := -1 if left else 1
 		_txt(String(a.get("name", "?")).to_upper(), nx, 20, 18, 800, Color("fff4d6"), al, 0.0, INK, 200.0)
 		var lv: Dictionary = a.get("level", {})
-		var line := "%s · Lv %d %s · " % [String(a.get("owner", "")), int(lv.get("n", 1)), String(lv.get("name", ""))]
+		var line := _w("%s · Lv %d %s · ", [String(a.get("owner", "")), int(lv.get("n", 1)), String(lv.get("name", ""))])
 		var coins := Ui.number(int(a.get("coins", 0)))
 		var w1 := _tw(line, 12, 600)
 		var w2 := _tw(coins, 12, 900)
@@ -543,7 +571,8 @@ func _menu_card(x: float, y: float, id: String, label: String) -> void:
 	_rr(Rect2(x + 10, y + 28, w - 20, 112), 14, Color("f1e2c9"))
 	_portrait(Rect2(x + 10, y + 28, w - 20, 112), id)
 	_txt(String(a.get("name", "?")), cx, y + 160, 23, 900, INK, 0, 0.0, INK, w - 20)
-	_txt("%s's agent" % String(a.get("owner", "")), cx, y + 182, 13, 700, Color("7a634d"))
+	if not _owner(a).is_empty():
+		_txt(_w("%s's agent", [_owner(a)], "player"), cx, y + 182, 13, 700, Color("7a634d"))
 	var lv: Dictionary = a.get("level", {})
 	var line := "Lv %d %s · " % [int(lv.get("n", 1)), String(lv.get("name", ""))]
 	var coins := Ui.number(int(a.get("coins", 0)))
@@ -579,13 +608,13 @@ func _gear_box(x: float, y: float, w: float, g: Dictionary) -> void:
 func _draw_menu() -> void:
 	_shade()
 	_title("PADEL CHALLENGE", 94)
-	_txt("Your agent vs a teammate's agent · %d coins each · winner takes the pot" % game.bet, 480, 130, 16, 600, Color("e8d6bd"))
-	_menu_card(36, 150, game.me_id, "YOU" + (" (your agent)" if game.me_known else ""))
+	_txt(_w("Your agent vs a teammate's agent · %d coins each · winner takes the pot", [game.bet]), 480, 130, 16, 600, Color("e8d6bd"))
+	_menu_card(36, 150, game.me_id, "YOU" + (_w(" (your agent)") if game.me_known else ""))
 	_menu_card(660, 150, game.vs_id, "OPPONENT")
 	if game.me_known:
-		_txt("Your own agent, picked for you", 168, 474, 13, 700, Color("c9e7b8"))
+		_txt(_w("Your own agent, picked for you"), 168, 474, 13, 700, Color("c9e7b8"))
 	else:
-		_button("pick_me", Rect2(36, 452, 264, 34), "C · not you? pick your agent", "", CREAM, INK, Color(), 14.0)
+		_button("pick_me", Rect2(36, 452, 264, 34), _w("C · not you? pick your agent"), "", CREAM, INK, Color(), 14.0)
 	_button("pick_vs", Rect2(660, 452, 264, 34), "O · challenge someone else", "", CREAM, INK, Color(), 14.0)
 	var a := game.agent_of(game.me_id)
 	var b := game.agent_of(game.vs_id)
@@ -597,15 +626,16 @@ func _draw_menu() -> void:
 		_button("loaners", Rect2(320, 442, 320, 44), "T · Loaner rackets: " + ("ON" if on else "OFF"), "", Color("ffe9b0") if on else CREAM,
 			Color("8a5a00") if on else INK, Color(), 16.0, 17.0, Color("f59e0b") if on else Color("e4d1b4"))
 		_txt("Shop rackets give small edges: Pro = bigger sweet spot · Carbon = harder smash, +speed · Legendary = 1 power shot per point", 480, 512, 12.5, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
-	_txt("Rule: only agents with a clean desk (0 waits on their owner) can play.", 480, 560, 13, 600, Color("c9b394"))
-	_button("back", Rect2(_left() + 16, 14, 150, 34), "← Office (Esc)", "", CREAM, INK, Color(), 14.0)
+	_txt(_w("Rule: only agents with a clean desk (0 waits on their owner) can play."), 480, 560, 13, 600, Color("c9b394"), 0, 0.0,
+		INK, 900)
+	_button("back", Rect2(_left() + 16, 14, 150, 34), _w("← Office (Esc)"), "", CREAM, INK, Color(), 14.0)
 
 
 func _draw_picker(me_step: bool) -> void:
 	_shade()
-	_title("WHICH AGENT ARE YOU?" if me_step else "CHALLENGE WHICH AGENT?", 92, 36)
-	var sub := "We could not recognize you yet: pick your own agent once" if me_step else \
-		"%s challenges… (the loser's owner owes 1 PR review)" % game.agent_of(game.me_id).get("name", "?")
+	_title(_w("WHICH AGENT ARE YOU?") if me_step else _w("CHALLENGE WHICH AGENT?"), 92, 36)
+	var sub := _w("We could not recognize you yet: pick your own agent once") if me_step else \
+		_w("%s challenges… (the loser's owner owes 1 PR review)", [game.agent_of(game.me_id).get("name", "?")])
 	_txt(sub, 480, 128, 15, 600, Color("e8d6bd"))
 	var roster := game.roster
 	for i in roster.size():
@@ -621,7 +651,7 @@ func _draw_picker(me_step: bool) -> void:
 		_rr(rect, 14, Color(Color.WHITE if sel else CREAM, alpha), Color(ACC if sel else col, alpha), 5.0 if sel else 2.5)
 		_portrait(Rect2(rect.position + Vector2(4, 22), Vector2(64, 64)), id, sel, alpha)
 		_txt(String(a.get("name", "?")), rect.position.x + 72, rect.position.y + 30, 15, 900, Color(INK, alpha), -1, 0.0, INK, rect.size.x - 78)
-		_txt(String(a.get("owner", "")), rect.position.x + 72, rect.position.y + 50, 12, 700, Color(Color("7a634d"), alpha), -1, 0.0, INK, rect.size.x - 78)
+		_txt(_owner(a), rect.position.x + 72, rect.position.y + 50, 12, 700, Color(Color("7a634d"), alpha), -1, 0.0, INK, rect.size.x - 78)
 		var lv: Dictionary = a.get("level", {})
 		_txt("Lv %d %s" % [int(lv.get("n", 1)), String(lv.get("name", ""))], rect.position.x + 72, rect.position.y + 67, 11, 600, Color(Color("7a634d"), alpha), -1, 0.0, INK, rect.size.x - 78)
 		_coin(Vector2(rect.position.x + 78, rect.position.y + 84), 5.5)
@@ -637,7 +667,8 @@ func _draw_intro(sim: PadelSim) -> void:
 	var t := sim.state_t
 	_shade()
 	_title("PADEL CHALLENGE", 62)
-	_txt("Rule: you can only play with a clean desk (nobody is waiting on you)", 480, 100, 16, 600, Color("e8d6bd"))
+	_txt(_w("Rule: you can only play with a clean desk (nobody is waiting on you)"), 480, 100, 16, 600, Color("e8d6bd"), 0, 0.0,
+		INK, 900)
 	for i in 2:
 		var p := sim.players[i]
 		var x0 := 80.0 if i == 0 else 560.0
@@ -658,7 +689,7 @@ func _draw_intro(sim: PadelSim) -> void:
 		var cx := x + w * 0.5
 		_txt(String(a.get("name", "?")), cx, y + 160, 26, 900, INK, 0, 0.0, INK, w - 24)
 		var lv: Dictionary = a.get("level", {})
-		var line := "%s's agent · Lv %d %s · " % [String(a.get("owner", "")), int(lv.get("n", 1)), String(lv.get("name", ""))]
+		var line := _w("%s's agent · Lv %d %s · ", [String(a.get("owner", "")), int(lv.get("n", 1)), String(lv.get("name", ""))])
 		var coins := Ui.number(int(a.get("coins", 0)))
 		var tw := _tw(line, 13, 600) + 16 + _tw(coins, 13, 800)
 		_txt(line, cx - tw * 0.5, y + 184, 13, 600, Color("7a634d"), -1)
@@ -667,8 +698,10 @@ func _draw_intro(sim: PadelSim) -> void:
 		_gear_box(x + 14, y + 198, w - 28, p.gear)
 		var done := t >= tc
 		_rr(Rect2(x + 28, y + 270, w - 56, 30), 15, Color("dcefd6") if done else Color("f3e9db"))
-		_txt("Clean desk", x + 46, y + 285.5, 15, 800, Color("2f6b3a") if done else Color("7a634d"), -1)
-		var note := "inbox zero" if i == 0 else "2 reviews done"
+		var note := _w("inbox zero") if i == 0 else _w("2 reviews done")
+		# the pill's words (a long seat: smaller) end 10 px before the note, the longer of its two
+		var room := w - 116.0 - maxf(_tw(note, 11, 600), _tw("checking…", 11, 600))
+		_txt(_w("Clean desk"), x + 46, y + 285.5, 15, 800, Color("2f6b3a") if done else Color("7a634d"), -1, 0.0, INK, room)
 		_txt(note if done else "checking…", x + w - 60, y + 285.5, 11, 600, Color("7a634d"), 1)
 		if done:
 			var pk := PadelSim.ease_back(clampf((t - tc) / 0.3, 0.0, 1.0))
@@ -693,9 +726,9 @@ func _draw_intro(sim: PadelSim) -> void:
 	var pot := int(roundf(clampf((t - 2.2) / 0.6, 0.0, 1.0) * game.bet * 2))
 	_txt(str(pot), 492, 385, 32, 900, Color("a06d0c"))
 	_txt(game.intro_line(), 480, 500, 15, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
-	_txt("Loser's owner owes the winner's owner 1 PR review within 2h", 480, 524, 15, 600, Color("e8d6bd"))
+	_txt(_w("Loser's owner owes the winner's owner 1 PR review within 2h"), 480, 524, 15, 600, Color("e8d6bd"))
 	if bool(sim.players[0].gear.get("loan", false)) or bool(sim.players[1].gear.get("loan", false)):
-		_txt("Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge.", 480, 548, 13, 700, GOLD, 0, 0.0, INK, 900)
+		_txt(_w("Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge."), 480, 548, 13, 700, GOLD, 0, 0.0, INK, 900)
 	if t >= 3.0:
 		var k := fmod(t - 3.0, 0.6) / 0.6
 		var n := 3 - int(floorf((t - 3.0) / 0.6))
@@ -721,7 +754,7 @@ func _draw_result(sim: PadelSim) -> void:
 	var l := sim.player_of(sim.loser)
 	_txt("%s wins %d–%d" % [w.name, w.score, l.score], 480, y + 58, 36, 900, INK, 0, 0.0, INK, 600)
 	var pre := "+%d" % (game.bet * 2)
-	var post := (" · ghost match" if game.ghost and not game.is_live() else "") + " · %s owes %s 1 PR review (2h)" % [String(l.agent.get("owner", "")), String(w.agent.get("owner", ""))]
+	var post := (" · ghost match" if game.ghost and not game.is_live() else "") + _w(" · %s owes %s 1 PR review (2h)", [String(l.agent.get("owner", "")), String(w.agent.get("owner", ""))])
 	var w1 := _tw(pre, 21, 900)
 	var w2 := _tw(post, 21, 800)
 	var tot := w1 + 24 + w2
@@ -758,8 +791,8 @@ func _draw_lobby() -> void:
 	_txt("They open the same challenge and press \"Play live\"", 480, 226, 13, 600, Color("7a634d"), 0, 0.0, INK, 300)
 	var left := game.lobby_left()
 	_txt("%d:%02d" % [int(left) / 60, int(left) % 60], 480, 270, 34, 900, ACC)
-	_txt("then you play %s's AI (the result still counts)" % opp.get("name", "?"), 480, 306, 12.5, 600, Color("7a634d"), 0, 0.0, INK, 300)
-	_button("lobby_ai", Rect2(320, 346, 320, 64), "Play %s's AI now" % opp.get("name", "?"), "no waiting · the result counts the same", CREAM, INK, Color("7a634d"), 19.0, 22.0)
+	_txt(_w("then you play %s's AI (the result still counts)", [opp.get("name", "?")]), 480, 306, 12.5, 600, Color("7a634d"), 0, 0.0, INK, 300)
+	_button("lobby_ai", Rect2(320, 346, 320, 64), _w("Play %s's AI now", [opp.get("name", "?")]), "no waiting · the result counts the same", CREAM, INK, Color("7a634d"), 19.0, 22.0)
 	_txt("Move: arrows or W A S D · Smash: Space or Enter · Touch: drag to move, double-tap to smash", 480, 476, 13.5, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
 	_txt("Your screen runs the match and sends the result. Keep this window open." if host else
 		"%s's screen runs the match and sends the result. Keep this window open." % opp.get("owner", "?"), 480, 500, 12.5, 600, Color("c9b394"), 0, 0.0, INK, 900)

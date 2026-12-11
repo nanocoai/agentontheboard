@@ -1,0 +1,14 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/large_square_pattern_01/large_square_pattern_01_diff_1k.jpg" id="1_7238k"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/large_square_pattern_01/large_square_pattern_01_nor_gl_1k.jpg" id="2_wu2s0"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/large_square_pattern_01/large_square_pattern_01_arm_1k.jpg" id="3_plh07"]
+
+[resource]
+resource_name = "paving"
+albedo_texture = ExtResource("1_7238k")
+orm_texture = ExtResource("3_plh07")
+normal_enabled = true
+normal_texture = ExtResource("2_wu2s0")
+uv1_scale = Vector3(0.33333334, 0.33333334, 0.33333334)
+texture_filter = 5

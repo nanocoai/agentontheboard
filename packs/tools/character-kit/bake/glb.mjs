@@ -77,12 +77,13 @@ export function buildDocument(payload, src, o) {
     if (m.map && tex[m.map]) { mat.setBaseColorTexture(tex[m.map]); wrap(mat.getBaseColorTextureInfo(), m.map); }
     if (m.emissiveMap && tex[m.emissiveMap]) { mat.setEmissiveTexture(tex[m.emissiveMap]); wrap(mat.getEmissiveTextureInfo(), m.emissiveMap); }
     if (m.normalMap && tex[m.normalMap]) { mat.setNormalTexture(tex[m.normalMap]).setNormalScale(m.normalScale); wrap(mat.getNormalTextureInfo(), m.normalMap); }
+    if (m.roughnessMap && tex[m.roughnessMap]) { mat.setMetallicRoughnessTexture(tex[m.roughnessMap]); wrap(mat.getMetallicRoughnessTextureInfo(), m.roughnessMap); } // roughness in G, metalness in B (glTF)
     const x = {}; if (m.renderOrder) x.renderOrder = m.renderOrder; if (m.polygonOffset) x.polygonOffset = m.polygonOffset; if (!m.depthWrite) x.depthWrite = false;
     if (m.envMapIntensity != null) x.envMapIntensity = m.envMapIntensity; if (m.clearcoat > 0) x.clearcoat = [m.clearcoat, m.clearcoatRoughness]; // Godot's importer skips the clearcoat extension
     if (Object.keys(x).length) mat.setExtras(x);
     return mat;
   }
-  const hasTex = (m) => !!(m.source || m.map || m.emissiveMap || m.normalMap);
+  const hasTex = (m) => !!(m.source || m.map || m.emissiveMap || m.normalMap || m.roughnessMap);
 
   // ---- the skinned body: one primitive per material ----
   const bodyMesh = doc.createMesh(payload.id);

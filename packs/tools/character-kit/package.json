@@ -8,8 +8,10 @@
   "scripts": {
     "bake": "node bake.mjs",
     "bake:default": "node bake.mjs bots pets --out ../../default/cast",
+    "bake:athletes": "node bake.mjs robots --out ../../athletes/cast",
     "check": "node check.mjs",
-    "check:default": "node check.mjs ../../default/cast"
+    "check:default": "node check.mjs ../../default/cast",
+    "check:athletes": "node check.mjs ../../athletes/cast"
   },
   "engines": {
     "node": ">=22"

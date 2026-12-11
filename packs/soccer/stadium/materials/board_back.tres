@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/paint.png" id="1_8vc3u"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg" id="2_uwyxb"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/blue_metal_plate/blue_metal_plate_arm_1k.jpg" id="3_fn26p"]
+
+[resource]
+resource_name = "board_back"
+albedo_color = Color(0.2, 0.21, 0.23, 1)
+albedo_texture = ExtResource("1_8vc3u")
+orm_texture = ExtResource("3_fn26p")
+normal_enabled = true
+normal_texture = ExtResource("2_uwyxb")
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+texture_filter = 5

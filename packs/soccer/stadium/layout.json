@@ -1,0 +1,2474 @@
+{
+  "id": "soccer_stadium",
+  "name": "Club ground",
+  "units": "m",
+  "axes": "+X east along the pitch (toward goal B), +Z south toward the main camera, +Y up; the centre spot is the origin",
+  "generator": "client/tools/build_stadium.gd (the place kit, client/tools/place_kit.gd); do not edit by hand",
+  "navigation": "stadium/navigation.json",
+  "match_area": {
+    "sport": "soccer",
+    "centre": [
+      0,
+      0,
+      0
+    ],
+    "size": [
+      30.0,
+      20.0
+    ],
+    "yaw": 0,
+    "goal": {
+      "width": 2.40000009536743,
+      "height": 1.70000004768372,
+      "depth": 1.0
+    },
+    "penalty_area": [
+      5.5,
+      11.0
+    ],
+    "goal_area": [
+      2.0,
+      5.0
+    ],
+    "penalty_spot": 4.0,
+    "centre_circle": 3.0,
+    "line_width": 0.1,
+    "run_off": 1.5,
+    "camera": "broadcast"
+  },
+  "seats": [
+    {
+      "id": "stand_r1_s17",
+      "group": "stands",
+      "position": [
+        0.275,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 0,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s15",
+      "group": "stands",
+      "position": [
+        -0.825,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 1,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s19",
+      "group": "stands",
+      "position": [
+        1.375,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 2,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s13",
+      "group": "stands",
+      "position": [
+        -1.925,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 3,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s21",
+      "group": "stands",
+      "position": [
+        2.475,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 4,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s17",
+      "group": "stands",
+      "position": [
+        0.275,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 5,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s11",
+      "group": "stands",
+      "position": [
+        -3.025,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 6,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s15",
+      "group": "stands",
+      "position": [
+        -0.825,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 7,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s23",
+      "group": "stands",
+      "position": [
+        3.575,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 8,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s19",
+      "group": "stands",
+      "position": [
+        1.375,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 9,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s09",
+      "group": "stands",
+      "position": [
+        -4.125,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 10,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s13",
+      "group": "stands",
+      "position": [
+        -1.925,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 11,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s25",
+      "group": "stands",
+      "position": [
+        4.675,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 12,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s21",
+      "group": "stands",
+      "position": [
+        2.475,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 13,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s17",
+      "group": "stands",
+      "position": [
+        0.275,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 14,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s07",
+      "group": "stands",
+      "position": [
+        -5.225,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 15,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s11",
+      "group": "stands",
+      "position": [
+        -3.025,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 16,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s15",
+      "group": "stands",
+      "position": [
+        -0.825,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 17,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s27",
+      "group": "stands",
+      "position": [
+        5.775,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 18,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s23",
+      "group": "stands",
+      "position": [
+        3.575,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 19,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s19",
+      "group": "stands",
+      "position": [
+        1.375,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 20,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s05",
+      "group": "stands",
+      "position": [
+        -6.325,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 21,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s09",
+      "group": "stands",
+      "position": [
+        -4.125,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 22,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s13",
+      "group": "stands",
+      "position": [
+        -1.925,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 23,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s29",
+      "group": "stands",
+      "position": [
+        6.875,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 24,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s25",
+      "group": "stands",
+      "position": [
+        4.675,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 25,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s21",
+      "group": "stands",
+      "position": [
+        2.475,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 26,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s03",
+      "group": "stands",
+      "position": [
+        -7.425,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 27,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s17",
+      "group": "stands",
+      "position": [
+        0.275,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 28,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s07",
+      "group": "stands",
+      "position": [
+        -5.225,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 29,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s11",
+      "group": "stands",
+      "position": [
+        -3.025,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 30,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s31",
+      "group": "stands",
+      "position": [
+        7.975,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 31,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s15",
+      "group": "stands",
+      "position": [
+        -0.825,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 32,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s27",
+      "group": "stands",
+      "position": [
+        5.775,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 33,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r1_s4",
+      "group": "stands",
+      "position": [
+        -18.67,
+        0.3,
+        0.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 34,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s23",
+      "group": "stands",
+      "position": [
+        3.575,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 35,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s01",
+      "group": "stands",
+      "position": [
+        -8.525,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 36,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s19",
+      "group": "stands",
+      "position": [
+        1.375,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 37,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s05",
+      "group": "stands",
+      "position": [
+        -6.325,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 38,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s09",
+      "group": "stands",
+      "position": [
+        -4.125,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 39,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r1_s33",
+      "group": "stands",
+      "position": [
+        9.075,
+        0.45,
+        -14.725
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 40,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s13",
+      "group": "stands",
+      "position": [
+        -1.925,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 41,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s29",
+      "group": "stands",
+      "position": [
+        6.875,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 42,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s25",
+      "group": "stands",
+      "position": [
+        4.675,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 43,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s21",
+      "group": "stands",
+      "position": [
+        2.475,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 44,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r1_s3",
+      "group": "stands",
+      "position": [
+        -18.67,
+        0.3,
+        -1.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 45,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r1_s5",
+      "group": "stands",
+      "position": [
+        -18.67,
+        0.3,
+        1.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 46,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s03",
+      "group": "stands",
+      "position": [
+        -7.425,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 47,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s07",
+      "group": "stands",
+      "position": [
+        -5.225,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 48,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s11",
+      "group": "stands",
+      "position": [
+        -3.025,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 49,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s31",
+      "group": "stands",
+      "position": [
+        7.975,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 50,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s27",
+      "group": "stands",
+      "position": [
+        5.775,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 51,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r2_s4",
+      "group": "stands",
+      "position": [
+        -19.57,
+        0.62,
+        0.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 52,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s23",
+      "group": "stands",
+      "position": [
+        3.575,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 53,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s01",
+      "group": "stands",
+      "position": [
+        -8.525,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 54,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s05",
+      "group": "stands",
+      "position": [
+        -6.325,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 55,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r1_s2",
+      "group": "stands",
+      "position": [
+        -18.67,
+        0.3,
+        -3.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 56,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r1_s6",
+      "group": "stands",
+      "position": [
+        -18.67,
+        0.3,
+        3.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 57,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s09",
+      "group": "stands",
+      "position": [
+        -4.125,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 58,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r2_s33",
+      "group": "stands",
+      "position": [
+        9.075,
+        0.87,
+        -15.575
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 59,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s29",
+      "group": "stands",
+      "position": [
+        6.875,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 60,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s25",
+      "group": "stands",
+      "position": [
+        4.675,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 61,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r2_s3",
+      "group": "stands",
+      "position": [
+        -19.57,
+        0.62,
+        -1.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 62,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r2_s5",
+      "group": "stands",
+      "position": [
+        -19.57,
+        0.62,
+        1.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 63,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s03",
+      "group": "stands",
+      "position": [
+        -7.425,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 64,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s07",
+      "group": "stands",
+      "position": [
+        -5.225,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 65,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r1_s1",
+      "group": "stands",
+      "position": [
+        -18.67,
+        0.3,
+        -4.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 66,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r1_s7",
+      "group": "stands",
+      "position": [
+        -18.67,
+        0.3,
+        4.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 67,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s31",
+      "group": "stands",
+      "position": [
+        7.975,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 68,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s27",
+      "group": "stands",
+      "position": [
+        5.775,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 69,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r3_s4",
+      "group": "stands",
+      "position": [
+        -20.47,
+        0.94,
+        0.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 70,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s01",
+      "group": "stands",
+      "position": [
+        -8.525,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 71,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s05",
+      "group": "stands",
+      "position": [
+        -6.325,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 72,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r2_s2",
+      "group": "stands",
+      "position": [
+        -19.57,
+        0.62,
+        -3.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 73,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r2_s6",
+      "group": "stands",
+      "position": [
+        -19.57,
+        0.62,
+        3.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 74,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r3_s33",
+      "group": "stands",
+      "position": [
+        9.075,
+        1.29,
+        -16.425
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 75,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s29",
+      "group": "stands",
+      "position": [
+        6.875,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 76,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r3_s3",
+      "group": "stands",
+      "position": [
+        -20.47,
+        0.94,
+        -1.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 77,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r3_s5",
+      "group": "stands",
+      "position": [
+        -20.47,
+        0.94,
+        1.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 78,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s03",
+      "group": "stands",
+      "position": [
+        -7.425,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 79,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r2_s1",
+      "group": "stands",
+      "position": [
+        -19.57,
+        0.62,
+        -4.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 80,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r2_s7",
+      "group": "stands",
+      "position": [
+        -19.57,
+        0.62,
+        4.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 81,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s31",
+      "group": "stands",
+      "position": [
+        7.975,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 82,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s01",
+      "group": "stands",
+      "position": [
+        -8.525,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 83,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r3_s2",
+      "group": "stands",
+      "position": [
+        -20.47,
+        0.94,
+        -3.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 84,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r3_s6",
+      "group": "stands",
+      "position": [
+        -20.47,
+        0.94,
+        3.0
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 85,
+      "floor": "ground"
+    },
+    {
+      "id": "stand_r4_s33",
+      "group": "stands",
+      "position": [
+        9.075,
+        1.71,
+        -17.275
+      ],
+      "facing": 0.0,
+      "pose": "sit",
+      "fill_order": 86,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r3_s1",
+      "group": "stands",
+      "position": [
+        -20.47,
+        0.94,
+        -4.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 87,
+      "floor": "ground"
+    },
+    {
+      "id": "terrace_r3_s7",
+      "group": "stands",
+      "position": [
+        -20.47,
+        0.94,
+        4.5
+      ],
+      "facing": 1.5707963267949,
+      "pose": "sit",
+      "fill_order": 88,
+      "floor": "ground"
+    },
+    {
+      "id": "bench_home_1",
+      "floor": "ground",
+      "group": "bench_home",
+      "position": [
+        -6.32,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_home_2",
+      "floor": "ground",
+      "group": "bench_home",
+      "position": [
+        -5.66,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_home_3",
+      "floor": "ground",
+      "group": "bench_home",
+      "position": [
+        -5.0,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_home_4",
+      "floor": "ground",
+      "group": "bench_home",
+      "position": [
+        -4.34,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_home_5",
+      "floor": "ground",
+      "group": "bench_home",
+      "position": [
+        -3.68,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_away_1",
+      "floor": "ground",
+      "group": "bench_away",
+      "position": [
+        3.68,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_away_2",
+      "floor": "ground",
+      "group": "bench_away",
+      "position": [
+        4.34,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_away_3",
+      "floor": "ground",
+      "group": "bench_away",
+      "position": [
+        5.0,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_away_4",
+      "floor": "ground",
+      "group": "bench_away",
+      "position": [
+        5.66,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "bench_away_5",
+      "floor": "ground",
+      "group": "bench_away",
+      "position": [
+        6.32,
+        0.06,
+        -13.03
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "warmup_1",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        18.4,
+        0.0,
+        -3.2
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_2",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        18.4,
+        0.0,
+        -0.4
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_3",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        18.4,
+        0.0,
+        2.4
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_4",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        18.4,
+        0.0,
+        5.2
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_5",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        20.0,
+        0.0,
+        -3.2
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_6",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        20.0,
+        0.0,
+        -0.4
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_7",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        20.0,
+        0.0,
+        2.4
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_8",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        20.0,
+        0.0,
+        5.2
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_9",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        21.6,
+        0.0,
+        -3.2
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_10",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        21.6,
+        0.0,
+        -0.4
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_11",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        21.6,
+        0.0,
+        2.4
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "warmup_12",
+      "floor": "ground",
+      "group": "warmup",
+      "position": [
+        21.6,
+        0.0,
+        5.2
+      ],
+      "facing": -1.5707963267949,
+      "pose": "stand"
+    },
+    {
+      "id": "clubhouse_1",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        19.8,
+        0.2,
+        -9.52
+      ],
+      "facing": 3.1416,
+      "pose": "sit"
+    },
+    {
+      "id": "clubhouse_2",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        20.8,
+        0.2,
+        -10.88
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "clubhouse_3",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        22.4,
+        0.2,
+        -9.52
+      ],
+      "facing": 3.1416,
+      "pose": "sit"
+    },
+    {
+      "id": "clubhouse_4",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        23.4,
+        0.2,
+        -10.88
+      ],
+      "facing": 0.0,
+      "pose": "sit"
+    },
+    {
+      "id": "clubhouse_5",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        19.6,
+        0.2,
+        -11.4
+      ],
+      "facing": -0.5,
+      "pose": "stand"
+    },
+    {
+      "id": "clubhouse_6",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        21.1,
+        0.2,
+        -11.35
+      ],
+      "facing": 0.4,
+      "pose": "stand"
+    },
+    {
+      "id": "clubhouse_7",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        24.6,
+        0.2,
+        -9.9
+      ],
+      "facing": -1.2,
+      "pose": "stand"
+    },
+    {
+      "id": "clubhouse_8",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        25.9,
+        0.2,
+        -11.2
+      ],
+      "facing": 0.6,
+      "pose": "stand"
+    },
+    {
+      "id": "clubhouse_9",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        26.9,
+        0.2,
+        -11.0
+      ],
+      "facing": -0.4,
+      "pose": "stand"
+    },
+    {
+      "id": "clubhouse_10",
+      "floor": "ground",
+      "group": "clubhouse",
+      "position": [
+        27.6,
+        0.2,
+        -10.0
+      ],
+      "facing": -0.9,
+      "pose": "stand"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "pitch",
+      "floor": "ground",
+      "purpose": "pitch",
+      "bounds": [
+        [
+          -16.5,
+          0,
+          -11.5
+        ],
+        [
+          16.5,
+          3,
+          11.5
+        ]
+      ]
+    },
+    {
+      "id": "stand",
+      "floor": "ground",
+      "purpose": "stands",
+      "bounds": [
+        [
+          -10.5,
+          0,
+          -18.0
+        ],
+        [
+          10.5,
+          5.44999980926514,
+          -14.3
+        ]
+      ]
+    },
+    {
+      "id": "terrace",
+      "floor": "ground",
+      "purpose": "stands",
+      "bounds": [
+        [
+          -20.9,
+          0,
+          -6.5
+        ],
+        [
+          -18.2,
+          2.2,
+          6.5
+        ]
+      ]
+    },
+    {
+      "id": "bench_home",
+      "floor": "ground",
+      "purpose": "bench",
+      "bounds": [
+        [
+          -6.8,
+          0,
+          -13.4499998092651
+        ],
+        [
+          -3.2,
+          2.2,
+          -12.0500001907349
+        ]
+      ]
+    },
+    {
+      "id": "bench_away",
+      "floor": "ground",
+      "purpose": "bench",
+      "bounds": [
+        [
+          3.2,
+          0,
+          -13.4499998092651
+        ],
+        [
+          6.8,
+          2.2,
+          -12.0500001907349
+        ]
+      ]
+    },
+    {
+      "id": "warmup",
+      "floor": "ground",
+      "purpose": "warmup",
+      "bounds": [
+        [
+          17.3999996185303,
+          0,
+          -5.5
+        ],
+        [
+          23.5,
+          2.5,
+          9.5
+        ]
+      ]
+    },
+    {
+      "id": "clubhouse",
+      "floor": "ground",
+      "purpose": "clubhouse",
+      "bounds": [
+        [
+          18.3999996185303,
+          0,
+          -19.1000003814697
+        ],
+        [
+          28.3999996185303,
+          5.0,
+          -9.3
+        ]
+      ]
+    },
+    {
+      "id": "shop",
+      "floor": "ground",
+      "purpose": "shop",
+      "bounds": [
+        [
+          18.4999996185303,
+          0,
+          -13.6000003814697
+        ],
+        [
+          21.9,
+          2.8,
+          -11.0000003814697
+        ]
+      ]
+    },
+    {
+      "id": "board",
+      "floor": "ground",
+      "purpose": "board",
+      "bounds": [
+        [
+          25.0999996185303,
+          0,
+          -12.4000003814697
+        ],
+        [
+          27.5000007629395,
+          2.5,
+          -11.2000003814697
+        ]
+      ]
+    },
+    {
+      "id": "standing",
+      "floor": "ground",
+      "purpose": "standing",
+      "bounds": [
+        [
+          -16.0,
+          0,
+          13.3000001907349
+        ],
+        [
+          16.0,
+          2.0,
+          16.5
+        ]
+      ]
+    }
+  ],
+  "signs": [
+    {
+      "id": "scoreboard",
+      "kind": "scoreboard",
+      "content": "the scoreboard on the stand's roof: the world's name, the teams and the score",
+      "position": [
+        0.0,
+        7.2,
+        -15.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        5.59999990463257,
+        2.09999990463257
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "club_name",
+      "kind": "club_name",
+      "content": "the name board on the clubhouse's roof: the world's name",
+      "position": [
+        23.4,
+        5.85,
+        -15.52
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        6.40000009536743,
+        0.899999976158142
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "cameras": [
+    {
+      "id": "default",
+      "position": [
+        46.354,
+        24.61,
+        32.494
+      ],
+      "target": [
+        18.0,
+        0.5,
+        -8.0
+      ],
+      "fov": 22.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "view": "overview",
+      "name": "Overview",
+      "purpose": "desktop and laptop screens: the clubhouse's side of the ground from the south-east, close enough to see people (the stand, the benches, the warm-up and the clubhouse's terrace); the west end of the pitch is out of the picture until the camera is turned or zoomed out"
+    },
+    {
+      "id": "phone",
+      "position": [
+        0.702,
+        26.363,
+        26.828
+      ],
+      "target": [
+        18.5,
+        0.5,
+        -4.0
+      ],
+      "fov": 34.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "portrait_fov": 42.0,
+      "dist_mul": {
+        "landscape": 0.62,
+        "portrait": 0.945
+      },
+      "purpose": "phones and narrow windows: the clubhouse, its terrace and the warm-up from the south-west, close enough to see people; the pitch is a drag, a pinch or a pan away"
+    },
+    {
+      "id": "tv",
+      "position": [
+        18.345,
+        48.528,
+        68.39
+      ],
+      "target": [
+        3.0,
+        0.6,
+        -3.8
+      ],
+      "fov": 22.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "purpose": "TV mode: the whole ground, fitted"
+    },
+    {
+      "id": "tv_tall",
+      "position": [
+        13.533,
+        61.025,
+        54.065
+      ],
+      "target": [
+        3.4,
+        0.6,
+        -3.4
+      ],
+      "fov": 40.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "purpose": "TV mode on a tall screen"
+    },
+    {
+      "id": "broadcast",
+      "view": "broadcast",
+      "name": "Broadcast",
+      "position": [
+        0.0,
+        15.0,
+        36.0
+      ],
+      "target": [
+        0.0,
+        0.2,
+        -13.8
+      ],
+      "fov": 30.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "purpose": "the match as TV shows it: from high above the near touchline's middle, both goals, the stand and its scoreboard behind"
+    },
+    {
+      "id": "broadcast_phone",
+      "position": [
+        0.0,
+        27.0,
+        34.0
+      ],
+      "target": [
+        0.0,
+        0.0,
+        -14.1
+      ],
+      "fov": 44.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "purpose": "the broadcast view on a phone: the pitch's middle, the stand and its scoreboard below the HUD"
+    },
+    {
+      "id": "stands",
+      "position": [
+        2.161,
+        9.124,
+        5.06
+      ],
+      "target": [
+        0.0,
+        1.6,
+        -15.5
+      ],
+      "fov": 30.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "view": "stands",
+      "name": "The stand"
+    },
+    {
+      "id": "bench",
+      "position": [
+        -1.128,
+        6.153,
+        3.629
+      ],
+      "target": [
+        0.0,
+        0.9,
+        -12.5
+      ],
+      "fov": 32.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "view": "bench",
+      "name": "The benches"
+    },
+    {
+      "id": "warmup",
+      "position": [
+        31.631,
+        11.421,
+        20.293
+      ],
+      "target": [
+        20.2,
+        0.9,
+        2.0
+      ],
+      "fov": 30.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "view": "warmup",
+      "name": "Warm-up"
+    },
+    {
+      "id": "clubhouse",
+      "position": [
+        31.609,
+        9.024,
+        7.986
+      ],
+      "target": [
+        23.2,
+        1.5,
+        -10.9
+      ],
+      "fov": 30.0,
+      "near": 0.5,
+      "far": 1500.0,
+      "view": "clubhouse",
+      "name": "The clubhouse"
+    }
+  ],
+  "lights": [
+    {
+      "id": "sun",
+      "type": "directional",
+      "position": [
+        -50.0,
+        34.0,
+        44.0
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ],
+      "day": {
+        "colour": "#ffe8c6",
+        "intensity": 4.6
+      },
+      "evening": {
+        "colour": "#9fb4ff",
+        "intensity": 0.6
+      }
+    },
+    {
+      "id": "window_fill",
+      "type": "directional",
+      "position": [
+        30.0,
+        18.0,
+        -28.0
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ],
+      "day": {
+        "colour": "#d6e6ff",
+        "intensity": 0.55
+      },
+      "evening": {
+        "colour": "#5a6aa8",
+        "intensity": 0.22
+      }
+    },
+    {
+      "id": "sky",
+      "type": "hemisphere",
+      "day": {
+        "colour": "#d8e8f6",
+        "ground_colour": "#58733a",
+        "intensity": 0.5
+      },
+      "evening": {
+        "colour": "#4a5a96",
+        "ground_colour": "#161c10",
+        "intensity": 0.32
+      }
+    },
+    {
+      "id": "pool_lantern_1",
+      "type": "pool",
+      "position": [
+        26.35,
+        0.0,
+        -5.0
+      ],
+      "range": 7.0,
+      "evening": {
+        "intensity": 0.6
+      }
+    },
+    {
+      "id": "pool_lantern_2",
+      "type": "pool",
+      "position": [
+        26.35,
+        0.0,
+        4.0
+      ],
+      "range": 7.0,
+      "evening": {
+        "intensity": 0.6
+      }
+    },
+    {
+      "id": "pool_lantern_3",
+      "type": "pool",
+      "position": [
+        26.35,
+        0.0,
+        13.0
+      ],
+      "range": 7.0,
+      "evening": {
+        "intensity": 0.6
+      }
+    },
+    {
+      "id": "pool_terrace_west",
+      "type": "pool",
+      "position": [
+        19.4,
+        0.0,
+        -7.4
+      ],
+      "range": 5.5,
+      "evening": {
+        "intensity": 0.55
+      }
+    },
+    {
+      "id": "pool_terrace_east",
+      "type": "pool",
+      "position": [
+        24.7,
+        0.0,
+        -7.0
+      ],
+      "range": 5.5,
+      "evening": {
+        "intensity": 0.5
+      }
+    },
+    {
+      "id": "pool_deck",
+      "type": "pool",
+      "position": [
+        23.4,
+        0.0,
+        -10.6
+      ],
+      "range": 5.0,
+      "evening": {
+        "intensity": 0.4
+      }
+    },
+    {
+      "id": "pool_bikes",
+      "type": "pool",
+      "position": [
+        29.2,
+        0.0,
+        -8.6
+      ],
+      "range": 4.0,
+      "evening": {
+        "intensity": 0.35
+      }
+    },
+    {
+      "id": "lantern_north",
+      "type": "spot",
+      "position": [
+        26.35,
+        3.7,
+        -5.0
+      ],
+      "target": [
+        26.1,
+        0.0,
+        -3.8
+      ],
+      "range": 8.0,
+      "angle": 78.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 6.0
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 3.0
+    },
+    {
+      "id": "terrace_lamp_east",
+      "type": "spot",
+      "position": [
+        24.55,
+        3.2,
+        -7.75
+      ],
+      "target": [
+        24.35,
+        0.0,
+        -7.8
+      ],
+      "range": 7.0,
+      "angle": 65.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 4.4
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 1.0
+    },
+    {
+      "id": "club_key",
+      "type": "spot",
+      "position": [
+        19.0,
+        4.8,
+        -3.8
+      ],
+      "target": [
+        21.0,
+        0.6,
+        -9.0
+      ],
+      "range": 11.0,
+      "angle": 50.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 9.0
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 1.0
+    },
+    {
+      "id": "lantern_light",
+      "type": "spot",
+      "position": [
+        26.35,
+        3.7,
+        4.0
+      ],
+      "target": [
+        26.35,
+        0.0,
+        4.0
+      ],
+      "range": 9.0,
+      "angle": 65.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 5.0
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 1.0
+    },
+    {
+      "id": "night_flags",
+      "type": "spot",
+      "position": [
+        26.6,
+        6.0,
+        7.0
+      ],
+      "target": [
+        30.2,
+        3.6,
+        0.5
+      ],
+      "range": 16.0,
+      "angle": 44.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 2.6
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 0.5,
+      "layers": [
+        5
+      ]
+    },
+    {
+      "id": "night_bunting_north",
+      "type": "spot",
+      "position": [
+        26.55,
+        3.4,
+        4.15
+      ],
+      "target": [
+        25.85,
+        2.6,
+        5.5
+      ],
+      "range": 5.5,
+      "angle": 65.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 3.3
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 0.5,
+      "layers": [
+        5
+      ]
+    },
+    {
+      "id": "night_bunting_south",
+      "type": "spot",
+      "position": [
+        26.9,
+        3.9,
+        12.7
+      ],
+      "target": [
+        25.85,
+        2.6,
+        10.0
+      ],
+      "range": 5.5,
+      "angle": 60.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 2.3
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 0.5,
+      "layers": [
+        5
+      ]
+    },
+    {
+      "id": "night_drills",
+      "type": "spot",
+      "position": [
+        24.5,
+        4.5,
+        12.5
+      ],
+      "target": [
+        21.5,
+        0.6,
+        8.3
+      ],
+      "range": 9.0,
+      "angle": 40.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 2.3
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 1.0,
+      "layers": [
+        5
+      ]
+    },
+    {
+      "id": "night_front",
+      "type": "spot",
+      "position": [
+        23.4,
+        4.5,
+        -6.6
+      ],
+      "target": [
+        22.4,
+        1.2,
+        -11.2
+      ],
+      "range": 10.3,
+      "angle": 60.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 7.1
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 0.4,
+      "layers": [
+        6
+      ]
+    },
+    {
+      "id": "night_hatch",
+      "type": "spot",
+      "position": [
+        21.9,
+        3.0,
+        -7.0
+      ],
+      "target": [
+        19.9,
+        1.3,
+        -8.6
+      ],
+      "range": 6.0,
+      "angle": 55.0,
+      "colour": "#ffc98c",
+      "day": {
+        "intensity": 0.0
+      },
+      "evening": {
+        "intensity": 4.5
+      },
+      "attenuation": 1.0,
+      "angle_attenuation": 0.6,
+      "layers": [
+        7
+      ]
+    }
+  ],
+  "environment": {
+    "hdri": {
+      "slug": "kloofendal_48d_partly_cloudy_puresky",
+      "source": "Poly Haven (CC0)",
+      "intensity": 0.32,
+      "evening_scale": {
+        "objects": 0.3
+      },
+      "sun": [
+        0.595,
+        0.233
+      ]
+    },
+    "renderer": {
+      "exposure": 1.0
+    },
+    "bloom": {
+      "day": [
+        0.16,
+        0.4,
+        1.9
+      ],
+      "evening": [
+        0.62,
+        0.55,
+        0.9
+      ]
+    },
+    "grade": {
+      "vignette": 0.2,
+      "vignette_evening_add": 0.14,
+      "tint": [
+        1.02,
+        1.0,
+        0.97
+      ]
+    },
+    "background": {
+      "stops": [
+        0,
+        0.55,
+        1
+      ],
+      "day": [
+        "#5d9bd8",
+        "#a7cdee",
+        "#e4eef3"
+      ],
+      "evening": [
+        "#0d1330",
+        "#2a2752",
+        "#6a3d58"
+      ]
+    },
+    "fog": {
+      "near": 80.0,
+      "far": 1000.0,
+      "day": "#c4d6e6",
+      "evening": "#262441"
+    },
+    "evening": {
+      "ease_rate_per_s": 2.2
+    }
+  }
+}

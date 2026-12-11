@@ -7,7 +7,8 @@ extends Node
 ## data only, and its pack.json must name the same id and version. Then nothing in it may reach the app's own
 ## files: no file the app already has, no UID the app already knows (Godot follows a known UID before a path). It
 ## is mounted without replacing any file, its UIDs are registered (Godot reads a mounted pack's files, not its UID
-## list), and scenes from it are cleaned by PackSafety as the office adds them.
+## list), and scenes from it are cleaned by PackSafety as the office adds them. It takes only packs whose id can name
+## a pack (PackIndex.is_pack_id), and not the people of a world this build does not open (FeatureGate.shows_cast).
 ## Autoload "Packs":
 ##   Packs.ensure(Feed.office().get("packs", []))  ...  await Packs.wait_for(["hats"])
 
@@ -24,7 +25,10 @@ var headers := PackedStringArray()
 ## The office server's origin (scheme://host[:port]): downloads from it carry `headers`.
 var server_origin := ""
 
-var _packs := {}   ## id -> {state: "pending" | "ready" | "failed", version, source: "app" | "download", reason}
+## id -> {state: "pending" | "ready" | "failed", version, sha256 (its build's for this platform, "" without one),
+## source: "app" | "download" ("" for a pack this build does not take), reason}: the version and build the feed listed
+## when this run first saw the pack, which is what this run mounts (a newer one waits for the app's next start)
+var _packs := {}
 
 
 ## Starts getting every pack in the feed's list that is not known yet. Returns at once; see wait_for and settled.
@@ -34,12 +38,16 @@ func ensure(list: Array) -> void:
 			continue
 		var p: Dictionary = item
 		var id := String(p.get("id", ""))
-		if PackGuard.own_folders(id).is_empty():
-			push_warning("packs: the feed lists a pack with an id that is not valid (%s)" % id)
+		if not PackIndex.is_pack_id(id):
+			push_warning("packs: the feed lists a pack with an id that is not valid (%s)" % JSON.stringify(id))
 			continue
 		if _packs.has(id):
 			continue
-		_packs[id] = {"state": "pending", "version": String(p.get("version", "")), "source": "", "reason": ""}
+		_packs[id] = {"state": "pending", "version": String(p.get("version", "")),
+			"sha256": String(pick_build(p).get("sha256", "")), "source": "", "reason": ""}
+		if not FeatureGate.shows_cast(id):   # not downloaded, not mounted: none of its bytes reach this build
+			_finish(id, false, "", "it holds the people of a world this build does not open")
+			continue
 		_get_pack(p)
 
 
@@ -60,7 +68,7 @@ func downloaded(id: String) -> bool:
 	return _packs.has(id) and _packs[id]["state"] == "ready" and _packs[id]["source"] == "download"
 
 
-## Every pack the feed listed, with its state: {id: {state, version, source, reason}}.
+## Every pack the feed listed, with its state: {id: {state, version, sha256, source, reason}}.
 func status() -> Dictionary:
 	return _packs.duplicate(true)
 
@@ -75,7 +83,7 @@ func _get_pack(p: Dictionary) -> void:
 	if not _plain_name(version):
 		_finish(id, false, "download", "its version (%s) cannot name a folder" % version)
 		return
-	var build := _pick_build(p)
+	var build := pick_build(p)
 	if build.has("error"):
 		_finish(id, false, "download", build["error"])
 		return
@@ -134,8 +142,8 @@ func _finish(id: String, ok: bool, source: String, reason: String) -> void:
 
 
 ## The build for this platform family (desktop, or mobile on phones and tablets), else the one archive for every
-## platform. {family, url, sha256, size, format} or {error}.
-func _pick_build(p: Dictionary) -> Dictionary:
+## platform. {family, url, sha256, size, format} or {error}. (PipelineWarmer.packs_key reads it too.)
+static func pick_build(p: Dictionary) -> Dictionary:
 	var family := "mobile" if OS.has_feature("mobile") else "desktop"
 	var builds: Variant = p.get("builds", {})
 	var b: Dictionary = {}

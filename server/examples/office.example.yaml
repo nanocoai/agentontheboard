@@ -92,6 +92,10 @@ auth:
   # phones sign in with a code (the device authorization grant, RFC 8628): allow that grant for this client at the
   # provider. Unset: phones use it when the provider offers it; false: never (spec/docs/auth.md)
   device_grant: true
+  # the office in a browser (/play) and the board page sign in through the provider with a client of their own, whose
+  # return addresses are https://office.example.com/play/callback and /board/callback (spec/docs/auth.md). Unset:
+  # these pages offer the apps only
+  web_client_id: agent-office-web
   person_claim: email
   admin_claim: groups
   admin_values: [office-admins]
@@ -104,6 +108,9 @@ server:
   data_dir: ./data
   cors_origins: ["https://office.example.com"]
   trust_proxy: true
+  # where that proxy puts the caller's address: one proxy that adds it last to X-Forwarded-For needs nothing more;
+  # a platform's proxy sets a header (Fly.io: Fly-Client-IP), and two proxies in a row are proxy_hops: 2
+  # client_ip_header: Fly-Client-IP
 
 # Rules: the defaults are in rules/default.yaml; change only what differs.
 rules:

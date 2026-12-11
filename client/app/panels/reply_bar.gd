@@ -50,6 +50,8 @@ func _draw_state() -> void:
 		c.queue_free()
 	var options: Array = (wait.get("reply", {}) as Dictionary).get("options", [])
 	var url := String((wait.get("reply", {}) as Dictionary).get("thread_url", ""))
+	if not WebLink.ok(url):
+		url = ""   # web addresses only (WebLink)
 	match _state:
 		"sent":
 			var l := Ui.label("✅  Sent: " + _sent_text, "MintLabel", true)
@@ -113,7 +115,7 @@ func _draw_state() -> void:
 
 
 func _open_link(url: String) -> Button:
-	var b := Ui.button("Open thread ↗", "Link", func() -> void: OS.shell_open(url))
+	var b := Ui.button("Open thread ↗", "Link", func() -> void: WebLink.open(url))
 	b.tooltip_text = url
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if big else Control.SIZE_SHRINK_BEGIN
 	return b

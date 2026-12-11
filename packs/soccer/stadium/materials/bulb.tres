@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "bulb"
+albedo_color = Color(0.95, 0.93, 0.86, 1)
+roughness = 0.3
+emission_enabled = true
+emission = Color(1, 0.78, 0.5, 1)
+emission_energy_multiplier = 0.12
+metadata/base_energy = 0.12
+metadata/evening_gain = 30.0

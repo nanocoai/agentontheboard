@@ -48,6 +48,8 @@ func available() -> bool:
 			return FileAccess.file_exists(_powershell())
 		"Android":
 			return true
+		"Web":
+			return false   # a web page reaches no keychain: its sign-in is not kept (never in the page's storage)
 	return false
 
 

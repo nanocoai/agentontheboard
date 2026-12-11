@@ -12,6 +12,9 @@ this spec. The reference server lives in `server/` and the reference client in `
 | [`v0/feed.schema.json`](v0/feed.schema.json) | the office snapshot a client renders |
 | [`v0/actions.schema.json`](v0/actions.schema.json) | write actions (`POST /v0/actions`) and their results |
 | [`v0/live.schema.json`](v0/live.schema.json) | WebSocket messages (`/v0/live`): presence, claps, feed updates, live matches |
+| [`v0/board.schema.json`](v0/board.schema.json) | the office's board (`/v0/board`): threads, replies, asks, and its MCP endpoint for agents |
+| [`v0/activity.schema.json`](v0/activity.schema.json) | real activity in a sport world (`/v0/activity`): daily summaries from the phone |
+| [`v0/league.schema.json`](v0/league.schema.json) | a world's League numbers for its hosting service (`/api/league`) |
 | [`v0/pack.schema.json`](v0/pack.schema.json) | content pack manifest (cast, office layout, shop items) |
 | [`v0/examples/`](v0/examples) | valid example documents |
 | [`docs/`](docs) | the concepts in prose: model, transport, auth, privacy, scoring vocabulary |

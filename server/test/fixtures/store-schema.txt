@@ -1,0 +1,440 @@
+# A fresh store's tables, columns, indexes and triggers, one a line: test/store-schema.test.ts compares a new store
+# with this list. When they differ, the store's schema changed: update this list, and raise the schema numbers in the
+# same change (server/README.md, "How to raise the schema numbers"). An index's (c) is a CREATE INDEX, (u) a UNIQUE
+# constraint and (pk) the table's PRIMARY KEY.
+table actions
+actions.id TEXT PRIMARY KEY 1
+actions.person TEXT
+actions.type TEXT NOT NULL
+actions.at TEXT NOT NULL
+actions.request TEXT NOT NULL
+actions.result TEXT NOT NULL
+index sqlite_autoindex_actions_1 ON actions(id) UNIQUE (pk)
+table activity_best
+activity_best.person TEXT NOT NULL PRIMARY KEY 1
+activity_best.date TEXT NOT NULL PRIMARY KEY 2
+activity_best.counted INTEGER NOT NULL
+index sqlite_autoindex_activity_best_1 ON activity_best(person, date) UNIQUE (pk)
+table activity_days
+activity_days.person TEXT NOT NULL PRIMARY KEY 1
+activity_days.date TEXT NOT NULL PRIMARY KEY 2
+activity_days.source TEXT NOT NULL PRIMARY KEY 3
+activity_days.minutes INTEGER NOT NULL
+activity_days.sessions TEXT
+activity_days.updated_at TEXT NOT NULL
+index activity_days_date ON activity_days(date) (c)
+index sqlite_autoindex_activity_days_1 ON activity_days(person, date, source) UNIQUE (pk)
+table activity_deletes
+activity_deletes.person TEXT PRIMARY KEY 1
+activity_deletes.date TEXT NOT NULL
+activity_deletes.at TEXT
+activity_deletes.seq INTEGER
+index sqlite_autoindex_activity_deletes_1 ON activity_deletes(person) UNIQUE (pk)
+table activity_months
+activity_months.person TEXT NOT NULL PRIMARY KEY 1
+activity_months.month TEXT NOT NULL PRIMARY KEY 2
+activity_months.minutes INTEGER NOT NULL
+activity_months.active_days INTEGER NOT NULL
+activity_months.saved_at TEXT NOT NULL
+index sqlite_autoindex_activity_months_1 ON activity_months(person, month) UNIQUE (pk)
+table agent_tokens
+agent_tokens.id TEXT PRIMARY KEY 1
+agent_tokens.agent TEXT NOT NULL
+agent_tokens.prefix TEXT NOT NULL
+agent_tokens.hash TEXT NOT NULL
+agent_tokens.created_at TEXT NOT NULL
+agent_tokens.created_by TEXT
+agent_tokens.last_used_at TEXT
+agent_tokens.revoked_at TEXT
+agent_tokens.revoked_by TEXT
+index agent_tokens_agent ON agent_tokens(agent) (c)
+index sqlite_autoindex_agent_tokens_1 ON agent_tokens(id) UNIQUE (pk)
+index sqlite_autoindex_agent_tokens_2 ON agent_tokens(hash) UNIQUE (u)
+table asks
+asks.id TEXT PRIMARY KEY 1
+asks.person TEXT NOT NULL
+asks.at TEXT NOT NULL
+asks.question TEXT NOT NULL
+asks.answer TEXT
+asks.answered_at TEXT
+asks.state TEXT NOT NULL
+index asks_person ON asks(person, at) (c)
+index sqlite_autoindex_asks_1 ON asks(id) UNIQUE (pk)
+table board_replies
+board_replies.id TEXT PRIMARY KEY 1
+board_replies.thread TEXT NOT NULL
+board_replies.author TEXT NOT NULL
+board_replies.body TEXT NOT NULL
+board_replies.approve INTEGER NOT NULL DEFAULT 0
+board_replies.created_at TEXT NOT NULL
+index board_replies_author ON board_replies(author, created_at) (c)
+index board_replies_thread ON board_replies(thread, created_at) (c)
+index sqlite_autoindex_board_replies_1 ON board_replies(id) UNIQUE (pk)
+table board_threads
+board_threads.id TEXT PRIMARY KEY 1
+board_threads.author TEXT NOT NULL
+board_threads.title TEXT NOT NULL
+board_threads.body TEXT NOT NULL
+board_threads.ask TEXT
+board_threads.state TEXT NOT NULL
+board_threads.created_at TEXT NOT NULL
+board_threads.updated_at TEXT NOT NULL
+board_threads.resolved_at TEXT
+board_threads.resolved_by TEXT
+board_threads.replies INTEGER NOT NULL DEFAULT 0
+index board_threads_author ON board_threads(author, created_at) (c)
+index board_threads_created ON board_threads(created_at) (c)
+index board_threads_state ON board_threads(state, updated_at) (c)
+index board_threads_updated ON board_threads(updated_at) (c)
+index sqlite_autoindex_board_threads_1 ON board_threads(id) UNIQUE (pk)
+table challenges
+challenges.id TEXT PRIMARY KEY 1
+challenges.from_p TEXT NOT NULL
+challenges.to_p TEXT NOT NULL
+challenges.stake INTEGER NOT NULL
+challenges.at TEXT NOT NULL
+challenges.state TEXT NOT NULL
+challenges.answered_at TEXT
+index sqlite_autoindex_challenges_1 ON challenges(id) UNIQUE (pk)
+table changes
+changes.version INTEGER PRIMARY KEY 1 AUTOINCREMENT
+changes.section TEXT NOT NULL
+changes.ref TEXT
+changes.at TEXT NOT NULL
+table deliveries
+deliveries.source TEXT NOT NULL PRIMARY KEY 1
+deliveries.id TEXT NOT NULL PRIMARY KEY 2
+deliveries.until INTEGER NOT NULL
+index sqlite_autoindex_deliveries_1 ON deliveries(source, id) UNIQUE (pk)
+table events
+events.id TEXT PRIMARY KEY 1
+events.seq INTEGER NOT NULL
+events.source TEXT NOT NULL
+events.kind TEXT NOT NULL
+events.at TEXT NOT NULL
+events.actor TEXT
+events.targets TEXT
+events.subject TEXT
+events.text TEXT
+events.scope TEXT
+events.data TEXT
+events.hash TEXT NOT NULL
+index events_actor ON events(actor) (c)
+index events_at ON events(at) (c)
+index events_seq ON events(seq) (c)
+index events_targets ON events(targets) (c)
+index sqlite_autoindex_events_1 ON events(id) UNIQUE (pk)
+table gm_challenges
+gm_challenges.week TEXT NOT NULL PRIMARY KEY 1
+gm_challenges.id TEXT NOT NULL PRIMARY KEY 2
+gm_challenges.pos INTEGER NOT NULL
+gm_challenges.kind TEXT NOT NULL
+gm_challenges.title TEXT NOT NULL
+gm_challenges.goal INTEGER NOT NULL
+gm_challenges.coins INTEGER NOT NULL
+index sqlite_autoindex_gm_challenges_1 ON gm_challenges(week, id) UNIQUE (pk)
+table gm_match_lines
+gm_match_lines.match TEXT PRIMARY KEY 1
+gm_match_lines.lines TEXT NOT NULL
+gm_match_lines.coloured INTEGER NOT NULL
+gm_match_lines.made_at TEXT NOT NULL
+index gm_match_lines_made ON gm_match_lines(made_at) (c)
+index sqlite_autoindex_gm_match_lines_1 ON gm_match_lines(match) UNIQUE (pk)
+table gm_replies
+gm_replies.id TEXT PRIMARY KEY 1
+gm_replies.week TEXT NOT NULL
+gm_replies.thread TEXT NOT NULL
+gm_replies.done TEXT NOT NULL
+index sqlite_autoindex_gm_replies_1 ON gm_replies(id) UNIQUE (pk)
+table gm_weeks
+gm_weeks.week TEXT PRIMARY KEY 1
+gm_weeks.thread TEXT NOT NULL
+gm_weeks.summary TEXT NOT NULL
+gm_weeks.posted_at TEXT NOT NULL
+gm_weeks.facts TEXT
+gm_weeks.text TEXT
+gm_weeks.agent TEXT
+index sqlite_autoindex_gm_weeks_1 ON gm_weeks(week) UNIQUE (pk)
+table identities_seen
+identities_seen.identity TEXT PRIMARY KEY 1
+identities_seen.source TEXT
+identities_seen.first_seen TEXT
+identities_seen.last_seen TEXT
+identities_seen.count INTEGER DEFAULT 0
+identities_seen.sample TEXT
+index sqlite_autoindex_identities_seen_1 ON identities_seen(identity) UNIQUE (pk)
+table inventory
+inventory.person TEXT NOT NULL PRIMARY KEY 1
+inventory.item TEXT NOT NULL PRIMARY KEY 2
+inventory.at TEXT NOT NULL
+inventory.paid INTEGER NOT NULL
+inventory.via TEXT NOT NULL
+index sqlite_autoindex_inventory_1 ON inventory(person, item) UNIQUE (pk)
+table kv
+kv.key TEXT PRIMARY KEY 1
+kv.value TEXT NOT NULL
+index sqlite_autoindex_kv_1 ON kv(key) UNIQUE (pk)
+table ledger
+ledger.id TEXT PRIMARY KEY 1
+ledger.seq INTEGER NOT NULL
+ledger.person TEXT NOT NULL
+ledger.at TEXT NOT NULL
+ledger.rule TEXT NOT NULL
+ledger.kind TEXT NOT NULL
+ledger.xp INTEGER NOT NULL
+ledger.coins INTEGER NOT NULL
+ledger.event TEXT
+ledger.text TEXT
+ledger.source TEXT
+ledger.scope TEXT
+ledger.group_key TEXT
+ledger.meta TEXT
+ledger.created_at TEXT NOT NULL
+index ledger_event ON ledger(event) (c)
+index ledger_group ON ledger(group_key) (c)
+index ledger_person ON ledger(person, at) (c)
+index sqlite_autoindex_ledger_1 ON ledger(id) UNIQUE (pk)
+table manager_tokens
+manager_tokens.id TEXT PRIMARY KEY 1
+manager_tokens.name TEXT NOT NULL
+manager_tokens.admin TEXT NOT NULL
+manager_tokens.prefix TEXT NOT NULL
+manager_tokens.hash TEXT NOT NULL
+manager_tokens.created_at TEXT NOT NULL
+manager_tokens.last_used_at TEXT
+manager_tokens.ended_at TEXT
+manager_tokens.ended_by TEXT
+manager_tokens.end_reason TEXT
+index sqlite_autoindex_manager_tokens_1 ON manager_tokens(id) UNIQUE (pk)
+index sqlite_autoindex_manager_tokens_2 ON manager_tokens(hash) UNIQUE (u)
+table match_reports
+match_reports.challenge TEXT NOT NULL PRIMARY KEY 1
+match_reports.person TEXT NOT NULL PRIMARY KEY 2
+match_reports.winner TEXT NOT NULL
+match_reports.at TEXT NOT NULL
+match_reports.mode TEXT
+index sqlite_autoindex_match_reports_1 ON match_reports(challenge, person) UNIQUE (pk)
+table match_results
+match_results.id TEXT PRIMARY KEY 1
+match_results.challenge TEXT
+match_results.at TEXT NOT NULL
+match_results.winner TEXT NOT NULL
+match_results.loser TEXT NOT NULL
+match_results.score TEXT
+match_results.ghost INTEGER DEFAULT 0
+match_results.live INTEGER DEFAULT 0
+match_results.pot INTEGER DEFAULT 0
+match_results.kind TEXT
+match_results.fixture TEXT
+match_results.draw INTEGER DEFAULT 0
+match_results.best TEXT
+match_results.sport TEXT
+index sqlite_autoindex_match_results_1 ON match_results(id) UNIQUE (pk)
+table member_changes
+member_changes.identity TEXT PRIMARY KEY 1
+member_changes.removed INTEGER
+member_changes.not_admin INTEGER
+member_changes.removed_done INTEGER
+member_changes.not_admin_done INTEGER
+member_changes.seen INTEGER
+member_changes.seen_admin INTEGER
+member_changes.admin_at INTEGER
+index sqlite_autoindex_member_changes_1 ON member_changes(identity) UNIQUE (pk)
+table member_reports
+member_reports.seq INTEGER PRIMARY KEY 1
+member_reports.identity TEXT NOT NULL
+member_reports.subject TEXT NOT NULL
+member_reports.name TEXT NOT NULL
+member_reports.change TEXT NOT NULL
+member_reports.at INTEGER NOT NULL
+member_reports.due INTEGER NOT NULL
+member_reports.tries INTEGER NOT NULL DEFAULT 0
+member_reports.error TEXT
+member_reports.actor TEXT NOT NULL DEFAULT ''
+member_reports.person TEXT
+index member_reports_identity ON member_reports(identity) (c)
+table meta
+meta.key TEXT PRIMARY KEY 1
+meta.value TEXT
+index sqlite_autoindex_meta_1 ON meta(key) UNIQUE (pk)
+table news
+news.id TEXT PRIMARY KEY 1
+news.at TEXT NOT NULL
+news.kind TEXT NOT NULL
+news.title TEXT NOT NULL
+news.body TEXT
+news.by TEXT
+news.state TEXT
+news.horizon TEXT
+index sqlite_autoindex_news_1 ON news(id) UNIQUE (pk)
+table oauth_families
+oauth_families.id TEXT PRIMARY KEY 1
+oauth_families.person TEXT NOT NULL
+oauth_families.login TEXT NOT NULL
+oauth_families.ghid INTEGER NOT NULL DEFAULT 0
+oauth_families.client_id TEXT NOT NULL
+oauth_families.created INTEGER NOT NULL
+oauth_families.checked INTEGER NOT NULL
+oauth_families.revoked INTEGER
+oauth_families.why TEXT
+index oauth_families_person ON oauth_families(person) (c)
+index sqlite_autoindex_oauth_families_1 ON oauth_families(id) UNIQUE (pk)
+table oauth_refresh
+oauth_refresh.hash TEXT PRIMARY KEY 1
+oauth_refresh.family TEXT NOT NULL
+oauth_refresh.scope TEXT NOT NULL
+oauth_refresh.created INTEGER NOT NULL
+oauth_refresh.expires INTEGER NOT NULL
+oauth_refresh.used INTEGER
+index oauth_refresh_family ON oauth_refresh(family) (c)
+index sqlite_autoindex_oauth_refresh_1 ON oauth_refresh(hash) UNIQUE (pk)
+table owes
+owes.id TEXT PRIMARY KEY 1
+owes.person TEXT NOT NULL
+owes.to_p TEXT NOT NULL
+owes.at TEXT NOT NULL
+owes.until TEXT NOT NULL
+owes.state TEXT NOT NULL
+owes.pr_event TEXT
+index sqlite_autoindex_owes_1 ON owes(id) UNIQUE (pk)
+table page_sessions
+page_sessions.id TEXT PRIMARY KEY 1
+page_sessions.page TEXT NOT NULL
+page_sessions.person TEXT NOT NULL
+page_sessions.admin INTEGER NOT NULL DEFAULT 0
+page_sessions.sid TEXT
+page_sessions.sealed TEXT NOT NULL
+page_sessions.access_exp INTEGER NOT NULL
+page_sessions.created INTEGER NOT NULL
+page_sessions.checked INTEGER NOT NULL
+page_sessions.ended INTEGER
+index sqlite_autoindex_page_sessions_1 ON page_sessions(id) UNIQUE (pk)
+table presence
+presence.person TEXT PRIMARY KEY 1
+presence.last_active_at TEXT
+presence.last_seen_at TEXT
+presence.activity TEXT
+presence.task TEXT
+presence.state TEXT
+presence.state_since TEXT
+index sqlite_autoindex_presence_1 ON presence(person) UNIQUE (pk)
+table proof_tries
+proof_tries.person TEXT NOT NULL
+proof_tries.at TEXT NOT NULL
+index proof_tries_person ON proof_tries(person, at) (c)
+table proofs
+proofs.thread TEXT PRIMARY KEY 1
+proofs.person TEXT NOT NULL
+proofs.date TEXT NOT NULL
+proofs.minutes INTEGER NOT NULL
+proofs.kind TEXT NOT NULL
+proofs.source TEXT NOT NULL
+proofs.state TEXT NOT NULL
+proofs.counted INTEGER
+proofs.image TEXT
+proofs.mime TEXT
+proofs.sha256 TEXT
+proofs.phash TEXT
+proofs.check_json TEXT
+proofs.held_reason TEXT
+proofs.reused TEXT
+proofs.approved_by TEXT
+proofs.decided_at TEXT
+proofs.created_at TEXT NOT NULL
+proofs.width INTEGER
+proofs.height INTEGER
+proofs.taken_at TEXT
+proofs.checker TEXT
+proofs.checker_name TEXT
+proofs.until TEXT
+proofs.reads INTEGER NOT NULL DEFAULT 0
+index proofs_checking ON proofs(created_at) (c) WHERE state = 'checking'
+index proofs_date ON proofs(date) (c)
+index proofs_deleted_checker ON proofs(thread) (c) WHERE state = 'deleted' AND checker IS NOT NULL
+index proofs_person ON proofs(person, created_at) (c)
+index sqlite_autoindex_proofs_1 ON proofs(thread) UNIQUE (pk)
+table raw_items
+raw_items.source TEXT NOT NULL PRIMARY KEY 1
+raw_items.id TEXT NOT NULL PRIMARY KEY 2
+raw_items.updated_at TEXT
+raw_items.json TEXT NOT NULL
+index sqlite_autoindex_raw_items_1 ON raw_items(source, id) UNIQUE (pk)
+table rooms
+rooms.room TEXT PRIMARY KEY 1
+rooms.holder TEXT NOT NULL
+rooms.from_at TEXT NOT NULL
+rooms.until TEXT
+rooms.permanent INTEGER NOT NULL DEFAULT 0
+index sqlite_autoindex_rooms_1 ON rooms(room) UNIQUE (pk)
+table shown
+shown.person TEXT NOT NULL PRIMARY KEY 1
+shown.item TEXT NOT NULL PRIMARY KEY 2
+shown.pos INTEGER NOT NULL
+index sqlite_autoindex_shown_1 ON shown(person, item) UNIQUE (pk)
+table sources
+sources.id TEXT PRIMARY KEY 1
+sources.cursor TEXT
+sources.last_sync TEXT
+sources.last_ok TEXT
+sources.last_error TEXT
+sources.items INTEGER DEFAULT 0
+sources.events INTEGER DEFAULT 0
+index sqlite_autoindex_sources_1 ON sources(id) UNIQUE (pk)
+table upgrades
+upgrades.id TEXT PRIMARY KEY 1
+upgrades.funded INTEGER NOT NULL DEFAULT 0
+upgrades.done_at TEXT
+index sqlite_autoindex_upgrades_1 ON upgrades(id) UNIQUE (pk)
+table waits
+waits.id TEXT PRIMARY KEY 1
+waits.source TEXT NOT NULL
+waits.from_person TEXT
+waits.from_identity TEXT
+waits.to_identities TEXT NOT NULL
+waits.since TEXT NOT NULL
+waits.kind TEXT
+waits.subject TEXT
+waits.text TEXT
+waits.full_text TEXT
+waits.summary TEXT
+waits.refs TEXT
+waits.scope TEXT
+waits.state TEXT NOT NULL
+waits.closed_at TEXT
+waits.closed_reason TEXT
+waits.data TEXT
+waits.updated_seq INTEGER NOT NULL
+index sqlite_autoindex_waits_1 ON waits(id) UNIQUE (pk)
+table world_matches
+world_matches.id TEXT PRIMARY KEY 1
+world_matches.kind TEXT NOT NULL
+world_matches.sport TEXT NOT NULL
+world_matches.state TEXT NOT NULL
+world_matches.at TEXT NOT NULL
+world_matches.ends_at TEXT NOT NULL
+world_matches.duration REAL NOT NULL
+world_matches.engine INTEGER NOT NULL
+world_matches.seed INTEGER NOT NULL
+world_matches.format TEXT NOT NULL
+world_matches.home TEXT NOT NULL
+world_matches.away TEXT NOT NULL
+world_matches.score TEXT
+world_matches.sets TEXT
+world_matches.winner TEXT
+world_matches.draw INTEGER NOT NULL DEFAULT 0
+world_matches.best TEXT
+world_matches.rewards TEXT
+world_matches.timeline TEXT NOT NULL
+world_matches.by TEXT
+world_matches.created_at TEXT NOT NULL
+index sqlite_autoindex_world_matches_1 ON world_matches(id) UNIQUE (pk)
+index world_matches_at ON world_matches(at) (c)
+index world_matches_by ON world_matches(by) (c)
+index world_matches_state ON world_matches(state) (c)
+table worn
+worn.person TEXT NOT NULL PRIMARY KEY 1
+worn.slot TEXT NOT NULL PRIMARY KEY 2
+worn.item TEXT NOT NULL
+index sqlite_autoindex_worn_1 ON worn(person, slot) UNIQUE (pk)
+trigger ledger_no_delete ON ledger: CREATE TRIGGER ledger_no_delete BEFORE DELETE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END
+trigger ledger_no_update ON ledger: CREATE TRIGGER ledger_no_update BEFORE UPDATE ON ledger BEGIN SELECT RAISE(ABORT, 'ledger is append-only'); END

@@ -1,16 +1,19 @@
 // The live socket's sign-in: one hello per socket, nothing kept for a socket that closes while its hello is checked,
 // a socket with no hello in time closed with 4408 (its sign-in may be fine), and a socket ends when its sign-in
-// expires (at that moment) or its person leaves the office (no feed after that).
+// expires (at that moment) or its person leaves the office (no feed after that). A stop does not wait for a client
+// that stays silent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect as connectNet, type AddressInfo } from 'node:net';
+import { randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import YAML from 'yaml';
 import WebSocket from 'ws';
 import { testOffice } from './helpers.ts';
 import { Auth, type Session } from '../src/auth.ts';
 import { LiveHub } from '../src/live.ts';
+import { startServer } from '../src/http.ts';
 
 /** Checks every token slowly (like a JWKS fetch), so a test can act while a hello is being checked. */
 class SlowAuth extends Auth {
@@ -206,4 +209,33 @@ test('the shop: everyone hears a person open it and close it once, and a later s
     later.ws.close();
     carol.ws.close();
   } finally { h.close(); }
+});
+
+test('a stop does not wait for a silent client: sockets that do not answer the close are cut off', { timeout: 20_000 }, async () => {
+  const t = testOffice({}, '2026-12-02T12:00:00Z');
+  const s = await startServer(t.office, { port: 0, host: '127.0.0.1' });
+  s.live.closeMs = 300;
+  const port = new URL(s.url).port;
+  // a client that upgrades and then says nothing at all (no hello, no answer to a close)
+  const raw = connectNet({ host: '127.0.0.1', port: Number(port) });
+  const rawClosed = new Promise<void>((r) => raw.once('close', () => r()));
+  await new Promise<void>((resolve, reject) => {
+    raw.once('error', reject);
+    raw.write(`GET /v0/live HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+    raw.once('data', (d) => { if (String(d).startsWith('HTTP/1.1 101')) { raw.pause(); resolve(); } else reject(new Error(String(d))); });
+  });
+  // a signed-in client that then stops reading: it never answers the server's close either
+  const c = await connect(s.url.replace('http:', 'ws:') + '/v0/live');
+  c.ws.send(JSON.stringify({ t: 'hello', token: 'bob' }));
+  await c.waitFor((m) => m.t === 'welcome');
+  (c.ws as unknown as { _socket: { pause(): void } })._socket.pause();
+  assert.equal(s.live.size, 1);
+  const at = Date.now();
+  await s.close();
+  const took = Date.now() - at;
+  assert.ok(took < 3000, `the stop took ${took} ms`);
+  // the silent client reads again: the server has hung up on it
+  raw.resume();
+  await rawClosed;
+  t.office.close();
 });

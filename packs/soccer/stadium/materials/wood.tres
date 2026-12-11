@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/brown_planks_05/brown_planks_05_diff_1k.jpg" id="1_4r6ek"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/brown_planks_05/brown_planks_05_nor_gl_1k.jpg" id="2_hrm2d"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/brown_planks_05/brown_planks_05_arm_1k.jpg" id="3_mth8h"]
+
+[resource]
+resource_name = "wood"
+albedo_texture = ExtResource("1_4r6ek")
+orm_texture = ExtResource("3_mth8h")
+normal_enabled = true
+normal_texture = ExtResource("2_hrm2d")
+texture_filter = 5

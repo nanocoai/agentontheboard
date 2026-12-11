@@ -27,6 +27,16 @@ func build() -> void:
 	if not m.is_empty():
 		state = "In a meeting now" if bool(m.get("live", false)) else "A meeting is starting"
 	set_titles("🗣️  Meeting room", state)
+	if m.has("topic"):
+		# a meeting an event or a beat asked for (OfficeDirector.meeting_now): who meets, and its topic; no wait
+		var pair := Ui.label("%s and %s" % [Words.name_of(String(m.get("a", ""))), Words.name_of(String(m.get("b", "")))],
+			"Heading", true)
+		pair.add_theme_font_size_override("font_size", 15)
+		body.add_child(pair)
+		var topic := Ui.label(String(m["topic"]), "Muted", true)
+		topic.max_lines_visible = 4
+		body.add_child(topic)
+		return
 	var me := OfficeActions.me()
 	var w: Dictionary = m.get("wait", {})
 	if w.is_empty():

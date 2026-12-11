@@ -1,23 +1,25 @@
 class_name OfficeItems
 extends Node3D
 ## What people bought, in the office (spec/docs/packs.md "Items"), from the feed's shop section: what they wear
-## (hat, back, outfit, aura), their desk (a desk set in place of the standard desk, a chair in place of the standard chair,
-## gear in place of the standard monitor or keyboard, desk and floor items on the desk's spots, card figures at the
-## front), and the office upgrades the team finished, at the layout's fixtures. Desk things and upgrades with moving
-## parts move (ItemMotion). Redraws only what changed. An upgrade finished while the office is open pops in with a
-## celebration (unlocked).
+## (hat, back, outfit, aura, and sport gear: shirt, shoes, gloves, scarf), their desk (a desk set in place of the
+## standard desk, a chair in place of the standard chair, gear in place of the standard monitor or keyboard, desk and
+## floor items on the desk's spots, card figures at the front), the trophies they show on a sport world's trophy shelf
+## (the layout's `trophy_shelf`), and the office upgrades the team finished, at the layout's fixtures. Desk things and
+## upgrades with moving parts move (ItemMotion). Redraws only what changed. An upgrade finished while the office is
+## open pops in with a celebration (unlocked).
 
 signal unlocked(upgrade: Dictionary, at: Vector3)
 
 const DESK_TOP := 0.78
 ## Desk things are made facing the person (+Z); the desk's frame has the person at -Z.
 const FACE := PI
-const WORN := ["hat", "back", "outfit", "aura"]
+const WORN := ["hat", "back", "outfit", "aura", "shirt", "feet", "hands", "neck"]
 
 var office: Office
 var _desks := {}       ## seat id -> {sig, root: Node3D, hidden: Array}
 var _fixtures := {}    ## upgrade id -> {sig, node: Node3D, hidden: the props it hides}
 var _done := {}        ## upgrade id -> true: finished when last seen
+var _shelf := {}       ## the trophy shelf: {sig, root}
 var _seen_once := false
 
 
@@ -54,6 +56,7 @@ func sync() -> void:
 	for sid: String in _desks.keys():
 		if not seen.has(sid):
 			_clear_desk(sid)
+	_trophies(shop, cat)
 	_upgrades(shop)
 	_seen_once = true
 
@@ -116,6 +119,49 @@ static func auto_shown(owned: Array, cat: Dictionary, desk_cfg: Dictionary) -> A
 	return on_desk.slice(maxi(0, on_desk.size() - cap)) + on_floor.slice(maxi(0, on_floor.size() - floor_cap))
 
 
+## The trophies on the shelf (spec/docs/packs.md "The trophy shelf"): item refs, one a spot, in order: the people in
+## the feed's order, each person's trophies in the order they showed them; the rest wait for a free spot.
+static func shelf_refs(people: Array, inv: Dictionary, cat: Dictionary, spots: int) -> Array:
+	var out := []
+	for p: Variant in people:
+		var id := String((p as Dictionary).get("id", "")) if p is Dictionary else String(p)
+		var mine: Dictionary = inv.get(id, {})
+		var owned: Array = mine.get("owned", [])
+		for s: Variant in mine.get("shown", []):
+			var entry: Dictionary = cat.get(String(s), {})
+			if String(entry.get("slot", "")) != "shelf" or not owned.has(s) or out.size() >= spots:
+				continue
+			out.append(String(entry.get("item", "")))
+	return out
+
+
+# --- the trophy shelf ----------------------------------------------------------------------------------------------
+
+func _trophies(shop: Dictionary, cat: Dictionary) -> void:
+	var ts: Variant = office.layout.get("trophy_shelf")
+	var spots: Array = (ts as Dictionary).get("spots", []) if ts is Dictionary else []
+	var refs := shelf_refs(Feed.snapshot.get("people", []), shop.get("inventory", {}), cat, spots.size())
+	var sig := JSON.stringify([ts, refs])
+	if String(_shelf.get("sig", "")) == sig:
+		return
+	var old: Variant = _shelf.get("root")
+	if old is Node and is_instance_valid(old):
+		(old as Node).queue_free()
+	_shelf = {"sig": sig, "root": null}
+	if refs.is_empty():
+		return
+	var root := Node3D.new()
+	root.name = "TrophyShelf"
+	add_child(root)
+	var p: Array = (ts as Dictionary).get("position", [0, 0, 0])
+	root.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+	root.rotation.y = float((ts as Dictionary).get("yaw", 0.0))
+	for i in refs.size():
+		var at: Array = spots[i]
+		_place(root, String(refs[i]), Vector3(float(at[0]), float(at[1]), float(at[2])), 0.0)
+	_shelf["root"] = root
+
+
 # --- desks -------------------------------------------------------------------------------------------------------
 
 func _desk(sid: String, mine: Dictionary, cat: Dictionary, desk_cfg: Dictionary, cards: Array) -> void:
@@ -129,7 +175,8 @@ func _desk(sid: String, mine: Dictionary, cat: Dictionary, desk_cfg: Dictionary,
 	var chair := String(worn.get("chair", ""))
 	var gear: Array = owned.filter(func(x: Variant) -> bool:
 		return String((cat.get(String(x), {}) as Dictionary).get("slot", "")) == "gear")
-	var shown: Array = (mine.get("shown", []) as Array).filter(func(x: Variant) -> bool: return owned.has(x))
+	var shown: Array = (mine.get("shown", []) as Array).filter(func(x: Variant) -> bool:
+		return owned.has(x) and String((cat.get(String(x), {}) as Dictionary).get("slot", "")) != "shelf")
 	if shown.is_empty():
 		shown = auto_shown(owned, cat, desk_cfg)
 	var figures: Array = cards.filter(func(r: Variant) -> bool: return ItemArt.model(String(r)) != null)

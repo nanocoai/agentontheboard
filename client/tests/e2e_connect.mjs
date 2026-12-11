@@ -13,7 +13,8 @@
 //   2. second start, no address given: the last office opens with the kept sign-in, without a browser
 //   3. the app stopped (as a laptop asleep) until its token has run out and the server has ended the live socket,
 //      and woken the moment it does: it renews the sign-in, comes back live and gets the event it missed
-//   4. a person who is not in the office: refused, with a plain message
+//   4. a person who is not in the office: refused, with a plain message; at a full world (new people join at their
+//      first sign-in), refused in the world's own words
 //   5. a sign-in the provider refuses: a plain message, no office
 //   6. sign-in with a code, as phones do (--sign-in=code here): the code is shown, the provider's page opens and
 //      signs in, the app's asks get the tokens, and the office goes live
@@ -101,13 +102,14 @@ async function issuer(name, extra = []) {
   return j.issuer;
 }
 
-async function office(name, issuerUrl) {
+/** `extra`: more for the office's office and auth parts (a full world: max_players, add_members). */
+async function office(name, issuerUrl, extra = {}) {
   const dir = join(work, name);
   mkdirSync(dir);
   // YAML reads JSON
   writeFileSync(join(dir, 'office.yaml'), JSON.stringify({
     office: { id: 'e2e', name: 'Test Office', timezone: 'UTC', layout: { ref: 'default:studio' },
-      work_hours: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00' } },
+      work_hours: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00' }, ...(extra.office || {}) },
     people: [
       { id: 'alice', kind: 'human', name: 'Alice Example', avatar: { cast: 'default:bot-mint', name: 'Boxley', colour: '#3fcf9f' },
         seat: 'desk_05', identities: { github: 'alice-gh', email: 'alice@example.com' } },
@@ -115,7 +117,7 @@ async function office(name, issuerUrl) {
         seat: 'desk_01', identities: { github: 'bob-gh', email: 'bob@example.com' } },
     ],
     sources: [{ id: 'hook', type: 'webhook', secret_env: 'E2E_HOOK_SECRET', privacy: 'members' }],
-    auth: { type: 'oidc', issuer: issuerUrl, client_id: 'office-app' },
+    auth: { type: 'oidc', issuer: issuerUrl, client_id: 'office-app', ...(extra.auth || {}) },
     admins: ['alice'],
     rules: { gifts: { welcome: null, weekly: null } },
     server: { port: 0, data_dir: join(dir, 'data') },
@@ -175,11 +177,14 @@ async function main() {
   execFileSync('/usr/bin/security', ['set-keychain-settings', keychain]);   // no lock after a time
   execFileSync('/usr/bin/security', ['unlock-keychain', '-p', keychainPassword, keychain]);
 
-  const [issA, issB, issC, issD, issE] = await Promise.all([issuer('issuer-a', ['--email', 'alice@example.com']),
+  const [issA, issB, issC, issD, issE, issF] = await Promise.all([issuer('issuer-a', ['--email', 'alice@example.com']),
     issuer('issuer-b', ['--email', 'mallory@example.com']), issuer('issuer-c', ['--deny']),
-    issuer('issuer-d', ['--email', 'alice@example.com']), issuer('issuer-e', ['--email', 'alice@example.com', '--no-device'])]);
-  const [urlA, urlB, urlC, urlD, urlE] = await Promise.all([office('office-a', issA), office('office-b', issB),
-    office('office-c', issC), office('office-d', issD), office('office-e', issE)]);
+    issuer('issuer-d', ['--email', 'alice@example.com']), issuer('issuer-e', ['--email', 'alice@example.com', '--no-device']),
+    issuer('issuer-f', ['--email', 'mallory@example.com'])]);
+  const [urlA, urlB, urlC, urlD, urlE, urlF] = await Promise.all([office('office-a', issA), office('office-b', issB),
+    office('office-c', issC), office('office-d', issD), office('office-e', issE),
+    // a world where new people join at their first sign-in, full with its 2 people
+    office('office-f', issF, { office: { max_players: 2 }, auth: { add_members: true } })]);
 
   // 1. first start: signs in in the browser and goes live
   const a1 = app('app-1', [`--server=${urlA}`, '--e2e-act']);
@@ -246,6 +251,14 @@ async function main() {
     i >= 0 ? a3.milestones()[i].why : JSON.stringify(a3.milestones().slice(-3)));
   check(!has(a3, 'feed') && !has(a3, 'live'), 'not in the office: no feed, not live');
   await a3.stop();
+
+  // 4b. someone new at a full world: the world's own words (spec/docs/model.md, Joining, and a full world)
+  const af = app('app-full', [`--server=${urlF}`]);
+  i = await af.waitFor((m) => is(m, 'error'), 60_000);
+  check(i >= 0 && /^This world is full: 2 of 2 players\. Ask an admin to make room\.$/.test(af.milestones()[i].why), 'a full world: refused in its own words',
+    i >= 0 ? af.milestones()[i].why : JSON.stringify(af.milestones().slice(-3)));
+  check(!has(af, 'feed') && !has(af, 'live'), 'a full world: no feed, not live');
+  await af.stop();
 
   // 5. a sign-in the provider refuses
   const a4 = app('app-4', [`--server=${urlC}`]);

@@ -1,0 +1,28 @@
+# Agent Office: one Office Server on Render, as a Blueprint. The public repository has a copy of this file in its top
+# folder, where the "Deploy to Render" button reads it; deploy/render/README.md has the steps.
+# - The server builds from server/Dockerfile.
+# - Its data (the store, the keys and the office.yaml that setup writes) is on a 1 GB disk at /data.
+# - Render's proxy is in front of it, so OFFICE_TRUST_PROXY is 1. Render runs behind Cloudflare, which sets
+#   CF-Connecting-IP to the caller's address (Render's X-Forwarded-For keeps a caller's own entries).
+# - The public address: the image's start takes RENDER_EXTERNAL_URL (https://<name>.onrender.com) when
+#   OFFICE_PUBLIC_URL is not set. For your own domain, add OFFICE_PUBLIC_URL before you open the setup link.
+services:
+  - type: web
+    name: agent-office
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    plan: starter               # a disk needs a paid instance type
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"    # you choose when to update: Manual Deploy, after a backup
+    disk:
+      name: office-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: OFFICE_TRUST_PROXY
+        value: "1"
+      - key: OFFICE_CLIENT_IP_HEADER   # where the caller's address is: Cloudflare, in front of Render, sets it
+        value: CF-Connecting-IP
+      - key: PORT               # the port the server listens on (Render's own default is 10000)
+        value: "8080"

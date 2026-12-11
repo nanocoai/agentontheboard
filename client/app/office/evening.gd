@@ -21,6 +21,11 @@ enum Mode { DAY, EVENING, AUTO }
 const MODE_NAMES := {Mode.DAY: "day", Mode.EVENING: "evening", Mode.AUTO: "auto"}
 const SETTINGS := "user://settings.cfg"
 
+## The strength warm_lamps lights a lamp at: far too little to change a pixel.
+const WARM_ENERGY := 0.00001
+## The render layer (20) warm_meshes gives the one mesh its lamps light, for their cull mask.
+const WARM_LAYER := 1 << 19
+
 const SKY_SHADER := preload("res://app/office/office_sky.gdshader")
 const GRADE_SHADER := preload("res://app/office/grade.gdshader")
 
@@ -67,6 +72,8 @@ var _applied := -1.0
 var _clock_m := 0.0
 var _clock_at := -1e9
 var _t := 0.0
+var _compat := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+var _sky_px := Vector2i.ZERO      ## Compatibility: the 3D view's size the sky shader has (screen_px)
 
 
 func _ready() -> void:
@@ -253,6 +260,8 @@ func _process(delta: float) -> void:
 	m = target if absf(d) < 0.002 else m + d * minf(1.0, delta * float(cfg["evening"].get("ease_rate_per_s", 2.2)))
 	if absf(m - _applied) > 0.004 or (m != _applied and (m == 0.0 or m == 1.0)):
 		_apply()
+	if _compat:
+		_sky_size()
 	# the sun flickers slowly by day (clouds passing) and becomes moonlight in the evening
 	var flicker := (0.9 + 0.1 * sin(0.11 * _t) * sin(0.037 * _t + 1.0)) / 0.9
 	sun.light_energy = _lerp_energy(cfg["sun"], m) * flicker
@@ -344,6 +353,16 @@ func _setup_sun() -> void:
 	sun.light_angular_distance = 0.0
 
 
+## The Compatibility renderer (the web build) gives the sky shader SCREEN_UV in pixels: the shader divides by the
+## 3D view's size, which follows the window and the graphics level's 3D scale.
+func _sky_size() -> void:
+	var w := get_window()
+	var px := Vector2i(maxi(1, int(w.size.x * w.scaling_3d_scale)), maxi(1, int(w.size.y * w.scaling_3d_scale)))
+	if px != _sky_px:
+		_sky_px = px
+		sky_mat.set_shader_parameter("screen_px", Vector2(px))
+
+
 ## Tone mapping. three.js ACES scales colour by exposure / 0.6 before its curve; Godot's ACES has the same curve
 ## with a 1.8 scale built in, so the web's exposure e is e / 0.6 / 1.8 here. AgX keeps highlights from shifting
 ## hue but maps mid grey darker, so it gets the same exposure times 1.6 and a little contrast and saturation.
@@ -370,6 +389,80 @@ func set_glow_boost(v: float) -> void:
 		return
 	glow_boost = v
 	_apply()
+
+
+## On the Compatibility renderer (the web build) only, while the lamps the evening turns on are off: draws two frames
+## with them on at a strength that changes no pixel (WARM_ENERGY), then puts the light back as m has it. That renderer
+## builds a surface's shader for the kinds of light on it in the first frame that draws it so (the other renderers
+## build their pipelines ahead: PipelineWarmer); without this, the frame where the evening starts builds the spot-light
+## shaders of every surface in view at once (one frame of a few hundred ms on the web). The lamps: the cycle's own
+## (the floodlights) and `more`, lamps that follow the cycle's `changed` (ClubLamps.lights()). Call it when what the
+## evening lights is in the scene; nothing happens without a renderer (headless) or in the evening.
+func warm_lamps(more: Array = []) -> void:
+	if not _compat or DisplayServer.get_name() == "headless":
+		return
+	var lit := light_up(_lamps + more)
+	if lit.is_empty():
+		return
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	put_back(lit)
+	_applied = -1.0   # the next frame applies m again (a switch may have begun meanwhile), and tells `changed`
+
+
+## warm_lamps for things already on screen (the people), so their shaders are not all built in one frame (on the web
+## a frame that builds four is a hitch of 40 to 60 ms): for each of `meshes` in turn (one of each mesh is enough), two
+## frames with the lamps on at WARM_ENERGY lighting that mesh alone (it and the lamps' cull mask get WARM_LAYER for
+## those frames; no other light reaches it through that layer). It stops when the evening begins: its own frame
+## builds what is left.
+func warm_meshes(meshes: Array, more: Array = []) -> void:
+	if not _compat or DisplayServer.get_name() == "headless":
+		return
+	for g: Variant in meshes:
+		if m > 0.001:
+			break
+		if not is_instance_valid(g) or not (g is GeometryInstance3D):
+			continue
+		var mesh := g as GeometryInstance3D
+		var was := mesh.layers
+		mesh.layers = was | WARM_LAYER
+		var lit := light_up(_lamps + more, WARM_LAYER)
+		if not lit.is_empty():
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			put_back(lit)
+		if is_instance_valid(mesh):
+			mesh.layers = was
+		if lit.is_empty():
+			break
+	_applied = -1.0
+
+
+## warm_lamps' frames: the lamps that are off and come on in the evening (meta evening_energy) lit at WARM_ENERGY,
+## and with `mask` (not 0) as their cull mask. Returns them with how they were ([lamp, energy, shown, cull mask]), for
+## put_back.
+static func light_up(lamps: Array, mask := 0) -> Array:
+	var lit: Array = []
+	for l: Variant in lamps:
+		if not is_instance_valid(l) or not (l is Light3D):
+			continue
+		var lamp := l as Light3D
+		if not lamp.visible and float(lamp.get_meta("evening_energy", 0.0)) > 0.001:
+			lit.append([lamp, lamp.light_energy, lamp.visible, lamp.light_cull_mask])
+			lamp.light_energy = WARM_ENERGY
+			if mask != 0:
+				lamp.light_cull_mask = mask
+			lamp.visible = true
+	return lit
+
+
+## The lamps light_up lit, as they were.
+static func put_back(lit: Array) -> void:
+	for e: Array in lit:
+		if is_instance_valid(e[0]):
+			(e[0] as Light3D).light_energy = e[1]
+			(e[0] as Light3D).light_cull_mask = e[3]
+			(e[0] as Light3D).visible = e[2]
 
 
 func _apply() -> void:

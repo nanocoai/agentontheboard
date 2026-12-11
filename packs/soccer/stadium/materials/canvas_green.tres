@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_albedo.png" id="1_a3ac0"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_normal.png" id="2_mmxqh"]
+
+[resource]
+resource_name = "canvas_green"
+albedo_color = Color(0.13, 0.38, 0.27, 1)
+albedo_texture = ExtResource("1_a3ac0")
+roughness = 0.82
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_mmxqh")
+uv1_scale = Vector3(1.6666666, 1.6666666, 1.6666666)
+texture_filter = 5

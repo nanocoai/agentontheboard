@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg" id="1_pejfn"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg" id="2_baa7p"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg" id="3_jre5j"]
+
+[resource]
+resource_name = "wall_white"
+albedo_color = Color(0.98, 0.97, 0.94, 1)
+albedo_texture = ExtResource("1_pejfn")
+orm_texture = ExtResource("3_jre5j")
+normal_enabled = true
+normal_texture = ExtResource("2_baa7p")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+texture_filter = 5

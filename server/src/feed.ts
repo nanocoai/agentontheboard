@@ -11,6 +11,9 @@ import { FEED_KINDS, type StoredEvent, type Viewer, type Subject } from './types
 import { DAY, HOUR, iso, ms, localDate, officeClock } from './time.ts';
 import { levelOf } from './rules/balances.ts';
 import { packList } from './packs.ts';
+import { activityOn } from './activity/activity.ts';
+import { GAME_MASTER } from './board/board.ts';
+import { worldDoc, sportDoc, activityDoc } from './activity/feed.ts';
 
 type Doc = Record<string, unknown>;
 export interface FeedCtx { office: Office; viewer: Viewer; base: string; now: number }
@@ -25,12 +28,23 @@ export const ACTIONS_BY_FEATURE: Record<string, string[]> = {
   replies: ['reply'],
   whats_new: ['request'],
   ask_why: ['ask_why'],
-  matches: ['challenge', 'accept', 'decline', 'match_result'],
+  matches: ['challenge', 'accept', 'decline', 'match_result', 'practice', 'play_now'],
 };
 /** Actions that spend coins: an agent viewer never does them (agents watch the office; only people buy). */
 export const SPEND_ACTIONS = new Set(['buy', 'buy_collectible', 'donate', 'rent_room', 'hello', 'challenge', 'accept']);
 export const FEATURES = ['shop', 'collectibles', 'matches', 'focus_rooms', 'smack', 'hello', 'claps', 'replies', 'whats_new', 'ask_why'] as const;
-export function featureOn(office: Office, f: string): boolean { return office.cfg.office.features?.[f] !== false; }
+/** Features a sport world (the sport preset) has off unless its office.yaml turns them on: Ask why answers about work
+ *  (rules/why.ts: merges, reviews, tasks); a sport world's own answers are still to come. */
+const SPORT_OFF: ReadonlySet<string> = new Set(['ask_why']);
+/** Features off in every office unless its office.yaml turns them on (`true`): messages between people, which no action
+ *  here offers yet (spec/docs/transport.md, "Messages": off by default). Whoever adds them gets this rule with them,
+ *  not the other features' "on unless office.yaml turns it off". */
+const OFF_UNLESS_NAMED: ReadonlySet<string> = new Set(['messages']);
+export function featureOn(office: Office, f: string): boolean {
+  const set = office.cfg.office.features?.[f];
+  if (OFF_UNLESS_NAMED.has(f)) return set === true;
+  return set === undefined && SPORT_OFF.has(f) && office.cfg.rules.preset === 'sport' ? false : set !== false;
+}
 
 /** Opaque client ids: events by sequence number, waits by a hash of their source id. */
 export const eventIdOf = (e: { seq: number }): string => 'e' + e.seq;
@@ -40,7 +54,8 @@ export function viewerDoc(ctx: FeedCtx): Doc | undefined {
   const v = ctx.viewer;
   if (!v.person) return undefined;
   const agent = ctx.office.cfg.people.find((p) => p.id === v.person)?.kind === 'agent';
-  const can = v.member ? Object.entries(ACTIONS_BY_FEATURE).filter(([f]) => featureOn(ctx.office, f)).flatMap(([, a]) => a).filter((a) => !(agent && SPEND_ACTIONS.has(a))) : [];
+  const can = v.member ? Object.entries(ACTIONS_BY_FEATURE).filter(([f]) => featureOn(ctx.office, f)).flatMap(([, a]) => a).filter((a) => !(agent && SPEND_ACTIONS.has(a)))
+    .filter((a) => ctx.office.worldMatches.can(a, v.person!, v.admin)) : [];
   return { person: v.person, roles: [v.member ? 'member' : 'guest', ...(v.admin ? ['admin'] : [])], can };
 }
 
@@ -51,7 +66,7 @@ function officeDoc(ctx: FeedCtx): Doc {
   for (const [k, v] of Object.entries(o.features || {})) features[k] = v;
   return clean({
     id: o.id, name: o.name, timezone: o.timezone, ...officeClock(ctx.now, o.timezone), work_hours: o.work_hours,
-    theme: o.theme, layout: o.layout, packs: packList(cfg, ctx.base),
+    theme: o.theme, world: worldDoc(ctx.office), layout: o.layout, packs: packList(cfg, ctx.base),
     levels: cfg.rules.levels.map((l) => ({ xp: l.xp, name: l.name })),
     currency: o.currency, features, links: o.links, rules: rulesDoc(cfg),
   });
@@ -64,7 +79,8 @@ export function rulesDoc(cfg: OfficeConfig): Doc {
   const earn = Object.entries(r.earn).filter(([, e]) => e.enabled !== false).map(([id, e]) => clean({
     id, on: e.on, to: e.to === 'author' ? 'author' : undefined,
     xp: e.xp_from ? undefined : e.xp, coins: e.coins || undefined, variable: e.xp_from ? true : undefined,
-    max_per_day: e.max_per_day?.n,
+    // a cap for some sources only (the office board's approvals) is no cap on the rule as a whole
+    max_per_day: e.max_per_day && !e.max_per_day.source_types ? e.max_per_day.n : undefined,
   }));
   const w = r.waits;
   return clean({
@@ -76,6 +92,7 @@ export function rulesDoc(cfg: OfficeConfig): Doc {
     }),
     office_levels: r.office_levels.levels.map((l) => ({ score: l.score, name: l.name })),
     presence: { working_minutes: r.presence.working_minutes, around_minutes: r.presence.around_minutes, away_hours: r.presence.away_hours },
+    sport: sportDoc(cfg),
   });
 }
 
@@ -93,7 +110,7 @@ function peopleDoc(ctx: FeedCtx): Doc[] {
     return clean({
       id: p.id, kind: p.kind, name: p.name, owner: p.owner, shown: p.shown,
       avatar: p.avatar ? clean({ cast: p.avatar.cast, name: p.avatar.name, colour: p.avatar.colour, companion: p.avatar.companion, worn: worn.get(p.id) }) : undefined,
-      seat: p.seat, title: p.title, tagline: p.tagline, joined_at: iso(joined), new_until: iso(newUntil),
+      seat: p.seat, wing: p.wing, title: p.title, tagline: p.tagline, joined_at: iso(joined), new_until: iso(newUntil),
     });
   });
 }
@@ -129,10 +146,12 @@ export function eventDoc(ctx: FeedCtx, e: StoredEvent, scores: Map<string, Doc>)
   const o = ctx.office;
   const readable = o.canRead(ctx.viewer, e.source, e.scope);
   const person = (x: string | undefined) => (x ? o.ids.resolve(x, e.source) : null);
+  // the Game Master's posts and replies (gm/): the board's events name it by its own id, which no person has
+  const gm = e.actor === GAME_MASTER.id && o.cfg.sources.some((s) => s.id === e.source && s.type === 'board');
   const targets = [...new Set((e.targets || []).map((t) => person(t)).filter((x): x is string => !!x))];
   return clean({
     id: eventIdOf(e), at: iso(ms(e.at)), kind: e.kind,
-    actor: person(e.actor) ?? undefined, targets: targets.length ? targets : undefined,
+    actor: gm ? GAME_MASTER.id : person(e.actor) ?? undefined, targets: targets.length ? targets : undefined,
     subject: subjectDoc(e.subject, readable),
     text: readable ? e.text : undefined,
     source: e.source, visibility: o.visibility(e.source, e.scope), redacted: readable ? undefined : true,
@@ -181,9 +200,10 @@ function scoresDoc(ctx: FeedCtx): Doc {
   const seqOf = new Map<string, number>();
   for (const r of o.store.all('SELECT id, seq FROM events WHERE at >= ?', iso(ctx.now - 30 * DAY))) seqOf.set(String(r.id), Number(r.seq));
   const notPaid = o.notPaid(ctx.now);
+  const stats = o.worldMatches.statsAll(ctx.now);
   for (const [p, b] of o.balances(ctx.now)) {
     out[p] = clean({
-      xp: b.xp, coins: b.coins, level: b.level, earned: b.earned, penalties: b.penalties, gifts: Math.max(0, b.gifts), spent: b.spent,
+      xp: b.xp, coins: b.coins, level: b.level, earned: b.earned, penalties: b.penalties, gifts: Math.max(0, b.gifts), spent: b.spent, stats: stats.get(p),
       history: b.history.map((h) => {
         const readable = !h.source || o.canRead(ctx.viewer, h.source, h.scope);
         const ev = h.event && seqOf.has(h.event) ? 'e' + seqOf.get(h.event) : undefined;
@@ -273,7 +293,7 @@ function shopDoc(ctx: FeedCtx): Doc {
     if (i.only_for && me && !i.only_for.includes(me)) lock = 'Only for ' + i.only_for.map((p) => o.ids.firstName(p)).join(', ');
     else if (i.requires && i.requires.some((r) => !mine.has(r))) lock = 'Needs ' + i.requires.map((r) => cfg.shop.items.find((x) => x.id === r)?.name || r).join(', ') + ' first';
     else if ((i.level_min || 1) > myLevel) lock = `Level ${i.level_min} needed`;
-    return clean({ id: i.id, item: i.item, name: i.name, tab: i.tab, price: i.free ? 0 : i.price, rarity: i.rarity, slot: i.slot ?? i.place, level_min: i.level_min, locked: lock ? true : undefined, lock_reason: lock, play: i.play, brand: i.brand, colors: i.colors });
+    return clean({ id: i.id, item: i.item, name: i.name, tab: i.tab, price: i.free ? 0 : i.price, rarity: i.rarity, slot: i.slot ?? i.place, level_min: i.level_min, locked: lock ? true : undefined, lock_reason: lock, play: i.play, brand: i.brand, colors: i.colors, themes: i.themes });
   });
   const inventory: Doc = {};
   const worn = new Map<string, Record<string, string>>();
@@ -296,7 +316,7 @@ function shopDoc(ctx: FeedCtx): Doc {
   const d = cfg.shop.desk;
   return {
     tabs: cfg.shop.tabs.map((t) => clean({ id: t.id, name: t.name, icon: t.icon })), catalog, inventory, upgrades,
-    desk: { spots: d.spots, big_spots: d.big_spots, big_desks: d.big_desks, floor_spots: d.floor_spots }, room_days_max: cfg.shop.rooms.max_days_ahead,
+    desk: clean({ spots: d.spots, big_spots: d.big_spots, big_desks: d.big_desks, floor_spots: d.floor_spots, shelf_spots: d.shelf_spots }), room_days_max: cfg.shop.rooms.max_days_ahead,
   };
 }
 
@@ -332,7 +352,8 @@ function collectiblesDoc(ctx: FeedCtx): Doc {
 function matchesDoc(ctx: FeedCtx): Doc {
   const o = ctx.office, M = o.cfg.shop.matches, now = ctx.now;
   const challenges = o.store.all('SELECT * FROM challenges WHERE at >= ? ORDER BY at DESC LIMIT 40', iso(now - 3 * DAY)).map((c) => clean({ id: String(c.id), from: String(c.from_p), to: String(c.to_p), at: iso(ms(String(c.at))), stake: Number(c.stake), state: String(c.state) === 'disputed' ? 'played' : String(c.state), answered_at: c.answered_at ? iso(ms(String(c.answered_at))) : undefined }));
-  const res = o.store.all('SELECT r.*, c.stake AS stake FROM match_results r LEFT JOIN challenges c ON c.id = r.challenge ORDER BY r.at DESC LIMIT 20');
+  // the challenges' results (a world's team matches are in world, below)
+  const res = o.store.all('SELECT r.*, c.stake AS stake FROM match_results r LEFT JOIN challenges c ON c.id = r.challenge WHERE r.kind IS NULL ORDER BY r.at DESC LIMIT 20');
   const results = res.map((r) => clean({
     id: String(r.id), match: r.challenge ? String(r.challenge) : undefined, at: iso(ms(String(r.at))), winner: String(r.winner), loser: String(r.loser),
     score: r.score ? String(r.score) : undefined, live: Number(r.live) ? true : undefined, ghost: Number(r.ghost) ? true : undefined,
@@ -354,7 +375,7 @@ function matchesDoc(ctx: FeedCtx): Doc {
     ghost_after_minutes: M.ghost_after_minutes, away_minutes: M.away_minutes, champion_hours: M.champion_hours,
     review_owed_hours: M.review_owed_hours, review_reward_coins: M.review_reward_coins,
   };
-  return clean({ game: M.game, challenges, results, champion, champion_until: champion ? iso(until) : undefined, owes, rules });
+  return clean({ game: M.game, challenges, results, champion, champion_until: champion ? iso(until) : undefined, owes, world: o.worldMatches.feedDoc(now), rules });
 }
 
 /** whats_new, newest first: the office's news (config whats_new) and its people's ideas; the viewer's own are mine. */
@@ -387,6 +408,8 @@ export function section(ctx: FeedCtx, s: Section): unknown {
     case 'matches': return matchesDoc(ctx);
     case 'whats_new': return newsDoc(ctx);
     case 'live': return liveDoc(ctx);
+    case 'activity': return activityDoc(ctx.office, ctx.now);
+    case 'game_master': return ctx.office.gm.doc(ctx.now);
   }
 }
 
@@ -396,7 +419,7 @@ export function snapshot(ctx: FeedCtx): Doc {
   const v = viewerDoc(ctx);
   if (v) doc.viewer = v;
   for (const s of SECTIONS) {
-    if ((s === 'shop' && !featureOn(o, 'shop')) || (s === 'collectibles' && !featureOn(o, 'collectibles')) || (s === 'matches' && !featureOn(o, 'matches')) || (s === 'rooms' && !featureOn(o, 'focus_rooms')) || (s === 'whats_new' && !featureOn(o, 'whats_new'))) continue;
+    if ((s === 'activity' && !activityOn(o)) || (s === 'game_master' && !o.gm.on()) || (s === 'shop' && !featureOn(o, 'shop')) || (s === 'collectibles' && !featureOn(o, 'collectibles')) || (s === 'matches' && !featureOn(o, 'matches')) || (s === 'rooms' && !featureOn(o, 'focus_rooms')) || (s === 'whats_new' && !featureOn(o, 'whats_new'))) continue;
     doc[s] = section(ctx, s);
     if (s === 'people') doc.events = eventsDoc(ctx);
   }
@@ -424,7 +447,7 @@ export function delta(ctx: FeedCtx, cursor: string): Doc | null {
   const evs = o.store.eventsAfterSeq(c.e).filter((e) => FEED_SET.has(e.kind));
   if (!sections.size && !evs.length) return null;
   const replace: Doc = {};
-  for (const s of sections) if ((SECTIONS as readonly string[]).includes(s)) replace[s] = section(ctx, s as Section);
+  for (const s of sections) if ((SECTIONS as readonly string[]).includes(s) && !(s === 'activity' && !activityOn(o)) && !(s === 'game_master' && !o.gm.on())) replace[s] = section(ctx, s as Section);
   const scores = scoreByEvent(ctx, iso(ctx.now - 30 * DAY));
   const msg: Doc = { t: 'feed', cursor: now };
   if (Object.keys(replace).length) msg.replace = replace;

@@ -1,0 +1,397 @@
+{
+  "schema": 1,
+  "description": "Pinned CC0 source files for the padel pack: a Poly Haven sky (HDRI), Poly Haven textures (the deck, the paving, the walls, the roofs, the paths, painted steel, fabric, bark, earth), a Poly Haven tree's leaves and ambientCG's Grass005 (the turf and the grass). URL, size and md5 come from the Poly Haven public API (api.polyhaven.com) and ambientCG. Fetch with packs/tools/fetch-sources.mjs packs/padel/sources.json; client/tools/bake_assets.gd -- --pack=padel makes the runtime copies in assets/. The club's models and its own textures (the turf, the grass's grain, the glass, the wire mesh, the net, the leaves' sprays, the lit rooms) are made by code (client/tools/build_padel_club.gd) from these files or none.",
+  "source": "https://polyhaven.com",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "resolution": "2k",
+  "retrieved": "2026-12-08",
+  "assets": [
+    {
+      "slug": "kloofendal_48d_partly_cloudy_puresky",
+      "type": "hdri",
+      "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+      "polyhaven_url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "authors": {
+        "Greg Zaal": "Original",
+        "Jarod Guest": "Sky edits"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "4cce3bc9b9588036541551fe5ae8077af6b37e45",
+      "styles": [
+        "club"
+      ],
+      "use": "the sky's light and reflections, by day and (dimmer) in the evening: the same file as the soccer pack's",
+      "files": {
+        "kloofendal_48d_partly_cloudy_puresky_2k.hdr": {
+          "role": "hdri",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+          "size": 5451493,
+          "md5": "2eba3a4d7eeb23cbfbeca364c97e7980"
+        }
+      }
+    },
+    {
+      "slug": "brown_planks_09",
+      "type": "texture",
+      "name": "Brown Planks 09",
+      "polyhaven_url": "https://polyhaven.com/a/brown_planks_09",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "c6eaecb296b2bc716c2b101e04357e2c01edf24e",
+      "styles": [
+        "club"
+      ],
+      "use": "the terrace's deck, the benches, the pergola and the bar",
+      "files": {
+        "brown_planks_09_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_09/brown_planks_09_diff_2k.jpg",
+          "size": 3025962,
+          "md5": "fbd3393448fb863b494ac4782b3356ca"
+        },
+        "brown_planks_09_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_09/brown_planks_09_nor_gl_2k.jpg",
+          "size": 2928172,
+          "md5": "95d41762bda572165493c583c33cc56a"
+        },
+        "brown_planks_09_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_09/brown_planks_09_arm_2k.jpg",
+          "size": 1958811,
+          "md5": "e4a2ee5a00a54e30fc4a98fae280afb5"
+        }
+      }
+    },
+    {
+      "slug": "concrete_pavement",
+      "type": "texture",
+      "name": "Concrete Pavement",
+      "polyhaven_url": "https://polyhaven.com/a/concrete_pavement",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "13659c72c1314d12b0c5cd809f89ccc9fec09cbf",
+      "styles": [
+        "club"
+      ],
+      "use": "the paving round the courts",
+      "files": {
+        "concrete_pavement_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_pavement/concrete_pavement_diff_2k.jpg",
+          "size": 3817566,
+          "md5": "f7cdc6f38538e2739d48fbb4f1507ddb"
+        },
+        "concrete_pavement_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_pavement/concrete_pavement_nor_gl_2k.jpg",
+          "size": 5179971,
+          "md5": "0b6ff8180e61242be0b89e8fe1d6fda7"
+        },
+        "concrete_pavement_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_pavement/concrete_pavement_arm_2k.jpg",
+          "size": 3465289,
+          "md5": "850a6ac811d73e993555058cc21471a1"
+        }
+      }
+    },
+    {
+      "slug": "clay_plaster",
+      "type": "texture",
+      "name": "Clay Plaster",
+      "polyhaven_url": "https://polyhaven.com/a/clay_plaster",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "bef2f39d8ae0254580906888023f2e3b58e50059",
+      "styles": [
+        "club"
+      ],
+      "use": "the clubhouse's and the kiosk's walls, the gate's pillars",
+      "files": {
+        "clay_plaster_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_plaster/clay_plaster_diff_2k.jpg",
+          "size": 1621557,
+          "md5": "8e16660ba21ffad2e5fb93282b28015b"
+        },
+        "clay_plaster_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_plaster/clay_plaster_nor_gl_2k.jpg",
+          "size": 3241213,
+          "md5": "f4f2819724ee89c7aaa189d11fd7cb88"
+        },
+        "clay_plaster_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_plaster/clay_plaster_arm_2k.jpg",
+          "size": 1449174,
+          "md5": "45214e98f5ccd2a9525b679ef47fbce3"
+        }
+      }
+    },
+    {
+      "slug": "clay_roof_tiles_02",
+      "type": "texture",
+      "name": "Clay Roof Tiles 02",
+      "polyhaven_url": "https://polyhaven.com/a/clay_roof_tiles_02",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "a9f30dc8f73f248bfbaeed2325690422c5c8dd1d",
+      "styles": [
+        "club"
+      ],
+      "use": "the clubhouse's and the kiosk's roofs",
+      "files": {
+        "clay_roof_tiles_02_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_roof_tiles_02/clay_roof_tiles_02_diff_2k.jpg",
+          "size": 3459427,
+          "md5": "0a1350644116c58a19908b22f569bf8e"
+        },
+        "clay_roof_tiles_02_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_2k.jpg",
+          "size": 3526539,
+          "md5": "1ccc234195df3d48107490a7f7f03e59"
+        },
+        "clay_roof_tiles_02_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/clay_roof_tiles_02/clay_roof_tiles_02_arm_2k.jpg",
+          "size": 2014906,
+          "md5": "0b690f55feebb1a697fc0fbe5a73a36b"
+        }
+      }
+    },
+    {
+      "slug": "herringbone_pavement",
+      "type": "texture",
+      "name": "Herringbone Pavement",
+      "polyhaven_url": "https://polyhaven.com/a/herringbone_pavement",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "3582ed854fbc504491f048d688a60d79595c5817",
+      "styles": [
+        "club"
+      ],
+      "use": "the paths from the gate to the clubhouse, the terrace and the courts",
+      "files": {
+        "herringbone_pavement_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/herringbone_pavement/herringbone_pavement_diff_2k.jpg",
+          "size": 3796204,
+          "md5": "7ffdee19c0faa074828b4175cccb86f6"
+        },
+        "herringbone_pavement_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/herringbone_pavement/herringbone_pavement_nor_gl_2k.jpg",
+          "size": 4225006,
+          "md5": "683414aa7cbb22443d3712896e61ca0f"
+        },
+        "herringbone_pavement_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/herringbone_pavement/herringbone_pavement_arm_2k.jpg",
+          "size": 3152961,
+          "md5": "384d9631186cc8f78105b18a4c785ed8"
+        }
+      }
+    },
+    {
+      "slug": "grass005",
+      "type": "texture",
+      "name": "Grass 005",
+      "source": "https://ambientcg.com",
+      "ambientcg_url": "https://ambientcg.com/view?id=Grass005",
+      "authors": {
+        "ambientCG": "All"
+      },
+      "license": "CC0-1.0",
+      "license_url": "https://docs.ambientcg.com/license/",
+      "use": "the courts' turf (its grain, normal, roughness and ambient occlusion, graded the courts' blue) and the grass round the club (graded green); client/tools/build_padel_club.gd -- --textures reads the zip",
+      "files": {
+        "Grass005_2K-JPG.zip": {
+          "role": "archive",
+          "url": "https://ambientcg.com/get?file=Grass005_2K-JPG.zip",
+          "size": 39523019,
+          "md5": "971e64484b713e77fdb1fe992ad75f6d"
+        }
+      }
+    },
+    {
+      "slug": "bark_brown_02",
+      "type": "texture",
+      "name": "Bark Brown 02",
+      "polyhaven_url": "https://polyhaven.com/a/bark_brown_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "6791070915dfc329106f7427d305d13b87984763",
+      "use": "the trees' trunks and branches",
+      "runtime_max": 512,
+      "files": {
+        "bark_brown_02_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_02/bark_brown_02_diff_2k.jpg",
+          "size": 2356592,
+          "md5": "11a2a6039bb5b93f12dcf1689838545b"
+        },
+        "bark_brown_02_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_02/bark_brown_02_nor_gl_2k.jpg",
+          "size": 3707907,
+          "md5": "39db6c4574fb58de1ad164442e9d6287"
+        },
+        "bark_brown_02_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_02/bark_brown_02_arm_2k.jpg",
+          "size": 849538,
+          "md5": "5ff81ced228cdbf328a603263ab6d76d"
+        }
+      }
+    },
+    {
+      "slug": "forest_ground_04",
+      "type": "texture",
+      "name": "Forest Ground 04",
+      "polyhaven_url": "https://polyhaven.com/a/forest_ground_04",
+      "authors": {
+        "Rob Tuytel": "Photography, Processing",
+        "Rico Cilliers": "Minor adjustment"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "60e454ab149c058f8514ae29d4ce8b16f6f3bce5",
+      "use": "the earth: the island's sides, the soil in the planters, the flower boxes and the olive trees' pots",
+      "runtime_max": 512,
+      "files": {
+        "forest_ground_04_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg",
+          "size": 4529321,
+          "md5": "f6ce9c8af4316c2627a4b3fbab8ad944"
+        },
+        "forest_ground_04_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_nor_gl_2k.jpg",
+          "size": 5288849,
+          "md5": "5fa9256955e7bfa40a0269b4965ce646"
+        },
+        "forest_ground_04_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_arm_2k.jpg",
+          "size": 3418726,
+          "md5": "c688030cc91fbaab71cbc71fc6b280fe"
+        }
+      }
+    },
+    {
+      "slug": "island_tree_01_leaves",
+      "type": "image",
+      "name": "Island Tree 01 (leaves)",
+      "polyhaven_url": "https://polyhaven.com/a/island_tree_01",
+      "authors": {
+        "Rob Tuytel": "scanning, processing",
+        "Rico Cilliers": "cleanup, processing"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "8ae1db629c59d967076a9c0acf938b1096bbc036",
+      "use": "the trees', bushes', olive trees' and hedges' leaves (arranged into sprays and a hedge's tile by client/tools/stadium_art.gd)",
+      "files": {
+        "island_tree_01_leaves_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/island_tree_01/island_tree_01_leaves_diff_2k.jpg",
+          "size": 661175,
+          "md5": "9898a7bf79fe6214f7ca8c3b139c4116"
+        },
+        "island_tree_01_leaves_alpha_2k.png": {
+          "role": "alpha",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/island_tree_01/island_tree_01_leaves_alpha_2k.png",
+          "size": 139077,
+          "md5": "063774afef8fe1d35ce52d56bf41bf81"
+        },
+        "island_tree_01_leaves_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/island_tree_01/island_tree_01_leaves_nor_gl_2k.jpg",
+          "size": 1378585,
+          "md5": "b7d1e6306288a64119e1d17dae3c272d"
+        }
+      }
+    },
+    {
+      "slug": "blue_metal_plate",
+      "type": "texture",
+      "name": "Blue Metal Plate",
+      "polyhaven_url": "https://polyhaven.com/a/blue_metal_plate",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "37d120553f33bcc1db86a58a32f9159f06dfe329",
+      "use": "painted steel (the courts' frames and posts, the floodlights' poles, the fence, the furniture's frames), its colour graded per paint",
+      "files": {
+        "blue_metal_plate_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_diff_2k.jpg",
+          "size": 1518621,
+          "md5": "6189f7c443f0b7767d3e046f021b5495"
+        },
+        "blue_metal_plate_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_nor_gl_2k.jpg",
+          "size": 948237,
+          "md5": "c460b1b25b5d418218982d8b100822b8"
+        },
+        "blue_metal_plate_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_arm_2k.jpg",
+          "size": 1640935,
+          "md5": "d0f422ae772522cc3978f2bf2bbb5902"
+        }
+      }
+    },
+    {
+      "slug": "rough_linen",
+      "type": "texture",
+      "name": "Rough Linen",
+      "polyhaven_url": "https://polyhaven.com/a/rough_linen",
+      "authors": {
+        "colormass": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "4e637f8a844f5100c96dc1b33d4d63fd7309797a",
+      "use": "the fabric of the sofas, the armchairs, the cushions, the parasols and the rugs (its weave only: a grain the club's colours tint per vertex)",
+      "runtime_max": 1024,
+      "files": {
+        "rough_linen_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_linen/rough_linen_diff_2k.jpg",
+          "size": 3607181,
+          "md5": "1287d4d1183c511e4adc55b8d006d763"
+        },
+        "rough_linen_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_linen/rough_linen_nor_gl_2k.jpg",
+          "size": 3849356,
+          "md5": "facad45539d3011e197bd87562ba1679"
+        },
+        "rough_linen_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_linen/rough_linen_arm_2k.jpg",
+          "size": 5194705,
+          "md5": "e78a9e39e81a973cba797adfd83f9d88"
+        }
+      }
+    }
+  ]
+}

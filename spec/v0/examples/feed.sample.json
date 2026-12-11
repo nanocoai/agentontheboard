@@ -39,6 +39,12 @@
       "sign_text": "EXAMPLE OFFICE",
       "accent": "#5ff5d2"
     },
+    "world": {
+      "theme": "office",
+      "players": 3,
+      "full": false,
+      "activity": false
+    },
     "layout": {
       "ref": "default:studio",
       "floors": [

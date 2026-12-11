@@ -5,6 +5,18 @@ extends RefCounted
 
 ## Hosts that are this computer: plain http is allowed for them only.
 const LOOPBACK := ["127.0.0.1", "localhost", "[::1]"]
+## Characters that do not show, or that change how the text around them reads (hidden_char): Unicode's format
+## characters (Cf: the soft hyphen, zero-width ones, direction marks, embeddings, overrides and isolates, the byte
+## order mark, tags, ...) and the line and paragraph separators (Zl, Zp), as ranges.
+const HIDDEN := [
+	[0x00AD, 0x00AD], [0x0600, 0x0605], [0x061C, 0x061C], [0x06DD, 0x06DD], [0x070F, 0x070F], [0x0890, 0x0891],
+	[0x08E2, 0x08E2], [0x180E, 0x180E], [0x200B, 0x200F], [0x2028, 0x202E], [0x2060, 0x2064], [0x2066, 0x206F],
+	[0xFEFF, 0xFEFF], [0xFFF9, 0xFFFB], [0x110BD, 0x110BD], [0x110CD, 0x110CD], [0x13430, 0x1343F],
+	[0x1BCA0, 0x1BCA3], [0x1D173, 0x1D17A], [0xE0001, 0xE0001], [0xE0020, 0xE007F],
+]
+## Spaces other than the plain one (Unicode's Zs): an address has none of them either.
+const SPACES := [0x00A0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009,
+	0x200A, 0x202F, 0x205F, 0x3000]
 
 
 ## What a person typed ("office.example.com", "https://example.com/office/") as {url, error}: url is the base
@@ -14,8 +26,11 @@ static func from_input(text: String) -> Dictionary:
 	if s.is_empty():
 		return _bad("Type your office's address.")
 	for ch in s:
-		if ch.unicode_at(0) <= 32 or ch.unicode_at(0) == 127:
+		var c := ch.unicode_at(0)
+		if c <= 32 or c == 127 or c in SPACES:
 			return _bad("An office address has no spaces.")
+		if hidden_char(c):   # it could make the address read as another one
+			return _bad("This address has a hidden character in it. Type the address, or copy it again.")
 	if not s.contains("://"):
 		s = "https://" + s
 	var parts := parse(s)
@@ -82,6 +97,33 @@ static func parse(url: String) -> Dictionary:
 
 static func is_loopback(host: String) -> bool:
 	return host in LOOPBACK
+
+
+## True for a character that does not show or that changes how the text around it reads: a control (C0, DEL, C1),
+## a format character (Cf) or a line or paragraph separator (Zl, Zp). Office addresses never have one (from_input
+## refuses them); an office's name loses them (OfficePeek.clean_name).
+static func hidden_char(c: int) -> bool:
+	if c < 0x20 or (c >= 0x7F and c <= 0x9F):
+		return true
+	for r: Array in HIDDEN:
+		if c >= int(r[0]) and c <= int(r[1]):
+			return true
+	return false
+
+
+## The host of `url` as the app's sentences name it (with its port when it is not the scheme's default), or "" when
+## `url` is no http(s) address or its host has anything but letters, digits, dots, hyphens (and an IPv6 address's
+## colons in brackets).
+static func host_shown(url: String) -> String:
+	var p := parse(url)
+	if p.is_empty() or not p["scheme"] in ["http", "https"]:
+		return ""
+	var host := String(p["host"])
+	if host.begins_with("["):
+		for ch in host.substr(1, host.length() - 2):
+			if not (ch in "0123456789abcdef:."):
+				return ""
+	return origin_of(p).substr(String(p["scheme"]).length() + 3)
 
 
 ## scheme://host[:port] of parsed parts, without a port that is the scheme's default.

@@ -79,7 +79,7 @@ func start(g: PadelGame, host: String, wait_min: float) -> void:
 	_link_seen_ms = Time.get_ticks_msec()
 	if not transport.is_valid():
 		if OfficeActions.local or not (Link.state == "live" or Link.state in LINK_SOON):
-			fallback("Live play isn't available here. You play %s's AI instead." % g.agent_of(peer).name)
+			fallback(g.world_text("Live play isn't available here. You play %s's AI instead.", [g.agent_of(peer).name]))
 			return
 		Link.match_message.connect(_on_message)
 	g.hud.clear_ticker()
@@ -121,9 +121,9 @@ func _on_message(m: Dictionary) -> void:
 		return
 	if String(m.get("t", "")) == "error":
 		if game.screen == "lobby":
-			fallback("The live room is closed for you. You play %s's AI instead." % game.agent_of(peer).name)
+			fallback(game.world_text("The live room is closed for you. You play %s's AI instead.", [game.agent_of(peer).name]))
 		else:
-			game.note = "the office closed the live room"
+			game.note = game.world_text("the office closed the live room")
 		return
 	if String(m.get("person", "")) != peer:
 		return
@@ -146,7 +146,8 @@ func _on_message(m: Dictionary) -> void:
 		"bye":
 			peer_left = true
 			if game.screen == "lobby":
-				fallback("%s chose the AI match. You play %s's AI instead." % [game.agent_of(peer).owner, game.agent_of(peer).name])
+				fallback(game.world_text("%s chose the AI match. You play %s's AI instead.", [game.agent_of(peer).owner,
+					game.agent_of(peer).name]))
 			else:
 				game.note = "%s left the live match" % game.agent_of(peer).owner
 		"i":
@@ -192,11 +193,11 @@ func before_step() -> void:
 		if _link_up():
 			_link_seen_ms = now
 		elif now - _link_seen_ms >= LINK_WAIT_MS:
-			fallback("The office's live room can't be reached. You play %s's AI instead." % game.agent_of(peer).name)
+			fallback(game.world_text("The office's live room can't be reached. You play %s's AI instead.", [game.agent_of(peer).name]))
 			return
 		_hi()
 		if now >= _lobby_until_ms:
-			fallback("%s didn't show up. You play %s's AI instead." % [game.agent_of(peer).owner, game.agent_of(peer).name])
+			fallback(game.world_text("%s didn't show up. You play %s's AI instead.", [game.agent_of(peer).owner, game.agent_of(peer).name]))
 		return
 	if game.mode != "live":
 		return
@@ -221,8 +222,8 @@ func _host_net(now: int) -> void:
 			p.remote = false
 			_dropped = true
 			var a := game.agent_of(peer)
-			game.hud.say("%s dropped. %s's AI takes over." % [a.owner, a.name])
-			game.note = "%s dropped · AI plays" % a.owner
+			game.hud.say(game.world_text("%s dropped. %s's AI takes over.", [a.owner, a.name]))
+			game.note = game.world_text("%s dropped · AI plays", [a.owner])
 		elif _dropped and now - _in_at_ms < BACK_MS:
 			p.ai = {}
 			p.remote = true

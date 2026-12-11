@@ -3,8 +3,11 @@
 name: companion (mac)
 
 on:
+  # Working branches run through pull_request only. A push run there repeated the PR's run and could not
+  # restore office-native's caches (a push run reads only its own branch's and the default branch's), so it
+  # did all the work again (decision 80).
   push:
-    branches: ["main", "office-native", "office-native-*"]
+    branches: ["main", "office-native"]
     paths: ["companion/mac/**", "spec/v0/examples/**", "server/src/**", "server/tools/**", "server/package.json", ".github/workflows/companion-mac.yml"]
   pull_request:
     paths: ["companion/mac/**", "spec/v0/examples/**", "server/src/**", "server/tools/**", "server/package.json", ".github/workflows/companion-mac.yml"]

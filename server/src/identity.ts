@@ -4,7 +4,9 @@ import type { OfficeConfig, PersonConfig } from './config.ts';
 import type { Store } from './store.ts';
 import { agentHandleNamespaces } from './connectors/types.ts';
 
-const keyOf = (ns: string, v: string): string => `${ns}:${ns === 'oidc' ? v : v.toLowerCase()}`;
+/** An identity as the map compares it: an oidc subject as it is, any other value in lower case. */
+export const identityKey = (ns: string, v: string): string => `${ns}:${ns === 'oidc' ? v : v.toLowerCase()}`;
+const keyOf = identityKey;
 
 export class IdentityMap {
   readonly people = new Map<string, PersonConfig>();

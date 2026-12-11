@@ -2,7 +2,8 @@ extends Node
 ## Checks the colour emoji (decision 39): a computer uses the system's emoji font and a phone the app's own (Noto
 ## Color Emoji in fonts/emoji, with its licence); the app's own font has every emoji the app's words and the default
 ## pack use, draws them at the text's size (not at its 109-pixel pictures) and has mipmaps, which the phone's 2D
-## view then uses; the desktop exports leave the font out and the phone exports keep it with its licence.
+## view then uses; the desktop exports leave the font out, and the phone and web exports keep it with its licence (a
+## web page reaches no system font, decision 88).
 ## A scene, not a --script run (Ui reads Bench's arguments). After an import:
 ##   Godot --headless --path client res://tests/test_emoji.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -70,8 +71,8 @@ func _done() -> void:
 	get_tree().quit(1 if failed > 0 else 0)
 
 
-## The exports: a computer's leave the font out (its system has emoji), a phone's keep it and its licence. Pack
-## exports (custom feature ao_pack) export one pack only.
+## The exports: a computer's leave the font out (its system has emoji), a phone's and the web's keep it and its
+## licence. Pack exports (custom feature ao_pack) export one pack only.
 func _presets() -> void:
 	var cfg := ConfigFile.new()
 	check(cfg.load("res://export_presets.cfg") == OK, "the export presets load")
@@ -89,13 +90,13 @@ func _presets() -> void:
 		var left_out := false
 		for part in ex.split(","):
 			left_out = left_out or part.strip_edges() == "fonts/emoji/*"
-		if platform in ["Android", "iOS"]:
+		if platform in ["Android", "iOS", "Web"]:
 			phones += 1
 			check(not left_out and inc.contains("fonts/emoji/OFL.txt"), "%s keeps the emoji font and its licence" % name)
 		else:
 			computers += 1
 			check(left_out, "%s leaves the emoji font out" % name)
-	check(phones >= 1 and computers >= 1, "presets for phones (%d) and computers (%d)" % [phones, computers])
+	check(phones >= 1 and computers >= 1, "presets for phones and the web (%d) and computers (%d)" % [phones, computers])
 
 
 ## The emoji code points in the text files under these folders: from U+1F000 up, Unicode's Emoji_Presentation

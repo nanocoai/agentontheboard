@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/asphalt_02/asphalt_02_diff_512.jpg" id="1_32do1"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/asphalt_02/asphalt_02_nor_gl_512.jpg" id="2_2yls4"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/asphalt_02/asphalt_02_arm_512.jpg" id="3_7onbr"]
+
+[resource]
+resource_name = "asphalt_02"
+albedo_texture = ExtResource("1_32do1")
+orm_texture = ExtResource("3_7onbr")
+normal_enabled = true
+normal_texture = ExtResource("2_2yls4")
+texture_filter = 5

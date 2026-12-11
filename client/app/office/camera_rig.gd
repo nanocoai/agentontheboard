@@ -23,12 +23,18 @@ const FIT_DRIFT := {"yaw": 0.025, "zoom": 0.012, "sway": 0.03}
 const FIT_MARGIN := 0.965
 const SHOT_EASE_S := 1.1
 const TAP_PX := 5.0
+const ROOM_GAP := 6.0              ## points between a framed room and the HUD's parts (_room_frame)
 
 @onready var camera: Camera3D = $Camera3D
 
 var tv := false
 var following: Node3D = null       ## the person the camera follows, or null
 var room_view := ""                ## a room close-up ("room_meeting", …), or ""
+var _room_fit := PackedVector3Array()   ## the points the room view keeps on the screen (a court's corners), or none
+var _room_key: Array = []          ## what the room view's framing was worked out for (_room_frame)
+var _room_at := {}                 ## and the framing: {target, dist}
+var hud_free := Rect2()            ## the screen in its safe area, as the HUD sees it (HudRoom.free_area); none: no HUD
+var hud_parts: Array = []          ## the HUD's parts over it (Rect2s, the same units): a framed room keeps off them
 
 var _presets: Dictionary = {}      ## layout camera id -> entry
 var _rules: Dictionary = {}        ## layout camera rule id -> entry
@@ -47,9 +53,14 @@ var _t := 0.0
 var _intro := INTRO_S
 var _want: Dictionary = {}         ## a shot: {p, dist, yaw, t0, until}
 var _shake := 0.0
+## The web build holds the camera still between moves: no idle sway and no TV drift (decision 88). Both turn the view
+## by a fraction of a pixel each frame, and without TAA (Compatibility has none) the floor's highlights and the
+## shadows' edges sparkle while it turns.
+var _hold := OS.has_feature("web")
 var _slow: Array = []              ## slow motions now: [time scale, real-time msec when it ends]; the slowest wins
 var _drag: Dictionary = {}         ## {moved}
 var _touches: Dictionary = {}      ## index -> position
+var _tap_to: Dictionary = {}       ## finger index -> [frame, Callable]: where a tap with it goes instead (claim_tap)
 var _pinch: Dictionary = {}        ## {d, c}
 var _fit_pts := PackedVector3Array()
 var _size := Vector2i.ZERO
@@ -107,6 +118,8 @@ func apply_preset(p: Dictionary) -> void:
 
 
 func set_tv_mode(on: bool) -> void:
+	if on != tv:
+		_let_go()
 	tv = on
 	Quality.tv = on
 	_dof()
@@ -122,6 +135,15 @@ func set_tv_mode(on: bool) -> void:
 	_frame()
 
 
+## Forgets the fingers and the press: TV mode reads no input, so a finger down as it changes is never lifted here, and
+## with it every later finger would be a pinch's second (a new index per touch).
+func _let_go() -> void:
+	_touches.clear()
+	_tap_to.clear()
+	_drag = {}
+	_pinch = {}
+
+
 ## Follow a person (null lets go). Not in TV mode.
 func follow(who: Node3D) -> void:
 	if tv:
@@ -130,11 +152,23 @@ func follow(who: Node3D) -> void:
 	room_view = ""
 
 
-## A close-up on a room (a layout camera id such as "room_meeting"; "" goes back). Not in TV mode.
-func view_room(id: String) -> void:
+## A finger that went down on a name pill: it turns and zooms the camera as any finger does, and a tap with it calls
+## `on_tap` instead of picking in the world. Called as the finger goes down, before the camera sees it.
+func claim_tap(index: int, on_tap: Callable) -> void:
+	if not tv:
+		_tap_to[index] = [Engine.get_process_frames(), on_tap]
+
+
+## A close-up on a room (a layout camera id such as "room_meeting"; "" goes back). Not in TV mode. With `fit` (the
+## padel club's match court: its corners) it frames them (frames_room): as close as the part of the screen the HUD
+## leaves free (hud_free, hud_parts) lets all of them show, centred there, and never further than the room camera's
+## `dist`. A landscape screen sees them along the view's direction; a portrait one along the room camera's own
+## heading (_room_turn: a court's length up the screen).
+func view_room(id: String, fit := PackedVector3Array()) -> void:
 	if tv:
 		return
 	room_view = id if _presets.has(id) else ""
+	_room_fit = fit if not room_view.is_empty() else PackedVector3Array()
 	following = null
 
 
@@ -247,8 +281,10 @@ func _place(dt: float) -> void:
 	var now := _t
 	var tgt := _tgt + _user_pan
 	var dist := _dist * _user_zoom * _mob_z
-	var yaw := _user_yaw + sin(now * float(SWAY["speed"])) * (float(FIT_DRIFT["sway"]) if tv else float(SWAY["amp"]))
-	if tv and now > _intro:
+	var yaw := _user_yaw
+	if not _hold:
+		yaw += sin(now * float(SWAY["speed"])) * (float(FIT_DRIFT["sway"]) if tv else float(SWAY["amp"]))
+	if tv and now > _intro and not _hold:
 		var k := minf(1.0, (now - _intro) / 8.0)
 		var m := 0.5 if OS.has_feature("mobile") else 1.0
 		yaw += k * m * sin(now * 0.045) * float(FIT_DRIFT["yaw"])
@@ -268,7 +304,13 @@ func _place(dt: float) -> void:
 	elif not room_view.is_empty() and following == null:
 		var rp: Dictionary = _presets.get(room_view, {})
 		tgt = _v3(rp.get("target", [0, 6.45, -5.3]))
-		dist = 12.0 * _user_zoom
+		dist = float(rp.get("dist", 12.0))   # a layout's room camera may stand further (a court)
+		if not _room_fit.is_empty():
+			var at := _room_frame(tgt, dist)
+			tgt = at["target"]
+			dist = float(at["dist"])
+			yaw += _room_turn()
+		dist *= _user_zoom
 	elif not _want.is_empty() and now < float(_want["until"]):
 		var k := _ease(clampf((now - float(_want["t0"])) / SHOT_EASE_S, 0.0, 1.0))
 		tgt = tgt.lerp(_want["p"], k)
@@ -299,10 +341,53 @@ func _place(dt: float) -> void:
 		_attrs.dof_blur_near_transition = 4.0
 
 
+## The room view's framing of its points for this screen, lens, direction (the person's turn too) and HUD (CameraFit),
+## worked out again when one of them changes (a turn of the phone, a resize, a pill that comes or goes).
+func _room_frame(tgt: Vector3, dist: float) -> Dictionary:
+	var size := Vector2(_size)
+	var dir := _dir.rotated(Vector3.UP, _room_turn() + _user_yaw)
+	var key := [room_view, _size, camera.fov, dir, tgt, dist, _room_fit, hud_free, hud_parts]
+	if key != _room_key:
+		_room_key = key
+		var aspect := size.x / size.y if size.y > 0.0 else 16.0 / 9.0
+		var win := CameraFit.WIN
+		var clear: Array = []
+		if hud_free.has_area() and size.x > 0.0 and size.y > 0.0:
+			win = CameraFit.window_of(hud_free, size)
+			for r: Rect2 in hud_parts:
+				clear.append(CameraFit.window_of(r, size))
+		var gap := 2.0 * ROOM_GAP / maxf(size.y, 1.0)
+		_room_at = CameraFit.frame(_room_fit, dir, camera.fov, aspect, tgt, dist, win, clear, gap)
+	return _room_at
+
+
+## True while a room view frames its points (view_room with `fit`): the HUD makes room for them (HudRoom).
+func frames_room() -> bool:
+	return not tv and following == null and not room_view.is_empty() and not _room_fit.is_empty()
+
+
+## A framed room on a portrait screen is seen along the room camera's own heading (its layout `position` to `target`;
+## the padel club's match court: along its length, from behind the home side), so a court's length runs up the
+## narrow screen and its far wall faces it: the turn (radians, about the vertical) from the view's heading to it. 0 on
+## a landscape screen, which sees a court along the view's direction (across the wide screen).
+func _room_turn() -> float:
+	if _room_fit.is_empty() or _size.x >= _size.y:
+		return 0.0
+	var rp: Dictionary = _presets.get(room_view, {})
+	if not (rp.has("position") and rp.has("target")):
+		return 0.0
+	var want := _v3(rp["position"]) - _v3(rp["target"])
+	if Vector2(want.x, want.z).length() < 0.001 or Vector2(_dir.x, _dir.z).length() < 0.001:
+		return 0.0
+	return wrapf(atan2(want.x, want.z) - atan2(_dir.x, _dir.z), -PI, PI)
+
+
 # ---------- input ----------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if tv:
+	# a touch screen sends the first finger twice, as the touch and as a mouse copy (emulate_mouse_from_touch, and the
+	# mouse as a touch copy when emulate_touch_from_mouse is on): the camera reads each from its own device only
+	if tv or event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -311,7 +396,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if mb.pressed:
 					_drag = {"moved": 0.0}
 				elif not _drag.is_empty():
-					if float(_drag["moved"]) < TAP_PX:
+					if float(_drag["moved"]) < TAP_PX and not mb.canceled:
 						picked.emit(mb.position)
 					_drag = {}
 			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
@@ -334,6 +419,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
+			if _tap_to.has(st.index) and int(_tap_to[st.index][0]) != Engine.get_process_frames():
+				_tap_to.erase(st.index)   # left from a finger whose end the camera did not see
 			_touches[st.index] = st.position
 			if _touches.size() == 2:
 				_pinch = _pinch_of()
@@ -341,12 +428,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _touches.size() == 1:
 				_drag = {"moved": 0.0}
 		else:
-			var tap := not _drag.is_empty() and float(_drag["moved"]) < TAP_PX and _touches.size() == 1
+			# a canceled touch (the system took it: a swipe from the screen's edge, a call) is no tap
+			var tap := not st.canceled and not _drag.is_empty() and float(_drag["moved"]) < TAP_PX and _touches.size() == 1
+			var to: Array = _tap_to.get(st.index, [])
+			_tap_to.erase(st.index)
 			_touches.erase(st.index)
 			if _touches.size() < 2:
 				_pinch = {}
-			if tap:
+			if tap and to.is_empty():
 				picked.emit(st.position)
+			elif tap and (to[1] as Callable).is_valid():
+				(to[1] as Callable).call()
 			_drag = {}
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag

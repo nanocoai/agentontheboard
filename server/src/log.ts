@@ -34,3 +34,40 @@ export const log = {
   setSink(fn: ((line: string) => void) | null) { sink = fn; },
 };
 export const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split('\n')[0].slice(0, 300);
+
+/** At most one log line per `everyMs` for a line that anyone can cause (one bad request each): the next line that is
+ * written says how many were held back. */
+export class LogThrottle {
+  private everyMs: number;
+  private now: () => number;
+  private at = -Infinity;
+  private held = 0;
+  constructor(everyMs: number, now: () => number = Date.now) { this.everyMs = everyMs; this.now = now; }
+  /** The fields to add to a line written now ({} or { held_back }), or null: hold this one back. */
+  take(): { held_back?: number } | null {
+    const t = this.now();
+    if (t - this.at < this.everyMs) { this.held++; return null; }
+    this.at = t;
+    const held = this.held;
+    this.held = 0;
+    return held ? { held_back: held } : {};
+  }
+}
+
+/** The network error under a failed fetch (Node's fetch says only "fetch failed"; the reason is in its cause). */
+export function netCode(e: unknown): string {
+  const x = e as { name?: string; code?: string; cause?: { code?: string; cause?: { code?: string } } } | null;
+  if (x?.name === 'TimeoutError' || x?.name === 'AbortError') return 'TIMEOUT';
+  return String(x?.cause?.code || x?.cause?.cause?.code || x?.code || '');
+}
+
+/** What went wrong, in plain words: a call that got no answer says why (the name, the connection, the certificate, the
+ *  time); anything else gives its own message. `host`: what was called, as people know it ("GitHub", an address). */
+export function plainError(e: unknown, host = 'the other server'): string {
+  const c = netCode(e);
+  if (c === 'TIMEOUT' || c === 'ETIMEDOUT' || (c.startsWith('UND_ERR_') && c.endsWith('TIMEOUT'))) return `${host} did not answer in time. Try again in a minute.`;
+  if (c === 'ENOTFOUND' || c === 'EAI_AGAIN' || c === 'EAI_NONAME') return `This server could not look up ${host} (no answer from DNS). Check that it can reach the internet.`;
+  if (['ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'UND_ERR_SOCKET'].includes(c)) return `This server could not connect to ${host}. Check that it can make outgoing HTTPS connections (a firewall may stop them).`;
+  if (/CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO_VERIFY/i.test(c)) return `This server did not trust the HTTPS certificate of ${host} (${c}). A proxy that reads HTTPS traffic on the way can cause this.`;
+  return errMsg(e);
+}

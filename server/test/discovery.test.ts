@@ -67,3 +67,17 @@ test('discovery: auth.device_grant (sign-in with a code on phones) only when off
     } finally { t.office.close(); }
   }
 });
+
+test('discovery: auth.app_redirect (the Android app\'s own return address) only when office.yaml sets it true', async () => {
+  const { discovery } = await import('../src/http.ts');
+  const { specErrors } = await import('./helpers.ts');
+  const auth = { type: 'oidc', issuer: 'https://login.example.com', client_id: 'office-app' };
+  for (const [set, want] of [[undefined, undefined], [true, true], [false, undefined]] as const) {
+    const t = testOffice({ auth: set === undefined ? auth : { ...auth, app_redirect: set } });
+    try {
+      const d = discovery(t.office, 'https://office.example.com') as { auth: Record<string, unknown> };
+      assert.equal(d.auth.app_redirect, want, `app_redirect ${set}`);
+      assert.deepEqual(specErrors('discovery', d), []);
+    } finally { t.office.close(); }
+  }
+});

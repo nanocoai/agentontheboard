@@ -1,6 +1,10 @@
 # Agent Office default shop catalogue. Models and icons come from content packs (`item: <pack>:<item>`); the
 # server owns prices, level gates, seasons and stock. Override or replace it in office.yaml under `shop:`.
 # Prices follow the reference game's tiers: common 15-40, rare 45-95, epic 100-175, legendary 220-260.
+# Worlds: an item, upgrade or card that names `themes` is for those worlds only (office, soccer, padel); one without
+# is for every world (wear, pets). A world's shop sells only what is for its theme, and the tabs that name its theme
+# come first there (spec/docs/packs.md "Themes"). Coins come only from real activity and the games: nothing here is
+# sold for money.
 
 tabs:
   - { id: wear, name: Wear }
@@ -8,8 +12,12 @@ tabs:
   - { id: furniture, name: Desks and chairs }
   - { id: pets, name: Pets }
   - { id: smack, name: Smackers }
-  - { id: racket, name: Rackets, icon: "🎾" }
+  - { id: racket, name: Rackets, icon: "🎾", themes: [padel] }
   - { id: office, name: Office upgrades }
+  - { id: kit, name: Kit, icon: "👕", themes: [soccer, padel] }
+  - { id: fans, name: Fan gear, icon: "🧣", themes: [soccer] }
+  - { id: trophies, name: Trophies, icon: "🏆", themes: [soccer, padel] }
+  - { id: moves, name: Moves, icon: "🎉", themes: [soccer, padel] }
 
 items:
   # wear: hat, back, aura (worn on standard rig bones)
@@ -29,23 +37,23 @@ items:
   - { id: lightning, name: Lightning, tab: wear, slot: aura, price: 150, level_min: 3, rarity: epic, item: "default:lightning" }
   - { id: galaxy, name: Galaxy, tab: wear, slot: aura, price: 260, level_min: 4, rarity: legendary, item: "default:galaxy" }
   # desk: things that stand on the desk (place: desk) or next to it (place: floor); gear takes no spot
-  - { id: rubber-duck, name: Rubber duck, tab: desk, place: desk, price: 15, level_min: 1, rarity: common, item: "default:rubber-duck" }
-  - { id: lava-lamp, name: Lava lamp, tab: desk, place: desk, price: 20, level_min: 1, rarity: common, item: "default:lava-lamp" }
-  - { id: book-stack, name: Book stack, tab: desk, place: desk, price: 20, level_min: 1, rarity: common, item: "default:book-stack" }
-  - { id: bonsai, name: Bonsai, tab: desk, place: desk, price: 25, level_min: 1, rarity: common, item: "default:bonsai" }
-  - { id: espresso, name: Espresso machine, tab: desk, place: desk, price: 60, level_min: 2, rarity: rare, item: "default:espresso" }
-  - { id: trophy, name: Gold cup, tab: desk, place: desk, price: 120, level_min: 3, rarity: epic, item: "default:trophy" }
-  - { id: monstera, name: Monstera, tab: desk, place: floor, price: 25, level_min: 1, rarity: common, item: "default:monstera" }
-  - { id: mini-fridge, name: Mini fridge, tab: desk, place: floor, price: 90, level_min: 2, rarity: rare, item: "default:mini-fridge" }
-  - { id: arcade, name: Arcade cabinet, tab: desk, place: floor, price: 130, level_min: 3, rarity: epic, item: "default:arcade" }
-  - { id: keyboard, name: Mechanical keyboard, tab: desk, place: gear, price: 45, level_min: 1, rarity: rare, item: "default:keyboard" }
-  - { id: three-screens, name: Three screens, tab: desk, place: gear, price: 100, level_min: 3, rarity: epic, item: "default:three-screens" }
+  - { id: rubber-duck, name: Rubber duck, tab: desk, place: desk, price: 15, level_min: 1, rarity: common, themes: [office], item: "default:rubber-duck" }
+  - { id: lava-lamp, name: Lava lamp, tab: desk, place: desk, price: 20, level_min: 1, rarity: common, themes: [office], item: "default:lava-lamp" }
+  - { id: book-stack, name: Book stack, tab: desk, place: desk, price: 20, level_min: 1, rarity: common, themes: [office], item: "default:book-stack" }
+  - { id: bonsai, name: Bonsai, tab: desk, place: desk, price: 25, level_min: 1, rarity: common, themes: [office], item: "default:bonsai" }
+  - { id: espresso, name: Espresso machine, tab: desk, place: desk, price: 60, level_min: 2, rarity: rare, themes: [office], item: "default:espresso" }
+  - { id: trophy, name: Gold cup, tab: desk, place: desk, price: 120, level_min: 3, rarity: epic, themes: [office], item: "default:trophy" }
+  - { id: monstera, name: Monstera, tab: desk, place: floor, price: 25, level_min: 1, rarity: common, themes: [office], item: "default:monstera" }
+  - { id: mini-fridge, name: Mini fridge, tab: desk, place: floor, price: 90, level_min: 2, rarity: rare, themes: [office], item: "default:mini-fridge" }
+  - { id: arcade, name: Arcade cabinet, tab: desk, place: floor, price: 130, level_min: 3, rarity: epic, themes: [office], item: "default:arcade" }
+  - { id: keyboard, name: Mechanical keyboard, tab: desk, place: gear, price: 45, level_min: 1, rarity: rare, themes: [office], item: "default:keyboard" }
+  - { id: three-screens, name: Three screens, tab: desk, place: gear, price: 100, level_min: 3, rarity: epic, themes: [office], item: "default:three-screens" }
   # furniture: the desk itself and the chair
-  - { id: big-desk, name: Big desk, tab: furniture, slot: deskset, price: 90, level_min: 2, rarity: rare, item: "default:big-desk" }
-  - { id: standing-desk, name: Standing desk, tab: furniture, slot: deskset, price: 180, level_min: 3, rarity: epic, item: "default:standing-desk" }
-  - { id: ball-chair, name: Ball chair, tab: furniture, slot: chair, price: 30, level_min: 1, rarity: common, item: "default:ball-chair" }
-  - { id: racing-chair, name: Racing chair, tab: furniture, slot: chair, price: 160, level_min: 3, rarity: epic, item: "default:racing-chair" }
-  - { id: throne, name: Throne, tab: furniture, slot: chair, price: 300, level_min: 4, rarity: legendary, item: "default:throne" }
+  - { id: big-desk, name: Big desk, tab: furniture, slot: deskset, price: 90, level_min: 2, rarity: rare, themes: [office], item: "default:big-desk" }
+  - { id: standing-desk, name: Standing desk, tab: furniture, slot: deskset, price: 180, level_min: 3, rarity: epic, themes: [office], item: "default:standing-desk" }
+  - { id: ball-chair, name: Ball chair, tab: furniture, slot: chair, price: 30, level_min: 1, rarity: common, themes: [office], item: "default:ball-chair" }
+  - { id: racing-chair, name: Racing chair, tab: furniture, slot: chair, price: 160, level_min: 3, rarity: epic, themes: [office], item: "default:racing-chair" }
+  - { id: throne, name: Throne, tab: furniture, slot: chair, price: 300, level_min: 4, rarity: legendary, themes: [office], item: "default:throne" }
   # pets follow their owner's character
   - { id: turtle, name: Turtle, tab: pets, slot: pet, price: 35, level_min: 1, rarity: common, item: "default:turtle" }
   - { id: hamster, name: Hamster, tab: pets, slot: pet, price: 40, level_min: 1, rarity: common, item: "default:hamster" }
@@ -53,38 +61,78 @@ items:
   - { id: robot-dog, name: Robot dog, tab: pets, slot: pet, price: 150, level_min: 3, rarity: epic, item: "default:robot-dog" }
   - { id: dragon, name: Dragon, tab: pets, slot: pet, price: 280, level_min: 4, rarity: legendary, item: "default:dragon" }
   # smackers: what a waiting person taps a late person with (visual only); one is free for everyone
-  - { id: smack-keyboard, name: Keyboard, tab: smack, slot: smack, price: 0, level_min: 1, rarity: common, free: true, item: "default:smack-keyboard" }
-  - { id: smack-chicken, name: Rubber chicken, tab: smack, slot: smack, price: 20, level_min: 1, rarity: common, item: "default:smack-chicken" }
-  - { id: smack-pan, name: Frying pan, tab: smack, slot: smack, price: 75, level_min: 2, rarity: rare, item: "default:smack-pan" }
-  - { id: smack-hammer, name: Foam hammer, tab: smack, slot: smack, price: 90, level_min: 2, rarity: rare, item: "default:smack-hammer" }
-  - { id: smack-anvil, name: Anvil, tab: smack, slot: smack, price: 260, level_min: 4, rarity: legendary, item: "default:smack-anvil" }
-  # rackets: padel gear (no model: games draw them in their colours). power and control out of 10; edge, in percent,
-  # what the racket adds on every point. Without one, a player gets a loaner or the club racket.
-  - { id: rk-basic, name: Basic One, tab: racket, price: 30, level_min: 1, rarity: common, play: { power: 4, control: 6, edge: 4 }, colors: { face: "#c9b28a", rim: "#6b4f35" } }
-  - { id: rk-soft, name: Soft Touch, tab: racket, price: 55, level_min: 1, rarity: common, play: { power: 5, control: 7, edge: 6 }, colors: { face: "#9fd3c7", rim: "#2d6e63" } }
-  - { id: rk-control, name: Control Nine, tab: racket, price: 95, level_min: 2, rarity: rare, play: { power: 6, control: 9, edge: 9 }, colors: { face: "#f4f1ea", rim: "#2f5fa7" } }
-  - { id: rk-carbon, name: Carbon Bolt, tab: racket, price: 140, level_min: 2, rarity: rare, play: { power: 9, control: 6, edge: 11 }, colors: { face: "#25282e", rim: "#f2c14e" } }
-  - { id: rk-tour, name: Tour Pro, tab: racket, price: 190, level_min: 3, rarity: epic, play: { power: 8, control: 8, edge: 14 }, colors: { face: "#e8eef5", rim: "#c9643a" } }
-  - { id: rk-golden, name: Golden Ace, tab: racket, price: 260, level_min: 4, rarity: legendary, play: { power: 10, control: 8, edge: 18 }, colors: { face: "#101114", rim: "#ff3b30" } }
+  - { id: smack-keyboard, name: Keyboard, tab: smack, slot: smack, price: 0, level_min: 1, rarity: common, free: true, themes: [office], item: "default:smack-keyboard" }
+  - { id: smack-chicken, name: Rubber chicken, tab: smack, slot: smack, price: 20, level_min: 1, rarity: common, themes: [office], item: "default:smack-chicken" }
+  - { id: smack-pan, name: Frying pan, tab: smack, slot: smack, price: 75, level_min: 2, rarity: rare, themes: [office], item: "default:smack-pan" }
+  - { id: smack-hammer, name: Foam hammer, tab: smack, slot: smack, price: 90, level_min: 2, rarity: rare, themes: [office], item: "default:smack-hammer" }
+  - { id: smack-anvil, name: Anvil, tab: smack, slot: smack, price: 260, level_min: 4, rarity: legendary, themes: [office], item: "default:smack-anvil" }
+  # rackets: padel gear, for the office's court and the padel worlds (games draw the pack's model, else a racket in
+  # its colours). power and control out of 10; edge, in percent, what the racket adds on every point. Without one, a
+  # player gets a loaner or the club racket.
+  - { id: rk-basic, name: Basic One, tab: racket, price: 30, level_min: 1, rarity: common, play: { power: 4, control: 6, edge: 4 }, colors: { face: "#c9b28a", rim: "#6b4f35" }, themes: [office, padel], item: "default:rk-basic" }
+  - { id: rk-soft, name: Soft Touch, tab: racket, price: 55, level_min: 1, rarity: common, play: { power: 5, control: 7, edge: 6 }, colors: { face: "#9fd3c7", rim: "#2d6e63" }, themes: [office, padel], item: "default:rk-soft" }
+  - { id: rk-control, name: Control Nine, tab: racket, price: 95, level_min: 2, rarity: rare, play: { power: 6, control: 9, edge: 9 }, colors: { face: "#f4f1ea", rim: "#2f5fa7" }, themes: [office, padel], item: "default:rk-control" }
+  - { id: rk-carbon, name: Carbon Bolt, tab: racket, price: 140, level_min: 2, rarity: rare, play: { power: 9, control: 6, edge: 11 }, colors: { face: "#25282e", rim: "#f2c14e" }, themes: [office, padel], item: "default:rk-carbon" }
+  - { id: rk-tour, name: Tour Pro, tab: racket, price: 190, level_min: 3, rarity: epic, play: { power: 8, control: 8, edge: 14 }, colors: { face: "#e8eef5", rim: "#c9643a" }, themes: [office, padel], item: "default:rk-tour" }
+  - { id: rk-golden, name: Golden Ace, tab: racket, price: 260, level_min: 4, rarity: legendary, play: { power: 10, control: 8, edge: 18 }, colors: { face: "#101114", rim: "#ff3b30" }, themes: [office, padel], item: "default:rk-golden" }
+  # kit: what a player wears in the sport worlds. The client draws a worn shirt on the body from the pack's `shirt`
+  # (pattern, colours, number); in a match the team's shirt takes its place with the player's number, and the
+  # player keeps their own boots, gloves, bands and racket (spec/docs/packs.md "Worn in a match").
+  - { id: shirt-classic, name: Classic shirt, tab: kit, slot: shirt, price: 30, level_min: 1, rarity: common, themes: [soccer], item: "default:shirt-classic" }
+  - { id: shirt-stripes, name: Striped shirt, tab: kit, slot: shirt, price: 55, level_min: 1, rarity: rare, themes: [soccer], item: "default:shirt-stripes" }
+  - { id: shirt-hoops, name: Hooped shirt, tab: kit, slot: shirt, price: 65, level_min: 2, rarity: rare, themes: [soccer], item: "default:shirt-hoops" }
+  - { id: shirt-sash, name: Sash shirt, tab: kit, slot: shirt, price: 85, level_min: 2, rarity: rare, themes: [soccer], item: "default:shirt-sash" }
+  - { id: shirt-halves, name: Halves shirt, tab: kit, slot: shirt, price: 120, level_min: 3, rarity: epic, themes: [soccer], item: "default:shirt-halves" }
+  - { id: shirt-keeper, name: Keeper shirt, tab: kit, slot: shirt, price: 50, level_min: 1, rarity: rare, themes: [soccer], item: "default:shirt-keeper" }
+  - { id: boots-classic, name: Classic boots, tab: kit, slot: feet, price: 30, level_min: 1, rarity: common, themes: [soccer], item: "default:boots-classic" }
+  - { id: boots-blaze, name: Blaze boots, tab: kit, slot: feet, price: 75, level_min: 2, rarity: rare, themes: [soccer], item: "default:boots-blaze" }
+  - { id: boots-gold, name: Golden boots, tab: kit, slot: feet, price: 240, level_min: 4, rarity: legendary, themes: [soccer], item: "default:boots-gold" }
+  - { id: keeper-gloves, name: Keeper gloves, tab: kit, slot: hands, price: 45, level_min: 1, rarity: rare, themes: [soccer], item: "default:keeper-gloves" }
+  - { id: headband, name: Headband, tab: kit, slot: hat, price: 15, level_min: 1, rarity: common, themes: [soccer, padel], item: "default:headband" }
+  - { id: wristbands, name: Wristbands, tab: kit, slot: hands, price: 20, level_min: 1, rarity: common, themes: [soccer, padel], item: "default:wristbands" }
+  - { id: court-shoes, name: Court shoes, tab: kit, slot: feet, price: 35, level_min: 1, rarity: common, themes: [padel], item: "default:court-shoes" }
+  - { id: court-shoes-pro, name: Pro court shoes, tab: kit, slot: feet, price: 110, level_min: 3, rarity: epic, themes: [padel], item: "default:court-shoes-pro" }
+  - { id: sport-shades, name: Sport shades, tab: kit, slot: hat, price: 50, level_min: 1, rarity: rare, themes: [padel], item: "default:sport-shades" }
+  - { id: padel-bag, name: Padel bag, tab: kit, slot: back, price: 40, level_min: 1, rarity: common, themes: [padel], item: "default:padel-bag" }
+  - { id: tour-bag, name: Tour bag, tab: kit, slot: back, price: 95, level_min: 2, rarity: rare, themes: [padel], item: "default:tour-bag" }
+  # fan gear: for the stands and the clubhouse (off during a match)
+  - { id: scarf-stripes, name: Club scarf, tab: fans, slot: neck, price: 25, level_min: 1, rarity: common, themes: [soccer], item: "default:scarf-stripes" }
+  - { id: scarf-blocks, name: Block scarf, tab: fans, slot: neck, price: 45, level_min: 1, rarity: rare, themes: [soccer], item: "default:scarf-blocks" }
+  - { id: flag-cape, name: Flag cape, tab: fans, slot: back, price: 35, level_min: 1, rarity: common, themes: [soccer], item: "default:flag-cape" }
+  - { id: flag-pole, name: Big flag, tab: fans, slot: back, price: 90, level_min: 2, rarity: rare, themes: [soccer], item: "default:flag-pole" }
+  # trophies: shown on the clubhouse's trophy shelf (place: shelf; desk.shelf_spots each)
+  - { id: match-ball, name: Match ball, tab: trophies, place: shelf, price: 25, level_min: 1, rarity: common, themes: [soccer], item: "default:match-ball" }
+  - { id: medal-bronze, name: Bronze medal, tab: trophies, place: shelf, price: 20, level_min: 1, rarity: common, themes: [soccer, padel], item: "default:medal-bronze" }
+  - { id: medal-silver, name: Silver medal, tab: trophies, place: shelf, price: 50, level_min: 2, rarity: rare, themes: [soccer, padel], item: "default:medal-silver" }
+  - { id: medal-gold, name: Gold medal, tab: trophies, place: shelf, price: 110, level_min: 3, rarity: epic, themes: [soccer, padel], item: "default:medal-gold" }
+  - { id: padel-trophy, name: Padel trophy, tab: trophies, place: shelf, price: 150, level_min: 3, rarity: epic, themes: [padel], item: "default:padel-trophy" }
+  - { id: golden-ball, name: Golden ball, tab: trophies, place: shelf, price: 160, level_min: 3, rarity: epic, themes: [soccer], item: "default:golden-ball" }
+  - { id: club-cup, name: Club cup, tab: trophies, place: shelf, price: 250, level_min: 4, rarity: legendary, themes: [soccer], item: "default:club-cup" }
+  # moves: the celebration a player does after a goal or a won match (worn in slot celebration)
+  - { id: move-knee-slide, name: Knee slide, tab: moves, slot: celebration, price: 45, level_min: 1, rarity: rare, themes: [soccer], item: "default:move-knee-slide" }
+  - { id: move-airplane, name: Airplane, tab: moves, slot: celebration, price: 70, level_min: 2, rarity: rare, themes: [soccer, padel], item: "default:move-airplane" }
+  - { id: move-backflip, name: Backflip, tab: moves, slot: celebration, price: 160, level_min: 3, rarity: epic, themes: [soccer, padel], item: "default:move-backflip" }
 
-# What shows on a desk: `spots` desk items (`big_spots` with one of `big_desks`) and `floor_spots` next to it.
+# What shows on a desk: `spots` desk items (`big_spots` with one of `big_desks`) and `floor_spots` next to it; in a
+# sport world, `shelf_spots` trophies each on the clubhouse's trophy shelf.
 desk:
   spots: 3
   big_spots: 5
   big_desks: [big-desk, standing-desk]
   floor_spots: 2
+  shelf_spots: 3
 
 # Shared office upgrades the team funds together. Donating spends coins only and never lowers XP.
 upgrades:
-  - { id: living-wall, name: Living wall, goal: 180, item: "default:upgrade-living-wall" }
-  - { id: espresso-bar, name: Espresso bar, goal: 200, item: "default:upgrade-espresso-bar" }
-  - { id: snack-bar, name: Snack bar, goal: 220, item: "default:upgrade-snack-bar" }
-  - { id: lounge, name: Beanbag lounge, goal: 240, item: "default:upgrade-lounge" }
-  - { id: disco, name: Disco ceiling, goal: 280, item: "default:upgrade-disco" }
-  - { id: arcade-corner, name: Arcade corner, goal: 300, item: "default:upgrade-arcade-corner" }
-  - { id: aquarium, name: Wall aquarium, goal: 320, item: "default:upgrade-aquarium" }
-  - { id: skyline, name: Neon skyline, goal: 350, item: "default:upgrade-skyline" }
-  - { id: donor-wall, name: Donor wall, goal: 400, item: "default:upgrade-donor-wall" }
+  - { id: living-wall, name: Living wall, goal: 180, themes: [office], item: "default:upgrade-living-wall" }
+  - { id: espresso-bar, name: Espresso bar, goal: 200, themes: [office], item: "default:upgrade-espresso-bar" }
+  - { id: snack-bar, name: Snack bar, goal: 220, themes: [office], item: "default:upgrade-snack-bar" }
+  - { id: lounge, name: Beanbag lounge, goal: 240, themes: [office], item: "default:upgrade-lounge" }
+  - { id: disco, name: Disco ceiling, goal: 280, themes: [office], item: "default:upgrade-disco" }
+  - { id: arcade-corner, name: Arcade corner, goal: 300, themes: [office], item: "default:upgrade-arcade-corner" }
+  - { id: aquarium, name: Wall aquarium, goal: 320, themes: [office], item: "default:upgrade-aquarium" }
+  - { id: skyline, name: Neon skyline, goal: 350, themes: [office], item: "default:upgrade-skyline" }
+  - { id: donor-wall, name: Donor wall, goal: 400, themes: [office], item: "default:upgrade-donor-wall" }
 
 # Focus rooms: rented per day; a booking may reach at most `max_days_ahead` days ahead.
 rooms:
@@ -99,24 +147,24 @@ rooms:
 collectibles:
   room_for_cards: 3
   cards:
-    - { id: card-01, name: First Light, season: 1, number: "#1/8", price: 1500, item: "default:card-01" }
-    - { id: card-02, name: Night Shift, season: 1, number: "#2/8", price: 1500, item: "default:card-02" }
-    - { id: card-03, name: Green Build, season: 1, number: "#3/8", price: 1500, item: "default:card-03" }
-    - { id: card-04, name: Hotfix, season: 1, number: "#4/8", price: 1500, item: "default:card-04" }
-    - { id: card-05, name: Orbit, season: 1, number: "#5/8", price: 1500, item: "default:card-05" }
-    - { id: card-06, name: Code Chef, season: 1, number: "#6/8", price: 1500, item: "default:card-06" }
-    - { id: card-07, name: Root Access, season: 1, number: "#7/8", price: 1500, item: "default:card-07" }
-    - { id: card-08, name: The Crown, season: 1, number: "#8/8", price: 1500, item: "default:card-08" }
-    - { id: card-s2-01, name: Fire Watch, season: 2, number: "#1/10", price: 1500, item: "default:card-s2-01" }
-    - { id: card-s2-02, name: Conflict Resolver, season: 2, number: "#2/10", price: 1500, item: "default:card-s2-02" }
-    - { id: card-s2-03, name: Silent Ship, season: 2, number: "#3/10", price: 1500, item: "default:card-s2-03" }
-    - { id: card-s2-04, name: Release Wave, season: 2, number: "#4/10", price: 1500, item: "default:card-s2-04" }
-    - { id: card-s2-05, name: Bug Hunter, season: 2, number: "#5/10", price: 1500, item: "default:card-s2-05" }
-    - { id: card-s2-06, name: Solo, season: 2, number: "#6/10", price: 1500, item: "default:card-s2-06" }
-    - { id: card-s2-07, name: Velocity, season: 2, number: "#7/10", price: 1500, item: "default:card-s2-07" }
-    - { id: card-s2-08, name: Bisect, season: 2, number: "#8/10", price: 1500, item: "default:card-s2-08" }
-    - { id: card-s2-09, name: Court Ace, season: 2, number: "#9/10", price: 1500, item: "default:card-s2-09" }
-    - { id: card-s2-10, name: The Golden One, season: 2, number: "#10/10", price: 2500, item: "default:card-s2-10" }
+    - { id: card-01, name: First Light, season: 1, number: "#1/8", price: 1500, themes: [office], item: "default:card-01" }
+    - { id: card-02, name: Night Shift, season: 1, number: "#2/8", price: 1500, themes: [office], item: "default:card-02" }
+    - { id: card-03, name: Green Build, season: 1, number: "#3/8", price: 1500, themes: [office], item: "default:card-03" }
+    - { id: card-04, name: Hotfix, season: 1, number: "#4/8", price: 1500, themes: [office], item: "default:card-04" }
+    - { id: card-05, name: Orbit, season: 1, number: "#5/8", price: 1500, themes: [office], item: "default:card-05" }
+    - { id: card-06, name: Code Chef, season: 1, number: "#6/8", price: 1500, themes: [office], item: "default:card-06" }
+    - { id: card-07, name: Root Access, season: 1, number: "#7/8", price: 1500, themes: [office], item: "default:card-07" }
+    - { id: card-08, name: The Crown, season: 1, number: "#8/8", price: 1500, themes: [office], item: "default:card-08" }
+    - { id: card-s2-01, name: Fire Watch, season: 2, number: "#1/10", price: 1500, themes: [office], item: "default:card-s2-01" }
+    - { id: card-s2-02, name: Conflict Resolver, season: 2, number: "#2/10", price: 1500, themes: [office], item: "default:card-s2-02" }
+    - { id: card-s2-03, name: Silent Ship, season: 2, number: "#3/10", price: 1500, themes: [office], item: "default:card-s2-03" }
+    - { id: card-s2-04, name: Release Wave, season: 2, number: "#4/10", price: 1500, themes: [office], item: "default:card-s2-04" }
+    - { id: card-s2-05, name: Bug Hunter, season: 2, number: "#5/10", price: 1500, themes: [office], item: "default:card-s2-05" }
+    - { id: card-s2-06, name: Solo, season: 2, number: "#6/10", price: 1500, themes: [office], item: "default:card-s2-06" }
+    - { id: card-s2-07, name: Velocity, season: 2, number: "#7/10", price: 1500, themes: [office], item: "default:card-s2-07" }
+    - { id: card-s2-08, name: Bisect, season: 2, number: "#8/10", price: 1500, themes: [office], item: "default:card-s2-08" }
+    - { id: card-s2-09, name: Court Ace, season: 2, number: "#9/10", price: 1500, themes: [office], item: "default:card-s2-09" }
+    - { id: card-s2-10, name: The Golden One, season: 2, number: "#10/10", price: 2500, themes: [office], item: "default:card-s2-10" }
 
 # Say hello: a newcomer (first `new_days` days) gets a hug and 0 to `max_coins` coins from each teammate, once.
 hello:

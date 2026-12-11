@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_office_health_title">Your activity in Agent Office</string>
+    <string name="agent_office_health_reads">Agent Office reads your exercise sessions from Health Connect: their kind, when they start and end, and, if you allow it, their distance and average heart rate. Where Health Connect has it, it also reads your active time (moderate and vigorous effort).</string>
+    <string name="agent_office_health_keeps">From these it makes one line per day for the last 7 days: your active minutes, and each session\'s kind, minutes, distance and average heart rate. It never keeps or sends your health records themselves.</string>
+    <string name="agent_office_health_sends">It sends these daily lines only to the world you joined, with your own sign-in, when you open the app or tap Sync now. Nothing runs in the background.</string>
+    <string name="agent_office_health_stop">You can stop at any time: in the app, open My activity and tap Stop, or take the permissions back here in Health Connect. Delete my activity removes all of it from the world.</string>
+    <string name="agent_office_health_note">Agent Office is open-source software. The world you joined is run by its admin: ask them how long they keep your activity.</string>
+</resources>

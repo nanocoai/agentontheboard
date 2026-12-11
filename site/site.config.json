@@ -1,13 +1,20 @@
 {
-  "_fill_at_launch": "The one place for the site's addresses. site_url is filled: the page is online at its address before the launch, and listed: false asks search engines not to list it. The other values stay empty until the launch. Then fill them (https:// addresses), set listed to true, run node site/build.mjs and publish site/dist. Empty: a download shows 'coming soon', and an empty repo sends the source links to the page's open-source section.",
+  "_fill_at_launch": "The one place for the site's addresses and switches. site_url and repo are filled: the page is online and links the public repository, and listed: false still asks search engines not to list it. The downloads stay empty until the apps are published ('coming soon'). hosting stays false until the launch, when the public repository has the deploy files (the 'Host your office' section and its Render button); railway_template is Railway's template page once there is one. browser stays false until decision 93 (/play) is merged and the deploy templates run the published image, which serves /play (until then the page says 'coming soon'). install_guide is on: the words of docs/install-apps.md on opening the apps the first time show by each download once it has a link, and not at all while the apps are 'coming soon'. worlds is on: the page has the 'Start a world' section, for groups of friends. worlds_open stays false until the hosted worlds open to everyone (public sign-in and the apps): until then the section says 'Opening soon' and links no hub; then its 'Start a world' button leads to worlds_hub, the hub's https:// address (a build with worlds_open on and no worlds_hub stops). At the launch: set listed, hosting and the switches whose features are out to true, run node site/build.mjs and publish site/dist, only after the public repository's sync (site/README.md, Publish). node site/build.mjs --launch-preview shows that page now, in site/dist-preview, without changing this file.",
   "site_url": "https://agentontheboard.dev",
   "listed": false,
   "made_by": {
     "name": "NanoCo",
     "url": "https://nanoco.ai"
   },
-  "repo": "",
+  "repo": "https://github.com/nanocoai/agentontheboard",
   "branch": "main",
+  "hosting": false,
+  "railway_template": "",
+  "browser": false,
+  "install_guide": true,
+  "worlds": true,
+  "worlds_open": false,
+  "worlds_hub": "https://app.agentontheboard.dev",
   "downloads": {
     "mac": "",
     "windows": "",

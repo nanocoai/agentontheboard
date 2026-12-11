@@ -1,0 +1,32 @@
+{
+  "spec": "agent-office-pack/0.1",
+  "id": "soccer",
+  "name": "Soccer club",
+  "version": "0.1.0",
+  "license": {
+    "default": "CC-BY-4.0",
+    "files": {
+      "sources/**": "CC0-1.0",
+      "assets/**": "CC0-1.0",
+      "materials/**": "CC0-1.0"
+    },
+    "notice": "LICENSE.md"
+  },
+  "layouts": [
+    {
+      "id": "soccer_stadium",
+      "name": "Club ground",
+      "world": "soccer",
+      "units": "m",
+      "details": "stadium/layout.json",
+      "floors": [
+        {
+          "id": "ground",
+          "name": "Ground",
+          "scene": "stadium/ground.tscn",
+          "level_y": 0
+        }
+      ]
+    }
+  ]
+}

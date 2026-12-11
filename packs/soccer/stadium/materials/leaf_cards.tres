@@ -1,0 +1,19 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/leaves.png" id="1_3ikxu"]
+
+[resource]
+resource_name = "leaf_cards"
+transparency = 2
+alpha_scissor_threshold = 0.4
+alpha_antialiasing_mode = 1
+alpha_antialiasing_edge = 0.3
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_color = Color(1.08, 1.08, 1.05, 1)
+albedo_texture = ExtResource("1_3ikxu")
+metallic_specular = 0.3
+roughness = 0.8
+backlight_enabled = true
+backlight = Color(0.26, 0.32, 0.1, 1)
+texture_filter = 5

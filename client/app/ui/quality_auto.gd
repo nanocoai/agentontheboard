@@ -12,7 +12,8 @@ extends RefCounted
 ## every few minutes. The first 3 s after a change do not count (new shaders and buffers), nor do the first 15 s after
 ## the office's people are in (`hold`: the office still loads its desk items, pets and corners then); Quality does not
 ## feed the frames in which the renderer built pipelines (a stall that does not come back). `feed` returns the new
-## level, or "" for no change.
+## level, or "" for no change. In a computer's browser Quality keeps the blocks and their counts across visits
+## (`saved_blocks`, `restore_blocks`), so a slow computer does not try a level again in every visit.
 
 const LEVELS: Array[String] = ["low", "medium", "high"]
 const WINDOW_S := 4.0
@@ -97,6 +98,34 @@ func pause() -> void:
 	_missed = 0
 	_bad = 0
 	_quiet_since = -1.0
+
+
+## The blocks and their counts to keep across visits: level -> [until (Unix time, 0 when over), times too slow].
+## `now` is this run's clock (s), as `feed` has it; `unix_now` the wall clock.
+func saved_blocks(now: float, unix_now: float) -> Dictionary:
+	var out := {}
+	for l: String in _strikes:
+		var left := float(_blocked.get(l, -1.0)) - now
+		out[l] = [unix_now + left if left > 0.0 else 0.0, int(_strikes[l])]
+	return out
+
+
+## Blocks kept from an earlier visit (`saved_blocks`): a level still blocked stays blocked until its time (at most
+## BLOCK_MAX_S from now, whatever the clock did), and its count goes on, so its next block is longer.
+func restore_blocks(saved: Dictionary, now: float, unix_now: float) -> void:
+	for l: Variant in saved:
+		var v: Variant = saved[l]
+		if not (l is String and l in LEVELS and v is Array and (v as Array).size() == 2 and _is_number(v[0])
+				and _is_number(v[1])):
+			continue
+		var left := float(v[0]) - unix_now
+		if left > 0.0:
+			_blocked[l] = maxf(float(_blocked.get(l, -1.0)), now + minf(left, BLOCK_MAX_S))
+		_strikes[l] = maxi(int(_strikes.get(l, 0)), clampi(int(v[1]), 0, 20))
+
+
+static func _is_number(v: Variant) -> bool:
+	return v is float or v is int
 
 
 ## The person or the app set the level: Auto goes on from there.

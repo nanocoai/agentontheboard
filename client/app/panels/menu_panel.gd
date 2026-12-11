@@ -1,8 +1,10 @@
 class_name MenuPanel
 extends Sheet
-## The ☰ menu: waits (red when someone waits on the viewer), what's new (with how many are new), the leaderboard,
+## The ☰ menu: waits (red when someone waits on the viewer), the office board (with how many threads wait on the viewer),
+## what's new (with how many are new), the leaderboard,
 ## velocity, rules, the viewer's score, the office's level, light, sound, graphics (Auto, High, Medium, Low), TV mode,
-## another office, about and licences, and a footer that says whether the office is live.
+## another office (in the office in a browser: Sign out), about and licences, and a footer that says whether the office
+## is live.
 
 
 var _foot: Label
@@ -24,6 +26,10 @@ func build() -> void:
 	var mine := Feed.waits_by(me).size() if not me.is_empty() else 0
 	var waits := "⏳  Waiting" + ("  ·  %d on you" % on_me if on_me > 0 else "") + ("  ·  you wait on %d" % mine if mine > 0 else "")
 	_row(waits, "W", func() -> void: hud.open_panel("waits"), on_me > 0)
+	if hud.board != null:
+		var c := hud.board.count_text()
+		_row("📋  Board" + ("  ·  %s waiting on you" % c if not c.is_empty() else ""), "O", func() -> void: hud.open_panel("board"),
+			not c.is_empty())
 	var unseen := NewsPanel.unseen()
 	if _feature("whats_new") or not Feed.snapshot.get("whats_new", []).is_empty():
 		_row("✨  What's new" + ("  ·  %s new" % NewsPanel.count_text(unseen) if unseen > 0 else ""), "N", func() -> void: hud.open_panel("news"), unseen > 0)
@@ -33,17 +39,21 @@ func build() -> void:
 		_row("🏆  Leaderboard  ·  " + ("on" if hud.leaderboard.visible else "off"), "L", func() -> void:
 			hud.set_leaderboard(not hud.leaderboard.visible)
 			rebuild())
-	_row("📊  Velocity · last 7 days", "V", func() -> void: hud.open_panel("velocity"))
+	if ActivityApi.counts(Feed.office()):   # a sport world
+		_row("🏃  My activity", "", func() -> void: hud.open_panel("activity"))
+		_row("📸  Post proof", "", func() -> void: hud.open_panel("proof"))
+	if not WorldWords.is_club():   # a club has no work to count (WorldHud.OFFICE_PANELS)
+		_row("📊  Velocity · last 7 days", "V", func() -> void: hud.open_panel("velocity"))
 	_row("📜  How coins work", "R", func() -> void: hud.open_panel("rules"))
 	if not me.is_empty():
-		_row("📜  My score: paid · not paid · ask why", "", func() -> void: hud.open_panel("score"))
+		_row("📜  My score: " + ScorePanel.holds(), "", func() -> void: hud.open_panel("score"))
 	var lvl: Dictionary = (Feed.snapshot.get("team", {}) as Dictionary).get("office_level", {})
-	if not lvl.is_empty():
+	if not lvl.is_empty() and not WorldWords.is_club():
 		_row("🏢  Office level %d · %s" % [int(lvl.get("n", 1)), String(lvl.get("name", ""))], "", func() -> void: hud.open_panel("velocity"))
 	body.add_child(HSeparator.new())
 	var ev := hud.office.get_node_or_null("Evening") as EveningCycle if hud.office != null else null
 	if ev != null:
-		var says := {EveningCycle.Mode.AUTO: "the office's own time", EveningCycle.Mode.DAY: "day", EveningCycle.Mode.EVENING: "evening"}
+		var says := {EveningCycle.Mode.AUTO: WorldWords.of("the office's own time"), EveningCycle.Mode.DAY: "day", EveningCycle.Mode.EVENING: "evening"}
 		_row("💡  Light: " + String(says.get(ev.mode, "")), "E", func() -> void:
 			hud.light_requested.emit()
 			rebuild())
@@ -56,8 +66,13 @@ func build() -> void:
 	_row("📺  TV mode", "T", func() -> void:
 		close()
 		hud.tv_requested.emit())
-	if hud.live:
-		_row("🔌  Another office", "", func() -> void:
+	if hud.live and Link.play:
+		if Link.signs_in():   # the office in a browser: its own office only, so the way out is to sign out
+			_row("🚪  Sign out", "", func() -> void:
+				close()
+				hud.sign_out_requested.emit())
+	elif hud.live:
+		_row(WorldWords.of("🔌  Another office"), "", func() -> void:
 			close()
 			hud.leave_requested.emit())
 	_row("ℹ️  About and licences", "", func() -> void: hud.open_panel("about"))
@@ -94,7 +109,7 @@ func _row(text: String, key: String, click: Callable, hot := false) -> void:
 
 func _status() -> String:
 	if not hud.live:
-		return "Demo office · read from a file"
+		return WorldWords.of("Demo office · read from a file")
 	var says := {"live": "LIVE", "polling": "LIVE · updates every 15 s", "reconnecting": "LIVE · reconnecting",
 		"loading": "LIVE · loading", "connecting": "LIVE · joining"}
 	var age := Feed.change_age()

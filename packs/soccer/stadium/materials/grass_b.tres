@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/grass_grain.png" id="1_u5ec5"]
+
+[resource]
+resource_name = "grass_b"
+albedo_color = Color(0.15, 0.43, 0.105, 1)
+albedo_texture = ExtResource("1_u5ec5")
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+texture_filter = 5

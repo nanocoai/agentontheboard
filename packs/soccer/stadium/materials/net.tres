@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/net.png" id="1_6br2h"]
+
+[resource]
+resource_name = "net"
+transparency = 1
+cull_mode = 2
+albedo_color = Color(0.97, 0.97, 0.97, 1)
+albedo_texture = ExtResource("1_6br2h")
+roughness = 0.8
+uv1_scale = Vector3(4.166667, 4.166667, 4.166667)
+texture_filter = 5

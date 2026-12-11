@@ -1,0 +1,540 @@
+{
+  "schema": 1,
+  "description": "Pinned CC0 source files for the soccer pack: Poly Haven textures, the leaves of a tree model and a sky HDRI at 2K, and the pitch's turf from ambientCG (a zip of its 2K maps). URL, size and md5 come from the Poly Haven public API (api.polyhaven.com) and, for ambientCG, from its API (size) and the file itself (md5). Fetch with packs/tools/fetch-sources.mjs packs/soccer/sources.json. The ground's models (the place kit) are made by code (client/tools/build_stadium.gd) and use only these files. tools/bake_assets.gd makes the runtime textures (1K, as the office's; runtime_max lowers one) and HDRIs; an \"image\" is read only by the ground's builder (the leaves, which it arranges into clusters), so it ships only as the builder's own textures.",
+  "source": "https://polyhaven.com",
+  "license": "CC0-1.0",
+  "license_url": "https://polyhaven.com/license",
+  "resolution": "2k",
+  "retrieved": "2026-12-08",
+  "assets": [
+    {
+      "slug": "leafy_grass",
+      "type": "texture",
+      "name": "Leafy Grass",
+      "polyhaven_url": "https://polyhaven.com/a/leafy_grass",
+      "authors": {
+        "Charlotte Baglioni": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "90fd49a21ddface404d32d9956c3a9f3ca8e0679",
+      "use": "the grain of the pitch's own faces, which the turf draws over: the ground's builder draws it from the colour's brightness, and the materials grade it green (no build ships this set)",
+      "files": {
+        "leafy_grass_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_diff_2k.jpg",
+          "size": 4766204,
+          "md5": "8014f4dace676a62ed71b3dd76119dae"
+        },
+        "leafy_grass_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_nor_gl_2k.jpg",
+          "size": 6047262,
+          "md5": "ea5e91abe01dc5e5d7028c68c3bc9194"
+        },
+        "leafy_grass_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/leafy_grass/leafy_grass_arm_2k.jpg",
+          "size": 4116600,
+          "md5": "64f2eb364e806301df19edc7a67d65bb"
+        }
+      }
+    },
+    {
+      "slug": "red_brick_03",
+      "type": "texture",
+      "name": "Red Brick 03",
+      "polyhaven_url": "https://polyhaven.com/a/red_brick_03",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "aafb7cb55b993b0d363fcc53cf5597ad25f38ef6",
+      "use": "the clubhouse's walls, the stand's end walls and the houses around the ground",
+      "files": {
+        "red_brick_03_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_brick_03/red_brick_03_diff_2k.jpg",
+          "size": 2969950,
+          "md5": "df521ebe6c4eb72c3329832acfecd95d"
+        },
+        "red_brick_03_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_brick_03/red_brick_03_nor_gl_2k.jpg",
+          "size": 3684630,
+          "md5": "fd2d01b5e0f4de51ca4d7c2b4bcbc22c"
+        },
+        "red_brick_03_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/red_brick_03/red_brick_03_arm_2k.jpg",
+          "size": 697262,
+          "md5": "9a627cb7b5f7e174f6a687b35ac10f0d"
+        }
+      }
+    },
+    {
+      "slug": "brown_planks_05",
+      "type": "texture",
+      "name": "Brown Planks 05",
+      "polyhaven_url": "https://polyhaven.com/a/brown_planks_05",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "3a384bc4db4ae58dd9c60105ae4b88adfac270af",
+      "use": "the clubhouse's deck, the benches, the tables and the notice board",
+      "files": {
+        "brown_planks_05_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_05/brown_planks_05_diff_2k.jpg",
+          "size": 1286160,
+          "md5": "b08d56fd6d43e482405f2b8c09d4b531"
+        },
+        "brown_planks_05_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_05/brown_planks_05_nor_gl_2k.jpg",
+          "size": 2849343,
+          "md5": "c9670fe441928f8ee2260afe82034d7e"
+        },
+        "brown_planks_05_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_planks_05/brown_planks_05_arm_2k.jpg",
+          "size": 611589,
+          "md5": "bb60e244ec47d2095dbfc40f7606da9c"
+        }
+      }
+    },
+    {
+      "slug": "corrugated_iron",
+      "type": "texture",
+      "name": "Corrugated Iron",
+      "polyhaven_url": "https://polyhaven.com/a/corrugated_iron",
+      "authors": {
+        "Jenelle van Heerden": "Processing",
+        "Dimitrios Savva": "Photography"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "32412884f4522418b4598d9631610b2331e8ca58",
+      "use": "the undersides of the stand's and the dugouts' roofs, the sheds",
+      "files": {
+        "corrugated_iron_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron/corrugated_iron_diff_2k.jpg",
+          "size": 2605861,
+          "md5": "fb7cfe9f978589b8e3d1155a859fed46"
+        },
+        "corrugated_iron_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron/corrugated_iron_nor_gl_2k.jpg",
+          "size": 3453777,
+          "md5": "ba7b8088897242f5df20ab6fb1fe4124"
+        },
+        "corrugated_iron_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron/corrugated_iron_arm_2k.jpg",
+          "size": 1862024,
+          "md5": "7349638f91a593c358b158e8bd713c31"
+        }
+      }
+    },
+    {
+      "slug": "concrete_layers_02",
+      "type": "texture",
+      "name": "Concrete Layers 02",
+      "polyhaven_url": "https://polyhaven.com/a/concrete_layers_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "bc64b57462d7f4ada82bcda31d30209ea56af2e2",
+      "use": "the stand's and the buildings' concrete (board-marked walls, the stand's frame)",
+      "files": {
+        "concrete_layers_02_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_layers_02/concrete_layers_02_diff_2k.jpg",
+          "size": 2555097,
+          "md5": "f98d5155e8d298931320879be082d136"
+        },
+        "concrete_layers_02_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_layers_02/concrete_layers_02_nor_gl_2k.jpg",
+          "size": 3389363,
+          "md5": "8421eb5b33a8afbf845565676abc7f44"
+        },
+        "concrete_layers_02_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_layers_02/concrete_layers_02_arm_2k.jpg",
+          "size": 2201538,
+          "md5": "6c4b6def4da22681bac6888c9820d503"
+        }
+      }
+    },
+    {
+      "slug": "concrete_floor_worn_001",
+      "type": "texture",
+      "name": "Concrete Floor Worn 001",
+      "polyhaven_url": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "e3d93fd423c3db5bbc000a930cc8b9d770187ce4",
+      "use": "the stand's steps and floors, the terrace's steps",
+      "files": {
+        "concrete_floor_worn_001_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_diff_2k.jpg",
+          "size": 482906,
+          "md5": "6a3645f19f2ac4b7f60f43419c5d09ec"
+        },
+        "concrete_floor_worn_001_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_2k.jpg",
+          "size": 870609,
+          "md5": "210fbc9fe40492177e79fdb4afda268e"
+        },
+        "concrete_floor_worn_001_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_arm_2k.jpg",
+          "size": 649883,
+          "md5": "ed519bf68bcf8581447a9d3fbc1e8c45"
+        }
+      }
+    },
+    {
+      "slug": "large_square_pattern_01",
+      "type": "texture",
+      "name": "Large Square Pattern 01",
+      "polyhaven_url": "https://polyhaven.com/a/large_square_pattern_01",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "07a7f3033688eedafd7c86b6917afa7b2c8ef187",
+      "use": "the paved walkways and the clubhouse's terrace",
+      "files": {
+        "large_square_pattern_01_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/large_square_pattern_01/large_square_pattern_01_diff_2k.jpg",
+          "size": 2434074,
+          "md5": "2394ad71171d9835338fa6373bc6d5fe"
+        },
+        "large_square_pattern_01_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/large_square_pattern_01/large_square_pattern_01_nor_gl_2k.jpg",
+          "size": 4179150,
+          "md5": "e048d3c5e9c0ae7a314e333bb16598eb"
+        },
+        "large_square_pattern_01_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/large_square_pattern_01/large_square_pattern_01_arm_2k.jpg",
+          "size": 456388,
+          "md5": "f31fdb081667524ea5ab9a929240db80"
+        }
+      }
+    },
+    {
+      "slug": "blue_metal_plate",
+      "type": "texture",
+      "name": "Blue Metal Plate",
+      "polyhaven_url": "https://polyhaven.com/a/blue_metal_plate",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "37d120553f33bcc1db86a58a32f9159f06dfe329",
+      "use": "painted steel (masts, frames, railings, the dugouts): its normal and ARM maps, under a grain that the ground's builder draws from its colour (no build ships the colour), graded per paint",
+      "files": {
+        "blue_metal_plate_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_diff_2k.jpg",
+          "size": 1518621,
+          "md5": "6189f7c443f0b7767d3e046f021b5495"
+        },
+        "blue_metal_plate_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_nor_gl_2k.jpg",
+          "size": 948237,
+          "md5": "c460b1b25b5d418218982d8b100822b8"
+        },
+        "blue_metal_plate_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/blue_metal_plate/blue_metal_plate_arm_2k.jpg",
+          "size": 1640935,
+          "md5": "d0f422ae772522cc3978f2bf2bbb5902"
+        }
+      }
+    },
+    {
+      "slug": "factory_wall",
+      "type": "texture",
+      "name": "Factory Wall",
+      "polyhaven_url": "https://polyhaven.com/a/factory_wall",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "14873f590bad05227f15bd2f197fdd730a699b3e",
+      "use": "the painted metal roofs of the stand and the dugouts",
+      "files": {
+        "factory_wall_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/factory_wall/factory_wall_diff_2k.jpg",
+          "size": 1140576,
+          "md5": "ea55cbd02a08fb09ffaf623bc2da12d0"
+        },
+        "factory_wall_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/factory_wall/factory_wall_nor_gl_2k.jpg",
+          "size": 676845,
+          "md5": "59c2a76a1c88d91c36f6166e07bdd7f6"
+        },
+        "factory_wall_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/factory_wall/factory_wall_arm_2k.jpg",
+          "size": 706145,
+          "md5": "a2a840e4158d40513d4ec7497103f0b0"
+        }
+      }
+    },
+    {
+      "slug": "roof_slates_03",
+      "type": "texture",
+      "name": "Roof Slates 03",
+      "polyhaven_url": "https://polyhaven.com/a/roof_slates_03",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "6204617ef742eae58702d256650233ef5629d4ef",
+      "use": "the clubhouse's roof and the rooftops around the ground",
+      "files": {
+        "roof_slates_03_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_slates_03/roof_slates_03_diff_2k.jpg",
+          "size": 2083015,
+          "md5": "ac4940aeb369dd8c8919d3233cb42023"
+        },
+        "roof_slates_03_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_slates_03/roof_slates_03_nor_gl_2k.jpg",
+          "size": 2741713,
+          "md5": "3d52d34312b0e44096ce0db7ad9ee3d2"
+        },
+        "roof_slates_03_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/roof_slates_03/roof_slates_03_arm_2k.jpg",
+          "size": 3128318,
+          "md5": "bd5ccc76e0a5be82e53d7fb371128395"
+        }
+      }
+    },
+    {
+      "slug": "painted_plaster_wall",
+      "type": "texture",
+      "name": "Painted Plaster Wall",
+      "polyhaven_url": "https://polyhaven.com/a/painted_plaster_wall",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "77e9d68a3359a2815a60a62fd3f0eba0f2f41994",
+      "use": "rendered walls (the stand's back and sides, the tunnel, the houses around)",
+      "files": {
+        "painted_plaster_wall_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_diff_2k.jpg",
+          "size": 3132937,
+          "md5": "32f4f4e5ded7d20e55e337004d0d9691"
+        },
+        "painted_plaster_wall_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_nor_gl_2k.jpg",
+          "size": 4048392,
+          "md5": "18faf9f7949aefdb3ae7cef7195cba04"
+        },
+        "painted_plaster_wall_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_arm_2k.jpg",
+          "size": 2159906,
+          "md5": "b66f912016257faa7e71a1530e387545"
+        }
+      }
+    },
+    {
+      "slug": "bark_brown_02",
+      "type": "texture",
+      "name": "Bark Brown 02",
+      "polyhaven_url": "https://polyhaven.com/a/bark_brown_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "6791070915dfc329106f7427d305d13b87984763",
+      "use": "the trees' trunks and branches",
+      "runtime_max": 512,
+      "files": {
+        "bark_brown_02_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_02/bark_brown_02_diff_2k.jpg",
+          "size": 2356592,
+          "md5": "11a2a6039bb5b93f12dcf1689838545b"
+        },
+        "bark_brown_02_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_02/bark_brown_02_nor_gl_2k.jpg",
+          "size": 3707907,
+          "md5": "39db6c4574fb58de1ad164442e9d6287"
+        },
+        "bark_brown_02_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/bark_brown_02/bark_brown_02_arm_2k.jpg",
+          "size": 849538,
+          "md5": "5ff81ced228cdbf328a603263ab6d76d"
+        }
+      }
+    },
+    {
+      "slug": "forest_ground_04",
+      "type": "texture",
+      "name": "Forest Ground 04",
+      "polyhaven_url": "https://polyhaven.com/a/forest_ground_04",
+      "authors": {
+        "Rob Tuytel": "Photography, Processing",
+        "Rico Cilliers": "Minor adjustment"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "60e454ab149c058f8514ae29d4ce8b16f6f3bce5",
+      "use": "the flower beds, the hedges' feet and worn ground",
+      "runtime_max": 512,
+      "files": {
+        "forest_ground_04_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_diff_2k.jpg",
+          "size": 4529321,
+          "md5": "f6ce9c8af4316c2627a4b3fbab8ad944"
+        },
+        "forest_ground_04_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_nor_gl_2k.jpg",
+          "size": 5288849,
+          "md5": "5fa9256955e7bfa40a0269b4965ce646"
+        },
+        "forest_ground_04_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/forest_ground_04/forest_ground_04_arm_2k.jpg",
+          "size": 3418726,
+          "md5": "c688030cc91fbaab71cbc71fc6b280fe"
+        }
+      }
+    },
+    {
+      "slug": "asphalt_02",
+      "type": "texture",
+      "name": "Asphalt 02",
+      "polyhaven_url": "https://polyhaven.com/a/asphalt_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "2839a331f389f6ad1e30a78f24db58369d92f742",
+      "use": "the road and the car park outside the fence",
+      "runtime_max": 512,
+      "files": {
+        "asphalt_02_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_diff_2k.jpg",
+          "size": 3075676,
+          "md5": "336af399fd98a39ab986d8b3bf73b4ff"
+        },
+        "asphalt_02_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_nor_gl_2k.jpg",
+          "size": 4943950,
+          "md5": "77ebd1cc0b020ccaa1c6b58f103d1f75"
+        },
+        "asphalt_02_arm_2k.jpg": {
+          "role": "arm",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_arm_2k.jpg",
+          "size": 1299186,
+          "md5": "152c0fb79ad6f33040b79779fea98664"
+        }
+      }
+    },
+    {
+      "slug": "island_tree_01_leaves",
+      "type": "image",
+      "name": "Island Tree 01 (leaves)",
+      "polyhaven_url": "https://polyhaven.com/a/island_tree_01",
+      "authors": {
+        "Rob Tuytel": "scanning, processing",
+        "Rico Cilliers": "cleanup, processing"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "8ae1db629c59d967076a9c0acf938b1096bbc036",
+      "use": "the trees', bushes' and hedges' leaves (arranged into clusters by the ground's builder)",
+      "files": {
+        "island_tree_01_leaves_diff_2k.jpg": {
+          "role": "diffuse",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/island_tree_01/island_tree_01_leaves_diff_2k.jpg",
+          "size": 661175,
+          "md5": "9898a7bf79fe6214f7ca8c3b139c4116"
+        },
+        "island_tree_01_leaves_alpha_2k.png": {
+          "role": "alpha",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/island_tree_01/island_tree_01_leaves_alpha_2k.png",
+          "size": 139077,
+          "md5": "063774afef8fe1d35ce52d56bf41bf81"
+        },
+        "island_tree_01_leaves_nor_gl_2k.jpg": {
+          "role": "normal_gl",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/island_tree_01/island_tree_01_leaves_nor_gl_2k.jpg",
+          "size": 1378585,
+          "md5": "b7d1e6306288a64119e1d17dae3c272d"
+        }
+      }
+    },
+    {
+      "slug": "grass005",
+      "type": "texture",
+      "name": "Grass 005",
+      "source": "https://ambientcg.com",
+      "ambientcg_url": "https://ambientcg.com/view?id=Grass005",
+      "authors": {
+        "ambientCG": "All"
+      },
+      "license": "CC0-1.0",
+      "license_url": "https://docs.ambientcg.com/license/",
+      "use": "the pitch's turf (assets/textures/grass005: its colour, GL normal, roughness, ambient occlusion and height, which client/tools/make_turf.gd makes 2K for computers and the web and 1K for phones; the client's turf shader draws them, docs/pitch-turf.md; the ground's builder draws the grass round the pitch from its 1K colour and normal, client/tools/build_stadium.gd)",
+      "files": {
+        "Grass005_2K-JPG.zip": {
+          "role": "archive",
+          "url": "https://ambientcg.com/get?file=Grass005_2K-JPG.zip",
+          "size": 39523019,
+          "md5": "971e64484b713e77fdb1fe992ad75f6d"
+        }
+      }
+    },
+    {
+      "slug": "kloofendal_48d_partly_cloudy_puresky",
+      "type": "hdri",
+      "name": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+      "polyhaven_url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "authors": {
+        "Greg Zaal": "Original",
+        "Jarod Guest": "Sky edits"
+      },
+      "license": "CC0-1.0",
+      "files_hash": "4cce3bc9b9588036541551fe5ae8077af6b37e45",
+      "use": "the sky's light and reflections by day",
+      "files": {
+        "kloofendal_48d_partly_cloudy_puresky_2k.hdr": {
+          "role": "hdri",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+          "size": 5451493,
+          "md5": "2eba3a4d7eeb23cbfbeca364c97e7980"
+        }
+      }
+    }
+  ]
+}

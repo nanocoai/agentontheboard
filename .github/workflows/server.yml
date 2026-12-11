@@ -1,14 +1,17 @@
 # Checks the Office Server and the feed spec: the spec's examples and the demo feed against the schemas, the
-# server's type check and tests, and the pack tools (the builder's checks, the default cast within the character
-# budgets) on the Node versions they support. Linux runners; no secrets needed.
+# server's type check and tests (the deploy templates' checks too), and the pack tools (the builder's checks, the
+# default cast within the character budgets) on the Node versions they support. Linux runners; no secrets needed.
 name: server and spec
 
 on:
+  # Working branches run through pull_request only. A push run there repeated the PR's run and could not
+  # restore office-native's caches (a push run reads only its own branch's and the default branch's), so it
+  # did all the work again (decision 80).
   push:
-    branches: ["main", "office-native", "office-native-*"]
-    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "client/demo/feed.json", ".github/workflows/server.yml"]
+    branches: ["main", "office-native"]
+    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "packs/padel/pack.json", "packs/padel/club/layout.json", "client/demo/feed.json", "client/demo/padel_feed.json", "client/demo/soccer.json", "client/app/net/office_link.gd", "packs/soccer/pack.json", "packs/school/pack.json", "packs/athletes/pack.json", "packs/athletes/cast/**", "packs/classmates/pack.json", "packs/classmates/cast/**", "deploy/**", ".github/workflows/server.yml"]
   pull_request:
-    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "client/demo/feed.json", ".github/workflows/server.yml"]
+    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "packs/padel/pack.json", "packs/padel/club/layout.json", "client/demo/feed.json", "client/demo/padel_feed.json", "client/demo/soccer.json", "client/app/net/office_link.gd", "packs/soccer/pack.json", "packs/school/pack.json", "packs/athletes/pack.json", "packs/athletes/cast/**", "packs/classmates/pack.json", "packs/classmates/cast/**", "deploy/**", ".github/workflows/server.yml"]
 
 permissions:
   contents: read
@@ -41,7 +44,10 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm validate
-          node tools/validate.mjs ../client/demo/feed.json ../packs/default/pack.json
+          # the school's packs where they are (the open mirror leaves them out until the owner's OK: docs/worlds.md)
+          school=""
+          for p in ../packs/school/pack.json ../packs/classmates/pack.json; do if [ -f "$p" ]; then school="$school $p"; fi; done
+          node tools/validate.mjs ../client/demo/feed.json ../client/demo/padel_feed.json ../packs/default/pack.json ../packs/padel/pack.json ../client/demo/soccer.json ../packs/soccer/pack.json $school ../packs/athletes/pack.json
 
       - name: Server type check and tests
         working-directory: server
@@ -53,8 +59,11 @@ jobs:
       - name: Pack builder checks
         run: node --test packs/tools/test/*.test.mjs
 
-      - name: Default cast against the character kit and its budgets
+      - name: Default cast, athletes and classmates against the character kit and its budgets
         working-directory: packs/tools/character-kit
         run: |
           pnpm install --frozen-lockfile
           pnpm check:default
+          pnpm check:athletes
+          # the classmates (and the kit's school/ that bakes them) are not in the open copy: no script of the kit names them
+          if [ -d ../../classmates ]; then node check.mjs ../../classmates/cast; else echo "no packs/classmates here"; fi

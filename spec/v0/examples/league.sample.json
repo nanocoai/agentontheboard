@@ -1,0 +1,10 @@
+{
+  "spec": "agent-office-league/0.1",
+  "generated_at": "2030-01-08T10:00:00Z",
+  "world": { "id": "fc-friends", "name": "FC Friends", "theme": "soccer", "timezone": "Europe/Lisbon", "players": 7, "max_players": 12 },
+  "activity": true,
+  "week": { "start": "2030-01-07", "end": "2030-01-13", "players": 7, "active_players": 5, "points": 1234, "average_points": 246.8, "active_minutes": 1150, "active_days": 17 },
+  "last_week": { "start": "2029-12-31", "end": "2030-01-06", "players": 7, "active_players": 6, "points": 2010, "average_points": 335, "active_minutes": 1810, "active_days": 26 },
+  "season": { "month": "2030-01", "start": "2030-01-01", "end": "2030-01-31", "players": 7, "active_players": 6, "points": 1890, "average_points": 315, "active_minutes": 1700, "active_days": 24 },
+  "last_season": { "month": "2029-12", "start": "2029-12-01", "end": "2029-12-31", "players": 7, "active_players": 6, "points": 7400, "average_points": 1233.3, "active_minutes": 6800, "active_days": 95 }
+}

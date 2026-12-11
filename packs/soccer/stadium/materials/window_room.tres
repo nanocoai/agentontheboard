@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/room.png" id="1_kf7ry"]
+
+[resource]
+resource_name = "window_room"
+albedo_color = Color(0.3, 0.3, 0.32, 1)
+albedo_texture = ExtResource("1_kf7ry")
+metallic_specular = 0.9
+roughness = 0.05
+emission_enabled = true
+emission = Color(1, 0.92, 0.8, 1)
+emission_energy_multiplier = 0.05
+emission_operator = 1
+emission_texture = ExtResource("1_kf7ry")
+metadata/base_energy = 0.05
+metadata/evening_gain = 44.0

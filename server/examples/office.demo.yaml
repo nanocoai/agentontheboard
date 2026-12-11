@@ -8,6 +8,8 @@ office:
   theme: { sign_text: "DEMO OFFICE", accent: "#2f6fed" }
   layout: { ref: "default:studio", floors: [ground] }
   currency: { name: coins, symbol: "◉" }
+  # no board in the demo: anyone may pick who they are here (impersonate), so anyone could post as anyone
+  features: { board: false }
 
 people:
   - { id: alice, kind: human, name: Alice Example, avatar: { cast: "default:bot-mint", name: Boxley, colour: "#3fcf9f", companion: "default:robo-pup" }, seat: desk_05, identities: { demo: alice, email: alice@example.com } }

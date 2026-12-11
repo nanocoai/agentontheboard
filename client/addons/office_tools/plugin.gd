@@ -6,6 +6,8 @@ extends EditorPlugin
 ## Needs a GPU (run with a window, not --headless). Quits when done; a watchdog quits after --bake-timeout seconds.
 
 const PackExport := preload("res://addons/office_tools/pack_export.gd")
+## The layered-texture importer's compress/mode for Basis Universal.
+const BASIS := 4
 
 var _pack_export: EditorExportPlugin
 var _lightmap_scenes: PackedStringArray = []
@@ -118,7 +120,9 @@ func _bake_in(scene_path: String, node_class: String, labels: Array) -> bool:
 ## A floor's light changes with the time of day, so it gets one bake per variant (meta "bake_variants", written by
 ## tools/build_floors.gd): each sets a bake-only sun (its bounce goes into the lightmap; the client draws the direct
 ## sun live), the lamps' energies (their bounce baked too) and the sky colour and energy. The first variant's data stays on the
-## node; the others are kept as meta "<name>_data" for the client to swap in (EveningCycle).
+## node; the others are kept as meta "<name>_data" for the client to swap in (EveningCycle). A lamp with meta bake_only
+## or bake_static is baked whole, its direct light too: the client never turns a bake_only lamp on (it is not in the
+## group office_lamps), and a bake_static lamp is static, so live it lights only what has no lightmap (the people).
 func _bake_variants(root: Node, lm: LightmapGI, scene_path: String, btn: Button) -> bool:
 	var variants: Dictionary = lm.get_meta("bake_variants")
 	var lamps: Array[Light3D] = []
@@ -142,6 +146,8 @@ func _bake_variants(root: Node, lm: LightmapGI, scene_path: String, btn: Button)
 				ok = false
 				break
 			lm.light_data = load(data_path) as LightmapGIData
+		if lm.get_meta("lightmap_basis", false):
+			_basis_import(_single_lightmap(lm.light_data) + ".import")
 		var sun: DirectionalLight3D = null
 		if v.has("sun"):
 			var sd: Dictionary = v["sun"]
@@ -161,7 +167,8 @@ func _bake_variants(root: Node, lm: LightmapGI, scene_path: String, btn: Button)
 			var e := float(l.get_meta(key, l.light_energy))
 			l.light_energy = e
 			l.visible = e > 0.001
-			l.light_bake_mode = Light3D.BAKE_DYNAMIC
+			var whole: bool = l.get_meta("bake_only", false) or l.get_meta("bake_static", false)
+			l.light_bake_mode = Light3D.BAKE_STATIC if whole else Light3D.BAKE_DYNAMIC
 		lm.environment_custom_energy = float(v.get("sky_energy", env_energy))
 		var sc: Array = v.get("sky_colour", [])
 		lm.environment_custom_color = Color(sc[0], sc[1], sc[2]) if sc.size() >= 3 else env_colour
@@ -180,6 +187,8 @@ func _bake_variants(root: Node, lm: LightmapGI, scene_path: String, btn: Button)
 			printerr("[office_tools] lightmap bake (%s) of %s produced no data" % [vname, lm.name])
 			ok = false
 			break
+		if lm.get_meta("lightmap_basis", false):
+			_basis_bake(lm.light_data)
 		if first == null:
 			first = lm.light_data
 		else:
@@ -194,6 +203,55 @@ func _bake_variants(root: Node, lm: LightmapGI, scene_path: String, btn: Button)
 	if first:
 		lm.light_data = first
 	return ok
+
+
+## A lightmap stored as Basis Universal HDR (meta lightmap_basis on the LightmapGI): its import's compress/mode 4
+## (quality level 2), which a bake keeps. At load it becomes the GPU's own compressed HDR format, 1 byte a texel: BC6H
+## on computers, ASTC 4x4 HDR on phones that have it; a GPU with neither gets RGBE9995, 4 bytes a texel. A lightmap
+## compressed at import (BC6H, ASTC 4x4 HDR) becomes half floats on a GPU without its format, 8 bytes a texel: many
+## phones have no ASTC HDR, and no phone has BC6H, the web build's. Returns whether it changed the import.
+static func _basis_import(import_path: String) -> bool:
+	var cfg := ConfigFile.new()
+	cfg.load(import_path)   # none yet: the bake writes the rest
+	if int(cfg.get_value("params", "compress/mode", -1)) == BASIS \
+			and int(cfg.get_value("params", "compress/uastc_level", -1)) == 2:
+		return false
+	cfg.set_value("params", "compress/mode", BASIS)
+	cfg.set_value("params", "compress/uastc_level", 2)
+	cfg.save(import_path)
+	return true
+
+
+## The lightmap a bake writes when one texture holds it: named after the light data (<name>.exr). A bake that needs
+## more writes <name>_0.exr, <name>_1.exr, ... instead.
+static func _single_lightmap(d: LightmapGIData) -> String:
+	return d.resource_path.get_basename() + ".exr"
+
+
+## After a bake, every texture it wrote is Basis Universal HDR. The import set before the bake covers one texture
+## (the bake keeps it); a bake split into several imports them in its default mode, so each is set here and imported
+## again, and the import written ahead for the one texture it did not write goes.
+func _basis_bake(d: LightmapGIData) -> void:
+	var paths := PackedStringArray()
+	for t: TextureLayered in d.lightmap_textures:
+		if t != null and not t.resource_path.is_empty():
+			paths.append(t.resource_path)
+	var again := _basis_imports(paths, _single_lightmap(d))
+	if not again.is_empty():
+		print("[office_tools] %d lightmap textures stored as Basis Universal HDR: %s" % [again.size(), ", ".join(again)])
+		EditorInterface.get_resource_filesystem().reimport_files(again)
+
+
+## _basis_bake's import settings: each texture of the bake (`paths`) set to Basis, and the import written ahead for
+## the one texture (`single`) removed when the bake did not write it. Returns the textures to import again.
+static func _basis_imports(paths: PackedStringArray, single: String) -> PackedStringArray:
+	var again := PackedStringArray()
+	for p in paths:
+		if _basis_import(p + ".import"):
+			again.append(p)
+	if not FileAccess.file_exists(single) and FileAccess.file_exists(single + ".import"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(single + ".import"))
+	return again
 
 
 func _find_button(node: Node, labels: Array) -> Button:

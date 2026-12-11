@@ -48,6 +48,7 @@ var _touch_down := false
 var _touch_pos := Vector2.ZERO
 var _last_press_ms := -1000
 var _bot := false                 ## tests: the computer plays my side too
+var words := ""                   ## "" the office's words; "padel" in a club, which never sees them (WorldWords)
 
 
 func _init() -> void:
@@ -78,6 +79,9 @@ func open(opts: Dictionary) -> void:
 	match_id = String(opts.get("match", ""))
 	bet = clampi(int(opts.get("bet", 20)), 1, 500)
 	ghost = bool(opts.get("ghost", false))
+	words = "padel" if WorldWords.is_club() else ""
+	sim.lines = PadelSim.LINES if words.is_empty() else WorldWords.PADEL_LINES
+	sim.text_of = Callable() if words.is_empty() else world_text
 	loaners_on = bool(opts.get("loaners", true))
 	_bot = bool(opts.get("bot", false))
 	if opts.has("seed"):
@@ -129,7 +133,7 @@ func show_menu() -> void:
 	confirm_leave = false
 	_idle_players()
 	hud.clear_ticker()
-	hud.say("Pick a mode: 1 two players · 2 vs CPU · 3 AI demo" if me_known or not me_id.is_empty() else "Who are you? Pick your agent.")
+	hud.say("Pick a mode: 1 two players · 2 vs CPU · 3 AI demo" if me_known or not me_id.is_empty() else world_text("Who are you? Pick your agent."))
 
 
 ## Players standing on the court behind the menu, the lobby or a picker.
@@ -196,6 +200,7 @@ func _refresh_agent(a: Dictionary) -> void:
 	var s := Feed.score(String(a.id))
 	a["level"] = s.get("level", {"n": 1, "name": ""})
 	a["coins"] = int(s.get("coins", 0))
+	a["stats"] = s.get("stats", {})   # the player's stats change the game a little (PadelStats)
 
 
 func _on_feed(_sections: PackedStringArray) -> void:
@@ -324,6 +329,12 @@ func smash(i: int) -> void:
 # --- input -------------------------------------------------------------------------------------------------------------
 
 func _gui_input(event: InputEvent) -> void:
+	# a touch screen sends the first finger twice: as the touch and as a mouse copy (emulate_mouse_from_touch, on by
+	# default). The touch acts; the copy is taken and dropped, or one tap would press twice (a smash on every tap, the
+	# loaner switch turned over and back).
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		accept_event()
+		return
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:
@@ -500,7 +511,7 @@ func _on_button(id: String) -> void:
 			_leave()
 		"lobby_ai":
 			if live != null:
-				live.fallback("You chose %s's AI." % agent_of(vs_id).name)
+				live.fallback(world_text("You chose %s's AI.", [agent_of(vs_id).name]))
 		"leave_yes":
 			confirm_leave = false
 			_leave()
@@ -572,10 +583,10 @@ func result_footer() -> String:
 		return "Rematch in %d…" % maxi(1, int(ceilf(11.0 - sim.state_t)))
 	if live != null and mode == "live":
 		if live.is_host:
-			return "Live match · " + _report_words("your screen sent the result to the office")
+			return "Live match · " + _report_words(world_text("your screen sent the result to the office"))
 		return "Live match · %s's screen sends the result" % agent_of(left_id()).owner
 	if not match_id.is_empty():
-		return _report_words("the result is in the office") + " · tap to go back"
+		return _report_words(world_text("the result is in the office")) + " · tap to go back"
 	return "R rematch · M menu · tap for rematch"
 
 
@@ -584,7 +595,7 @@ func _report_words(done: String) -> String:
 		"sending":
 			return "sending the result…"
 		"refused":
-			return "the office did not take it: " + report_message
+			return world_text("the office did not take it: ") + world_text(report_message)
 	return done
 
 
@@ -602,7 +613,7 @@ func badge_text() -> String:
 			t += " · " + note
 		return t
 	if ghost and screen == "match":
-		return "👻 GHOST MATCH · vs %s's AI · the result counts" % agent_of(vs_id).name
+		return world_text("👻 GHOST MATCH · vs %s's AI · the result counts", [agent_of(vs_id).name])
 	return ""
 
 
@@ -610,7 +621,7 @@ func intro_line() -> String:
 	var a := agent_of(left_id())
 	var b := agent_of(right_id())
 	if ghost:
-		return "👻 GHOST MATCH: you play %s's agent, %s, run by its AI · the result counts" % [b.owner, b.name]
+		return world_text("👻 GHOST MATCH: you play %s's agent, %s, run by its AI · the result counts", [b.owner, b.name])
 	match mode:
 		"demo":
 			return "AI vs AI demo" + (" · with LOANER rackets" if lends() else "")
@@ -623,11 +634,18 @@ func intro_line() -> String:
 
 func leave_note() -> String:
 	if live != null and mode == "live":
-		return "Your screen runs this match: no result goes to the office." if live.is_host else \
+		return world_text("Your screen runs this match: no result goes to the office.") if live.is_host else \
 			"%s's screen plays on with the computer for you." % agent_of(left_id()).owner
 	if not match_id.is_empty():
 		return "The match is not reported: you can play it again from the challenge."
 	return "Nothing counts in practice."
+
+
+## The game's words for a text: the office's (with its values), or a club's (WorldWords).
+func world_text(text: String, args: Array = []) -> String:
+	if words.is_empty():
+		return text % args if not args.is_empty() else text
+	return WorldWords.club_of(text, words, args)
 
 
 func lobby_left() -> float:

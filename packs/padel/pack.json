@@ -1,0 +1,28 @@
+{
+  "spec": "agent-office-pack/0.1",
+  "id": "padel",
+  "name": "Padel club",
+  "version": "0.1.0",
+  "license": {
+    "default": "CC-BY-4.0",
+    "files": {
+      "sources/**": "CC0-1.0",
+      "assets/**": "CC0-1.0"
+    },
+    "notice": "LICENSE.md"
+  },
+  "requires": ["default"],
+  "layouts": [
+    {
+      "id": "padel_club",
+      "name": "Padel club",
+      "world": "padel",
+      "units": "m",
+      "details": "club/layout.json",
+      "navigation": "club/navigation.json",
+      "floors": [
+        { "id": "club", "name": "The club", "scene": "club/club.tscn", "level_y": 0 }
+      ]
+    }
+  ]
+}

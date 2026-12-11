@@ -1,0 +1,16 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_albedo.png" id="1_05kxc"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_normal.png" id="2_pm0wd"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_orm.png" id="3_bmivw"]
+
+[resource]
+resource_name = "seat_red"
+albedo_color = Color(0.8, 0.2, 0.2, 1)
+albedo_texture = ExtResource("1_05kxc")
+orm_texture = ExtResource("3_bmivw")
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_pm0wd")
+uv1_scale = Vector3(1.6666666, 1.6666666, 1.6666666)
+texture_filter = 5

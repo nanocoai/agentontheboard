@@ -28,8 +28,8 @@ func build() -> void:
 	var my_n := PadelOffice.waits_on(me) if not me.is_empty() else 0
 	var my_coins := int(Feed.score(me).get("coins", 0))
 	set_titles("🎾  Padel challenge", "")
-	body.add_child(Ui.label("Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done)." % [
-		int(r.review_owed_hours), int(r.review_reward_coins), coin], "Muted", true))
+	body.add_child(Ui.label(WorldWords.of("Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done).", [
+		int(r.review_owed_hours), int(r.review_reward_coins), coin]), "Muted", true))
 	body.add_child(_status(me, my_n, my_coins))
 	# your challenges
 	var mine := PadelOffice.challenges().filter(func(c: Dictionary) -> bool:
@@ -79,6 +79,11 @@ func build() -> void:
 		and OfficeActions.can("challenge")
 	var label := "Send challenge to %s 🎾" % PadelOffice.who(pick) if not pick.is_empty() else \
 		("Answer %s first" % PadelOffice.plural(my_n, "wait") if my_n > 0 else "Pick an opponent")
+	# the game asked for while the people load (the office's or a club's) waits for them (main.gd): the sheet says so
+	if hud != null and hud.game_waits:
+		var waits := _note("⏳  " + Hud.GAME_WAITS, false)
+		waits.name = "GameWaits"
+		footer.add_child(waits)
 	var go := Ui.button(label, "", _send)
 	go.name = "Send"
 	go.custom_minimum_size.y = 46
@@ -86,8 +91,7 @@ func build() -> void:
 	PadelOffice._lime_button(go)
 	footer.add_child(go)
 	var practice := Ui.button("Practice (no coins): play the computer, two players, or watch a demo ›", "Link", func() -> void:
-		close()
-		hud.padel_requested.emit({"mode": "menu"}))
+		_ask_game({"mode": "menu"}))
 	practice.name = "Practice"
 	footer.add_child(practice)
 
@@ -127,7 +131,7 @@ static func opponent_state(p: String) -> String:
 		return "🔒 answer %s to unlock" % PadelOffice.plural(n, "wait")
 	if PadelOffice.busy(p):
 		return "🎾 in a challenge"
-	return "✓ clean desk"
+	return WorldWords.of("✓ clean desk")
 
 
 func _caption(text: String) -> Label:
@@ -137,7 +141,7 @@ func _caption(text: String) -> Label:
 
 func _status(me: String, my_n: int, my_coins: int) -> Control:
 	if me.is_empty():
-		return _note("Sign in as a member of this office to play padel for coins. Practice is open to everyone.", false)
+		return _note(WorldWords.of("Sign in as a member of this office to play padel for coins. Practice is open to everyone."), false)
 	if my_n > 0:
 		var b := Ui.button("🔒 Answer %s to unlock padel\nSee what is waiting on you ›" % PadelOffice.plural(my_n, "wait"), "", func() -> void:
 			hud.open_panel("waits"))
@@ -149,7 +153,7 @@ func _status(me: String, my_n: int, my_coins: int) -> Control:
 		b.add_theme_color_override("font_color", Color("ffd2a1"))
 		b.add_theme_color_override("font_hover_color", Color("ffe2bd"))
 		return b
-	return _note("✅ %s · clean desk · %s" % [PadelOffice.agent_name(me), Ui.coins(my_coins)], true)
+	return _note(WorldWords.of("✅ %s · clean desk · %s", [PadelOffice.agent_name(me), Ui.coins(my_coins)]), true)
 
 
 func _note(text: String, good: bool) -> Control:
@@ -196,7 +200,7 @@ func _opponent_row(p: String) -> Control:
 	var n := Ui.label(PadelOffice.agent_name(p), "Heading")
 	n.add_theme_font_size_override("font_size", 14)
 	words.add_child(n)
-	var sub := "%s's agent · %s" % [PadelOffice.who(p), Ui.coins(int(Feed.score(p).get("coins", 0)))]
+	var sub := WorldWords.of("%s's agent · %s", [PadelOffice.who(p), Ui.coins(int(Feed.score(p).get("coins", 0)))])
 	if PadelOffice.away(p):
 		sub += " · 💤 away"
 	words.add_child(Ui.label(sub, "Small"))
@@ -231,17 +235,17 @@ func _mine_row(c: Dictionary, me: String) -> Control:
 		if accepted:
 			sub = "Accepted: the match is on."
 			buttons.append(["🔴 Play live vs %s" % PadelOffice.who(other), "live", c])
-			buttons.append(["or play %s's AI" % PadelOffice.agent_name(other), "ai", c])
+			buttons.append([WorldWords.of("or play %s's AI", [PadelOffice.agent_name(other)]), "ai", c])
 		else:
 			buttons.append(["Accept & play live", "accept", c])
 			buttons.append(["Not now", "decline", c])
 	else:
 		var waited := Feed.now() - Feed.parse_time(String(c.get("at", "")))
-		line = "🎾 You challenged %s (%s) · %d %s each · %s" % [PadelOffice.who(other), PadelOffice.agent_name(other), stake, coin,
-			"accepted" if accepted else "sent %s ago" % PadelOffice.ago(waited)]
+		line = WorldWords.of("🎾 You challenged %s (%s) · %d %s each · %s", [PadelOffice.who(other), PadelOffice.agent_name(other),
+			stake, coin, "accepted" if accepted else "sent %s ago" % PadelOffice.ago(waited)])
 		if PadelOffice.ghost_ok(c):
-			sub = "%s Play %s's AI now: the result counts." % [
-				("%s is away." if PadelOffice.away(other) else "%s has not answered.") % PadelOffice.who(other), PadelOffice.agent_name(other)]
+			sub = WorldWords.of("%s Play %s's AI now: the result counts.", [
+				("%s is away." if PadelOffice.away(other) else "%s has not answered.") % PadelOffice.who(other), PadelOffice.agent_name(other)])
 			buttons.append(["👻 Ghost match vs %s" % PadelOffice.agent_name(other), "ghost", c])
 		elif accepted:
 			sub = "%s accepted. Play each other live, each on your own screen:" % PadelOffice.who(other)
@@ -290,15 +294,22 @@ func _play(c: Dictionary, how: String) -> void:
 			if not res.get("ok", false):
 				hud.answer(res, "")
 				return
-			close()
-			hud.padel_requested.emit(PadelOffice.game_opts(c, me, "live"))
+			_ask_game(PadelOffice.game_opts(c, me, "live"))
 		"decline":
 			var res: Dictionary = await OfficeActions.send("decline", {"challenge": id})
 			if is_inside_tree():
 				hud.answer(res, "Not now: %s hears it." % PadelOffice.who(String(c.get("from", ""))))
 		_:
-			close()
-			hud.padel_requested.emit(PadelOffice.game_opts(c, me, how))
+			_ask_game(PadelOffice.game_opts(c, me, how))
+
+
+## Asks for the game (main.gd's open_padel). The sheet closes first, as it always has, except while the people (the
+## office's or a club's: Office.people_in) are not in yet: then the game waits for them, and the sheet stays open to
+## say so (Hud.show_game_waits).
+func _ask_game(opts: Dictionary) -> void:
+	if hud.office == null or hud.office.people_in():
+		close()
+	hud.padel_requested.emit(opts)
 
 
 func _send() -> void:

@@ -75,6 +75,17 @@ function noise(tr, d, f0, f1, vol = 0.05, at = 0, q = 1, kind = 'bandpass') {
   }
 }
 
+// A referee's whistle: about 2.9 kHz with the pea's fast trill, a quick start and end.
+function whistle(tr, d, at = 0, vol = 0.03) {
+  const n = Math.ceil(d * SR), i0 = Math.round(at * SR);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, f = 2900 + 170 * Math.sin(2 * Math.PI * 27 * t);
+    ph += (2 * Math.PI * f) / SR;
+    tr.add(i0 + i, Math.sin(ph) * vol * Math.min(1, t / 0.012) * Math.min(1, (d - t) / 0.05));
+  }
+}
+
 // ---- the sounds, by the names the app plays ----
 
 const SOUNDS = {
@@ -129,7 +140,15 @@ const SOUNDS = {
   pd_point: (t) => tone(t, 520, 880, 0.18, 'triangle', 0.08 * 0.4),
   pd_coffee: (t) => tone(t, 380, 1100, 0.35, 'sine', 0.07 * 0.4),
   pd_win: (t) => tone(t, 440, 1320, 0.6, 'triangle', 0.09 * 0.4),
+  // the soccer match's own: a kick, the referee's whistle (one blast; three at half and full time), the crowd at a
+  // goal (four bands of noise coming in one after another, fading over two seconds and more)
+  sc_kick: (t) => { tone(t, 170, 70, 0.11, 'sine', 0.08 * 0.4); noise(t, 0.06, 1800, 300, 0.035, 0, 1, 'lowpass'); },
+  sc_whistle: (t) => whistle(t, 0.38),
+  sc_whistle3: (t) => { whistle(t, 0.2); whistle(t, 0.2, 0.3); whistle(t, 0.7, 0.6); },
+  sc_cheer: (t) => { [[0, 2.6, 520], [0.12, 2.4, 900], [0.25, 2.2, 1400], [0.4, 1.8, 2100]].forEach(([at, d, f]) => noise(t, d, f, f * 0.8, 0.045, at, 0.9)); },
 };
+// longer than the 1.4 s the others fit in
+const LENGTH = { sc_cheer: 3.0 };
 
 // ---- WAV out ----
 
@@ -146,7 +165,7 @@ function wav(samples) {
 mkdirSync(OUT, { recursive: true });
 let total = 0;
 for (const [name, make] of Object.entries(SOUNDS)) {
-  const tr = new Track(1.4);
+  const tr = new Track(LENGTH[name] ?? 1.4);
   make(tr);
   // trim the silence at the end (below -66 dB), keep 10 ms after the last sound
   let end = tr.s.length;

@@ -28,7 +28,7 @@ func _ready() -> void:
 	_clock_and_golden()
 	_mug_and_intro()
 	_matches()
-	print("padel: %d checks, %d failed" % [checks, failed])
+	print("test_padel: %d checks, %d failed" % [checks, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
 

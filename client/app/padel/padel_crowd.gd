@@ -7,8 +7,10 @@ extends Node3D
 const PASTEL := ["#f4b9a0", "#a9cde6", "#f2d27a", "#9cc39a", "#c9b8e0", "#f0a8c0", "#b5dccd", "#f6c58f"]
 const SKINS := ["#f3d2b8", "#e8c09c", "#d9a77f", "#f6dcc8", "#c98f6a"]
 const HAIRS := ["#4a3426", "#2f2a26", "#8a5a3a", "#d9a441", "#6b3e2e", "#3b3b48"]
+## The office's signs; a club's are its own (WorldWords.PADEL_SIGNS).
 const TOP_SIGNS := {1: "LGTM", 4: "Ship it!", 7: "Review my PR", 10: "+1", 13: "Merge it!", 16: "Go!"}
 const BOTTOM_SIGNS := {1: "Go!", 4: "0 waits!", 7: "Review my PR", 10: "Ship it!"}
+const GREEN_SIGNS := ["LGTM", "Ship it!"]
 
 var people: Array[Dictionary] = []    ## {pos (feet), x_px (for the wave), facing (+1 faces +Z), ph, scale, sign}
 var _bodies: MultiMesh
@@ -28,11 +30,14 @@ static func hsh(i: float) -> float:
 ## Places the rows: `far_z` / `near_z` the rows' depth (metres), `to_x` turns a reference-game x into metres.
 func build(far_z: float, near_z: float, to_x: Callable) -> void:
 	people.clear()
+	var club := WorldWords.is_club()
+	var top: Dictionary = WorldWords.PADEL_SIGNS["top"] if club else TOP_SIGNS
+	var bottom: Dictionary = WorldWords.PADEL_SIGNS["bottom"] if club else BOTTOM_SIGNS
 	for i in 17:
 		var x := 64.0 + 52.0 * i + (hsh(i) - 0.5) * 10.0
 		people.append({"pos": Vector3(float(to_x.call(x)), 0.55, far_z), "x_px": x, "facing": 1.0, "ph": hsh(i + 9) * 6.28,
 			"scale": 0.92 + hsh(i + 3) * 0.16, "shirt": PASTEL[i % 8], "skin": SKINS[(3 * i) % 5], "hair": HAIRS[(5 * i) % 6],
-			"sign": TOP_SIGNS.get(i, "")})
+			"sign": top.get(i, "")})
 	for i in 16:
 		var x := 90.0 + 52.0 * i + (hsh(i + 80) - 0.5) * 10.0
 		people.append({"pos": Vector3(float(to_x.call(x)), 1.1, far_z - 1.05), "x_px": x, "facing": 1.0, "ph": hsh(i + 90) * 6.28,
@@ -42,7 +47,7 @@ func build(far_z: float, near_z: float, to_x: Callable) -> void:
 		var x := 40.0 + 58.0 * i + (hsh(i + 40) - 0.5) * 10.0
 		people.append({"pos": Vector3(float(to_x.call(x)), -0.45, near_z), "x_px": x, "facing": -1.0, "ph": hsh(i + 60) * 6.28,
 			"scale": 0.94 + hsh(i + 33) * 0.1, "shirt": PASTEL[(i + 3) % 8], "skin": SKINS[(2 * i) % 5],
-			"hair": HAIRS[(4 * i + 1) % 6], "sign": BOTTOM_SIGNS.get(i, "")})
+			"hair": HAIRS[(4 * i + 1) % 6], "sign": bottom.get(i, "")})
 	_bodies = _mm(_capsule(0.21, 0.78), people.size(), 0.85)
 	_heads = _mm(_sphere(0.17), people.size(), 0.6)
 	_hair = _mm(_sphere(0.18, true), people.size(), 0.9)
@@ -103,7 +108,7 @@ func _add_sign(i: int, text: String) -> void:
 	l.font_size = 64
 	l.pixel_size = 0.0026
 	l.outline_size = 0
-	l.modulate = Color("2f6b3a") if text in ["LGTM", "Ship it!"] else Color("c9643a")
+	l.modulate = Color("2f6b3a") if text in GREEN_SIGNS or text in WorldWords.PADEL_SIGNS_GREEN else Color("c9643a")
 	l.position = Vector3(0, 0.1, 0.016 * float(people[i].facing))
 	l.rotation.y = 0.0 if float(people[i].facing) > 0.0 else PI
 	l.double_sided = false

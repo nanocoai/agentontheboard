@@ -1,0 +1,15 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_albedo.png" id="1_f0ja0"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_normal.png" id="2_mvd0d"]
+
+[resource]
+resource_name = "rubber"
+albedo_color = Color(0.07, 0.07, 0.07, 1)
+albedo_texture = ExtResource("1_f0ja0")
+roughness = 0.9
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_mvd0d")
+uv1_scale = Vector3(1.6666666, 1.6666666, 1.6666666)
+texture_filter = 5

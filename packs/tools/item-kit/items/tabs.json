@@ -6,5 +6,9 @@
   { "id": "smack", "name": "Smackers" },
   { "id": "racket", "name": "Rackets", "icon": "🎾" },
   { "id": "office", "name": "Office upgrades" },
-  { "id": "cards", "name": "Cards" }
+  { "id": "cards", "name": "Cards" },
+  { "id": "kit", "name": "Kit", "icon": "👕" },
+  { "id": "fans", "name": "Fan gear", "icon": "🧣" },
+  { "id": "trophies", "name": "Trophies", "icon": "🏆" },
+  { "id": "moves", "name": "Moves", "icon": "🎉" }
 ]

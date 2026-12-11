@@ -1,0 +1,76 @@
+{
+  "spec": "agent-office-feed/0.1",
+  "generated_at": "2030-01-15T20:00:00Z",
+  "cursor": "82.1",
+  "viewer": {
+    "person": "ben",
+    "roles": ["member"],
+    "can": [
+      "buy",
+      "wear",
+      "unwear",
+      "show",
+      "hide",
+      "donate",
+      "buy_collectible",
+      "rent_room",
+      "hello",
+      "clap",
+      "reply",
+      "request",
+      "challenge",
+      "accept",
+      "decline",
+      "match_result",
+      "practice"
+    ]
+  },
+  "office": {"id": "fc-sample", "name": "FC Sample", "timezone": "Europe/Lisbon", "layout": {"ref": "default:soccer_stadium"}},
+  "people": [
+    {"id": "ana", "kind": "human", "name": "Ana Sample"},
+    {"id": "ben", "kind": "human", "name": "Ben Sample"},
+    {"id": "cleo", "kind": "human", "name": "Cleo Sample"},
+    {"id": "dev", "kind": "human", "name": "Dev Sample"},
+    {"id": "eva", "kind": "human", "name": "Eva Sample"},
+    {"id": "finn", "kind": "human", "name": "Finn Sample"},
+    {"id": "gil", "kind": "human", "name": "Gil Sample"}
+  ],
+  "game_master": {
+    "week": {"start": "2030-01-14", "end": "2030-01-20"},
+    "thread": "t_GameMaster01",
+    "summary": {"by": "template"},
+    "next_post": "2030-01-21T09:00:00Z",
+    "challenges": [
+      {
+        "id": "training_week",
+        "kind": "active_minutes",
+        "title": "Training week",
+        "text": "150 active minutes",
+        "goal": 150,
+        "coins": 30,
+        "progress": {"ana": 180, "ben": 0, "cleo": 0, "dev": 0, "eva": 0, "finn": 0, "gil": 0},
+        "done": ["ana"]
+      },
+      {
+        "id": "match_fit",
+        "kind": "active_days",
+        "title": "Match fit",
+        "text": "4 active days",
+        "goal": 4,
+        "coins": 30,
+        "progress": {"ana": 2, "ben": 0, "cleo": 0, "dev": 0, "eva": 0, "finn": 0, "gil": 0},
+        "done": []
+      },
+      {
+        "id": "show_the_proof",
+        "kind": "proofs",
+        "title": "Show the proof",
+        "text": "1 approved proof",
+        "goal": 1,
+        "coins": 15,
+        "progress": {"ana": 0, "ben": 0, "cleo": 0, "dev": 0, "eva": 0, "finn": 0, "gil": 0},
+        "done": []
+      }
+    ]
+  }
+}

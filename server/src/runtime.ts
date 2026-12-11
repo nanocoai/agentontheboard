@@ -1,0 +1,164 @@
+// What an office runs on: the parts that differ between a Node process (nodeRuntime below: the server as it always
+// ran) and a host with no timers, threads or files of its own (a hosted world: one Durable Object on Cloudflare,
+// built elsewhere). The office gets one at construction (Office's opts.runtime; Node's when none is given) and takes
+// from it: how its timed work runs, how proof photos are read and where they are kept, how it calls its identity
+// provider (its metadata, keys, token and revocation endpoints), the proof photos it takes, and where its AI service
+// is (the proof checker, the Game Master's texts). The office's code is the same on every runtime: no part of it asks
+// which one it runs on.
+import type { IssuerDocs } from './auth.ts';
+import type { ReportAnswer, ReportChange } from './member-changes.ts';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { AuthConfig } from './config.ts';
+import { backchannel } from './auth.ts';
+import { PHOTO_LIMITS } from './activity/image.ts';
+import { photoWork, type PhotoWork, type PhotoWorkLimits } from './activity/photo-work.ts';
+import { checkerConfig, type CheckerConfig } from './activity/checker.ts';
+
+/** fetch's shape, for the calls to the identity provider. */
+export type FetchHub = (url: string, init?: RequestInit) => Promise<Response>;
+
+/** Runs the office's timed work (Office.start: its tick, the world matches' poll, each source's sync). Node runs each
+ *  job on its own interval. A runtime without timers runs the jobs at its own wakes instead, and wakes when the
+ *  office's planner says (Office.nextDue). */
+export interface Scheduler {
+  /** Runs `job` about every `ms` from now on; the answer stops it. */
+  every(ms: number, job: () => void): () => void;
+}
+
+/** Where proof photos are kept, by name (a proof's thread id and .jpg or .png). */
+export interface PhotoStore {
+  /** Keeps a photo. Rejects with PhotosFull when the store has no room for it: the proof is then kept as a claim
+   *  without its photo (proofs.ts). */
+  put(name: string, bytes: Buffer): Promise<void>;
+  /** The photo, or null when there is none (any more). */
+  get(name: string): Promise<Buffer | null>;
+  /** Removes a photo; nothing to do when there is none. The office does not wait for it (a day's photos that go, and
+   *  "Delete all my activity"). */
+  delete(name: string): Promise<void>;
+}
+
+/** A photo store's refusal when it has no room for a photo (a hosted world's photos have a size limit, all together).
+ *  Its own words, never the store's: a person reads only the proof's reason (proofs.ts). Files on a disk never say
+ *  it (filePhotos). */
+export class PhotosFull extends Error {
+  constructor() { super('the photo store is full'); this.name = 'PhotosFull'; }
+}
+
+/** The proof photos a runtime takes: the file's bytes, and the picture's pixels on a side and in all. A runtime may
+ *  take less than the most (PROOF_PHOTO_BYTES, image.ts's PHOTO_LIMITS), never more: a larger limit counts as the
+ *  most (photoBytes, and image.ts's checkSize for the pixels). */
+export interface ProofLimits { imageBytes: number; side: number; pixels: number }
+
+export interface Runtime {
+  readonly scheduler: Scheduler;
+  /** Reads a proof photo: what it is, its copy without metadata and its perceptual hash (image.ts), within this
+   *  runtime's proofLimits; `limits`: the work's time, memory and turns where it runs apart (Node: a worker thread).
+   *  Never rejects. */
+  photoWork(photo: Buffer, limits: PhotoWorkLimits): Promise<PhotoWork>;
+  readonly photos: PhotoStore;
+  /** Calls an address of the office's identity provider (auth oidc): its metadata, its keys, its token and revocation
+   *  endpoints. Nothing else goes through it (spec/docs/auth.md: auth.backchannel_url). */
+  readonly fetchHub: FetchHub;
+  readonly proofLimits: ProofLimits;
+  /** Where the AI service is, read at each use, or null: none (every proof then waits for a person). Without it, the
+   *  environment says (OFFICE_AI_URL, OFFICE_AI_TOKEN: checker.ts), as on Node. */
+  ai?(): CheckerConfig | null;
+  /** The identity provider's documents (its metadata and keys), kept for many offices of one host: a World's
+   *  isolate keeps one for all its Worlds. Without it, each office keeps its own (auth.ts IssuerDocs), as on Node. */
+  readonly issuerDocs?: IssuerDocs;
+  /** Whether the world hears it when a person is removed where its people are kept, read at each use: on Node, the
+   *  world's own admin page removes them; a hosted world's hub tells its World (member-changes.ts), and says so in the
+   *  configure the World holds. False where people are removed somewhere that does not tell the world (the Node hub's
+   *  worlds: OFFICE_HEARS_REMOVALS=0; a hosted World whose configure does not say it): the world then gives out nothing
+   *  that a removed person would keep (the world's manager's token: manager/manager.ts), and ends a token made before.
+   *  Without it: true. */
+  hearsRemovals?(): boolean;
+  /** Where the office's people are kept, when that is not the office itself (a hosted world: its hub), which hears the
+   *  changes the admin page makes (member-changes.ts reports). Without it, those changes are the office's own. */
+  members?: MemberHost;
+  /** Whether the world's manager may write the match colour for this sport (soccer, padel), read at each use: off
+   *  until a sport's colour is turned on by the server's owner, after reading real answers for it
+   *  (spec/docs/game-master.md, Match commentary). On Node: OFFICE_AI_COLOUR lists the sports, as "soccer,padel".
+   *  Without it: off. The AI service's colour does not ask it. */
+  colour?(sport: string): boolean;
+}
+
+/** Where an office's people are kept (Runtime.members), as the office tells it its admin page's changes. */
+export interface MemberHost {
+  /** Whether it hears such changes now, read at each use (a hosted world: while its hub's configure says so). Until it
+   *  does, they wait, in order. */
+  hears(): boolean;
+  /** Tells it a change of the person who signs in as `subject` (the person claim's value), made at `at` (ms) by the
+   *  admin who signs in as `by` (that place's rules of who acts hold: the owner acts on anyone, another admin takes
+   *  out players only, and someone who is not an admin there acts on nobody). Its answer; rejects when it could not be
+   *  told now (tried again later). */
+  tell(subject: string, change: ReportChange, at: number, by: string): Promise<ReportAnswer>;
+  /** The office's people there, by their value there: the people taken out of the office, with their names and when
+   *  (ms), and the admins (its owner too), who may change its people. Rejects when that is not known now. */
+  people(): Promise<{ removed: Array<{ subject: string; name: string; at: number }>; admins: string[] }>;
+}
+
+/** Whether the world's manager may write the match colour for `sport` (Runtime.colour): off without it. */
+export const managerColour = (r: Runtime, sport: string): boolean => !!r.colour?.(sport);
+/** The sports OFFICE_AI_COLOUR turns the manager's colour on for ("soccer,padel"): lower case, spaces ignored. */
+export const colourSports = (v: string | undefined): string[] => (v || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+/** The AI service a runtime names (Runtime.ai), else the one the environment names. */
+export const aiService = (r: Runtime): CheckerConfig | null => (r.ai ? r.ai() : checkerConfig());
+
+/** Bytes as megabytes for people (5242880: "5"). */
+export const megabytes = (bytes: number): string => String(+(bytes / (1024 * 1024)).toFixed(1));
+
+/** The most a proof photo's file may be on any runtime: 5 MB. */
+export const PROOF_PHOTO_BYTES = 5 * 1024 * 1024;
+/** The bytes a proof photo may have with `l`: its own limit, at most PROOF_PHOTO_BYTES. */
+export const photoBytes = (l: ProofLimits): number => Math.min(l.imageBytes, PROOF_PHOTO_BYTES);
+
+/** A Node server's proof photos: the most there is (5 MB, and the most image.ts reads: 30,000 pixels a side, 40
+ *  megapixels). */
+export const NODE_PROOF_LIMITS: ProofLimits = { imageBytes: PROOF_PHOTO_BYTES, side: PHOTO_LIMITS.side, pixels: PHOTO_LIMITS.pixels };
+
+/** Node's intervals. */
+export const intervals: Scheduler = {
+  every(ms, job) { const t = setInterval(job, ms); return () => clearInterval(t); },
+};
+
+/** A proof photo's name: a thread id and its type (proofs.ts). Nothing else is read, written or removed. */
+export const PHOTO_NAME = /^[A-Za-z0-9_-]+\.(jpg|png)$/;
+
+/** Proof photos as files in `dir` (<data>/proofs). Each call does its work before it returns, as the server always
+ *  did. */
+export function filePhotos(dir: string): PhotoStore {
+  return {
+    async put(name, bytes) {
+      if (!PHOTO_NAME.test(name)) throw new Error('not a proof photo\'s name');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, name), bytes);
+    },
+    async get(name) {
+      if (!PHOTO_NAME.test(name)) return null;
+      try { return readFileSync(join(dir, name)); } catch { return null; }
+    },
+    async delete(name) {
+      if (PHOTO_NAME.test(name)) rmSync(join(dir, name), { force: true });
+    },
+  };
+}
+
+/** The server on Node: intervals, the photo work in worker threads (photo-work.ts), the photos in <data>/proofs, the
+ *  identity provider called with fetch (an address on its own origin through auth.backchannel_url when it is set:
+ *  auth.ts), and NODE_PROOF_LIMITS. `o`: the office, read at each call (a config reload changes its auth). It hears
+ *  removals, unless OFFICE_HEARS_REMOVALS is 0 (a host that removes people without telling the office: the Node hub's
+ *  runner sets it). The manager's colour is on for the sports OFFICE_AI_COLOUR lists. */
+export function nodeRuntime(o: { readonly dataDir: string; readonly cfg: { auth: AuthConfig } }, env: NodeJS.ProcessEnv = process.env): Runtime {
+  return {
+    scheduler: intervals,
+    photoWork: (photo, limits) => photoWork(photo, limits, NODE_PROOF_LIMITS),
+    photos: filePhotos(join(o.dataDir, 'proofs')),
+    fetchHub: (url, init) => fetch(backchannel(o.cfg.auth, url), init),
+    proofLimits: NODE_PROOF_LIMITS,
+    ...(env.OFFICE_HEARS_REMOVALS === '0' ? { hearsRemovals: () => false } : {}),
+    colour: (sport) => colourSports(env.OFFICE_AI_COLOUR).includes(sport),
+  };
+}

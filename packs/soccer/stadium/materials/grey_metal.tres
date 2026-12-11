@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/paint.png" id="1_hd766"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/blue_metal_plate/blue_metal_plate_nor_gl_1k.jpg" id="2_2to3v"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/blue_metal_plate/blue_metal_plate_arm_1k.jpg" id="3_03mu8"]
+
+[resource]
+resource_name = "grey_metal"
+albedo_color = Color(0.55, 0.57, 0.6, 1)
+albedo_texture = ExtResource("1_hd766")
+orm_texture = ExtResource("3_03mu8")
+normal_enabled = true
+normal_texture = ExtResource("2_2to3v")
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+texture_filter = 5

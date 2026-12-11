@@ -1,0 +1,6 @@
+# Caddy gets and renews the certificate for OFFICE_DOMAIN and sends every call on to the Office Server. It sets
+# X-Forwarded-For, -Proto and -Host itself (it does not pass on a caller's own), and WebSocket upgrades (the apps'
+# live connection) go through as they are.
+{$OFFICE_DOMAIN} {
+	reverse_proxy office:8080
+}

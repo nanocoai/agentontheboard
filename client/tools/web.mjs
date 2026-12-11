@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// The web build on this computer, in one command: exports it with Godot's "Web" preset into client/build/web (git
+// ignores client/build/), then serves that folder on 127.0.0.1 and prints the address of the demo office.
+//   node client/tools/web.mjs [--no-export] [--no-serve] [--debug] [--port 8486]
+// GODOT names the Godot binary (4.7.2, with its web export templates installed); the default is `godot` on the PATH.
+// --no-export serves the last build; --no-serve only exports (CI); --debug exports the debug build; --port picks the
+// first port to try (the next free one is taken when it is in use). The page needs no special headers (the build
+// has no threads), so any static host can serve the same folder. Every world's /play serves this build: after an
+// export, and before an old build is served, index.pck must hold nothing the preset leaves out whole or by name, nor
+// a byte copy of it under another path (web_holds.mjs; Node 22.18 or later), else it fails and the build is removed.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { heldBytes, heldCopies, heldFiles, webHolds } from './web_holds.mjs';
+import { serveDir } from './web_serve.mjs';
+
+const argv = process.argv.slice(2);
+const has = (k) => argv.includes('--' + k);
+const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
+const client = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const out = join(client, 'build', 'web');
+
+/** The build in `out` against the Web preset (web_holds.mjs): by path, then by content. When it holds what the preset
+ *  leaves out, or cannot be checked, the build is removed and web.mjs fails. */
+function checkBuild() {
+  const holds = webHolds(readFileSync(join(client, 'export_presets.cfg'), 'utf8'));
+  const pck = join(out, 'index.pck');
+  let held = null, bytes = null, copies = null;
+  try {
+    held = heldFiles(pck, holds);
+    bytes = heldBytes(client, holds);
+    copies = heldCopies(pck, bytes, holds);
+  } catch (e) { console.error(`web: index.pck: ${e.message}`); }
+  const bad = held === null || copies === null ? 'could not be checked' :
+    held.length ? `held ${held.length} file(s) the Web preset leaves out, e.g. ${held.slice(0, 3).join(', ')}` :
+      copies.length ? `held ${copies.length} byte copy(s) of what the Web preset leaves out, e.g. ` +
+        copies.slice(0, 3).map((c) => `${c.path} (${c.of})`).join(', ') : '';
+  if (bad) {
+    rmSync(out, { recursive: true, force: true });
+    console.error(`web: the build ${bad}: it is removed`);
+    process.exit(1);
+  }
+  const packs = holds.filter((h) => h.endsWith('/'));
+  console.log(`web: index.pck holds nothing the Web preset leaves out (${packs.join(', ') || 'no pack'}, and ` +
+    `${holds.length - packs.length} file(s) by name), nor a byte copy of it (${bytes.files} file(s), ` +
+    `${bytes.imported} imported copies)`);
+}
+
+if (!has('no-export')) {
+  const godot = process.env.GODOT || 'godot';
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  // Godot's scan skips a folder with a .gdignore: so it never imports the build's own pictures as project files
+  const ignore = join(client, 'build', '.gdignore');
+  if (!existsSync(ignore)) writeFileSync(ignore, '');
+  const mode = has('debug') ? '--export-debug' : '--export-release';
+  console.log(`web: exporting (${mode.slice(9)}) with ${godot} ...`);
+  const t0 = Date.now();
+  const r = spawnSync(godot, ['--headless', '--path', client, mode, 'Web', 'build/web/index.html'],
+    { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const log = `${r.stdout || ''}${r.stderr || ''}`;
+  if (r.error || r.status !== 0 || !existsSync(join(out, 'index.pck'))) {
+    console.log(log.split('\n').slice(-40).join('\n'));
+    console.error(`web: the export failed (${r.error ? r.error.message : `exit ${r.status}`})`);
+    process.exit(1);
+  }
+  const mb = (f) => (statSync(join(out, f)).size / 1e6).toFixed(1);
+  const files = readdirSync(out).sort();
+  console.log(`web: exported in ${((Date.now() - t0) / 1000).toFixed(0)} s to ${out}: ` +
+    files.map((f) => `${f} ${mb(f)} MB`).join(', '));
+  checkBuild();
+}
+if (has('no-serve')) process.exit(0);
+if (!existsSync(join(out, 'index.html'))) {
+  console.error(`web: no build in ${out} (run without --no-export)`);
+  process.exit(1);
+}
+if (has('no-export')) checkBuild();
+const { url } = await serveDir(out, { port: Number(opt('port', 8486)), tries: 20 });
+console.log(`web: serving ${out}\n  the demo office:  ${url}?demo=1\n  the connect screen: ${url}\nCtrl+C stops it.`);

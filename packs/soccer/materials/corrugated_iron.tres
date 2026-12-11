@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/corrugated_iron/corrugated_iron_diff_1k.jpg" id="1_gymld"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/corrugated_iron/corrugated_iron_nor_gl_1k.jpg" id="2_8rm1x"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/corrugated_iron/corrugated_iron_arm_1k.jpg" id="3_yfurw"]
+
+[resource]
+resource_name = "corrugated_iron"
+albedo_texture = ExtResource("1_gymld")
+orm_texture = ExtResource("3_yfurw")
+normal_enabled = true
+normal_texture = ExtResource("2_8rm1x")
+texture_filter = 5

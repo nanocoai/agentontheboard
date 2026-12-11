@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "perspex"
+transparency = 1
+cull_mode = 2
+albedo_color = Color(0.82, 0.88, 0.94, 0.24)
+metallic_specular = 0.8
+roughness = 0.05
+texture_filter = 5

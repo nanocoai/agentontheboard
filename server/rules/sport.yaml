@@ -1,0 +1,56 @@
+# The sport rules preset (spec/docs/activity.md): real activity pays, in active minutes a day.
+#
+# A world gets these over rules/default.yaml when rules.preset is sport, which the soccer and padel themes pick
+# (spec/docs/model.md, Worlds). office.yaml's rules go over them, then the admin page's edits (within the limits in
+# src/activity/rules.ts). Coins and XP come only from real activity and the games: work events and the gifts pay
+# nothing here. The League counts with the values below, whatever a world changed.
+
+preset: sport
+
+sport:
+  # XP (and coins) for each counted active minute
+  per_minute: 1
+  # counted minutes in one day, at most
+  daily_cap_minutes: 90
+  # what a minute of each source counts for, in percent: the phone's data in full, a checked or approved photo
+  # and a teammate's confirmation less
+  percent: { health_connect: 100, photo: 70, peer: 70 }
+  # a day with at least this many counted minutes is an active day (the weekly bonus, the streaks, the League)
+  active_day_minutes: 20
+  # the weekly bonus: `days` active days in one week (Monday to Sunday, world time) pay `xp` once; rest days are fine
+  weekly: { days: 4, xp: 50 }
+  # the monthly award: the player whose counted minutes grew most against their own month before (by at least
+  # min_gain_minutes, with an active day in the month before) gets `xp`
+  monthly: { xp: 150, min_gain_minutes: 60 }
+  # days (today included) whose uploads may still change points; older days are kept for the stats only
+  pay_days: 7
+
+levels:
+  - { xp: 0, name: Rookie }
+  - { xp: 150, name: Amateur }
+  - { xp: 500, name: Regular }
+  - { xp: 1200, name: Semi-pro }
+  - { xp: 2500, name: Pro }
+  - { xp: 4500, name: Star }
+  - { xp: 8000, name: Legend }
+
+# work events pay nothing in a sport world (an Approve on a proof pays its approver nothing either)
+earn:
+  merge: { enabled: false }
+  review_approved: { enabled: false }
+  changes_requested: { enabled: false }
+  fast_answer: { enabled: false }
+  task_done: { enabled: false }
+  doc_posted: { enabled: false }
+  design_approved: { enabled: false }
+  fix_shipped: { enabled: false }
+  claim: { enabled: false }
+  claim_topup: { enabled: false }
+
+gifts:
+  welcome: null
+  weekly: null
+
+# the board's asks wait on wall-clock hours: a club has no work hours
+waits:
+  clock: wall

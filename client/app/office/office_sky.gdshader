@@ -3,6 +3,9 @@ shader_type sky;
 // hemisphere term (the web's hemisphere light): sky colour above, ground colour below. What the camera sees
 // behind the building is a soft vertical gradient: warm beige by day, deep blue in the evening.
 // EveningCycle sets every uniform; the defaults are the default pack's day values.
+// The Compatibility renderer (the web build) differs in three ways: SCREEN_UV is in pixels (EveningCycle sets
+// screen_px, the 3D view's size), colour uniforms arrive as written (sRGB), and it reads COLOR as sRGB. So there the
+// colours are made linear, mixed as on the other renderers, and written back as sRGB.
 
 uniform sampler2D hdri : source_color, filter_linear, repeat_enable;
 uniform float hdri_energy = 0.5;
@@ -16,8 +19,33 @@ uniform vec3 bg_bottom : source_color = vec3(0.847, 0.706, 0.561);
 uniform float bg_mid_at = 0.55;
 uniform float bg_energy = 1.0;
 
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+uniform vec2 screen_px = vec2(1.0);
+
+vec3 lin(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec3 enc(vec3 c) {
+	return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+#else
+const vec2 screen_px = vec2(1.0);
+
+vec3 lin(vec3 c) {
+	return c;
+}
+
+vec3 enc(vec3 c) {
+	return c;
+}
+#endif
+
 vec3 gradient(float y) {
-	return y < bg_mid_at ? mix(bg_top, bg_mid, y / bg_mid_at) : mix(bg_mid, bg_bottom, (y - bg_mid_at) / (1.0 - bg_mid_at));
+	if (y < bg_mid_at) {
+		return mix(lin(bg_top), lin(bg_mid), y / bg_mid_at);
+	}
+	return mix(lin(bg_mid), lin(bg_bottom), (y - bg_mid_at) / (1.0 - bg_mid_at));
 }
 
 void sky() {
@@ -25,9 +53,9 @@ void sky() {
 		vec3 d = normalize(EYEDIR);
 		float u = atan(d.x, -d.z) / (2.0 * PI) + 0.5 + hdri_rotation / (2.0 * PI);
 		float v = acos(clamp(d.y, -1.0, 1.0)) / PI;
-		vec3 hemi = mix(hemi_ground, hemi_sky, d.y * 0.5 + 0.5) * hemi_energy;
-		COLOR = texture(hdri, vec2(u, v)).rgb * hdri_energy + hemi;
+		vec3 hemi = mix(lin(hemi_ground), lin(hemi_sky), d.y * 0.5 + 0.5) * hemi_energy;
+		COLOR = enc(texture(hdri, vec2(u, v)).rgb * hdri_energy + hemi);
 	} else {
-		COLOR = gradient(clamp(SCREEN_UV.y, 0.0, 1.0)) * bg_energy;
+		COLOR = enc(gradient(clamp(SCREEN_UV.y / screen_px.y, 0.0, 1.0)) * bg_energy);
 	}
 }

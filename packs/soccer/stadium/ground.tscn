@@ -1,0 +1,413 @@
+[gd_scene format=3 uid="uid://bldlanburtarj"]
+
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/ground.res" id="1_32q81"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/pitch.res" id="2_pyre5"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/goals.res" id="3_4m1if"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/rails.res" id="4_idre5"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/stand.res" id="5_jlwx8"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/terrace.res" id="6_s75tc"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/dugouts.res" id="7_dgpdw"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/clubhouse.res" id="8_oeipo"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/floodlights.res" id="9_kli1c"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/lamp_heads.res" id="10_3gshd"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/fence.res" id="11_8acy3"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/trees.res" id="12_v2k6f"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/props.res" id="13_u845c"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/nets.res" id="14_slt2n"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/boards.res" id="15_wbi8t"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/land.res" id="16_kgtr3"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/town.res" id="17_cpuap"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/clubside.res" id="18_h5oqm"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/details.res" id="19_nn22u"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/leaves.res" id="20_5m8hg"]
+[ext_resource type="LightmapGIData" path="res://packs/soccer/stadium/ground.lmbake" id="21_ete12"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/flags.res" id="21_idre5"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/warm_up.res" id="22_jlwx8"]
+[ext_resource type="LightmapGIData" path="res://packs/soccer/stadium/ground_evening.lmbake" id="22_yhen3"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/club_front.res" id="23_s75tc"]
+[ext_resource type="ArrayMesh" path="res://packs/soccer/stadium/parts/tea_hut.res" id="24_jlwx8"]
+
+[node name="Floor_ground" type="Node3D" unique_id=1181525935]
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1191443959]
+mesh = ExtResource("1_32q81")
+
+[node name="Pitch" type="MeshInstance3D" parent="." unique_id=787213614]
+mesh = ExtResource("2_pyre5")
+
+[node name="Goals" type="MeshInstance3D" parent="." unique_id=767329639]
+layers = 4
+gi_mode = 2
+mesh = ExtResource("3_4m1if")
+
+[node name="Rails" type="MeshInstance3D" parent="." unique_id=1226490233]
+layers = 4
+gi_mode = 2
+mesh = ExtResource("4_idre5")
+
+[node name="Stand" type="MeshInstance3D" parent="." unique_id=717079740]
+mesh = ExtResource("5_jlwx8")
+
+[node name="Terrace" type="MeshInstance3D" parent="." unique_id=1564840594]
+mesh = ExtResource("6_s75tc")
+
+[node name="Dugouts" type="MeshInstance3D" parent="." unique_id=1339985571]
+mesh = ExtResource("7_dgpdw")
+
+[node name="Clubhouse" type="MeshInstance3D" parent="." unique_id=227866111]
+mesh = ExtResource("8_oeipo")
+
+[node name="Floodlights" type="MeshInstance3D" parent="." unique_id=1336224635]
+mesh = ExtResource("9_kli1c")
+
+[node name="LampHeads" type="MeshInstance3D" parent="." unique_id=730928577]
+layers = 4
+cast_shadow = 0
+gi_mode = 2
+mesh = ExtResource("10_3gshd")
+
+[node name="Fence" type="MeshInstance3D" parent="." unique_id=291204459]
+layers = 4
+gi_mode = 2
+mesh = ExtResource("11_8acy3")
+
+[node name="Trees" type="MeshInstance3D" parent="." unique_id=1695574095]
+layers = 4
+gi_mode = 2
+mesh = ExtResource("12_v2k6f")
+
+[node name="Props" type="MeshInstance3D" parent="." unique_id=333253716]
+custom_aabb = AABB(-18.975, -0.010496624, -13.613517, 50.00753, 5.7204967, 26.763515)
+gi_mode = 2
+mesh = ExtResource("13_u845c")
+
+[node name="Nets" type="MeshInstance3D" parent="." unique_id=471981197]
+layers = 4
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("14_slt2n")
+
+[node name="Boards" type="MeshInstance3D" parent="." unique_id=1869430978]
+layers = 4
+gi_mode = 2
+mesh = ExtResource("15_wbi8t")
+
+[node name="Land" type="MeshInstance3D" parent="." unique_id=1283725301]
+layers = 2
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("16_kgtr3")
+
+[node name="Town" type="MeshInstance3D" parent="." unique_id=2015679651]
+layers = 2
+gi_mode = 0
+mesh = ExtResource("17_cpuap")
+
+[node name="Clubside" type="MeshInstance3D" parent="." unique_id=264965354]
+custom_aabb = AABB(18.496462, -0.020000001, -9.412714, 7.6262436, 2.925594, 3.432714)
+gi_mode = 2
+mesh = ExtResource("18_h5oqm")
+
+[node name="Details" type="MeshInstance3D" parent="." unique_id=270861194]
+custom_aabb = AABB(-11.1, 0, -19.710001, 39.949997, 5.3293986, 10.348281)
+gi_mode = 2
+mesh = ExtResource("19_nn22u")
+
+[node name="Leaves" type="MeshInstance3D" parent="." unique_id=1264161987]
+layers = 2
+gi_mode = 2
+mesh = ExtResource("20_5m8hg")
+
+[node name="Flags" type="MeshInstance3D" parent="." unique_id=351633916]
+layers = 16
+custom_aabb = AABB(-18.975, -0.010496624, -13.613517, 50.00753, 5.7204967, 26.763515)
+gi_mode = 2
+mesh = ExtResource("21_idre5")
+
+[node name="WarmUp" type="MeshInstance3D" parent="." unique_id=249815492]
+layers = 16
+custom_aabb = AABB(-18.975, -0.010496624, -13.613517, 50.00753, 5.7204967, 26.763515)
+gi_mode = 2
+mesh = ExtResource("22_jlwx8")
+
+[node name="ClubFront" type="MeshInstance3D" parent="." unique_id=1245669339]
+layers = 32
+custom_aabb = AABB(-11.1, 0, -19.710001, 39.949997, 5.3293986, 10.348281)
+gi_mode = 2
+mesh = ExtResource("23_s75tc")
+
+[node name="TeaHut" type="MeshInstance3D" parent="." unique_id=350028015]
+layers = 65
+custom_aabb = AABB(18.496462, -0.020000001, -9.412714, 7.6262436, 2.925594, 3.432714)
+gi_mode = 2
+mesh = ExtResource("24_jlwx8")
+
+[node name="Lights" type="Node3D" parent="." unique_id=1304081925]
+
+[node name="floodlight_1" type="SpotLight3D" parent="Lights" unique_id=1644313276 groups=["office_lamps"]]
+transform = Transform3D(-0.6517006, 0.33960328, -0.67820054, 0, 0.8941618, 0.44774407, 0.7584763, 0.29179507, -0.58272576, -17.6, 13.6, -15.2)
+visible = false
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 0.0
+light_specular = 0.4
+light_bake_mode = 0
+light_cull_mask = 1048573
+spot_range = 46.0
+spot_attenuation = 0.6
+spot_angle = 42.0
+spot_angle_attenuation = 0.9
+metadata/day_energy = 0.0
+metadata/evening_energy = 9.0
+
+[node name="floodlight_2" type="SpotLight3D" parent="Lights" unique_id=1992494402 groups=["office_lamps"]]
+transform = Transform3D(-0.6517006, -0.33960328, 0.67820054, 0, 0.8941618, 0.44774407, -0.7584763, 0.29179507, -0.58272576, 17.6, 13.6, -15.2)
+visible = false
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 0.0
+light_specular = 0.4
+light_bake_mode = 0
+light_cull_mask = 1048573
+spot_range = 46.0
+spot_attenuation = 0.6
+spot_angle = 42.0
+spot_angle_attenuation = 0.9
+metadata/day_energy = 0.0
+metadata/evening_energy = 9.0
+
+[node name="floodlight_3" type="SpotLight3D" parent="Lights" unique_id=1002906328 groups=["office_lamps"]]
+transform = Transform3D(0.61100996, 0.36666626, -0.7015859, 0, 0.8862628, 0.46318293, 0.791623, -0.28300938, 0.5415153, -17.6, 13.6, 13.4)
+visible = false
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 0.0
+light_specular = 0.4
+light_bake_mode = 0
+light_cull_mask = 1048573
+spot_range = 46.0
+spot_attenuation = 0.6
+spot_angle = 42.0
+spot_angle_attenuation = 0.9
+metadata/day_energy = 0.0
+metadata/evening_energy = 9.0
+
+[node name="floodlight_4" type="SpotLight3D" parent="Lights" unique_id=1644247664 groups=["office_lamps"]]
+transform = Transform3D(0.61100996, -0.36666626, 0.7015859, 0, 0.8862628, 0.46318293, -0.791623, -0.28300938, 0.5415153, 17.6, 13.6, 13.4)
+visible = false
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 0.0
+light_specular = 0.4
+light_bake_mode = 0
+light_cull_mask = 1048573
+spot_range = 46.0
+spot_attenuation = 0.6
+spot_angle = 42.0
+spot_angle_attenuation = 0.9
+metadata/day_energy = 0.0
+metadata/evening_energy = 9.0
+
+[node name="stand_lamp_4" type="OmniLight3D" parent="Lights" unique_id=1471764878]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 4.5, -16)
+visible = false
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.5
+omni_attenuation = 1.2
+metadata/day_energy = 0.0
+metadata/evening_energy = 1.4
+metadata/bake_only = true
+
+[node name="stand_lamp_5" type="OmniLight3D" parent="Lights" unique_id=703762517]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -16)
+visible = false
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.5
+omni_attenuation = 1.2
+metadata/day_energy = 0.0
+metadata/evening_energy = 1.4
+metadata/bake_only = true
+
+[node name="stand_lamp_6" type="OmniLight3D" parent="Lights" unique_id=2134825318]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 4.5, -16)
+visible = false
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 7.5
+omni_attenuation = 1.2
+metadata/day_energy = 0.0
+metadata/evening_energy = 1.4
+metadata/bake_only = true
+
+[node name="deck_lamp_7" type="OmniLight3D" parent="Lights" unique_id=396286802]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 2.75, -11.6)
+visible = false
+light_color = Color(1, 0.8, 0.55, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 6.0
+omni_attenuation = 1.4
+metadata/day_energy = 0.0
+metadata/evening_energy = 1.6
+metadata/bake_only = true
+
+[node name="deck_lamp_8" type="OmniLight3D" parent="Lights" unique_id=1840826703]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.4, 2.75, -11.6)
+visible = false
+light_color = Color(1, 0.8, 0.55, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 6.0
+omni_attenuation = 1.4
+metadata/day_energy = 0.0
+metadata/evening_energy = 1.6
+metadata/bake_only = true
+
+[node name="deck_lamp_9" type="OmniLight3D" parent="Lights" unique_id=1557401038]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27.4, 2.75, -11.6)
+visible = false
+light_color = Color(1, 0.8, 0.55, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 6.0
+omni_attenuation = 1.4
+metadata/day_energy = 0.0
+metadata/evening_energy = 1.6
+metadata/bake_only = true
+
+[node name="path_lamp_10" type="OmniLight3D" parent="Lights" unique_id=2089475279]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.35, 3.75, -5)
+visible = false
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 8.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 4.0
+metadata/bake_only = true
+
+[node name="path_lamp_11" type="OmniLight3D" parent="Lights" unique_id=1626773372]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.35, 3.75, 4)
+visible = false
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 8.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 4.0
+metadata/bake_only = true
+
+[node name="path_lamp_12" type="OmniLight3D" parent="Lights" unique_id=486347216]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.35, 3.75, 13)
+visible = false
+light_color = Color(1, 0.86, 0.66, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+omni_range = 8.0
+metadata/day_energy = 0.0
+metadata/evening_energy = 4.0
+metadata/bake_only = true
+
+[node name="window_light_13" type="SpotLight3D" parent="Lights" unique_id=633849871]
+transform = Transform3D(0, -0.6, 0.8, 0, 0.8, 0.6, -1, 0, 0, 18.25, 1.95, -16.5)
+visible = false
+light_color = Color(1, 0.78, 0.5, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 6.5
+spot_angle = 58.0
+spot_angle_attenuation = 1.6
+metadata/day_energy = 0.0
+metadata/evening_energy = 2.4
+metadata/bake_only = true
+
+[node name="window_light_14" type="SpotLight3D" parent="Lights" unique_id=1694778524]
+transform = Transform3D(0, -0.6, 0.8, 0, 0.8, 0.6, -1, 0, 0, 18.25, 1.95, -13.9)
+visible = false
+light_color = Color(1, 0.78, 0.5, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 6.5
+spot_angle = 58.0
+spot_angle_attenuation = 1.6
+metadata/day_energy = 0.0
+metadata/evening_energy = 2.4
+metadata/bake_only = true
+
+[node name="window_light_15" type="SpotLight3D" parent="Lights" unique_id=1574129756]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0.6, 0, -0.6, 0.8, 20.7, 1.95, -19.25)
+visible = false
+light_color = Color(1, 0.78, 0.5, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 6.5
+spot_angle = 58.0
+spot_angle_attenuation = 1.6
+metadata/day_energy = 0.0
+metadata/evening_energy = 2.4
+metadata/bake_only = true
+
+[node name="window_light_16" type="SpotLight3D" parent="Lights" unique_id=713466366]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0.6, 0, -0.6, 0.8, 24.7, 1.95, -19.25)
+visible = false
+light_color = Color(1, 0.78, 0.5, 1)
+light_energy = 0.0
+light_bake_mode = 1
+shadow_enabled = true
+spot_range = 6.5
+spot_angle = 58.0
+spot_angle_attenuation = 1.6
+metadata/day_energy = 0.0
+metadata/evening_energy = 2.4
+metadata/bake_only = true
+
+[node name="LightmapGI" type="LightmapGI" parent="." unique_id=377983721]
+quality = 2
+max_texture_size = 4096
+environment_mode = 3
+environment_custom_color = Color(0.2953, 0.3207, 0.3326, 1)
+light_data = ExtResource("21_ete12")
+metadata/bake_variants = {
+"day": {
+"lamps": "day",
+"sky_colour": [0.2953, 0.32070000000000004, 0.3326],
+"sky_energy": 1.0,
+"sun": {
+"colour": "ffe8c0",
+"direction": [0.66863084, -0.45466897, -0.5883952],
+"energy": 1.464225476445437
+}
+},
+"evening": {
+"lamps": "evening",
+"sky_colour": [0.07350000000000001, 0.0786, 0.09280000000000001],
+"sky_energy": 1.0,
+"sun": {
+"colour": "a2b4f7",
+"direction": [0.66863084, -0.45466897, -0.5883952],
+"energy": 0.1909859317102744
+}
+}
+}
+metadata/lightmap_basis = true
+metadata/bake_key = {
+"baker": "8d781093f0623ea5cad8aac891f0295ee6e6389d3d9bf83ccf761c9444473606",
+"lightmap": "5419791c212297015b80257f0a430e8b4d72a2426e9176221e32b692de314d94",
+"lights": "9c15bc5e263a4a4d32224768ad91082a8c6b16e330cae05e063d856e4b494568",
+"materials": "1960b020fcb0d8bad2e07bb882f2e800276d5a192dafcb7ed482d64d408405f2",
+"parts": "27781e6ce96196d21454323532016b65b1d0d3f6bea364a808f5c005ab03d78a"
+}
+metadata/evening_data = ExtResource("22_yhen3")

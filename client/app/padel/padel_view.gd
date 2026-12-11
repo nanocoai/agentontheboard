@@ -20,6 +20,10 @@ const GLASS_H := 2.6
 const BALL_R := 0.095
 const VFOV := 30.0
 const RACKET_SIZE := 1.3                 ## the racket in hand, times its real length: big enough to read at play distance
+## An athlete's racket in a stroke (_hold_racket): held as in the club, its head dropped this far in the hand, in the
+## plane of its face (radians). The clips keep the club's racket clear of the head and what is worn on it; the game's
+## is RACKET_SIZE times as long, and this keeps it clear too (test_padel_game_strokes).
+const STROKE_DROP := PI / 9.0            ## 20 degrees
 const BULBS := ["#ffd66b", "#f4b9a0", "#a9cde6", "#9cc39a"]
 const PackIndex := preload("res://app/office/pack_index.gd")
 
@@ -47,6 +51,7 @@ var _t := 0.0
 var _end_t := -1.0
 var _zoom := 0.0
 var _last_state := ""
+var _bounced := 0   ## the ball's bounces on the receiver's side as last drawn (a hit out of the air: a volley)
 
 
 func _ready() -> void:
@@ -480,8 +485,9 @@ func _build_court() -> void:
 		_box(Vector3(HALF_X * 2, 0.004, 0.05), Vector3(0, 0.062, zz), line_m, false)
 	for xx: float in [-HALF_X + 0.025, HALF_X - 0.025]:
 		_box(Vector3(0.05, 0.004, HALF_Z * 2), Vector3(xx, 0.062, 0), line_m, false)
-	# the faint words on the turf
-	for w: Array in [["AGENT", -1, -0.3], ["OFFICE", -1, 0.3], ["PADEL", 1, -0.3], ["OPEN", 1, 0.3]]:
+	# the faint words on the turf (a club's own: WorldWords.PADEL_TURF)
+	var says: Array = WorldWords.PADEL_TURF if WorldWords.is_club() else ["AGENT", "OFFICE", "PADEL", "OPEN"]
+	for w: Array in [[says[0], -1, -0.3], [says[1], -1, 0.3], [says[2], 1, -0.3], [says[3], 1, 0.3]]:
 		var l := Label3D.new()
 		l.text = String(w[0])
 		l.font = Ui.font(900)
@@ -761,7 +767,8 @@ func setup_players(sim: PadelSim, office: Node = null) -> void:
 		else:
 			d["fallback"] = _fallback_body(Color(String(sp.agent.get("colour", "#4a6cff"))), tilt)
 		var g := sp.gear
-		var rk := PadelRacket.make(g.get("face", Color("8a6a4a")), g.get("rim", Color("e8d6bd")), float(g.get("reach", 0.0)) >= 5.0)
+		var rk := PadelRacket.make(g.get("face", Color("8a6a4a")), g.get("rim", Color("e8d6bd")), float(g.get("reach", 0.0)) >= 5.0,
+			String(g.get("item", "")))
 		d["in_hand"] = _hold(rk, c, tilt)
 		d["racket"] = rk
 		rig.position = d.pos
@@ -770,8 +777,8 @@ func setup_players(sim: PadelSim, office: Node = null) -> void:
 	crowd.set_names(sim.players[0].name, sim.players[1].name)
 
 
-## A person's character, as the office shows it (its cast, or the office's stand-in), under `parent`; null when
-## there is none.
+## A person's character, as the office shows it (its cast, or the office's stand-in; in a sport world an athlete),
+## under `parent`; null when there is none.
 static func make_character(id: String, office: Node, parent: Node3D) -> OfficeCharacter:
 	var p := Feed.person(id)
 	if p.is_empty():
@@ -788,10 +795,16 @@ static func make_character(id: String, office: Node, parent: Node3D) -> OfficeCh
 		def = src.def
 		dir = src.pack_dir
 		pack = String(src.get_meta("cast", "")).get_slice(":", 0)
+	elif office is SportWorld and not Athletes.def_of(id).is_empty():
+		# a sport world's person it does not show (not in the club now; the app opens the padel game in a club only
+		# once its people are made: main.gd's open_padel): an athlete all the same, as the world would make them
+		def = Athletes.def_of(id)
+		dir = PackIndex.pack_dir(Athletes.PACK)
+		pack = Athletes.PACK
 	else:
 		var ref := String((p.get("avatar", {}) as Dictionary).get("cast", ""))
 		var cp := ref.split(":", true, 1)
-		def = PackIndex.character(cp[0], cp[1] if cp.size() > 1 else "")
+		def = WorldTheme.cast_def(cp[0], cp[1] if cp.size() > 1 else "")
 		if def.is_empty() or String(def.get("kind", "person")) == "pet":
 			var ids := PackedStringArray()
 			for cd: Dictionary in PackIndex.manifest(Office.STAND_IN_PACK).get("cast", []):
@@ -817,7 +830,7 @@ static func make_character(id: String, office: Node, parent: Node3D) -> OfficeCh
 	return c
 
 
-## What the person wears in the office (hat, back, outfit, aura) goes on in the arena too.
+## What the person wears in the office (hat, back, outfit, aura, sport gear) goes on in the arena too.
 func _dress(c: OfficeCharacter, id: String) -> void:
 	var shop: Dictionary = Feed.snapshot.get("shop", {}) if typeof(Feed.snapshot.get("shop")) == TYPE_DICTIONARY else {}
 	var inv: Dictionary = (shop.get("inventory", {}) as Dictionary).get(id, {})
@@ -828,7 +841,7 @@ func _dress(c: OfficeCharacter, id: String) -> void:
 	for it: Variant in shop.get("catalog", []):
 		if typeof(it) == TYPE_DICTIONARY:
 			catalog[String((it as Dictionary).get("id", ""))] = it
-	Wear.dress(c, worn, catalog, ["hat", "back", "outfit", "aura"])
+	Wear.dress(c, worn, catalog, Wear.SLOTS)
 
 
 func _fallback_body(colour: Color, parent: Node3D) -> MeshInstance3D:
@@ -843,18 +856,20 @@ func _fallback_body(colour: Color, parent: Node3D) -> MeshInstance3D:
 	return mi
 
 
-## The racket goes in the right hand (the hand bone), else beside the body.
+## The racket goes in the racket hand (Athletes.racket_bone: an athlete's right, the office's bots' free hand), else
+## beside the body.
 ## Puts the racket in the character's hand (true), else beside the stand-in body (false).
 func _hold(rk: PadelRacket, c: OfficeCharacter, tilt: Node3D) -> bool:
-	if c != null and c.skeleton != null and c.skeleton.find_bone("hand") >= 0:
+	var bone := Athletes.racket_bone(c)
+	if c != null and c.skeleton != null and c.skeleton.find_bone(bone) >= 0:
 		var att := BoneAttachment3D.new()
 		att.name = "RacketHand"
-		att.bone_name = "hand"
+		att.bone_name = bone
 		c.skeleton.add_child(att)
 		att.add_child(rk)
 		# the grip in the fist, the head out along the forearm's swing (set in the bone's own frame; see the tests'
 		# hand check for how it was found)
-		var s := 1.0 / maxf(0.001, c.skeleton.get_bone_global_rest(c.skeleton.find_bone("hand")).basis.get_scale().x)
+		var s := 1.0 / maxf(0.001, c.skeleton.get_bone_global_rest(c.skeleton.find_bone(bone)).basis.get_scale().x)
 		rk.scale = Vector3.ONE * s * _rig_scale(c)
 		rk.position = Vector3(0, -0.02, 0) * s
 		rk.rotation = Vector3(deg_to_rad(90), 0, 0)
@@ -900,6 +915,54 @@ func _face_camera(rk: PadelRacket) -> void:
 	rk.rotate_object_local(Vector3.UP, ang * 0.75)
 
 
+## An athlete's racket in a stroke, and in the winner's dance at the end: held as the stroke holds it (stroke_hold),
+## not turned to the camera (_face_camera), which at a backhand swings the rim into the head, and in the dance's spin
+## the rim into the face. The hold blends in as the stroke fades in, over the same time (_stroke's fade; the dance's
+## is the base layer's own), and back over the base layer's own fade, as the body goes back to its stance. The blend
+## only turns the racket about its handle and drops its head, so it stays along the forearm, and it starts from the
+## nearer of the face's two sides (they look the same: _face_camera): a straight slerp from the far side swung it
+## round in a few frames, a flick. The turn to the camera goes on meanwhile, so it comes back where it would be.
+## Anyone else's racket turns to the camera as ever.
+func _hold_racket(d: Dictionary, c: OfficeCharacter, dt: float) -> void:
+	var rk: PadelRacket = d.racket
+	if rk == null or not bool(d.get("in_hand", false)) or not Athletes.is_athlete(c):
+		return
+	d["face_q"] = rk.quaternion
+	var stroke := c.act in Athletes.PADEL_STROKES
+	var fade := float(d.get("stroke_fade", 0.1)) if stroke else c.usual_fade()
+	var w := float(d.get("hold_w", 0.0))
+	if stroke or c.act == "dance":
+		w = minf(1.0, w + dt / maxf(0.001, fade))
+	else:
+		w = maxf(0.0, w - dt / maxf(0.001, fade))
+	d["hold_w"] = w
+	if w <= 0.0 or w >= 1.0:
+		d.erase("twist")
+		if w >= 1.0:
+			rk.quaternion = stroke_hold()
+		return
+	# the camera's turn about the handle (_face_camera's, from the hand's hold): of the two sides, the one nearer the
+	# hold as the blend starts, then the one nearer the last frame's
+	var r := _held(0.0, 0.0).inverse() * (d["face_q"] as Quaternion)
+	var last := float(d.get("twist", 0.0))
+	var twist := last + wrapf(2.0 * atan2(r.y, r.w) - last, -PI / 2.0, PI / 2.0)
+	d["twist"] = twist
+	var s := smoothstep(0.0, 1.0, w)
+	rk.quaternion = _held(twist * (1.0 - s), s)
+
+
+## The racket's turn in the hand in a stroke (_hold_racket): the hand's hold (_hold), its head dropped STROKE_DROP.
+static func stroke_hold() -> Quaternion:
+	return _held(0.0, 1.0)
+
+
+## The racket's turn in the hand: the hand's hold (_hold), turned `twist` radians about its handle, its head dropped
+## `drop` times STROKE_DROP in the plane of its face.
+static func _held(twist: float, drop: float) -> Quaternion:
+	var hand := Quaternion(Vector3.RIGHT, PI / 2.0)
+	return hand * Quaternion(Vector3.UP, twist) * Quaternion(Vector3.BACK, STROKE_DROP * drop)
+
+
 ## Metres per model unit in the character's skeleton (bones are in model units).
 static func _rig_scale(c: OfficeCharacter) -> float:
 	var m := float(c.info.get("metresPerModelUnit", 1.0))
@@ -922,6 +985,7 @@ func sync(sim: PadelSim, real_dt: float) -> void:
 	var b := sim.ball
 	for i in mini(players.size(), sim.players.size()):
 		_sync_player(sim, sim.players[i], players[i], real_dt)
+	_bounced = b.bounces   # how often the ball had bounced before a hit next frame (a volley's is none)
 	# the ball (hidden before the serve) and its shadow
 	var show_ball := sim.state in ["serve", "play", "point", "end"]
 	_ball.visible = show_ball
@@ -983,12 +1047,36 @@ func _trail_step(bp: Vector3, b: PadelSim.Ball, sim: PadelSim) -> void:
 		particles.flames(bp, Vector3(b.vx, b.vy, b.vz))
 
 
+## A swing as the match hits the ball: the character's stroke for it (Athletes.padel_stroke: an athlete's smash for a
+## smash or a high power shot, a volley for a ball taken before it bounced, else a forehand or a backhand by the ball's
+## side; the office's casts: pong, as on every hit before). The match swings at the hit, so an athlete's stroke plays
+## quicker, its racket on the ball as soon as the office's pong's would be. It fades in over the club's fade at that
+## pace (Athletes.quickest_lead: the same share of its clip), so its clip is the pose alone by the time it meets the
+## ball, as the club plays it. Returns that fade (-1: the character's own, for the office's casts).
+func _stroke(c: OfficeCharacter, sp: PadelSim.Player, rig: Node3D, sim: PadelSim) -> float:
+	var kind := String(sp.swing_kind)
+	var side := (at(sim.ball.x, sim.ball.y) - rig.position).dot(rig.transform.basis.x)   # the court's frame
+	var hit := "drive"
+	if kind == "smash" or (kind == "ps" and sim.ball.z > 30.0):
+		hit = "smash"
+	elif _bounced == 0 and sim.ball.hits >= 2:
+		hit = "volley"   # out of the air (a serve's return always bounces first)
+	var sw := Athletes.padel_stroke(c, hit, side)
+	var k := maxf(1.0, float(sw["lead"]) / float(Athletes.OFFICE_STROKES["pong"][1]))
+	c.pace(String(sw["act"]), k)
+	var fade := Athletes.quickest_lead(c) / k if Athletes.is_athlete(c) else -1.0
+	c.do_act(String(sw["act"]), float(sw["secs"]) / k, -1.0, fade)
+	return fade
+
+
 func _sync_player(sim: PadelSim, sp: PadelSim.Player, d: Dictionary, dt: float) -> void:
 	var rig: Node3D = d.rig
 	var tilt: Node3D = d.tilt
 	var c: OfficeCharacter = d.char
 	_size_racket(d)
 	if d.racket != null and bool(d.get("in_hand", false)):
+		if float(d.get("hold_w", 0.0)) > 0.0:
+			(d.racket as Node3D).quaternion = d["face_q"]   # its turn to the camera goes on from its own (_hold_racket)
 		_face_camera(d.racket)
 	var want := at(sp.x, sp.y, sp.jump)
 	rig.position = want
@@ -1018,12 +1106,15 @@ func _sync_player(sim: PadelSim, sp: PadelSim.Player, d: Dictionary, dt: float) 
 	var speed := Vector2(sp.vx, sp.vy).length()
 	var mv := "idle"
 	if sim.state in ["play", "serve", "point"]:
-		mv = "walk" if speed > 40.0 else ("pongready" if c.moves.has("pongready") else "idle")
+		mv = "walk" if speed > 40.0 else Athletes.padel_stance(c)
 	elif sim.state == "end":
 		mv = "idle"
 	if sp.swing > float(d.swing) + 0.3 or (sp.swing >= 0.99 and float(d.swing) < 0.99):
-		c.do_act("pong", 0.34)
+		d["stroke_fade"] = _stroke(c, sp, rig, sim)
 	d.swing = sp.swing
+	# under the leave dialog the match is synced with no time (PadelGame._process), but the players play on: their
+	# racket's hold goes with them, over the frame's own time
+	_hold_racket(d, c, dt if dt > 0.0 else get_process_delta_time())
 	if c.act.is_empty():
 		if String(d.move) != mv:
 			d.move = mv

@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/bark_brown_02/bark_brown_02_diff_512.jpg" id="1_cm8n0"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/bark_brown_02/bark_brown_02_nor_gl_512.jpg" id="2_5scch"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/bark_brown_02/bark_brown_02_arm_512.jpg" id="3_lkwb0"]
+
+[resource]
+resource_name = "bark_brown_02"
+albedo_texture = ExtResource("1_cm8n0")
+orm_texture = ExtResource("3_lkwb0")
+normal_enabled = true
+normal_texture = ExtResource("2_5scch")
+texture_filter = 5

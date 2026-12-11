@@ -166,7 +166,8 @@ func _rules_and_marks() -> void:
 			and String(lines[0].sub).ends_with(" ago"), "the result (got %s)" % lines[0])
 		_check(lines[1].icon == "🎾" and lines[1].text == "Bob → Alice" and String(lines[1].sub).contains("ghost match ready"),
 			"the challenge (got %s)" % lines[1])
-		_check(lines[2].icon == "✅" and lines[2].text == "Carol reviewed Bob's PR", "the paid debt (got %s)" % lines[2])
+		_check(lines[2].icon == "✅" and lines[2].text == "Carol reviewed Bob's PR"
+			and lines[2].sub == "+4 %s · debt paid" % Ui.coin_symbol(), "the paid debt, with its coins (got %s)" % lines[2])
 	# an open debt shows with its time left
 	var owes: Array = (_base.matches.owes as Array).duplicate(true)
 	owes[0]["state"] = "open"
@@ -174,8 +175,8 @@ func _rules_and_marks() -> void:
 	owes[0]["pr"] = {"title": "Cache the lookups"}
 	_put(["matches", "owes"], owes)
 	var debt: Array = PadelOffice.tv_lines().filter(func(l: Dictionary) -> bool: return l.icon == "📝")
-	_check(debt.size() == 1 and debt[0].text == "Carol owes Bob a review" and String(debt[0].sub).begins_with("Cache the lookups · 1h left"),
-		"an open debt (got %s)" % [debt])
+	_check(debt.size() == 1 and debt[0].text == "Carol owes Bob a review"
+		and debt[0].sub == "Cache the lookups · 1h left · +4 %s" % Ui.coin_symbol(), "an open debt: the review pays 4 coins (got %s)" % [debt])
 	_reset()
 	# what the game opens with
 	var live := PadelOffice.game_opts(c, "alice", "live")

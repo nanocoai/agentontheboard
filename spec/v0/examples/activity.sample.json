@@ -1,0 +1,37 @@
+[
+  {
+    "source": "health_connect",
+    "days": [
+      {
+        "date": "2030-01-08",
+        "active_minutes": 52,
+        "sessions": [
+          { "kind": "padel", "minutes": 45, "avg_hr": 128 },
+          { "kind": "walking", "minutes": 20, "distance_m": 1800 }
+        ]
+      },
+      { "date": "2030-01-07", "active_minutes": 0 }
+    ]
+  },
+  {
+    "saved": ["2030-01-08", "2030-01-07"],
+    "skipped": [],
+    "summary": {
+      "today": { "date": "2030-01-08", "minutes": 52, "counted": 52, "active": true, "xp": 52 },
+      "week": { "start": "2030-01-07", "minutes": 52, "counted": 52, "active_days": 1, "goal_days": 4, "bonus": false },
+      "streak": { "days": 1, "weeks": 0 },
+      "xp_today": 52
+    }
+  },
+  {
+    "from": "2030-01-01",
+    "to": "2030-01-08",
+    "days": [
+      { "date": "2030-01-07", "source": "health_connect", "active_minutes": 0, "sessions": [], "updated_at": "2030-01-08T19:00:00Z" },
+      { "date": "2030-01-08", "source": "health_connect", "active_minutes": 52, "sessions": [{ "kind": "padel", "minutes": 45, "avg_hr": 128 }, { "kind": "walking", "minutes": 20, "distance_m": 1800 }], "updated_at": "2030-01-08T19:00:00Z" },
+      { "date": "2030-01-08", "source": "photo", "active_minutes": 30, "sessions": [{ "kind": "running", "minutes": 30 }], "updated_at": "2030-01-08T19:10:00Z" }
+    ]
+  },
+  { "deleted": { "days": 3, "photos": 1 } },
+  { "error": { "code": "not_found", "message": "This world does not count activity." } }
+]

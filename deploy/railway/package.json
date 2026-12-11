@@ -1,0 +1,10 @@
+{
+  "name": "agent-office-railway",
+  "private": true,
+  "type": "module",
+  "description": "Railway Infrastructure as Code for one Office Server (.railway/railway.ts)",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "railway": "3.20.3"
+  }
+}

@@ -22,6 +22,7 @@ four-legged companion with its own 8-bone rig that follows a person round the of
 | `check.mjs` | the checker for any cast folder (command line) |
 | `bots/` | the default cast and its shared helpers (`common.mjs`) |
 | `pets/` | the default pack's pets: `robo-pup.mjs`, `turtle.mjs`, `hamster.mjs`, `corgi.mjs`, `dragon.mjs` |
+| `robots/` | the sport worlds' player robot (`player-bot.mjs`, `robot-kit.mjs`): see [Athletes](#athletes) |
 
 ## Quick start
 
@@ -72,12 +73,14 @@ Positions are model-space numbers from the rig (see the next table); "free" and 
 | 8 | `armE` | `armS` | free arm elbow, z = -`el` | elbow bend |
 | 9 | `cardS` | `body` | prop arm shoulder, z = +`sh` | arm lift, swing, turn |
 | 10 | `cardE` | `cardS` | prop arm elbow, z = +`el` | elbow bend |
-| 11 | `cards` | `cardE` | prop hand, z = +`hand` | never animated: hang held things here (a card, a cup, a phone) |
-| 12 | `hand` | `armE` | free hand, z = -`hand` | follows the free forearm |
+| 11 | `cards` | `cardE` | prop hand, z = +`hand` | hang held things here (a card, a cup, a phone, an athlete's racket); turned only as the wrist of the mirrored padel strokes |
+| 12 | `hand` | `armE` | free hand, z = -`hand` | follows the free forearm; the padel strokes turn it (the wrist) |
 
-The **free arm** waves, smacks and plays padel; the **prop arm** holds things. Bones have no rotation at bind, and
-`armS`, `armE`, `cardS` and `cardE` use Euler order ZYX in the move maths. Every clip has one rotation channel per bone
-except `root`, plus the `pelvis` translation: 13 channels, keyed at 30 frames per second.
+The **free arm** waves, smacks and plays padel (a character whose module says `racketHand: 'right'`, as the athletes'
+do, plays its racket moves mirrored: its racket is in the prop hand, the right); the **prop arm** holds things. Bones
+have no rotation at bind, and `armS`, `armE`, `cardS` and `cardE` use Euler order ZYX in the move maths. Every clip has
+one rotation channel per bone except `root`, plus the `pelvis` translation: 13 channels, keyed at 30 frames per
+second.
 
 Rig numbers (model units unless noted), given in the character module's `rig`:
 
@@ -201,7 +204,10 @@ replaces them); `skip: [abs z, y]` leaves out vertices beyond that |z| below tha
 
 ## The move vocabulary
 
-Every character gets all 19 clips. A move is a function of time (`rig/moves.mjs`); the bake samples it at 30 fps.
+Every character gets all 35 clips: the 19 office moves below and 16 sport moves (the soccer match). A module can add
+moves of its own from `ATHLETE_MOVES` (its `moves`: the athletes add all eleven). A module can instead list the only
+moves it has (`only`, from the whole vocabulary), and `face.json` lists them too (`moves`). A move is a function of
+time (`rig/moves.mjs`); the bake samples it at 30 fps.
 
 | Move | Seconds | Loop | Face | What it is |
 |---|---|---|---|---|
@@ -225,6 +231,100 @@ Every character gets all 19 clips. A move is a function of time (`rig/moves.mjs`
 | `smoke` | 2.6 | no | content | a break: from the `smokeH` hold, the free hand comes up to the mouth, stays, and goes back down |
 | `smokeH` | 2.4 | yes | neutral | a break: the free hand held in front of the chest, forearm up, a small flick now and then |
 
+**Sport moves** (`SPORT_MOVES`, for the soccer match: `docs/soccer-match.md`). The match view starts each one-shot so
+the foot or the hands meet the ball at the match plan's time, paces the loops by the player's speed, and turns or rolls
+the whole character for dives and slides (game code), so these clips stay on the spot.
+
+| Move | Seconds | Loop | Face | What it is |
+|---|---|---|---|---|
+| `run` | 0.6 | yes | focus | a run: long strides, the arms pumping, a forward lean |
+| `dribble` | 0.5 | yes | focus | a short-stride run, low over the ball, a push of the right foot each cycle |
+| `kick` | 0.62 | no | focus | a pass with the right foot: back, through the ball at 0.24 s, follow through |
+| `shoot` | 0.85 | no | excited | a shot: a bigger swing through the ball at 0.3 s and a hop on the standing leg |
+| `keeper` | 1.2 | yes | focus | the keeper's ready stance: knees bent, hands out |
+| `dive` | 1.9 | no | surprised | a keeper's dive: take-off, stretched with both arms past the head, curled round the ball, up again |
+| `catch` | 1.1 | no | focus | the hands go to the ball at 0.3 s and bring it to the chest |
+| `hold` | 2.4 | yes | content | standing with the ball held at the chest |
+| `throw` | 0.8 | no | focus | the keeper throws the ball out overarm (out of the hand at 0.4 s) |
+| `punt` | 0.9 | no | focus | the keeper drops the ball and kicks it long (contact at 0.4 s) |
+| `tackle` | 1.25 | no | focus | a sliding tackle, feet first, the right leg out at the ball |
+| `poke` | 0.6 | no | focus | a standing tackle: the right foot pokes the ball away |
+| `lunge` | 0.9 | no | surprised | a defender beaten by a dribble: a late reach with a turn |
+| `fall` | 1.4 | no | surprised | tripped: down on hands and knees, and up again |
+| `airplane` | 1.2 | yes | excited | a goal's run with the arms out like wings |
+| `kneeslide` | 1.6 | no | excited | a goal's slide on the knees with the arms up |
+
+**Athlete moves** (`ATHLETE_MOVES`: only a module that lists them in `moves` has them; the athletes do). The soccer
+match calls its moves by name (`client/app/soccer/match/soccer_moves.gd`) and plays these where a character has them,
+the office's sport moves where not. The padel court starts each stroke so the racket meets the ball at the hit, and
+stands the hitter so: where the stroke's racket head is at the contact (`Athletes.RACKET_REACH`, each character's, measured
+from these clips with the body held still; the court fades its players' clips in quicker than a stroke reaches the
+ball, so that holds whatever played before the stroke; a changed stroke clip needs it measured again, and
+`test_padel_world` measures it). The athletes play padel right-handed, from one declaration: their module says
+`racketHand: 'right'`, so the bake plays the racket moves (`RACKET_MOVES`: the ready stance, the padel runs and the
+strokes, written for the free arm) mirrored (`pose()` swaps left and right, exactly) and writes `racketHand` into
+`face.json`, and the client hangs the racket on the prop arm's hand by it (`cards`, `Athletes.racket_bone`): the
+forehand is on the athlete's right. Without it (the office's bots) the moves play as written and the racket, their
+pong's, is in the free hand (`hand`). A rig whose prop arm is bent at rest (`propBend`) has no mirror image: the bake
+refuses to mirror for it. A racket in the hand points along the forearm's own forward axis (across the forearm, not
+along it): the strokes are keyed poses of both arms (`propAs` puts the prop arm as the mirror image of free-arm
+numbers), the racket hand's wrist (the `hand` bone's own turn) and the body that hold it so. Keys marked `via` are
+passed through without a stop; they steer the arm, the mitt and the racket around the big round head, the body and
+the other arm. Every racket move starts and ends at the ready stance, its racket a hand's width clear of the face:
+the client's mixer composes the two clips of a cross-fade (it does not go straight from pose to pose), and from a
+racket held near the face a fade into a stroke, a run or an office move (idle, cheer) would swing it through the head.
+`test_padel_contacts` replays the club's demo match as drawn: no racket goes through its own player's body or their
+visor or sweatband (in a stroke, a run, a cheer or a cross-fade between them), and from the club's camera (a
+computer's window, a phone held upright and sideways) the ball and the racket head are seen at every hit, never behind
+the hitter's own body, and at most half of the racket's rim is. `test_padel_game_strokes` plays the padel game a person
+plays (demo games to their end and through the winner's dance, on a computer's window and on a phone held sideways),
+whose racket is 1.3 times the club's and whose strokes play quicker (the match swings at the hit): there no racket
+goes through its own player's body either. Each stroke fades in over the same share of its clip as the club's
+(`Athletes.quickest_lead`), at its own pace, and in a stroke and in the winner's dance the racket is not turned to the
+camera: it is held as the stroke holds it, its head dropped 20 degrees in the hand (`PadelView.STROKE_DROP`), and it
+turns back to the camera over the base layer's own fade, about its handle only. As in `test_padel_contacts`, the body
+is the clip's pose; here the life modifier is off too (its breath and head turn run on the real time between frames,
+which the racket's turn to the camera would read). The padel moves keep the boots flat on the court (the boots are
+rigid on the shins: the shins stay near upright) and the feet planted through a stroke.
+
+| Move | Seconds | Loop | Face | What it is |
+|---|---|---|---|---|
+| `jog` | 0.72 | yes | neutral | an easy run: short strides, the forearms up and close (paced by speed, as `run`) |
+| `sprint` | 0.5 | yes | focus | flat out: long strides, a strong arm drive, a little turn of the body each step |
+| `pass` | 0.62 | no | focus | a side-foot pass with the right foot, the ball met at 0.24 s |
+| `header` | 0.9 | no | excited | a header: a crouch, the head back, a nod through the ball at 0.35 s, a soft landing (on the spot: the view lifts the player) |
+| `padel_ready` | 1.2 | yes | focus | the padel ready stance: knees bent, the racket out in front of the chest in the right hand, its head up across the body, a hand's width clear of the head, the other hand forward, a small bounce |
+| `padel_jog` | 0.72 | yes | focus | a padel player's easy run: the jog's legs with the ready stance's arms (the racket up in front, a small pump), so a run fades into the stance or a stroke with the racket clear of the head |
+| `padel_sprint` | 0.5 | yes | focus | a padel player's run flat out: the sprint's legs with the ready stance's arms |
+| `forehand` | 0.75 | no | focus | a ground stroke on the racket's side (the right): the shoulders turn and the racket goes out and back, through the ball at 0.3 s out at the side with its face to the net, a finish across the body |
+| `backhand` | 0.75 | no | focus | a slice across the body, played side-on: the shoulders turned away and the racket taken back high over the left shoulder (the other hand down and back, out of its way), down through the ball at 0.3 s low and out on the left, beside the hips, its face to the net (below and beside the head: seen from both ends of the court, on a computer and on a phone held either way), then on forward |
+| `volley` | 0.5 | no | focus | a short block at the ball out of the air, in front and out on the racket's side (clear of the head from behind), met at 0.18 s and held, from the ready stance: out low and in front first, up to the ball late |
+| `smash` | 0.95 | no | excited | the racket up behind the head (the other hand up at the ball), a hop, the arm and the racket up over the shoulder through the ball at 0.38 s high in front of the head (about 1.15 m up, the robot's own height; clear of a visor's brim), down across the body |
+
+**School moves** (`SCHOOL_MOVES`: only a character that lists them in its own move set has them). The seated ones keep
+the pelvis at its standing height with the thighs level, so a character sits on its own place on a chair and at a desk
+of the heights its `face.json` gives (`looks.seat_m`); the feet hang free and swing, and a school rig's `skirt` bone
+lifts so a skirt's back and sides lie on the seat. The arm poses are solved so the mitts land on their marks (the desk
+top, a book held up, an easel's canvas, a bunny's back); the teacher has its own (longer arms on narrower shoulders)
+and leans in less at her desk (`POSES` `LEAN`).
+
+| Move | Seconds | Loop | Face | What it is |
+|---|---|---|---|---|
+| `desk` | 2.4 | yes | neutral | sitting at the desk, both forearms on its top |
+| `write` | 1.6 | yes | focus | sitting, leaning in: the left mitt holds the page, the right writes small loops (the pencil shows) |
+| `read` | 3.2 | yes | content | sitting, an open book held up in both mitts, a page turned now and then (the book shows) |
+| `raisehand` | 2.4 | yes | excited | sitting up tall, a little hop on the seat as the right arm goes up, then waving a little with a bounce |
+| `clap` | 1.0 | yes | happy | standing, the mitts meet in front of the chest twice a second |
+| `paint` | 2.0 | yes | happy | standing at an easel: the right mitt paints up and down on the canvas (the brush shows) |
+| `water` | 2.4 | yes | content | the right mitt holds the watering can out and tips it to pour, the left on the hip (the can shows) |
+| `petbunny` | 2.0 | yes | happy | up on both knees by the class bunny, leaning over it, the right mitt strokes its back (a client sends hearts up) |
+| `starjump` | 1.0 | no | proud | a star earned: a small happy jump, both arms up in a V, a soft landing (a client bursts sparkles round the head) |
+| `desksip` | 2.0 | yes | content | the teacher's: sitting at the desk, the right forearm on its top, the left mitt brings the mug up for a sip (the mug shows) |
+| `deskwave` | 1.0 | yes | happy | the teacher's: sitting at the desk, the right forearm on its top, the left arm up, waving to the class |
+
+A rig with `school` (`student` or `teacher`) has an `idle` of its own: a gentle bounce at the knees, small tilts of the
+head and a little sway of the arms; the teacher's is calmer. Every other cast keeps its idle as it was.
+
 The client also reads, from `face.json` `office`: play `walk` and `smackwalk` at time scale 1.75, crossfade 0.22 s
 between moves, and step back `deskStepBack_m` from the desk for every move but `stype`. Hops, spins, squash and
 knock-back are game code on the whole character, not clips. `smack` is baked for a same-size target and the default
@@ -239,6 +339,17 @@ brows and mouth animate with no extra geometry.
 `content`, `tired`, `talk`. Each is a few numbers in `rig/face.mjs` (`FACES`): eye opening, closed-eye arc, lid cut,
 brow tilt and lift, smile, mouth opening, round mouth, width, sparkles, wink. A character can retune any expression with
 `face.over: { happy: { smile: 0.8 } }`.
+
+Two more a character can ask for (`face.extra`: `['thinking', 'proud']`, `EXTRA_FACES`): `thinking` (the eyes looking
+up and aside, one brow up, a small mouth to one side) and `proud` (star eyes and a wide smile). `face.blush` (a CSS
+colour) draws soft cheeks on every tile. The default cast and the athletes have none of them.
+
+**Gem eyes** (`face.eyes: 'gem'`; opt-in, nothing else changes): big oval eyes in a soft gradient, dark at the top and
+lighter at the bottom (`face.iris`: `[top, bottom]`, the middle `irisMid`; `rim`: the edge), a big highlight and a small
+sparkle; shut or in a closed-eye face, a soft arc. `lashes` adds small lashes at the outer top, `freckles` (a CSS
+colour) three dots on each cheek, `cheek` the blush's place and size. Thin, light brows: `browW` (their width),
+`browLen` (their length), `browA` (how much of them each expression shows: none on `neutral`). The client blinks every
+few seconds, as for every face.
 
 **States** (4 per expression): `open` (eyes open, mouth at rest), `blink` (eyes shut), `talk1` (mouth half open),
 `talk2` (mouth wide open).
@@ -292,10 +403,55 @@ Leave room inside `area`: a big open mouth while talking and raised brows reach 
 | `faces`, `moveFace` | the expressions, and the face each move asks for |
 | `clips` | per clip: `duration`, `keys`, `fps`, `loop`, `timeScale`, `face`, `officeOnly` |
 | `smack`, `office` | the smack timing, and the office numbers and notes above |
+| `racketHand` | `right` when the module says so (the athletes): its racket moves are mirrored and its racket hangs on the prop arm's hand (`cards`); absent, the racket is in the free hand (`hand`) |
 | `items` | attachments: node, bone, item name, materials |
 | `glb` | file stats: bytes, nodes, meshes, primitives, materials, textures, joints, animations, vertices, triangles |
 
 glTF has no loop flag, so loops, time scales and faces are in `face.json`, and also in each animation's `extras`.
+
+## Athletes
+
+The sport worlds' players, in the parts route: `player-bot` (`robots/player-bot.mjs`, built with
+`robots/robot-kit.mjs`), a small robot of the office bots' family, 1.2 m tall. A big round head with the bots' light
+face screen (the live face: eyes, brows and mouth, the bots' expressions), ear lights and an antenna, on a small body
+in the sport kit: a shirt with its number, shorts, socks and boots, steel hose arms with round mitts, short legs in
+big boots. One robot plays every build (`slim`, `mid` and `broad` all map to it in the client), and it keeps the office
+rig, so every move, worn item and celebration works on it.
+
+- **The shell** is its own material `body` (white painted plastic): the client keeps its colour.
+- **Colours**: the kit is one palette texture of 5 x 5 cells (8 px each) on the material `athlete`, and every part
+  samples one cell (the cells of `athletes/body.mjs`: skin, the shirt's collar, sleeves and cuffs, shorts and their
+  trim, socks, sock band, ankle, boots, soles, studs, the boots' stripes, hands, wrists, band; and the robot's own
+  `screen`, `steel`, `rubber` and `accent`). A client paints one per person (the kit's colours). The robot's own colours are in
+  the bake's `skin`, `hands` and `wrists` cells, and `looks.robot` tells a client to keep them (a robot has no skin
+  tone) unless a kit paints them (a keeper's gloves, wristbands). The palette's roughness picture has each cell's
+  roughness in green and its metalness in blue (the steel is metal).
+- **Few surfaces**: the face screen, the steel (the ear bolts, the neck, the hose arms and legs, the antenna's
+  stalk), the rubber ring round the screen and the lights are palette cells, not materials of their own, so a robot
+  draws five surfaces: its shell, the shirt, the palette, the antenna (the palette) and the face.
+- **The accent**: the ear lights and the antenna's ball are the palette's `accent` cell (`looks.accent`: `cell`,
+  `energy`). The palette material's glow picture (its emission texture) lights that cell alone; a client colours the
+  cell and its glow per person.
+- **The antenna** is an attachment on the `body` bone (`looks.antenna`), so the body's top (`bodyTop_m`) is the head's
+  (1.2 m) and the antenna's own top is in `face.json` `items` (`top_m`, 1.34 m). A client puts the name tags over the
+  antenna; a hat takes it down and sits on the head.
+- **The shirt** has its own material `shirt` with a knit normal map, and UVs for a picture (u round the body from the
+  front, v from the hem up): the client draws the colours, the number and the name on it (`looks.shirt` in
+  `face.json` has the measures).
+- **The padel skirt**: an attachment on the `pelvis` bone (`skirt`), pleated, over the shorts' cells; hidden unless a
+  kit has one. The club's kits are shorts for everyone: the skirt waits for people to choose their own outfit.
+- `face.json` gets a `looks` block (`robot`, the palette, the shirt's measures, `shell`, `accent`, `antenna`, the
+  skirt's node): the client dresses any character that has one as an athlete (`spec/docs/packs.md`, "Athletes").
+- **Change it**: the robot's shapes, its rig, its own colours and its accent are in `player-bot.mjs`; the kit's parts
+  (the shirt, sleeves, shorts, legs and boots, the skirt) and the `looks` block in `robot-kit.mjs`.
+- **Bake it** from `packs/tools/character-kit`: `pnpm bake:athletes` (`node bake.mjs robots --out
+  ../../athletes/cast`; `robot-kit.mjs` has no character of its own, so the bake skips it). Then index the pack from
+  `packs/`: `node tools/index-cast.mjs athletes --names athletes/names.json`, and check it: `pnpm check:athletes`.
+  The robot is about 28,000 triangles (its hidden skirt's too) in 6 primitives, a 1.5 MB GLB; Godot's import makes
+  its LODs. A changed body, arm or stroke clip changes where the racket meets the ball: `test_padel_world` measures
+  it again (`Athletes.RACKET_REACH`).
+- `athletes/body.mjs` keeps the palette the robot uses and the earlier people athletes' builder (a module of one line,
+  `export default athlete('mid')`, bakes one of them again).
 
 ## Pets
 

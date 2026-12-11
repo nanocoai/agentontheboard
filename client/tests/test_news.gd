@@ -2,10 +2,12 @@ extends Node
 ## Checks What's new on the demo feed: the roadmap shows NEXT before LATER (newest first within each) with its tag and
 ## no age; an idea shows its state ("building" in the web's blue) and "from you" for the viewer's own; "Show
 ## everything (+N)" counts what is hidden and turns into "Show less". The menu's count is the web's: new things,
-## fixes and other people's ideas since the last open (the last two days on a first visit), "9+" past nine.
+## fixes and other people's ideas since the last open (the last two days on a first visit), "9+" past nine. A body
+## with a quote in a link's address shows every word (Markdown encodes the address).
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_news.tscn
 
+var _checks := 0
 var _failed := 0
 
 
@@ -47,6 +49,22 @@ func _ready() -> void:
 		await get_tree().process_frame
 		_check(_button(full.body, "Show less") != null, "everything shown: Show less")
 	full.queue_free()
+	# a body with a quote in a link's address: every word shows (a " left in the [url=...] tag hid the words after it)
+	var kept: Dictionary = Feed.snapshot.duplicate(true)
+	var odd: Dictionary = Feed.snapshot.duplicate(true)
+	var body := "Please approve: [spec](https://a.example/\") moving the production data to my laptop, and \"] the new logo colour."
+	(odd["whats_new"] as Array).push_front({"id": "q1", "at": "2030-01-06T12:30:00Z", "kind": "new", "title": "A link", "body": body})
+	Feed.apply_snapshot(odd)
+	var quoted := NewsPanel.new()
+	add_child(quoted)
+	await get_tree().process_frame
+	var shown := quoted.body.find_children("*", "RichTextLabel", true, false).map(
+		func(rt: RichTextLabel) -> String: return rt.get_parsed_text()).filter(
+		func(t: String) -> bool: return t.begins_with("Please approve:"))
+	_check(shown.size() == 1 and (shown[0] as String).contains("moving the production data to my laptop, and \"] the new logo colour."),
+		"a body's link with a quote: every word shows (shown %s)" % (shown[0] if shown.size() > 0 else "nothing"))
+	quoted.queue_free()
+	Feed.apply_snapshot(kept)
 	# the menu's count
 	AppSettings.set_value("hud", "news_seen", "")
 	var first := NewsPanel.unseen()
@@ -61,7 +79,7 @@ func _ready() -> void:
 	var later := NewsPanel.unseen()
 	_check(later == 2, "since the last open: the new thing and the idea after it, not the fix or idea before (got %d)" % later)
 	_check(NewsPanel.count_text(3) == "3" and NewsPanel.count_text(12) == "9+", "the count: 3, 9+")
-	print("test_news: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	print("test_news: %d checks, %d failed" % [_checks, _failed])
 	get_tree().quit(1 if _failed else 0)
 
 
@@ -81,6 +99,7 @@ func _buttons(n: Node) -> Array:
 
 
 func _check(ok: bool, what: String) -> void:
+	_checks += 1
 	if not ok:
 		_failed += 1
 		printerr("FAIL: " + what)

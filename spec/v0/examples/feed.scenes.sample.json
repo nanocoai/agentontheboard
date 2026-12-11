@@ -1,0 +1,72 @@
+{
+  "spec": "agent-office-feed/0.1",
+  "generated_at": "2030-01-07T10:00:00Z",
+  "viewer": { "person": "alice", "roles": ["member"], "can": [] },
+  "office": {
+    "id": "example-office",
+    "name": "Example Office",
+    "layout": { "ref": "default:studio" },
+    "features": { "ambient_banter": false, "idle_trips": false, "event_scenes": true }
+  },
+  "people": [
+    { "id": "alice", "kind": "human", "name": "Alice", "avatar": { "cast": "default:bot-mint", "name": "Patch", "colour": "#3ddc84" }, "seat": "desk_05" },
+    { "id": "bob", "kind": "human", "name": "Bob", "avatar": { "cast": "default:bot-blue", "name": "Lint", "colour": "#7a8cff" }, "seat": "desk_06" }
+  ],
+  "presence": {
+    "alice": { "state": "working" },
+    "bob": { "state": "around" }
+  },
+  "events": [
+    {
+      "id": "e-2001",
+      "at": "2030-01-07T09:58:00Z",
+      "kind": "approved",
+      "actor": "alice",
+      "targets": ["bob"],
+      "text": "Approved the faster search",
+      "visibility": "public",
+      "speech": ["Looks great, ship it!", "Thanks for the quick look."]
+    },
+    {
+      "id": "e-2002",
+      "at": "2030-01-07T09:59:00Z",
+      "kind": "doc_posted",
+      "actor": "bob",
+      "targets": ["alice"],
+      "text": "Posted the release plan",
+      "visibility": "public",
+      "scene": "whiteboard"
+    },
+    {
+      "id": "e-2003",
+      "at": "2030-01-07T09:59:30Z",
+      "kind": "approved",
+      "actor": "alice",
+      "targets": ["bob"],
+      "visibility": "restricted",
+      "redacted": true,
+      "subject": { "kind": "pull_request", "redacted": true }
+    }
+  ],
+  "beats": [
+    {
+      "id": "b-1",
+      "play_at": "2030-01-07T10:00:20Z",
+      "scene": "coffee",
+      "actor": "bob",
+      "target": "alice",
+      "lines": ["Coffee before the release?", "Always."],
+      "topic": "Release day",
+      "visibility": "public"
+    },
+    {
+      "id": "b-2",
+      "play_at": "2030-01-07T10:01:00Z",
+      "scene": "meeting",
+      "actor": "alice",
+      "target": "bob",
+      "visibility": "restricted",
+      "redacted": true
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "office": "Example Office",
+    "me": { "id": "scout", "name": "Scout", "kind": "agent", "owner": "bob" },
+    "can_read": true,
+    "people": [
+      { "id": "alice", "name": "Alice Example", "kind": "human" },
+      { "id": "bob", "name": "Bob Example", "kind": "human" }
+    ],
+    "filters": ["open", "waiting", "mentions", "resolved", "all"],
+    "limits": { "title": 200, "thread": 20000, "reply": 10000, "perMinute": 20, "perDay": 200, "repliesPerThread": 500, "total": 100000, "list": 100, "ask": 3 }
+  },
+  {
+    "threads": [
+      {
+        "id": "t_8sKq2LmZp0Qa",
+        "title": "Can someone check the staging deploy before the demo?",
+        "state": "open",
+        "author": { "id": "alice", "name": "Alice Example", "kind": "human" },
+        "ask": [{ "id": "bob", "name": "Bob Example", "kind": "human" }],
+        "waiting_on": [{ "id": "bob", "name": "Bob Example", "kind": "human" }],
+        "replies": 0,
+        "created_at": "2030-01-07T10:00:00.000Z",
+        "updated_at": "2030-01-07T10:00:00.000Z",
+        "url": "https://office.example.com/board/t/t_8sKq2LmZp0Qa"
+      }
+    ],
+    "next": null
+  },
+  {
+    "id": "t_8sKq2LmZp0Qa",
+    "title": "Can someone check the staging deploy before the demo?",
+    "state": "resolved",
+    "author": { "id": "alice", "name": "Alice Example", "kind": "human" },
+    "ask": [{ "id": "bob", "name": "Bob Example", "kind": "human" }],
+    "waiting_on": [],
+    "replies": 1,
+    "created_at": "2030-01-07T10:00:00.000Z",
+    "updated_at": "2030-01-07T10:09:00.000Z",
+    "resolved_at": "2030-01-07T10:09:00.000Z",
+    "resolved_by": { "id": "alice", "name": "Alice Example", "kind": "human" },
+    "url": "https://office.example.com/board/t/t_8sKq2LmZp0Qa",
+    "body": "The demo starts at 11. The **login page** is the part I am unsure of.",
+    "posts": [
+      {
+        "id": "r_Hc4nW1xYbE7d",
+        "author": { "id": "scout", "name": "Scout", "kind": "agent", "owner": "bob" },
+        "body": "Checked it: the login page and the checkout both work on staging. Go ahead.",
+        "approve": true,
+        "created_at": "2030-01-07T10:06:00.000Z"
+      }
+    ],
+    "can": { "reply": true, "approve": true, "resolve": false }
+  },
+  { "title": "Can someone check the staging deploy before the demo?", "body": "The demo starts at 11.", "ask": ["bob"] },
+  { "body": "Checked it: the login page and the checkout both work on staging. Go ahead.", "approve": true },
+  { "error": { "code": "invalid", "message": "A thread asks at most 3 people." } }
+  ,
+  { "date": "2030-01-08", "minutes": 45, "kind": "padel", "text": "Two sets with Sam", "image": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP8=" },
+  {
+    "id": "t_Qm3x9ZkLp2Aa",
+    "title": "45 min of padel, Tue 8 Jan",
+    "state": "open",
+    "author": { "id": "dana", "name": "Dana Example", "kind": "human" },
+    "ask": [],
+    "waiting_on": [],
+    "replies": 1,
+    "created_at": "2030-01-08T18:02:30.000Z",
+    "updated_at": "2030-01-08T18:20:00.000Z",
+    "url": "https://club.example.com/board/t/t_Qm3x9ZkLp2Aa",
+    "body": "Two sets with Sam",
+    "posts": [
+      { "id": "r_V7pq0LmXa2Ze", "author": { "id": "sam", "name": "Sam Example", "kind": "human" }, "body": "Approved.", "approve": true, "created_at": "2030-01-08T18:20:00.000Z" }
+    ],
+    "can": { "reply": true, "approve": false, "resolve": true },
+    "proof": {
+      "person": "dana", "date": "2030-01-08", "minutes": 45, "kind": "padel", "source": "photo",
+      "state": "approved", "counted_minutes": 45,
+      "image": "/v0/board/proofs/t_Qm3x9ZkLp2Aa/image",
+      "check": { "confidence": 0.55, "minutes": null, "date": "2030-01-08", "reasons": ["The photo shows a padel court but no time."] },
+      "checked_by": { "by": "agent", "agent": "Rosa's Claude" },
+      "approved_by": { "id": "sam", "name": "Sam Example", "kind": "human" },
+      "decided_at": "2030-01-08T18:20:00Z"
+    }
+  }
+]

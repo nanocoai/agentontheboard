@@ -1,0 +1,254 @@
+# Builds the desktop apps for a version tag (vX.Y.Z, or vX.Y.Z-<label> for a pre-release) and attaches them to the
+# tag's GitHub release, under names that stay the same from release to release, so the "latest" download addresses
+# always work (docs/install-apps.md):
+#   agent-office-macos.dmg           the Mac app in a disk image (drag it to Applications)
+#   agent-office-windows-setup.exe   the Windows installer (for this person, no administrator)
+#   agent-office-windows.zip         the Windows app without an installer
+#   SHA256SUMS.txt                   their SHA-256 sums
+# It runs only where the repository variable PUBLISH_APPS is "true": every job checks it, so a tag anywhere else
+# builds and publishes nothing. The Mac app is signed, notarized and stapled when the repository has the five
+# signing secrets (client/tools/package_mac.sh; client/README.md, "Releases"); with none of them it is not signed,
+# and docs/install-apps.md says how people open it the first time. The Windows app is not signed.
+# Each action is pinned to a commit, and Godot's files to their published SHA-512 sums; it uses no caches.
+name: release apps
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-apps-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.7.2"
+  # From SHA512-SUMS.txt of Godot's 4.7.2-stable release.
+  GODOT_MACOS_SHA512: "38aa16e5bba2083941fc5b3e54be0089bd4cc35e32415f5b9fd9a8a6a7b9818255d44532ea8ef94b5aef56c4b407c2d634fa4f657e4ebe681ebbf59b7bac69ca"
+  GODOT_TEMPLATES_SHA512: "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+
+jobs:
+  # The Mac exports both apps (as client-builds.yml does): Xcode's Metal toolchain bakes the Mac's shaders, and
+  # the Vulkan shaders for Windows bake on any computer with a GPU.
+  macos:
+    if: vars.PUBLISH_APPS == 'true'
+    runs-on: macos-15
+    timeout-minutes: 150
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      signed: ${{ steps.package.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: The version, from the tag
+        id: version
+        run: |
+          set -euo pipefail
+          node client/tools/release_version.mjs "$GITHUB_REF_NAME" --apply | tee -a "$GITHUB_OUTPUT"
+
+      - name: Download Godot and its export templates, and check them
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mac="Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          tpz="Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl -fsSL --retry 3 -o "$mac" "$base/$mac"
+          curl -fsSL --retry 3 -o "$tpz" "$base/$tpz"
+          printf '%s  %s\n%s  %s\n' "$GODOT_MACOS_SHA512" "$mac" "$GODOT_TEMPLATES_SHA512" "$tpz" | shasum -a 512 -c -
+          unzip -q -o "$mac" -d ~/godot
+          tpl="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tpl"
+          unzip -q -o "$tpz" -d ~/godot-tpl
+          cp ~/godot-tpl/templates/macos.zip ~/godot-tpl/templates/version.txt "$tpl/"
+          cp ~/godot-tpl/templates/windows_release_x86_64.exe ~/godot-tpl/templates/windows_debug_x86_64.exe "$tpl/"
+          cp ~/godot-tpl/templates/windows_release_x86_64_console.exe ~/godot-tpl/templates/windows_debug_x86_64_console.exe "$tpl/"
+          echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      - name: Metal toolchain (for the shader baker)
+        run: |
+          xcodebuild -version
+          xcrun -f metal || xcodebuild -downloadComponent MetalToolchain
+          xcrun -f metal
+
+      - name: Import the project
+        run: |
+          "$GODOT" --headless --path client --import 2>&1 | tail -20
+
+      - name: Export the macOS app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -o pipefail
+          mkdir -p client/build/macos
+          "$GODOT" --path client --export-release macOS "build/macos/Agent Office.app" 2>&1 | tee export.log | tail -40
+          if grep -q "limited to SPIR-V" export.log; then echo "::error::the shader baker found no Metal toolchain"; exit 1; fi
+          if grep -q "Shader will be compiled at runtime" export.log; then
+            echo "::error::the shader baker skipped shaders; this build would crash on start (client-builds.yml says more)"; exit 1
+          fi
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "client/build/macos/Agent Office.app/Contents/Info.plist")
+          test "$version" = "$VERSION" || { echo "::error::the app says version $version, not $VERSION"; exit 1; }
+
+      - name: Export the Windows app
+        run: |
+          set -o pipefail
+          mkdir -p client/build/windows
+          "$GODOT" --path client --export-release "Windows Desktop" "build/windows/Agent Office.exe" 2>&1 | tee export-windows.log | tail -20
+          grep -q "baking_shaders" export-windows.log || { echo "::error::the shader baker did not run for Windows"; exit 1; }
+          cd client/build/windows
+          test -f "Agent Office.exe" && test -f "Agent Office.pck"
+          zip -q -9 agent-office-windows.zip "Agent Office.exe" "Agent Office.pck"
+
+      # Signed and notarized with the secrets; without them, not signed (the script says which, and stops when only
+      # some are there).
+      - name: The Mac disk image
+        id: package
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          client/tools/package_mac.sh --out client/build/macos/agent-office-macos.dmg
+          echo "signed=$([ -n "$MACOS_CERTIFICATE_P12_BASE64" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: The app in the disk image starts and takes invite links
+        run: |
+          set -euo pipefail
+          mnt=$(mktemp -d)
+          hdiutil attach client/build/macos/agent-office-macos.dmg -readonly -nobrowse -noautoopen -mountpoint "$mnt" -quiet
+          out=$(perl -e 'alarm 120; exec @ARGV' "$mnt/Agent Office.app/Contents/MacOS/Agent Office" --headless --quit-after 300 \
+            '--uri="agentoffice://connect?office=http%3A%2F%2F127.0.0.1%3A1"' 2>&1 || true)
+          hdiutil detach "$mnt" -quiet
+          echo "$out" | tail -20
+          echo "$out" | grep -qF '[invite] asks: connect to http://127.0.0.1:1 (link)' \
+            || { echo "::error::the app in the disk image did not take an invite link"; exit 1; }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: client/build/macos/agent-office-macos.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows-zip
+          path: client/build/windows/agent-office-windows.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # The installer is made and tried on Windows: a silent install, the installed app with the demo office, and a
+  # silent uninstall (client/tools/windows/check_installer.ps1).
+  windows:
+    if: vars.PUBLISH_APPS == 'true'
+    needs: macos
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: client/tools/windows
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows-zip
+
+      - name: The installer, made and tried
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.macos.outputs.version }}
+        run: |
+          Expand-Archive agent-office-windows.zip -DestinationPath app
+          & ./client/tools/windows/check_installer.ps1 -SourceDir app -OutDir out -Version $env:VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows-setup
+          path: out/agent-office-windows-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: vars.PUBLISH_APPS == 'true'
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist
+
+      # A new release is made as a draft, gets its files, and only then is published, so its download addresses
+      # never point at a release that is missing a file. When the tag has a release already (one made by hand, or
+      # this step's own draft from a run that stopped before publishing it), that release gets the files; a draft
+      # is then published, and a published release keeps its text and state. The step never ends with a draft.
+      - name: Attach the apps to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.macos.outputs.version }}
+          PRERELEASE: ${{ needs.macos.outputs.prerelease }}
+          SIGNED: ${{ needs.macos.outputs.signed }}
+          GUIDE: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/docs/install-apps.md
+        run: |
+          set -euo pipefail
+          cd dist
+          files=(agent-office-macos.dmg agent-office-windows-setup.exe agent-office-windows.zip)
+          for f in "${files[@]}"; do test -s "$f" || { echo "::error::no $f"; exit 1; }; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          publish() {
+            if [ "$PRERELEASE" = true ]; then gh release edit "$TAG" --draft=false --prerelease
+            else gh release edit "$TAG" --draft=false --prerelease=false --latest; fi
+          }
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            gh release upload "$TAG" "${files[@]}" SHA256SUMS.txt --clobber
+            if [ "$draft" = true ]; then
+              echo "The release for $TAG was a draft (made by hand, or by a run that stopped before publishing it): publishing it."
+              publish
+            fi
+          else
+            if [ "$SIGNED" = true ]; then first="The Mac app is signed and notarized by Apple."; else
+              first="The apps are not signed yet, so the first time you open one your computer asks you to confirm it."; fi
+            {
+              echo "Agent Office $VERSION"
+              echo
+              echo "- **Mac**: agent-office-macos.dmg. Open it and drag Agent Office to Applications."
+              echo "- **Windows** 10 or 11: agent-office-windows-setup.exe installs it for you (no administrator needed)."
+              echo "  agent-office-windows.zip is the same app without an installer."
+              echo
+              echo "$first The Windows app is not signed yet. How to install and open each app: $GUIDE"
+              echo
+              echo "SHA256SUMS.txt has each file's SHA-256."
+            } > notes.md
+            flags=(--draft --verify-tag --title "Agent Office $VERSION" --notes-file notes.md)
+            if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+            gh release create "$TAG" "${flags[@]}" "${files[@]}" SHA256SUMS.txt
+            publish
+          fi
+          # what people get: a published release with every file
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false \
+            || { echo "::error::the release for $TAG is still a draft"; exit 1; }
+          names=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          echo "$names"
+          for f in "${files[@]}" SHA256SUMS.txt; do
+            grep -qxF "$f" <<< "$names" || { echo "::error::the release for $TAG has no $f"; exit 1; }
+          done

@@ -55,7 +55,7 @@ test('the image build context has the server and the spec, never local databases
     'server/test/helpers.ts', 'server/src/connectors/example/example.test.ts', 'server/src/connectors/example/test-people.ts']) {
     assert.equal(ignored(list, p), true, `${p} stays out of the image`);
   }
-  for (const p of ['server/src/main.ts', 'server/src/connectors/plugins.ts', 'server/src/connectors/example/index.ts', 'server/package.json',
+  for (const p of ['server/src/main.ts', 'server/docker/start.ts', 'server/src/connectors/plugins.ts', 'server/src/connectors/example/index.ts', 'server/package.json',
     'server/examples/office.demo.yaml', 'server/examples/office.example.yaml', 'server/catalog/default.yaml', 'server/rules/default.yaml',
     'server/schema/office.schema.json', 'spec/v0/feed.schema.json']) {
     assert.equal(ignored(list, p), false, `${p} is in the image`);

@@ -1,7 +1,9 @@
 extends Node
 ## Plays the padel game headless on the demo office, the way a person would: the menu and the pickers (keys and
-## clicks), a computer demo to the end (commentary, bubbles, particles, the rematch), a match against the computer
-## moved by keys and by touch, two players' keys and smashes, the leave question; practice sends nothing; the demo
+## clicks), a computer demo to the end (commentary, bubbles, particles, the rematch; its players drawn as the office
+## always drew them: pong strokes, never held still), a match against the computer
+## moved by keys and by touch, taps as a touch screen sends them (one tap, one press), two players' keys and smashes,
+## the leave question; practice sends nothing; the demo
 ## office's match rules (a challenge and its refusals, accept, decline); a challenge's match reported once and settled
 ## (the pot, the champion, the owed review, the ledger); a ghost match; and a live match between two screens (host and
 ## guest) through a test wire with latency and JSON, as the office's socket carries it: both screens end on the same
@@ -22,6 +24,7 @@ func _ready() -> void:
 	await _menu_and_pickers()
 	await _demo_match()
 	await _cpu_match()
+	await _touch_taps()
 	await _two_players()
 	await _leave_question()
 	await _office_rules()
@@ -226,12 +229,25 @@ func _demo_match() -> void:
 	_reset()
 	var g := _game({"mode": "demo", "seed": 3})
 	var seen := {"bubbles": 0, "ticker": 0, "particles": 0}
+	var strokes := {}       # the act each swing starts (as the view starts one: the player's swing goes up), and how often
+	var swing := [0.0, 0.0]
+	var held := [0]         # frames a player was held still or had its clips stepped for it (the padel club's match court)
 	var watch := func() -> void:
 		seen.bubbles = maxi(int(seen.bubbles), g.hud.bubbles.size())
 		seen.ticker = maxi(int(seen.ticker), g.hud._ticker_q.size() + (0 if g.hud._ticker.is_empty() else 1))
 		seen.particles = maxi(int(seen.particles), g.view.particles.count())
-	_check(g.view.players.size() == 2 and g.view.players[0].char != null and g.view.players[1].char != null,
-		"both players are the office's characters")
+		for i in 2:
+			var sp: PadelSim.Player = g.sim.players[i]
+			var c: OfficeCharacter = g.view.players[i].char
+			if c != null and (sp.swing > float(swing[i]) + 0.3 or (sp.swing >= 0.99 and float(swing[i]) < 0.99)):
+				strokes[c.act] = int(strokes.get(c.act, 0)) + 1
+			swing[i] = sp.swing
+			if c != null and (c.still != 0.0 or (c.life != null and c.life.damp != 0.0)
+					or c.anim_tree.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL):
+				held[0] += 1
+	_check(g.view.players.size() == 2 and g.view.players[0].char != null and g.view.players[1].char != null
+		and not Athletes.is_athlete(g.view.players[0].char) and not Athletes.is_athlete(g.view.players[1].char),
+		"both players are the office's characters (no athletes in the office)")
 	_check(g.view.players[0].racket != null and g.view.players[1].racket != null, "with a racket in hand")
 	_key(g, KEY_SPACE)
 	_check(g.sim.state_t >= 3.0, "a key skips a demo's intro too")
@@ -244,6 +260,9 @@ func _demo_match() -> void:
 	_check(int(seen.bubbles) > 0, "comic bubbles over the court")
 	_check(int(seen.ticker) > 0, "commentary on the ticker")
 	_check(int(seen.particles) > 0, "sparks, dust or confetti")
+	_check(strokes.keys() == ["pong"] and int(strokes["pong"]) > 20,
+		"the office's characters play their pong for every hit, as the office's game always did (got %s)" % strokes)
+	_check(held[0] == 0, "they play as the office always drew them: never held still, their clips run by themselves (%d frames not)" % held[0])
 	_check(not g.reported and g.report_state.is_empty(), "a demo sends nothing to the office")
 	await _run(g, 3.0)
 	await _frames(2)
@@ -307,6 +326,52 @@ func _cpu_match() -> void:
 	g.sim.state = "end"
 	_key(g, KEY_M)
 	_check(g.screen == "menu", "M: the menu")
+	await _close(g)
+
+
+# --- taps on a touch screen ----------------------------------------------------------------------------------------------
+
+## A finger on the screen at the game's point p, as a phone sends it: through Input, which also makes a mouse copy of
+## the first finger (emulate_mouse_from_touch, on by default), and the viewport, which hands both to the game.
+func _finger(p: Vector2, down: bool, double := false) -> void:
+	var t := InputEventScreenTouch.new()
+	t.index = 0
+	t.pressed = down
+	t.double_tap = double
+	t.position = get_viewport().get_final_transform() * p   # the window's point over the game's point
+	Input.parse_input_event(t)
+	Input.flush_buffered_events()
+
+
+## One tap is one press: it turns the loaner switch over once, and in a match it runs without a smash; a double tap
+## smashes.
+func _touch_taps() -> void:
+	_reset()
+	_check(Input.is_emulating_mouse_from_touch(), "a touch also comes as a mouse press (Godot's default)")
+	var g := _game({})
+	await _frames(2)
+	var at := Vector2.ZERO
+	for b: Dictionary in g.hud._buttons:
+		if String(b.id) == "loaners":
+			at = g.hud._o + (b.r as Rect2).get_center() * g.hud._s
+	_check(at != Vector2.ZERO, "the menu has the loaner switch")
+	var lo := g.loaners_on
+	_finger(at, true)
+	_finger(at, false)
+	_check(g.loaners_on != lo, "one tap turns the loaner switch over once (on %s, then %s)" % [lo, g.loaners_on])
+	await _close(g)
+	g = _game({"mode": "cpu", "seed": 9})
+	await _play(g)
+	var p := g.sim.players[0]
+	var spot := g.view.to_screen(PadelView.at(PadelSim.CX0 + 60.0, PadelSim.CY0 + 40.0))
+	p.smash_buf = 0.0
+	_finger(spot, true)
+	_check(g._touch_down and p.smash_buf == 0.0, "one tap runs there and does not smash (smash %.2f)" % p.smash_buf)
+	_finger(spot, false)
+	_check(not g._touch_down, "the finger lifts: the run ends")
+	_finger(spot, true, true)
+	_check(p.smash_buf > 0.0, "a double tap smashes")
+	_finger(spot, false)
 	await _close(g)
 
 

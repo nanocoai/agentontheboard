@@ -1,0 +1,13 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/brown_planks_05/brown_planks_05_diff_1k.jpg" id="1_mwloo"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/brown_planks_05/brown_planks_05_nor_gl_1k.jpg" id="2_u1gcd"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/brown_planks_05/brown_planks_05_arm_1k.jpg" id="3_8pokv"]
+
+[resource]
+resource_name = "brown_planks_05"
+albedo_texture = ExtResource("1_mwloo")
+orm_texture = ExtResource("3_8pokv")
+normal_enabled = true
+normal_texture = ExtResource("2_u1gcd")
+texture_filter = 5

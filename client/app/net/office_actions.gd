@@ -15,13 +15,14 @@ static func can(type: String) -> bool:
 	return typeof(c) == TYPE_ARRAY and (c as Array).has(type)
 
 
-static func send(type: String, fields: Dictionary = {}) -> Dictionary:
+## `id`: send it again as the same action (Link.act: its answer's id); "" for a new one.
+static func send(type: String, fields: Dictionary = {}, id := "") -> Dictionary:
 	if not can(type):
 		return {"ok": false, "error": "forbidden", "duplicate": false,
-			"message": "You cannot do that here." if not viewer().is_empty() else "Sign in as a member of this office to do that."}
+			"message": "You cannot do that here." if not viewer().is_empty() else WorldWords.of("Sign in as a member of this office to do that.")}
 	if local:
 		return DemoOffice.apply(type, fields)
-	return await Link.act(type, fields)
+	return await Link.act(type, fields, id)
 
 
 ## The person the viewer is (the server says who), "" for a guest.

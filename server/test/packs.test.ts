@@ -2,11 +2,15 @@
 // folders such as .git or .env, no symbolic links that lead outside the pack folder).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, chmodSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { packFile, manifestOf } from '../src/packs.ts';
 import type { OfficeConfig } from '../src/config.ts';
+import { testOffice } from './helpers.ts';
+import { startServer } from '../src/http.ts';
+import { log } from '../src/log.ts';
 
 test('a pack folder serves its manifest files only', () => {
   const dir = mkdtempSync(join(tmpdir(), 'office-packs-'));
@@ -28,6 +32,37 @@ test('a pack folder serves its manifest files only', () => {
   for (const f of ['.git/config', '.env', 'link.txt', 'up/outside.txt', 'up/packs/skins/skin.json', '../outside.txt', '../../outside.txt']) {
     assert.equal(packFile(cfg, 'skins', '1.0.0', f), null, `${f} is not served`);
   }
+});
+
+// A pack folder's file that cannot be opened any more (its mode changed after the server checked it, or the server has
+// no file handles left): a 500 for that request, one log line, and the server carries on.
+test('a pack file that cannot be opened is a 500 for that request only; the server carries on', { skip: process.getuid?.() === 0 ? 'root opens any file' : false }, async () => {
+  const pack = join(mkdtempSync(join(tmpdir(), 'office-pack-file-')), 'skins'), file = join(pack, 'big.bin');
+  mkdirSync(pack);
+  writeFileSync(join(pack, 'pack.json'), '{"id":"skins"}');
+  const bytes = randomBytes(200_000);
+  writeFileSync(file, bytes);
+  const t = testOffice({ office: { packs: [{ id: 'skins', version: '1.0.0', dir: pack, public: true }] } });
+  const srv = await startServer(t.office, { port: 0, host: '127.0.0.1' });
+  const lines: string[] = [];
+  log.setSink((l) => lines.push(l));
+  const get = () => fetch(`${srv.url}/v0/packs/skins/1.0.0/big.bin`, { signal: AbortSignal.timeout(3000) });
+  try {
+    const first = await get();
+    assert.equal(first.status, 200);
+    assert.deepEqual(Buffer.from(await first.arrayBuffer()), bytes);
+    // the server has checked the file (and keeps what it found); now it cannot be opened
+    chmodSync(file, 0o000);
+    const failed = await get();
+    assert.deepEqual([failed.status, await failed.json()], [500, { error: 'server error' }]);
+    assert.deepEqual(lines.map((l) => JSON.parse(l)).map((l) => [l.level, l.msg, l.path]), [['error', 'request failed', '/v0/packs/skins/1.0.0/big.bin']]);
+    // the server carries on, and sends the file again once it can be opened
+    chmodSync(file, 0o644);
+    const again = await get();
+    assert.equal(again.status, 200);
+    assert.deepEqual(Buffer.from(await again.arrayBuffer()), bytes);
+    assert.equal((await fetch(srv.url + '/health')).status, 200);
+  } finally { log.setSink(null); chmodSync(file, 0o644); await srv.close(); t.office.close(); }
 });
 
 // Built packs (.pck): listed per platform family with sha256, size and format, and only when they pass the

@@ -3,8 +3,17 @@
 // The face blends between expressions, blinks and talks; the bake samples it into an atlas (bake/atlas.mjs).
 // F (the character's face settings, model units; z = left/right of the nose line, y = up):
 //   area [y0, y1, halfWidth] the decal rectangle; eyeZ, eyeY, eyeW, eyeH; mouthY, mouthW
-//   ink, lip, tongue (colours); eyes: 'oval' (default) | 'pill' | 'round' | 'block'; lid (round eyes: lid colour)
+//   ink, lip, tongue (colours), browInk (the brows' colour, default ink); eyes: 'oval' (default) | 'pill' | 'round' |
+//   'block'; lid (round eyes: lid colour)
 //   pupil, look, lookY (round eyes); brows (false = none); cock (raise one brow); moustache {y, w}; over {face: {...}}
+//   extra: [names] more expressions from EXTRA_FACES (thinking, proud: a character opts in; the atlas adds their tiles)
+//   blush (a CSS colour: soft round cheeks under the eyes, the same in every expression); star (the colour of star eyes)
+//   cheek { z, y, rx, ry } (the blush's place and size, shares of eyeW and eyeH; default under the eyes, out to the side),
+//   freckles (a CSS colour: three dots on each cheek)
+//   'gem' eyes (opt-in): a big oval in a soft gradient, dark at the top and lighter at the bottom (iris: [top, bottom];
+//   rim: its edge, default top), a big highlight and a small sparkle; closed, a soft arc; lashes: small lashes at the
+//   outer top; the blush goes under the eyes. browW: the brows' width (a share of eyeW, default 0.24); browLen (default
+//   1.25); browA: { expression: 0..1, default: 1 } how much of the brows each expression shows (0 = none)
 // surf(y, z) gives the face surface's x (the front); the decal is laid 1.5 mm proud of it.
 
 // ---- faces: a few numbers per expression; the face blends between them and is redrawn only when it changes ----
@@ -23,7 +32,21 @@ export const FACES = {
   tired:     { eye: 0.8, arc: 0, lid: -0.55, brow: -0.55, browY: 0.002, smile: -0.2, open: 0.05, o: 0, wide: 0.7, spark: 0, wink: 0 },
   talk:      { eye: 1, arc: 0, lid: 0.15, brow: 0.1, browY: 0.006, smile: 0.5, open: 0.5, o: 0, wide: 1, spark: 0, wink: 0 },
 };
-const KEYS = Object.keys(FACES.focus);
+// More expressions a character can opt into (face.extra: their names), with the numbers they add (0 for the rest):
+// star: star-shaped eyes (proud, a star earned); gx, gy: where the eyes look (a share of the eye's width and height,
+// gx + toward the viewer's right, gy + down); mx: the mouth moved to the side (a share of its width, + toward the
+// viewer's right); tilt: the mouth turned (radians); cockE: one brow raised (model units, the viewer's right brow).
+export const FACE_EXTRA_KEYS = { star: 0, gx: 0, gy: 0, mx: 0, tilt: 0, cockE: 0 };
+export const EXTRA_FACES = {
+  thinking:  { eye: 0.92, arc: 0, lid: 0.05, brow: -0.1, browY: 0.006, smile: 0.15, open: 0, o: 0, wide: 0.5, spark: 0, wink: 0, gx: 0.2, gy: -0.16, mx: 0.28, tilt: 0.16, cockE: 0.016 },
+  proud:     { eye: 1, arc: 0, lid: 0, brow: -0.25, browY: 0.016, smile: 1, open: 0.35, o: 0, wide: 1.1, spark: 0, wink: 0, star: 1 },
+};
+// a character's expressions: the vocabulary, then the extras it lists (face.extra), each with every number
+export function facesOf(F) {
+  const names = [...Object.keys(FACES), ...((F && F.extra) || []).filter((n) => EXTRA_FACES[n] && !FACES[n])];
+  const extra = names.some((n) => EXTRA_FACES[n]);
+  return Object.fromEntries(names.map((n) => [n, extra ? { ...FACE_EXTRA_KEYS, ...(FACES[n] || EXTRA_FACES[n]) } : FACES[n]]));
+}
 export function makeFace(THREE, surf, F, opts = {}) {
   const R = opts.res || 512, [ay0, ay1, az] = F.area, S = R / Math.max(ay1 - ay0, 2 * az);
   const cv = (opts.document || document).createElement('canvas'); cv.width = cv.height = R; const g = cv.getContext('2d');
@@ -40,11 +63,16 @@ export function makeFace(THREE, surf, F, opts = {}) {
   const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.55, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 2; mesh.name = 'face';
   const px = (z, y) => [(az - z) * S, (ay1 - y) * S]; // model → canvas (viewer's left = +z)
-  const FX = Object.fromEntries(Object.entries(FACES).map(([n, f]) => [n, { ...f, ...((F.over || {})[n] || {}) }])); // a profile can retune any expression
+  const FX = Object.fromEntries(Object.entries(facesOf(F)).map(([n, f]) => [n, { ...f, ...((F.over || {})[n] || {}), // a profile can retune any expression
+    ...(F.browA ? { browA: F.browA[n] ?? F.browA.default ?? 1 } : {}) }])); // browA (opt-in): how much brow each one shows
+  const KEYS = Object.keys(FX.focus);
   const cur = { ...FX.focus }, want = { ...FX.focus }, last = {};
   let name = 'focus', blinkT = 1.5 + Math.random() * 2, blink = 0, talkT = 0, talking = false, hold = 0;
   function eye(sd, p, shut) {
-    const [cx, cy] = px(sd * F.eyeZ, F.eyeY + p.browY * 0.3), w = F.eyeW * S * (0.9 + 0.1 * p.eye), h = F.eyeH * S * p.eye * (1 - shut);
+    let [cx, cy] = px(sd * F.eyeZ, F.eyeY + p.browY * 0.3); const w = F.eyeW * S * (0.9 + 0.1 * p.eye), h = F.eyeH * S * p.eye * (1 - shut);
+    if (p.gx || p.gy) { cx += p.gx * w; cy += p.gy * F.eyeH * S; } // where the eyes look (extra faces only)
+    if (p.star > 0.5 && shut < 0.85) { starEye(cx, cy, w, F.eyeH * S * p.eye, shut); return; }
+    if (F.eyes === 'gem') { gemEye(sd, cx, cy, w, h, p, shut); return; }
     const slant = sd; // which way the angry lid slopes (inner corner lower)
     g.fillStyle = F.ink; g.strokeStyle = F.ink; g.lineCap = 'round'; g.lineJoin = 'round';
     const arc = shut > 0.85 ? 1 : p.arc;
@@ -76,14 +104,56 @@ export function makeFace(THREE, surf, F, opts = {}) {
     if (h > w * 0.6 && F.eyes !== 'pill') { g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(cx - w * 0.16, cy - h * 0.18, w * 0.13, h * 0.1, -0.3, 0, Math.PI * 2); g.fill();
       if (p.spark > 0.3) { g.fillStyle = `rgba(255,255,255,${p.spark})`; star4(cx + w * 0.1, cy + h * 0.12, w * 0.28); } }
   }
+  // 'gem' eyes: a big oval, dark at the top and lighter at the bottom, a dark rim, a big highlight up to the viewer's left
+  // and a small sparkle low on the right (the same light for both eyes); shut or a closed-eye face: a soft arc; lashes
+  function gemEye(sd, cx, cy, w, h, p, shut) {
+    const H = F.eyeH * S * p.eye, [top, bot] = F.iris || ['#2b1a46', '#8a68c6'], rim = F.rim || top, out = -sd; // out: the outer side (canvas x)
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    if (shut > 0.85 || Math.abs(p.arc) > 0.5) { // "^" happy, "u" content; a blink is a soft "u"
+      const k = Math.abs(p.arc) > 0.5 ? Math.sign(p.arc) : -0.55, sp = w * 0.47, up = H * 0.34, y0 = cy + k * H * 0.1;
+      g.strokeStyle = rim; g.lineWidth = w * 0.15; g.beginPath(); g.moveTo(cx - sp, y0); g.quadraticCurveTo(cx, y0 - k * up * 2, cx + sp, y0); g.stroke();
+      if (F.lashes) { g.lineWidth = w * 0.075; const x0 = cx + out * sp, L = w * 0.17;
+        for (const a of [0.35, 0.95]) { const dy = k > 0 ? -1 : 1; g.beginPath(); g.moveTo(x0 - out * w * 0.03 * a, y0); g.lineTo(x0 + out * L * Math.cos(a * 0.6), y0 + dy * L * Math.sin(a * 0.9) * 0.9); g.stroke(); } }
+      return;
+    }
+    const rw = w / 2, rh = Math.max(1, h / 2), e = new Path2D(); e.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2);
+    const gr = g.createLinearGradient(0, cy - rh, 0, cy + rh); gr.addColorStop(0, top); gr.addColorStop(0.5, F.irisMid || top); gr.addColorStop(1, bot);
+    g.fillStyle = gr; g.fill(e); g.strokeStyle = rim; g.lineWidth = w * 0.07; g.stroke(e);
+    if (p.lid) { const lift = Math.abs(p.lid), t0 = cy - h / 2, ang = Math.sign(p.lid) * sd * lift * 0.9; // the lid cut, as the other eyes'
+      g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.translate(cx, t0 + h * lift * 0.28); g.rotate(ang); g.rect(-w * 1.1, -h * 2, w * 2.2, h * 2); g.fill(); g.restore(); }
+    g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,0.95)'; // the highlights stay on the eye
+    g.beginPath(); g.ellipse(cx - w * 0.17, cy - h * 0.2, w * 0.21, h * 0.155, -0.45, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(cx + w * 0.17, cy + h * 0.2, w * 0.085, 0, Math.PI * 2); g.fill();
+    if (p.spark > 0.3) { g.fillStyle = `rgba(255,255,255,${p.spark})`; star4(cx + w * 0.16, cy - h * 0.02, w * 0.2); }
+    g.restore();
+    if (F.lashes && !p.lid) { g.strokeStyle = rim; g.lineWidth = w * 0.075; // two small lashes at the outer top
+      for (const a of [0.2, 0.55]) { const th = -Math.PI / 2 + out * (Math.PI / 2 - a), x0 = cx + rw * Math.cos(th), y0 = cy + rh * Math.sin(th), L = w * 0.16;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + out * L * 0.9, y0 - L * (0.35 + 0.5 * a)); g.stroke(); } }
+  }
+  // star eyes (proud): a round five-point star in the star colour with an ink edge and a shine; a blink squashes it
+  function starEye(cx, cy, w, h, shut) {
+    const r = Math.max(w, h) * 0.62, k = 1 - shut, P = new Path2D();
+    for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.5 : r, a = i * Math.PI / 5 - Math.PI / 2; P.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a) * k); }
+    P.closePath(); g.lineJoin = 'round'; g.lineCap = 'round';
+    g.fillStyle = F.star || '#ffc93c'; g.fill(P); g.strokeStyle = F.ink; g.lineWidth = w * 0.13; g.stroke(P);
+    g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(cx - r * 0.18, cy - r * 0.2 * k, r * 0.16, r * 0.11 * k, -0.4, 0, Math.PI * 2); g.fill();
+  }
   function star4(x, y, r) { g.beginPath(); for (let i = 0; i < 8; i++) { const rr = i % 2 ? r * 0.3 : r, a = i * Math.PI / 4 - Math.PI / 2; g.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); } g.closePath(); g.fill(); }
   function brow(sd, p) {
-    const [cx, cy] = px(sd * (F.eyeZ + 0.004), F.eyeY + F.eyeH * 0.62 + p.browY + (sd === -1 ? F.cock || 0 : 0)), w = F.eyeW * S * 1.25, t = p.brow * 0.42 * -sd;
-    g.strokeStyle = F.ink; g.lineWidth = F.eyeW * S * 0.24; g.lineCap = 'round'; g.beginPath();
+    if (p.browA !== undefined && p.browA < 0.02) return; // browA (opt-in): none on this expression
+    const [cx, cy] = px(sd * (F.eyeZ + 0.004), F.eyeY + F.eyeH * 0.62 + p.browY + (sd === -1 ? F.cock || 0 : 0) + (sd === -1 && p.cockE ? p.cockE : 0)), w = F.eyeW * S * (F.browLen || 1.25), t = p.brow * 0.42 * -sd;
+    if (p.browA !== undefined) g.globalAlpha = Math.min(1, p.browA);
+    g.strokeStyle = F.browInk || F.ink; g.lineWidth = F.eyeW * S * (F.browW || 0.24); g.lineCap = 'round'; g.beginPath();
     g.moveTo(cx - w / 2 * Math.cos(t), cy + w / 2 * Math.sin(t)); g.quadraticCurveTo(cx, cy - w * 0.12 * (1 - Math.abs(p.brow) * 0.5), cx + w / 2 * Math.cos(t), cy - w / 2 * Math.sin(t)); g.stroke();
+    g.globalAlpha = 1;
   }
   function mouth(p, talk) {
-    const [cx, cy] = px(0, F.mouthY), w = F.mouthW * S * p.wide, open = Math.max(0, p.open + talk), hgt = F.mouthW * S * 0.75;
+    if (p.tilt) { const [tx, ty] = px(0, F.mouthY); g.save(); g.translate(tx + (p.mx || 0) * F.mouthW * S, ty); g.rotate(p.tilt); g.translate(-tx - (p.mx || 0) * F.mouthW * S, -ty); mouth0(p, talk); g.restore(); return; }
+    mouth0(p, talk);
+  }
+  function mouth0(p, talk) {
+    let [cx, cy] = px(0, F.mouthY); const w = F.mouthW * S * p.wide, open = Math.max(0, p.open + talk), hgt = F.mouthW * S * 0.75;
+    if (p.mx) cx += p.mx * F.mouthW * S; // the mouth to the side (extra faces only)
     g.lineJoin = 'round'; g.lineCap = 'round';
     if (p.o > 0.5) { // round "O"
       const rx = w * 0.32 * (0.6 + 0.4 * open), ry = hgt * 0.42 * (0.5 + 0.5 * open);
@@ -101,6 +171,17 @@ export function makeFace(THREE, surf, F, opts = {}) {
     g.restore();
     g.strokeStyle = F.ink; g.lineWidth = hgt * 0.1; g.stroke(m);
   }
+  // soft round cheeks under the eyes, out to the side (the same in every expression and state)
+  function blush() {
+    const C = F.cheek || { z: 0.55, y: 0.62, rx: 0.62, ry: 0.36 }; // cheek (opt-in): the place and size, shares of eyeW / eyeH
+    for (const sd of [1, -1]) {
+      const [cx, cy] = px(sd * (F.eyeZ + F.eyeW * C.z), F.eyeY - F.eyeH * C.y), rx = F.eyeW * S * C.rx, ry = F.eyeW * S * C.ry;
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rx); gr.addColorStop(0, F.blush); gr.addColorStop(0.55, F.blush); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.translate(-cx, -cy); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rx, 0, Math.PI * 2); g.fill(); g.restore();
+      if (F.freckles) { g.fillStyle = F.freckles; const r = F.eyeW * S * 0.05; // three small dots over the cheek
+        for (const [dx, dy] of [[-0.32, -0.18], [0.02, -0.34], [0.3, -0.1]]) { g.beginPath(); g.arc(cx + sd * -dx * rx, cy + dy * rx, r, 0, Math.PI * 2); g.fill(); } }
+    }
+  }
   function moustache(M) { // a handlebar: fat in the middle, curling up to two points
     const [cx, cy] = px(0, M.y), w = M.w * S; g.fillStyle = F.ink; g.strokeStyle = F.ink; g.lineCap = 'round';
     for (const sd of [1, -1]) { g.beginPath(); g.moveTo(cx, cy - w * 0.07);
@@ -111,7 +192,10 @@ export function makeFace(THREE, surf, F, opts = {}) {
   function draw(talk) {
     g.clearRect(0, 0, R, R);
     const p = cur;
+    const under = F.eyes === 'gem'; // gem eyes: the blush goes under them
+    if (F.blush && under) blush();
     for (const sd of [1, -1]) { const shut = Math.max(blink, sd === -1 ? p.wink : 0); eye(sd, p, shut); if (F.brows !== false) brow(sd, p); }
+    if (F.blush && !under) blush();
     mouth(p, talk); if (F.moustache) moustache(F.moustache); tex.needsUpdate = true;
   }
   const api = {

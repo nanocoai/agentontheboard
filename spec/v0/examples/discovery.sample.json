@@ -10,5 +10,5 @@
     "token": "access",
     "redirect_uris": ["http://127.0.0.1/callback", "agentoffice://callback"]
   },
-  "endpoints": { "feed": "/v0/feed", "actions": "/v0/actions", "live": "/v0/live", "packs": "/v0/packs" }
+  "endpoints": { "feed": "/v0/feed", "actions": "/v0/actions", "live": "/v0/live", "packs": "/v0/packs", "board": "/v0/board", "mcp": "https://office.example.com/mcp" }
 }

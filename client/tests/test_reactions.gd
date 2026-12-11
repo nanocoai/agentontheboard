@@ -10,6 +10,7 @@ const PackIndex := preload("res://app/office/pack_index.gd")
 const PACK := "default"
 const DT := 1.0 / 60.0
 
+var _checks := 0
 var _failed := 0
 
 
@@ -20,7 +21,7 @@ func _ready() -> void:
 	_bonk()
 	_hello_lines()
 	_faces()
-	print("test_reactions: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	print("test_reactions: %d checks, %d failed" % [_checks, _failed])
 	get_tree().quit(1 if _failed else 0)
 
 
@@ -175,6 +176,7 @@ func _text(n: Node) -> String:
 
 
 func _check(ok: bool, what: String) -> void:
+	_checks += 1
 	if not ok:
 		_failed += 1
 		printerr("FAIL: " + what)

@@ -139,10 +139,11 @@ func start(a: String, b := "") -> bool:
 		_walk_on(g, i)
 	var ra: Dictionary = g["rk"][0]
 	var rb: Dictionary = g["rk"][1]
-	ca.say(_line(START_RACKET if owns(ra) else START_PLAIN, ra), 2.6)
-	_later(g, 1.1, func() -> void:
-		var lines: Array = REPLY_OWN if owns(rb) else (REPLY_ENVY if owns(ra) else REPLY_PLAIN)
-		cb.say(_line(lines, rb, ra), 2.6))
+	if Feed.feature("ambient_banter", true):   # the office's canned lines (spec/docs/model.md, "Scenes")
+		ca.say(_line(START_RACKET if owns(ra) else START_PLAIN, ra), 2.6)
+		_later(g, 1.1, func() -> void:
+			var lines: Array = REPLY_OWN if owns(rb) else (REPLY_ENVY if owns(ra) else REPLY_PLAIN)
+			cb.say(_line(lines, rb, ra), 2.6))
 	Bench.trace("padel start %s %s" % [a, b])
 	return true
 
@@ -235,7 +236,7 @@ func _launch(g: Dictionary, i: int, swing: bool) -> void:
 	var h: Dictionary = g["hit"]
 	if glass and randf() < 0.3:
 		_later(g, 0.9, func() -> void:
-			if is_same(g["hit"], h):
+			if is_same(g["hit"], h) and Feed.feature("ambient_banter", true):
 				r.say(GLASS_LINES.pick_random(), 2.0))
 	_sound("pd_hit", 1.15 if swing else 1.0)
 
@@ -257,17 +258,22 @@ func _point(g: Dictionary, w: int) -> void:
 		var cl: OfficeCharacter = g["P"][1 - w]
 		var rl: Dictionary = g["rk"][1 - w]
 		cw.do_act("cheer", 1.3)
-		cw.say(_line(WIN_RACKET if owns(rw) else WIN_PLAIN, rw, {}, s), 2.6)
+		var talk := Feed.feature("ambient_banter", true)
+		if talk:
+			cw.say(_line(WIN_RACKET if owns(rw) else WIN_PLAIN, rw, {}, s), 2.6)
 		_sound("pd_win", 1.0)
 		_later(g, 0.9, func() -> void:
 			cl.do_act("grump", 1.2)
+			if not talk:
+				return
 			var lines: Array = LOSE_ENVY if owns(rw) and not owns(rl) else (LOSE_WORSE if owns(rl) and owns(rw)
 				and int(rl.get("edge", 0)) < int(rw.get("edge", 0)) else (LOSE_RACKET if owns(rl) else LOSE_PLAIN))
 			cl.say(_line(lines, rl, rw), 2.6))
 		_later(g, 2.8, func() -> void: _end(true))
 		return
-	var lines: Array = POINT_RACKET if owns(rw) and randf() < 0.4 else POINT_PLAIN
-	cw.say(_line(lines, rw, {}, s), 1.6)
+	if Feed.feature("ambient_banter", true):
+		var lines: Array = POINT_RACKET if owns(rw) and randf() < 0.4 else POINT_PLAIN
+		cw.say(_line(lines, rw, {}, s), 1.6)
 	_sound("pd_point", 1.0)
 	g["serve"] = 1 - int(g["serve"])
 	_later(g, 1.5, func() -> void:
@@ -443,7 +449,7 @@ func _props_on(game: bool) -> void:
 func _make_racket(i: int, gear: Dictionary) -> void:
 	if _rk[i] != null and is_instance_valid(_rk[i]):
 		(_rk[i] as Node).queue_free()
-	var rk := PadelRacket.make(gear.get("face", Color("8a6a4a")), gear.get("rim", Color("e8d6bd")))
+	var rk := PadelRacket.make(gear.get("face", Color("8a6a4a")), gear.get("rim", Color("e8d6bd")), false, String(gear.get("item", "")))
 	rk.name = "Racket%d" % i
 	rk.visible = false
 	add_child(rk)

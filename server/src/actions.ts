@@ -1,6 +1,5 @@
 // Actions (spec/v0/actions.schema.json): the viewer asks, the server checks and applies once (by id), and answers
 // with a result. Refusals are results too (ok: false) with a code and a plain-language message.
-import { join } from 'node:path';
 import type { Office } from './office.ts';
 import { SPEC, schemaErrors, gameName, type CatalogItem } from './config.ts';
 import type { Section } from './store.ts';
@@ -10,11 +9,11 @@ import { levelOf } from './rules/balances.ts';
 import { featureOn, ACTIONS_BY_FEATURE, SPEND_ACTIONS, waitIdOf, seasonOpen, asksLeft } from './feed.ts';
 import { answerWhy } from './rules/why.ts';
 import { log, errMsg } from './log.ts';
+import { text as postText } from './board/board.ts';
 
 type Req = Record<string, unknown> & { spec: string; id: string; type: string };
 export interface ActionResult { spec: string; id: string; ok: boolean; duplicate?: boolean; error?: { code: string; message?: string }; coins?: number; cursor?: string }
 export const REPLY_TEXT = { yes: '👍 Yes, go ahead.', no: '👎 Not now.' };
-const SPEC_DIR = process.env.OFFICE_SPEC_DIR || join(import.meta.dirname, '..', '..', 'spec', 'v0');
 
 class Refuse extends Error {
   code: string;
@@ -26,7 +25,7 @@ interface Done { sections: Section[]; events?: StoredEvent[]; coinsChanged?: boo
 
 export function validateRequest(req: unknown): string[] {
   if (!req || typeof req !== 'object' || !('type' in req) || 'ok' in req) return ['not an action request'];
-  try { return schemaErrors(join(SPEC_DIR, 'actions.schema.json'), req); } catch (e) { return [errMsg(e)]; }
+  return schemaErrors('actions', req);
 }
 
 export class Actions {
@@ -82,7 +81,7 @@ export class Actions {
       if (req.type === 'reply') { const done = await this.reply(person, req); return this.o.store.tx(() => finish(done)); }
       // every other action commits with its stored result: no crash or error can leave an applied action without
       // the result that makes a retry with the same id answer `duplicate` instead of applying it again
-      return this.o.store.tx(() => finish(this.applySync(person, req)));
+      return this.o.store.tx(() => finish(this.applySync(person, req, viewer.admin)));
     } catch (e) {
       let result: ActionResult;
       if (e instanceof Refuse) result = { ...base, ok: false, error: { code: e.code, message: e.message } };
@@ -116,9 +115,18 @@ export class Actions {
     return e ? [e] : [];
   }
 
-  private applySync(me: string, r: Req): Done {
+  private applySync(me: string, r: Req, admin = false): Done {
     const o = this.o, now = o.now(), cfg = o.cfg, S = o.store;
     switch (r.type) {
+      case 'practice':
+      case 'play_now': {
+        // the world's team matches (spec/docs/matches.md)
+        // an admin as the feed's viewer.can says (office.yaml's admins, or the sign-in's admin claim)
+        if (r.type === 'play_now' && !admin) refuse('forbidden', 'Only an admin can start a match.');
+        const no = r.type === 'practice' ? o.worldMatches.practice(me, r.level, now) : o.worldMatches.playNow(me, now);
+        if (no) refuse(no.code, no.message);
+        return { sections: ['matches'] };
+      }
       case 'buy': {
         const it = this.item(r.item);
         if (it.free || this.owns(me, it.id)) refuse('already_owned', 'You already have this.');
@@ -133,6 +141,8 @@ export class Actions {
       }
       case 'wear': {
         const it = this.item(r.item);
+        // an app from before the trophy shelf offers "Use it" for a trophy (the feed's slot is its place): nothing to do
+        if (!it.slot && it.place === 'shelf') return { sections: [] };
         if (!it.slot) refuse('invalid', 'This item is not worn.');
         if (r.slot && r.slot !== it.slot) refuse('invalid', `This item goes in the ${it.slot} slot.`);
         if (!it.free && !this.owns(me, it.id)) refuse('forbidden', 'You do not own this item.');
@@ -145,7 +155,7 @@ export class Actions {
       }
       case 'show': {
         const it = this.item(r.item);
-        if (it.place !== 'desk' && it.place !== 'floor') refuse('invalid', 'This item does not go on a desk.');
+        if (it.place !== 'desk' && it.place !== 'floor' && it.place !== 'shelf') refuse('invalid', 'This item does not go on a desk.');
         if (!this.owns(me, it.id)) refuse('forbidden', 'You do not own this item.');
         if (S.get('SELECT 1 FROM shown WHERE person = ? AND item = ?', me, it.id)) return { sections: [] };
         const D = cfg.shop.desk;
@@ -154,6 +164,7 @@ export class Actions {
         const onDesk = shown.filter((i) => i?.place === 'desk').length, onFloor = shown.filter((i) => i?.place === 'floor').length;
         if (it.place === 'desk' && onDesk >= (big ? D.big_spots : D.spots)) refuse('invalid', 'Your desk is full.');
         if (it.place === 'floor' && onFloor >= D.floor_spots) refuse('invalid', 'There is no more floor space at your desk.');
+        if (it.place === 'shelf' && shown.filter((i) => i?.place === 'shelf').length >= (D.shelf_spots ?? 3)) refuse('invalid', 'Your part of the trophy shelf is full.');
         S.run('INSERT INTO shown (person, item, pos) VALUES (?,?,?)', me, it.id, shown.length);
         return { sections: ['shop'] };
       }
@@ -176,6 +187,7 @@ export class Actions {
       }
       case 'rent_room': {
         const R = cfg.shop.rooms;
+        if (!R.list.length) refuse('not_found', 'There are no focus rooms here.');   // a world that is not an office
         const days = Number(r.days || 1);
         if (!Number.isInteger(days) || days < 1 || days > R.max_days_ahead) refuse('invalid', `Book 1 to ${R.max_days_ahead} days.`);
         const want = String(r.room);
@@ -221,7 +233,8 @@ export class Actions {
         return { sections: ['live'] };
       }
       case 'request': {
-        const text = String(r.text || '').trim(), R = cfg.shop.requests, max = Math.min(2000, R.max_chars ?? 280), perDay = R.per_day ?? 5;
+        // free text keeps no control characters, as a post on the board (board.ts, text)
+        const text = postText(r.text), R = cfg.shop.requests, max = Math.min(2000, R.max_chars ?? 280), perDay = R.per_day ?? 5;
         if (!text || text.length > max) refuse('invalid', `Write 1 to ${max} characters.`);
         const today = localDate(now, cfg.office.timezone);
         const mineToday = S.all("SELECT at FROM news WHERE kind = 'request' AND by = ?", me).filter((x) => localDate(ms(String(x.at)), cfg.office.timezone) === today).length;
@@ -232,7 +245,7 @@ export class Actions {
         return { sections: ['whats_new'] };
       }
       case 'ask_why': {
-        const text = String(r.text || '').replace(/\s+/g, ' ').trim(), max = Math.min(300, cfg.shop.asks?.max_chars ?? 300);
+        const text = postText(r.text).replace(/\s+/g, ' ').trim(), max = Math.min(300, cfg.shop.asks?.max_chars ?? 300);
         if (!text || text.length > max) refuse('invalid', `Write 1 to ${max} characters.`);
         if (asksLeft(o, me, now) <= 0) refuse('rate_limited', `You can ask ${cfg.shop.asks?.per_day ?? 5} questions a day. Ask again tomorrow.`);
         const answer = answerWhy(o, { person: me, member: true, admin: false }, text, now);
@@ -365,7 +378,7 @@ export class Actions {
    * up (they join the queue; Office.serveRoomQueue). */
   private roomForCards(p: string, now: number): boolean {
     const C = this.o.cfg.shop.collectibles, S = this.o.store;
-    if (!C.room_for_cards) return false;
+    if (!C.room_for_cards || !this.o.cfg.shop.rooms.list.length) return false;
     const n = Number(S.get("SELECT COUNT(*) AS n FROM inventory WHERE person = ? AND via IN ('collectible','opening-collectible')", p)?.n || 0);
     if (n < C.room_for_cards || S.get('SELECT 1 FROM rooms WHERE holder = ? AND permanent = 1', p)) return false;
     const q = S.kv<string[]>('rooms:queue', []);
@@ -382,7 +395,9 @@ export class Actions {
     const c = o.connectors.get(w.source);
     if (!c?.write || !w.data?.reply_to) refuse('forbidden', 'This ask cannot be answered from the office.');
     const choice = String(r.choice);
-    const text = choice === 'yes' ? REPLY_TEXT.yes : choice === 'no' ? REPLY_TEXT.no : String(r.text || '').trim();
+    // the text goes to the source as a post on the board keeps it, with no control characters (the board's own write
+    // keeps it so too)
+    const text = choice === 'yes' ? REPLY_TEXT.yes : choice === 'no' ? REPLY_TEXT.no : postText(r.text);
     const L = o.cfg.shop.replies || {}, max = Math.min(4000, L.max_chars ?? 1000);
     if (!text || text.length > max) refuse('invalid', `Write 1 to ${max} characters.`);
     const now = o.now(), times = (this.replyTimes.get(me) || []).filter((t) => now - t < MINUTE);

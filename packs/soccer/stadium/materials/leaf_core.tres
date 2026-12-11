@@ -1,0 +1,13 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/hedge.png" id="1_jp4vn"]
+
+[resource]
+resource_name = "leaf_core"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_jp4vn")
+metallic_specular = 0.3
+roughness = 0.85
+uv1_scale = Vector3(0.8333333, 0.8333333, 0.8333333)
+texture_filter = 5

@@ -3,12 +3,12 @@
 // Node) and hands back plain arrays in model space (1.0 = height, feet at y = 0, +x = front): the skinned body (one entry
 // per material), the bones at bind (a person's T-pose, a pet standing square), every attachment and the face decal in its
 // bone's frame, every clip, and the face atlas. Node turns that into the GLB (bake/glb.mjs).
-import { FACES, makeFace } from '../rig/face.mjs';
+import { facesOf, makeFace } from '../rig/face.mjs';
 import { buildFromMesh } from '../rig/mesh.mjs';
-import { MOVE_NAMES, makeClip, smooth } from '../rig/moves.mjs';
+import { MOVE_NAMES, makeClip, mirroredFor, movesOf, smooth } from '../rig/moves.mjs';
 import * as PARTS from '../rig/parts.mjs';
 import { PET_BONE_NAMES, PET_MOVE_NAMES, buildPetFromMesh, makePetClip, makePetSkeleton, petRigWith } from '../rig/pet.mjs';
-import { BONE_NAMES, makeSkeleton, rigWith } from '../rig/skeleton.mjs';
+import { boneNamesOf, makeSkeleton, rigWith } from '../rig/skeleton.mjs';
 import { renderFaceAtlas } from './atlas.mjs';
 
 export function toB64(a) { const u8 = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
@@ -39,6 +39,7 @@ function matInfo(THREE, m, textures, key) {
     roughness: m.roughness, metalness: m.metalness, emissive: m.emissive.toArray(), emissiveIntensity: m.emissiveIntensity,
     clearcoat: m.clearcoat || 0, clearcoatRoughness: m.clearcoatRoughness || 0,
     map: texRef(m.map), emissiveMap: texRef(m.emissiveMap), normalMap: texRef(m.normalMap), normalScale: m.normalMap ? m.normalScale.x : 1,
+    roughnessMap: texRef(m.roughnessMap),
     polygonOffset: m.polygonOffset ? [m.polygonOffsetFactor, m.polygonOffsetUnits] : null };
 }
 
@@ -77,9 +78,10 @@ function partsKit(THREE, R, doc) {
   return k;
 }
 
-// The two kinds of character: a person (the 13-bone rig, the 19 moves, a live face) and a pet (8 bones, 5 moves, no face).
-const PERSON = { names: BONE_NAMES, moves: MOVE_NAMES, rigWith, skeleton: makeSkeleton, clip: makeClip };
-const PET = { names: PET_BONE_NAMES, moves: PET_MOVE_NAMES, rigWith: petRigWith, skeleton: makePetSkeleton, clip: makePetClip };
+// The two kinds of character: a person (the 13-bone rig, the classroom's with its skirt bone, the 35 moves, a live face)
+// and a pet (8 bones, 5 moves, no face).
+const PERSON = { names: boneNamesOf, moves: MOVE_NAMES, rigWith, skeleton: makeSkeleton, clip: makeClip };
+const PET = { names: () => PET_BONE_NAMES, moves: PET_MOVE_NAMES, rigWith: petRigWith, skeleton: makePetSkeleton, clip: makePetClip };
 
 // def: the character module's default export. input: { mesh: {pos, uv, idx} (mesh route, base64), faceRes, fps }
 export function bakeCharacter(THREE, def, input) {
@@ -92,7 +94,7 @@ export function bakeCharacter(THREE, def, input) {
     if (typeof def.build === 'function') { // ---- parts route ----
       ({ bones, list } = K.skeleton(THREE, R));
       const built = def.build(THREE, partsKit(THREE, R, doc));
-      bodyPrims = PARTS.mergeParts(THREE, built.parts, K.names);
+      bodyPrims = PARTS.mergeParts(THREE, built.parts, K.names(R));
       if (!pet && def.face && built.faceSurface) { face = makeFace(THREE, built.faceSurface, def.face, { document: doc, res }); face.mesh.position.set(-R.pelvis[0], -R.pelvis[1], -R.pelvis[2]); bones.body.add(face.mesh); }
       attach = built.attach || [];
     } else { // ---- mesh route ----
@@ -123,18 +125,18 @@ export function bakeCharacter(THREE, def, input) {
       return { material: mi, count: A.position.count, pos: toB64(A.position.array), nrm: toB64(A.normal.array), uv: A.uv ? toB64(A.uv.array) : null,
         joints: toB64(Uint16Array.from(A.skinIndex.array)), weights: toB64(Float32Array.from(A.skinWeight.array)), idx: toB64(Uint32Array.from(g.index.array)) }; });
     const bonesOut = list.map((b) => ({ name: b.name, parent: b.parent && b.parent.isBone ? b.parent.name : null, t: b.position.toArray(), world: world[b.name] }));
-    if (bonesOut.map((b) => b.name).join() !== K.names.join()) throw new Error('bone order');
+    if (bonesOut.map((b) => b.name).join() !== K.names(R).join()) throw new Error('bone order');
 
     let atlas = null;
     if (face) {
-      atlas = renderFaceAtlas(THREE, FACES, face, def.face, { res });
+      atlas = renderFaceAtlas(THREE, facesOf(def.face), face, def.face, { res }); // the vocabulary and the extras the character lists
       const ft = textures.get(face.mesh.material.map); ft.png = atlas.glbTile; ft.name = 'face'; // the GLB's own face texture: the resting face (neutral, open)
       delete atlas.glbTile;
     }
     for (const a of att) for (const p of a.prims) { const P = fromB64(p.pos, Float32Array); for (let i = 0; i < P.length; i += 3) bb.expandByPoint(new THREE.Vector3(P[i], P[i + 1], P[i + 2]).add(new THREE.Vector3(...world[a.bone]))); }
 
-    const clips = K.moves.map((name) => {
-      const c = K.clip(THREE, bones, R, name, input.fps || 30);
+    const clips = (pet ? K.moves : movesOf(def)).map((name) => {
+      const c = K.clip(THREE, bones, R, name, input.fps || 30, !pet && mirroredFor(def, name)); // a right-handed racket: its racket moves mirrored
       return { name, duration: c.duration, times: toB64(c.tracks[0].times),
         tracks: c.tracks.map((tr) => { const [node, prop] = tr.name.split('.'); return { node, path: prop === 'quaternion' ? 'rotation' : 'translation', values: toB64(tr.values) }; }) };
     });

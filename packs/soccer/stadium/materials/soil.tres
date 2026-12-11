@@ -1,0 +1,14 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/forest_ground_04/forest_ground_04_diff_512.jpg" id="1_1h4oh"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/forest_ground_04/forest_ground_04_nor_gl_512.jpg" id="2_mwc66"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/forest_ground_04/forest_ground_04_arm_512.jpg" id="3_reawg"]
+
+[resource]
+resource_name = "soil"
+albedo_texture = ExtResource("1_1h4oh")
+orm_texture = ExtResource("3_reawg")
+normal_enabled = true
+normal_texture = ExtResource("2_mwc66")
+uv1_scale = Vector3(0.3174603, 0.3174603, 0.3174603)
+texture_filter = 5

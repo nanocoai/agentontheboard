@@ -1,0 +1,16 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg" id="1_pl5f6"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/painted_plaster_wall/painted_plaster_wall_nor_gl_1k.jpg" id="2_khmst"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg" id="3_blt74"]
+
+[resource]
+resource_name = "house_render"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = ExtResource("1_pl5f6")
+orm_texture = ExtResource("3_blt74")
+normal_enabled = true
+normal_texture = ExtResource("2_khmst")
+uv1_scale = Vector3(0.5, 0.5, 0.5)
+texture_filter = 5

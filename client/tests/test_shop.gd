@@ -3,10 +3,12 @@ extends Node
 ## Cards under the office's name when it has a tab for them), the owner line (a guest, you, someone else, an agent),
 ## an item's description (the catalogue's, else its pack's), and the dock's words: an agent viewer, "Only P can
 ## buy", a level lock, a smoke item in the pack, and an upgrade's "🏢 Donate 25" (less when less is left; done:
-## active; a guest cannot give). Also the cards in the office's own words (name and sign) and the rules panel's rooms.
+## active; a guest cannot give). Also the cards in the office's own words (name and sign), the rules panel's rooms and
+## a sport world's earnings.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_shop.tscn
 
+var _checks := 0
 var _failed := 0
 var _base: Dictionary
 
@@ -23,8 +25,9 @@ func _ready() -> void:
 	_dock(shop)
 	_upgrades(shop)
 	_cards_and_rooms()
+	_sport_rules()
 	shop.queue_free()
-	print("test_shop: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	print("test_shop: %d checks, %d failed" % [_checks, _failed])
 	get_tree().quit(1 if _failed else 0)
 
 
@@ -65,6 +68,16 @@ func _tabs(shop: ShopPanel) -> void:
 	_reset()
 	Feed.snapshot["viewer"] = null
 	_check(not _ids(shop._tab_list()).has("owned"), "a guest gets no Owned tab")
+	# a world that is not an office: no rooms and no upgrades, so no office tab, focus rooms on or not
+	_reset()
+	Feed.snapshot["rooms"] = []
+	Feed.snapshot["shop"]["upgrades"] = []
+	_check(not _ids(shop._tab_list()).has("office"), "no rooms and no upgrades: no office tab (got %s)" % [_ids(shop._tab_list())])
+	Feed.snapshot["shop"]["upgrades"] = [{"id": "lounge", "goal": 100, "funded": 0}]
+	_check(_ids(shop._tab_list()).has("office"), "upgrades without rooms: the office tab")
+	_reset()
+	Feed.snapshot["shop"]["upgrades"] = []
+	_check(_ids(shop._tab_list()).has("office"), "rooms without upgrades: the office tab")
 	_reset()
 
 
@@ -168,8 +181,27 @@ func _cards_and_rooms() -> void:
 
 
 func _check(ok: bool, what: String) -> void:
+	_checks += 1
 	if not ok:
 		_failed += 1
 		printerr("FAIL: " + what)
 	elif OS.get_environment("TEST_VERBOSE") == "1":
 		print("ok: " + what)
+
+
+func _sport_rules() -> void:
+	var s := {"per_minute": 1, "daily_cap_minutes": 90, "percent": {"health_connect": 100, "photo": 70, "peer": 70},
+		"active_day_minutes": 20, "weekly": {"days": 4, "xp": 50}, "monthly": {"xp": 150, "min_gain_minutes": 60}, "pay_days": 7}
+	var lines := RulesPanel.sport_lines(s)
+	_check(lines.size() == 4 and lines[0][0] == "+1 XP" and String(lines[0][1]).ends_with("up to 90 minutes a day"),
+		"sport: XP for each active minute, up to the day's cap (got %s)" % [lines])
+	_check(lines[1][0] == "+50 XP" and String(lines[1][1]).begins_with("When you have 4 active days in a week")
+		and String(lines[1][1]).ends_with("days with 20 active minutes or more"), "sport: the weekly bonus")
+	_check(lines[2][0] == "+150 XP" and String(lines[2][1]).ends_with("(at least 60 more)"), "sport: the month's award")
+	_check(lines[3] == ["", "Minutes on a proof photo or a teammate's word count 70 %. Your phone's minutes count in full. Only the last 7 days can still earn XP."],
+		"sport: what counts (got %s)" % [lines[3]])
+	s["monthly"] = {"xp": 0, "min_gain_minutes": 60}
+	s["percent"] = {"health_connect": 90, "photo": 60, "peer": 50}
+	lines = RulesPanel.sport_lines(s)
+	_check(lines.size() == 3 and String(lines[2][1]).begins_with("Minutes on a proof photo count 60 %, a teammate's word 50 %. Your phone's minutes count 90 %."),
+		"sport: no award line at 0 XP; each source's percent (got %s)" % [lines])

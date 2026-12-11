@@ -46,7 +46,7 @@ func _ready() -> void:
 	_eq(OfficeItems.cards_by_owner({}), {}, "no collectibles section")
 	_vertex_colours()
 
-	print("items: %d checks, %d failed" % [checks, failed])
+	print("test_items: %d checks, %d failed" % [checks, failed])
 	get_tree().quit(1 if failed else 0)
 
 

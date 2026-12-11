@@ -118,7 +118,7 @@ func _row(w: Dictionary, on_viewer: bool, can_answer: bool) -> Control:
 	foot.add_child(Ui.button("Read the whole ask ›", "Link", func() -> void: hud.open_panel("wait", id)))
 	var url := Words.wait_url(w)
 	if not url.is_empty():   # every ask with a thread, answerable here or not (the web's)
-		var thread_btn := Ui.button("Open thread ↗", "Link", func() -> void: OS.shell_open(url))
+		var thread_btn := Ui.button("Open thread ↗", "Link", func() -> void: WebLink.open(url))
 		thread_btn.name = "OpenThread"
 		thread_btn.tooltip_text = url
 		foot.add_child(thread_btn)

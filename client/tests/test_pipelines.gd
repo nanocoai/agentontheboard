@@ -3,7 +3,8 @@ extends Node
 ## materials which differ only in colours and amounts count as one (they share a shader), that a label gets a pair for
 ## each kind of font it can draw with (its emoji come from a font without sharp text, MSDF, which is a second shader),
 ## that a primitive mesh's stand-in has the format Godot gives the primitive, and that nothing is built without a
-## renderer. The building itself needs a GPU: the office's start-up runs (--trace-spikes) show it.
+## renderer. The building itself needs a GPU: the office's start-up runs (--trace-spikes) show it. And the warm
+## notes (decision 98): a new build id or a new version of a pack the scene's feed lists makes a scene cold again.
 ## A scene, not a --script run (PipelineWarmer uses the AppQuit autoload). After an import:
 ##   Godot --headless --path client res://tests/test_pipelines.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_fonts()
 	_labels()
 	_meshes()
+	_warm_notes()
 	print("test_pipelines: %d checks, %s" % [checks, "ok" if failed == 0 else "%d failed" % failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -35,6 +37,59 @@ func _headless() -> void:
 	check(PipelineWarmer.prime(get_viewport().world_3d.scenario).is_empty(), "headless: no primer")
 	check(PipelineWarmer.start([self]) == -1, "headless: nothing is built")
 	check(PipelineWarmer.done(-1), "headless: a task that never started is done")
+
+
+## A scene's warm note and its key: what a start with the same app build and packs finds, and what a new build or a
+## new pack version finds (the note is the scene's own: test:warm_note).
+func _warm_notes() -> void:
+	const PackExport := preload("res://addons/office_tools/pack_export.gd")
+	var scene := "test:warm_note"
+	var v1 := [_pack("hats", "1.0.0", "a"), _pack("pets", "2.0.0", "c")]
+	var v2 := [_pack("hats", "1.1.0", "b"), _pack("pets", "2.0.0", "c")]
+	var rebuilt := [_pack("hats", "1.0.0", "d"), _pack("pets", "2.0.0", "c")]   # the same version, a new build
+	var key := PipelineWarmer.cache_key(PipelineWarmer.packs_key(v1), "build-1")
+	PipelineWarmer._write_note(scene, key)
+	check(PipelineWarmer.built(scene, key), "the same build and packs: the scene is warm")
+	check(PipelineWarmer.built(scene, PipelineWarmer.cache_key(PipelineWarmer.packs_key([v1[1], v1[0]]), "build-1")),
+		"the feed's packs in another order: warm too")
+	check(not PipelineWarmer.built(scene, PipelineWarmer.cache_key(PipelineWarmer.packs_key(v1), "build-2")),
+		"a new build id: cold again")
+	check(not PipelineWarmer.built(scene, PipelineWarmer.cache_key(PipelineWarmer.packs_key(v2), "build-1")),
+		"a new version of a pack: cold again")
+	check(not PipelineWarmer.built(scene, PipelineWarmer.cache_key(PipelineWarmer.packs_key(rebuilt), "build-1")),
+		"a pack's new build under the same version: cold again")
+	check(not PipelineWarmer.built(scene, PipelineWarmer.cache_key(PipelineWarmer.packs_key(v1 + [_pack("tv", "1", "e")]),
+		"build-1")), "a pack more: cold again")
+	# the feed lists a new version while the app runs: this run still mounts the one it first saw (PackStore)
+	var mounted := {"hats": {"state": "ready", "version": "1.0.0", "sha256": "a".repeat(64)},
+		"pets": {"state": "ready", "version": "2.0.0", "sha256": "c".repeat(64)}}
+	check(PipelineWarmer.built(scene, PipelineWarmer.cache_key(PipelineWarmer.packs_key(v2, mounted), "build-1")),
+		"the feed's new version, not mounted yet: the key keeps the one this run loads")
+	var next_start := {"hats": {"state": "ready", "version": "1.1.0", "sha256": "b".repeat(64)},
+		"pets": {"state": "ready", "version": "2.0.0", "sha256": "c".repeat(64)}}
+	check(not PipelineWarmer.built(scene, PipelineWarmer.cache_key(PipelineWarmer.packs_key(v2, next_start), "build-1")),
+		"the next start, which mounts it: cold again")
+	check(not PipelineWarmer.needed(scene, "another key"), "headless: never needed (nothing is built)")
+	DirAccess.remove_absolute(PipelineWarmer.note_path(scene))
+	check(not PipelineWarmer.built(scene, key), "no note: cold")
+	# the build id each export writes (pack_export.gd), read before anything else
+	var id_file := "user://test_build_id.txt"
+	var f := FileAccess.open(id_file, FileAccess.WRITE)
+	f.store_line("1234-0a1b2c3d4e5f")
+	f.close()
+	check(PipelineWarmer._build_stamp(id_file) == "1234-0a1b2c3d4e5f", "the build id is read from the export's file")
+	DirAccess.remove_absolute(id_file)
+	check(PipelineWarmer._build_stamp(id_file) == "editor", "without one, from the project's folder: the editor")
+	var a := String(PackExport.new_build_id())
+	var b := String(PackExport.new_build_id())
+	var shape := RegEx.create_from_string("^[0-9]+-[0-9a-f]{12}$")
+	check(shape.search(a) != null and a != b, "each export's build id is new (%s, %s)" % [a, b])
+
+
+## A pack as a feed lists it, with a build for each family whose SHA-256 is `sha` 64 times.
+func _pack(id: String, version: String, sha: String) -> Dictionary:
+	var build := {"url": "https://example.com/%s.pck" % id, "sha256": sha.repeat(64), "size": 10}
+	return {"id": id, "version": version, "builds": {"desktop": build, "mobile": build}}
 
 
 func _signatures() -> void:

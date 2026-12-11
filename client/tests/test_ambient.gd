@@ -7,6 +7,7 @@ extends Node
 ## After an import:
 ##   Godot --headless --path client res://tests/test_ambient.tscn
 
+var _checks := 0
 var _failed := 0
 
 
@@ -118,14 +119,12 @@ func _ready() -> void:
 	_check(absf(wrapf(mz + fmod(h, 1.0) * TAU, -PI, PI)) < 0.02, "the minute hand shows the time")
 	floors.free()
 	amb.free()
-	if _failed > 0:
-		printerr("ambient: %d checks failed" % _failed)
-	else:
-		print("ambient: all checks pass (%d glows)" % glows)
+	print("test_ambient: %d checks, %d failed (%d glows)" % [_checks, _failed, glows])
 	get_tree().quit(1 if _failed else 0)
 
 
 func _check(ok: bool, what: String) -> void:
+	_checks += 1
 	if not ok:
 		_failed += 1
 		printerr("FAIL " + what)

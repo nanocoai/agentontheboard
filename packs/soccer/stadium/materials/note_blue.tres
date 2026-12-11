@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "note_blue"
+albedo_color = Color(0.56, 0.78, 0.96, 1)
+roughness = 0.9
+texture_filter = 5

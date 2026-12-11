@@ -5,11 +5,14 @@
 name: client builds
 
 on:
+  # Working branches run through pull_request only. A push run there repeated the PR's run and could not
+  # restore office-native's caches (a push run reads only its own branch's and the default branch's), so it
+  # did all the work again (decision 80).
   push:
-    branches: ["main", "office-native", "office-native-*"]
-    paths: ["client/**", "packs/default/**", "spec/v0/pack-checks/**", "server/src/**", "server/tools/**", "server/package.json", ".github/workflows/client-builds.yml"]
+    branches: ["main", "office-native"]
+    paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", "spec/v0/pack-checks/**", "server/src/**", "server/tools/**", "server/package.json", "spec/v0/examples/feed.soccer.sample.json", ".github/workflows/client-builds.yml", ".github/workflows/release-apps.yml", "docs/install-apps.md"]
   pull_request:
-    paths: ["client/**", "packs/default/**", "spec/v0/pack-checks/**", "server/src/**", "server/tools/**", "server/package.json", ".github/workflows/client-builds.yml"]
+    paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", "spec/v0/pack-checks/**", "server/src/**", "server/tools/**", "server/package.json", "spec/v0/examples/feed.soccer.sample.json", ".github/workflows/client-builds.yml", ".github/workflows/release-apps.yml", "docs/install-apps.md"]
 
 permissions:
   contents: read
@@ -67,7 +70,14 @@ jobs:
 
       - name: Import the project
         run: |
+          set -o pipefail
           "$GODOT" --headless --path client --import 2>&1 | tail -20
+
+      # The runner fails a test that stops early (a script error, no final line), not only one that exits non-zero:
+      # its own stand-in tests show it still does (client/tests/runner/check.sh)
+      - name: The test runner's own checks (stand-in tests that must pass or fail)
+        run: |
+          GODOT="$GODOT" client/tests/runner/check.sh
 
       - name: Client tests (every client/tests/test_*.gd, each alone with a time limit)
         run: |
@@ -97,6 +107,16 @@ jobs:
           (cd server && pnpm install --frozen-lockfile)
           perl -e 'alarm 480; exec @ARGV' node client/tests/e2e_connect.mjs 2>&1 | tail -60
 
+      - name: The office board end to end (the app's board panel, an Office Server and a test sign-in provider)
+        run: |
+          set -o pipefail
+          perl -e 'alarm 360; exec @ARGV' node client/tests/e2e_board.mjs 2>&1 | tail -40
+
+      - name: A soccer match end to end (the app in the soccer club, an Office Server that plays a match, a test sign-in provider)
+        run: |
+          set -o pipefail
+          perl -e 'alarm 720; exec @ARGV' node client/tests/e2e_soccer.mjs 2>&1 | tail -40
+
       - name: Export the macOS app
         run: |
           set -o pipefail
@@ -111,6 +131,20 @@ jobs:
             echo "::error::the shader baker skipped shaders; this build would crash on start (raise the minimum macOS)"; exit 1
           fi
           test -d "client/build/macos/Agent Office.app"
+
+      # Invite links (client/app/net/invite_link.gd): the app claims agentoffice: links, and a link it is started
+      # with (as macOS hands it over: --uri="<link>") asks about the link's office. Headless, for the runner.
+      - name: The macOS app takes invite links
+        run: |
+          set -euo pipefail
+          app="client/build/macos/Agent Office.app"
+          scheme=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$app/Contents/Info.plist")
+          test "$scheme" = agentoffice || { echo "::error::the app does not claim agentoffice: links ($scheme)"; exit 1; }
+          out=$(perl -e 'alarm 120; exec @ARGV' "$app/Contents/MacOS/Agent Office" --headless --quit-after 300 \
+            '--uri="agentoffice://connect?office=http%3A%2F%2F127.0.0.1%3A1"' 2>&1 || true)
+          echo "$out" | tail -20
+          echo "$out" | grep -qF '[invite] asks: connect to http://127.0.0.1:1 (link)' \
+            || { echo "::error::a link did not start the app with its office filled in"; exit 1; }
 
       - name: Keep the export log
         if: always()
@@ -132,6 +166,62 @@ jobs:
           path: client/build/macos/agent-office-macos.zip
           retention-days: 14
 
+      # The release's own steps that need a Mac (client/tests/release_apps.test.mjs; the web job runs the rest): its
+      # disk image command line, from the repository's root with a stand-in app, puts the image where it reads it.
+      - name: The release's checks on a Mac
+        run: node --test client/tests/release_apps.test.mjs
+
+      # The release's disk image (client/tools/package_mac.sh; .github/workflows/release-apps.yml), here not signed:
+      # it opens with the app and a link to Applications, and the app in it starts and takes an invite link.
+      - name: The disk image, and the app started from it
+        run: |
+          set -euo pipefail
+          client/tools/package_mac.sh --out "$RUNNER_TEMP/agent-office-macos.dmg"
+          mnt=$(mktemp -d)
+          hdiutil attach "$RUNNER_TEMP/agent-office-macos.dmg" -readonly -nobrowse -noautoopen -mountpoint "$mnt" -quiet
+          # 900 frames: time for the card to read the office (it answers at once: nothing listens there)
+          out=$(perl -e 'alarm 120; exec @ARGV' "$mnt/Agent Office.app/Contents/MacOS/Agent Office" --headless --quit-after 900 \
+            '--uri="agentoffice://connect?office=http%3A%2F%2F127.0.0.1%3A1"' 2>&1 || true)
+          hdiutil detach "$mnt" -quiet
+          rm -f "$RUNNER_TEMP/agent-office-macos.dmg"
+          echo "$out" | tail -20
+          echo "$out" | grep -qF '[invite] asks: connect to http://127.0.0.1:1 (link)' \
+            || { echo "::error::the app in the disk image did not take an invite link"; exit 1; }
+          echo "$out" | grep -qF '[invite] office: offline' \
+            || { echo "::error::the invite card did not read the office"; exit 1; }
+
+      # The release's signing path, with a test certificate made here (not trusted, never kept) and no notarization:
+      # the key goes into a keychain file of the script's own, and the app, signed with the hardened runtime as a
+      # release is, still starts and takes an invite link. A copy of the app is signed; the export stays as it was.
+      - name: Signing, with a test certificate (hardened runtime)
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          cn="Agent Office CI test signing"
+          printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=%s\n[ext]\nbasicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n' "$cn" > "$d/cert.cnf"
+          /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 2 -config "$d/cert.cnf" -keyout "$d/key.pem" -out "$d/cert.pem" 2>/dev/null
+          pw=$(/usr/bin/openssl rand -hex 16)
+          /usr/bin/openssl pkcs12 -export -inkey "$d/key.pem" -in "$d/cert.pem" -name "$cn" -passout "pass:$pw" -out "$d/cert.p12"
+          ditto "client/build/macos/Agent Office.app" "$d/Agent Office.app"
+          MACOS_CERTIFICATE_P12_BASE64=$(base64 < "$d/cert.p12" | tr -d '\n') MACOS_CERTIFICATE_PASSWORD="$pw" \
+            MACOS_NOTARIZE=0 MACOS_SIGN_IDENTITY="$cn" \
+            client/tools/package_mac.sh --app "$d/Agent Office.app" --out "$d/signed.dmg"
+          rm -f "$d/key.pem" "$d/cert.p12"
+          mnt=$(mktemp -d)
+          hdiutil attach "$d/signed.dmg" -readonly -nobrowse -noautoopen -mountpoint "$mnt" -quiet
+          info=$(codesign -dvv "$mnt/Agent Office.app" 2>&1)
+          echo "$info" | grep -E "^(Authority|CodeDirectory|Timestamp)" || true
+          echo "$info" | grep -qE "flags=0x1[0-9a-f]{4}\(runtime\)" || { echo "::error::not signed with the hardened runtime"; exit 1; }
+          echo "$info" | grep -qF "Authority=$cn" || { echo "::error::not signed with the test certificate"; exit 1; }
+          codesign -dvv "$d/signed.dmg" 2>&1 | grep -qF "Authority=$cn" || { echo "::error::the disk image is not signed"; exit 1; }
+          out=$(perl -e 'alarm 120; exec @ARGV' "$mnt/Agent Office.app/Contents/MacOS/Agent Office" --headless --quit-after 300 \
+            '--uri="agentoffice://connect?office=http%3A%2F%2F127.0.0.1%3A1"' 2>&1 || true)
+          hdiutil detach "$mnt" -quiet
+          echo "$out" | tail -10
+          echo "$out" | grep -qF '[invite] asks: connect to http://127.0.0.1:1 (link)' \
+            || { echo "::error::the signed app did not start (hardened runtime)"; exit 1; }
+          rm -rf "$d"
+
       # Windows: Vulkan (the engine's default there; Direct3D 12 when Vulkan is missing). The shader baker makes
       # Vulkan shaders on any computer with a GPU, so this Mac bakes them; Direct3D 12 shaders could only be baked
       # on Windows, and are compiled on the player's computer the first time instead.
@@ -151,6 +241,187 @@ jobs:
         with:
           name: agent-office-windows
           path: client/build/windows/agent-office-windows.zip
+          retention-days: 14
+
+  # The web build (decision 88): Godot's web template without threads, so any static host serves it (no COOP/COEP
+  # headers). The page's script runs first with a stand-in page (client/tests/web_shell.test.mjs). Linux exports the
+  # build with the "Web" preset (client/tools/web.mjs); then headless Chrome opens the page with ?demo=1, first in a
+  # background tab, and waits until the demo office is in and the picture holds still (client/tests/web_smoke.mjs),
+  # again on a 2x screen; it opens the soccer world and the padel club as a phone's browser would (no BPTC), and
+  # checks that a browser without WebGL 2 gets the page's notice. The runner has no GPU:
+  # Chrome draws with its software renderer (SwiftShader), slowly, so this checks the build, the page and the
+  # scripts, not the speed.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates (Linux)
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-dl
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download and check Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          for f in "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 -o "$f" "$base/$f"
+          done
+          grep -E " (Godot_v${GODOT_VERSION}-stable_linux\.x86_64\.zip|Godot_v${GODOT_VERSION}-stable_export_templates\.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+
+      - name: Install Godot and the web export templates
+        run: |
+          set -euo pipefail
+          cd ~/godot-dl
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -d ~/godot
+          tpl="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tpl"
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" "templates/web_nothreads_*" "templates/version.txt" -d ~/godot-tpl
+          cp ~/godot-tpl/templates/web_nothreads_release.zip ~/godot-tpl/templates/web_nothreads_debug.zip ~/godot-tpl/templates/version.txt "$tpl/"
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      # A fresh import every run (5 to 11 minutes here), with no cache of Godot's imported files. The import extracts a
+      # model's pictures (outside.glb's outside_0.jpg and others, which git ignores) only when it imports the model.
+      # With the imported files restored from a cache, it did not import outside.glb again, so its pictures were not
+      # there, and the export left them out ("No loader found" in the page).
+      - name: Import the project
+        run: |
+          set -o pipefail
+          perl -e 'alarm 1500; exec @ARGV' "$GODOT" --headless --path client --import 2>&1 | tail -20
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: The page's script, with a stand-in page (the watchdog, the notices); the release's version and workflow; the packs the build leaves out
+        run: node --test client/tests/web_shell.test.mjs client/tests/release_apps.test.mjs client/tests/web_holds.test.mjs
+
+      # The kids' gate (docs/worlds.md, "The school"): until the owner's OK, the web build this job uploads (every
+      # world's /play takes it) holds none of the school: web.mjs fails the export, and removes the build, when
+      # index.pck holds anything the Web preset leaves out (the school's packs, packs/school and packs/classmates, and
+      # its demo), by path or as a byte copy under another path (client/tools/web_holds.mjs; test_web.gd and the step
+      # above check the preset's filter). The server image's web build is the same export (server-image.yml).
+      - name: Export the web build
+        run: node client/tools/web.mjs --no-serve
+
+      - name: Download sizes (as sent, and with a host's gzip)
+        run: |
+          cd client/build/web
+          for f in index.wasm index.pck; do
+            echo "$f: $(stat -c %s "$f") bytes, $(gzip -9 -c "$f" | wc -c) with gzip"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-office-web
+          path: client/build/web
+          retention-days: 14
+
+      # The page first loads for 70 s in a background tab, its download slowed down: the browser runs no animation
+      # frames there, so the engine reports no progress, and the page must not take that for a stall (a minute). Then
+      # the tab comes to the front, and the office is in after 30 to 65 s more. The check that the picture holds still
+      # then waits 120 frames (the camera's fly-in counts at most 0.05 s a frame), and a frame takes 2.5 to 5.5 s
+      # here: 5 to 12 minutes. Hence 40 minutes.
+      - name: The demo office opens in headless Chrome (software drawing), after a start in a background tab
+        run: |
+          google-chrome --version
+          node client/tests/web_smoke.mjs --software --size 960x540 --hidden 70 --timeout 2400 --shot web-demo.png \
+            --shot-wait 5 --quiet
+
+      # A Mac's Retina screen (2 device pixels per CSS pixel, decision 92), at medium: the canvas and the 3D view have
+      # the screen's own pixels (a smaller view, stretched, blurred and sparkled), and the picture holds still there
+      # (compared at CSS pixels). ?quality=medium keeps medium for the pictures: Auto would step down to low here,
+      # where a frame takes seconds; the step above checks that Auto starts at medium on a fresh profile. 640x360 CSS
+      # pixels (1280x720 drawn; narrower is the phones' layout), and 70 frames before the pictures, not 120: the
+      # camera's fly-in needs up to 68 at 0.05 s a frame. The still limit is 30 %: in so small a picture the walking
+      # people and their pills cover more of it (19 to 26 % between pictures with the software renderer at medium on
+      # a Mac, 12 % at low, whose stretched view is softer); the camera's idle sway, what the check is for, changed
+      # 44 to 53 %.
+      - name: The demo office on a 2x screen at medium (software drawing)
+        run: >-
+          node client/tests/web_smoke.mjs --software --size 640x360 --dpr 2 --query 'demo=1&quality=medium'
+          --still-frames 70 --still-limit 0.3 --timeout 1500 --quiet
+
+      # The soccer world (?world=soccer), which the steps above never open: its stadium, its people and its lightmaps,
+      # which are Basis Universal HDR. WebGL's BPTC is hidden from the page (--no-bptc), as a phone's browser has
+      # none: the engine then unpacks the lightmaps to RGB9_E5 (4 bytes a texel), not to BC6H, and the run fails
+      # unless a texture array of that format is made. No still check: the players warm up and play. It takes about
+      # 50 s here (76 s on a Mac with the software renderer), so the job keeps its 60 minutes.
+      - name: The soccer world opens, its lightmaps unpacked as in a phone's browser (software drawing, no BPTC)
+        run: >-
+          node client/tests/web_smoke.mjs --software --size 960x540 --query 'world=soccer' --still-limit 0 --no-bptc
+          --timeout 900 --shot web-soccer.png --shot-wait 5 --quiet
+
+      # The padel club (?world=padel), which no step above opens either: its club, its people and its two lightmaps,
+      # Basis Universal HDR as the soccer ground's, so the run fails unless they are unpacked to RGB9_E5 with BPTC
+      # hidden. No still check: the players play padel. About as long as the soccer world's step (69 s here).
+      - name: The padel club opens, its lightmaps unpacked as in a phone's browser (software drawing, no BPTC)
+        run: >-
+          node client/tests/web_smoke.mjs --software --size 960x540 --query 'world=padel' --still-limit 0 --no-bptc
+          --timeout 900 --shot web-padel.png --shot-wait 5 --quiet
+
+      - name: A browser without WebGL 2 gets the page's notice
+        run: node client/tests/web_smoke.mjs --expect-notice --timeout 120 --quiet
+
+      # The school in a browser, in a web build of its own that no step uploads (the kids' gate: the uploaded build
+      # has no school). The Web preset without its last three patterns, the school's (packs/classmates/*,
+      # packs/school/*, demo/school.json: test_web.gd SCHOOL_GATE), and with the school's feature on (only a build
+      # with it opens the school: FeatureGate.FEATURE_ONLY), for this run only, so the build holds the classroom, its
+      # class and its demo, and opens them. Only the Web preset changes: the app presets leave the school out with the
+      # same patterns. Exported into its own folder (a few seconds: the project is imported). Without the school's
+      # pack (the open mirror leaves it out) there is nothing to check.
+      - name: A web build with the school, for the check below only (never uploaded)
+        if: hashFiles('packs/school/pack.json') != ''
+        run: |
+          set -euo pipefail
+          sed -i -e '/^name="Web"$/,/^\[preset\./ s#, packs/classmates/\*, packs/school/\*, demo/school\.json"$#"#' \
+            -e '/^name="Web"$/,/^\[preset\./ s/^custom_features=""$/custom_features="school"/' client/export_presets.cfg
+          web=$(sed -n '/^name="Web"$/,/^\[preset\./p' client/export_presets.cfg)
+          if git diff --quiet -- client/export_presets.cfg || grep -q -e 'packs/classmates/' -e 'packs/school/' -e 'demo/school' <<<"$web" \
+              || ! grep -qx 'custom_features="school"' <<<"$web"; then
+            echo "::error::the Web preset's filter does not end with the school's three patterns, or it has custom features"
+            exit 1
+          fi
+          mkdir -p client/build/web-school
+          set +e
+          perl -e 'alarm 1200; exec @ARGV' "$GODOT" --headless --path client --export-release Web build/web-school/index.html \
+            > web-school-export.log 2>&1
+          code=$?
+          set -e
+          git checkout -- client/export_presets.cfg
+          tail -5 web-school-export.log
+          if [ "$code" -ne 0 ] || [ ! -f client/build/web-school/index.pck ]; then
+            echo "::error::the web build with the school failed (exit $code)"
+            exit 1
+          fi
+          echo "index.pck: $(stat -c %s client/build/web-school/index.pck) bytes; the uploaded build's: $(stat -c %s client/build/web/index.pck)"
+
+      # The school's classroom (?world=school) in that build: its room, its class of 13 (not the office's demo: the
+      # school's feature is on) and its two lightmaps, Basis Universal HDR as the clubs', so the run fails unless they
+      # are unpacked to RGB9_E5 with BPTC hidden. No still check: the children move about.
+      - name: The school's classroom opens in that build, its lightmaps unpacked as in a phone's browser (no BPTC)
+        if: hashFiles('packs/school/pack.json') != ''
+        run: >-
+          node client/tests/web_smoke.mjs --dir client/build/web-school --software --size 960x540 --query 'world=school'
+          --people 13 --still-limit 0 --no-bptc --timeout 900 --shot web-school.png --shot-wait 5 --quiet
+
+      - name: Keep the picture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-demo-picture
+          path: |
+            web-demo.png
+            web-soccer.png
+            web-padel.png
+            web-school.png
+          if-no-files-found: ignore
           retention-days: 14
 
   # The parts that differ on Windows, checked there with the editor binary: test_net runs every connection check,
@@ -188,7 +459,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: client/.godot/imported
-          key: godot-imported-${{ env.GODOT_VERSION }}-windows-${{ hashFiles('client/project.godot', 'client/**/*.import', 'packs/default/**') }}
+          key: godot-imported-${{ env.GODOT_VERSION }}-windows-${{ hashFiles('client/project.godot', 'client/**/*.import', 'packs/default/**', 'packs/padel/**', 'packs/soccer/**', 'packs/school/**', 'packs/athletes/**', 'packs/classmates/**') }}
           restore-keys: godot-imported-${{ env.GODOT_VERSION }}-windows-
 
       # A fresh import takes about 13 minutes here. It used to hang at floor2.glb, whose materials used pictures that
@@ -230,13 +501,42 @@ jobs:
             Write-Host "::error::the keychain checks did not run on Windows"; exit 1
           }
           if ($code -ne 0) { Write-Host "::error::the connection checks failed ($code)"; exit 1 }
+          # as client/tests/run.sh: a script error stops a check part way, and the test can still end with 0
+          $err = Select-String -CaseSensitive -Path net.log -Pattern "SCRIPT ERROR|Parse Error|Failed to load script" | Select-Object -First 1
+          if ($err) { Write-Host "::error::the connection checks hit a script error: $($err.Line)"; exit 1 }
+          if (-not (Select-String -Path net.log -Pattern "^test_net: \d+ checks, (0 failed|ok)" -Quiet)) {
+            Write-Host "::error::the connection checks did not reach their final line with every check passed"; exit 1
+          }
+
+      - name: Invite links on Windows (the links, the registration's file, two copies of the app handing a link over)
+        shell: pwsh
+        run: |
+          $runs = @(
+            @{ name = "test_invite_link"; args = @("--headless", "--path", "client", "--script", "res://tests/test_invite_link.gd") },
+            @{ name = "test_invite_flow"; args = @("--headless", "--path", "client", "res://tests/test_invite_flow.tscn") }
+          )
+          foreach ($r in $runs) {
+            $a = $r.args
+            & $env:GODOT @a 2>&1 | Tee-Object -FilePath "$($r.name).log" | Select-Object -Last 20
+            $code = $LASTEXITCODE
+            if (-not (Select-String -Path "$($r.name).log" -Pattern "^$($r.name): \d+ checks" -Quiet)) {
+              Write-Host "::error::$($r.name) did not finish"; exit 1
+            }
+            if ($code -ne 0) { Write-Host "::error::$($r.name) failed ($code)"; exit 1 }
+            # as client/tests/run.sh: a script error stops a check part way, and the test can still end with 0
+            $err = Select-String -CaseSensitive -Path "$($r.name).log" -Pattern "SCRIPT ERROR|Parse Error|Failed to load script" | Select-Object -First 1
+            if ($err) { Write-Host "::error::$($r.name) hit a script error: $($err.Line)"; exit 1 }
+            if (-not (Select-String -Path "$($r.name).log" -Pattern "^$($r.name): \d+ checks, (0 failed|ok)" -Quiet)) {
+              Write-Host "::error::$($r.name) has failed checks"; exit 1
+            }
+          }
 
   # The Windows app starts on Windows, reads its files and loads the demo office (headless: the runner has no GPU,
   # so this checks the build and the scripts, not the drawing).
   windows-smoke:
     needs: macos
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -260,3 +560,41 @@ jobs:
             Write-Host "::error::the demo office's people never came in"; exit 1
           }
           if ($p.ExitCode -ne 0) { Write-Host "::error::the app quit with $($p.ExitCode)"; exit 1 }
+
+      # The run above registered agentoffice: links for this person (client/app/net/link_scheme.gd). Then the app
+      # as Windows starts it for a link (plus --headless and a frame limit for the runner): it asks about the link's
+      # office, and the --demo after the link is not followed (a link start follows no other user argument).
+      - name: The app takes invite links (its registration, a link at start)
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "app\Agent Office.exe").Path
+          $key = "HKCU:\Software\Classes\agentoffice"
+          $want = "`"$exe`" -- `"--uri=%1`""
+          $cmd = (Get-ItemProperty -Path "$key\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
+          Write-Host "agentoffice: links run $cmd"
+          if ($cmd -ne $want) { Write-Host "::error::agentoffice: links run '$cmd', not '$want'"; exit 1 }
+          if ((Get-ItemProperty -Path $key).'URL Protocol' -ne "") { Write-Host "::error::the key is not a URL protocol"; exit 1 }
+          $log = Join-Path $env:APPDATA "Godot\app_userdata\Agent Office\logs\godot.log"
+          $argv = @("--headless", "--quit-after", "300", "--", "--uri=agentoffice://connect?office=http%3A%2F%2F127.0.0.1%3A1", "--demo")
+          $p = Start-Process -FilePath $exe -ArgumentList $argv -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "::error::the app did not quit"; exit 1 }
+          if (Test-Path $log) { Get-Content $log -Tail 20 }
+          if (-not (Select-String -Path $log -SimpleMatch -Pattern "[invite] asks: connect to http://127.0.0.1:1 (link)" -Quiet)) {
+            Write-Host "::error::a link did not start the app with its office filled in"; exit 1
+          }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: client/tools/windows
+          path: src
+
+      # The release's installer (client/tools/windows/agent-office.iss), made from this build and tried: a silent
+      # install for this person, the links registered before the first start, the installed app with the demo
+      # office, and a silent uninstall that leaves nothing behind.
+      - name: The installer, made and tried
+        shell: pwsh
+        run: |
+          & ./src/client/tools/windows/check_installer.ps1 -SourceDir app -OutDir installer
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

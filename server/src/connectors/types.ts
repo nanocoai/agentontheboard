@@ -64,6 +64,10 @@ export interface ConnectorContext {
   now(): number;
   /** Reads the source's token from the environment variable named in config (never logged). */
   token(): string | null;
+  /** The source's token when it may have to be fetched or renewed first (a GitHub App's installation token). */
+  freshToken?(): Promise<string | null>;
+  /** GitHub refused a token from freshToken (401): the next freshToken gets a new one. */
+  tokenRefused?(token: string): void;
   secret(): string | null;
   cache: VerdictCache;
 }

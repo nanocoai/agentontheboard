@@ -9,6 +9,9 @@ extends EditorExportPlugin
 ## out by the export presets.
 ## Godot still writes its own bookkeeping files (project.binary and the caches in res://.godot/); the client
 ## mounts a pack without replacing files it already has, so those never take the app's place.
+## An export of the app itself (no AO_PACK_ONLY, no ao_pack feature) gets a new build id instead
+## (PipelineWarmer.BUILD_ID): the warm notes of its scenes are keyed on it, so an update makes them cold again (on
+## Android the executable's path names no file, so nothing else tells two builds apart).
 
 var _keep := ""
 var _ignore: PackedStringArray = []
@@ -18,10 +21,12 @@ func _get_name() -> String:
 	return "AgentOfficePackOnly"
 
 
-func _export_begin(_features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
+func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
 	_keep = ""
 	var id := OS.get_environment("AO_PACK_ONLY")
 	if id.is_empty():
+		if not "ao_pack" in features:
+			add_file(PipelineWarmer.BUILD_ID, new_build_id().to_utf8_buffer(), false)
 		return
 	for dir in ["res://packs/%s/" % id, "res://packs/private/%s/" % id]:
 		if FileAccess.file_exists(dir + "pack.json"):
@@ -38,6 +43,11 @@ func _export_begin(_features: PackedStringArray, _is_debug: bool, _path: String,
 			if not t.is_empty() and not t.begins_with("#"):
 				_ignore.append(t)
 	print("[pack export] keeping only %s%s" % [_keep, (" (ignoring %s)" % ", ".join(_ignore)) if not _ignore.is_empty() else ""])
+
+
+## A build id: the export's time in seconds and 6 random bytes in hex ("<seconds>-<12 hex digits>").
+static func new_build_id() -> String:
+	return "%d-%s" % [int(Time.get_unix_time_from_system()), Crypto.new().generate_random_bytes(6).hex_encode()]
 
 
 func _export_file(path: String, _type: String, _features: PackedStringArray) -> void:

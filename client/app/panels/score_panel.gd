@@ -31,9 +31,27 @@ func _init() -> void:
 	watch = PackedStringArray(["scores"])
 
 
+## The tabs this office has: all four in an office (one that turns Ask why off still shows the tab, which says so); a
+## sport world has Ask why only where it takes questions (has_ask_why).
+static func shown_tabs() -> Array:
+	var ask := has_ask_why()
+	return TABS.filter(func(t: Array) -> bool: return ask or t[0] != "ask")
+
+
+## True where the score has its Ask why tab: always in an office; in a sport world only where the club turns it on
+## (office.features.ask_why: off by default, as the server's answers speak of work), as a client hides what is off.
+static func has_ask_why() -> bool:
+	return not WorldWords.is_club() or bool((Feed.office().get("features", {}) as Dictionary).get("ask_why", true))
+
+
+## What the score button holds (the menu's, your own card's): Ask why too where the score has the tab.
+static func holds() -> String:
+	return "paid · not paid · ask why" if has_ask_why() else "paid · not paid"
+
+
 func setup(arg: String) -> void:
 	var a := arg.split(":", true, 1)
-	var tabs := TABS.map(func(t: Array) -> String: return t[0])
+	var tabs := TABS.map(func(t: Array) -> String: return t[0])   # a tab the score hides opens Paid (build)
 	if a.size() == 2:
 		person = a[0]
 		_tab = a[1] if a[1] in tabs else "paid"
@@ -52,7 +70,7 @@ func build() -> void:
 	var me := OfficeActions.me()
 	var p := who()
 	if p.is_empty():
-		set_titles("My score", "Sign in as a member of this office to see your score.")
+		set_titles("My score", WorldWords.of("Sign in as a member of this office to see your score."))
 		return
 	var own := p == me
 	var s := Feed.score(p)
@@ -61,8 +79,10 @@ func build() -> void:
 	set_titles("My score" if own else "%s's score" % Words.name_of(p),
 		"%s · %s XP · %d paid lines · %d not paid this week" % [Ui.coins(int(s.get("coins", 0))),
 			Ui.number(int(s.get("xp", 0))), hist.size(), np.size()])
+	if not shown_tabs().any(func(t: Array) -> bool: return t[0] == _tab):
+		_tab = "paid"   # Ask why, turned off while open
 	var tabs := Ui.hbox(4)
-	for t: Array in TABS:
+	for t: Array in shown_tabs():
 		var b := Ui.button(t[1], "Tab")
 		b.toggle_mode = true
 		b.button_pressed = _tab == t[0]
@@ -78,18 +98,18 @@ func build() -> void:
 			for h: Dictionary in hist:
 				body.add_child(PersonCard.history_line(h))
 			if not hist.is_empty():
-				body.add_child(Ui.label("Newest first, the last %d lines. 🔒 = private work: only the rule and the amount show."
-					% hist.size(), "Small", true))
+				body.add_child(Ui.label(WorldWords.of("Newest first, the last %d lines. 🔒 = private work: only the rule and the amount show.",
+					[hist.size()]), "Small", true))
 		"np":
 			_not_paid_tab(p, own, s, np)
 		"how":
 			for line: String in [
-				"XP comes from work: merges, reviews, fast answers, finished tasks and more. The office's own rules say how much (❓ How coins work).",
-				"Keeping someone waiting costs XP after a grace time, a little every hour, up to a limit.",
-				"Coins are your XP plus gifts (a welcome, the weekly gift, hellos, matches you win), minus what you spend in the shop.",
+				WorldWords.of("XP comes from work: merges, reviews, fast answers, finished tasks and more. The office's own rules say how much (❓ How coins work)."),
+				WorldWords.of("Keeping someone waiting costs XP after a grace time, a little every hour, up to a limit."),
+				WorldWords.of("Coins are your XP plus gifts (a welcome, the weekly gift, hellos, matches you win), minus what you spend in the shop."),
 				"Spending never lowers your XP or your level."]:
 				body.add_child(Ui.label("•  " + line, "", true))
-			body.add_child(Ui.button("❓ The office's rules", "Ghost", func() -> void: hud.open_panel("rules")))
+			body.add_child(Ui.button(WorldWords.of("❓ The office's rules"), "Ghost", func() -> void: hud.open_panel("rules")))
 		"ask":
 			_ask_tab(p, own, s)
 
@@ -125,7 +145,7 @@ static func not_paid_line(l: Dictionary) -> Control:
 	row.add_child(when)
 	var v := Ui.vbox(1)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var what := "🔒 Private work" if l.get("redacted", false) else String(l.get("text", ""))
+	var what := WorldWords.of("🔒 Private work") if l.get("redacted", false) else String(l.get("text", ""))
 	if what.is_empty():
 		what = String(l.get("rule", "")).replace("_", " ").capitalize()
 	var t := Ui.label(what, "", true)
@@ -143,12 +163,12 @@ func _ask_tab(p: String, own: bool, s: Dictionary) -> void:
 		body.add_child(Sheet.none("Only %s can ask about %s's score, when signed in." % [Words.name_of(p), Words.name_of(p)]))
 		return
 	if not OfficeActions.can("ask_why"):
-		body.add_child(Sheet.none("This office does not take questions about scores."))
+		body.add_child(Sheet.none(WorldWords.of("This office does not take questions about scores.")))
 		return
 	body.add_child(Ui.label("Ask about your own coins and XP. The answer uses your data above and the rules.", "Muted", true))
 	var te := TextEdit.new()
 	te.name = "Question"
-	te.placeholder_text = PLACEHOLDER
+	te.placeholder_text = WorldWords.of(PLACEHOLDER)
 	te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	te.custom_minimum_size = Vector2(0, 78)
 	te.add_theme_font_size_override("font_size", 16)
@@ -230,7 +250,7 @@ func _qa(a: Dictionary) -> Control:
 	var ans := String(a.get("answer", ""))
 	if ans.is_empty():
 		v.add_child(Ui.label(SENT if String(a.get("state", "")) == "sent" else
-			"⏳ Working on it: the answer shows here in a minute or two.", "Muted", true))
+			WorldWords.of("⏳ Working on it: the answer shows here in a minute or two."), "Muted", true))
 	else:
 		for para: String in ans.split("\n\n", false):
 			var l := Ui.label(para, "", true)

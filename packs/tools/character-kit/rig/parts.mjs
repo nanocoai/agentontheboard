@@ -133,7 +133,7 @@ export function mergeParts(THREE, parts, names = BONE_NAMES) {
   for (const p of parts) { if (!groups.has(p.material)) groups.set(p.material, []); groups.get(p.material).push(p); }
   const out = [];
   for (const [material, list] of groups) {
-    const textured = !!(material.map || material.normalMap || material.emissiveMap);
+    const textured = !!(material.map || material.normalMap || material.emissiveMap || material.roughnessMap);
     const geos = list.map((p) => weldGeometry(THREE, p.geometry, textured)); // three's RoundedBoxGeometry (and others) come unindexed
     let nv = 0, ni = 0; for (const g of geos) { nv += g.attributes.position.count; ni += g.index.count; }
     const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = textured ? new Float32Array(nv * 2) : null, si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), ix = new Uint32Array(ni);

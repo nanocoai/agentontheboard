@@ -24,6 +24,12 @@ export const AURA_FX = ['ring', 'sparkles', 'lightning', 'galaxy'];
 export const HIT = { debris: ['keys', 'feathers', 'crumbs', 'sparks', 'glass', 'water', 'bubbles'], sound: ['clack', 'squeak', 'crunch', 'boing', 'splat', 'clang', 'zap', 'thud'], grabs: ['keyboard'] };
 export const HEAD = { centre: [0, -0.25, 0], radius: 0.25 }; // the reference head under a hat's anchor
 export const DESK_PARTS = ['monitor', 'keyboard']; // standard parts of a desk that gear replaces or a desk set hides
+// Worlds (spec/docs/packs.md "Themes" and "Sport gear"): the themes phase 1 knows, a shirt's patterns, the client's
+// celebrations
+export const THEMES = ['office', 'soccer', 'padel'];
+export const SHIRT_PATTERNS = ['plain', 'stripes', 'hoops', 'sash', 'halves'];
+export const CELEBRATIONS = ['knee-slide', 'airplane', 'backflip'];
+export const SHELF = { width: 0.45, height: 0.6 }; // a trophy on the world's trophy shelf
 const MM = 0.002; // 2 mm: how close "at the origin" must be
 
 const r3 = (v) => +v.toFixed(3);
@@ -80,8 +86,10 @@ export function modelRules(item, m) {
   const slot = item.slot, kind = item.kind;
   if (slot === 'hat') {
     centredX();
-    // it rests on the head: something above the top of the head, nothing deep inside the reference head
-    if (!near((x, y, z) => Math.hypot(x, z) < 0.12 && y > -0.03)) P.push('nothing rests on the top of the head (around the origin)');
+    // it rests on the head: something above the top of the head (a band goes round it instead: something on the head's
+    // side), nothing deep inside the reference head
+    if (item.band) { if (!near((x, y, z) => y < -0.02 && y > -0.2 && Math.abs(Math.hypot(x, y - HEAD.centre[1], z) - HEAD.radius) < 0.03)) P.push('a band goes round the head: nothing lies on the reference head below the top'); }
+    else if (!near((x, y, z) => Math.hypot(x, z) < 0.12 && y > -0.03)) P.push('nothing rests on the top of the head (around the origin)');
     let deep = 0; for (let i = 0; i < pts.length; i += 3) { const d = Math.hypot(pts[i] - HEAD.centre[0], pts[i + 1] - HEAD.centre[1], pts[i + 2] - HEAD.centre[2]); deep = Math.max(deep, HEAD.radius - d); }
     if (deep > 0.015) P.push(`${r3(deep)} m inside the reference head (a 0.5 m head under the origin): it must rest on it`);
     if (y0 < -0.42) P.push(`it reaches ${r3(y0)} m below the top of the head`);
@@ -98,14 +106,46 @@ export function modelRules(item, m) {
     if (!Number.isInteger(w) || w < 1 || w > 5) P.push('stats.weight must be a whole number from 1 to 5');
     if (len != null && !(len >= 0.2 && len <= 1.6)) P.push(`stats.length ${len} must be 0.2 to 1.6 m (the grip to the striking end, as swung)`);
     else if (len != null && len > (y1 + 0.05) * 1.15) P.push(`stats.length ${len} m reaches past the model's striking end (${r3(y1 * 1.15)} m as swung, 1.15 x)`);
+  } else if (slot === 'feet') { // the shoe for the foot at +X: the origin on the floor under the ankle, the toes to +Z
+    onFloor('the sole on the floor');
+    if (Math.abs(cx) > 0.025) P.push(`the ankle must be over the middle of the sole: the model's middle is ${r3(cx)} m off in x`);
+    if (cz < -0.01 || cz > 0.1) P.push(`the toes go to +Z: the model's middle is ${r3(cz)} m from the ankle in z (0 to 0.1)`);
+    if (z1 - z0 < 0.18 || z1 - z0 > 0.34) P.push(`${r3(z1 - z0)} m long: a shoe for the default cast is 0.18 to 0.34 m long`);
+    if (x1 - x0 > 0.24) P.push(`${r3(x1 - x0)} m wide, over 0.24 m for a shoe`);
+    if (y1 > 0.3) P.push(`${r3(y1)} m tall, over 0.3 m for a shoe`);
+  } else if (slot === 'hands') { // the glove or band for the hand at +X: the origin in the middle of the hand, the forearm to -X
+    if (distanceTo(m, [0, 0, 0]) > 0.12) P.push('nothing near the hand (the origin)');
+    if (x1 > 0.15) P.push(`it reaches ${r3(x1)} m past the hand's middle (at most 0.15): the forearm is at -X`);
+    if (Math.max(x1 - x0, y1 - y0, z1 - z0) > 0.36) P.push('over 0.36 m: too big for a hand');
+  } else if (slot === 'neck') { // round the body at the origin's height (a body 0.66 m across), ends that hang down
+    centredX();
+    let inside = 0; for (let i = 0; i < pts.length; i += 3) if (Math.abs(pts[i + 1]) < 0.05 && Math.hypot(pts[i] / 1.08, pts[i + 2]) < 0.3) inside++;
+    if (inside) P.push('it goes through the body: nothing within 0.3 m of the middle at the origin\'s height');
+    if (!(y0 < 0 && y1 > 0)) P.push(`the origin must be at its height (it spans ${r3(y0)} to ${r3(y1)} m in y)`);
+    if (x1 - x0 > 1.0) P.push(`${r3(x1 - x0)} m wide, over 1 m`);
+  } else if (slot === 'shirt') { // the shop's picture of a shirt (the client draws the shirt on the person from `shirt`)
+    centredX(); onFloor('the hem');
+    if (x1 - x0 > 1.2 || y1 > 0.9) P.push('a shirt for the default cast is at most 1.2 m across with its sleeves and 0.9 m tall');
+  } else if (slot === 'racket') { // a padel racket: the grip's end at the origin, the head up, the face to +Z
+    if (distanceTo(m, [0, 0, 0]) > 0.02) P.push('the end of the grip must be at the origin');
+    centredX();
+    if (y0 < -0.01) P.push(`the racket goes ${r3(-y0)} m below the end of its grip`);
+    if (y1 < 0.4 || y1 > 0.5) P.push(`${r3(y1)} m long: a padel racket is 0.4 to 0.5 m long (the head up, +Y)`);
+    if (x1 - x0 > 0.3) P.push(`${r3(x1 - x0)} m wide, over 0.3 m for a racket's head`);
+    if (z1 - z0 > 0.08) P.push(`${r3(z1 - z0)} m thick, over 0.08 m: the face is to +Z`);
   } else if (kind === 'desk') {
     onFloor('it stands on its bottom'); centredX();
     if (Math.abs(cz) > 0.01) P.push(`the anchor must be in the middle: the model's middle is ${r3(cz)} m off in z`);
-    if (item.replaces != null && !DESK_PARTS.includes(item.replaces)) P.push(`replaces "${item.replaces}" must be one of ${DESK_PARTS.join(', ')}`);
-    if ((item.place || 'desk') === 'desk') {
-      const gear = item.replaces != null, maxW = gear ? 1.2 : 0.45; // gear stands in place of the monitor or keyboard
-      if (x1 - x0 > maxW + 1e-3) P.push(`${r3(x1 - x0)} m wide, over ${maxW} m for a desk item${gear ? ' (gear)' : ''}`);
-    } else if (y1 > 1.2 + 1e-3) P.push(`${r3(y1)} m tall, over 1.2 m for a floor item`);
+    if (item.place === 'shelf') { // a trophy on the world's trophy shelf
+      if (x1 - x0 > SHELF.width + 1e-3) P.push(`${r3(x1 - x0)} m wide, over ${SHELF.width} m for the trophy shelf`);
+      if (y1 > SHELF.height + 1e-3) P.push(`${r3(y1)} m tall, over ${SHELF.height} m for the trophy shelf`);
+    } else {
+      if (item.replaces != null && !DESK_PARTS.includes(item.replaces)) P.push(`replaces "${item.replaces}" must be one of ${DESK_PARTS.join(', ')}`);
+      if ((item.place || 'desk') === 'desk') {
+        const gear = item.replaces != null, maxW = gear ? 1.2 : 0.45; // gear stands in place of the monitor or keyboard
+        if (x1 - x0 > maxW + 1e-3) P.push(`${r3(x1 - x0)} m wide, over ${maxW} m for a desk item${gear ? ' (gear)' : ''}`);
+      } else if (y1 > 1.2 + 1e-3) P.push(`${r3(y1)} m tall, over 1.2 m for a floor item`);
+    }
   } else if (slot === 'deskset') {
     onFloor('the desk stands on the floor'); centredX();
     if (Math.abs(cz) > 0.03) P.push(`the anchor must be the middle of the desk: the model's middle is ${r3(cz)} m off in z`);
@@ -154,7 +194,7 @@ export function importOrder(name) {
   const w = String(name).replace(/[\d_\s]+$/, '').toLowerCase();
   return IMPORT_ORDERS.find((o) => w.includes('$' + o) || w.endsWith('-' + o) || w.endsWith('_' + o)) || null;
 }
-const moves = (item) => item.kind === 'desk' || item.kind === 'office' || item.kind === 'collectible' || ['deskset', 'chair', 'hat', 'back'].includes(item.slot);
+const moves = (item) => item.kind === 'desk' || item.kind === 'office' || item.kind === 'collectible' || ['deskset', 'chair', 'hat', 'back', 'neck'].includes(item.slot);
 
 // an item's motion against its model; m from readModel() (null: no model)
 export function motionRules(item, m) {
@@ -216,7 +256,27 @@ export function checkItem(dir, item, pack) {
   if (!/^[a-z0-9][a-z0-9_-]*$/.test(item.id || '')) P(`id "${item.id}" must match ^[a-z0-9][a-z0-9_-]*$`);
   if (!item.name) P('no name');
   const icon = file(item.icon, 'icon'); if (icon) for (const p of pictureRules(icon, 256, 256, true)) P('icon: ' + p);
-  const needsModel = (item.kind === 'wearable' && item.slot !== 'aura') || item.kind === 'desk' || item.kind === 'office' || item.slot === 'deskset' || item.slot === 'chair';
+  const needsModel = (item.kind === 'wearable' && item.slot !== 'aura') || item.kind === 'desk' || item.kind === 'office' || item.slot === 'deskset' || item.slot === 'chair' || item.slot === 'racket';
+  if (item.themes != null) { // the worlds it is for (spec/docs/packs.md "Themes")
+    if (!Array.isArray(item.themes) || !item.themes.length || !item.themes.every((t) => typeof t === 'string' && /^[a-z][a-z0-9_-]*$/.test(t))) P('themes must be a list of theme ids (office, soccer, padel)');
+    else for (const t of item.themes) if (!THEMES.includes(t)) out.warnings.push(`theme "${t}" is not one the apps know yet (${THEMES.join(', ')})`);
+  }
+  if (item.slot === 'shirt') { // how the client draws it on the person
+    const sh = item.shirt;
+    if (!sh || typeof sh !== 'object') P('a shirt says how it looks: shirt { pattern, colours, number }');
+    else {
+      if (!SHIRT_PATTERNS.includes(sh.pattern)) P(`shirt.pattern "${sh.pattern}" must be one of ${SHIRT_PATTERNS.join(', ')}`);
+      if (!Array.isArray(sh.colours) || sh.colours.length < 2 || sh.colours.length > 3 || !sh.colours.every((c) => /^#[0-9a-fA-F]{6}$/.test(c))) P('shirt.colours must be 2 or 3 colours "#rrggbb" (the main one, the second, the number\'s)');
+      if (!Number.isInteger(sh.number) || sh.number < 0 || sh.number > 99) P('shirt.number must be a whole number from 0 to 99');
+    }
+  }
+  if (item.kind === 'emote') {
+    if (item.slot !== 'celebration') P('a celebration has slot "celebration"');
+    if (!CELEBRATIONS.includes(item.act)) P(`act "${item.act}" must be one of the apps' celebrations (${CELEBRATIONS.join(', ')})`);
+  }
+  if (item.keeper != null && (item.slot !== 'hands' || typeof item.keeper !== 'boolean')) P('keeper: true is for gloves (slot hands)');
+  if (item.band != null && (item.slot !== 'hat' || typeof item.band !== 'boolean')) P('band: true is for a hat that goes round the head');
+  if (item.place === 'shelf' && item.kind !== 'desk') P('a trophy for the shelf is kind desk, place shelf');
   if (needsModel) {
     const f = file(item.model, 'model');
     if (f) {

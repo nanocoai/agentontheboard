@@ -4,15 +4,17 @@ extends CanvasLayer
 ## level, who is watching and the menu (top right), the leaderboard, the ticker of events (bottom), Shop and Clap
 ## (bottom right), a help line, toasts, and the panels (one at a time). TV mode keeps only the mark and the ticker.
 ##
-## Keys: M menu, L leaderboard, W waits, V velocity, N what's new, R rules, P my card, S shop, Space clap, H help, Esc closes
-## the panel (then the camera lets go, in main).
-## Tests and pictures: --panel=menu|waits|card:<id>|score|rules|velocity|news|hello:<id>|padel|leaderboard opens it at
-## start.
+## Keys: M menu, L leaderboard, W waits, V velocity, N what's new, R rules, P my card, S shop, O the office board,
+## Space clap, H help, Esc closes the panel (then the camera lets go, in main).
+## Tests and pictures: --panel=menu|waits|card:<id>|score|rules|velocity|news|hello:<id>|padel|leaderboard|board opens
+## it at start (board:<filter>, board:new or board:<thread id> for the board).
 
 signal leave_requested
+signal sign_out_requested   ## the office in a browser: end its sign-in (the menu's Sign out)
 signal light_requested
 signal tv_requested
 signal padel_requested(opts: Dictionary)   ## open the padel game (PadelGame.open)
+signal soccer_requested(opts: Dictionary)  ## watch the world's soccer match (SoccerWatch.open; the stadium's button)
 
 const PANELS := {
 	"menu": preload("res://app/panels/menu_panel.gd"),
@@ -29,12 +31,21 @@ const PANELS := {
 	"padel": preload("res://app/padel/padel_sheet.gd"),
 	"leaderboard": preload("res://app/panels/leaderboard_sheet.gd"),   # the phone layout's; elsewhere the HUD's box
 	"about": preload("res://app/panels/about_panel.gd"),
+	"board": preload("res://app/board/board_panel.gd"),
+	"activity": preload("res://app/activity/activity_panel.gd"),
+	"proof": preload("res://app/activity/proof_panel.gd"),
 }
 const HELP := "Drag · scroll · click a person or the shop · S shop · keys 1–0 · Esc"   # the web's, short
 const CLAP_EVERY_S := 0.35
+## The padel game asked for while the people load (the office's or a club's): the padel sheet's note while it waits
+## (the sheet must stay open: closed, the game is not opened, main.gd)
+const GAME_WAITS := "Keep this open: the game opens once everyone is in"
+const BOARD_WAIT_S := 1.5   ## a burst of board events or waits asks the board for its count once, this long after
 
 var office: Office
 var live := false
+var game_waits := false   ## main.gd: the padel game asked for waits for the people; the padel sheet says so
+var status_pill: Control = null   ## the connection pill ("Reconnecting…", main.gd): a pill at the top keeps under it
 
 var root: Control
 var leaderboard: Leaderboard
@@ -63,11 +74,17 @@ var _last_clap := 0.0
 var _hello_for := ""
 var _fol: Button                    ## "🎥 Following X · Esc to let go" or "🔍 Focus Room N · Esc or tap outside to go back"
 var _fol_key := "-"
+var _room_key: Array = []           ## a framed room, the connection pill, the banner: what the middle's pills stand for
 var _newv: Button                   ## "✨ New version of the office": the office's packs changed while it is open
 var _version := ""
 var _mark_badge: HexBadge
 var _mid: VBoxContainer             ## the hello button and the follow hint
-var _bottom_plate: PanelContainer   ## Shop and Clap (a pill on the phone layout)
+var _bottom_plate: PanelContainer   ## Board, Shop and Clap (a pill on the phone layout)
+var board: BoardState               ## the office's board (BoardPanel); null when the office has none (the demo office)
+var _board_btn: Button
+var _board_at := 0.0                ## when to ask the board for its count again (0: nothing asked)
+var _drafts := {}                   ## drafts(): what the viewer is writing here, for the person _drafts_for
+var _drafts_for := ""
 
 
 func _ready() -> void:
@@ -88,13 +105,25 @@ func _ready() -> void:
 	root.add_child(toasts)
 	Feed.changed.connect(func(s: PackedStringArray) -> void:
 		refresh()
+		if "waits" in s:
+			_board_soon()
 		if "office" in s:
-			_check_version())
+			_check_version()
+		if "viewer" in s:
+			drafts())   # another person signed in: their drafts go now
 	Feed.event_arrived.connect(_on_event)
 	if office != null:
 		office.told.connect(func(who: String, text: String) -> void:
 			ticker.add_line("demo" if OfficeActions.local else "LIVE", who, text, "", Color.WHITE))
 	refresh()
+	if live:
+		HealthSync.start(self)   # a sport world: Health Connect's days, sent while the app is open
+	if live and Link.has_board():
+		set_board(BoardState.new(Link.board))
+		if Bench.args.has("e2e-board") and OS.is_debug_build():
+			var e2e := BoardE2E.new()
+			e2e.hud = self
+			add_child(e2e)
 	_apply_layout()
 	Layout.changed.connect(_apply_layout)
 	root.get_viewport().size_changed.connect(_apply_layout)
@@ -246,6 +275,11 @@ func _build_bottom() -> void:
 	_bottom_plate.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_bottom_plate.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_bottom_plate)
+	_board_btn = Ui.button("📋  Board", "", func() -> void: toggle_panel("board"))
+	_board_btn.name = "BoardButton"
+	_board_btn.tooltip_text = WorldWords.of("The office board: threads, asks and answers (O)")
+	_board_btn.visible = false
+	_bottom_right.add_child(_board_btn)
 	var shop := Ui.button("🛍️  Shop", "Mint", func() -> void: toggle_panel("shop"))
 	shop.tooltip_text = "The shop (S)"
 	shop.visible = _feature("shop")
@@ -277,9 +311,10 @@ func _build_bottom() -> void:
 
 ## The HUD for the layout (Layout): on the phone layout, as the web's mobile rules, a compact mark at the top left,
 ## the menu button (44 points) at the top right, Shop and Clap in a pill at the bottom right, the ticker's last two
-## lines above it across the screen, the hello button and the follow hint above the ticker, and toasts under the
-## top bar; the coins chip, the waits chip, who watches, the leaderboard (a panel from the menu) and the help line
-## are left out, as on the web. Everything keeps clear of the notch and the home bar.
+## lines above it across the screen, the hello button and the follow hint above the ticker (a phone held sideways
+## too, as the web's), and toasts under the top bar; the coins chip, the waits chip, who watches, the leaderboard (a
+## panel from the menu) and the help line are left out, as on the web. Everything keeps clear of the notch and the
+## home bar. Around a framed room (the padel club's match view) HudRoom places the pills and the ticker.
 func _apply_layout() -> void:
 	var phone := Layout.phone
 	var ins := Layout.insets
@@ -309,27 +344,22 @@ func _apply_layout() -> void:
 		ticker.offset_left = 8.0 + ins.x
 		ticker.offset_bottom = -(bar + 8.0) if not Layout.landscape else -(12.0 + ins.w)
 		ticker.grow_horizontal = Control.GROW_DIRECTION_END
-		ticker.custom_minimum_size.x = minf(380.0, vp.x * 0.44) if Layout.landscape else vp.x - 16.0 - ins.x - ins.z
+		ticker.custom_minimum_size.x = minf(380.0, (vp.x - ins.x - ins.z) * 0.44) if Layout.landscape else vp.x - 16.0 - ins.x - ins.z
 		ticker.lines(2, ticker.custom_minimum_size.x - 130.0, true)
-		_mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		_mid.offset_bottom = -(bar + 90.0)
-		_mid.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	else:
 		ticker.custom_minimum_size.x = 0.0
 		ticker.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 		ticker.offset_bottom = -18
 		ticker.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		ticker.lines(Ticker.MAX, 380.0, false)
-		_mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		_mid.offset_top = 58
-		_mid.grow_vertical = Control.GROW_DIRECTION_END
 	ticker.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_mid.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_help.visible = not phone and not _tv and _help_clear
 	toasts.offset_top = (58.0 + ins.y) if phone else 104.0
 	_waits_chip.visible = _waits_chip.visible and not phone
 	if phone and leaderboard.visible:
 		leaderboard.visible = false
+	_fit_banner()
+	HudRoom.place(self)
 
 
 # --- state from the feed -----------------------------------------------------------------------------------------
@@ -338,7 +368,7 @@ func refresh() -> void:
 	var me := OfficeActions.me()
 	var n := Feed.shown_people().size()
 	_mark_name.text = String(Feed.office().get("name", "Agent Office"))
-	_mark_sub.text = ("Live office" if live else "Demo office") + " · %d people · last 7 days" % n
+	_mark_sub.text = WorldWords.of("Live office" if live else "Demo office") + " · %d people · last 7 days" % n
 	var on_me := waits_on(me).size()
 	_waits_chip.text = "⏳  %d waiting on you" % on_me
 	_waits_chip.visible = on_me > 0 and not _tv and not Layout.phone   # a phone: the menu's dot and its first row
@@ -382,7 +412,7 @@ func _refresh_watchers(me: String) -> void:
 		var icon := "🤖" if String(Feed.person(id).get("kind", "")) == "agent" else "👀"
 		var chip := Ui.button("%s %s" % [icon, Words.name_of(id)], "Chip", func() -> void: open_panel("card", Feed.shown_for(id)))
 		chip.add_theme_font_size_override("font_size", 12)
-		chip.tooltip_text = "Watching the office now"
+		chip.tooltip_text = WorldWords.of("Watching the office now")
 		_watchers.add_child(chip)
 	if all.size() > 6:
 		_watchers.add_child(Ui.panel("Pill", Ui.label("+%d" % (all.size() - 6), "Small")))
@@ -399,7 +429,20 @@ func _refresh_hello(me: String) -> void:
 			if id != me and HelloSheet.is_new(p) and id not in greeted and not HelloSheet.greeted_in_history(me, p):
 				_hello_for = id
 				break
-	_hello_btn.visible = not _hello_for.is_empty()
+	if OS.is_debug_build() and Bench.args.has("hello"):   # pictures (-- --hello=<person id>): the button for this person
+		_hello_for = String(Bench.args["hello"])
+	_show_hello()
+
+
+## The follow or room pill while someone is followed or a room is close; it waits while the connection pill or the
+## banner stands in its place (HudRoom.gives_way).
+func _show_fol() -> void:
+	_fol.visible = not _fol_key.is_empty() and not _tv and not HudRoom.gives_way(self)
+
+
+## The hello button for the person to greet; it waits while the camera frames a room (HudRoom).
+func _show_hello() -> void:
+	_hello_btn.visible = not _hello_for.is_empty() and not HudRoom.framed(self)
 	if _hello_btn.visible:
 		_hello_btn.text = "👋  Say hello to %s" % Words.name_of(_hello_for)
 
@@ -418,7 +461,10 @@ func open_panel(kind: String, arg := "") -> void:
 	if not PANELS.has(kind):
 		return
 	if kind == "shop" and not _feature("shop"):
-		toast("This office has no shop.", "info")
+		toast(WorldWords.of("This office has no shop."), "info")
+		return
+	if kind == "board" and board == null:
+		toast(WorldWords.of("This office has no board."), "info")
 		return
 	if kind == "card" and arg.is_empty():
 		return
@@ -437,6 +483,42 @@ func open_panel(kind: String, arg := "") -> void:
 	Sfx.play("open")
 	if kind == "card" and office != null:
 		_greet(arg)
+
+
+## The office's board (null: none): the Board button shows, with how many threads wait on the viewer ("📋 Board · 2").
+## A board that does not answer keeps its button: the panel says why and tries again.
+func set_board(s: BoardState) -> void:
+	board = s
+	_board_btn.visible = board != null and not _tv
+	if board == null:
+		return
+	board.changed.connect(func(what: String) -> void:
+		if what in ["count", "info"]:
+			_refresh_board_btn())
+	_refresh_board_btn()
+	if board.info.is_empty():
+		if await board.load_info():
+			board.count()
+
+
+func _refresh_board_btn() -> void:
+	if board == null:
+		return
+	var c := board.count_text()
+	_board_btn.text = "📋  Board" + ("  ·  " + c if not c.is_empty() else "")
+	_board_btn.tooltip_text = WorldWords.of("%s waiting on you on the office board (O)", [c]) if not c.is_empty() \
+		else WorldWords.of("The office board: threads, asks and answers (O)")
+	for k: String in ["font_color", "font_hover_color", "font_focus_color"]:
+		if c.is_empty():
+			_board_btn.remove_theme_color_override(k)
+		else:
+			_board_btn.add_theme_color_override(k, Ui.GOLD)
+
+
+## Asks the board for its count a moment from now (one ask for a burst of events).
+func _board_soon() -> void:
+	if board != null and _board_at <= 0.0:
+		_board_at = Time.get_ticks_msec() / 1000.0 + BOARD_WAIT_S
 
 
 ## After "▶ Try the hit": the shop comes back on the same person, tab and item (unless something else opened).
@@ -469,6 +551,27 @@ func panel_kind() -> String:
 	return _panel_kind
 
 
+## The padel game asked for waits for the people (on), or no longer (main.gd's open_padel), in the office as in a club:
+## the padel sheet says so, and opens for it when it is not the open panel (the ask came from elsewhere: an invite's
+## Accept, the command line).
+func show_game_waits(on: bool) -> void:
+	game_waits = on
+	if on and not _padel_sheet_open():
+		open_panel("padel")
+	elif _padel_sheet_open():
+		_panel.rebuild()   # its note comes, or goes
+
+
+## Whether the padel sheet that says the game waits is still the open panel (not closing): when it is not, the person
+## did something else meanwhile, and the game does not open by itself (main.gd).
+func game_wait_shown() -> bool:
+	return game_waits and _padel_sheet_open()
+
+
+func _padel_sheet_open() -> bool:
+	return _panel is PadelSheet and not _panel.is_closing()
+
+
 func set_leaderboard(on: bool) -> void:
 	leaderboard.visible = on and not _tv and not Layout.phone
 	AppSettings.set_value("hud", "leaderboard", on)
@@ -485,14 +588,27 @@ func answer(res: Dictionary, ok_text: String) -> void:
 			toast(ok_text, "ok")
 		Sfx.play("ok")
 	else:
-		toast(String(res.get("message", "That did not work.")), "bad")
+		toast(WorldWords.of(String(res.get("message", "That did not work."))), "bad")
 		Sfx.play("no")
+
+
+## What the viewer is writing here and has not sent, by what it is for (MessageBar: "message:<person>", IdeaBar:
+## "idea"), kept while panels and cards are built again, closed and opened. They are this HUD's, and each office (also
+## the same one after a sign-out) gets a new HUD, so another office starts with none; another person in the feed's
+## viewer (or nobody) drops them.
+func drafts() -> Dictionary:
+	var me := OfficeActions.me()
+	if me != _drafts_for:
+		_drafts.clear()
+		_drafts_for = me
+	return _drafts
 
 
 func set_tv(on: bool) -> void:
 	_tv = on
 	_top_right.visible = not on
 	_bottom_plate.visible = not on
+	_board_btn.visible = board != null and not on
 	_help.visible = not on and _help_clear and not Layout.phone
 	_waits_chip.visible = not on and _waits_chip.visible
 	_fol_key = "-"
@@ -514,6 +630,10 @@ static func help_clear(help: Rect2, lines: Array) -> bool:
 # --- the camera: who is followed, which room is close -------------------------------------------------------------
 
 func _process(_delta: float) -> void:
+	if _board_at > 0.0 and Time.get_ticks_msec() / 1000.0 >= _board_at:
+		_board_at = 0.0
+		if board != null and _panel_kind != "board":   # an open board panel keeps its count itself
+			board.count()
 	var clear := help_clear(_help.get_global_rect(), ticker.get_children())
 	if clear != _help_clear:
 		_help_clear = clear
@@ -521,6 +641,15 @@ func _process(_delta: float) -> void:
 	if office == null or office.camera_rig == null:
 		return
 	var rig := office.camera_rig
+	var room := [rig.frames_room(), status_pill != null and status_pill.visible, _newv.visible]
+	if room != _room_key:
+		_room_key = room
+		_apply_layout()
+		_show_hello()
+		_show_fol()
+	if room[0]:
+		rig.hud_free = HudRoom.free_area(self)
+		rig.hud_parts = HudRoom.parts(self)
 	var key := ""
 	if rig.following != null and "person_id" in rig.following:
 		key = "f:" + String(rig.following.get("person_id"))
@@ -529,7 +658,7 @@ func _process(_delta: float) -> void:
 	if key == _fol_key:
 		return
 	_fol_key = key
-	_fol.visible = not key.is_empty() and not _tv
+	_show_fol()
 	if key.begins_with("f:"):
 		var shown := String(rig.following.get("display_name")) if "display_name" in rig.following else ""
 		_fol.text = "🎥  Following %s · Esc to let go" % (shown if not shown.is_empty() else Words.name_of(key.substr(2)))
@@ -555,19 +684,29 @@ static func room_name(o: Office, id: String) -> String:
 			n += 1
 			if String(r.get("id", "")) == id:
 				return "Focus Room %d" % n
+		elif String(r.get("id", "")) == id and r.has("name"):
+			return String(r["name"])   # a world's room ("Centre court")
 	return id.replace("_", " ").capitalize()
 
 
 # --- a new version of the office -----------------------------------------------------------------------------------
 
-## What makes the office's version: its packs (id and version) and its layout.
+## What makes the office's version: its packs (id and version) and its layout, and the world when it is not the
+## office (WorldTheme.kind_of): a theme change while the app runs is a new version too. The layout's wings are not:
+## a person's card reads them as they come.
 static func version_of(office_section: Dictionary) -> String:
 	var parts := PackedStringArray()
 	for p: Variant in office_section.get("packs", []):
 		if p is Dictionary:
 			parts.append("%s@%s" % [String(p.get("id", "")), String(p.get("version", ""))])
 	parts.sort()
-	return "|".join(parts) + "#" + JSON.stringify(office_section.get("layout", {}))
+	var kind := WorldTheme.kind_of(office_section)
+	var world := "" if kind == "office" else "~" + kind
+	var layout: Variant = office_section.get("layout", {})
+	if layout is Dictionary and (layout as Dictionary).has("wings"):
+		layout = (layout as Dictionary).duplicate()
+		(layout as Dictionary).erase("wings")
+	return "|".join(parts) + "#" + JSON.stringify(layout) + world
 
 
 ## The office's packs or layout changed while it is open: the banner (the web's "✨ New version of the office"); a
@@ -578,13 +717,30 @@ func _check_version() -> void:
 		return
 	_newv.visible = true
 	var phone := OS.has_feature("mobile")
-	_newv.text = "✨  New version of the office · " + ("close and open the app to update" if phone else "restart to update")
+	_newv.text = WorldWords.of("✨  New version of the office · ") + ("reload the page to update" if OS.has_feature("web")
+		else "close and open the app to update" if phone else "restart to update")
+	_fit_banner()
 	if _tv and not phone:
 		var t := get_tree().create_timer(4.0)
 		t.timeout.connect(_take_new_version)
 
 
+## The banner keeps inside the screen, the HUD's edge from each side (8 points on the phone layout): where its line
+## is wider than that (an upright phone), its two parts stand on two lines, the " · " between them a line break;
+## where it fits, one line as ever.
+func _fit_banner() -> void:
+	var line := _newv.text.replace("\n", " · ")
+	_newv.text = line
+	var edge := 8.0 if Layout.phone else 16.0
+	var room := root.get_viewport_rect().size.x - Layout.insets.x - Layout.insets.z - 2.0 * edge
+	if line.contains(" · ") and _newv.get_combined_minimum_size().x > room:
+		_newv.text = line.replace(" · ", "\n")
+
+
 func _take_new_version() -> void:
+	if OS.has_feature("web"):
+		WebPage.reload()   # TV mode on a web page: the page loads again, at the same address
+		return
 	if not AppQuit.restart(get_tree(), PackedStringArray(["--tv"]) if _tv else PackedStringArray()):
 		toast("Close the app and open it again to get the new version.", "info")
 
@@ -618,6 +774,8 @@ func _greet(id: String) -> void:
 	if c == null or c.asleep or office.director == null or office.director.smack.busy(id):
 		return
 	c.do_act("wave", 1.1)
+	if not Feed.feature("ambient_banter", true):
+		return
 	var line := office.director.brag(id) if randf() < 0.5 else ""
 	if line.is_empty():
 		line = office.director.line_of(c)
@@ -626,6 +784,8 @@ func _greet(id: String) -> void:
 
 
 func _on_event(ev: Dictionary) -> void:
+	if not BoardState.event_thread(ev).is_empty():
+		_board_soon()
 	var s: Dictionary = ev.get("score", {}) if typeof(ev.get("score")) == TYPE_DICTIONARY else {}
 	var coins := int(s.get("coins", 0))
 	var who := Feed.shown_for(String(s.get("person", "")))
@@ -679,11 +839,19 @@ func _intro() -> void:
 	t.add_theme_constant_override("shadow_offset_y", 3)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var sub := Ui.label("Live office · coins, XP and who's waiting on whom" if live else "Demo office · coins, XP and who's waiting on whom", "Heading")
+	var sub := Ui.label(WorldWords.of("Live office · coins, XP and who's waiting on whom" if live
+		else "Demo office · coins, XP and who's waiting on whom"), "Heading")
 	sub.add_theme_color_override("font_color", Ui.MINT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	root.add_child(box)
+	# a long name or place (a phone): its line wraps inside the screen, the HUD's edge from each side (as the banner's)
+	var edge := 8.0 if Layout.phone else 16.0
+	var most := root.get_viewport_rect().size.x - Layout.insets.x - Layout.insets.z - 2.0 * edge
+	for l: Label in [t, sub]:
+		if l.get_minimum_size().x > most:
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.custom_minimum_size.x = most
 	box.modulate.a = 0.0
 	var tw := box.create_tween()
 	tw.tween_interval(0.6)
@@ -727,6 +895,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				open_panel("card", OfficeActions.me())
 		KEY_S:
 			toggle_panel("shop")
+		KEY_O:
+			if board != null:
+				toggle_panel("board")
+			else:
+				done = false
 		KEY_SPACE:
 			clap()
 		KEY_H:

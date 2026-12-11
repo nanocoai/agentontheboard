@@ -75,7 +75,7 @@ func _process(_delta: float) -> void:
 
 ## The board's text, for tests: the title, the champion and the lines.
 func text() -> String:
-	var out := PackedStringArray(["🎾 PADEL · OFFICE LEAGUE"])
+	var out := PackedStringArray([WorldWords.of("🎾 PADEL · OFFICE LEAGUE")])
 	if not _board.champ.is_empty():
 		out.append("👑 %s · champion" % PadelOffice.who(_board.champ))
 	if _board.lines.is_empty():
@@ -103,7 +103,7 @@ class _Board extends Control:
 			_text(ct, w - 26.0 - cw, 41.0, f, 30, PadelOffice.NAVY, w / 2.0)
 		var fh := Ui.font(900, true)
 		var room := w - 54.0 - (cw + 30.0 if cw > 0.0 else 0.0)
-		var h1 := "🎾 PADEL · OFFICE LEAGUE"
+		var h1 := WorldWords.of("🎾 PADEL · OFFICE LEAGUE")
 		if fh.get_string_size(h1, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x > room:
 			h1 = "🎾 PADEL"
 		_text(h1, 28.0, 41.0, fh, 44, PadelOffice.NAVY, room)

@@ -1,16 +1,21 @@
 class_name Ticker
 extends VBoxContainer
 ## The latest events at the bottom of the screen, newest last: LIVE (demo in the demo office, else how long ago),
-## who, what, and what it paid (+5 🪙); claps too (👏). Four lines at most (two on the phone layout); each fades out
-## after 10 s.
+## who, what, and what it paid (+5 🪙); claps too (👏). Four lines at most (two on the phone layout, one on a phone
+## held sideways while a room is framed: HudRoom); each fades out after 10 s. While a room is framed, and on an upright
+## phone (fit: HudRoom), a line keeps to the ticker's width: its words are cut first, then a long name.
 
 const MAX := 4
 const SECONDS := 10.0
 const GIFT_RULES := ["welcome", "weekly", "hello", "match_won", "gift"]
+const NAME_MIN := 40.0     ## a name cut to fit (fit) keeps at least this wide (points)
 
 var max_lines := MAX
 var line_cap := 380.0      ## how wide a line's words may be before they are cut
 var align_left := false    ## lines keep to the left (the phone layout) instead of the middle
+var fit := false           ## lines keep to the ticker's width (width): a framed court keeps clear of it, and on an
+                           ## upright phone a line ends inside the screen (HudRoom)
+var _line_h := 28.0        ## a line's height: the tallest one so far (reserved_rect)
 
 
 func _ready() -> void:
@@ -67,6 +72,47 @@ func lines(n: int, cap: float, left: bool) -> void:
 		(c as Control).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if left else Control.SIZE_SHRINK_CENTER
 
 
+## Where its lines stand when it shows as many as it may (max_lines): a framed court keeps clear of them (HudRoom).
+## As wide as its lines may get (width), whatever shows now.
+func reserved_rect() -> Rect2:
+	var r := get_global_rect()
+	var h := max_lines * _line_h + (max_lines - 1) * get_theme_constant("separation")
+	var w := width()
+	var x := r.position.x if align_left else r.get_center().x - w * 0.5
+	return Rect2(x, r.end.y - h, w, h)
+
+
+## How wide a line may get (whole points: the containers round up): the ticker's own width where it has one (the
+## phone layout, beside a framed court), else its words' cap and the tag, name and amount around them.
+func width() -> float:
+	return ceilf(custom_minimum_size.x if custom_minimum_size.x > 0.0 else line_cap + 170.0)
+
+
+## Cuts the lines that show to the ticker's width (fit on).
+func refit() -> void:
+	for p: Node in get_children():
+		_fit(p as Control)
+
+
+## A line cut to the ticker's width: its words first (they end in "…"), then its name, down to NAME_MIN.
+func _fit(p: Control) -> void:
+	var what := p.find_child("What", true, false) as Label
+	var who := p.find_child("Who", true, false) as Label
+	for i in 3:   # the containers round sizes up: measure again after a cut
+		var over := ceilf(p.get_combined_minimum_size().x - width())
+		if over <= 0.0:
+			return
+		if what != null and what.custom_minimum_size.x > 0.0:
+			var cut := minf(over, what.custom_minimum_size.x)
+			what.custom_minimum_size.x -= cut
+			over -= cut
+		if over > 0.0 and who != null:
+			var w := who.custom_minimum_size.x if who.clip_text else who.get_combined_minimum_size().x
+			who.clip_text = true
+			who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			who.custom_minimum_size.x = maxf(NAME_MIN, floorf(w - over))
+
+
 ## One line: a tag (LIVE, demo, an age or none), who, what, and the amount in its colour.
 func add_line(tag: String, who_id: String, text: String, delta: String, colour: Color) -> void:
 	while get_child_count() >= max_lines:
@@ -88,10 +134,20 @@ func add_line(tag: String, who_id: String, text: String, delta: String, colour: 
 		h.add_child(tp)
 	elif not tag.is_empty():
 		h.add_child(Ui.label(tag, "Small"))
+	# the Game Master's line has its mark and its name in gold (HexBadge.game_master)
+	var gm := who_id == Words.GAME_MASTER
+	if gm:
+		var mark := HexBadge.game_master(17)
+		mark.name = "Mark"
+		h.add_child(mark)
 	var who := Ui.label(Words.name_of(who_id), "Heading")
+	who.name = "Who"
 	who.add_theme_font_size_override("font_size", 13)
+	if gm:
+		who.add_theme_color_override("font_color", Ui.GOLD)
 	h.add_child(who)
 	var what := Ui.label("· " + text, "")
+	what.name = "What"
 	what.add_theme_font_size_override("font_size", 13)
 	var full := what.get_minimum_size().x   # the whole line, before it may be cut
 	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -107,6 +163,9 @@ func add_line(tag: String, who_id: String, text: String, delta: String, colour: 
 	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if align_left else Control.SIZE_SHRINK_CENTER
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(p)
+	if fit:
+		_fit(p)
+	_line_h = maxf(_line_h, p.get_combined_minimum_size().y)
 	p.modulate.a = 0.0
 	p.position.y += 14.0
 	var tw := p.create_tween()

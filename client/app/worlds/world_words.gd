@@ -1,0 +1,576 @@
+class_name WorldWords
+extends RefCounted
+## A world's own words (docs/worlds.md). The office speaks of work: pull requests, reviews, desks, tasks and the
+## people's agents. A sport world is a club of friends who move and play, and never sees those words: there the place
+## is the club, an agent is a bot, a match's stake is a coffee, and nobody has a desk.
+##
+## A text the office and a club share goes through `of`: the office keeps its own text; a club gets its words from
+## CLUB, the office's text -> the club's, or -> {"padel": ..., "soccer": ..., "": ...} where a sport says it its own way
+## ("" for a sport without its own line). A text with values (the office's %s and %d) takes them in the club's text by
+## number, {0} {1} ..., so a club's text may leave a value out or say them in another order. A text the office uses
+## with two meanings has a context word before its key ("player|%s's agent": the padel game's player, where the
+## person card's "%s's agent" is a bot). The padel game's commentary, the crowd's signs and the court's words are a
+## club's own lines (PADEL_LINES, PADEL_SIGNS, PADEL_TURF). tests/test_sport_words.gd reads every screen of both
+## clubs against a list of office and code words, and checks that each club text takes the office text's values.
+##
+## The school (a class of children and their teacher) speaks as a club does, with the class's nouns (CLASS_NOUNS: the
+## club is the class, a bot a helper), and in its own words where a club speaks of sport, of moving or of games
+## (SCHOOL: the office's text -> the school's). A class has tasks and desks, as the office has. tests/
+## test_school_words.gd reads every screen of the classroom against the office's, a club's and a sport's words.
+##
+## An office may name its own place, its seats and its upgrades (office.theme: place, place_icon, seat and
+## upgrades_label, such as "lab", "🧪", "bench" and "Lab upgrades"; spec/docs/model.md). The office's texts that say
+## them have them where the office's words stand (OFFICE_WORDS); an office whose theme names none of them keeps every
+## text as it is. Only the office says them: a club and the school keep their own words. tests/test_office_words.gd
+## reads the office's screens with and without them, and the long words on a phone.
+
+## The office's texts that name its place, its seats or its upgrades, with the office's own words in them: {place}
+## ("office", or the theme's word as a sentence has it: own_words), {Place} (with a capital), {a/an} (the article
+## before the place), {place_icon} ("🏢"), {seat} ("desk") and {upgrades_label} ("<Place> upgrades"). Each, with the
+## office's own words, is its office text exactly (tests/test_office_words.gd). Values stay as the office's text has
+## them (%s, %d). A screen that says one of them says them all: what's new's idea box, and the padel game's rules,
+## its way back and its racket line too.
+const OFFICE_WORDS := {
+	# the HUD: the mark, the start, a watcher, the shop the office has not, the new version
+	"Live office": "Live {place}",
+	"Demo office": "Demo {place}",
+	"Live office · coins, XP and who's waiting on whom": "Live {place} · coins, XP and who's waiting on whom",
+	"Demo office · coins, XP and who's waiting on whom": "Demo {place} · coins, XP and who's waiting on whom",
+	"Watching the office now": "Watching the {place} now",
+	"This office has no shop.": "This {place} has no shop.",
+	"✨  New version of the office · ": "✨  New version of the {place} · ",
+	# the office's moments: a gift to an upgrade, an upgrade done, the office's next level
+	"🏢 %s": "{place_icon} %s",
+	"The office": "The {place}",
+	"🎉 Unlocked %s for the office!": "🎉 Unlocked %s for the {place}!",
+	"🏢 Office upgraded · level %d %s!": "{place_icon} {Place} upgraded · level %d %s!",
+	# a person's card, what's new, how coins work, a wait
+	"This person left the office.": "This person left the {place}.",
+	"Ideas from the office": "Ideas from the {place}",
+	"Nothing here yet. The people who build this office post every change here.":
+		"Nothing here yet. The people who build this {place} post every change here.",
+	"💡  An idea or a bug? Tell the people who build this office.": "💡  An idea or a bug? Tell the people who build this {place}.",
+	"Sent 💡 The people who build this office will see it here.": "Sent 💡 The people who build this {place} will see it here.",
+	"Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your office decides how much.":
+		"Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your {place} decides how much.",
+	"Focus rooms: %s rent one for %d %s a day in the shop (Office upgrades). %d rooms, one renter each.":
+		"Focus rooms: %s rent one for %d %s a day in the shop ({upgrades_label}). %d rooms, one renter each.",
+	"Answer it where it was asked: the office sees it close there.":
+		"Answer it where it was asked: the {place} sees it close there.",
+	# the ticker's words (Words.EVENT_WORDS)
+	"joined the office": "joined the {place}",
+	"gave to an office upgrade": "gave to {a/an} {place} upgrade",
+	# the office's padel game and its challenge sheet
+	"Rule: only agents with a clean desk (0 waits on their owner) can play.":
+		"Rule: only agents with a clean {seat} (0 waits on their owner) can play.",
+	"← Office (Esc)": "← {Place} (Esc)",
+	"Rule: you can only play with a clean desk (nobody is waiting on you)":
+		"Rule: you can only play with a clean {seat} (nobody is waiting on you)",
+	"Clean desk": "Clean {seat}",
+	"no edge: buy a racket in the office shop": "no edge: buy a racket in the {place} shop",
+	"Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge.":
+		"Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the {place} shop to keep the edge.",
+	"Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done).":
+		"Clean-{seat} rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done).",
+	"✓ clean desk": "✓ clean {seat}",
+	"Sign in as a member of this office to play padel for coins. Practice is open to everyone.":
+		"Sign in as a member of this {place} to play padel for coins. Practice is open to everyone.",
+	"✅ %s · clean desk · %s": "✅ %s · clean {seat} · %s",
+}
+## The office's own words where its theme is silent (own_words).
+const OFFICE_PLACE := "office"
+const OFFICE_ICON := "🏢"
+const OFFICE_SEAT := "desk"
+## The most characters of each word, as the spec has them (spec/v0/feed.schema.json, office.theme): an app does not
+## trust a feed for it (own_words).
+const WORD_MAX := {"place": 24, "place_icon": 8, "seat": 24, "upgrades_label": 40}
+
+## The club's words for the office's texts.
+const CLUB := {
+	# the HUD
+	"The office board: threads, asks and answers (O)": "The club board: threads, asks and answers (O)",
+	"%s waiting on you on the office board (O)": "{0} waiting on you on the club board (O)",
+	"Watching the office now": "Watching the club now",
+	"This office has no shop.": "This club has no shop.",
+	"This office has no board.": "This club has no board.",
+	"✨  New version of the office · ": "✨  New version of the club · ",
+	"Light: the office's own time": "Light: the club's own time",
+	"TV mode follows the office's own time": "TV mode follows the club's own time",
+	# the menu
+	"the office's own time": "the club's own time",
+	"🔌  Another office": "🔌  Another club",
+	"Demo office · read from a file": "Demo club · read from a file",
+	# the padel game that waited will not open (main.gd): the club's game is on court 2 (a tap on court 1, the match
+	# court, only moves the camera)
+	"The game won't open now.\nTap the court to ask again.": {
+		"padel": "The game won't open now.\nTap court 2 to ask again."},
+	# a person's card and name pill
+	"This person left the office.": "This person left the club.",
+	"%s's agent": "{0}'s bot",
+	"Agent": "Bot",
+	"agent": "bot",
+	"Working": "Active",
+	"Working: a live task or recent work": "Active: moving now or lately",
+	"Working: a live task or work in the last %s": "Active: moved in the last {0}",
+	"Earned with work": "Earned by moving",
+	"Private work": "Private",
+	# the shop
+	"The demo office: shop as anyone in it": "The demo club: shop as anyone in it",
+	"Things the whole office shares. Everyone can give coins; giving never lowers your XP.":
+		"Things the whole club shares. Everyone can give coins; giving never lowers your XP.",
+	"ON YOUR DESK": "ON SHOW",
+	"Sign in as a member of this office to buy.": "Sign in as a member of this club to buy.",
+	"🤖 Agents watch · only people buy": "🤖 Bots watch · only people buy",
+	"🤖 Agents watch the office · only people buy": "🤖 Bots watch the club · only people buy",
+	"Office upgrade · %s of %s": "Club upgrade · {0} of {1}",
+	"✓ Active in the office": "✓ Active in the club",
+	"✅ In the office": "✅ In the club",
+	"🎉 %s is in the office!": "🎉 {0} is in the club!",
+	# how coins work, the score
+	"Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your office decides how much.":
+		"Active minutes, active weeks and the games earn XP. Your club decides how much.",
+	"work hours": "club hours",
+	"Sign in as a member of this office to see your score.": "Sign in as a member of this club to see your score.",
+	"Newest first, the last %d lines. 🔒 = private work: only the rule and the amount show.":
+		"Newest first, the last {0} lines. 🔒 = private: only the rule and the amount show.",
+	"XP comes from work: merges, reviews, fast answers, finished tasks and more. The office's own rules say how much (❓ How coins work).":
+		"XP comes from moving: your active minutes, your active weeks and the games. The club's own rules say how much (❓ How coins work).",
+	"❓ The office's rules": "❓ The club's rules",
+	"🔒 Private work": "🔒 Private",
+	"This office does not take questions about scores.": "This club does not take questions about scores.",
+	"⏳ Working on it: the answer shows here in a minute or two.": "⏳ Looking into it: the answer shows here in a minute or two.",
+	"Why didn't my merge of #123 pay?": {"padel": "Why didn't Sunday's padel count?", "soccer": "Why didn't Saturday's game count?",
+		"": "Why didn't my last workout count?"},
+	# what's new
+	"Ideas from the office": "Ideas from the club",
+	"Nothing here yet. The people who build this office post every change here.":
+		"Nothing here yet. The people who run this club post every change here.",
+	"💡  An idea or a bug? Tell the people who build this office.": "💡  An idea or a problem? Tell the people who run this club.",
+	"Bug": "Problem",
+	"Sent 💡 The people who build this office will see it here.": "Sent 💡 The people who run this club will see it here.",
+	"idea|shipped": "done",   # an idea's state (NewsPanel.STATES)
+	# the board
+	"Start a thread: everyone in the office can read it": "Start a thread: everyone in the club can read it",
+	"people and their agents ask, answer and decide here": {"padel": "friends find a fourth, ask and make plans here",
+		"soccer": "friends ask, answer and plan the next game here", "": "friends ask, answer and make plans here"},
+	"Sign in as a member of this office to reply here.": "Sign in as a member of this club to reply here.",
+	"Write a reply (Markdown works; @name points someone here)": "Write a reply (@name calls someone here)",
+	"Everyone in this office can read it. Markdown works: **bold**, `code`, lists and links.":
+		"Everyone in this club can read it. You can use **bold**, lists and links.",
+	"Offline: the office did not answer. Check your connection and try again.":
+		"Offline: the club did not answer. Check your connection and try again.",
+	"You are signed out of this office. Sign in again to use the board.":
+		"You are signed out of this club. Sign in again to use the board.",
+	"Something went wrong on the office server. Try again later.": "Something went wrong on the club's server. Try again later.",
+	"The office could not read this (%d).": "The club could not read this ({0}).",
+	"Answer it where it was asked: the office sees it close there.": "Answer it where it was asked: the club sees it close there.",
+	# the ticker's words, the demo's refusals
+	"joined the office": "joined the club",
+	"gave to an office upgrade": "gave to a club upgrade",
+	"Sign in as a member of this office to do that.": "Sign in as a member of this club to do that.",
+	"The demo office cannot do that.": "The demo club cannot do that.",
+	"%s gave %d coins and unlocked %s for the office!": "{0} gave {1} coins and unlocked {2} for the club!",
+	"%s is an agent; agents do not bet coins.": "{0} is a bot; bots do not bet coins.",
+	# the server's refusals (Hud.answer shows them)
+	"This office turned that off.": "This club turned that off.",
+	"You are not in this office.": "You are not in this club.",
+	"You are no longer in this office.": "You are no longer in this club.",
+	"Agents watch the office; only people spend coins.": "Bots watch the club; only people spend coins.",
+	# the default pack's things that a club's shop sells, and its pets' lines (OfficePet)
+	"Closed-back studio headphones. Deep work mode: on.": "Closed-back studio headphones. Match-day playlist: on.",
+	"Solid gold, six points, real velvet. For the one who ships.": "Solid gold, six points, real velvet. For the one who wins.",
+	"Sprocket the robot pup: a glossy shell, glowing eyes and a light on its tail. Chases bugs. Catches some.":
+		"Sprocket the robot pup: a glossy shell, glowing eyes and a light on its tail. Chases balls. Catches some.",
+	"Turbo the turtle: a high green shell, a big smile and stubby legs. Slow and steady, never late for stand-up.": {
+		"padel": "Turbo the turtle: a high green shell, a big smile and stubby legs. Slow and steady, never late for the first serve.",
+		"soccer": "Turbo the turtle: a high green shell, a big smile and stubby legs. Slow and steady, never late for kick-off.",
+		"": "Turbo the turtle: a high green shell, a big smile and stubby legs. Slow and steady, never late for warm-up."},
+	"Biscuit the corgi: short legs, big ears and a blue collar. Herds the whole team to stand-up.":
+		"Biscuit the corgi: short legs, big ears and a blue collar. Herds the whole team to warm-up.",
+	"Ember the baby dragon: violet scales, bat wings and a gold spade tail. Guards your build like treasure.": {
+		"padel": "Ember the baby dragon: violet scales, bat wings and a gold spade tail. Guards your racket like treasure.",
+		"soccer": "Ember the baby dragon: violet scales, bat wings and a gold spade tail. Guards your boots like treasure.",
+		"": "Ember the baby dragon: violet scales, bat wings and a gold spade tail. Guards your trophies like treasure."},
+	"Stand-up time! Everyone, stand up!": "Warm-up time! Everyone, on your feet!",
+	"Herding done. All tasks in a line.": {"padel": "Herding done. Four players, one court.",
+		"soccer": "Herding done. Everyone back in position.", "": "Herding done. Everyone in position."},
+	"Who's a good dev? You are!": "Who's a good player? You are!",
+	"Rawr! (That means ship it.)": "Rawr! (That means go for it.)",
+	"I guard this build like treasure.": {"padel": "I guard this court like treasure.",
+		"soccer": "I guard this goal like treasure.", "": "I guard this trophy like treasure."},
+	"Hot fix? Did someone call me?": "Hot shot? Did someone call me?",
+	"Got the bug! …no.": "Got the ball! …no.",
+	"That bug is fast.": "That ball is fast.",
+	"I'll catch it next sprint.": "I'll catch it next game.",
+	"Bug spotted. Bug escaped.": "Ball spotted. Ball escaped.",
+	"I'll be at the next meeting. Eventually.": {"padel": "I'll be at the next match. Eventually.",
+		"": "I'll be at the next game. Eventually."},
+	"That jump took three sprints to plan.": "That jump took three weeks to plan.",
+	# the padel game
+	"Your agent vs a teammate's agent · %d coins each · winner takes the pot": "You vs a friend · {0} coins each · winner takes the pot",
+	" (your agent)": "",
+	"player|%s's agent": "played by {0}",
+	"Your own agent, picked for you": "That's you, ready to play",
+	"C · not you? pick your agent": "C · not you? pick yourself",
+	"Rule: only agents with a clean desk (0 waits on their owner) can play.": "Rule: you can play while nobody is waiting on you.",
+	"← Office (Esc)": "← Club (Esc)",
+	"WHICH AGENT ARE YOU?": "WHICH ONE IS YOU?",
+	"CHALLENGE WHICH AGENT?": "CHALLENGE WHO?",
+	"We could not recognize you yet: pick your own agent once": "We don't know you yet: pick yourself once",
+	"%s challenges… (the loser's owner owes 1 PR review)": "{0} challenges… (the loser buys the coffee)",
+	"Rule: you can only play with a clean desk (nobody is waiting on you)": "Rule: you can only play while nobody is waiting on you",
+	"%s's agent · Lv %d %s · ": "Lv {1} {2} · ",
+	"%s · Lv %d %s · ": "Lv {1} {2} · ",
+	"Clean desk": "Ready to play",
+	"inbox zero": "fresh legs",
+	"2 reviews done": "warmed up",
+	"Loser's owner owes the winner's owner 1 PR review within 2h": "The loser buys the winner a coffee ☕",
+	"Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge.":
+		"Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the club shop to keep the edge.",
+	" · %s owes %s 1 PR review (2h)": " · {0} buys {1} a coffee ☕",
+	"then you play %s's AI (the result still counts)": "then you play {0}'s ghost (the result still counts)",
+	"Play %s's AI now": "Play {0}'s ghost now",
+	"Who are you? Pick your agent.": "Who are you? Pick yourself.",
+	"your screen sent the result to the office": "your screen sent the result to the club",
+	"the result is in the office": "the result is in the club",
+	"the office did not take it: ": "the club did not take it: ",
+	"👻 GHOST MATCH · vs %s's AI · the result counts": "👻 GHOST MATCH · vs {0}'s ghost · the result counts",
+	"👻 GHOST MATCH: you play %s's agent, %s, run by its AI · the result counts":
+		"👻 GHOST MATCH: {0} is away, so you play their ghost · the result counts",
+	"Your screen runs this match: no result goes to the office.": "Your screen runs this match: no result goes to the club.",
+	"The live room is closed for you. You play %s's AI instead.": "The live room is closed for you. You play {0}'s ghost instead.",
+	"the office closed the live room": "the club closed the live room",
+	"The office's live room can't be reached. You play %s's AI instead.":
+		"The club's live room can't be reached. You play {0}'s ghost instead.",
+	"Live play isn't available here. You play %s's AI instead.": "Live play isn't available here. You play {0}'s ghost instead.",
+	"%s chose the AI match. You play %s's AI instead.": "{0} chose the ghost match. You play {1}'s ghost instead.",
+	"%s didn't show up. You play %s's AI instead.": "{0} didn't show up. You play {1}'s ghost instead.",
+	"%s dropped. %s's AI takes over.": "{0} dropped. {1}'s ghost takes over.",
+	"%s dropped · AI plays": "{0} dropped · their ghost plays",
+	"You chose %s's AI.": "You chose {0}'s ghost.",
+	"no edge: buy a racket in the office shop": "no edge: buy a racket in the club shop",
+	"Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review.":
+		"Welcome to the Club Open! Pot: {0} coins. Loser buys the coffee ☕",
+	"%s wins! %s owes %s 1 PR review. Clock starts now: 2 hours.": "{0} wins! {1} buys {2} a coffee ☕",
+	# the padel challenge sheet, the court's board
+	"Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done).":
+		"The club's rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot, and the loser buys the winner a coffee ☕",
+	"✓ clean desk": "✓ free to play",
+	"Sign in as a member of this office to play padel for coins. Practice is open to everyone.":
+		"Sign in as a member of this club to play padel for coins. Practice is open to everyone.",
+	"✅ %s · clean desk · %s": "✅ {0} · free to play · {1}",
+	"%s's agent · %s": "{1}",
+	"or play %s's AI": "or play {0}'s ghost",
+	# a friend plays as themselves: their name once
+	"🎾 You challenged %s (%s) · %d %s each · %s": "🎾 You challenged {0} · {2} {3} each · {4}",
+	"%s Play %s's AI now: the result counts.": "{0} Play {1}'s ghost now: the result counts.",
+	" · ghost match vs %s's AI": " · ghost match vs {0}",
+	"%s owes %s a review": "{0} owes {1} a coffee ☕",
+	"%s reviewed %s's PR": "{0} bought {1} a coffee ☕",
+	"%s vs %s · %d %s each, winner takes %d. Loser reviews the winner's PR within %dh (+%d %s).\nNot now? After %d min %s can play your agent's AI instead.":
+		"{0} vs {1} · {2} {3} each, winner takes {4}. The loser buys the coffee ☕\nNot now? After {8} min {9} can play your ghost instead.",
+	"🎾 PADEL · OFFICE LEAGUE": "🎾 PADEL · CLUB LEAGUE",
+}
+
+## The school's own texts for the office's (club_of): where a club's speak of sport, moving or games, and where a class
+## says it its own way. The others are the club's, with the class's nouns (class_nouns).
+const SCHOOL := {
+	# a person's card and name pill: busy with a task, the stars it earned
+	"Working": "Busy",
+	"Working: a live task or recent work": "Busy: a task now or lately",
+	"Working: a live task or work in the last %s": "Busy: a task in the last {0}",
+	"Earned with work": "Earned with tasks",
+	"Private work": "Private",
+	# the shop: a desk is a class's too
+	"ON YOUR DESK": "ON YOUR DESK",
+	# how coins work, the score
+	"Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your office decides how much.":
+		"Finished tasks, reading and helping others earn XP. Your class decides how much.",
+	"work hours": "class hours",
+	"XP comes from work: merges, reviews, fast answers, finished tasks and more. The office's own rules say how much (❓ How coins work).":
+		"XP comes from tasks: finished tasks, reading, helping others and more. The class's own rules say how much (❓ How coins work).",
+	"Why didn't my merge of #123 pay?": "Why didn't my reading task count?",
+	"Coins are your XP plus gifts (a welcome, the weekly gift, hellos, matches you win), minus what you spend in the shop.":
+		"Coins are your XP plus gifts (a welcome, the weekly gift, hellos), minus what you spend in the shop.",
+	"Keeping someone waiting costs XP after a grace time, a little every hour, up to a limit.":
+		"Keeping a classmate waiting for an answer costs a little XP after a while, a bit each hour, up to a limit.",
+	"⏳ Working on it: the answer shows here in a minute or two.": "⏳ Looking into it: the answer shows here in a minute or two.",
+	# the board
+	"people and their agents ask, answer and decide here": "the class asks, answers and shares ideas here",
+	# the default pack's things that a class's shop sells, and its pets' lines (OfficePet)
+	"Twin-tank jetpack. Flights to the coffee machine only.": "Twin-tank jetpack. Flights to the playground only.",
+	"Closed-back studio headphones. Deep work mode: on.": "Closed-back studio headphones. Story time: on.",
+	"Solid gold, six points, real velvet. For the one who ships.": "Solid gold, six points, real velvet. For the star of the class.",
+	"Sprocket the robot pup: a glossy shell, glowing eyes and a light on its tail. Chases bugs. Catches some.":
+		"Sprocket the robot pup: a glossy shell, glowing eyes and a light on its tail. Chases paper planes. Catches some.",
+	"Turbo the turtle: a high green shell, a big smile and stubby legs. Slow and steady, never late for stand-up.":
+		"Turbo the turtle: a high green shell, a big smile and stubby legs. Slow and steady, never late for class.",
+	"Biscuit the corgi: short legs, big ears and a blue collar. Herds the whole team to stand-up.":
+		"Biscuit the corgi: short legs, big ears and a blue collar. Herds the whole class to the rug.",
+	"Ember the baby dragon: violet scales, bat wings and a gold spade tail. Guards your build like treasure.":
+		"Ember the baby dragon: violet scales, bat wings and a gold spade tail. Guards your crayons like treasure.",
+	"Stand-up time! Everyone, stand up!": "Circle time! Everyone, to the rug!",
+	"Herding done. All tasks in a line.": "Herding done. Everyone on the rug.",
+	"Who's a good dev? You are!": "Who's a good helper? You are!",
+	"Rawr! (That means ship it.)": "Rawr! (That means well done.)",
+	"I guard this build like treasure.": "I guard these crayons like treasure.",
+	"Hot fix? Did someone call me?": "Gold star? Did someone call me?",
+	"Got the bug! …no.": "Got the paper plane! …no.",
+	"That bug is fast.": "That paper plane is fast.",
+	"I'll catch it next sprint.": "I'll catch it after lunch.",
+	"Bug spotted. Bug escaped.": "Plane spotted. Plane escaped.",
+	"I'll be at the next meeting. Eventually.": "I'll be at circle time. Eventually.",
+	"That jump took three sprints to plan.": "That jump took three weeks to plan.",
+}
+## A club's nouns that the class says its own way (class_nouns)
+const CLASS_NOUNS := {"club": "class", "clubs": "classes", "bot": "helper", "bots": "helpers"}
+static var _nouns: RegEx = null
+
+## The padel game's commentary in a club (PadelSim.LINES has the office's): the same moments, in padel words. {W}
+## point or match winner, {L} point loser, {S} server, {R} racket.
+const PADEL_LINES := {
+	"serve": ["{S} to serve. Deep breath.", "{S} serves. The whole club holds its breath.", "{S} serving. Phones down, everyone."],
+	"win": ["{W} makes it look easy.", "{W}: textbook padel.", "That point goes straight into the club's highlights.",
+		"{W} with a one-touch finish.", "{W} puts it away. No second chances.", "{W} strikes back! The other side looks worried."],
+	"lose": ["{L} looks at the sky for answers. The sky says nothing.", "{L} asks for a let. There is no let.",
+		"{L} blames the wind. There is no wind.", "{L} watched it bounce twice. Classic Sunday legs.",
+		"{L} is still thinking about that last smash."],
+	"power": ["POWER SHOT! {W} winds up the {R}. The glass is scared.", "{W} fires the {R} power shot. Legendary gear, legendary noise."],
+	"sweet": ["Sweet spot! {W}'s {R} reaches what a club racket can't.", "{W} stretches… and the {R} finds it. Gear matters!"],
+	"carbon": ["CARBON SMASH! The {R} hits harder."],
+	"fire": ["The ball is ON FIRE. Somebody bring water.", "5 hits! This rally deserves a replay."],
+	"glass": ["Off the glass! The walls are part of the game, folks.", "GLASS! That's the padel signature, folks.",
+		"Back wall rebound! Somebody frame that."],
+	"smash": ["SMASH! Por tres, right out of the cage!", "What a smash! The terrace spilled their drinks."],
+	"out": ["Straight into the glass, no bounce. OUT. That one hurts.", "OUT! Right idea, wrong wall."],
+	"net": ["Into the net. So close!", "Net! The tape says no."],
+	"back": ["Off the glass and back over the net. Nobody touched it. Point!"],
+	"long": ["This rally needs a water break."],
+	"mug": ["A mystery coffee mug is sneaking across the court..."],
+	"mug_got": ["{W} drinks the mystery coffee. Whose mug WAS that??"],
+	"mug_gone": ["The mug escaped. Nobody saw anything."],
+	"mp": ["MATCH POINT! The next coffee is on the line."],
+	"golden": ["Time's up and it's tied. GOLDEN POINT!"],
+}
+## The padel crowd's signs in a club (PadelCrowd has the office's), by seat; the green ones, the rest orange.
+const PADEL_SIGNS := {"top": {1: "Vamos!", 4: "Por tres!", 7: "Bandeja!", 10: "+1", 13: "Smash it!", 16: "Go!"},
+	"bottom": {1: "Go!", 4: "Vamos!", 7: "Golden point!", 10: "Smash it!"}}
+const PADEL_SIGNS_GREEN := ["Vamos!", "Por tres!"]
+## The faint words on a club's padel court (the office's say AGENT OFFICE · PADEL OPEN).
+const PADEL_TURF := ["FRIENDS", "CLUB", "PADEL", "OPEN"]
+
+static var _seen: Dictionary = {}
+static var _kind := ""
+static var _known := false
+
+
+## The sport of the world on screen ("padel", "soccer", or another world a pack names), "" in the office.
+static func sport() -> String:
+	var o := Feed.office()
+	if not _known or not is_same(o, _seen):
+		_seen = o
+		_known = true
+		var k := WorldTheme.kind_of(o)
+		_kind = "" if k == WorldTheme.OFFICE else k
+	return _kind
+
+
+## True in a sport world: a club of friends, with a club's words (and in the school, which speaks as a club does,
+## with the class's nouns).
+static func is_club() -> bool:
+	return not sport().is_empty()
+
+
+## True in the school: a class of children and their teacher, with the school's words.
+static func is_school() -> bool:
+	return sport() == "school"
+
+
+## The world's text: the office's (`text % args` with values, in the office's own words: office_of) in the office, the
+## club's in a sport world (CLUB). A context ("player") picks the club's text of a text the office uses twice; the
+## office's text has no context.
+static func of(text: String, args: Array = [], context := "") -> String:
+	var k := sport()
+	if k.is_empty():
+		return office_of(text, args)
+	return club_of(text, k, args, context)
+
+
+## The office's text with its values, in the office's own words where its theme names them (OFFICE_WORDS); exactly
+## `text % args` (or `text`) where it names none, or for a text that says none of them. A caller that knows it is in
+## the office (the office's padel game) asks here; any other asks `of`.
+static func office_of(text: String, args: Array = []) -> String:
+	var t: Variant = OFFICE_WORDS.get(text)
+	var own := office_words() if t != null else {}
+	if own.is_empty():
+		return text % args if not args.is_empty() else text
+	var s := with_words(String(t), own, not args.is_empty())
+	return s % args if not args.is_empty() else s
+
+
+## The office's own words from its theme (own_words of the feed's office.theme).
+static func office_words() -> Dictionary:
+	return own_words(Feed.office().get("theme"))
+
+
+## An office theme's own words for the texts of OFFICE_WORDS: place, Place, a/an, place_icon, seat and upgrades_label;
+## each the office's own where the theme is silent (office, 🏢, desk, "<Place> upgrades"). {} when the theme names
+## none of them (or is not an object): the office's texts stay as they are. The place and the seat stand in a sentence
+## as the office wrote them, but a capital first letter goes small where the rest is small ("Lab": "lab"; "AI lab",
+## "VR bench" and "Example Lab" keep their capitals; {Place} has the capital). Each word is one line and at most the
+## spec's length (one_line, WORD_MAX).
+static func own_words(theme: Variant) -> Dictionary:
+	var t: Dictionary = theme as Dictionary if theme is Dictionary else {}
+	var place := _in_sentence(_theme_word(t, "place"))
+	var icon := _theme_word(t, "place_icon")
+	var seat := _in_sentence(_theme_word(t, "seat"))
+	var label := _theme_word(t, "upgrades_label")
+	if place.is_empty() and icon.is_empty() and seat.is_empty() and label.is_empty():
+		return {}
+	place = place if not place.is_empty() else OFFICE_PLACE
+	var cap := place.left(1).to_upper() + place.substr(1)
+	return {"place": place, "Place": cap, "a/an": article(place), "place_icon": icon if not icon.is_empty() else OFFICE_ICON,
+		"seat": seat if not seat.is_empty() else OFFICE_SEAT, "upgrades_label": label if not label.is_empty() else cap + " upgrades"}
+
+
+static func _theme_word(theme: Dictionary, key: String) -> String:
+	var v: Variant = theme.get(key)
+	return one_line(v as String, int(WORD_MAX[key])) if v is String else ""
+
+
+## A word as it stands in a sentence: as the office wrote it, but a capital first letter goes small where the rest
+## has small letters and no capitals ("Lab", "Bench": "lab", "bench"; "AI lab", "B2" and "Example Lab" stay).
+static func _in_sentence(word: String) -> String:
+	var rest := word.substr(1)
+	if rest != rest.to_lower() or rest == rest.to_upper():
+		return word
+	return word.left(1).to_lower() + rest
+
+
+## A text from the office for one line of the app (a theme's word, a wing's name: Words.wing_name): without the spaces
+## at its ends, at most `most` characters, and each control character in it (a new line, a tab) a space. The server
+## refuses them (the spec's limits); an app does not trust a feed for it.
+static func one_line(text: String, most: int) -> String:
+	var out := ""
+	for c: String in text.strip_edges().left(most):
+		var u := c.unicode_at(0)
+		out += " " if u < 0x20 or (u >= 0x7f and u < 0xa0) or u == 0x2028 or u == 0x2029 else c
+	return out.strip_edges()
+
+
+static var _sounds: Array = []   ## article's rules, made once: [RegEx, "a" or "an"]; the first that matches answers
+
+
+## "a" or "an" before a word, as it sounds (rules after Lingua::EN::Inflect's): an office, a lab, an atelier; a unit, a
+## user, a utopia, a ukulele, a one-off, a euro; an hour, an heir. Capitals said letter by letter by the first
+## letter's name (an MBA lounge, an HR room, an AI lab, an EU desk; a VR bench, a UX studio), and as a word where they
+## are one (a NASA lab); a letter on its own by its name (an X-ray lab, an e-bike shed; a T-shirt stand); a number as
+## it sounds (an 8-ball room, an 11th floor, an 18-hole course; a 3D lab).
+static func article(word: String) -> String:
+	if _sounds.is_empty():
+		for rule: Array in [
+				["^(8|1[18](?!\\d)|1[18]\\d\\d(?!\\d))", "an"],   # eight, eleven, eighteen (and eleven hundred)
+				["^\\d", "a"],
+				["^[aefhilmnorsxAEFHILMNORSX](?![A-Za-z])", "an"],   # a letter on its own: ay, ee, ef, aitch, ex ...
+				["^[A-Za-z](?![A-Za-z])", "a"],
+				# capitals: by the first letter's name (ef, aitch, el, em, en, ar, es, ex), but not where they are a word
+				["^(?!FJO|[HLMNS]Y.|RY[EO]|SQU|(F[LR]?|[HL]|MN?|N|RH?|S[CHKLMNPTVW]?|X(YL)?)[AEIOU])[FHLMNRSX][A-Z]+(?![a-z])", "an"],
+				["^[AEIO][A-Z]+(?![a-z])", "an"],
+				["^[A-Z]{2,}(?![a-z])", "a"],
+				["(?i)^x[^aeiouy]", "an"],   # an Xbox
+				["(?i)^(e[uw]|onc?e(?![a-z])|uni([^nmd]|mo)|u[bcfhjkqrst][aeiou])", "a"],   # a euro, a one-off, a unit, a utopia
+				["(?i)^(ut[th]|hour|honest|hono|heir|[aeiou])", "an"]]:
+			_sounds.append([RegEx.create_from_string(String(rule[0])), String(rule[1])])
+	var w := word.strip_edges()
+	for rule: Array in _sounds:
+		if (rule[0] as RegEx).search(w) != null:
+			return String(rule[1])
+	return "a"
+
+
+## A text of OFFICE_WORDS with the words in it: each {name} that `words` has, once (a word that holds "{seat}" stays as
+## it is); `escape` doubles a word's "%" for a text that takes values after (`% args`).
+static func with_words(template: String, words: Dictionary, escape := false) -> String:
+	var out := ""
+	var i := 0
+	while i < template.length():
+		if template[i] == "{":
+			var j := template.find("}", i + 1)
+			var key := template.substr(i + 1, j - i - 1) if j > i else ""
+			if words.has(key):
+				var w := String(words[key])
+				out += w.replace("%", "%%") if escape else w
+				i = j + 1
+				continue
+		out += template[i]
+		i += 1
+	return out
+
+
+## A club's text for one sport (a caller that knows it is in a club: the padel game, which reads the world once); the
+## school's for "school" (school_text).
+static func club_of(text: String, kind: String, args: Array = [], context := "") -> String:
+	var key := context + "|" + text if not context.is_empty() else text
+	var w: Variant
+	if kind == "school":
+		w = school_text(key)
+	else:
+		w = CLUB.get(key)
+		if w is Dictionary:
+			w = (w as Dictionary).get(kind, (w as Dictionary).get("", null))
+	if w == null:
+		return text % args if not args.is_empty() else text
+	return fill(String(w), args)
+
+
+## The school's text for an office text (`key`: the text, after its context word if it has one), with its values as
+## {0} {1} ...: its own (SCHOOL), else a club's (the one for no sport in particular) in the class's nouns; null where
+## the office's text stands.
+static func school_text(key: String) -> Variant:
+	if SCHOOL.has(key):
+		return SCHOOL[key]
+	var w: Variant = CLUB.get(key)
+	if w is Dictionary:
+		w = (w as Dictionary).get("", null)
+	return class_nouns(String(w)) if w != null else null
+
+
+## A club's text in the class's nouns (CLASS_NOUNS), a whole word at a time and in the word's own case: "The club's
+## bots" -> "The class's helpers", "CLUB" -> "CLASS"; "clubhouse" stays.
+static func class_nouns(text: String) -> String:
+	if _nouns == null:
+		_nouns = RegEx.create_from_string("(?i)\\b(" + "|".join(CLASS_NOUNS.keys()) + ")\\b")
+	var out := ""
+	var at := 0
+	for m in _nouns.search_all(text):
+		var word := m.get_string()
+		var to: String = CLASS_NOUNS[word.to_lower()]
+		if word.length() > 1 and word == word.to_upper():
+			to = to.to_upper()
+		elif word[0] != word[0].to_lower():
+			to = to[0].to_upper() + to.substr(1)
+		out += text.substr(at, m.get_start() - at) + to
+		at = m.get_end()
+	return out + text.substr(at)
+
+
+## A club's text with its values: {0} is the first, {1} the second... (each read once, so a value that holds "{1}"
+## stays as it is); a whole number that came as a float reads as the office's %d does ("25", not "25.0").
+static func fill(template: String, args: Array) -> String:
+	if args.is_empty():
+		return template
+	var out := ""
+	var i := 0
+	while i < template.length():
+		var c := template[i]
+		if c == "{":
+			var j := template.find("}", i + 1)
+			var n := template.substr(i + 1, j - i - 1) if j > i else ""
+			if not n.is_empty() and n.is_valid_int() and int(n) < args.size():
+				var v: Variant = args[int(n)]
+				out += str(int(v)) if typeof(v) == TYPE_FLOAT and is_equal_approx(v, roundf(v)) else str(v)
+				i = j + 1
+				continue
+		out += c
+		i += 1
+	return out

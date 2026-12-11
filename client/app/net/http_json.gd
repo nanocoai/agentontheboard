@@ -4,37 +4,49 @@ extends RefCounted
 ##
 ## Never follows a redirect: a request that carries a sign-in must not be sent on to another address, and an
 ## office that moved should be typed in again. The answer is
-## {ok, status, data, text, error, headers}: ok when the request went through and the status is 2xx; data is the
-## parsed JSON (null when the body is not JSON); error is a plain-language reason when it did not go through.
+## {ok, status, data, text, error, headers, result}: ok when the request went through and the status is 2xx; data is
+## the parsed JSON (null when the body is not JSON); error is a plain-language reason when it did not go through;
+## result is HTTPRequest's result code (RESULT_SUCCESS when an answer came, whatever its status).
 
 const MAX_BYTES := 16 * 1024 * 1024
 
 
 static func request(parent: Node, url: String, method := HTTPClient.METHOD_GET, headers := PackedStringArray(),
 		body := "", timeout_s := 20.0, max_bytes := MAX_BYTES) -> Dictionary:
-	var req := HTTPRequest.new()
-	req.timeout = timeout_s
-	req.max_redirects = 0
-	req.body_size_limit = max_bytes
-	req.use_threads = true
+	var req := node(timeout_s, max_bytes)
 	parent.add_child(req)
 	var err := req.request(url, headers, method, body)
 	if err != OK:
 		req.queue_free()
-		return _result(false, 0, null, "", "Cannot reach %s (%s)." % [_host(url), error_string(err)], [])
+		return _result(false, 0, null, "", "Cannot reach %s (%s)." % [_host(url), error_string(err)], [],
+			HTTPRequest.RESULT_CANT_CONNECT)
 	var res: Array = await req.request_completed
 	req.queue_free()
 	var result: int = res[0]
 	var status: int = res[1]
 	var text := (res[3] as PackedByteArray).get_string_from_utf8()
 	if result != HTTPRequest.RESULT_SUCCESS:
-		return _result(false, status, null, text, _why(result, url), res[2])
+		return _result(false, status, null, text, _why(result, url), res[2], result)
 	var data: Variant = null
 	var json := JSON.new()   # quietly: an answer that is not JSON (a web page) is not an error in the log
 	if not text.is_empty() and json.parse(text) == OK:
 		data = json.data
 	return _result(status >= 200 and status < 300, status, data, text, "" if status < 400 else
-		"%s answered %d." % [_host(url), status], res[2])
+		"%s answered %d." % [_host(url), status], res[2], result)
+
+
+## The HTTPRequest for one request, not in the tree yet. In a browser (in_browser), the browser asks for a packed
+## answer and unpacks it itself, and a page cannot change that: Godot would unpack a gzip answer a second time and fail
+## ("Cannot reach" the office). So there the unpacking is the browser's alone. An office's host, or a proxy in front of
+## it, may well pack its JSON with gzip.
+static func node(timeout_s: float, max_bytes: int, in_browser := OS.has_feature("web")) -> HTTPRequest:
+	var req := HTTPRequest.new()
+	req.timeout = timeout_s
+	req.max_redirects = 0
+	req.body_size_limit = max_bytes
+	req.use_threads = true
+	req.accept_gzip = not in_browser
+	return req
 
 
 ## A JSON body.
@@ -59,9 +71,9 @@ static func header(headers: PackedStringArray, name: String) -> String:
 	return ""
 
 
-static func _result(ok: bool, status: int, data: Variant, text: String, error: String, headers: PackedStringArray
-		) -> Dictionary:
-	return {"ok": ok, "status": status, "data": data, "text": text, "error": error, "headers": headers}
+static func _result(ok: bool, status: int, data: Variant, text: String, error: String, headers: PackedStringArray,
+		result: int) -> Dictionary:
+	return {"ok": ok, "status": status, "data": data, "text": text, "error": error, "headers": headers, "result": result}
 
 
 static func _why(result: int, url: String) -> String:

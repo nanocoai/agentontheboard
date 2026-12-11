@@ -9,6 +9,7 @@ extends Node
 const PackIndex := preload("res://app/office/pack_index.gd")
 const PACK := "default"
 
+var _checks := 0
 var _failed := 0
 
 
@@ -69,7 +70,7 @@ func _ready() -> void:
 	mint.pack_dir = own_dir
 	mint.queue_free()
 	blue.queue_free()
-	print("test_wear: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	print("test_wear: %d checks, %d failed" % [_checks, _failed])
 	get_tree().quit(1 if _failed else 0)
 
 
@@ -83,6 +84,7 @@ func _char(id: String, cast: String) -> OfficeCharacter:
 
 
 func _check(ok: bool, what: String) -> void:
+	_checks += 1
 	if not ok:
 		_failed += 1
 		printerr("FAIL: " + what)

@@ -4,7 +4,8 @@ extends Node
 ## level that was too slow is not tried again for 5 minutes, and for twice as long each time it is too slow again;
 ## back up after 30 s of quiet, at most once a minute; a pause and the start's hold start afresh. Then what
 ## each level draws: the office's effects (EveningCycle's Environment, and on a change), anti-aliasing, the 3D scale
-## per screen, depth of field in TV mode, the menu's words and the bench's report.
+## per screen (and in a computer's browser), where Auto starts, depth of field in TV mode, the menu's words and the
+## bench's report.
 ## A scene, not a --script run: it uses the app's autoloads (Bench, Quality). After an import:
 ##   Godot --headless --path client res://tests/test_quality.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -155,6 +156,38 @@ func _rule() -> void:
 		steps += a.feed(26.0, 1000.0 / 60.0, tt)
 	check(steps == "mediumlow", "60 Hz screen, 26 ms frames: down to medium, then low (got '%s')" % steps)
 
+	# a computer's browser keeps Auto's blocks across visits: medium too slow at 100 s (Unix 1000 s), the next visit
+	# starts at low 60 s later (Unix 1072 s, another clock) and does not try medium before its block ends
+	a = QualityAuto.new("medium")
+	a.hold(88.0)
+	r = run(a, 88.0, 12.5, slow)
+	var drop_at := float((r[1] as Array)[0][0]) if (r[1] as Array).size() == 1 else -1.0
+	check(drop_at > 0.0 and a.level == "low", "a slow visit: medium down to low (got %s)" % [r[1]])
+	var kept := a.saved_blocks(float(r[0]), 1000.0 + float(r[0]) - 100.0)
+	var until_unix := float(kept.get("medium", [0.0, 0])[0])
+	check(kept.has("medium") and int(kept["medium"][1]) == 1 and absf(until_unix - (1000.0 + drop_at - 100.0 + 300.0)) < 0.5,
+		"saved: medium blocked for 5 minutes from the drop, one strike (got %s)" % [kept])
+	var b := QualityAuto.new("low")
+	b.restore_blocks(kept, 5.0, until_unix - 240.0)   # the next visit: 4 minutes of the block left
+	r = run(b, 5.0, 200.0, steady)
+	check((r[1] as Array).is_empty() and b.level == "low", "the next visit: no medium while its block lasts (got %s)" % [r[1]])
+	r = run(b, float(r[0]), 60.0, steady)
+	check((r[1] as Array).size() == 1 and b.level == "medium" and float((r[1] as Array)[0][0]) >= 245.0,
+		"the next visit: medium when the saved block ends (got %s)" % [r[1]])
+	r = run(b, float(r[0]), 12.5, slow)
+	r = run(b, float(r[0]), 400.0, steady)
+	check(b.level == "low", "the next visit: medium too slow again waits 10 minutes, the count kept (got %s)" % [r[1]])
+	var c := QualityAuto.new("low")
+	c.restore_blocks({"medium": [0.0, 1], "high": ["x", {}], 7: [1.0, 1], "low": [1.0], "x": 3}, 0.0, 5000.0)
+	r = run(c, 0.0, 40.0, steady)
+	check(c.level == "medium", "an ended block and broken entries block nothing (got %s)" % [r[1]])
+	var d := QualityAuto.new("low")
+	d.restore_blocks({"medium": [1e12, 1]}, 0.0, 5000.0)   # a clock far off: at most an hour
+	r = run(d, 0.0, 3590.0, steady)
+	check(d.level == "low", "a saved block lasts at most an hour")
+	r = run(d, float(r[0]), 60.0, steady)
+	check(d.level == "medium", "after an hour medium is tried again (got %s)" % [r[1]])
+
 
 func _levels() -> void:
 	check(Quality.mode in Quality.MODES, "the mode is one of the four (got %s)" % Quality.mode)
@@ -167,6 +200,59 @@ func _levels() -> void:
 	check(is_equal_approx(Quality.scale_for("high", 3.0), 2.0 / 3.0), "high on a 3x phone: 2 pixels per point")
 	check(is_equal_approx(Quality.scale_for("low", 3.0), 0.4), "low on a 3x phone: no lower than 0.4")
 	check(is_equal_approx(Quality.scale_for("low", 1.0), 1.0), "any level on a 1x screen: full resolution")
+	# a computer's browser (decision 92): medium and high draw the screen's own pixels, low keeps 1 pixel per point
+	check(is_equal_approx(Quality.scale_for("medium", 2.0, true), 1.0), "a browser, medium on a 2x screen: full resolution")
+	check(is_equal_approx(Quality.scale_for("high", 2.0, true), 1.0), "a browser, high on a 2x screen: full resolution")
+	check(is_equal_approx(Quality.scale_for("low", 2.0, true), 0.5), "a browser, low on a 2x screen: 0.5 (for a slow computer)")
+	check(is_equal_approx(Quality.scale_for("medium", 1.5, true), 1.0), "a browser, medium on a 1.5x screen: full resolution")
+	check(is_equal_approx(Quality.scale_for("medium", 3.0, true), 2.0 / 3.0), "a browser, medium on a 3x screen: 2 pixels per point")
+	# MSAA by renderer: none on Forward+ (TAA) and at the Mobile renderer's low (FXAA); 4x at high, else 2x (the
+	# browsers too: a computer's medium draws the screen's own pixels with 2x)
+	var msaa := func(l: String, method: String) -> int: return Quality.msaa_for(l, method)
+	check(msaa.call("high", "forward_plus") == Viewport.MSAA_DISABLED, "Forward+: no MSAA (TAA)")
+	check(msaa.call("low", "mobile") == Viewport.MSAA_DISABLED and msaa.call("medium", "mobile") == Viewport.MSAA_2X
+		and msaa.call("high", "mobile") == Viewport.MSAA_4X, "Mobile: none at low (FXAA), 2x at medium, 4x at high")
+	check(msaa.call("low", "gl_compatibility") == Viewport.MSAA_2X and msaa.call("medium", "gl_compatibility")
+		== Viewport.MSAA_2X and msaa.call("high", "gl_compatibility") == Viewport.MSAA_4X,
+		"Compatibility (the browsers): 2x at low and medium, 4x at high")
+	# where Auto starts without a saved level
+	check(Quality.start_level(false, false, false) == "high", "Auto starts high on a computer")
+	check(Quality.start_level(true, false, false) == "low", "Auto starts low on a phone")
+	check(Quality.start_level(false, true, true) == "medium", "Auto starts medium in a computer's browser")
+	check(Quality.start_level(false, true, false) == "low", "Auto starts low in a phone's browser")
+	check(Quality.start_level(true, true, true) == "low", "Auto starts low with --phone in a browser")
+	check(not Quality.web_computer(), "this run is not a browser")
+	# a computer's browser, or a phone's or a tablet's: the user agent, a touchscreen and the client hints
+	check(Quality.browser_is_computer("macos", false, "macOS"), "Chrome on a Mac: a computer")
+	check(not Quality.browser_is_computer("macos", true, ""), "Safari on an iPad (a Mac's user agent, a touchscreen): a tablet")
+	check(Quality.browser_is_computer("windows", true, "Windows"), "a Windows laptop with a touchscreen: a computer")
+	check(Quality.browser_is_computer("linuxbsd", false, "Linux"), "Chrome on Linux: a computer")
+	check(not Quality.browser_is_computer("linuxbsd", true, "Android"), "Chrome on a big Android tablet (a desktop user agent): a tablet")
+	check(not Quality.browser_is_computer("linuxbsd", false, "mobile Linux"), "client hints that say mobile: not a computer")
+	check(not Quality.browser_is_computer("android", false, ""), "Android: a phone")
+	check(not Quality.browser_is_computer("ios", true, ""), "an iPhone: a phone")
+	# what stops Auto's judging: in the apps a window in the back, in a browser only a hidden page
+	check(Quality.pauses_auto(NOTIFICATION_APPLICATION_FOCUS_OUT, false), "the apps: a window in the back pauses Auto")
+	check(not Quality.pauses_auto(NOTIFICATION_APPLICATION_FOCUS_OUT, true),
+		"a browser: another window in front does not pause Auto (the page is still seen)")
+	check(Quality.pauses_auto(NOTIFICATION_APPLICATION_PAUSED, true) and Quality.pauses_auto(NOTIFICATION_APPLICATION_PAUSED, false),
+		"the app paused: Auto pauses everywhere")
+	# judging(web, focused, visible, tv_mode, minimized)
+	check(Quality.judging(true, false, true, false, false), "a browser: Auto judges a visible page without the focus")
+	check(not Quality.judging(true, true, false, true, false), "a browser: a hidden page is not judged, TV mode or not")
+	check(not Quality.judging(false, false, true, false, false) and Quality.judging(false, true, true, false, false),
+		"the apps: Auto judges while the window has the focus")
+	check(Quality.judging(false, false, true, true, false) and not Quality.judging(false, true, true, false, true),
+		"the apps: TV mode judges without the focus; a minimized window is not judged")
+	# the saved value: a level (the apps), or the level with Auto's blocks (a computer's browser)
+	check(Quality.parse_saved("medium") == ["medium", {}], "saved: a level alone")
+	check(Quality.parse_saved({"level": "low", "blocks": {"medium": [5.0, 1]}}) == ["low", {"medium": [5.0, 1]}],
+		"saved: a level with Auto's blocks")
+	check(Quality.parse_saved(3) == ["", {}] and Quality.parse_saved({"level": "low", "blocks": 4}) == ["low", {}],
+		"saved: anything else is nothing")
+	check(Quality.saved_key(false) == "auto_level_60", "computers, phones and phones' browsers keep Auto's saved level")
+	check(Quality.saved_key(true) == "auto_level_web",
+		"a computer's browser learns its level again under its own key (its medium changed)")
 	# the menu's cycle and words
 	var order: Array[String] = []
 	var m0 := Quality.mode

@@ -1,12 +1,15 @@
 class_name PersonCard
 extends Sheet
-## A person's card: who they are (an agent says whose it is), their level and XP to the next level, what they are
-## doing, their coins and where the coins came from ("why?"), their last five lines of history, who waits on them,
-## and buttons: follow them with the camera, open the shop, say hello (someone new), see the score (your own card).
+## A person's card: who they are (an agent says whose it is; their wing, when the office's layout lists it), their
+## level and XP to the next level, what they are doing, their coins and where the coins came from ("why?"), their last
+## five lines of history, who waits on them, and buttons: follow them with the camera, open the shop, say hello
+## (someone new), see the score (your own card). At its foot a message to them, where the office offers it
+## (MessageBar).
 ## Opening a card makes the person wave.
 
 var person := ""
 var _why := false
+var _held := false   ## a rebuild waits while someone writes a message here: it comes when the focus leaves the box
 
 
 func _init() -> void:
@@ -18,19 +21,35 @@ func _init() -> void:
 
 func setup(arg: String) -> void:
 	person = arg
+	MessageBar.opened(hud, arg)
+
+
+## The card is built again when the feed changes, but not under the fingers of someone writing a message on it (the
+## box, and a phone's keyboard, would close): then once the focus leaves the box (MessageBar.typing_ended).
+func rebuild() -> void:
+	if MessageBar.typing_in(self):
+		_held = true
+		return
+	_rebuild_now()
+
+
+## Built again now, also while a message is being written (its text stays in the person's draft).
+func _rebuild_now() -> void:
+	_held = false
+	super.rebuild()
 
 
 func build() -> void:
 	var p := Feed.person(person)
 	if p.is_empty():
-		set_titles("Not here", "This person left the office.")
+		set_titles("Not here", WorldWords.of("This person left the office."))
 		return
 	var me := OfficeActions.me()
 	var s := Feed.score(person)
 	var lvl: Dictionary = s.get("level", {})
 	var owner := String(p.get("owner", ""))
-	var kind_line := "%s's agent" % Words.name_of(owner) if String(p.get("kind", "")) == "agent" and not owner.is_empty() \
-		else ("Agent" if String(p.get("kind", "")) == "agent" else "")
+	var kind_line := WorldWords.of("%s's agent", [Words.name_of(owner)]) if String(p.get("kind", "")) == "agent" and not owner.is_empty() \
+		else (WorldWords.of("Agent") if String(p.get("kind", "")) == "agent" else "")
 	set_titles("", "")
 	# header: badge, name, level
 	var top := Ui.hbox(12)
@@ -44,6 +63,9 @@ func build() -> void:
 	var sub := PackedStringArray()
 	if not kind_line.is_empty():
 		sub.append(kind_line)
+	var wing := Words.wing_name(String(p.get("wing", "")))
+	if not wing.is_empty():
+		sub.append(wing)
 	sub.append("Lv %d · %s" % [int(lvl.get("n", 1)), String(lvl.get("name", ""))])
 	if not String(p.get("title", "")).is_empty():
 		sub.append(String(p.get("title", "")))
@@ -58,7 +80,7 @@ func build() -> void:
 	# what they are doing
 	var pr := Feed.presence(person)
 	var state := String(pr.get("state", "around"))
-	var says := {"working": "Working", "around": "Around", "away": "Away", "offline": "Offline"}
+	var says := {"working": WorldWords.of("Working"), "around": "Around", "away": "Away", "offline": "Offline"}
 	var doing := String(pr.get("activity", ""))
 	var task := String((pr.get("task", {}) as Dictionary).get("title", "")) if typeof(pr.get("task")) == TYPE_DICTIONARY else ""
 	var dot := Ui.label("●", "MintLabel" if state == "working" else "Small")
@@ -94,7 +116,7 @@ func build() -> void:
 	crow.add_child(Ui.spacer())
 	crow.add_child(Ui.button("why?" if not _why else "hide", "Link", func() -> void:
 		_why = not _why
-		rebuild()))
+		_rebuild_now()))
 	body.add_child(crow)
 	if _why:
 		body.add_child(_breakdown(s))
@@ -142,9 +164,9 @@ func build() -> void:
 		shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(shop)
 	body.add_child(row)
-	# the score, as the web's card: anyone's Paid and Not paid; your own also Ask why
+	# the score, as the web's card: anyone's Paid and Not paid; your own also Ask why, where the score has it
 	var own := person == me
-	var sc := Ui.button("📜 My score: paid · not paid · ask why" if own else "📜 %s's score: paid · not paid" % Ui.first_name(p),
+	var sc := Ui.button("📜 My score: " + ScorePanel.holds() if own else "📜 %s's score: paid · not paid" % Ui.first_name(p),
 		"Ghost", func() -> void: hud.open_panel("score", "" if own else person))
 	sc.name = "ScoreButton"
 	body.add_child(sc)
@@ -157,6 +179,14 @@ func build() -> void:
 	rules.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row2.add_child(rules)
 	body.add_child(row2)
+	# a message to them, where the office offers it: at the card's foot, which takes its new height with each step
+	if MessageBar.can_message(person):
+		var bar := MessageBar.make(hud, person)
+		bar.typing_ended.connect(func() -> void:
+			if _held:
+				rebuild.call_deferred())
+		footer.add_child(bar)
+		bar.drawn.connect(func() -> void: _fit.call_deferred())   # after its first drawing: rebuild fits that one
 
 
 ## The one-of-one cards this person owns, in the collection's order.
@@ -200,7 +230,7 @@ func _breakdown(s: Dictionary) -> Control:
 	g.add_theme_constant_override("h_separation", 16)
 	g.add_theme_constant_override("v_separation", 4)
 	var rank := Leaderboard.ranking().find(person) + 1
-	var rows := [["Earned with work", "+" + Ui.number(int(s.get("earned", 0))), Ui.UP],
+	var rows := [[WorldWords.of("Earned with work"), "+" + Ui.number(int(s.get("earned", 0))), Ui.UP],
 		["Lost while others waited", "−" + Ui.number(absi(int(s.get("penalties", 0)))), Color("ff6b81")],
 		["Gifts", "+" + Ui.number(int(s.get("gifts", 0))), Color("d4a8ff")],
 		["Spent", "−" + Ui.number(absi(int(s.get("spent", 0)))), Ui.MUTED],
@@ -227,7 +257,7 @@ static func history_line(h: Dictionary) -> Control:
 	var gift := String(h.get("rule", "")) in Ticker.GIFT_RULES
 	a.add_theme_color_override("font_color", Color("d4a8ff") if gift else (Ui.UP if coins + xp >= 0 else Color("ff6b81")))
 	row.add_child(a)
-	var text := String(h.get("text", "")) if not h.get("redacted", false) else "Private work"
+	var text := String(h.get("text", "")) if not h.get("redacted", false) else WorldWords.of("Private work")
 	if text.is_empty():
 		text = String(h.get("rule", "")).replace("_", " ").capitalize()
 	var t := Ui.label(text + ("  (still open)" if h.get("open", false) else ""), "", true)

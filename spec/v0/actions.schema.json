@@ -12,7 +12,7 @@
         "spec": { "const": "agent-office-feed/0.1" },
         "id": { "type": "string", "minLength": 8, "maxLength": 100, "description": "Client-chosen idempotency key. The same id is applied at most once." },
         "type": {
-          "enum": ["buy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why"]
+          "enum": ["buy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "message", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why", "practice", "play_now"]
         }
       },
       "allOf": [
@@ -35,6 +35,17 @@
             }
           }
         },
+        {
+          "if": { "properties": { "type": { "const": "message" } } },
+          "then": {
+            "required": ["person", "text"],
+            "description": "A message from the viewer to one person of the office (a human or an agent), from their card. Only where the server offers it (viewer.can): no server does yet, and one that does takes on the duties in docs/transport.md (Messages) first.",
+            "properties": {
+              "person": { "type": "string", "minLength": 1, "maxLength": 128 },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
+            }
+          }
+        },
         { "if": { "properties": { "type": { "const": "request" } } }, "then": { "required": ["text"], "properties": { "kind": { "enum": ["feature", "bug", "other"] }, "text": { "type": "string", "maxLength": 2000 } } } },
         { "if": { "properties": { "type": { "const": "challenge" } } }, "then": { "required": ["person"], "properties": { "person": { "type": "string" }, "stake": { "type": "integer", "minimum": 0 } } } },
         { "if": { "properties": { "type": { "enum": ["accept", "decline"] } } }, "then": { "required": ["challenge"], "properties": { "challenge": { "type": "string" } } } },
@@ -49,6 +60,7 @@
           }
         },
         { "if": { "properties": { "type": { "const": "buy_collectible" } } }, "then": { "required": ["card"], "properties": { "card": { "type": "string" } } } },
+        { "if": { "properties": { "type": { "const": "practice" } } }, "then": { "properties": { "level": { "enum": ["easy", "normal", "hard"], "description": "The bot team's level (default normal). A practice match against bots, now (spec/docs/matches.md)." } } } },
         {
           "if": { "properties": { "type": { "const": "ask_why" } } },
           "then": {

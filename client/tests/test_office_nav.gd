@@ -83,7 +83,7 @@ func _initialize() -> void:
 	# no navigation data: a straight walk
 	_eq(OfficeNav.new().route(Vector3.ZERO, Vector3(1, 0, 1)), PackedVector3Array([Vector3(1, 0, 1)]), "no data: straight")
 
-	print("office nav: %d checks, %d failed" % [checks, failed])
+	print("test_office_nav: %d checks, %d failed" % [checks, failed])
 	quit(1 if failed else 0)
 
 

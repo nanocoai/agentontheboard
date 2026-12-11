@@ -8,6 +8,7 @@ import type { Store } from '../store.ts';
 import type { IdentityMap } from '../identity.ts';
 import type { LedgerEntry } from '../types.ts';
 import { ms } from '../time.ts';
+import { deletedHistory, isDeletedLine, type DeleteMark } from '../activity/deleted.ts';
 
 export interface HistoryLine { at: string; rule: string; xp?: number; coins?: number; text?: string; event?: string; open?: boolean; source?: string | null; scope?: string | null }
 export interface Balance {
@@ -40,7 +41,9 @@ export function itemsValue(cfg: OfficeConfig, store: Store, person: string): num
   return sum;
 }
 
-export function deriveBalance(cfg: OfficeConfig, store: Store, ids: IdentityMap, person: string, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null): Balance {
+/** A person's balance and history. `deleted`: their last "Delete all my activity" (activity/deleted.ts): the lines
+ *  their activity paid up to it count, but show as one line for the points and one for the coins. */
+export function deriveBalance(cfg: OfficeConfig, store: Store, ids: IdentityMap, person: string, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null, deleted: DeleteMark | null = null): Balance {
   const entries = store.ledgerOf(person);
   const cancelled = new Set(entries.filter((e) => e.rule === 'wait_refund' && e.meta?.cancels).map((e) => String(e.meta!.cancels)));
   let xp = 0, earned = 0, penalties = 0, gifts = 0, spentLedger = 0;
@@ -60,15 +63,26 @@ export function deriveBalance(cfg: OfficeConfig, store: Store, ids: IdentityMap,
   }
   const spent = Math.max(0, spentLedger + itemsValue(cfg, store, person));
   const coins = Math.max(0, xp + gifts - spent);
-  return { person, xp, coins, earned, penalties, gifts, spent, level: levelOf(cfg, xp), history: historyOf(cfg, ids, entries, cancelled, applied, now, waitOpen) };
+  return { person, xp, coins, earned, penalties, gifts, spent, level: levelOf(cfg, xp), history: historyOf(cfg, ids, entries, cancelled, applied, now, waitOpen, deleted) };
 }
 
 /** History lines, newest first: one line per wait (its steps summed), one per other entry. */
-function historyOf(cfg: OfficeConfig, ids: IdentityMap, entries: LedgerEntry[], cancelled: Set<string>, applied: Map<string, number>, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null): HistoryLine[] {
+function historyOf(cfg: OfficeConfig, ids: IdentityMap, entries: LedgerEntry[], cancelled: Set<string>, applied: Map<string, number>, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null, deleted: DeleteMark | null): HistoryLine[] {
   const lines: HistoryLine[] = [];
+  const tz = cfg.office.timezone || 'UTC', gone = { xp: 0, coins: 0 };
   const waits = new Map<string, { at: string; steps: number; wait: string; source: string | null; scope: string | null; from: string | null }>();
+  // a sport day's top-ups are one line: the day's latest words and what it paid in all
+  const days = new Map<string, HistoryLine>();
   for (const e of entries) {
     if (cancelled.has(e.id) || e.rule === 'wait_refund') continue;
+    // deleted activity: its points and coins, never its words or days
+    if (isDeletedLine(e, deleted, tz)) { gone.xp += e.xp; gone.coins += e.coins; continue; }
+    if (e.rule === 'sport_day' && e.group_key) {
+      const d = days.get(e.group_key);
+      if (d) { d.xp = (d.xp || 0) + e.xp; if (e.at >= d.at) { d.at = e.at; d.text = e.text ?? d.text; } }
+      else { const line: HistoryLine = { at: e.at, rule: e.rule, xp: e.xp, text: e.text ?? undefined, source: null, scope: null }; days.set(e.group_key, line); lines.push(line); }
+      continue;
+    }
     if (e.rule === 'wait_penalty' && e.group_key) {
       const w = waits.get(e.group_key) || { at: e.at, steps: 0, wait: String(e.meta?.wait || ''), source: e.source ?? null, scope: e.scope ?? null, from: (e.meta?.from as string) ?? null };
       w.at = e.at > w.at ? e.at : w.at;
@@ -92,6 +106,7 @@ function historyOf(cfg: OfficeConfig, ids: IdentityMap, entries: LedgerEntry[], 
       text: st?.open ? `${who} is still waiting on you` : `${who} waited on you ${st ? st.hours : '?'} work h`,
     });
   }
+  if (deleted) for (const l of deletedHistory(gone.xp, gone.coins, deleted.date, tz)) lines.push({ ...l, source: null, scope: null });
   lines.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   // open waits first (they still grow), then the rest by time
   const open = lines.filter((l) => l.open), rest = lines.filter((l) => !l.open);

@@ -94,7 +94,7 @@ static func effects_text(g: Dictionary) -> String:
 		parts.append("speed +%d%%" % roundi(float(g.spd) * 100.0))
 	if not parts.is_empty():
 		return " · ".join(parts)
-	return "no edge: buy a racket in the office shop" if g.get("rarity") == "club" else "normal play"
+	return WorldWords.of("no edge: buy a racket in the office shop") if g.get("rarity") == "club" else "normal play"
 
 
 ## The shop's stat line for a racket.

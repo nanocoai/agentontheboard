@@ -9,7 +9,7 @@
   "properties": {
     "office": {
       "type": "object",
-      "required": ["id", "name", "layout"],
+      "required": ["id", "name"],
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
@@ -26,19 +26,48 @@
           }
         },
         "theme": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "sign_text": { "type": "string" },
-            "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
-            "logo_url": { "type": "string", "format": "uri" }
-          }
+          "description": "The world's theme: office (the default), soccer or padel (spec/docs/model.md, Worlds). The object form keeps the office's look too, and its own words for its place, its seats and its upgrades; an object without kind is the office.",
+          "oneOf": [
+            { "enum": ["office", "soccer", "padel"] },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "enum": ["office", "soccer", "padel"] },
+                "sign_text": { "type": "string" },
+                "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                "logo_url": { "type": "string", "format": "uri" },
+                "place": { "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The office's word for itself, such as lab: the apps say it where they say office (Demo lab, Watching the lab now). None: office." },
+                "place_icon": { "$ref": "#/$defs/oneLine", "maxLength": 8, "description": "The place's icon, such as 🧪, where the apps show 🏢." },
+                "seat": { "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The word for a person's seat, such as bench: the apps say it where they say desk (the clean-desk rule). None: desk." },
+                "upgrades_label": { "$ref": "#/$defs/oneLine", "maxLength": 40, "description": "The name of the shop's tab of the office's upgrades as the apps say it. None: the place's word and upgrades (Lab upgrades)." }
+              }
+            }
+          ]
         },
+        "max_players": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "People (humans) who may be in the world; past it nobody new joins. An admin may set a lower number on the admin page, never a higher one. None: no limit." },
         "layout": {
           "type": "object",
+          "description": "The layout the apps draw, from a pack. Without it the theme picks one: default:studio, default:soccer_stadium or default:padel_club. A sport world draws the theme's own in place of a layout that names no world or another one, such as the office's default:studio (spec/docs/model.md, Worlds).",
           "required": ["ref"],
           "additionalProperties": false,
-          "properties": { "ref": { "type": "string" }, "floors": { "type": "array", "items": { "type": "string" } } }
+          "properties": {
+            "ref": { "type": "string" },
+            "floors": { "type": "array", "items": { "type": "string" } },
+            "wings": {
+              "type": "array",
+              "description": "The office's wings: groups of people, each with a name a person's card shows (people's wing names one by its id).",
+              "items": {
+                "type": "object",
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+                  "name": { "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 }
+                }
+              }
+            }
+          }
         },
         "packs": {
           "type": "array",
@@ -80,6 +109,57 @@
         "links": { "type": "object", "additionalProperties": { "type": "string", "format": "uri" } }
       }
     },
+    "world": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A world's teams, bots and match calendar (spec/docs/model.md, Worlds). The soccer and padel themes have defaults.",
+      "properties": {
+        "teams": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "enum": ["split", "balance"], "description": "split: two fixed teams. balance: even teams made for each match." },
+            "list": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "object",
+                "required": ["id", "name", "colour"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,23}$" },
+                  "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+                  "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+                }
+              }
+            }
+          }
+        },
+        "bots": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fill_to": { "type": "integer", "minimum": 0, "maximum": 11, "description": "Players a side: bots take the empty places." },
+            "level": { "enum": ["easy", "normal", "hard"] }
+          }
+        },
+        "calendar": {
+          "type": "array",
+          "maxItems": 14,
+          "description": "When the world's matches start, in the world's time zone (office.timezone).",
+          "items": {
+            "type": "object",
+            "required": ["day", "time"],
+            "additionalProperties": false,
+            "properties": {
+              "day": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+              "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+            }
+          }
+        }
+      }
+    },
     "people": {
       "type": "array",
       "items": { "$ref": "#/$defs/person" }
@@ -94,7 +174,7 @@
       "description": "Catalogue: `catalog` names a YAML file (or default); items add or replace by id; remove drops ids; prices change prices; other sections (rooms, collectibles, upgrades, hello, matches, desk) replace the default's.",
       "properties": {
         "catalog": { "type": "string" },
-        "items": { "type": "array", "items": { "type": "object", "required": ["id"] } },
+        "items": { "type": "array", "items": { "type": "object", "required": ["id"], "properties": { "themes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["office", "soccer", "padel"] }, "description": "The worlds it is for (spec/docs/packs.md, \"Themes\"); without it, every world." } } } },
         "remove": { "type": "array", "items": { "type": "string" } },
         "prices": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
       }
@@ -104,13 +184,14 @@
       "required": ["type"],
       "additionalProperties": false,
       "properties": {
-        "type": { "enum": ["oidc", "none"] },
+        "type": { "enum": ["oidc", "none", "github"], "description": "oidc: the organization's identity provider. github: the office is its own OpenID Connect provider and people sign in with GitHub (the setup page writes this). none: demos." },
         "issuer": { "type": "string", "format": "uri" },
         "client_id": { "type": "string" },
         "audience": { "type": "string" },
         "scopes": { "type": "array", "items": { "type": "string" } },
         "redirect_uris": { "type": "array", "items": { "type": "string" } },
         "device_grant": { "type": "boolean", "description": "Whether the phone apps sign in with a code (the device authorization grant, RFC 8628): true when the provider lets the office's client use it, false never. Unset: phones use it when the provider offers it." },
+        "app_redirect": { "type": "boolean", "description": "The provider takes the Android app's own return address for the apps' client, dev.agentontheboard.client:/oauth/callback (RFC 8252 7.1): the Android app then signs in in a Custom Tab that comes back to it. Unset: the Android app signs in with a code." },
         "jwks_uri": { "type": "string", "format": "uri" },
         "person_claim": { "type": "string", "description": "Claim naming the person: email (default), sub, preferred_username, ..." },
         "match": { "type": "string", "description": "Identity namespace the claim value is looked up in (email, oidc, ...)." },
@@ -119,7 +200,24 @@
         "viewer": { "type": "string", "description": "none mode: every request acts as this person (demos, tests)." },
         "admin_open": { "type": "boolean", "description": "none mode only: the admin page needs no sign-in (made-up demo data only)." },
         "impersonate": { "type": "boolean", "description": "none mode only, for tests: a request may act as any person with the X-Office-As header." },
-        "token": { "enum": ["access", "id"] }
+        "add_members": { "type": "boolean", "description": "oidc only: someone the provider signs in who is not in people yet is added at their first sign-in (name from the token's name claim), unless the world is full (office.max_players). The provider decides who may sign in: hosted worlds set it, as the hosting service decides who gets a token. Default false." },
+        "web_client_id": { "type": "string", "minLength": 1, "description": "oidc only: the client id of the office's own pages (/play and /board). With it they sign people in through the provider, back to <office>/play/callback and <office>/board/callback; without it they offer the apps only. Use a client of its own, not the apps' client_id: its tokens cannot use the admin page's API." },
+        "web_client_secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "oidc only: the environment variable with the pages' client secret, for a provider that gives web clients one." },
+        "backchannel_url": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "oidc only: where this server itself calls the provider (its metadata, keys and token endpoint) when that is not the issuer's address, such as a hosting service that runs the provider next to the office. Browsers and the apps still use the issuer." },
+        "token": { "enum": ["access", "id"] },
+        "github": {
+          "type": "object",
+          "required": ["account"],
+          "additionalProperties": false,
+          "description": "github only: who may sign in. The GitHub App's keys are never here: they are in the data folder (secrets/).",
+          "properties": {
+            "account": { "type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$", "description": "The organization (or personal account) the office's GitHub App is installed on; its members may sign in." },
+            "account_type": { "enum": ["org", "user"], "description": "org (default): members of the organization; user: the personal account only." },
+            "account_id": { "type": "integer", "minimum": 1, "description": "The account's numeric GitHub id (the setup page writes it). A personal account's office lets in only the account with this id, whatever its login is now." },
+            "add_members": { "type": "boolean", "description": "A member of the account who is not in people yet is added at their first sign-in (default true; saved to the overrides file). The setup page writes false when the admin unchecks anyone." },
+            "device_grant": { "type": "boolean", "description": "Sign-in with a code (for phones and other devices, RFC 8628). Default true; false turns the code page and the device grant off." }
+          }
+        }
       }
     },
     "admins": { "type": "array", "items": { "type": "string" } },
@@ -132,7 +230,11 @@
         "data_dir": { "type": "string" },
         "public_url": { "type": "string", "format": "uri" },
         "cors_origins": { "type": "array", "items": { "type": "string" } },
-        "trust_proxy": { "type": "boolean" }
+        "trust_proxy": { "type": "boolean" },
+        "client_ip_header": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$", "description": "With trust_proxy: the header the proxy sets to the caller's address (one address), such as Fly-Client-IP. The proxy must replace a caller's own copy." },
+        "proxy_hops": { "type": "integer", "minimum": 1, "maximum": 10, "description": "With trust_proxy: how many proxies in front of the office add an X-Forwarded-For entry (default 1). The caller's address is that many entries from the right." },
+        "download_url": { "type": "string", "format": "uri", "description": "Where people download the apps; the invite page (/join) links it." },
+        "ai_key_url": { "type": "string", "format": "uri", "description": "A hosting service's page where an admin gives the world's own AI key; the admin page's AI card offers it as Use my key." }
       }
     },
     "whats_new": {
@@ -187,6 +289,11 @@
     }
   },
   "$defs": {
+    "oneLine": {
+      "type": "string",
+      "description": "Text the apps show on one line: no new line, tab or other control character.",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*$"
+    },
     "identityValue": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
     "person": {
       "type": "object",
@@ -211,6 +318,7 @@
           }
         },
         "seat": { "type": "string" },
+        "wing": { "type": "string", "description": "The id of one of office.layout.wings: this person's card names it." },
         "title": { "type": "string" },
         "tagline": { "type": "string" },
         "joined_at": { "type": "string", "format": "date-time" },

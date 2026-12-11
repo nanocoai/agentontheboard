@@ -1,0 +1,16 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_albedo.png" id="1_ga7u3"]
+[ext_resource type="Texture2D" path="res://packs/soccer/stadium/textures/plastic_normal.png" id="2_0pcl8"]
+
+[resource]
+resource_name = "flag"
+cull_mode = 2
+albedo_color = Color(0.98, 0.82, 0.12, 1)
+albedo_texture = ExtResource("1_ga7u3")
+roughness = 0.8
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_0pcl8")
+uv1_scale = Vector3(1.6666666, 1.6666666, 1.6666666)
+texture_filter = 5

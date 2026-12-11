@@ -185,6 +185,18 @@ test('health and admin', async () => {
   assert.equal((await fetch(srv.url + '/admin/api/state', { headers: { 'x-office-as': 'bob' } })).status, 403);
   const s = await (await fetch(srv.url + '/admin/api/state', { headers: { 'x-office-as': 'alice' } })).json() as any;
   assert.ok(Array.isArray(s.sources));
-  const page = await (await fetch(srv.url + '/admin')).text();
+  const res = await fetch(srv.url + '/admin');
+  const page = await res.text();
   assert.ok(page.includes('Office admin'));
+  // the office's page frame and policy: a fresh nonce for its one script and style, no inline code without it; the
+  // script may still reach an OpenID provider (connect-src) to sign in
+  const csp = res.headers.get('content-security-policy') || '';
+  const n = /script-src 'nonce-([^']+)'/.exec(csp)?.[1] || '';
+  assert.ok(n && page.includes(`<script nonce="${n}">`) && page.includes(`<style nonce="${n}">`), csp);
+  assert.doesNotMatch(csp, /unsafe-inline/);
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /connect-src \*/);
+  assert.equal(res.headers.get('referrer-policy'), 'same-origin');
+  const again = (await fetch(srv.url + '/admin')).headers.get('content-security-policy') || '';
+  assert.notEqual(again, csp, 'a new nonce each time');
 });

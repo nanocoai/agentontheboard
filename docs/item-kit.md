@@ -31,6 +31,8 @@ those once:
 (cd packs/tools/character-kit && pnpm install --frozen-lockfile)
 node packs/tools/item-kit/bake.mjs                                     # every item into packs/default, the sheet, pack.json
 node packs/tools/item-kit/bake.mjs --only cap,crown --no-index --no-sheet   # just these two, nothing else touched
+node packs/tools/item-kit/bake.mjs --only cap --no-index --no-sheet --sheet-theme soccer,padel --sheet-out /tmp/sheets
+                                                                       # a contact sheet of each world's items
 node packs/tools/item-kit/check.mjs [<pack dir>]                       # check a pack's items (default: packs/default)
 node --test packs/tools/test/*.test.mjs                                # the pack tools' tests, with the shop tests
 ```
@@ -38,6 +40,8 @@ node --test packs/tools/test/*.test.mjs                                # the pac
 `bake.mjs [--pack <pack dir>] [--only <id>,<id>] [--no-index] [--no-sheet]` bakes into `packs/default` unless
 `--pack` is given. Without `--no-index` it writes `pack.json`'s `items` (in tab order) and `tabs`, and keeps
 everything else in the file. It runs the checks on each item as it goes and exits with code 1 when one fails.
+`--sheet-theme soccer,padel` also draws a contact sheet of the items whose `themes` name each world (models and
+celebration emblems) into `--sheet-out` (`items-<theme>.png`), not into the pack.
 
 The bake renders in headless Chrome with software WebGL (SwiftShader), so it needs no GPU. A bake is repeatable: the
 same modules give the same models and pictures.
@@ -62,7 +66,8 @@ export default {
 | Field | What it is |
 |---|---|
 | `id`, `name`, `description` | as in `pack.json` (an id matches `^[a-z0-9][a-z0-9_-]*$`) |
-| `kind`, `slot`, `place` | as in `pack.json`: `wearable` (`hat`, `back`, `aura`, `smack`), `desk` (`place: desk` or `floor`), `other` (`deskset`, `chair`), `pet`, `office`, `collectible` |
+| `kind`, `slot`, `place` | as in `pack.json`: `wearable` (`hat`, `back`, `aura`, `smack`, `shirt`, `feet`, `hands`, `neck`), `desk` (`place: desk`, `floor` or `shelf`), `other` (`deskset`, `chair`, `racket`), `emote` (`celebration`), `pet`, `office`, `collectible` |
+| `themes` | the worlds it is for (`soccer`, `padel`, `office`); none: every world (spec/docs/packs.md "Themes") |
 | `rarity`, `colour` | the shop's rarity and the item's accent colour |
 | `order` | its place in its tab |
 | `anchor` | where the origin goes: `bottom` (the middle of the bottom), `back` (the middle of the bottom of the back face), `top` (the middle of the top); none: the origin the module made |
@@ -79,7 +84,11 @@ The tab is the folder the module is in. Fields for some kinds, all copied to `pa
 - auras: `fx` and `colour`; their `build` makes only the shop icon's emblem (an aura has no model);
 - pets: `pet`, the id of a cast entry of kind `pet`;
 - office upgrades: `fixture`, `attach.offset`, `board`, and `hangs` (see "Office upgrades");
-- cards: `season`, `number`, `of` and `art(g, A)` (see "Cards").
+- cards: `season`, `number`, `of` and `art(g, A)` (see "Cards");
+- sport gear (spec/docs/packs.md "Sport gear"): a shirt's `shirt: { pattern, colours, number }` (its model is the
+  shop's picture; the apps draw the worn shirt from it), a celebration's `act` (like an aura, its `build` makes only
+  the icon's emblem), keeper gloves' `keeper: true`, a headband's `band: true`. Shared shapes for them are in
+  `items/_lib/` (shirt, shoe, ball, medal, racket, scarf, cloth, digits).
 
 ### The kit `k`
 
@@ -194,7 +203,10 @@ size of the browser's own PNGs or less, and look the same at the size the shop s
 - the model: a GLB the kit can read back, its budgets (worn items, desk items and furniture up to 8 primitives and
   8,000 triangles; office fixtures up to 16 and 40,000; pictures up to 1024 px), and its anchor by slot (a hat rests
   on a reference head, a back item goes out behind, a desk item stands on its origin, a floor item is at most 1.2 m
-  tall, an office item's back face is at z = 0, a smacker's `stats.length` and `hit`, and so on);
+  tall, an office item's back face is at z = 0, a smacker's `stats.length` and `hit`, a shoe stands on the floor
+  with its toes to +Z, a glove is round the hand with the forearm at -X, a scarf goes round the body, a racket's grip
+  ends at the origin, a trophy fits the shelf (at most 0.45 m wide and 0.6 m tall), and so on); a shirt's look and a
+  celebration's act are ones the apps know;
 - auras name a known `fx`; pets name a cast entry of kind `pet`; every item is in one of the `tabs`.
 
 `packs/tools/test/items.test.mjs` also holds the default pack's shop against the server's catalogue

@@ -1,0 +1,420 @@
+# Soccer match
+
+The soccer club's match view: a world's soccer match drawn from its timeline, live while it plays or again later.
+The server decides each match and sends its key moments ([spec/docs/matches.md](../spec/docs/matches.md)); the app
+draws the players, the ball and the camera between them. The plan is made once from the timeline, so the same match
+looks the same on every screen and any moment can show at once.
+
+- Code: `client/app/soccer/match/` (Apache-2.0).
+- Tests: `client/tests/test_soccer_match.gd`, with one match from the server's engine
+  (`client/tests/soccer_engine_match.json`); `client/tests/test_soccer_club.gd` (the match in the soccer club);
+  `client/tests/test_soccer_moves.gd` (the moves and the celebrations); `client/tests/test_soccer_captions.gd` (the
+  Game Master's captions); and `client/tests/e2e_soccer.mjs`, end to end with a real Office Server.
+- The moves: the match's own names ([Moves](#moves)), played with the clips a cast has (today the character kit's
+  sport moves: [character-kit.md](character-kit.md#the-move-vocabulary)).
+
+| File | What it does |
+|---|---|
+| `soccer_timeline.gd` | reads a match: the teams and their players, the moments, the score at any time |
+| `soccer_plan.gd` | the choreography: where every player and the ball are at any time, and who does which move when |
+| `soccer_moves.gd` | the moves by name (jog, sprint, pass, shot, header, dive...): each one's clip, and its timing |
+| `soccer_match_view.gd` | the players (the world's people and bots in the shop's match kit) and the ball, posed from the plan |
+| `soccer_camera.gd` | the broadcast camera: wide and high views, close views, the replay angles |
+| `soccer_hud.gd` | the score, the clock, the lines for big moments, the cards and the controls |
+| `soccer_tags.gd` | the players' numbers and names over them, in dark pills like the office's name pills |
+| `soccer_captions.gd` | the Game Master's commentary as captions over the match ([Captions](#captions)) |
+| `soccer_watch.gd` | the watch: the clock (live or again), skip, seek, replays, the crowd; opens over the club |
+| `soccer_watch_button.gd` | "Watch the match" in the soccer club's HUD |
+| `soccer_pitch.gd`, `soccer_arena.gd` | a stand-in ground of the club's size, for a world without the stadium (its grass is the pitch's turf: [pitch-turf.md](pitch-turf.md)) |
+| `soccer_stand_in.gd` | a stand-in match maker in the timeline's shape (tests and pictures) |
+| `soccer_e2e.gd` | the end-to-end test's steps in the app (`--e2e-soccer`, debug builds only) |
+
+## Watching
+
+In the soccer club the HUD's match card has a button at its foot, under the teams: **Watch live** while a match plays,
+else **Watch the last match** (the newest played match that has its timeline). It shows on a computer and on a phone
+(where the card has its one short line), and it is not there when the world has no match to watch. With no match to
+come (a world that plays only on Play now), the card stays for the button: **LAST MATCH**, with its score and teams.
+
+| Control | Key | What it does |
+|---|---|---|
+| Pause, Play | Space | stops and starts the clock (live: the watch falls behind, and Live brings it back) |
+| Skip | N or → | to the next highlight; in a replay, to its end |
+| | ← | back 10 seconds |
+| the time bar | | click, tap or drag to go to a time; dots mark the goals in their team's colour |
+| Live | L | back to the live moment (live matches) |
+| Close | Esc | back to the club |
+
+On a touch screen a tap acts once (Godot also sends an emulated mouse click for each touch; the watch ignores it).
+
+The cards: the line-ups before the kickoff, half time, and full time with shots, shots on target, saves, possession
+and the player of the match. The player of the match is the server's (`best`, sent once the match is done): a live
+match shows that line once the feed brings the match done (the watch reads it again by its id), and a match without
+one shows no line; the app does not guess one. A line over the controls tells each big moment (a goal, a save, half
+time); a match with the Game Master's commentary shows his lines instead ([Captions](#captions)). On an upright phone
+the controls take two rows at the bottom and the camera keeps the play as wide from side to side.
+
+On a phone with a notch, a camera cutout or a home bar, the HUD keeps inside the safe area: the score under a notch
+at the top, the controls' buttons and time bar above the home bar (the bar's dark ground still reaches the screen's
+edge), the lines and the cards between them. A screen without one shows every part where it always was.
+
+A match asked for by its id that the feed no longer has gets a plain card, "This match is not available", with
+Close (no made-up match). Leaving the club (signing out, a lost link) closes the watch with it.
+
+The first frames after opening draw everything a first time (slow in a browser, which compiles its shaders then):
+the clock waits for them under the "getting ready" card.
+
+The score is always the timeline's at the match clock: a goal counts when its moment comes, never earlier, and a
+replay never changes it. A live clock can step back a little when a new snapshot comes (the feed's clock restarts
+from its `generated_at`, in whole seconds): no moment fires twice then, and the score keeps the goals already shown.
+
+## What it shows
+
+- **The players**: the line-ups the match has, 5 a side by default, 7 or 11 when the world's settings say so. Each is
+  the person's or the bot's own character in the shop's match kit (`MatchKit`, spec/docs/packs.md "Worn in a
+  match"; `SoccerMatchView._dress`, the one place the team look is put on): their side's shirt with their number,
+  the keepers in two colours of their own, and each person's own soccer gear from the feed's shop (boots, a
+  headband, wristbands; keeper's gloves in goal only, and in goal only those: a keeper without them gets plain
+  ones). The rest of what they wear (other hats, scarves, flags, outfits) is off on the pitch; a bot wears only the
+  shirt. The numbers are `MatchKit.numbers()` on the feed's line-up, in its order: a person keeps their own shirt's
+  number when nobody before them has it, the keeper has 1, everyone else the next free one; the tags and the
+  line-up card show the same. Over each player a dark pill like the
+  office's name pills, with a dot in the side's colour (`soccer_tags.gd`): the number and name up close and in the
+  replays, and in the wide view when the screen has room for the names (a computer at 5 and 7 a side); else only
+  the number (an upright phone, 11 a side, the high view of the whole pitch), so a crowded pitch stays clear. Where
+  players bunch up, the nearer ones keep their pills: a farther one shows only its number, and no pill when even
+  that would hide under a nearer one. The pills are drawn in 2D at the HUD's size and never under 12 points of text,
+  so they read on a phone. A ring marks the player on the ball in the wide views.
+- **The ball** rolls on the grass, flies in an arc for long passes and shots, and bounces where it lands.
+- **The moves** ([Moves](#moves)): jogging and sprinting, dribbling, passing, shooting, crosses headed at goal, the
+  keeper's ready stance, dives, catches, throws and punts, sliding and standing tackles, a beaten defender's lunge,
+  falls, and after a goal the scorer's celebration and the team's hug. The plan meets every key moment exactly: the
+  ball is where the timeline says at the moment's time, at the foot of the moment's player (at the head for a
+  header); a pass reaches its player, a shot crosses the line at the goal's time or meets the keeper's hands at the
+  save's. The players in between run at most 7.2 m/s.
+- **The camera**: a broadcast camera that follows the ball from the main stand, a high view now and then, close
+  views of the scorer (their celebration framed whole) and of the keeper after a save.
+- **Replays**: after each goal the scorer has the screen until just after their celebration (3.2 to 6 s), then the
+  clock waits for a slow replay (at 0.45 speed) from two angles, from the side and from behind the goal. Then play
+  goes on from just before the restart.
+- **The crowd** cheers at goals.
+- **Sounds** (when sound is on): the whistle at each kickoff, at half time and at full time, the kicks, and the
+  crowd at a goal (`client/tools/make-sounds.mjs` makes them, as the office's other sounds).
+
+## Captions
+
+A match may carry the Game Master's commentary, his lines for its key moments (`commentary.lines`, in the live match
+and the three newest played ones: [spec/docs/game-master.md](../spec/docs/game-master.md#match-commentary)). The watch
+shows them as captions over the match (`soccer_captions.gd`). The HUD's own line over the controls then shows only
+where no caption says the same: "Replay" on every replay, and a moment's line (a goal, a save, a shot wide, half
+time, the second half, full time) when the Game Master has no line for that moment. A match without commentary looks
+as before. A line with nothing to see (spaces, no-break or zero-width spaces only) is left out.
+
+- **When**: each line when its moment plays, never before: a goal's as the ball goes in (the score shows the goal
+  then), a shot's when its ball gets there (out over the line, to the keeper or in), half time's and the end's at
+  the whistle. One caption at a time: a newer line waits until the one on screen has been read (whole on screen for
+  1.8 s in all: 2.2 s with its fade-in), and only the newest waits. Two lines due at the same time (a shot's and its
+  save's) show one after the other, in the timeline's order. A replay brings no new line (the clock waits), and the
+  goal's line does not come again with it.
+- **How long**: about 15 characters a second, 3.2 to 7.5 s, in real time whatever the match's speed (half speed, a
+  live match catching up at 1.25 times); a pause holds it. It fades in rising a little (0.4 s) and fades out (0.5 s).
+  Its time runs while it shows: a move and a wait hidden for a place (a goal's close-up on a small screen) take none
+  of it, and after 10 s hidden in all it goes.
+- **Where**: above the controls, else under the score, else at a side of the screen, else in a narrower box at a
+  side on more rows; inside the safe area (a notch, a camera cutout, the home bar); wherever it covers neither the
+  ball, nor the player the line is about, nor a goal's scorer until their replay ends, nor the player up close, nor
+  the score, the controls, a card or the HUD's own line. It looks ahead for as long as it will be up (4 s at most):
+  the plan says where the ball and the players will be, the watch which shot comes, when a replay starts and ends and
+  which HUD lines show, and a copy of the camera follows them there (every 0.2 s of real time on a fixed grid, so a
+  look made again sees the same moments; the ball's and the players' boxes run from one step to the next, and on in
+  the view before a camera cut up to the cut; looked at again every 0.1 s and at once when the speed, the pause, the
+  screen or the line changes; past the first 0.6 s, 4 steps a frame at most, so a caption starting costs a frame
+  little). So it takes a place that stays clear, with room to spare when one has it, and seldom moves. When it must,
+  it fades out and back in where it stays clear, maybe after a short wait hidden (0.8 s at most). It moves once at
+  most: once it has shown at a second place, it keeps that one (when something comes under it there before it has
+  been read, it fades out and comes back there once that is clear again: on an iPad held sideways, a goal's line
+  waits so through the scorer's close-up), and once read, it goes instead. When something comes over it all the same,
+  it goes at once.
+- **Seek and skip** clear it at once; then only the line of a moment the clock plays shows, never a burst of the ones
+  jumped over. Back 10 s, a line in them shows again as the clock passes it, as the HUD's lines do.
+- **New lines while live**: the server makes a match's lines when it starts and does not change them, but a late
+  answer could still bring new ones. Then a caption on screen finishes as it is, a waiting one takes its moment's new
+  words, and the next ones are the new lines. A line of a moment already played does not show.
+- **The look**: the match HUD's dark rounded box with the Game Master's mark (his gold hexagon with a star,
+  `HexBadge.game_master`) and the line in cream, at the HUD's text size and never under 15 points (a phone), in at
+  most 4 even rows. A line of two sentences, the fact and a short word on it ("Goal! Ana S. scores for Reds, 1–0.
+  What a strike!"), breaks between them when it takes more than a row and that takes no more rows; an initial ends a
+  sentence only before a capital ("Nugget keeps out the shot from Fay S. What a stop!"), not in a name ("Ana S.
+  scores", "Ana S. 2"). A word wider than a row (a Chinese or Japanese line has no spaces) breaks inside it. A
+  right-to-left line (Hebrew, Arabic) has its rows and the mark on the right.
+
+## Moves
+
+The plan says which move each player does when, by its name (`SoccerPlan.Act.kind`; `SoccerMoves`), from the match's
+moments: a pass, a shot, a header, a throw or a punt, a tackle, a poke, a lunge, a fall, a dive, a catch, a cheer, a
+hug, a dance, a grump, or the scorer's celebration. Between them the view picks the standing move (idle; the keeper's
+`ready` stance near his goal, `hold` with the ball in his hands) and the running ones by speed: `jog`, into `sprint`
+from 4.4 to 6.2 m/s (a cast that runs with the same clip for both, as today's do, plays it once), and `dribble` on the
+ball. Each player faces the move's way, else where they run, else the ball, and turns there smoothly: never more
+than about 15 degrees in a frame at 60 frames a second (at once only after a seek).
+
+| Move | The clip a cast plays: its own of that name, else the first of these it has |
+|---|---|
+| `jog`, `sprint`, `dribble` | `run`, `walk` |
+| `ready`; `hold` | `keeper`, `pongready`; `hug` |
+| `pass`; `shot` | `kick`, `pong`, `smack`; `shoot`, `kick`, `pong`, `smack` |
+| `header` | `cheer` (with the hop up to the ball the view gives it) |
+| `throw`; `punt` | `wave`, `pong`; `kick`, `pong` |
+| `tackle`; `poke`; `lunge`; `fall` | `poke`, `kick`, `pong`; `kick`, `pong`; `poke`, `kick`, `pong`; `complain` |
+| `dive`; `catch` | `cheer`; `hug` |
+| `cheer`, `hug`, `dance`, `grump` | `wave`; `cheer`; `cheer`; `complain` |
+
+A cast with none of them plays `idle`. So today's casts play the character kit's sport and office clips, and a cast
+with football clips of these names plays its own, with no change here. A one-shot move starts so its contact (the
+foot, the head or the hands at the ball: `SoccerMoves.CONTACT`) comes at the plan's time, in any slow motion; the
+whole character also rolls into a dive and jumps for a header, up to the ball's height then (`SoccerMatchView`: today's
+clips stay on the spot; a cast whose own dive or header moves the body would turn these off there).
+
+**Headers.** A pass from a wing (the outer part of the pitch) into or near the box, to the player whose shot follows
+from where it arrives 0.6 to 2.6 s later, is a cross: the ball flies to that player's head (1.5 m up), and the shot is
+a header, at 0.6 times a shot's speed. The crosser takes the ball on first when there is time, and the kick is heard
+when they kick it (`SoccerPlan.kick_at`), not at the timeline's cross.
+
+**The celebration.** After a goal the scorer runs toward the nearer corner and does the celebration they wear from
+the shop (`Celebrate`, spec/docs/packs.md "Sport gear"), or the plain cheer without one; bots always cheer. The plan
+moves them over the ground along the celebration's own run (`Celebrate.travel`) and the view plays it on their
+character from the plan's time (`Celebrate.drive`: slow motion, seeks and replays show the same), over its base move
+(`Celebrate.base_move`: running, or the cheer). It fits the time before the restart: with a long one (over 9 s) a run
+to the corner (cut short so the celebration ends within 5.6 s of the goal), the celebration and the team's hug; with
+the server engine's 6 s, a short run first, or on the spot, or the plain cheer when even that does not fit. The plain
+cheer is the scorer's celebration too (one with no style): toward the corner, with the cheer's hop. The scorer faces
+the celebration's way from a second before it, while slowing into it, so they turn into it smoothly. The close view,
+from 0.7 s after the goal, is a camera in front of them for it (the one cut after the goal; they run into it on that
+camera, which turns toward them as far as keeps them in the picture, never more than half its lens's width, so a
+scorer coming from behind it would not turn it round): at most 25 degrees off their front from
+wherever they are in it (the airplane: where its loop starts and ends), turned 15 degrees toward the near side where
+that holds, as close as frames all of it on the screen it is on (a phone's too; arms out wide), and inside the
+ground (the lens opens a little where the ground keeps it closer); a backflip from the side, 70 degrees round. It is
+worked out once for each celebration and screen, and the camera goes straight to its new place when the screen
+changes shape.
+
+## Live
+
+Live, the clock is the server's: the watch is never ahead of the match, and it opens at the live moment. While a
+replay plays (or while paused) the watch falls behind; during play it then wins the time back at 1.25 times speed,
+never passing live. Skip ends a replay. Going to an earlier time drops the replays before it; the goals after it get
+their replays again.
+
+## The ground
+
+In the soccer club the match plays on the club's own pitch: the match view goes under the club's `pitch` node, the
+stadium layout's match area (`match_area`, in `spec/docs/packs.md`, "The soccer ground layout") gives its size,
+direction, goals and lines, and a timeline point (x, y in 0..1) maps to ((x − 0.5) · length, (y − 0.5) · width) on
+it. The club's own lines, goals, stands and light stay; the watch films the club's 3D world with its own camera, and
+the office's view waits (it draws nothing while the watch is open).
+
+- **The people.** The match's players leave the club's crowd while the watch is open and come back when it closes,
+  from where they stood on the pitch; meanwhile their characters in the club wait hidden and still (no process, no
+  animation). Everyone else stays where they are (warming up, at the clubhouse, in the stands) and cheers at goals. The players are the club's people's size; the stand-in ground's are a little bigger, to read
+  from its higher camera.
+- **The scoreboard** shows the match being watched: its teams and the score at the watch's clock, so a match watched
+  again never shows its result before its end. It shows the feed's again when the watch closes.
+- **Opening early.** A match asked for while the club still loads (`--soccer` at the start) opens once the club's
+  crowd is in (`SportWorld.is_crowd_ready`, the `crowd_ready` signal).
+- **The stand-in** (`--soccer` with no match in the feed) plays as the world's own two teams, with its bots, and only
+  the people who are here (not away or offline) play.
+
+A world without the stadium (and the tests) gets a stand-in ground of the same size and lines: grass, stands with a
+crowd in the teams' colours (the world's people at the front), and floodlights in the evening.
+
+## The demo
+
+The soccer club's demo feed (`client/demo/soccer.json`: `--world=soccer`, `?world=soccer` in a browser) has the matches
+the server's own engine plays for its world: the teams, their bots, the calendar, the next match, the played ones with
+their timelines, and each player's stats. `node tools/soccer-demo.ts` (in `server/`) plays them on a demo server with
+the demo's people, teams and calendar up to the demo's clock and writes them back; the rest of the file stays as it is.
+`server/test/soccer-demo.test.ts` checks that the file is what the engine makes, and the server's CI validates it
+against the feed's schema. Two of the demo's people wear a celebration from the shop: ana the airplane, ben the knee
+slide.
+
+## Switching from the stand-ins
+
+The view was built while the matches and the stadium were being made. Each joins with no change here:
+
+- **Matches** (`matches.world` in the feed): `SoccerWatch.find_match()` takes the match with an id, else the live
+  one, else the newest played one with a timeline. The server's matches read with no change: its sample feed
+  (`spec/v0/examples/feed.soccer.sample.json`) is in `test_soccer_club.gd`, and `e2e_soccer.mjs` watches a match a
+  real Office Server plays. With no match in the feed and no id asked, `--soccer` makes a stand-in match
+  (`SoccerStandIn`, the timeline's shape, with the world's people and bots; a done one has its player of the match
+  picked as the server picks it, `SoccerStandIn.best_of`).
+- **The shop's match kit** is in: `SoccerMatchView._dress()` calls `MatchKit.dress()` once per player (the side's
+  colour and the other side's, `side`, the number, keeper or not; a person's `worn` from the feed's
+  `shop.inventory.<id>.worn`, a bot's empty), `SoccerTimeline` numbers each side with `MatchKit.numbers()` on the
+  feed's player dicts and takes the keepers' colours from `MatchKit.keeper_colours()`. The players are copies of the
+  club's people, so nothing needs undressing after the match. The shirt's shell and the pieces fitted to the body
+  (boots, gloves, bands, scarves) cast no shadow, here and in the club: the body under them casts it. A cast without a
+  skinned body (custom packs only) gets no shirt.
+- **The club's ground**: `SoccerWatch.club_of(office)` takes the world scene when it has `pitch` (the node the
+  match is drawn on) and `area` (the layout's match area), as the soccer club's scene has. Without them: the
+  stand-in ground.
+- **The button**: `SoccerWatch.hook()` in `main.gd` puts the button in the HUD's `match_card`, at its foot
+  (`WorldHud.add_match_action`). The office's HUD has none, so the office gets no button. With no next and no live
+  match, the card shows the last match while the button shows.
+
+## Command line
+
+For tests and pictures (`-- <flags>` after the Godot ones; in a browser, the page's start arguments):
+
+| Flag | What it does |
+|---|---|
+| `--soccer`, `--soccer=live` | open the watch once the office is shown; `live`: with no match in the feed, a stand-in match that is playing now |
+| `--soccer-id=<id>` | that match from the feed (when the feed does not have it, the "not available" card) |
+| `--soccer-size=5`, `7`, `11` | the stand-in's team size |
+| `--soccer-seed=<n>` | the stand-in's seed |
+| `--soccer-at=<s>` | start at this second of the match (live: it started this long ago) |
+| `--soccer-speed=<x>` | play faster or slower (not live) |
+| `--soccer-day`, `--soccer-evening` | the light (else the office's hour at the match's start) |
+| `--soccer-pause` | open paused |
+| `--soccer-pause-at=<s>` | play, and pause when the clock gets to this second of the match (a picture of what plays up to it) |
+| `--soccer-stats` | every 2 s: the frame rate, the watch's own work a frame, and what the frame drew |
+
+## Frame rate
+
+Measured with `--soccer-stats` in the web build (the Compatibility renderer, WebGL 2) in headless Chrome on an Apple
+M5 Max (ANGLE on Metal): 20 s of play from the ninth minute, after the watch is ready. Chrome paces frames at 60 fps,
+so 60 is the top. The Mac was busy with other work while measuring (a load average of 4 to 21), so the numbers move
+from run to run (the ranges are over the runs).
+
+**In the soccer club**, with a real Office Server: the stadium with its stands and crowd, and 24 people, everyone in
+the shop's soccer gear (a shirt, boots, keeper's gloves or wristbands, a headband; some with a scarf or a flag cape,
+which come off on the pitch).
+
+| View | Size | 5 a side | 7 a side | 11 a side |
+|---|---|---|---|---|
+| Day | 1600 x 900 | 60 fps, 0.1 % of frames over 25 ms | 60 fps, 0.0 % | 60 fps, 0.0 % |
+| Evening | 1600 x 900 | 60 fps, 0.0 % | - | 59.9 fps, 0.1 % |
+| Phone, upright | 412 x 915 (x2.625) | 60 fps, 0.0 % | - | 60 fps, 0.0 % |
+| Day, Chrome's cap off | 1600 x 900 | 152 fps | 94 to 116 fps | 93 to 117 fps |
+
+What a frame draws there: 5 a side 245 to 785 draw calls and 0.12 to 0.51 million triangles; 7 a side 255 to 865
+and 0.10 to 0.57 million; 11 a side 710 to 1,000 and 0.51 to 1.04 million.
+
+The shadows: the shirt's shell and the pieces fitted to the body (shoes, gloves, bands, headbands, scarves) cast no
+shadow (the body under them casts it). Before that, 11 a side drew 1,040 to 1,360 draw calls and 0.92 to 1.28
+million triangles; taken in turns with Chrome's cap off, it ran at 77 and 99 fps against 114 and 117 fps now.
+
+The people's own gear: the same club with nobody in gear (the players in the match kit's shirts only) draws 580 to
+700 draw calls a frame at 11 a side, and 0.56 to 0.93 million triangles. So the gear of 22 players adds about 170 to
+300 draw calls (8 to 13 a player) and about 0.1 million triangles. With the cap off, 11 a side ran at 109 fps
+without gear, within the spread of the runs in gear (93 to 117 fps).
+
+**On the stand-in ground** (`--soccer` in the demo office, a world without the stadium: its 875 fans; the players in
+the match kit, two of the demo's people in their own gear):
+
+| View | Size | 5 a side | 7 a side | 11 a side |
+|---|---|---|---|---|
+| Day | 1600 x 900 | 60 fps, 0.0 % | 60 fps, 0.0 % | 60 fps, 0.0 % |
+| Evening | 1600 x 900 | - | - | 60 fps, 0.0 % |
+| Phone, upright | 412 x 915 (x2.625) | - | - | 60 fps, 0.0 % |
+| Day, Chrome's cap off | 1600 x 900 | 213 fps | - | 114 fps |
+
+What a frame draws there: 5 a side 255 to 285 draw calls and 0.41 to 0.52 million triangles; 7 a side 190 to 400
+and 0.30 to 0.63 million; 11 a side 430 to 605 and 0.63 to 1.35 million. The players' tags take a few of the draw
+calls: they are drawn in batches (`soccer_tags.gd`), a set of triangles and a run of text for each layer of pills.
+Before the match kit, 11 a side drew 445 to 595 draw calls and 0.69 to 1.20 million triangles there: the kit adds
+about 10 draw calls and 0.15 million triangles.
+
+The watch's own work a frame (the plan, the poses, the camera): natively on the Mac 0.6 to 0.8 ms at 5 a side and
+1.0 to 1.3 ms at 11 a side (a headless run, which draws nothing); in the browser 0.5 to 0.7 ms at 5 a side and 0.8
+to 1.4 ms at 11 a side. The kit adds nothing to it: the players are dressed once, when the watch opens. The
+players' own characters in the club wait still while the watch is open (no process, no animation). Each player plays
+one running clip at a time: today's casts run with the same clip for jogging and sprinting, and playing it twice
+made the watch's work a fifth more (stepping a stand-in match at 11 a side 4,000 frames in a headless run, in turns:
+a median of 0.52 to 0.61 ms a frame against 0.43 ms now).
+
+- **The Mac app** (Forward+) is not measured: it needs a window on the screen. The web build above runs on the same
+  GPU through WebGL, which costs more than the app's own renderer.
+- **Android** (an estimate; no phone measured): in the club a frame draws up to about 790 draw calls at 5 a side and
+  1,000 at 11 a side, and up to 1.04 million triangles, two to three times the stand-in ground's 300 at 5 a side.
+  That is likely more than a recent mid-range phone (the Mobile renderer) draws at 60 fps: expect less there, mostly
+  at 11 a side, unless the crowd and the shadows are cut on Low. The watch's own work would be about 2 to 3 ms there
+  (three to four times this Mac's).
+
+## Tests
+
+`client/tests/test_soccer_match.gd` checks the timeline against the contract (the score at every moment, the end
+score, the moments' order), the plan (every key moment met, no player faster than a sprint, the ball in play), the
+match kit (every player in their side's shirt with their number, the keepers in two colours, neither side's), the
+watch at 5, 7 and 11 a side and on the engine's match (a goal plays through: the cheer, the close
+view, the replay and the clock that waits, the score after it, the restart), seek (forward and back, the replays
+again), live (never ahead, catching up, a clock that steps back fires no moment twice), the player of the match
+(the server's only; a live match reads it at the end), the club's pitch (the players leave the crowd and come back),
+the controls on a wide window, a 4:3 one and an upright phone, the HUD inside the safe area of a notched phone held
+sideways and upright, an Android phone with a camera cutout and an iPad (every part, at play and on each card) and
+on screens without one every part where it always stood, taps through the input system (each acts once, also
+with the emulated mouse click), the tags (at least 12 points on a phone; names up close, and in the wide view when
+they fit; none hides under a nearer one), a match gone from the feed, leaving the office while the watch is open,
+the button and the sounds.
+
+`client/tests/test_soccer_club.gd` checks the match in the soccer club on its demo feed: the button in the match card
+(on a computer and a phone), opening a played match and a live one from it; with no match to come, the card with
+the last match, its score and the button, and with nothing to watch, no card; the match view on the stadium's
+`pitch` node, the plan the match area's size with the stadium's goals, the ball on each moment's point of the pitch,
+the players on theirs at the club's people's size, the camera on the ball (the main one high over the near
+touchline); the players out of the crowd (their characters there still: no process, no animation) and the others
+where they were; the match kit with the shop's things on the people who
+play (their side's shirt and number, a person's own shirt's number kept, their boots and headband, keeper's gloves in
+goal only, a person in goal in their own gloves, the rest off, the bots in the shirt only); the scoreboard (0-0 at the
+start, then the goals as they come); everything back when the watch closes; a match asked for while a world still
+loads; the stand-in's teams, bots and players; and the server's sample feed, its line-ups numbered as the match kit
+says.
+
+`client/tests/test_soccer_moves.gd` checks the moves: each move's clip on today's casts and on a cast with football
+clips of those names; a celebration a match drives (its time the match's, the run over the ground the match's); the
+plan's acts all moves by name; each scorer in the celebration they wear (the plain cheer without one, and for bots),
+along its run exactly, at under 9 m/s, and ended before the restart, on the stand-in's long restarts and on the
+engine's quick ones; crosses headed at goal (in the air to the head from when the crosser kicks it, and heard then);
+every scorer of 30 stand-in matches, the engine's and the demo's two, frame by frame through the goal and the
+celebration: turning into it under 25 degrees a frame, and filmed from their front (at most 25 degrees off it from
+where they are, every frame of it, on a wide screen and an upright phone's; a backflip from the side, never from
+behind), and in its picture while they run into it; and the soccer demo's last match: the scorers' own celebrations
+played at the plan's time after any seek and in slow motion, all of their run in the picture with arms out wide (also
+when a phone turns upright while paused), close until just after the end, then the replay; and as the watch shows
+them, one cut after each goal of 6 stand-in matches, the engine's and the demo's two (to the celebration's camera,
+the scorer in its picture from then on); and the turn toward a scorer off the picture, never more than half the
+lens's width (a scorer behind the camera does not turn it round), on a wide screen and an upright phone's.
+
+`client/tests/test_soccer_captions.gd` checks the Game Master's captions on the engine's match, with lines made in
+the feed's shape (a fact, some with a short word after it, the score said as the server says it), and on the demo's
+two matches with their own lines (the server's): the lines read by their moment's place in the timeline (a moment of
+a kind the app does not read counts too), at most one a moment and 20 a match, lines of another shape or with
+nothing to see left out; when each shows (a goal's with the ball over the line, a wide shot's when the ball goes
+out); a match without lines (no caption, the HUD's lines as before) and one with them (the HUD's line only for the
+replay and for a moment with no line). The matches play through at 30 frames a second, the engine's on a computer,
+an upright phone, a small one, a sideways one, a notched one held sideways and two iPads held sideways (1180 x 820
+and 1210 x 834 points, their status bar and home bar), the demo's on a computer, an upright phone, phones held
+sideways with a safe area (a notched and a small notched iPhone, an island one, an Android phone with a camera
+cutout) and an iPad held sideways, and the demo's first match also in the soccer club (its own pitch, players and
+crowd, as a user sees it) on the notched, the small notched and the Android phone, every frame checked: every line
+once and in order, never before its moment nor with a
+score ahead of the one shown (read as the server writes it); never over the ball, the scorer, the player it is
+about, the player up close, the score, the controls, a card or the HUD's own line; at least 15 points, at most 4
+rows, inside the safe area; fading in and out, never gone at once, moving once at most, on screen long enough to
+read, its whole time unless a newer line comes or, once read, it makes way; the look ahead 4 steps a frame at most.
+Then seek (cleared at once, then only the first line due after it, no burst), skip (to a highlight, out of a
+replay), back 10 s, half speed (its time in real time, hidden waits apart), a pause (it stays), the replays (no new
+line, the goal's once), a live match catching up after a replay (no line before its moment, nor the end's), new
+lines while live (the caption on screen finishes as it was, the next and a waiting one are the new ones), two lines
+due at the same time (both, in order, each run), the rows of a line of two sentences on each screen (an initial
+before a capital ends one), a word wider than a row (broken inside it, the box inside the safe area), right-to-left
+lines (rows and mark on the right), and, in real frames, a caption's box drawn while it shows and gone from the
+screen once it ends.
+
+`client/tests/e2e_soccer.mjs` (macOS, about 5 minutes: a match plays in real time) runs a real Office Server with
+`theme: soccer` and a world block (two teams, bots filling 5 a side, a weekly slot; three people, so the second side is
+all bots; two of them wear the shop's soccer gear, from the office's opening balances), signs the app in as an admin
+and checks: the match card shows the server's next match; Play now makes the button live and opens the match live on
+the stadium's pitch, the players in the match kit (each side's shirt and numbers, Alice's own shirt's number, the
+keepers' two colours, the people's own gear from the feed's shop, the rest off); live, every moment shows in order
+and never before its time, with the server's score at each goal and at full time, and the server's player of the
+match; then the card's button watches it again from the start, with the same moments, score and player of the match.

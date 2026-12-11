@@ -1,0 +1,11 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "lamp"
+albedo_color = Color(0.92, 0.92, 0.88, 1)
+roughness = 0.4
+emission_enabled = true
+emission = Color(1, 0.96, 0.86, 1)
+emission_energy_multiplier = 0.25
+metadata/base_energy = 0.25
+metadata/evening_gain = 24.0

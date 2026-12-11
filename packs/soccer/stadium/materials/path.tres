@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg" id="1_hn406"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg" id="2_5nb60"]
+[ext_resource type="Texture2D" path="res://packs/soccer/assets/textures/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg" id="3_ab8s4"]
+
+[resource]
+resource_name = "path"
+albedo_color = Color(0.96, 0.95, 0.93, 1)
+albedo_texture = ExtResource("1_hn406")
+orm_texture = ExtResource("3_ab8s4")
+normal_enabled = true
+normal_texture = ExtResource("2_5nb60")
+uv1_scale = Vector3(0.33333334, 0.33333334, 0.33333334)
+texture_filter = 5

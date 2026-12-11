@@ -25,7 +25,7 @@ var _board_sig := ""
 
 
 func build(layout: Dictionary, office: Dictionary) -> void:
-	var theme: Dictionary = office.get("theme", {})
+	var theme: Dictionary = office.get("theme") if office.get("theme") is Dictionary else {}   # a world names its theme (a string): no look
 	if theme.has("accent"):
 		accent = Color.html(String(theme["accent"]))
 	_font = SystemFont.new()
@@ -169,9 +169,13 @@ func _sign(s: Dictionary, room: Dictionary, office: Dictionary, poster_i: int) -
 	var title := ""
 	match kind:
 		"logo":
-			_panel(root, w, h, _lit(Color("#7a5233"), 0.75))
-			var text := String(office.get("theme", {}).get("sign_text", office.get("name", "Our office"))).to_upper()
-			_label(root, text, h * 0.42, w * 0.9, Color(1.0, 0.93, 0.8), Vector2.ZERO)
+			var text := String((office.get("theme") if office.get("theme") is Dictionary else {}).get("sign_text", office.get("name", "Our office"))).to_upper()
+			if String(s.get("style", "")) == "print":
+				# printed on glass or the ground: the letters alone
+				_label(root, text, h * 0.8, w * 0.96, Color(0.97, 0.98, 1.0), Vector2.ZERO)
+			else:
+				_panel(root, w, h, _lit(Color("#7a5233"), 0.75))
+				_label(root, text, h * 0.42, w * 0.9, Color(1.0, 0.93, 0.8), Vector2.ZERO)
 		"whiteboard":
 			_panel(root, w, h, _lit(Color("#f7f8fb"), 0.35))
 			_board = root

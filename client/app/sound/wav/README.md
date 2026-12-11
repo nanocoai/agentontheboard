@@ -1,6 +1,7 @@
 # Office sounds
 
-Short sounds the app plays (`app/sound/sfx.gd`): rewards, level-ups, claps, knocks, hugs, the smack kit and more.
+Short sounds the app plays (`app/sound/sfx.gd`): rewards, level-ups, claps, knocks, hugs, the smack kit, the padel
+game's and the soccer match's (`sc_`: a kick, the whistle, the crowd at a goal) and more.
 `client/tools/make-sounds.mjs` renders them from the web office's own sound recipes (WebAudio oscillators and
 filtered noise), the same bytes on every run:
 

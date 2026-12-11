@@ -1,11 +1,14 @@
 extends Node
 ## Checks the score panel (app/panels/score_panel.gd) and the demo office's Ask why (DemoOffice, DemoWhy) on the
 ## demo feed: the four tabs, Not paid's lines, another person's score, the answers' words, the limits (300
-## characters, the questions left today) and a question sent from the panel that comes back answered.
+## characters, the questions left today) and a question sent from the panel that comes back answered. An office that
+## turns Ask why off keeps the tab, which says so, and the score button still names it (a sport world hides both:
+## test_sport_words).
 ## A scene, not a --script run: the panel and the demo office use the app's autoloads (Feed).
 ## After an import:
 ##   Godot --headless --path client res://tests/test_score.tscn
 
+var _checks := 0
 var _failed := 0
 
 
@@ -56,11 +59,30 @@ func _ready() -> void:
 	var btn := sp.find_child("AskWhy", true, false) as Button
 	_check(btn != null and btn.disabled and _text(sp).contains("No questions left today"), "no questions left: the button is off")
 	sp.free()
-	if _failed > 0:
-		printerr("score: %d checks failed" % _failed)
-	else:
-		print("score: all checks pass")
+	_ask_off()
+	print("test_score: %d checks, %d failed" % [_checks, _failed])
 	get_tree().quit(1 if _failed else 0)
+
+
+## An office that turns Ask why off (office.features.ask_why false, no ask_why in viewer.can): the four tabs still,
+## the Ask why tab says the office takes no questions, and the score button (the menu's, your own card's) names it.
+func _ask_off() -> void:
+	var snap: Dictionary = Feed.snapshot.duplicate(true)
+	var office: Dictionary = snap["office"]
+	var feats: Dictionary = office.get("features", {}) if office.get("features") is Dictionary else {}
+	feats["ask_why"] = false
+	office["features"] = feats
+	((snap["viewer"] as Dictionary)["can"] as Array).erase("ask_why")
+	Feed.apply_snapshot(snap)
+	_check(not WorldWords.is_club() and not OfficeActions.can("ask_why"), "the office has Ask why off")
+	var tabs := ScorePanel.shown_tabs().map(func(t: Array) -> String: return t[1])
+	_check(tabs == ["Paid", "Not paid", "How coins work", "Ask why"], "the office keeps the four tabs (got %s)" % [tabs])
+	var sp := _panel("ask")
+	_check(sp._tab == "ask" and _text(sp).contains("This office does not take questions about scores.")
+		and sp.find_child("Question", true, false) == null, "its Ask why tab says the office takes no questions")
+	sp.free()
+	_check(ScorePanel.has_ask_why() and ScorePanel.holds() == "paid · not paid · ask why",
+		"the score button names Ask why (got %s)" % ScorePanel.holds())
 
 
 func _panel(arg: String) -> ScorePanel:
@@ -82,6 +104,7 @@ func _text(n: Node) -> String:
 
 
 func _check(ok: bool, what: String) -> void:
+	_checks += 1
 	if not ok:
 		_failed += 1
 		printerr("FAIL " + what)
