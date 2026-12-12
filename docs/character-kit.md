@@ -278,14 +278,27 @@ visor or sweatband (in a stroke, a run, a cheer or a cross-fade between them), a
 computer's window, a phone held upright and sideways) the ball and the racket head are seen at every hit, never behind
 the hitter's own body, and at most half of the racket's rim is. `test_padel_game_strokes` plays the padel game a person
 plays (demo games to their end and through the winner's dance, on a computer's window and on a phone held sideways),
-whose racket is 1.3 times the club's and whose strokes play quicker (the match swings at the hit): there no racket
-goes through its own player's body either. Each stroke fades in over the same share of its clip as the club's
+whose racket is 1.3 times the club's and whose strokes play quicker: a forehand, a backhand and a volley start ahead
+of their hit, when the match foresees it 7 steps ahead (`PadelSim.next_hit` plays it on ahead on a copy, so the same
+seed still plays the same match; `PadelView.FORESEE`), paced so that the clip meets the ball as the ball leaves, and a
+forehand or a backhand is the one the ball's side picks at the hit, as the player turns to it then; a smash and a power
+shot start at their hit, and the game holds the ball for them. There no racket goes through its own player's body
+either. Each stroke fades in over the same share of its clip as the club's
 (`Athletes.quickest_lead`), at its own pace, and in a stroke and in the winner's dance the racket is not turned to the
 camera: it is held as the stroke holds it, its head dropped 20 degrees in the hand (`PadelView.STROKE_DROP`), and it
-turns back to the camera over the base layer's own fade, about its handle only. As in `test_padel_contacts`, the body
-is the clip's pose; here the life modifier is off too (its breath and head turn run on the real time between frames,
-which the racket's turn to the camera would read). The padel moves keep the boots flat on the court (the boots are
-rigid on the shins: the shins stay near upright) and the feet planted through a stroke.
+turns back to the camera over the base layer's own fade, about its handle only. In a backhand, a volley and a smash
+the held racket does turn a little toward the camera about its handle (held as the stroke holds it, its face was often
+edge-on, a thin line): at most 25 degrees in a volley and a smash, 10 in a backhand, whose swing passes close in front
+of the body (`PadelView.STROKE_TURNS`), over the 0.05 s before the hit on the clip's own clock: at their hit its face
+shows at least as much as with no turn, but where it is rolling over to its other side then. Where the face passes
+edge-on, the turn goes over to its other side at most 750 degrees a second (`PadelView.TURN_RATE`): it rolls over in
+0.07 s (a backhand's in 0.03 s), not in one frame. Not in a forehand: turned all through the stroke, its rim went
+through the body. The game paces its smash as if it met the ball at 0.5 s of its clip (`PadelView.GAME_SMASH_LEAD`),
+not at 0.38 s, and keeps its act as long as before: at the hit, while the game still holds the ball, the racket is in
+front of the player, not beside the ear. As in `test_padel_contacts`, the body is the clip's pose; here the life
+modifier is off too (its breath and head turn run on the real time between frames, which the racket's turn to the
+camera would read). The padel moves keep the boots flat on the court (the boots are rigid on the shins: the shins stay
+near upright) and the feet planted through a stroke.
 
 | Move | Seconds | Loop | Face | What it is |
 |---|---|---|---|---|

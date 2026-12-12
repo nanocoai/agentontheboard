@@ -11,9 +11,13 @@ The rule: **the office never shows a person text they could not read at the sour
    involved and points. So the office can still play a merge or a wait, and scores still add up, without leaking
    what it was about. A client says no `speech` of a redacted event, even when a server sent it.
    A **beat** (a scene the server schedules, [model](model.md#scenes)) carries the visibility of what it was made
-   from. For a viewer without access, the server leaves the beat out, or sends it with `"redacted": true` and
-   without `lines` and `topic`; a client plays a redacted beat without words. A beat never names its source (no
-   channel, thread, issue, node or commit).
+   from; a beat made from several items takes the strictest of theirs (`restricted` when any of them is: the
+   viewer may read every item it came from, or none of its words). For a viewer without access, the server leaves
+   the beat out, or sends it with `"redacted": true` and without `lines` and `topic`; a client plays a redacted beat
+   without words. A beat never names its source (no channel, thread, issue, node or commit), in its words or in its
+   `id`: the id is opaque. The feed's schema refuses a redacted event with `speech`, a redacted beat with `lines` or
+   a `topic`, and a beat with any other field (a source's reference, for one), so a server that checks its feeds
+   against it finds such a leak.
 3. **Access is the source's.** Connectors resolve access from the source (board membership, repo visibility,
    channel membership) or from configuration when the source cannot tell. When in doubt, a connector marks an
    item `restricted`.

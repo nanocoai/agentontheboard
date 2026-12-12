@@ -27,7 +27,10 @@ env:
 jobs:
   macos:
     runs-on: macos-15
-    timeout-minutes: 60
+    # About 52 minutes here (import 8 to 9, client tests 14 to 15, soccer end to end 4 to 5, export 17 to 19) and about
+    # 80 on the public repository's Macs, which import and export about twice as slowly: 40 minutes before the export
+    # (import 19.5, client tests 13.4), about 34 for the export (its shaders were 46 % done after 20) and 5 after it
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -57,7 +60,8 @@ jobs:
           tpl="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tpl"
           unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d ~/godot-tpl
-          cp ~/godot-tpl/templates/macos.zip ~/godot-tpl/templates/version.txt "$tpl/"
+          # icudt_godot.dat: the text server's break data, which each export adds (client/project.godot)
+          cp ~/godot-tpl/templates/macos.zip ~/godot-tpl/templates/version.txt ~/godot-tpl/templates/icudt_godot.dat "$tpl/"
           cp ~/godot-tpl/templates/windows_release_x86_64.exe ~/godot-tpl/templates/windows_debug_x86_64.exe "$tpl/"
           cp ~/godot-tpl/templates/windows_release_x86_64_console.exe ~/godot-tpl/templates/windows_debug_x86_64_console.exe "$tpl/"
           echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
@@ -68,10 +72,16 @@ jobs:
           xcrun -f metal || xcodebuild -downloadComponent MetalToolchain
           xcrun -f metal
 
+      # A fresh import: 8 to 9 minutes here, 12 to 19.5 on the public repository's Macs. One there ran on to the job's
+      # limit (59 minutes) while the same files imported in 16 on another Mac, so 40 minutes stops a hung import. The
+      # whole log goes to macos-import.log, kept with the export log (tail prints nothing until the end), and the first
+      # line names the Mac, to match a slow or hung import to a kind of runner.
       - name: Import the project
+        timeout-minutes: 40
         run: |
           set -o pipefail
-          "$GODOT" --headless --path client --import 2>&1 | tail -20
+          echo "Mac: $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) CPUs, $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
+          "$GODOT" --headless --path client --import 2>&1 | tee macos-import.log | tail -20
 
       # The runner fails a test that stops early (a script error, no final line), not only one that exits non-zero:
       # its own stand-in tests show it still does (client/tests/runner/check.sh)
@@ -146,12 +156,14 @@ jobs:
           echo "$out" | grep -qF '[invite] asks: connect to http://127.0.0.1:1 (link)' \
             || { echo "::error::a link did not start the app with its office filled in"; exit 1; }
 
-      - name: Keep the export log
+      - name: Keep the import and export logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: export-log-macos
-          path: export.log
+          path: |
+            macos-import.log
+            export.log
           retention-days: 14
 
       - name: Pack the app
@@ -282,8 +294,11 @@ jobs:
           unzip -q -o "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -d ~/godot
           tpl="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tpl"
-          unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" "templates/web_nothreads_*" "templates/version.txt" -d ~/godot-tpl
-          cp ~/godot-tpl/templates/web_nothreads_release.zip ~/godot-tpl/templates/web_nothreads_debug.zip ~/godot-tpl/templates/version.txt "$tpl/"
+          # icudt_godot.dat: the text server's break data, which each export adds (client/project.godot)
+          unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" "templates/web_nothreads_*" "templates/version.txt" \
+            "templates/icudt_godot.dat" -d ~/godot-tpl
+          cp ~/godot-tpl/templates/web_nothreads_release.zip ~/godot-tpl/templates/web_nothreads_debug.zip ~/godot-tpl/templates/version.txt \
+            ~/godot-tpl/templates/icudt_godot.dat "$tpl/"
           echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
 
       # A fresh import every run (5 to 11 minutes here), with no cache of Godot's imported files. The import extracts a

@@ -149,7 +149,8 @@ test('an admin on the world\'s list connects the manager: the token is shown onc
       assert.deepEqual([r.status, r.body], [400, { ok: false, error }], String(name));
     }
     assert.equal(office.store.all('SELECT id FROM manager_tokens').length, 0);
-    const made = await connect(s, 'alice', `  Rosa's   Claude `);
+    // the name on one line (one-line.ts): direction marks nobody sees in the field go, a line break is a space
+    const made = await connect(s, 'alice', `  \u2067Rosa's\u2069 \n Claude\u200f `);
     assert.equal(made.status, 200, JSON.stringify(made.body));
     const token: string = made.body.token;
     assert.match(token, TOKEN);

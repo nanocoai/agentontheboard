@@ -12,6 +12,7 @@ import { random, sha256 } from '../web.ts';
 import { iso, ms } from '../time.ts';
 import { log } from '../log.ts';
 import { isGameMasterName, isPersonName } from '../gm/names.ts';
+import { oneLineName } from '../one-line.ts';
 import { freeAgentId } from './agent-ids.ts';
 
 export const TOKEN_PREFIX = 'aot_';
@@ -61,7 +62,8 @@ export class AgentTokens {
   /** Adds an agent with a name and an owner (or finds the owner's agent of that name) and makes a token for it. The
    * token is in the answer only. */
   add(nameIn: unknown, ownerIn: unknown, by: string | null): { agent: string; name: string; owner: string; token: string; info: TokenInfo } | { error: string } {
-    const name = typeof nameIn === 'string' ? nameIn.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    // on one line (one-line.ts): a mark nobody sees in the form is taken out, never a reason to refuse the name
+    const name = oneLineName(nameIn);
     const owner = typeof ownerIn === 'string' ? ownerIn.trim() : '';
     if (!name || name.length > NAME_MAX) return { error: `Give the agent a name (1 to ${NAME_MAX} characters).` };
     if (isGameMasterName(name)) return { error: 'Game Master is the world\'s own name. Give the agent another name.' };

@@ -10,12 +10,16 @@ signal noted(note: Dictionary)
 const SPEC := "agent-office-feed/0.1"
 ## Events kept (servers send at most 500 in a snapshot; live updates append).
 const MAX_EVENTS := 500
+## Beats read (beats(): the first ones; spec/docs/model.md, "Scenes"): a client starts at most one every half second,
+## so at most 60 in the 30 s a beat may start in; 100 leaves room for the beats due in the next minute or two.
+const MAX_BEATS := 100
 
 var snapshot: Dictionary = {}
 var _people_by_id: Dictionary = {}
 var _server_unix := 0.0      ## generated_at of the last snapshot, so ages follow the server's clock
 var _applied_ms := 0
 var _changed_ms := 0         ## when a snapshot, a section or an event last came in (ticks)
+var _odd_flags := {}         ## office.features names whose value was not true or false (feature(): said once)
 
 
 func load_file(path: String) -> Error:
@@ -83,17 +87,27 @@ func office() -> Dictionary:
 	return snapshot.get("office", {})
 
 
-## Whether a feature flag in office.features is enabled (defaults to `default_on` when absent).
+## Whether a feature flag in office.features is enabled: `default_on` when it is absent, or when its value is not
+## true or false (the schema allows only those; a warning says so once per flag).
 func feature(name: String, default_on := true) -> bool:
 	var feats: Variant = office().get("features", {})
 	if typeof(feats) != TYPE_DICTIONARY or not (feats as Dictionary).has(name):
 		return default_on
-	return bool((feats as Dictionary).get(name, default_on))
+	var on: Variant = (feats as Dictionary)[name]
+	if on is bool:
+		return on
+	if not _odd_flags.has(name):
+		_odd_flags[name] = true
+		push_warning("feed: office.features.%s is not true or false; it reads as %s" % [name, default_on])
+	return default_on
 
 
+## The feed's scheduled scenes (`beats`): the first MAX_BEATS of them; none when it is not a list.
 func beats() -> Array:
 	var b: Variant = snapshot.get("beats", [])
-	return b if typeof(b) == TYPE_ARRAY else []
+	if typeof(b) != TYPE_ARRAY:
+		return []
+	return b if (b as Array).size() <= MAX_BEATS else (b as Array).slice(0, MAX_BEATS)
 
 
 func person(id: String) -> Dictionary:
@@ -158,7 +172,29 @@ func waits_by(id: String) -> Array:
 
 
 static func parse_time(iso: String) -> float:
-	## ISO-8601 UTC ("...Z") to unix seconds; 0 when empty.
+	## ISO-8601 UTC ("...Z") to unix seconds; 0 when empty. A small t between the date and the time reads as a T (the
+	## engine reads the time after a small t as midnight).
 	if iso.is_empty():
 		return 0.0
-	return Time.get_unix_time_from_datetime_string(iso.trim_suffix("Z"))
+	return Time.get_unix_time_from_datetime_string(iso.to_upper().trim_suffix("Z"))
+
+
+## Whether `iso` is a time as the feed writes one (spec/v0/feed.schema.json#/$defs/time: UTC, ending in Z, such as
+## 2030-01-07T10:00:00Z) on a day and at an hour that exist: parse_time reads it without an error from the engine
+## (which prints one for a month 13 or a 31 November).
+static func is_time(iso: String) -> bool:
+	var m := _time_form.search(iso)
+	if m == null:
+		return false
+	var v: Array[int] = []   # year, month, day, hour, minute, second
+	for i in range(1, 7):
+		v.append(m.get_string(i).to_int())
+	var leap := (v[0] % 4 == 0 and v[0] % 100 != 0) or v[0] % 400 == 0
+	var month_days := [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	return v[1] >= 1 and v[1] <= 12 and v[2] >= 1 and v[2] <= int(month_days[v[1] - 1]) and v[3] <= 23 and v[4] <= 59 \
+		and v[5] <= 59
+
+
+## A feed time's form (is_time): a date, T (or t, or a space), a time to the second, maybe its fraction, and Z.
+static var _time_form: RegEx = RegEx.create_from_string("^(\\d{4})-(\\d{2})-(\\d{2})[Tt ]"
+	+ "(\\d{2}):(\\d{2}):(\\d{2})(\\.\\d+)?Z$")

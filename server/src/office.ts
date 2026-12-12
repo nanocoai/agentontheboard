@@ -25,6 +25,7 @@ import { GameMaster } from './gm/game-master.ts';
 import { Manager } from './manager/manager.ts';
 import { MemberChanges } from './member-changes.ts';
 import { allowedName } from './gm/names.ts';
+import { oneLineName } from './one-line.ts';
 import { PageSignIn } from './rp.ts';
 import './connectors/github.ts';
 import './connectors/webhook.ts';
@@ -145,7 +146,7 @@ export class Office {
     const id = personId(u.login, taken);
     const cast = DEFAULT_CASTS[this.cfg.people.length % DEFAULT_CASTS.length].id;
     const ghid = Number.isSafeInteger(u.id) && u.id > 0 ? { github_id: String(u.id) } : {};
-    ov.people = [...(ov.people || []), { id, kind: 'human', name: allowedName(u.name, u.login), avatar: { cast }, identities: { github: u.login, ...ghid }, joined_at: new Date(this.now()).toISOString() }];
+    ov.people = [...(ov.people || []), { id, kind: 'human', name: allowedName(oneLineName(u.name), u.login), avatar: { cast }, identities: { github: u.login, ...ghid }, joined_at: new Date(this.now()).toISOString() }];
     this.saveOverrides(ov);
     if (by) log.info('member added by an admin', { person: id, by });
     else log.info('member added at first sign-in', { person: id });
@@ -159,7 +160,7 @@ export class Office {
     if (f) throw new WorldFullError(f.players, f.max);
     const ov = this.overrides();
     // an id from the name, as addMember's from the login: never one with someone's history
-    const taken = takenIds(this), shown = allowedName(name);
+    const taken = takenIds(this), shown = allowedName(oneLineName(name));
     const id = personId(shown, taken);
     const cast = DEFAULT_CASTS[this.cfg.people.length % DEFAULT_CASTS.length].id;
     ov.people = [...(ov.people || []), { id, kind: 'human', name: shown, avatar: { cast }, identities: { [ns]: value }, joined_at: new Date(this.now()).toISOString() }];

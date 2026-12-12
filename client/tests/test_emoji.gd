@@ -3,7 +3,11 @@ extends Node
 ## Color Emoji in fonts/emoji, with its licence); the app's own font has every emoji the app's words and the default
 ## pack use, draws them at the text's size (not at its 109-pixel pictures) and has mipmaps, which the phone's 2D
 ## view then uses; the desktop exports leave the font out, and the phone and web exports keep it with its licence (a
-## web page reaches no system font, decision 88).
+## web page reaches no system font, decision 88). Every export of the app ships the text server's break data
+## (project.godot: internationalization/locale/include_text_server_data): an export template has none of its own,
+## and without it each code point is a letter, so a cut takes an emoji's skin tone or a keycap's mark away and Thai
+## wraps inside words (the editor has the data built in, so no other test here sees that). A content pack's export
+## (feature ao_pack) leaves it out: 4.8 MB that the app already has.
 ## A scene, not a --script run (Ui reads Bench's arguments). After an import:
 ##   Godot --headless --path client res://tests/test_emoji.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -97,6 +101,10 @@ func _presets() -> void:
 			computers += 1
 			check(left_out, "%s leaves the emoji font out" % name)
 	check(phones >= 1 and computers >= 1, "presets for phones and the web (%d) and computers (%d)" % [phones, computers])
+	var data := "internationalization/locale/include_text_server_data"
+	check(ProjectSettings.get_setting(data, false) == true,
+		"every export of the app ships the text server's break data (%s): whole letters at a cut, Thai words" % data)
+	check(ProjectSettings.get_setting(data + ".ao_pack", true) == false, "a content pack's export leaves the break data out")
 
 
 ## The emoji code points in the text files under these folders: from U+1F000 up, Unicode's Emoji_Presentation

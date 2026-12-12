@@ -84,6 +84,16 @@ const OFFICE_SEAT := "desk"
 ## The most characters of each word, as the spec has them (spec/v0/feed.schema.json, office.theme): an app does not
 ## trust a feed for it (own_words).
 const WORD_MAX := {"place": 24, "place_icon": 8, "seat": 24, "upgrades_label": 40}
+## The direction controls one_line takes out, as the spec's oneLine refuses them (spec/v0/feed.schema.json): the
+## embeddings and overrides (U+202A to U+202E), the isolates (U+2066 to U+2069) and the marks (U+200E, U+200F, U+061C).
+## sentence_line takes out all but the marks (DIRECTION_MARKS).
+const DIRECTION_CONTROLS := [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0x200e, 0x200f, 0x061c]
+## The direction marks a sentence keeps (sentence_line, as the spec's sentenceLine takes them): the left-to-right mark
+## (U+200E), the right-to-left mark (U+200F) and the Arabic letter mark (U+061C).
+const DIRECTION_MARKS := [0x200e, 0x200f, 0x061c]
+## Capitals said letter by letter that look like a word to article's rules (they start and end as English words do):
+## an SEO room, an SLA desk, an MIT lab, an SOS room. Only a list can tell them; these are common ones.
+const SPELLED := ["MEP", "MIT", "MOT", "NAACP", "NYPD", "SEO", "SLA", "SME", "SOS"]
 
 ## The club's words for the office's texts.
 const CLUB := {
@@ -417,8 +427,9 @@ static func office_words() -> Dictionary:
 ## each the office's own where the theme is silent (office, 🏢, desk, "<Place> upgrades"). {} when the theme names
 ## none of them (or is not an object): the office's texts stay as they are. The place and the seat stand in a sentence
 ## as the office wrote them, but a capital first letter goes small where the rest is small ("Lab": "lab"; "AI lab",
-## "VR bench" and "Example Lab" keep their capitals; {Place} has the capital). Each word is one line and at most the
-## spec's length (one_line, WORD_MAX).
+## "VR bench" and "Example Lab" keep their capitals; {Place} has the capital, but a word with a capital after a small
+## letter stays as written: "iPad lab", "eBike shed", "macOS lab"). Each word is one line and at most the spec's length
+## (one_line, WORD_MAX).
 static func own_words(theme: Variant) -> Dictionary:
 	var t: Dictionary = theme as Dictionary if theme is Dictionary else {}
 	var place := _in_sentence(_theme_word(t, "place"))
@@ -428,9 +439,19 @@ static func own_words(theme: Variant) -> Dictionary:
 	if place.is_empty() and icon.is_empty() and seat.is_empty() and label.is_empty():
 		return {}
 	place = place if not place.is_empty() else OFFICE_PLACE
-	var cap := place.left(1).to_upper() + place.substr(1)
+	var cap := place if _keeps_small(place) else place.left(1).to_upper() + place.substr(1)
 	return {"place": place, "Place": cap, "a/an": article(place), "place_icon": icon if not icon.is_empty() else OFFICE_ICON,
 		"seat": seat if not seat.is_empty() else OFFICE_SEAT, "upgrades_label": label if not label.is_empty() else cap + " upgrades"}
+
+
+## Whether a word keeps its small first letter at the start of a sentence: its first word has a capital after a small
+## letter (iPad, eBike, mRNA, pH, macOS).
+static func _keeps_small(word: String) -> bool:
+	var first := word.get_slice(" ", 0)
+	for i in range(1, first.length()):
+		if first[i - 1] != first[i - 1].to_upper() and first[i] != first[i].to_lower():
+			return true
+	return false
 
 
 static func _theme_word(theme: Dictionary, key: String) -> String:
@@ -448,44 +469,119 @@ static func _in_sentence(word: String) -> String:
 
 
 ## A text from the office for one line of the app (a theme's word, a wing's name: Words.wing_name): without the spaces
-## at its ends, at most `most` characters, and each control character in it (a new line, a tab) a space. The server
-## refuses them (the spec's limits); an app does not trust a feed for it.
+## at its ends, at most `most` characters, each control character in it (a new line, a tab) a space, and no direction
+## control (DIRECTION_CONTROLS: one would turn the rest of a sentence around; they are invisible, so the text reads as
+## its writer saw it without them, where a space would add a gap). A text too long is cut after its last whole sign
+## (a grapheme: an emoji with its joiners and skin tone, a flag, a letter with its accents), never inside one. The
+## server refuses all of these (the spec's oneLine and lengths); an app does not trust a feed for it.
 static func one_line(text: String, most: int) -> String:
+	return _one_line(text, most, [])
+
+
+## A sentence from the server for one line of the app (an event's speech, a beat's lines and its topic:
+## OfficeDirector._clean_lines and _clean_topic): as one_line, but it keeps the direction marks (DIRECTION_MARKS), as
+## the spec's sentenceLine does. A Hebrew or Arabic sentence with a Latin word in it often needs one so that its words
+## show in the right order, and a sentence has its line to itself (a bubble, the meeting room's screen). The other
+## direction controls (the embeddings, overrides and isolates) are taken out, as one_line takes them out: one would
+## turn the rest of the line around.
+static func sentence_line(text: String, most: int) -> String:
+	return _one_line(text, most, DIRECTION_MARKS)
+
+
+## one_line and sentence_line: the direction controls in `keep` stay, the others are taken out.
+static func _one_line(text: String, most: int, keep: Array) -> String:
 	var out := ""
-	for c: String in text.strip_edges().left(most):
+	for c: String in text.strip_edges():
 		var u := c.unicode_at(0)
+		if u in DIRECTION_CONTROLS and not keep.has(u):
+			continue
 		out += " " if u < 0x20 or (u >= 0x7f and u < 0xa0) or u == 0x2028 or u == 0x2029 else c
+		if out.length() > most:   # one past the most: enough to see where the last whole sign before it ends
+			break
+	if out.length() > most:
+		var cut := 0
+		for end: int in TextServerManager.get_primary_interface().string_get_character_breaks(out):
+			if end > most:
+				break
+			cut = end
+		out = out.left(cut)
 	return out.strip_edges()
 
 
 static var _sounds: Array = []   ## article's rules, made once: [RegEx, "a" or "an"]; the first that matches answers
+## article's capitals, made once: [a word in capitals, the starts an English word has, U said "you", three letters
+## that are not a word]
+static var _caps: Array = []
 
 
-## "a" or "an" before a word, as it sounds (rules after Lingua::EN::Inflect's): an office, a lab, an atelier; a unit, a
-## user, a utopia, a ukulele, a one-off, a euro; an hour, an heir. Capitals said letter by letter by the first
-## letter's name (an MBA lounge, an HR room, an AI lab, an EU desk; a VR bench, a UX studio), and as a word where they
-## are one (a NASA lab); a letter on its own by its name (an X-ray lab, an e-bike shed; a T-shirt stand); a number as
-## it sounds (an 8-ball room, an 11th floor, an 18-hole course; a 3D lab).
+## "a" or "an" before a word, as it sounds (rules after Lingua::EN::Inflect's): an office, a lab, an atelier, an élan;
+## a unit, a user, a utopia, a ukulele, a one-off, a oneness, a euro, a Ouija; an hour, an heir, an honor (a Honolulu).
+## Capitals are said as a word or letter by letter (_said_as_word): a NASA lab, a SPA, a SKY LOUNGE, an UPPER DECK, an
+## HOUR ROOM, a EURO CORNER, a UNESCO room, a UCLA lab; an MBA lounge, an HVAC room, an NCAA lounge, an SUV garage,
+## an AI lab, a UX studio. A letter on its own by its name (an X-ray lab, an e-bike shed; a T-shirt stand, a s'mores
+## bar), and so is a small letter before capitals (an mRNA lab, an eSports arena; a pH lab); a number as it sounds (an
+## 8-ball room, an 11th floor, an 18-hole course, an 11000 room; a 3D lab, a 110 club).
 static func article(word: String) -> String:
 	if _sounds.is_empty():
 		for rule: Array in [
-				["^(8|1[18](?!\\d)|1[18]\\d\\d(?!\\d))", "an"],   # eight, eleven, eighteen (and eleven hundred)
+				["^(8|1[18](\\d{3})*(?!\\d)|1[18]\\d\\d(?!\\d))", "an"],   # eight, eleven, eighteen (eleven hundred, thousand)
 				["^\\d", "a"],
-				["^[aefhilmnorsxAEFHILMNORSX](?![A-Za-z])", "an"],   # a letter on its own: ay, ee, ef, aitch, ex ...
-				["^[A-Za-z](?![A-Za-z])", "a"],
-				# capitals: by the first letter's name (ef, aitch, el, em, en, ar, es, ex), but not where they are a word
-				["^(?!FJO|[HLMNS]Y.|RY[EO]|SQU|(F[LR]?|[HL]|MN?|N|RH?|S[CHKLMNPTVW]?|X(YL)?)[AEIOU])[FHLMNRSX][A-Z]+(?![a-z])", "an"],
-				["^[AEIO][A-Z]+(?![a-z])", "an"],
-				["^[A-Z]{2,}(?![a-z])", "a"],
+				["^[aefhilmnorsxAEFHILMNORSX](?![A-Za-z]|'[a-z])", "an"],   # a letter on its own: ay, ee, ef, aitch, ex ...
+				["^[A-Za-z](?![A-Za-z]|'[a-z])", "a"],
+				["^[aefhilmnorsx](?=[A-Z])", "an"],   # a small letter before capitals, by its name: an mRNA lab
+				["^[a-z](?=[A-Z])", "a"],
 				["(?i)^x[^aeiouy]", "an"],   # an Xbox
-				["(?i)^(e[uw]|onc?e(?![a-z])|uni([^nmd]|mo)|u[bcfhjkqrst][aeiou])", "a"],   # a euro, a one-off, a unit, a utopia
-				["(?i)^(ut[th]|hour|honest|hono|heir|[aeiou])", "an"]]:
+				# a euro, a one-off, a oneness (not an onerous), a Ouija, a unit, a utopia
+				["(?i)^(e[uw]|one(?!r)|once(?![a-z])|oui|uni([^nmd]|mo)|u[bcfhjkqrst][aeiou])", "a"],
+				["(?i)^(ut[th]|hour|honest|honou?r|heir|[aeiouàáâãäåæèéêëìíîïòóôõöøœùúûüÀÁÂÃÄÅÆÈÉÊËÌÍÎÏÒÓÔÕÖØŒÙÚÛÜ])", "an"]]:
 			_sounds.append([RegEx.create_from_string(String(rule[0])), String(rule[1])])
+		_caps = [RegEx.create_from_string("^[A-Z]{2,}(?![a-z])"),
+			# how English words start before their first vowel, for the letters whose names start with a vowel's sound
+			# (ef, aitch, el, em, en, ar, es, ex); Y is a vowel there, but not before one (NYU)
+			RegEx.create_from_string("^(F[LR]?|FJ|H|LL?|MN?|N|RH?|S(C[HR]?|HR?|K|L|M|N|P[HLR]?|QU|TR?|V|W)?|X|XYL)([AEIOU]|Y(?![AEIOU]))"),
+			RegEx.create_from_string("^(UE|U[B-DF-HJ-NP-TV-Z][AEIOU]|U[CK])"),
+			# a consonant, a vowel and an H, J, Q or V (SUV, HIV, NIH); a Y between two others (NYC)
+			RegEx.create_from_string("^[^AEIOUY][AEIOU][HJQV]$|^.Y[^AEIOUY]$")]
 	var w := word.strip_edges()
+	var caps := (_caps[0] as RegEx).search(w)
+	if caps != null:
+		var c := caps.get_string()
+		if not _said_as_word(c):
+			return "an" if "AEFHILMNORSX".contains(c.left(1)) else "a"   # letter by letter: by the first letter's name
+		if (_caps[2] as RegEx).search(c) != null:
+			return "a"   # a word whose U says "you": a UNESCO room, a UEFA pitch, a UNIT, a UCLA lab, a UKRAINE desk
+		w = c.to_lower() + w.substr(c.length())   # a word in capitals sounds as the word does
 	for rule: Array in _sounds:
 		if (rule[0] as RegEx).search(w) != null:
 			return String(rule[1])
 	return "a"
+
+
+## Whether a word in capitals (two letters or more) is said as a word, else letter by letter. For the letters whose
+## names start with a vowel's sound (F, H, L, M, N, R, S, X), a word starts as English words do (not NC, HV, RS, LS,
+## MP, SF or LG: an NCAA lounge, an HVAC room, an MRI, an FBI) and has a vowel after its start (Y too: a SKY LOUNGE);
+## two letters are a word when they end in I, O, U or Y (a MY ROOM, a NO NAME BAR, a HI-FI ROOM; an LA office), three
+## when they are not a consonant, a vowel and an H, J, Q or V (a SPA, a SEA VIEW, a LOO, a SUN DECK; an SUV, an HIV
+## clinic, an NIH lab) and have no Y inside (an NYC office); SPELLED is said letter by letter. A word that starts with
+## a vowel: four letters or more with a vowel after the first (an UPPER DECK, a EURO CORNER, a USSR room by letters),
+## and ONE and EWE; else letter by letter (an AI lab, an EU desk, an IOU desk, a UFO room). The other letters' names
+## start as their words do: either way "a".
+static func _said_as_word(c: String) -> bool:
+	if c in SPELLED:
+		return false
+	var first := c.left(1)
+	if "AEIOU".contains(first):
+		if c.length() < 4:
+			return c == "ONE" or c == "EWE"
+		for ch: String in c.substr(1):
+			if "AEIOUY".contains(ch):
+				return true
+		return false
+	if not "FHLMNRSX".contains(first) or (_caps[1] as RegEx).search(c) == null:
+		return false
+	if c.length() == 2:
+		return "IOUY".contains(c.substr(1))
+	return c.length() > 3 or (_caps[3] as RegEx).search(c) == null
 
 
 ## A text of OFFICE_WORDS with the words in it: each {name} that `words` has, once (a word that holds "{seat}" stays as

@@ -242,7 +242,7 @@ func picture(id: String, face := "neutral") -> Texture2D:
 
 func _process(delta: float) -> void:
 	if confirm_leave and not is_live():
-		view.sync(sim, 0.0)
+		view.sync(sim, 0.0, false)
 		return
 	_acc = minf(_acc + minf(delta, MAX_FRAME), MAX_FRAME * 2.0)
 	while _acc >= STEP:
@@ -257,7 +257,7 @@ func _process(delta: float) -> void:
 		if live != null:
 			live.after_step()
 		_play_fx()
-	view.sync(sim, delta)
+	view.sync(sim, delta, live == null or not live.drives_sim())   # a guest's sim does not hit: it foresees no hit
 	if sim.state == "end":
 		if not _over_said:
 			_over_said = true

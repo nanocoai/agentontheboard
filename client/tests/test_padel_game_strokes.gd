@@ -9,10 +9,20 @@ extends Node
 ## rigid parts on their bones and what they wear on them: a cap, headphones), their racket hand's forearm only with its
 ## rim and face. A stroke fades in over the club's fade at its own pace (the same share of its clip:
 ## Athletes.quickest_lead), and in a stroke and in the dance the racket is held as a stroke holds it
-## (PadelView._hold_racket); both are checked as the game plays them. The body is its clip's pose: each player's
-## LifeModifier (the breath and the head turn on the body bone) is off, as test_padel_contacts' body model leaves it
-## out. It runs on its own clock, the real time between two frames, and the racket's turn to the camera reads the hand
-## as drawn: with it on, the result would depend on how fast the machine runs each step.
+## (PadelView._hold_racket), in a backhand, a volley and a smash turned a little toward the camera about its handle
+## (PadelView.STROKE_TURNS): at their hit its face shows at least as much as the hold's (but where it is rolling over to
+## its other side then), and where the face passes edge-on the turn rolls over to its other side in a few steps, not in
+## one (PadelView.TURN_RATE); at a smash's hit (paced by PadelView.GAME_SMASH_LEAD; its act as long as at the club's
+## pace) the racket is in front of the player, not beside the ear. In a forehand, a backhand and a volley the ball
+## leaves as the racket meets it: the step that draws the stroke's clip at its contact is the step the ball leaves at
+## (the game starts a stroke ahead of its hit where the match foresees it: PadelView._sync_player), and started ahead
+## it is the forehand or the backhand the ball's side picks at the hit, as one started then; a smash's and a power
+## shot's hold keeps the ball for their stroke. And the match is the one its seed plays with no view: what the view
+## foresees changes nothing of it (PadelSim.next_hit). All are checked as the game plays them. The body is its
+## clip's pose: each player's LifeModifier (the breath and the head turn on the body bone) is off, as
+## test_padel_contacts' body model leaves it out. It runs on its own clock, the real time between two frames, and the
+## racket's turn to the camera reads the hand as drawn: with it on, the result would depend on how fast the machine runs
+## each step.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_padel_game_strokes.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -24,6 +34,16 @@ const Contacts := preload("res://tests/test_padel_contacts.gd")
 const GAMES := [[3, Vector2i(1600, 900), "a computer's window"], [7, Vector2i(844, 390), "a phone held sideways"]]
 const STEP := 1.0 / 60.0
 const STROKES := ["forehand", "backhand", "volley", "smash"]
+## At a smash's hit its racket head is at least this far in front of the player (along their facing; m): paced to its
+## clip's own contact, it was beside the ear, 0.07 m in front, while the game's sim held the ball
+const SMASH_AHEAD := 0.3
+## The most the racket's turn toward the camera changes in a step (PadelView.TURN_RATE: 750 degrees a second)
+const TURN_STEP := 12.5 * PI / 180.0
+## A stroke's hit comes at most this many steps after the stroke starts (PadelView.FORESEE: 7, ahead of its hit)
+const HIT_AFTER := 12
+## A ball this near the player's middle at the hit (m, across their facing) may get either stroke when started ahead:
+## its side is picked by the way the player turns to it then, the rig a little behind
+const SIDE_TOSS := 0.05
 ## After the match point: the end's cheers and the winner's dance (from 0.6 s, for 2.6 s) to its end and the racket's
 ## way back, then the next game
 const END_S := 4.0
@@ -81,6 +101,7 @@ func _game(m: Node, seed: int, screen: String) -> void:
 	var g: PadelGame = m._padel
 	g.set_process(false)
 	g.sim.skip_intro()
+	var intro := g.sim.frame   # the steps the game ran before (the same match with no view: below)
 	var players: Array[Dictionary] = []
 	for d: Dictionary in g.view.players:
 		var c: OfficeCharacter = d.char
@@ -90,7 +111,7 @@ func _game(m: Node, seed: int, screen: String) -> void:
 		c.anim_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		if c.life != null:
 			c.life.active = false   # the clip's pose, as the body model reads it (above)
-		players.append({"char": c, "racket": d.racket, "act": "", "act_t": 0.0, "fade": -1.0})
+		players.append({"char": c, "racket": d.racket, "view": d, "act": "", "act_t": 0.0, "fade": -1.0, "hit": true})
 	_check(players.size() == 2 and players.all(func(p: Dictionary) -> bool: return Athletes.is_athlete(p["char"])),
 		"seed %d: both players are the club's athletes, each with the racket in their racket hand" % seed)
 	if players.size() != 2:
@@ -108,13 +129,40 @@ func _game(m: Node, seed: int, screen: String) -> void:
 	var fades := {}      # stroke -> its fade in at the game's pace, s
 	var off_fades := PackedStringArray()   # strokes that fade in over another share of their clip than the club's
 	var holds := 0       # strokes whose racket is held as the stroke holds it once it has faded in
+	var hit_s := float(Athletes.OFFICE_STROKES["pong"][1])   # a stroke's hit, from its start (PadelView._stroke)
+	var turned := 0      # backhands, volleys and smashes at their hit
+	var faced := 0       # of them, the face showing at least as much as the hold's (no turn) would
+	var rolling := 0     # of the others, the face rolling over to its other side at the hit (turned less than in full)
+	var face := Vector2.ZERO   # their face's shares to the camera at the hit, summed: as drawn, held with no turn
+	var forehands := 0   # forehands at their hit
+	var fh_held := 0     # of them, held with no turn
+	var smashes := 0     # smashes at their hit
+	var ahead := 0       # of them, the racket's head SMASH_AHEAD in front of the player or more
+	var nearest := INF   # the smashes' head nearest the player, along their facing
+	var sm_long := 0     # smashes whose act lasts as long as at the club's pace
+	var meets := 0       # forehands, backhands and volleys at a hit the ball leaves at (no power shot's hold)
+	var met := 0         # of them, the clip at its contact at the step the ball leaves, or one from it
+	var off_met := PackedStringArray()   # the others: "id act (kind): contact - leave, steps"
+	var sided := 0       # forehands and backhands at the step the ball leaves them
+	var picked := 0      # of them, the stroke the ball's side of the player picks then (Athletes.padel_stroke)
+	var tossed := 0      # of the others, the ball within SIDE_TOSS of the player's middle
+	var off_side := PackedStringArray()   # the others: "id act, the ball's side"
+	var hits := g.sim.ball.hits
+	var turn_steps := 0  # steps of a backhand, a volley and a smash held as the stroke holds it, after one held so
+	var turn_fast := 0   # of them, the racket's turn toward the camera changing by more than TURN_STEP
+	var turn_most := 0.0 # the most it changed in a step (radians)
 	var danced := 0      # the winner's dance's steps once it has faded in
 	var dance_holds := 0 # of them, with the racket held as a stroke holds it
 	var end_t := 0.0
 	for guard in 60 * 300:
 		await _step(g, players)
 		steps += 1
-		for p: Dictionary in players:
+		var hitter := -1   # the player whose hit the ball leaves at in this step
+		if g.sim.ball.hits > hits:
+			hitter = 0 if g.sim.ball.last == g.sim.players[0].side else 1
+		hits = g.sim.ball.hits
+		for pi in players.size():
+			var p: Dictionary = players[pi]
 			var c: OfficeCharacter = p["char"]
 			var rk: PadelRacket = p["racket"]
 			if c.act in STROKES and (c.act != p["act"] or c._act_t < float(p["act_t"])):
@@ -126,11 +174,87 @@ func _game(m: Node, seed: int, screen: String) -> void:
 				if absf(base.xfade_time * pace - Athletes.quickest_lead(c)) > 0.001:
 					off_fades.append("%s's %s, %.3f s of its clip" % [c.person_id, c.act, base.xfade_time * pace])
 				p["fade"] = base.xfade_time
+				p["hit"] = false
+				p["meet"] = {"start": steps, "act": c.act, "pace": pace, "contact": -1, "leave": -1, "kind": "", "held": false}
+				if c.act == "smash":
+					# its act as long as the club's pace plays it (its quicker clip holds its finish for the rest)
+					var sm: Array = Athletes.PADEL_STROKES["smash"]
+					if is_equal_approx(c._act_dur, float(sm[0]) / (float(sm[1]) / hit_s)):
+						sm_long += 1
 			elif c.act in STROKES and float(p["fade"]) >= 0.0 and c._act_t > float(p["fade"]) + STEP * 0.5:
-				# faded in (by its hit): the racket as the stroke holds it
-				if rk.quaternion.is_equal_approx(PadelView.stroke_hold()):
+				# faded in (by its hit): the racket as the stroke holds it, in a backhand, a volley and a smash turned
+				# a little about its handle
+				if c.act in PadelView.STROKE_TURNS:
+					if _turn_from_hold(rk.quaternion) <= float(PadelView.STROKE_TURNS[c.act]) + 0.001:
+						holds += 1
+				elif rk.quaternion.is_equal_approx(PadelView.stroke_hold()):
 					holds += 1
 				p["fade"] = -1.0
+			if c.act in STROKES and not bool(p["hit"]) and c._act_t >= hit_s - STEP * 0.5:
+				# its hit (the frame nearest): how much of the face shows, and where a smash's racket is
+				p["hit"] = true
+				var sh := _shares(rk, g.view.cam)
+				if c.act in PadelView.STROKE_TURNS:
+					turned += 1
+					face += sh
+					if sh.x >= sh.y - 0.01:
+						faced += 1
+					elif absf(_signed_turn(rk.quaternion)) < float(PadelView.STROKE_TURNS[c.act]) - 0.001:
+						rolling += 1   # past edge-on, from one side to the other (PadelView.TURN_RATE): thin for a step
+				else:
+					forehands += 1
+					if rk.quaternion.is_equal_approx(PadelView.stroke_hold()):
+						fh_held += 1
+				if c.act == "smash":
+					smashes += 1
+					var fr := Transform3D(c.global_transform.basis.orthonormalized(), c.global_position).affine_inverse()
+					var z := (fr * (rk.global_transform * PadelRacket.HEAD)).z
+					nearest = minf(nearest, z)
+					if z >= SMASH_AHEAD:
+						ahead += 1
+			# the racket's turn toward the camera about its handle from the stroke's hold (once faded in), and its change
+			# in the step
+			var full := float((p["view"] as Dictionary).get("hold_w", 0.0)) >= 1.0
+			var tn := _signed_turn(rk.quaternion) if c.act in PadelView.STROKE_TURNS and full else NAN
+			if not is_nan(tn) and not is_nan(float(p.get("turn", NAN))):
+				turn_steps += 1
+				var dn := absf(tn - float(p["turn"]))
+				turn_most = maxf(turn_most, dn)
+				if dn > TURN_STEP + 0.0001:
+					turn_fast += 1
+			p["turn"] = tn
+			var mt: Dictionary = p.get("meet", {})
+			if not mt.is_empty() and c.act == String(mt["act"]):
+				# the clip at its contact (its lead at its pace) as this step draws it (the frame nearest), and the
+				# step the ball leaves at
+				var clip_t := float(c.anim_tree.get("parameters/b_%s/current_position" % c.act))
+				if int(mt["contact"]) < 0 and clip_t >= float(Athletes.PADEL_STROKES[c.act][1]) - float(mt["pace"]) * STEP * 0.5:
+					mt["contact"] = steps
+				if hitter == pi and int(mt["leave"]) < 0 and steps - int(mt["start"]) <= HIT_AFTER:
+					mt["leave"] = steps
+					mt["kind"] = g.sim.ball.kind
+					mt["held"] = g.sim.hitstop > 0
+				if int(mt["contact"]) >= 0 and int(mt["leave"]) >= 0:
+					if c.act != "smash" and not bool(mt["held"]):
+						meets += 1
+						var gap := int(mt["contact"]) - int(mt["leave"])
+						if absi(gap) <= 1:
+							met += 1
+						elif off_met.size() < 4:
+							off_met.append("%s's %s (%s): %+d" % [c.person_id, c.act, String(mt["kind"]), gap])
+					p.erase("meet")
+			if hitter == pi and c.act in ["forehand", "backhand"]:
+				# the ball's side of the player as a stroke started at this step picks it (PadelView._sync_player)
+				var rig: Node3D = (p["view"] as Dictionary)["rig"]
+				var side := (PadelView.at(g.sim.ball.x, g.sim.ball.y) - rig.position).dot(rig.transform.basis.x) \
+						* Athletes.racket_side(c)
+				sided += 1
+				if (side >= 0.0) == (c.act == "forehand"):
+					picked += 1
+				elif absf(side) < SIDE_TOSS:
+					tossed += 1
+				elif off_side.size() < 4:
+					off_side.append("%s's %s, %+.3f m" % [c.person_id, c.act, side])
 			p["act"] = c.act
 			p["act_t"] = c._act_t
 			if c.act == "dance" and c._act_t > c.usual_fade() + STEP * 1.5:
@@ -164,8 +288,38 @@ func _game(m: Node, seed: int, screen: String) -> void:
 	for s: String in played:
 		strokes += int(played[s])
 	_check(holds == strokes,
-		"seed %d: once a stroke has faded in (by its hit), its racket is held as the stroke holds it (PadelView.stroke_hold), not turned to the camera (%d of %d strokes)"
+		"seed %d: once a stroke has faded in (by its hit), its racket is held as the stroke holds it (PadelView.stroke_hold), not turned to the camera; in a backhand, a volley and a smash turned a little toward it about its handle, at most the stroke's PadelView.STROKE_TURNS (%d of %d strokes)"
 		% [seed, holds, strokes])
+	_check(turned > 0 and faced + rolling == turned and face.x >= face.y + 0.1 * turned and fh_held == forehands,
+		"seed %d: at the hit of a backhand, a volley and a smash the racket's face shows to the camera at least as much as held with no turn (but where it rolls over to its other side then), and more on the whole (%d of %d strokes, %d rolling; share at the hit on average %.2f, with no turn %.2f); a forehand's is held with no turn (%d of %d)"
+		% [seed, faced, turned, rolling, face.x / maxf(1.0, turned), face.y / maxf(1.0, turned), fh_held, forehands])
+	_check(smashes > 0 and ahead == smashes and sm_long == int(played.get("smash", 0)),
+		"seed %d: at a smash's hit (the sim holds the ball) the racket's head is in front of the player, %.2f m or more, not beside the ear (%d of %d smashes; the nearest %.2f m), and its act lasts as long as at the club's pace (%d of %d)"
+		% [seed, SMASH_AHEAD, ahead, smashes, nearest, sm_long, int(played.get("smash", 0))])
+	_check(turn_steps > 0 and turn_fast == 0,
+		"seed %d: in a backhand, a volley and a smash the racket's turn toward the camera changes by at most %.1f degrees a step (750 a second), so where its face passes edge-on it rolls over to its other side in a few steps, not in one (the most in a step %.1f degrees; %d of %d steps more)"
+		% [seed, rad_to_deg(TURN_STEP), rad_to_deg(turn_most), turn_fast, turn_steps])
+	_check(meets > 0 and met == meets,
+		"seed %d: in a forehand, a backhand and a volley the ball leaves as the racket meets it: the step that draws the stroke's clip at its contact (its lead at its pace: Athletes.PADEL_STROKES) is the step the ball leaves at, or one from it (%d of %d strokes%s)"
+		% [seed, met, meets, "" if off_met.is_empty() else "; off, the contact's step less the ball's: %s" % ", ".join(off_met)])
+	_check(sided > 0 and picked + tossed == sided,
+		"seed %d: a forehand or a backhand is the one the ball's side of the player picks at the hit (Athletes.padel_stroke), as one started then, also when started ahead of its hit, but where the ball is within %.2f m of the player's middle (%d of %d strokes, %d near the middle%s)"
+		% [seed, SIDE_TOSS, picked, sided, tossed, "" if off_side.is_empty() else "; off: " + ", ".join(off_side)])
+	# the same seed with no view (so nothing foreseen): the sim alone, from where the game started its match
+	var alone := PadelSim.new(seed)
+	alone.lines = g.sim.lines
+	alone.text_of = g.sim.text_of
+	alone.ghost = g.sim.ghost
+	alone.loaners = g.sim.loaners
+	var sp := g.sim.players
+	alone.new_match(g.sim.mode, sp[0].agent, sp[1].agent, sp[0].gear, sp[1].gear)
+	alone.advance(intro)
+	alone.skip_intro()
+	while alone.state != "end" and alone.frame < g.sim.frame:
+		alone.step()
+	_check(str(alone.events) == str(g.sim.events),
+		"seed %d: the game plays the match its seed plays with no view (what the view foresees changes nothing): the same points at the same steps, %s (%d points), and with no view %s (%d)"
+		% [seed, g.sim.score_text(), g.sim.events.size(), alone.score_text(), alone.events.size()])
 	_check(danced > 0 and dance_holds == danced,
 		"seed %d: once the winner's dance has faded in, the racket is held as a stroke holds it, not turned to the camera, which in the dance's spin turned its rim into the face (%d of %d steps)"
 		% [seed, dance_holds, danced])
@@ -195,6 +349,33 @@ func _step(g: PadelGame, players: Array[Dictionary]) -> void:
 		c._process(STEP)
 		c.anim_tree.advance(STEP)
 	await get_tree().process_frame
+
+
+## The racket's turn from the stroke's hold (PadelView.stroke_hold) about its own handle, signed (radians), or NAN if it
+## is turned any other way.
+static func _signed_turn(q: Quaternion) -> float:
+	var r := PadelView.stroke_hold().inverse() * q
+	if absf(r.x) > 0.001 or absf(r.z) > 0.001:
+		return NAN
+	return wrapf(2.0 * atan2(r.y, r.w), -PI, PI)
+
+
+## The racket's turn from the stroke's hold (PadelView.stroke_hold) about its own handle (radians), or INF if it is
+## turned any other way.
+static func _turn_from_hold(q: Quaternion) -> float:
+	var r := PadelView.stroke_hold().inverse() * q
+	if absf(r.x) > 0.001 or absf(r.z) > 0.001:
+		return INF
+	return absf(wrapf(2.0 * atan2(r.y, r.w), -PI, PI))
+
+
+## How much of the racket's face shows to the camera (|cos| of its normal against the way from its head to the camera):
+## as drawn (x), and held as the stroke holds it with no turn toward the camera (y; the same head: the turn is about
+## the handle). Both through the hand as drawn, with the body's squash and stretch.
+static func _shares(rk: PadelRacket, cam: Camera3D) -> Vector2:
+	var to_cam := (cam.global_position - rk.global_transform * PadelRacket.HEAD).normalized()
+	var plain := (rk.get_parent() as Node3D).global_transform.basis * Basis(PadelView.stroke_hold())
+	return Vector2(absf(rk.global_transform.basis.z.normalized().dot(to_cam)), absf(plain.z.normalized().dot(to_cam)))
 
 
 ## The first of the player's parts the racket goes through (test_padel_contacts' check: the racket's lines against each

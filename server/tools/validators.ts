@@ -30,7 +30,8 @@ export const OUT_JS = join(SERVER, 'src', 'generated', 'validators.js');
 export const OUT_DTS = join(SERVER, 'src', 'generated', 'validators.d.ts');
 
 type AddFormats = (a: Ajv2020) => void;
-const addFormats: AddFormats = (addFormatsModule as unknown as { default?: AddFormats }).default ?? (addFormatsModule as unknown as AddFormats);
+/** ajv-formats' formats on an ajv (its default export, as Node loads it) */
+export const addFormats: AddFormats = (addFormatsModule as unknown as { default?: AddFormats }).default ?? (addFormatsModule as unknown as AddFormats);
 type Standalone = (a: Ajv2020, refs: Record<string, string>) => string;
 const standaloneCode: Standalone = (standaloneModule as unknown as { default?: Standalone }).default ?? (standaloneModule as unknown as Standalone);
 

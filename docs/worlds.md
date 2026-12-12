@@ -151,7 +151,10 @@ No real child signs in before the kids' plan is agreed (see "Not in phase 1"). T
 made by `client/tools/build_classroom.gd`; its students and teacher are the `classmates` pack, small robots made with
 the character kit. It speaks as a club does, with the class's nouns (the club is the class, a bot a helper), and in
 its own words where a club speaks of sport or games; it may say tasks and desks, as the office does.
-`client/tests/test_school_words.gd` reads its screens against the office's, a club's and a sport's words.
+`client/tests/test_school_words.gd` reads its screens against the office's, a club's and a sport's words. Its theme,
+`school`, is the app's own, not the spec's (no server sends it yet): CI checks the demo feed against the spec's feed
+schema as the feed a build without the school reads, the same document with the office's theme
+(`.github/workflows/server.yml`, where the file is).
 
 **The kids' gate.** Until the owner's OK, the school is held back from the open mirror and from every build that could
 go public (the web build, and the store and computer apps), and nothing a server sends opens it:

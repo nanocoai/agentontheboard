@@ -21,6 +21,14 @@ const TAIL_INSET := 16.0
 const TAIL_UNDER := 6.0
 const TAIL_GAP := 2.0
 const TAIL_MIN := 10.0
+## A speech bubble's text wraps at this width on the phone layout (13-point text) and at as many letters a line on a
+## computer (15-point text: 369 units), or at what the screen leaves (a bubble keeps 4 points on each side), between
+## words: the office's own longest lines (a padel line with a racket's name, about 305 points) stay on one line, and a
+## bubble fits a 360-point phone. A line of 140 letters, the most a server sends, takes about three lines (on one
+## line it was 827 points wide on a phone).
+const SAY_WIDTH := 320.0
+## A speech bubble's lines at most: the last ends in "…" when there is more.
+const SAY_LINES := 3
 
 ## The name pills (set by the office): a speech bubble sits just above its speaker's pill on screen. Placed in
 ## 3D the gap would shrink to nothing under the office's high, narrow camera and the bubble would cover the name.
@@ -77,7 +85,7 @@ func say(who: Node3D, text: String, seconds: float, height: float, shift := Vect
 			it["node"].queue_free()
 			_items.erase(it)
 			break
-	var panel := _say_panel(text)
+	var panel := _say_panel(say_text(text))
 	panel.pivot_offset = Vector2(0, 0)
 	panel.scale = Vector2(0.4, 0.4)
 	panel.modulate.a = 0.0
@@ -103,9 +111,52 @@ func say_size(text: String) -> Vector2:
 		_measure.visible = false
 		add_child(_measure)
 	var l := _measure.get_child(0) as Label
-	l.add_theme_font_size_override("font_size", 13 if Layout.phone else 15)
-	l.text = text
+	l.add_theme_font_size_override("font_size", _say_font_size())
+	l.text = say_text(text)
 	return _measure.get_combined_minimum_size()
+
+
+## The text a bubble for `text` shows (say, say_size): `text` as it is when it fits on one line SAY_WIDTH wide (or
+## what the screen leaves), else wrapped (fit_lines).
+func say_text(text: String) -> String:
+	var width := SAY_WIDTH * _say_font_size() / 13.0
+	if size.x > 0.0:
+		width = minf(width, size.x - 8.0 - 24.0)   # the screen, less 4 points on each side and the bubble's margins
+	return fit_lines(text, _font, _say_font_size(), maxf(width, 120.0))
+
+
+## `text` on lines at most `width` wide in `font` at `font_size`: as it is when it fits (no line wider, at most
+## `most` lines), else wrapped between words (inside a word only when the word alone is wider), on `most` lines at
+## most, the last ending in "…" when there is more (cut between letters, never inside one: an emoji with its skin
+## tone, a flag). A new line in `text` starts a line, as before.
+static func fit_lines(text: String, font: Font, font_size: int, width: float, most := SAY_LINES) -> String:
+	if not _breaks.search(text) and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
+		return text
+	var para := TextParagraph.new()
+	para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	para.width = width
+	para.add_string(text, font, font_size)
+	var n := para.get_line_count()
+	var lines := PackedStringArray()
+	for i in mini(n, most):
+		var r := para.get_line_range(i)
+		lines.append(_breaks.sub(text.substr(r.x, r.y - r.x), " ", true).strip_edges())
+	if n > most:
+		var last := lines[most - 1]
+		while not last.is_empty() and font.get_string_size(last + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+			var ends := TextServerManager.get_primary_interface().string_get_character_breaks(last)
+			last = last.left(ends[ends.size() - 2] if ends.size() > 1 else 0).strip_edges()
+		lines[most - 1] = last + "…"
+	return "\n".join(lines)
+
+
+## The characters that start a new line (fit_lines): a line feed, a carriage return, a vertical tab, a form feed, a
+## next line, a line or a paragraph separator.
+static var _breaks: RegEx = RegEx.create_from_string("[\\n\\r\\v\\f\\x{85}\\x{2028}\\x{2029}]")
+
+
+func _say_font_size() -> int:
+	return 13 if Layout.phone else 15
 
 
 ## A speech bubble for `text` (say), not yet shown: a white panel with round corners and a soft shadow, its line in
@@ -127,7 +178,7 @@ func _say_panel(text: String) -> PanelContainer:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", _font)
-	l.add_theme_font_size_override("font_size", 13 if Layout.phone else 15)
+	l.add_theme_font_size_override("font_size", _say_font_size())
 	l.add_theme_color_override("font_color", Color(0.08, 0.09, 0.12))
 	panel.add_child(l)
 	return panel

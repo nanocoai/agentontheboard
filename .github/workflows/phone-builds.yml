@@ -206,7 +206,8 @@ jobs:
           tpl="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tpl"
           unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d ~/godot-tpl
-          for f in android_debug.apk android_release.apk android_source.zip version.txt; do cp "$HOME/godot-tpl/templates/$f" "$tpl/"; done
+          # icudt_godot.dat: the text server's break data, which each export adds (client/project.godot)
+          for f in android_debug.apk android_release.apk android_source.zip version.txt icudt_godot.dat; do cp "$HOME/godot-tpl/templates/$f" "$tpl/"; done
           echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
@@ -582,7 +583,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
-    timeout-minutes: 70
+    # 18 to 19.5 minutes here (the import 8.4 to 9.2). On the public repository's Macs: 31 to 34 in its earlier runs
+    # (the import 13 to 17.4, the other steps 15 to 19), and its latest import passed 20 minutes. 80 holds an import
+    # that uses all its 40 minutes plus the other steps at 38.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
 
@@ -612,7 +616,8 @@ jobs:
           tpl="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tpl"
           unzip -q -o "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d ~/godot-tpl
-          for f in ios.zip version.txt; do cp "$HOME/godot-tpl/templates/$f" "$tpl/"; done
+          # icudt_godot.dat: the text server's break data, which each export adds (client/project.godot)
+          for f in ios.zip version.txt icudt_godot.dat; do cp "$HOME/godot-tpl/templates/$f" "$tpl/"; done
           echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
 
       # The iOS Keychain for the sign-in (client/native/apple_keychain): built before the import, so the exports
@@ -620,12 +625,16 @@ jobs:
       - name: Build the iOS Keychain extension
         run: client/native/apple_keychain/build.sh
 
-      # A fresh import takes about 8 minutes here; one hung for 50 minutes and printed nothing (tail waits for the
-      # end). The whole log goes to ios-import.log, kept with the export logs.
+      # A fresh import takes 8 to 9 minutes here and 13 to 17.4 on the public repository's Macs, which import about
+      # twice as slowly (one there stopped at this step's old 20-minute limit, 72 % done). One hung here for 50 minutes
+      # and printed nothing (tail waits for the end), and one there ran on to the job's limit (69 minutes) while the
+      # same files imported in 16 on another Mac: 40 minutes stops a hung import. The whole log goes to ios-import.log,
+      # kept with the export logs, and the first line names the Mac, to match a slow or hung import to a kind of runner.
       - name: Import the project
-        timeout-minutes: 20
+        timeout-minutes: 40
         run: |
           set -o pipefail
+          echo "Mac: $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) CPUs, $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
           "$GODOT" --headless --path client --import 2>&1 | tee ios-import.log | tail -20
 
       # CI only: a placeholder App Store team, and no shader baking (the baker needs the editor running the Mobile

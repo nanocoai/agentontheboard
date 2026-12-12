@@ -11,7 +11,7 @@ extends Node
 ## club alone, and the classroom alone (run_android.sh's WORLDS: CI checks each world on its own emulator). A second
 ## start of the soccer club alone (run_android.sh's WARM_START): its load and first view (headless, every start is
 ## warm: nothing is built). And a check that waits says so while it waits (a line a minute on a device; here a line
-## every 0.1 s).
+## every 0.1 s, on a clock that moves a fixed step a frame, and once on the real clock).
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_world_checks.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -82,13 +82,33 @@ func _ready() -> void:
 	_check(again.fps.keys() == ["club_overview_warm"] and again.timings.has("soccer_warm")
 		and not again.timings.has("club"), "its load and first view only (%s, %s)" % [again.fps.keys(), again.timings])
 	_check(get_child_count() == 0, "the club is gone after it (%d nodes left)" % get_child_count())
-	var wait := WorldChecks.new()
-	wait._host = self
-	wait.say_every_ms = 100
+	# A check that waits in vain gives up in time, and says it still waits as it waits, but never more often than
+	# say_every_ms. It reads its clock once a frame, and a busy machine's frames can be long (with frames of 200 ms, two
+	# lines fit in 0.45 s, not three), so these waits keep a clock that moves a fixed step a frame (the engine's frame
+	# count): the frames are real, their time is given. [ms a frame, the frame it gives up at, its lines]: 30 ms, a line
+	# at frames 4, 8 and 12 (the first frame 100 ms or more after the last line), and it gives up at frame 16 (480 ms);
+	# 50 ms, a line every second frame; 200 ms, a line a frame (never two in one); 1000 ms, a frame longer than the whole
+	# wait: it gives up at once, with no line.
+	for want: Array in [[30, 16, 3], [50, 10, 4], [200, 3, 2], [1000, 1, 0]]:
+		var step: int = want[0]
+		var wait := WorldChecks.new()
+		wait._host = self
+		wait.say_every_ms = 100
+		var f0 := Engine.get_process_frames()
+		wait.clock = func() -> int: return (Engine.get_process_frames() - f0) * step
+		var met: bool = await wait._until(func() -> bool: return false, 0.45, "nothing")
+		var frames := Engine.get_process_frames() - f0
+		_check(not met and frames == want[1] and wait.said_waiting == want[2], ("a check that waits in vain, %d ms a "
+			+ "frame: it gives up at frame %d (%d), and says it still waits %d times (%d)") % [step, want[1], frames,
+			want[2], wait.said_waiting])
+	var real := WorldChecks.new()
+	real._host = self
+	real.say_every_ms = 100
 	var t0 := Time.get_ticks_msec()
-	var met: bool = await wait._until(func() -> bool: return false, 0.45, "nothing")
-	_check(not met and Time.get_ticks_msec() - t0 >= 450 and wait.said_waiting >= 3,
-		"a check that waits in vain gives up in time, and says it still waits as it waits (%d lines)" % wait.said_waiting)
+	var met_real: bool = await real._until(func() -> bool: return false, 0.45, "nothing")
+	var took := Time.get_ticks_msec() - t0
+	_check(not met_real and took >= 450 and real.said_waiting <= took / 100, ("and on the real clock: it gives up, not "
+		+ "before its time (%d ms), and says it at most every 100 ms (%d lines)") % [took, real.said_waiting])
 	var errs := errors.report()
 	_check((errs["shader"] as Array).is_empty() and (errs["script"] as Array).is_empty(),
 		"no shader or script error while they ran (%s)" % [errs])

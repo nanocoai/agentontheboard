@@ -14,6 +14,7 @@ import { isWeekday, type Weekday, type WorkHours } from './time.ts';
 import { themeOf, worldOf, worldProblem, THEME_PRESET, type ThemeLook, type WorldConfig } from './world.ts';
 import { feedLayout, layoutWorld, type LayoutRef, type LayoutWing } from './world-layout.ts';
 import { sportPreset, sportProblem, type SportRules } from './activity/sport.ts';
+import { DIRECTION, ONE_LINE_PATTERN, fitsOneLine, oneLineName } from './one-line.ts';
 
 export const SPEC = 'agent-office-feed/0.1';
 export const SERVER_VERSION = '0.1.0';
@@ -307,27 +308,86 @@ export function merge<T>(base: T, over: unknown): T {
   for (const [k, v] of Object.entries(over)) out[k] = k in out ? merge(out[k], v) : v;
   return out as T;
 }
-const readYaml = (p: string): unknown => YAML.parse(readFileSync(p, 'utf8'));
+/** A YAML file's value. With `blocks`, the texts it writes as YAML blocks (key: | or key: >) are added to it: a block
+ *  keeps its last new line, and oneLineError says so for a text that breaks oneLine by it (a quoted "lab\n" is told
+ *  of its new line only). */
+function readYaml(p: string, blocks?: Set<string>): unknown {
+  const text = readFileSync(p, 'utf8');
+  const value = YAML.parse(text);
+  if (blocks) {
+    YAML.visit(YAML.parseDocument(text), {
+      Scalar(_key, node) { if ((node.type === 'BLOCK_LITERAL' || node.type === 'BLOCK_FOLDED') && typeof node.value === 'string') blocks.add(node.value); },
+    });
+  }
+  return value;
+}
 
 /** The schemas the server checks documents against: office (office.yaml), event (a webhook's or a rest source's
  *  document) and actions (an action request). Their validators are made at build time (tools/validators.ts writes
  *  src/generated/validators.js): no schema is compiled at run time. */
 export type SchemaName = keyof typeof validators;
-/** Why a document does not fit the schema: at most 20 lines, none when it fits. */
-export function schemaErrors(schema: SchemaName, doc: unknown): string[] {
+/** Why a document does not fit the schema: at most 20 lines, none when it fits. A text that must be one line (the
+ *  schema's oneLine: names, office.yaml's words and a wing's name) says so in words (oneLineError; `blocks`: the texts
+ *  the document's YAML writes as blocks, readYaml). For a value that holds such a text, the lines that only say it is
+ *  not its other form are left out then (a theme's name, where the theme is an object: the enum branch and oneOf's own
+ *  line); its other mistakes stay (a key the object does not have). */
+export function schemaErrors(schema: SchemaName, doc: unknown, blocks?: ReadonlySet<string>): string[] {
   const v = validators[schema];
   if (v(doc)) return [];
-  return (v.errors || []).slice(0, 20).map((e) => `${e.instancePath || '/'} ${e.message}${e.params ? ' ' + JSON.stringify(e.params) : ''}`);
+  const errs = v.errors || [];
+  const lines = errs.filter((e) => e.schemaPath === ONE_LINE);
+  const otherForm = (e: (typeof errs)[number]): boolean => (e.keyword === 'oneOf' || (e.keyword === 'enum' && e.schemaPath.includes('/oneOf/')))
+    && lines.some((l) => l.instancePath.startsWith(e.instancePath + '/'));
+  return errs
+    .filter((e) => !otherForm(e))
+    .slice(0, 20)
+    .map((e) => {
+      if (e.schemaPath !== ONE_LINE) return `${e.instancePath || '/'} ${e.message}${e.params ? ' ' + JSON.stringify(e.params) : ''}`;
+      const value = valueAt(doc, e.instancePath);
+      return oneLineError(e.instancePath, value, String(e.params.pattern), typeof value === 'string' && !!blocks?.has(value));
+    });
+}
+
+/** Where ajv names the schemas' oneLine rule in an error. */
+const ONE_LINE = '#/$defs/oneLine/pattern';
+
+/** A text that breaks oneLine, in words: the first character the rule (`pattern`, the schema's own) refuses, what it
+ *  is and where; for a YAML block's last new line (`block`: the text is written as one, readYaml), why it is there and
+ *  how to drop it. */
+export function oneLineError(path: string, value: unknown, pattern: string, block = false): string {
+  const chars = typeof value === 'string' ? [...value] : [];
+  const ok = new RegExp(pattern, 'u');
+  const i = chars.findIndex((c) => !ok.test(c));
+  const head = `${path || '/'} must be one line`;
+  const rule = 'no new line, tab or other control character, and no direction control';
+  if (i < 0) return `${head}: ${rule}`;
+  if (block && i === chars.length - 1 && chars[i] === '\n') {
+    return `${head}, but it ends with a new line: a YAML block (key: | or key: >) keeps its last new line. Write the text on one line, or start the block with |- or >- to drop it`;
+  }
+  const u = chars[i].codePointAt(0) ?? 0;
+  const what = u === 0x0a ? 'a new line' : u === 0x0d ? 'a carriage return' : u === 0x09 ? 'a tab'
+    : u === 0x2028 || u === 0x2029 ? 'a line break' : DIRECTION.test(chars[i]) ? 'a direction control' : 'a control character';
+  return `${head}, but it has ${what} (U+${u.toString(16).toUpperCase().padStart(4, '0')}) at character ${i + 1}: ${rule}`;
+}
+
+/** The value at a JSON pointer (ajv's instancePath) in a document; undefined where there is none. */
+function valueAt(doc: unknown, pointer: string): unknown {
+  let at: unknown = doc;
+  for (const key of pointer.split('/').slice(1).map((k) => k.replace(/~1/g, '/').replace(/~0/g, '~'))) {
+    if (!at || typeof at !== 'object') return undefined;
+    at = (at as Record<string, unknown>)[key];
+  }
+  return at;
 }
 
 export function defaultRules(): Rules { return defaults().rules(); }
 export function defaultCatalog(): Catalog { return defaults().catalog(); }
 
 /** Merge a shop section over a catalogue: `catalog:` names a file (or default), `items` add or replace by id, `remove` drops ids. */
-function buildCatalog(shop: Record<string, unknown> | undefined, dir: string): Catalog {
+function buildCatalog(shop: Record<string, unknown> | undefined, dir: string, blocks: Set<string>): Catalog {
   let cat = defaultCatalog();
   if (!shop) return cat;
-  if (typeof shop.catalog === 'string' && shop.catalog !== 'default') cat = merge(cat, readYaml(resolve(dir, shop.catalog)));
+  if (typeof shop.catalog === 'string' && shop.catalog !== 'default') cat = merge(cat, readYaml(resolve(dir, shop.catalog), blocks));
   const { catalog: _c, items, remove, prices, ...rest } = shop as { catalog?: string; items?: CatalogItem[]; remove?: string[]; prices?: Record<string, number> };
   cat = merge(cat, rest);
   if (Array.isArray(items)) {
@@ -337,9 +397,24 @@ function buildCatalog(shop: Record<string, unknown> | undefined, dir: string): C
   }
   if (Array.isArray(remove)) cat.items = cat.items.filter((x) => !remove.includes(x.id));
   if (isObj(prices)) for (const it of cat.items) if (typeof prices[it.id] === 'number') it.price = prices[it.id];
-  const bad = themeProblems(cat);
+  const bad = [...themeProblems(cat), ...catalogNameProblems(cat, blocks)];
   if (bad.length) throw new ConfigError(`the shop's catalogue is not valid:\n  ${bad.join('\n  ')}`);
   return cat;
+}
+
+/** The catalogue's names that are not one line (oneLine, as every name the feed carries), in words: its tabs', items'
+ *  and their makers', upgrades' and cards', and what it calls its cards. office.yaml's schema does not shape its shop. */
+function catalogNameProblems(cat: Catalog, blocks: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  const check = (what: string, v: unknown): void => {
+    if (typeof v === 'string' && !fitsOneLine(v)) out.push(oneLineError(what, v, ONE_LINE_PATTERN, blocks.has(v)));
+  };
+  for (const t of cat.tabs || []) check(`tab ${t.id}: its name`, t.name);
+  for (const x of cat.items || []) { check(`item ${x.id}: its name`, x.name); check(`item ${x.id}: its brand`, x.brand); }
+  for (const u of cat.upgrades || []) check(`upgrade ${u.id}: its name`, u.name);
+  check('collectibles: their name', cat.collectibles?.name);
+  for (const c of cat.collectibles?.cards || []) check(`card ${c.id}: its name`, c.name);
+  return out;
 }
 
 export class ConfigError extends Error {}
@@ -352,35 +427,50 @@ export interface ConfigOrigin { path: string; dir: string; overridesPath: string
  *  default rules and catalogue, and checked across fields. No file is read, unless the document names one (an
  *  office's own catalogue in shop.catalog, a pack folder's pack.json for the layout). */
 export function buildConfig(raw: unknown, ov: Overrides, origin: ConfigOrigin): OfficeConfig {
-  checkSchema(raw);
+  // a document as objects has no YAML blocks: a text's last new line is only a new line
+  const blocks = new Set<string>();
+  checkSchema(raw, blocks);
   // merged() changes what it is given (on Node, a fresh parse of the files): copies keep the caller's objects as they are
-  return merged(structuredClone(raw), structuredClone(ov), origin);
+  return merged(structuredClone(raw), structuredClone(ov), origin, blocks);
 }
 
 /** Node: office.yaml and the admin page's overrides file, read from disk and built (buildConfig). */
 export function loadConfig(path: string): OfficeConfig {
   const file = resolve(path);
   if (!existsSync(file)) throw new ConfigError(`config not found: ${file}`);
-  const raw = readYaml(file);
-  checkSchema(raw);
+  const blocks = new Set<string>();
+  const raw = readYaml(file, blocks);
+  checkSchema(raw, blocks);
   // the admin page's edits: next to office.yaml, or where OFFICE_OVERRIDES_FILE says (the image keeps them in /data,
   // so office.yaml can be mounted read-only)
   const overridesPath = process.env.OFFICE_OVERRIDES_FILE ? resolve(process.env.OFFICE_OVERRIDES_FILE) : file.replace(/(\.ya?ml)?$/, '.overrides.yaml');
   const ov: Overrides = existsSync(overridesPath) ? ((readYaml(overridesPath) as Overrides) || {}) : {};
-  return merged(raw, ov, { path: file, dir: dirname(file), overridesPath });
+  return merged(raw, ov, { path: file, dir: dirname(file), overridesPath }, blocks);
 }
 
-function checkSchema(raw: unknown): void {
-  const errs = schemaErrors('office', raw);
+function checkSchema(raw: unknown, blocks: ReadonlySet<string>): void {
+  const errs = schemaErrors('office', raw, blocks);
   if (errs.length) throw new ConfigError(`office.yaml is not valid:\n  ${errs.join('\n  ')}`);
 }
 
+/** A person of the overrides file with their names on one line (oneLineName). The file is the admin page's and the
+ *  sign-ins' own, which the schema does not check: the names it got are cleaned when they come in, and one it kept from
+ *  before names were strict is cleaned here, so it never makes a config (and a feed) the schema refuses. */
+function oneLineNames(p: PersonConfig): PersonConfig {
+  const name = typeof p.name === 'string' && !fitsOneLine(p.name) ? oneLineName(p.name) || 'Player' : null;
+  const avatar = p.avatar && typeof p.avatar.name === 'string' && !fitsOneLine(p.avatar.name) ? { ...p.avatar, name: oneLineName(p.avatar.name) } : null;
+  return name === null && !avatar ? p : { ...p, ...(name !== null ? { name } : {}), ...(avatar ? { avatar } : {}) };
+}
+
 /** The config from a document that fits the schema and the overrides. */
-function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin): OfficeConfig {
+function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<string>): OfficeConfig {
   const { dir } = origin;
   const r = raw as Record<string, any>;
   const people: PersonConfig[] = [...(r.people || [])];
-  for (const p of ov.people || []) { const i = people.findIndex((x) => x.id === p.id); if (i >= 0) people[i] = { ...people[i], ...p }; else people.push(p); }
+  for (const o of ov.people || []) {
+    const p = oneLineNames(o), i = people.findIndex((x) => x.id === p.id);
+    if (i >= 0) people[i] = { ...people[i], ...p }; else people.push(p);
+  }
   for (const [pid, ids] of Object.entries(ov.identities || {})) {
     const p = people.find((x) => x.id === pid); if (!p) continue;
     const cur: IdentityList = { ...(p.identities || {}) };
@@ -400,9 +490,9 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin): OfficeConfig
   // the admin page's settings win over office.yaml's (office.id stays: it names the office's data)
   const wh = (isObj(oo.work_hours) ? oo.work_hours : null) || r.office.work_hours || { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' };
   const { theme: _theme, ...rawOffice } = r.office as Record<string, unknown>;
-  const look = themeOf(r.office.theme).look;
+  const look = themeOf(r.office.theme).look, ovName = oneLineName(oo.name);
   const office: OfficeSection = { ...(rawOffice as unknown as OfficeSection), ...(look ? { theme: look } : {}), layout: feedLayout(world.theme, r.office.layout, (ref) => layoutWorld(ref, r.office.packs, dir)),
-    ...(typeof oo.name === 'string' && oo.name.trim() ? { name: oo.name.trim() } : {}), timezone: (typeof oo.timezone === 'string' && oo.timezone) || r.office.timezone || 'UTC', work_hours: wh };
+    ...(ovName ? { name: ovName } : {}), timezone: (typeof oo.timezone === 'string' && oo.timezone) || r.office.timezone || 'UTC', work_hours: wh };
   // the admin page's list of admins, without anyone who is no longer in the office (none left: office.yaml's list)
   const ovAdmins = (Array.isArray(ov.admins) ? ov.admins : []).map(String).filter((id) => people.some((p) => p.id === id));
   let auth: AuthConfig = r.auth || { type: 'none' };
@@ -413,7 +503,7 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin): OfficeConfig
     people,
     sources: r.sources || [],
     rules,
-    shop: catalogForTheme(buildCatalog(r.shop, dir), world.theme),
+    shop: catalogForTheme(buildCatalog(r.shop, dir, blocks), world.theme),
     auth,
     admins: ovAdmins.length ? ovAdmins : r.admins || [],
     fileAdmins: r.admins || [],
@@ -430,14 +520,14 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin): OfficeConfig
   if (office.features?.board !== false && !cfg.sources.some((s) => s.type === 'board')) {
     cfg.sources = [...cfg.sources, { id: cfg.sources.some((s) => s.id === 'board') ? 'office-board' : 'board', type: 'board', privacy: 'members' }];
   }
-  checkConfig(cfg, Array.isArray(r.office.layout?.wings) ? r.office.layout.wings : []);
+  checkConfig(cfg, Array.isArray(r.office.layout?.wings) ? r.office.layout.wings : [], blocks);
   cfg.hash = createHash('sha256').update(JSON.stringify({ ...cfg, path: undefined, dir: undefined, overridesPath: undefined })).digest('hex').slice(0, 16);
   return cfg;
 }
 
 /** Cross-field checks the JSON Schema cannot express. `wings`: the wings office.yaml lists (office.layout.wings),
  *  whatever layout the world draws (a sport world draws its own, without them). */
-function checkConfig(c: OfficeConfig, wings: LayoutWing[]): void {
+function checkConfig(c: OfficeConfig, wings: LayoutWing[], blocks: ReadonlySet<string>): void {
   const ids = new Set<string>();
   for (const p of c.people) {
     if (ids.has(p.id)) throw new ConfigError(`people: duplicate id ${p.id}`);
@@ -484,6 +574,12 @@ function checkConfig(c: OfficeConfig, wings: LayoutWing[]): void {
   if (c.rules.preset === 'sport') { const sp = sportProblem(c.rules.sport); if (sp) throw new ConfigError(sp); }
   const lv = c.rules.levels.map((l) => l.xp);
   if (lv.some((x, i) => i > 0 && x <= lv[i - 1])) throw new ConfigError('rules.levels: xp thresholds must rise');
+  // the levels' names are one line, as every name the feed carries (office.yaml's schema does not shape its rules)
+  const levelNames = [...c.rules.levels.map((l, i) => [`/rules/levels/${i}/name`, l.name] as const),
+    ...(c.rules.office_levels?.levels || []).map((l, i) => [`/rules/office_levels/levels/${i}/name`, l.name] as const)];
+  for (const [at, name] of levelNames) {
+    if (typeof name === 'string' && !fitsOneLine(name)) throw new ConfigError(oneLineError(at, name, ONE_LINE_PATTERN, blocks.has(name)));
+  }
   const itemIds = new Set<string>();
   for (const it of c.shop.items) { if (itemIds.has(it.id)) throw new ConfigError(`shop: duplicate item ${it.id}`); itemIds.add(it.id); }
 }

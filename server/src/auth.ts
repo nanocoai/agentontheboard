@@ -13,6 +13,7 @@ import type { Viewer } from './types.ts';
 import { log, errMsg } from './log.ts';
 import { fullText } from './world.ts';
 import { isGameMasterName } from './gm/names.ts';
+import { oneLineName } from './one-line.ts';
 import { deadline } from './web.ts';
 import { claimNamespace, madeBy, TAKEN_OUT } from './member-changes.ts';
 
@@ -222,12 +223,13 @@ export function backchannel(a: AuthConfig, url: string): string {
 }
 
 /** A person's name from a sign-in's claims, for someone who joins at their first sign-in (spec/docs/model.md,
- * "Joining"): the name claim, else the part of the email address before the @. No control characters, at most 80. */
+ * "Joining"): the name claim, else the part of the email address before the @. On one line (one-line.ts: no control
+ * character, line break or direction control), at most 80. Cleaned, never refused: nobody can fix the name their
+ * identity provider sends, and nobody is kept from signing in by it. */
 export function nameFromClaims(c: JWTPayload): string {
   const email = typeof c.email === 'string' && c.email.includes('@') ? c.email.split('@')[0] : '';
   for (const v of [c.name, email]) {
-    if (typeof v !== 'string') continue;
-    const s = v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const s = oneLineName(v, 80);
     // the Game Master's name is its own (gm/names.ts): someone called so gets the next name
     if (s && !isGameMasterName(s)) return s;
   }

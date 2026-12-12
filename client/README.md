@@ -153,6 +153,13 @@ none has the `school` feature that opens it. The internal and test presets (`mac
 `iOS tests`, and `Android school`, the app for the owner's own Android phones) keep the school and have the feature;
 `pack desktop` and `pack mobile` build one content pack each (`docs/worlds.md`, "The kids' gate").
 
+Every build of the app carries Godot's text data (`icudt_godot.dat`, 4.8 MB, 2.8 MB with gzip), which the export
+takes from the installed export templates (`project.godot`, `internationalization/locale/include_text_server_data`).
+The templates have none of their own (the editor has it built in): without it every code point counts as a letter,
+so a cut can take an emoji's skin tone or a keycap's mark away, and Thai wraps inside words. A content pack's export
+leaves it out (the app has it). `tests/test_emoji.gd` checks the setting, and `web.mjs` fails a web build without
+the file.
+
 CI (`.github/workflows/client-builds.yml`) builds the macOS and Windows apps with baked shaders. The phone builds in
 CI (`phone-builds.yml`) are checks and test builds without baked shaders, so they compile their shaders on the phone
 at the first start: GitHub's runners have no GPU that runs the Mobile renderer. The android job builds the app and

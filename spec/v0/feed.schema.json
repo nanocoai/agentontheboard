@@ -43,7 +43,8 @@
     "game_master": { "$ref": "#/$defs/gameMaster" },
     "beats": {
       "type": "array",
-      "description": "Scenes the server schedules (docs/model.md, Scenes): each plays once, at its play_at on the server's clock. Built per viewer like events: a beat the viewer may not read is left out, or sent redacted (docs/privacy.md).",
+      "maxItems": 100,
+      "description": "Scenes the server schedules (docs/model.md, Scenes): each plays once, at its play_at on the server's clock. At most 100: the beats due soon, without the ones played (a client reads the first 100). Built per viewer like events: a beat the viewer may not read is left out, or sent redacted (docs/privacy.md).",
       "items": { "$ref": "#/$defs/beat" }
     }
   },
@@ -81,7 +82,7 @@
           "then": { "required": ["agent"] },
           "properties": {
             "by": { "enum": ["template", "ai", "agent"] },
-            "agent": { "type": "string", "minLength": 1, "maxLength": 60 }
+            "agent": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 60 }
           }
         },
         "next_post": { "$ref": "#/$defs/time", "description": "When the next weekly thread posts (Monday 09:00 world time). In the past while a thread that is due is on its way." },
@@ -112,8 +113,13 @@
     "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
     "oneLine": {
       "type": "string",
-      "description": "Text an app shows on one line: no new line, tab or other control character.",
-      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*$"
+      "description": "Text an app shows on one line: no new line, tab or other control character, and no direction control (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C: one turns the rest of a sentence around).",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*$"
+    },
+    "sentenceLine": {
+      "type": "string",
+      "description": "A sentence an app shows on one line (an event's speech, a beat's lines and its topic): as oneLine, but it may hold the three direction marks (U+200E left-to-right, U+200F right-to-left, U+061C the Arabic letter mark), which a Hebrew or Arabic sentence with a Latin word in it often needs to show its words in the right order. No new line, tab or other control character, and no embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069: one turns the rest of a line around). A name (oneLine) takes none: an app shows it in its own direction or inside its own sentences (docs/model.md, People and agents; Scenes).",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
     },
     "visibility": {
       "type": "string",
@@ -141,7 +147,7 @@
       "required": ["id", "name", "layout"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "name": { "type": "string", "description": "Shown on the office sign and the connect screen." },
+        "name": { "type": "string", "$ref": "#/$defs/oneLine", "description": "Shown on the office sign and the connect screen." },
         "timezone": { "type": "string", "description": "IANA zone used for work hours and the evening look, e.g. Europe/Lisbon." },
         "utc_offset_minutes": { "type": "integer", "minimum": -840, "maximum": 840, "description": "The office's offset from UTC now (office time = UTC + offset), from timezone. Clients that carry no time zone database show office time with it (the evening look)." },
         "utc_offset_change": {
@@ -168,10 +174,10 @@
             "sign_text": { "type": "string", "description": "Text on the big office sign." },
             "accent": { "$ref": "#/$defs/colour" },
             "logo_url": { "type": "string", "format": "uri" },
-            "place": { "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The office's word for itself, such as lab: the apps say it where they say office. Absent: office (docs/model.md, Worlds)." },
-            "place_icon": { "$ref": "#/$defs/oneLine", "maxLength": 8, "description": "The place's icon, such as 🧪, where the apps show 🏢." },
-            "seat": { "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The word for a person's seat, such as bench, where the apps say desk." },
-            "upgrades_label": { "$ref": "#/$defs/oneLine", "maxLength": 40, "description": "The name of the office's upgrades as the apps say it. Absent: the place's word and upgrades (Lab upgrades)." }
+            "place": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The office's word for itself, such as lab: the apps say it where they say office. Absent: office (docs/model.md, Worlds)." },
+            "place_icon": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 8, "description": "The place's icon, such as 🧪, where the apps show 🏢." },
+            "seat": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The word for a person's seat, such as bench, where the apps say desk." },
+            "upgrades_label": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 40, "description": "The name of the office's upgrades as the apps say it. Absent: the place's word and upgrades (Lab upgrades)." }
           }
         },
         "layout": {
@@ -189,7 +195,7 @@
                 "required": ["id", "name"],
                 "properties": {
                   "id": { "$ref": "#/$defs/id" },
-                  "name": { "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 }
+                  "name": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 }
                 }
               }
             }
@@ -224,12 +230,12 @@
           "items": {
             "type": "object",
             "required": ["xp", "name"],
-            "properties": { "xp": { "type": "integer", "minimum": 0 }, "name": { "type": "string" } }
+            "properties": { "xp": { "type": "integer", "minimum": 0 }, "name": { "type": "string", "$ref": "#/$defs/oneLine" } }
           }
         },
         "currency": {
           "type": "object",
-          "properties": { "name": { "type": "string" }, "symbol": { "type": "string" } }
+          "properties": { "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "symbol": { "type": "string" } }
         },
         "features": {
           "type": "object",
@@ -278,7 +284,7 @@
                   "items": {
                     "type": "object",
                     "required": ["id", "name", "colour"],
-                    "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "colour": { "$ref": "#/$defs/colour" } }
+                    "properties": { "id": { "type": "string" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "colour": { "$ref": "#/$defs/colour" } }
                   }
                 }
               }
@@ -356,7 +362,7 @@
               "items": {
                 "type": "object",
                 "required": ["score", "name"],
-                "properties": { "score": { "type": "integer", "minimum": 0 }, "name": { "type": "string" } }
+                "properties": { "score": { "type": "integer", "minimum": 0 }, "name": { "type": "string", "$ref": "#/$defs/oneLine" } }
               }
             },
             "presence": {
@@ -400,7 +406,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "kind": { "enum": ["human", "agent"] },
-        "name": { "type": "string", "description": "Display name." },
+        "name": { "type": "string", "$ref": "#/$defs/oneLine", "description": "Display name." },
         "owner": { "$ref": "#/$defs/id", "description": "For an agent: the human who owns it." },
         "shown": {
           "type": "boolean",
@@ -421,7 +427,7 @@
       "required": ["cast"],
       "properties": {
         "cast": { "$ref": "#/$defs/packRef" },
-        "name": { "type": "string", "description": "Character name, e.g. the agent persona's name." },
+        "name": { "type": "string", "$ref": "#/$defs/oneLine", "description": "Character name, e.g. the agent persona's name." },
         "colour": { "$ref": "#/$defs/colour" },
         "worn": {
           "type": "object",
@@ -498,10 +504,12 @@
         "speech": {
           "type": "array",
           "maxItems": 4,
-          "items": { "type": "string", "maxLength": 140 },
-          "description": "Lines said in place of the client's canned line: in turn in a visit, a meeting or a scene at the whiteboard (the actor and the event's first target taking turns when both are in it), the first one in a short reaction; the event gets the fuller staging (docs/model.md, Scenes). Absent when redacted: a client says no speech of a redacted event (docs/privacy.md)."
+          "items": { "$ref": "#/$defs/sentenceLine", "type": "string", "maxLength": 140 },
+          "description": "Lines said in place of the client's canned line, each one line: in turn in a visit, a meeting or a scene at the whiteboard (the actor and the event's first target taking turns when both are in it), the first one in a short reaction; the event gets the fuller staging. Only some kinds say them (docs/model.md, Scenes). Absent when redacted: a client says no speech of a redacted event (docs/privacy.md)."
         }
-      }
+      },
+      "if": { "required": ["redacted"], "properties": { "redacted": { "const": true } } },
+      "then": { "description": "A redacted event has no speech (docs/privacy.md, item 2).", "properties": { "speech": false } }
     },
     "delta": {
       "type": "object",
@@ -576,7 +584,7 @@
           "type": "object",
           "properties": {
             "n": { "type": "integer", "minimum": 1 },
-            "name": { "type": "string" },
+            "name": { "type": "string", "$ref": "#/$defs/oneLine" },
             "progress": { "type": "number", "minimum": 0, "maximum": 1 },
             "next_xp": { "type": ["integer", "null"] }
           }
@@ -670,7 +678,7 @@
         "hourly": { "type": "array", "items": { "type": "integer" }, "description": "Messages per hour over the window, oldest first." },
         "office_level": {
           "type": "object",
-          "properties": { "n": { "type": "integer" }, "name": { "type": "string" }, "score": { "type": "number" } }
+          "properties": { "n": { "type": "integer" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "score": { "type": "number" } }
         },
         "queue": {
           "type": "object",
@@ -691,7 +699,7 @@
           "items": {
             "type": "object",
             "required": ["id", "name"],
-            "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "icon": { "type": "string" } }
+            "properties": { "id": { "type": "string" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "icon": { "type": "string" } }
           }
         },
         "desk": {
@@ -732,7 +740,7 @@
             "properties": {
               "id": { "type": "string" },
               "item": { "$ref": "#/$defs/packRef" },
-              "name": { "type": "string" },
+              "name": { "type": "string", "$ref": "#/$defs/oneLine" },
               "goal": { "type": "integer", "minimum": 0 },
               "funded": { "type": "integer", "minimum": 0 },
               "done": { "type": "boolean" },
@@ -748,7 +756,7 @@
       "properties": {
         "id": { "type": "string" },
         "item": { "$ref": "#/$defs/packRef", "description": "The pack item (model, icon, slot)." },
-        "name": { "type": "string" },
+        "name": { "type": "string", "$ref": "#/$defs/oneLine" },
         "tab": { "type": "string" },
         "price": { "type": "integer", "minimum": 0 },
         "rarity": { "enum": ["common", "rare", "epic", "legendary", "unique"] },
@@ -766,7 +774,7 @@
             "edge": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Percent more chance to win each point of the lounge game." }
           }
         },
-        "brand": { "type": "string" },
+        "brand": { "type": "string", "$ref": "#/$defs/oneLine" },
         "colors": { "type": "object", "properties": { "face": { "type": "string" }, "rim": { "type": "string" } } },
         "themes": { "type": "array", "minItems": 1, "items": { "enum": ["office", "soccer", "padel"] }, "description": "The worlds it is for; without it, every world. A world's shop lists only what is for its theme; in a match, worn items of the match's sport are the player's own gear (docs/packs.md, \"Themes\")." }
       }
@@ -788,7 +796,7 @@
     "collectibles": {
       "type": "object",
       "properties": {
-        "name": { "type": "string", "description": "What the office calls its cards, e.g. Trading Cards (apps say cards without it)." },
+        "name": { "type": "string", "$ref": "#/$defs/oneLine", "description": "What the office calls its cards, e.g. Trading Cards (apps say cards without it)." },
         "icon": { "type": "string", "description": "The cards' sign, one emoji (apps use 🃏 without it)." },
         "cards": {
           "type": "array",
@@ -798,7 +806,7 @@
             "properties": {
               "id": { "type": "string" },
               "item": { "$ref": "#/$defs/packRef" },
-              "name": { "type": "string" },
+              "name": { "type": "string", "$ref": "#/$defs/oneLine" },
               "season": { "type": "integer", "minimum": 1 },
               "number": { "type": "string", "description": "e.g. #3/10" },
               "price": { "type": "integer", "minimum": 0 },
@@ -910,7 +918,7 @@
             "type": "object",
             "required": ["id", "name", "people", "bots"],
             "properties": {
-              "id": { "type": "string", "description": "The team's id in the world's settings (office.world.teams)." }, "name": { "type": "string" }, "colour": { "$ref": "#/$defs/colour" },
+              "id": { "type": "string", "description": "The team's id in the world's settings (office.world.teams)." }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "colour": { "$ref": "#/$defs/colour" },
               "people": { "type": "array", "items": { "$ref": "#/$defs/id" } },
               "bots": { "type": "array", "items": { "type": "string" } },
               "bots_only": { "type": "boolean", "description": "A small world's opponent: a team of bots only." }
@@ -946,7 +954,7 @@
       "type": "object",
       "required": ["id", "name", "cast", "level"],
       "properties": {
-        "id": { "type": "string", "pattern": "^bot:" }, "name": { "type": "string" }, "cast": { "$ref": "#/$defs/packRef" },
+        "id": { "type": "string", "pattern": "^bot:" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "cast": { "$ref": "#/$defs/packRef" },
         "level": { "enum": ["easy", "normal", "hard"] }, "stats": { "$ref": "#/$defs/playerStats" }
       }
     },
@@ -965,7 +973,7 @@
       "required": ["id", "role"],
       "properties": {
         "id": { "type": "string" },
-        "bot": { "type": "boolean" }, "name": { "type": "string" }, "cast": { "$ref": "#/$defs/packRef" }, "level": { "enum": ["easy", "normal", "hard"] },
+        "bot": { "type": "boolean" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "cast": { "$ref": "#/$defs/packRef" }, "level": { "enum": ["easy", "normal", "hard"] },
         "role": { "enum": ["gk", "def", "mid", "fwd", "left", "right"] },
         "spot": { "$ref": "#/$defs/point" },
         "stats": { "$ref": "#/$defs/playerStats" }
@@ -975,7 +983,7 @@
       "type": "object",
       "required": ["team", "name", "players"],
       "properties": {
-        "team": { "type": "string" }, "name": { "type": "string" }, "colour": { "$ref": "#/$defs/colour" },
+        "team": { "type": "string" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "colour": { "$ref": "#/$defs/colour" },
         "players": { "type": "array", "items": { "$ref": "#/$defs/lineupPlayer" } },
         "bench": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "bots_only": { "type": "boolean", "description": "A side of bots only." }
@@ -1123,10 +1131,11 @@
     },
     "beat": {
       "type": "object",
-      "description": "A scene the server schedules, played once at play_at on the server's clock; dropped when its people stay asleep or busy for 20 s (docs/model.md, Scenes). It names no source: no channel, thread, issue or commit (docs/privacy.md).",
+      "description": "A scene the server schedules, played once at play_at on the server's clock; dropped when its people stay asleep or busy for 20 s (docs/model.md, Scenes). It names no source: no channel, thread, issue or commit, and no field but these (docs/privacy.md).",
       "required": ["id", "play_at", "scene", "actor"],
+      "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/$defs/id", "description": "Plays once per id." },
+        "id": { "$ref": "#/$defs/id", "description": "Plays once per id. Opaque: it holds no source's id or name (docs/privacy.md)." },
         "play_at": { "$ref": "#/$defs/time" },
         "scene": { "enum": ["talk", "visit", "whiteboard", "meeting", "coffee", "terrace", "celebrate", "check_in"] },
         "actor": { "$ref": "#/$defs/id" },
@@ -1134,13 +1143,15 @@
         "lines": {
           "type": "array",
           "maxItems": 4,
-          "items": { "type": "string", "maxLength": 140 },
-          "description": "Short lines the actor and the target say in turn. Absent when redacted."
+          "items": { "$ref": "#/$defs/sentenceLine", "type": "string", "maxLength": 140 },
+          "description": "Short lines the actor and the target say in turn, each one line. Absent when redacted."
         },
-        "topic": { "type": "string", "maxLength": 90, "description": "What it is about: the meeting room's screen, or a pop at the whiteboard. Absent when redacted." },
-        "visibility": { "$ref": "#/$defs/visibility" },
+        "topic": { "$ref": "#/$defs/sentenceLine", "type": "string", "maxLength": 90, "description": "What it is about, on one line: the meeting room's screen, or a pop at the whiteboard. Absent when redacted." },
+        "visibility": { "$ref": "#/$defs/visibility", "description": "The strictest of the items it was made from: restricted when any of them is (docs/privacy.md)." },
         "redacted": { "type": "boolean", "description": "The viewer may not read what the beat came from: it comes without lines and topic, and a client plays it without words." }
-      }
+      },
+      "if": { "required": ["redacted"], "properties": { "redacted": { "const": true } } },
+      "then": { "description": "A redacted beat has no lines and no topic (docs/privacy.md, item 2).", "properties": { "lines": false, "topic": false } }
     }
   }
 }

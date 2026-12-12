@@ -71,6 +71,7 @@ var worlds: Array = WORLDS.duplicate()   ## the worlds to check, by name (run_an
                                          ## WORLDS' order
 var say_every_ms := 60000         ## while a check waits, it prints a line this often (_until)
 var said_waiting := 0             ## the lines it printed
+var clock: Callable = Time.get_ticks_msec   ## the clock _until keeps, in ms (a test can give it its own)
 var _host: Node
 var _drawn := true                ## a renderer that draws (not a headless run's)
 
@@ -474,13 +475,15 @@ static func blank(img: Image) -> bool:
 
 ## Waits a frame at a time until `cond` holds (true) or `seconds` pass (false). Every minute while it waits, it prints
 ## a line that names what it waits for (`what`), so a slow device's log is not silent for minutes (run_android.sh reads
-## a long silence as a freeze).
+## a long silence as a freeze). It reads its clock (`clock`) once a frame: it gives up at the first frame past
+## `seconds`, and prints at most one line a frame, at the first frame `say_every_ms` or more after its last line (or
+## its start).
 func _until(cond: Callable, seconds: float, what := "a check") -> bool:
-	var t0 := Time.get_ticks_msec()
+	var t0: int = clock.call()
 	var end := t0 + int(seconds * 1000.0)
 	var said := t0
 	while not cond.call():
-		var now := Time.get_ticks_msec()
+		var now: int = clock.call()
 		if now > end:
 			return false
 		if now - said >= say_every_ms:

@@ -739,9 +739,10 @@ func _refresh_invite(me: String) -> void:
 
 
 ## The invite shows while no panel is open (the padel panel has the same buttons) and outside TV mode, just over
-## the ticker's top line, so it never hides a line.
+## the ticker's top line, so it never hides a line. It waits while the world's start shows (Hud.starting): it comes
+## with the people, after the start has its place, and would stand over the world's name.
 func _place_invite() -> void:
-	var show := _invite_want and hud.panel_kind().is_empty() and not _tv()
+	var show := _invite_want and hud.panel_kind().is_empty() and not _tv() and not hud.starting()
 	_invite.visible = show
 	if not show:
 		return

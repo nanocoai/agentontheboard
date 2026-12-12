@@ -159,6 +159,7 @@ var fx: Array = []                ## effects since the last drain: [code, ...arg
 var events: Array = []            ## what happened, for tests and the result: {f, type, score}
 var seed_value := 0
 var _seed := 0
+static var _vars := {}           ## a script (the sim's, the ball's, the player's) -> its variables' names (_copy_vars)
 
 
 func _init(seed_in := -1) -> void:
@@ -614,6 +615,138 @@ func _try_hits() -> void:
 				_line("sweet", {"W": p.name, "R": String(p.gear.get("name", "racket"))})
 		_hit(p, kind)
 		return
+
+
+## When `p` hits the ball next, if within `steps` steps of the match from now: {steps (1: in the next step), kind (as
+## _hit takes it: serve, drive, lob, power, smash, ps), the ball's bounces before it, the ball's place x, y at the end
+## of that step (as it leaves: where the view sees it at the hit), and p's place px, py then}; empty if not. Played on
+## ahead on a copy of the match (copy(): its dice with it), so nothing of the match changes and the same seed still
+## plays the same match; a computer's choice of a smash, a lob or a power shot is known as the dice will make it. A
+## person's keys or touch are taken to stay as they are now (a press of the smash button after now is not known), and
+## a live guest's player to run on as it runs. A light run of the ball and p alone comes first (_hit_within): the copy
+## only when that finds a hit. The view starts a stroke by it, so that its racket meets the ball as the ball leaves
+## (PadelView._sync_player).
+func next_hit(p: Player, steps: int) -> Dictionary:
+	var i := players.find(p)
+	if i < 0 or not _hit_within(p, steps):
+		return {}
+	var s := copy()
+	var q := s.players[i]
+	for n in range(1, steps + 1):
+		var bounces := s.ball.bounces
+		var h := s.ball.hits
+		if q.remote:   # a live guest's player: the host moves it from its inputs (PadelLive); here it runs on
+			var bx := s._bounds(q)
+			q.x = clampf(q.x + q.vx * DT * s.slow, bx.position.x, bx.end.x)
+			q.y = clampf(q.y + q.vy * DT * s.slow, bx.position.y, bx.end.y)
+		s.step()
+		if s.ball.hits > h and s.ball.last == q.side:
+			return {"steps": n, "kind": s.ball.kind, "bounces": bounces, "x": s.ball.x, "y": s.ball.y, "px": q.x, "py": q.y}
+		if not s.state in ["serve", "play"]:
+			return {}
+	return {}
+
+
+## Whether p may hit the ball within `steps` steps (next_hit's light run): the ball's flight (_phys) and p's run (its
+## computer's plan, a person's keys or touch, a live guest's run) on copies, and the serve's toss, by the rules of
+## step and _try_hits.
+func _hit_within(p: Player, steps: int) -> bool:
+	var hold := hitstop
+	var dt := DT * slow
+	var g := Player.new()   # what p's run and reach read
+	g.side = p.side
+	g.x = p.x
+	g.y = p.y
+	g.vx = p.vx
+	g.vy = p.vy
+	g.speed = p.speed
+	g.coffee = p.coffee
+	g.hit_cd = p.hit_cd
+	g.fx = p.fx
+	g.in_dx = p.in_dx
+	g.in_dy = p.in_dy
+	g.in_touch = p.in_touch
+	g.in_tx = p.in_tx
+	g.in_ty = p.in_ty
+	if state == "serve" and p == player_of(server) and not ball.live:
+		var st := state_t
+		for n in steps:
+			if hold > 0:
+				hold -= 1
+			else:
+				st += dt
+				if st >= 0.9:
+					return true
+		return false
+	if state != "play" or not ball.live or ball.last == p.side:
+		return false
+	var b := ball.copy()
+	var glass_wait := not p.ai.is_empty() and bool((p.ai.plan as Dictionary).get("wait_glass", false))
+	for n in steps:
+		if hold > 0:
+			hold -= 1
+			continue
+		if not p.ai.is_empty():
+			var gx := CX0 + 125.0 if p.side < 0 else CX1 - 125.0
+			var gy := lerpf(MIDY, b.y, 0.3)
+			var plan: Dictionary = p.ai.plan
+			if not plan.is_empty() and int(p.ai.plan_hits) == b.hits:
+				gx = float(plan.x) - 14.0 * p.face() + float(p.ai.jx)
+				gy = float(plan.y) + float(p.ai.jy)
+			_move_to(g, gx, gy, dt)
+		elif p.remote:
+			var bx := _bounds(g)
+			g.x = clampf(g.x + g.vx * dt, bx.position.x, bx.end.x)
+			g.y = clampf(g.y + g.vy * dt, bx.position.y, bx.end.y)
+		else:
+			_human(g, dt)
+		# the step's hit, as _try_hits takes it
+		if (b.x < NX) == (p.side < 0) and b.bounces < 2 and g.hit_cd <= 0.0 and b.z <= 80.0 and not (glass_wait and b.glass == 0):
+			var d := Vector2(b.x - (g.x + p.face() * 14.0), (b.y - g.y) * 1.1).length()
+			if d <= 46.0 + (10.0 if g.coffee > 0.0 else 0.0) + float(p.gear.get("reach", 0.0)):
+				return true
+		if _phys(b, dt, false) == "dead":
+			return false
+		g.hit_cd = maxf(0.0, g.hit_cd - dt)
+		g.coffee = maxf(0.0, g.coffee - dt)
+	return false
+
+
+## A copy of the match as it stands, to play on ahead (next_hit): every variable of it, its ball and its players too
+## (their computer's plans with them) and its dice where they stand; the commentary's lines shared (only read), and no
+## effects or events yet.
+func copy() -> PadelSim:
+	var s := PadelSim.new(0)
+	_copy_vars(self, s, ["players", "ball", "lines", "fx", "events"])
+	s.lines = lines
+	s.ball = Ball.new()
+	_copy_vars(ball, s.ball)
+	var ps: Array[Player] = []
+	for p in players:
+		var q := Player.new()
+		_copy_vars(p, q)
+		ps.append(q)
+	s.players = ps
+	return s
+
+
+## Sets each variable of `to` to `from`'s (the same script's) but those in `skip`, an array or a dictionary copied (one
+## that cannot change shared).
+static func _copy_vars(from: Object, to: Object, skip: Array = []) -> void:
+	var sc: Script = from.get_script()
+	if not _vars.has(sc):
+		var names := PackedStringArray()
+		for v: Dictionary in from.get_property_list():
+			if int(v["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				names.append(String(v["name"]))
+		_vars[sc] = names
+	for n: String in _vars[sc]:
+		if skip.has(n):
+			continue
+		var x: Variant = from.get(n)
+		if (x is Array and not (x as Array).is_read_only()) or (x is Dictionary and not (x as Dictionary).is_read_only()):
+			x = x.duplicate(true)
+		to.set(n, x)
 
 
 func _hit(p: Player, kind: String) -> void:

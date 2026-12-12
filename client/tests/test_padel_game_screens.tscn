@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/test_padel_game_screens.gd" id="1"]
+
+[node name="TestPadelGameScreens" type="Node"]
+script = ExtResource("1")

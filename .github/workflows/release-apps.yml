@@ -69,7 +69,8 @@ jobs:
           tpl="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$tpl"
           unzip -q -o "$tpz" -d ~/godot-tpl
-          cp ~/godot-tpl/templates/macos.zip ~/godot-tpl/templates/version.txt "$tpl/"
+          # icudt_godot.dat: the text server's break data, which each export adds (client/project.godot)
+          cp ~/godot-tpl/templates/macos.zip ~/godot-tpl/templates/version.txt ~/godot-tpl/templates/icudt_godot.dat "$tpl/"
           cp ~/godot-tpl/templates/windows_release_x86_64.exe ~/godot-tpl/templates/windows_debug_x86_64.exe "$tpl/"
           cp ~/godot-tpl/templates/windows_release_x86_64_console.exe ~/godot-tpl/templates/windows_debug_x86_64_console.exe "$tpl/"
           echo "GODOT=$HOME/godot/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"

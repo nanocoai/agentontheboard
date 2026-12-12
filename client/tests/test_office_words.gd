@@ -3,9 +3,15 @@ extends Node
 ## upgrades_label; WorldWords.OFFICE_WORDS), and its wings on a person's card (office.layout.wings, person.wing).
 ## - The texts: each OFFICE_WORDS text, with the office's own words in it, is its office text exactly, and names only
 ##   words the office has; each office text is still one in the app's code (outside WorldWords). The words: as a
-##   sentence has them (a capital first letter small where the rest is small; capitals kept: "AI lab"), the article
-##   before the place as it sounds (an MBA, an X-ray, a utopia, a ukulele, an 8-ball), each word on one line and at
-##   most the spec's length (a wing's name too), a word with "%" or "{seat}" in it, a theme with some of the words.
+##   sentence has them (a capital first letter small where the rest is small; capitals kept: "AI lab"; the capital
+##   form keeps a word with a capital after a small letter: "iPad lab", "macOS lab"), the article before the place as
+##   it sounds (an MBA, an X-ray, a utopia, a ukulele, an 8-ball; capitals said as a word or letter by letter: an UPPER
+##   DECK, a EURO CORNER, an SUV, a SPA, an NCAA lounge, a UCLA lab; accents: an Élan; a list of 165 words and one of
+##   104 more, most of them in capitals), each word on one line and at most the spec's length (a wing's name too): no
+##   direction control (taken out; a wing's name with a right-to-left mark too), the cut after a whole sign (an emoji
+##   group, a flag, an accent), the same characters as the spec's oneLine refuses; a sentence (sentence_line: an
+##   event's speech, a beat's lines and topic) keeps the three direction marks and cleans the same characters as the
+##   spec's sentenceLine refuses; a word with "%" or "{seat}" in it, a theme with some of the words.
 ## - The office without words of its own (its demo feed, whose theme names none): every OFFICE_WORDS text is the
 ##   office's, byte for byte (`text % args`), and so is every place that shows one.
 ## - A themed office (the demo as a lab: place "lab", place_icon "🧪", seat "bench", upgrades_label "Lab upgrades",
@@ -16,8 +22,9 @@ extends Node
 ##   (its rules, its way back, its racket line) and its challenge sheet. A person's card names their wing (none for a
 ##   wing the layout does not list), and a change of the wings is no new version.
 ## - The spec's longest words on a phone (412 x 915), an upright iPad (820 x 1180) and a computer (1600 x 900): the
-##   start's name and line stay inside the screen (wrapped where they need it); the padel start's pill ends before its
-##   note, and its rule lines stay inside the game.
+##   start's name and line stay inside the screen (wrapped where they need it); the padel start's pill ends 10 px
+##   before its note (24 wide letters too), the same size on both cards, and its rule lines stay inside the game; the
+##   padel menu's way back keeps its 14 px with the longest place (and 24 wide letters), inside its button.
 ## - The clubs and the school (their demos with the same words in their themes): every text of theirs is as before.
 ##   The school's demo is not in the open mirror (the kids' gate: docs/worlds.md): there the school is skipped.
 ## A scene, not a --script run (the app's autoloads). After an import:
@@ -38,6 +45,73 @@ const OFFICE := {"place": "office", "Place": "Office", "a/an": "an", "place_icon
 const LONG := {"place": "materials research floor", "place_icon": "👩‍🔬", "seat": "adjustable standing desk",
 	"upgrades_label": "Materials research floor upgrades & kits"}
 const LONG_WING := "North wing by the materials research lab"
+## The direction controls the spec's oneLine refuses (and one_line takes out): U+202A to U+202E, U+2066 to U+2069,
+## U+200E, U+200F and U+061C
+const DIRECTION := [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0x200e, 0x200f, 0x061c]
+## The direction marks a sentence keeps (sentence_line), as the spec's sentenceLine takes them: U+200E, U+200F, U+061C
+const MARKS := [0x200e, 0x200f, 0x061c]
+## 165 words and the article each takes as it is said ("either" where both are said): initialisms, acronyms said as
+## words, words with u, o and h, all capitals, numbers, accents
+const ART := {
+	"office": "an", "lab": "a", "atelier": "an", "studio": "a", "hub": "a", "unit": "a", "union hall": "a",
+	"unicorn room": "a", "uniform store": "a", "unindexed archive": "an", "unimportant room": "an", "university lab": "a",
+	"user lab": "a", "usability lab": "a", "utility room": "a", "utopia": "a", "ukulele room": "a", "umbrella stand": "an",
+	"upper deck": "an", "urban farm": "an", "urn room": "an", "uranium lab": "a", "Uber lounge": "a", "Ubuntu lab": "an",
+	"ufology club": "a", "usher desk": "an", "utter chaos room": "an", "Utah office": "a", "ultra lounge": "an",
+	"euro corner": "a", "European hub": "a", "ewe barn": "a", "Ewok den": "an", "one-off room": "a", "one room": "a",
+	"onion bar": "an", "only room": "an", "oneness lounge": "a", "Ouija room": "a",
+	"hour room": "an", "hourglass room": "an", "honest corner": "an", "honor hall": "an", "honour hall": "an",
+	"honorary lounge": "an", "heir room": "an", "heirloom room": "an", "honey bar": "a", "Honolulu lounge": "a",
+	"hotel lobby": "a", "herb garden": "either", "history room": "a", "Honda garage": "a",
+	"Xbox room": "an", "x-ray lab": "an", "X-ray lab": "an", "xylophone room": "a", "Xavier hall": "either",
+	"e-bike shed": "an", "f-stop studio": "an", "A-frame": "an", "B-side room": "a", "T-shirt stand": "a",
+	"U-turn bay": "a", "L-shaped room": "an", "s'mores bar": "a", "o'clock room": "an",
+	"MBA lounge": "an", "HR room": "an", "SQL corner": "either", "SMS desk": "an", "NHS ward": "an", "RSVP desk": "an",
+	"MRI room": "an", "HTML lab": "an", "NFT gallery": "an", "MVP room": "an", "SDK lab": "an", "SRE lounge": "an",
+	"XML lab": "an", "HQ": "an", "FBI room": "an", "LLM lab": "an", "NLP lab": "an", "SUV garage": "an", "SEO room": "an",
+	"HIV clinic": "an", "MIT lab": "an", "NYC office": "an", "LED room": "either", "FAQ corner": "either",
+	"SAT room": "either", "NASA lab": "a", "FIFA lounge": "a", "NATO room": "a", "LAN room": "a", "RAM room": "a",
+	"SIM lab": "a", "HUD room": "a", "MoMA room": "a", "AI lab": "an", "EU desk": "an", "IOU desk": "an",
+	"OECD room": "an", "UN room": "a", "UX studio": "a", "UFO room": "a", "URL desk": "a", "USB desk": "a",
+	"VR bench": "a", "QA lab": "a", "IT room": "an", "IBM room": "an", "ICU room": "an", "UK office": "a",
+	"US office": "a", "R&D lab": "an", "Q&A room": "a", "PhD lounge": "a", "iPad lab": "an", "iOS lab": "an",
+	"eBay room": "an", "UNICEF room": "a", "UNESCO room": "a",
+	"OFFICE": "an", "UMBRELLA ROOM": "an", "UPPER DECK": "an", "HOUR ROOM": "an", "UNIT": "a", "LAB": "a",
+	"EXAMPLE LAB": "an", "HONOR HALL": "an", "STUDIO": "a", "MAKERSPACE": "a", "ATELIER": "an", "ORBIT": "an",
+	"ULTRA LOUNGE": "an", "EURO CORNER": "a",
+	"8-ball room": "an", "8": "an", "80s lounge": "an", "800 club": "an", "11th floor": "an", "11": "an",
+	"18-hole course": "an", "1800s parlour": "an", "110 club": "a", "3D lab": "a", "2024 room": "a", "1st floor": "a",
+	"100% lab": "a", "11000 room": "an", "8.5 lounge": "an", "#1 lab": "a", "'90s room": "a",
+	"Élan studio": "an", "Éclair bar": "an", "Île room": "an", "école": "an", "über lounge": "an",
+	"e\u0301clair room": "an", "a": "an", "I": "an", "U": "a", "Z": "a",
+}
+## The words ART's rules still get wrong: each is written like a word said the other way (Ubuntu like Uber, Ewok like
+## ewe). Rules on letters cannot tell them apart; a list of words would.
+const ART_MISSES := ["Ubuntu lab", "Ewok den"]
+## 104 more words, most in capitals, said as a word or letter by letter: short words (MY, SPA, SKY, LOO), initialisms
+## whose start no English word has (NCAA, HVAC, LSAT), a U said "you" (UCLA, UKRAINE), Y as a vowel, accents
+const ART2 := {
+	"MY ROOM": "a", "NO NAME BAR": "a", "HI-FI ROOM": "a", "LO-FI LOUNGE": "a", "SPA": "a", "SKI LODGE": "a",
+	"SEA VIEW": "a", "FLU CLINIC": "a", "FEE OFFICE": "a", "NEO LAB": "a", "HUE ROOM": "a", "LOO": "a", "RIO LOUNGE": "a",
+	"SKY LOUNGE": "a", "FLY ZONE": "a", "SPY ROOM": "a", "SHY CORNER": "a", "SUN DECK": "a", "FUN ROOM": "a",
+	"HOT DESK": "a", "MAP ROOM": "a", "NEW WING": "a", "HAY LOFT": "a", "MAIN HALL": "a", "STAR ROOM": "a",
+	"SMALL HALL": "a", "SQUARE ROOM": "a", "ONE ROOM": "a", "ONEROUS ROOM": "an", "HOURLY ROOM": "an",
+	"NIH lab": "an", "SOS room": "an", "MOT bay": "an", "MEP room": "an", "LAX lounge": "either", "SEC office": "either",
+	"NCAA lounge": "an", "HVAC room": "an", "RSPCA desk": "an", "LSAT room": "an", "MPAA room": "an",
+	"SFMOMA room": "an", "LGBTQIA lounge": "an", "NAACP office": "an", "NYPD desk": "an", "NYU lounge": "an",
+	"NBA court": "an", "NFL room": "an", "HBO room": "an", "HMO desk": "an", "RPG room": "an", "LCD lab": "an",
+	"FAANG desk": "a", "NASDAQ desk": "a", "HIPAA room": "a", "SCUBA room": "a", "NIMBY corner": "a", "LIDAR lab": "a",
+	"SWAT room": "a", "MIDI studio": "a", "FIFO room": "a", "RADAR room": "a", "LASER lab": "a", "SNAFU room": "a",
+	"IKEA corner": "an", "UEFA pitch": "a", "UCLA lab": "a", "USAF base": "a", "OPEC room": "an", "YMCA hall": "a",
+	"OSHA room": "an", "IOWA room": "an", "EULA desk": "a", "UNIX lab": "a", "UTAH office": "a", "UGANDA desk": "a",
+	"UKRAINE desk": "a", "UFC gym": "a", "UMAMI bar": "an", "UPS desk": "a", "USA room": "a", "UAE desk": "a",
+	"M&A room": "an", "F1 garage": "an", "H2O bar": "an", "MP3 room": "an", "X1 room": "an", "4K studio": "a",
+	"mRNA lab": "an", "pH lab": "a", "eSports arena": "an", "iMac room": "an", "macOS lab": "a", "LaTeX lab": "a",
+	"YOGA room": "a", "Y-axis lab": "a", "YAML lab": "a", "Ångström lab": "an", "Øresund room": "an", "Œuvre room": "an",
+	"ÉCOLE": "an", "ÉLAN STUDIO": "an", "ÜBER LOUNGE": "an", "ÎLE ROOM": "an",
+}
+## The word ART2's rules still get wrong: umami's U is not "you" (as in Uganda's).
+const ART2_MISSES := ["UMAMI bar"]
 const SCREENS := [["a phone (412 x 915)", Vector2i(412, 915), true],
 	["an upright iPad (820 x 1180)", Vector2i(820, 1180), true],
 	["a computer (1600 x 900)", Vector2i(1600, 900), false]]
@@ -60,6 +134,8 @@ func _ready() -> void:
 	for s: Array in SCREENS:
 		await _long_start(String(s[0]), s[1] as Vector2i, bool(s[2]))
 	await _long_padel()
+	for words: Dictionary in [LONG, {"place": "W".repeat(24), "seat": "drafting table"}, {"seat": "W".repeat(24)}]:
+		await _padel_sizes(words)
 	_worlds()
 	print("test_office_words: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -159,13 +235,73 @@ func _words() -> void:
 	_check(lines["place"] == "lab B" and lines["seat"] == "bench C" and lines["place_icon"] == "🧪".repeat(8)
 		and lines["upgrades_label"] == "L".repeat(40) and far["place"] == "a materials research flo",
 		"each word on one line (a new line, a tab: a space) and at most the spec's length (%s | %s)" % [lines, far["place"]])
+	# the cut after the last whole sign: an emoji group (three scientists, 9 code points, in an icon of 8), a flag (five
+	# flags, 10 code points, cut to 9), a letter with its accent (cut between the e and its accent)
+	var icons := WorldWords.own_words({"place_icon": "👩\u200D🔬".repeat(3)})
+	var cuts := [icons["place_icon"], WorldWords.one_line("🇵🇹🇮🇱🇺🇸🇫🇷🇩🇪", 9), WorldWords.one_line("cafe\u0301", 4),
+		WorldWords.one_line("👋🏽👋🏽", 3)]
+	_check(cuts == ["👩\u200D🔬".repeat(2), "🇵🇹🇮🇱🇺🇸🇫🇷", "caf", "👋🏽"],
+		"the cut never splits a sign: an emoji group, a flag, an accent, a skin tone (%s)" % [cuts])
+	# a direction control turns the rest of a sentence around: taken out, each of them (invisible, so no space for it)
+	var kept := PackedStringArray()
+	for u: int in DIRECTION:
+		var w := WorldWords.one_line("lab" + char(u) + "B", 24)
+		if w != "labB":
+			kept.append("U+%04X: %s" % [u, w.to_utf8_buffer().hex_encode()])
+	var turned := WorldWords.own_words({"place": "\u202Elab", "seat": "\u2067bench\u2069", "upgrades_label": "\u200FLab\u061C upgrades"})
+	_check(kept.is_empty() and turned["place"] == "lab" and turned["seat"] == "bench" and turned["upgrades_label"] == "Lab upgrades",
+		"no direction control in a word: each taken out (%s | %s)" % [", ".join(kept), turned])
+	# the app takes out or makes a space of exactly what the spec's oneLine refuses (spec/v0/feed.schema.json)
+	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
+		ProjectSettings.globalize_path("res://").path_join("../spec/v0/feed.schema.json").simplify_path()))
+	var pattern := String(spec["$defs"]["oneLine"]["pattern"])
+	var re := RegEx.create_from_string(RegEx.create_from_string("\\\\u([0-9a-fA-F]{4})").sub(pattern, "\\x{$1}", true))
+	var differ := PackedStringArray()
+	for u: int in range(0, 0x3100) + [0xfeff, 0xfffc, 0x1f600, 0xe0001]:
+		if u >= 0xd800 and u < 0xe000:
+			continue
+		var t := "a" + char(u) + "b"
+		if (re.search(t) == null) != (WorldWords.one_line(t, 8) != t):
+			differ.append("U+%04X" % u)
+	_check(re.is_valid() and differ.is_empty(), "the app cleans what the spec's oneLine refuses, and only that (%s)"
+		% ", ".join(differ.slice(0, 12)))
+	# a sentence (an event's speech, a beat's lines and topic) keeps the three direction marks, which a Hebrew or Arabic
+	# sentence with a Latin word in it often needs, and loses the other direction controls; it cleans exactly what the
+	# spec's sentenceLine refuses
+	var sentence := PackedStringArray()
+	for u: int in DIRECTION:
+		var t := "lab" + char(u) + "B"
+		var w := WorldWords.sentence_line(t, 24)
+		if w != (t if u in MARKS else "labB"):
+			sentence.append("U+%04X: %s" % [u, w.to_utf8_buffer().hex_encode()])
+	_check(sentence.is_empty(), "a sentence keeps U+200E, U+200F and U+061C, and loses the other direction controls (%s)"
+		% ", ".join(sentence))
+	var text_re := RegEx.create_from_string(RegEx.create_from_string("\\\\u([0-9a-fA-F]{4})").sub(
+		String(spec["$defs"]["sentenceLine"]["pattern"]), "\\x{$1}", true))
+	var text_differ := PackedStringArray()
+	for u: int in range(0, 0x3100) + [0xfeff, 0xfffc, 0x1f600, 0xe0001]:
+		if u >= 0xd800 and u < 0xe000:
+			continue
+		var t := "a" + char(u) + "b"
+		if (text_re.search(t) == null) != (WorldWords.sentence_line(t, 8) != t):
+			text_differ.append("U+%04X" % u)
+	_check(text_re.is_valid() and text_differ.is_empty(),
+		"the app cleans what the spec's sentenceLine refuses, and only that (%s)" % ", ".join(text_differ.slice(0, 12)))
 	var wing_feed := _feed({})
 	((wing_feed["office"] as Dictionary)["layout"] as Dictionary)["wings"] = [{"id": "north", "name": "North\nwing"},
-		{"id": "east", "name": "E".repeat(60)}, {"id": "west", "name": "\u0007"}]
+		{"id": "east", "name": "E".repeat(60)}, {"id": "west", "name": "\u0007"}, {"id": "south", "name": "\u200fדרום"}]
 	Feed.apply_snapshot(wing_feed)
-	var wing_names := [Words.wing_name("north"), Words.wing_name("east"), Words.wing_name("west")]
-	_check(wing_names == ["North wing", "E".repeat(40), ""],
-		"a wing's name on one line, at most 40 characters, none for a control character alone (%s)" % [wing_names])
+	var wing_names := [Words.wing_name("north"), Words.wing_name("east"), Words.wing_name("west"), Words.wing_name("south")]
+	_check(wing_names == ["North wing", "E".repeat(40), "", "דרום"],
+		"a wing's name on one line, at most 40 characters, none for a control character alone, no direction mark (%s)"
+		% [wing_names])
+	var small := [WorldWords.own_words({"place": "iPad lab"}), WorldWords.own_words({"place": "eBike shed"}),
+		WorldWords.own_words({"place": "macOS lab"}), WorldWords.own_words({"place": "mRNA lab"})]
+	_check(small[0]["Place"] == "iPad lab" and small[0]["upgrades_label"] == "iPad lab upgrades" and small[1]["Place"] == "eBike shed"
+		and small[2]["Place"] == "macOS lab" and small[2]["upgrades_label"] == "macOS lab upgrades" and small[3]["Place"] == "mRNA lab"
+		and WorldWords.own_words({"place": "lab"})["Place"] == "Lab" and WorldWords.own_words({"place": "école"})["Place"] == "École"
+		and WorldWords.own_words({"place": "lab iPad"})["Place"] == "Lab iPad",
+		"the capital form keeps a word with a capital after a small letter (%s)" % [small])
 	var seat := WorldWords.own_words({"seat": "Bench"})
 	_check(seat["place"] == "office" and seat["a/an"] == "an" and seat["seat"] == "bench" and seat["upgrades_label"] == "Office upgrades",
 		"a seat alone: the office keeps its place (%s)" % seat)
@@ -176,13 +312,27 @@ func _words() -> void:
 		"MBA lounge": "an", "AI lab": "an", "EU desk": "an", "HR room": "an", "SQL corner": "an", "VR bench": "a",
 		"UX studio": "a", "NASA lab": "a", "X-ray lab": "an", "x-ray lab": "an", "e-bike shed": "an", "T-shirt stand": "a",
 		"Xbox room": "an", "utopia": "a", "ukulele room": "a", "8-ball room": "an", "11th floor": "an",
-		"18-hole course": "an", "1800s parlour": "an", "3D lab": "a", "110 club": "a"}
+		"18-hole course": "an", "1800s parlour": "an", "3D lab": "a", "110 club": "a",
+		# capitals said as a word (a vowel after the first letter) or letter by letter; Y as a vowel
+		"USSR room": "a", "UNIX lab": "a", "IKEA corner": "an", "JSON desk": "a", "HTTP room": "an", "SYNC lab": "a"}
 	var wrong := PackedStringArray()
 	for w: String in sounds:
 		if WorldWords.article(w) != sounds[w]:
 			wrong.append("%s %s" % [WorldWords.article(w), w])
 	_check(wrong.is_empty(), "the article, as the word sounds (%d words)%s" % [sounds.size(),
 		"" if wrong.is_empty() else ": " + ", ".join(wrong)])
+	wrong.clear()
+	for w: String in ART:
+		if ART[w] != "either" and not w in ART_MISSES and WorldWords.article(w) != ART[w]:
+			wrong.append("%s %s" % [WorldWords.article(w), w])
+	_check(wrong.is_empty(), "the article of %d words, said as words or letter by letter, with accents (%d wrong: %s)"
+		% [ART.size(), wrong.size(), ", ".join(wrong)])
+	wrong.clear()
+	for w: String in ART2:
+		if ART2[w] != "either" and not w in ART2_MISSES and WorldWords.article(w) != ART2[w]:
+			wrong.append("%s %s" % [WorldWords.article(w), w])
+	_check(wrong.is_empty(), "the article of %d more words, most in capitals (%d wrong: %s)" % [ART2.size(), wrong.size(),
+		", ".join(wrong)])
 	_check(WorldWords.with_words("{seat} {place} {x} {seat", {"seat": "{place}", "place": "50%"}) == "{place} 50% {x} {seat"
 		and WorldWords.with_words("{place}", {"place": "50%"}, true) == "50%%",
 		"each word once, as it is (a word that holds {place} stays), unknown names stay, %% doubled for values after")
@@ -239,15 +389,16 @@ func _places(snap: Dictionary) -> Dictionary:
 	var hud := Hud.new()
 	add_child(hud)
 	await _frames(3)
-	# the HUD: its mark and start line, a demo office's and a live one's
+	# the HUD: its mark and start line, a demo office's (the HUD's own start) and a live one's (a start in its place)
 	out["mark"] = hud._mark_sub.text
+	var starts := _texts_with(hud.root, "coins, XP")
 	hud.live = true
 	hud.refresh()
 	out["mark, live"] = hud._mark_sub.text
 	hud._intro()
+	starts.append_array(_texts_with(hud.root, "coins, XP"))
 	hud.live = false
 	hud.refresh()
-	var starts := _texts_with(hud.root, "coins, XP")
 	starts.sort()
 	out["start lines"] = " | ".join(starts)
 	for c in hud._watchers.get_children():
@@ -583,6 +734,56 @@ func _long_padel() -> void:
 			rules.append("%s %s" % [t.left(24), r] if game.encloses(r) else "OUTSIDE %s %s" % [t, r])
 	_check(rules.size() == 2 and not " ".join(rules).contains("OUTSIDE"),
 		"the padel game's two rule lines with the longest seat stay inside it (%s)" % "; ".join(rules))
+	g.queue_free()
+	await _frames(2)
+
+
+## The padel game's sizes with these words: the menu's way back keeps its 14 px inside its button (the longest place,
+## 24 wide letters); the start's two cards show their pill at the same size, each ending 10 px or more before its
+## card's note (a seat that fits one card and not quite the other: "drafting table"; 24 wide letters). The two cards
+## draw the same pill: drawn_all has both. A pill too wide gets letters no smaller than the notes' 11 px
+## (PadelHud.PILL_LEAST): the longest seat, 24 letters, and 24 wide letters are cut, after a whole letter, and end in an
+## ellipsis, the same on both cards.
+func _padel_sizes(words: Dictionary) -> void:
+	Feed.apply_snapshot(_feed(words))
+	var g := PadelGame.new()
+	add_child(g)
+	g.set_process(false)
+	g.hud.record = true
+	g.open({"mode": "menu", "seed": 7})
+	await _frames(2)
+	var back := WorldWords.of("← Office (Esc)")
+	var at: Variant = g.hud.drawn.get(back)
+	var button := Rect2()
+	for b: Dictionary in g.hud._buttons:
+		if b["id"] == "back":
+			button = b["r"]
+	_check(at is Rect2 and (at as Rect2).size.y >= 14.0 and button.grow(0.5).encloses(at),
+		"the padel menu's way back keeps its 14 px, inside its button (%s: %s in %s)" % [back, at, button])
+	g.start("cpu")
+	for i in 18:   # both pills done (the second at 1.45 s); the intro runs 4.8 s
+		g._process(0.1)
+		await _frames(1)
+	var pill := "Clean " + String(WorldWords.own_words(words)["seat"])
+	var all: Variant = g.hud.get("drawn_all")
+	var pills: Array = (all as Array).filter(func(e: Array) -> bool: return e[0] == pill) if all is Array else []
+	var notes: Array = [g.hud.drawn.get("inbox zero"), g.hud.drawn.get("2 reviews done")]
+	var say := "%s: %s; notes %s" % [pill.left(30), pills.map(func(e: Array) -> Rect2: return e[1]), notes]
+	_check(pills.size() == 2 and (pills[0][1] as Rect2).size.y == (pills[1][1] as Rect2).size.y,
+		"the padel start's two cards show the pill at the same size (%s)" % say)
+	_check(pills.size() == 2 and notes[0] is Rect2 and notes[1] is Rect2
+		and (pills[0][1] as Rect2).end.x <= (notes[0] as Rect2).position.x - 10.0
+		and (pills[1][1] as Rect2).end.x <= (notes[1] as Rect2).position.x - 10.0,
+		"each card's pill ends 10 px or more before its note (%s)" % say)
+	var shown: Array = pills.map(func(e: Array) -> String: return String(e[2]))
+	_check(pills.size() == 2 and (pills[0][1] as Rect2).size.y >= PadelHud.PILL_LEAST and shown[0] == shown[1],
+		"the pill's letters are %d px or more, the same words on both cards (%s: %s)" % [PadelHud.PILL_LEAST, say, shown])
+	var seat := String(WorldWords.own_words(words)["seat"])
+	if seat.length() >= 24:   # the spec's longest seat, and 24 wide letters: cut
+		_check(shown.size() == 2 and String(shown[0]).ends_with("…") and pill.begins_with(String(shown[0]).trim_suffix("…"))
+			and String(shown[0]).length() > 7, "a pill too wide even in 11 px is cut with an ellipsis (%s)" % [shown])
+	else:
+		_check(shown.size() == 2 and shown[0] == pill, "a pill that fits is not cut (%s)" % [shown])
 	g.queue_free()
 	await _frames(2)
 

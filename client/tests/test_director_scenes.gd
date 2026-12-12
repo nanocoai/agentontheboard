@@ -10,7 +10,16 @@ extends Node
 ##   not its topic, while a beat the viewer may read says its lines;
 ## - a beat whose target is asleep waits, and after 20 s is dropped without playing;
 ## - ambient_banter off quiets the canned lines: an event says its own text, an idle trip and a wake-up nothing;
-## - idle_trips off holds an idle trip and a smack for show that are due; back on, the smack starts.
+## - idle_trips off holds an idle trip and a smack for show that are due; back on, the smack starts;
+## - what a server may get wrong: a beat's lines and topic with new lines, tabs or separators show on one line (the
+##   meeting room's screen, the lines said); a beat whose play_at is not a time is dropped at the first look, with one
+##   warning and no error from the engine (before: kept, and an error at each look; a play_at that is a number stopped
+##   every beat, with a script error at each look); a beat whose id has spaces at its ends plays once; a beat that
+##   waits and that a live replace leaves out stops waiting (before: its id stayed); a beat first seen 25 s late waits
+##   its full 20 s (before: skipped at 30 s after its time); someone asleep says none of an ask's lines (before: the
+##   second);
+## - an event's Hebrew line with a right-to-left mark is said, and shows in its bubble on screen, with its mark; a
+##   line with a right-to-left override is said and shown without it.
 ## The default meeting (erin and frank, upstairs) runs beside the other scenes, which leave those two alone.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_director_scenes.tscn
@@ -23,12 +32,15 @@ const SEATS := {"alice": "desk_05", "bob": "desk_01", "carol": "desk_06", "dave"
 ## The people of the scenes beside the meeting.
 const CREW := ["alice", "bob", "carol", "dave", "hank"]
 const ZZZ := "Zzz…"
+## "I merged the PR!": a Hebrew line with a Latin word, and a right-to-left mark that keeps the "!" at the line's end
+const HEBREW := "מיזגתי את ה-PR\u200f!"
+const LogCount := preload("res://tests/log_count.gd")
 
 var _checks := 0
 var _failed := 0
 var _office: Office
 var _d: OfficeDirector
-var _said: Array = []           ## [office time, person id, text, seconds] for every line said
+var _said: Array = []           ## [office time, person id, text, seconds, its bubble's text] for every line said
 var _acts: Array = []           ## [office time, person id, act, seconds, where] for every act started
 var _last_act: Dictionary = {}  ## person id -> [act, its clock] last frame
 var _near: Dictionary = {}      ## person id -> {at: Vector3, min: float, max: float}: how near a point they came
@@ -57,14 +69,19 @@ func _ready() -> void:
 	_d._meet_at = 1e9   # no meeting of its own: _default_meeting starts one
 	for id: String in _office.characters:
 		var c: OfficeCharacter = _office.characters[id]
-		c.said.connect(func(text: String, secs: float) -> void: _said.append([_d._t, id, text, secs]))
+		# the office shows the line first (its handler came first): the bubble's text is the one on screen
+		c.said.connect(func(text: String, secs: float) -> void: _said.append([_d._t, id, text, secs, _bubble(id)]))
 	_check(await _until(_settled, 30.0), "everyone is settled at their desk%s" % _unsettled())
 	_check(_office.characters["gus"].asleep and not _office.characters["alice"].asleep, "gus is asleep, the others awake")
 	_default_meeting()   # beside the scenes below
 	await _default_office()
 	await _staged()
 	await _privacy()
+	await _one_line()
+	await _marks()
 	await _asleep_beat()
+	await _beat_limits()
+	await _asleep_visit()
 	await _quiet()
 	_check(await _until(func() -> bool: return _meeting_done, 60.0), "the meeting's checks end")
 	await _still()
@@ -247,6 +264,46 @@ func _privacy() -> void:
 	Feed.apply_update({"replace": {"beats": []}})
 
 
+# --- one line: a beat's lines and topic with new lines, tabs and separators show on one line -----------------------------
+
+func _one_line() -> void:
+	await _frames(1)
+	Feed.apply_update({"replace": {"beats": [
+		{"id": "b-rows", "play_at": _iso(Feed.now() - 1.0), "scene": "meeting", "actor": "carol", "target": "dave",
+			"lines": ["Shall we\nlook at\tthe plan?", "Yes,\u2028now."], "topic": "The plan\nfor\tQ3\u2029",
+			"visibility": "public"},
+	]}})
+	_check(await _until(func() -> bool: return not _d._meet.is_empty(), 10.0), "a meeting beat with lines and a topic starts a meeting")
+	var topic := String(_d.meeting_now().get("topic", ""))
+	_check(topic == "The plan for Q3", "the meeting room's screen shows its topic on one line (got %s)" % topic.c_escape())
+	var lines: PackedStringArray = _d._meet.get("lines", PackedStringArray())
+	_check(lines == PackedStringArray(["Shall we look at the plan?", "Yes, now."]),
+		"its lines are said on one line each (got %s)" % "|".join(lines).c_escape())
+	_d._meet_end()
+	_check(await _until(_crew_settled, 40.0), "everyone is back at their desk%s" % _unsettled())
+	Feed.apply_update({"replace": {"beats": []}})
+
+
+# --- direction marks: a line keeps its right-to-left mark, on screen too; an override is taken out --------------------------
+
+func _marks() -> void:
+	await _frames(1)
+	var t0 := _d._t
+	_send({"kind": "approved", "actor": "dave", "targets": ["carol"], "speech": [HEBREW]})
+	_send({"kind": "approved", "actor": "alice", "targets": ["bob"], "speech": ["Shipped \u202ethe fix\u202c today"]})
+	_check(await _until(func() -> bool: return _lines("dave", t0).size() == 1 and _lines("alice", t0).size() == 1, 20.0),
+		"dave and alice each say their line")
+	var heb: Array = _lines("dave", t0)[0] if not _lines("dave", t0).is_empty() else [0.0, "dave", "", 0.0, ""]
+	_check(heb[2] == HEBREW and heb[4] == HEBREW,
+		"a Hebrew line with a right-to-left mark: said, and shown in the bubble on screen, with its mark (said %s, shown %s)"
+		% [String(heb[2]).to_utf8_buffer().hex_encode(), String(heb[4]).to_utf8_buffer().hex_encode()])
+	var turned: Array = _lines("alice", t0)[0] if not _lines("alice", t0).is_empty() else [0.0, "alice", "", 0.0, ""]
+	_check(turned[2] == "Shipped the fix today" and turned[4] == "Shipped the fix today",
+		"a line with a right-to-left override: said, and shown, without it (said %s, shown %s)"
+		% [String(turned[2]).to_utf8_buffer().hex_encode(), String(turned[4]).to_utf8_buffer().hex_encode()])
+	_check(await _until(_crew_settled, 40.0), "everyone is back at their desk%s" % _unsettled())
+
+
 # --- a beat whose target is asleep: it waits, then it is dropped ------------------------------------------------------------
 
 func _asleep_beat() -> void:
@@ -270,6 +327,99 @@ func _asleep_beat() -> void:
 	Feed.apply_update({"replace": {"beats": []}})
 	_set_state("gus", "away")
 	await _until(_crew_settled, 20.0)
+
+
+# --- beats a server got wrong: a time that is not one, a list replaced while a beat waits, a beat seen late -------------
+
+func _beat_limits() -> void:
+	await _frames(1)
+	_check(await _until(func() -> bool: return _office.characters["gus"].asleep, 10.0), "gus is asleep")
+	var t0 := _d._t
+	# a play_at that is not a time: dropped at the first look, with one warning each, and no error from the engine
+	var engine_log := LogCount.new()
+	OS.add_logger(engine_log)
+	Feed.apply_update({"replace": {"beats": [
+		{"id": "b-soon", "play_at": "soon", "scene": "talk", "actor": "alice", "target": "bob", "lines": ["Hi Bob"]},
+		{"id": "b-month-13", "play_at": "2030-13-07T10:00:00Z", "scene": "talk", "actor": "bob", "lines": ["Hi"]},
+	]}})
+	_check(await _until(func() -> bool: return _d._played_beats.has("b-soon") and _d._played_beats.has("b-month-13"), 3.0),
+		"two beats whose play_at is not a time are dropped")
+	await get_tree().create_timer(2.0).timeout   # four more looks
+	OS.remove_logger(engine_log)
+	_check(engine_log.seen(true, "play_at").size() == 2, "one warning each (got %s)" % [engine_log.seen(true, "play_at")])
+	var time_errors := Array(engine_log.seen()).filter(func(e: String) -> bool:
+		return e.contains("ISO 8601") or e.contains(" value of"))
+	_check(time_errors.is_empty(), "no error from the engine for their times (got %d: %s)" % [time_errors.size(), time_errors.slice(0, 2)])
+	_check(_lines("alice", t0).is_empty() and _lines("bob", t0).is_empty(), "and they do not play")
+	# a play_at that is a number, beside a beat that is due and whose id has spaces at its ends: the number is dropped,
+	# with one warning and no script error, and the other beat plays, once (before, the number stopped every beat,
+	# with a script error at each look)
+	var t2 := _d._t
+	engine_log = LogCount.new()
+	OS.add_logger(engine_log)
+	Feed.apply_update({"replace": {"beats": [
+		{"id": "b-number", "play_at": 1893924000, "scene": "talk", "actor": "bob", "lines": ["Hi"]},
+		{"id": " b-spaced ", "play_at": _iso(Feed.now() - 1.0), "scene": "talk", "actor": "alice", "lines": ["Spaced hello"]},
+	]}})
+	_check(await _until(func() -> bool: return not _lines("alice", t2).is_empty(), 5.0),
+		"a beat beside one whose play_at is a number plays")
+	await _until(func() -> bool: return not _busy("alice"), 10.0)
+	await get_tree().create_timer(2.0).timeout   # four more looks
+	OS.remove_logger(engine_log)
+	_check(_lines("alice", t2).size() == 1 and _d._played_beats.has("b-spaced"),
+		"once, kept by its id without the spaces (got %s)" % [_lines("alice", t2)])
+	var script_errors := Array(engine_log.seen()).filter(func(e: String) -> bool: return e.contains("Invalid"))
+	_check(engine_log.seen(true, "play_at").size() == 1 and script_errors.is_empty(),
+		"one warning for the number, no script error (got %s; %d errors: %s)"
+		% [engine_log.seen(true, "play_at"), script_errors.size(), script_errors.slice(0, 2)])
+	_check(_lines("bob", t2).is_empty(), "the beat whose play_at is a number does not play")
+	# a beat waits for gus (asleep); a live replace leaves it out: it no longer waits
+	Feed.apply_update({"replace": {"beats": [
+		{"id": "b-wait", "play_at": _iso(Feed.now() - 1.0), "scene": "visit", "actor": "alice", "target": "gus", "lines": ["Hello?"]},
+	]}})
+	_check(await _until(func() -> bool: return _d._beat_defer.has("b-wait"), 3.0), "a beat to gus (asleep) waits")
+	Feed.apply_update({"replace": {"beats": [
+		{"id": "b-later", "play_at": _iso(Feed.now() + 600.0), "scene": "talk", "actor": "bob", "lines": ["Later"]},
+	]}})
+	_check(await _until(func() -> bool: return not _d._beat_defer.has("b-wait"), 3.0),
+		"a live replace that leaves it out: it no longer waits")
+	Feed.apply_update({"replace": {"beats": [
+		{"id": "b-wait-2", "play_at": _iso(Feed.now() - 1.0), "scene": "visit", "actor": "alice", "target": "gus", "lines": ["Hello?"]},
+	]}})
+	_check(await _until(func() -> bool: return _d._beat_defer.has("b-wait-2"), 3.0), "another beat to gus waits")
+	Feed.apply_update({"replace": {"beats": []}})
+	_check(await _until(func() -> bool: return _d._beat_defer.is_empty(), 3.0), "a live replace with no beats: nothing waits")
+	# a beat first found due 25 s after its time waits its full 20 s for gus (past the 30 s a beat may start in), then
+	# is dropped without playing
+	var t1 := _d._t
+	Feed.apply_update({"replace": {"beats": [
+		{"id": "b-late", "play_at": _iso(Feed.now() - 25.0), "scene": "visit", "actor": "alice", "target": "gus",
+			"lines": ["A late hello"]},
+	]}})
+	_check(await _until(func() -> bool: return _d._beat_defer.has("b-late"), 3.0), "a beat first seen 25 s after its time waits for gus")
+	Feed._server_unix += 10.0   # 35 s after its time, 10 s into its wait
+	await get_tree().create_timer(1.2).timeout   # two looks
+	_check(_d._beat_defer.has("b-late") and not _d._played_beats.has("b-late"), "35 s after its time it still waits (waiting %s, done %s)"
+		% [_d._beat_defer.has("b-late"), _d._played_beats.has("b-late")])
+	Feed._server_unix += 11.0   # 21 s into its wait
+	_check(await _until(func() -> bool: return _d._played_beats.has("b-late") and not _d._beat_defer.has("b-late"), 3.0),
+		"after 20 s of waiting it is dropped")
+	_check(_lines("alice", t1).is_empty() and not _busy("alice"), "it never played")
+	Feed.apply_update({"replace": {"beats": []}})
+
+
+# --- an ask with lines to someone asleep: the asker says hers, the sleeper none ----------------------------------------
+
+func _asleep_visit() -> void:
+	await _frames(1)
+	var t0 := _d._t
+	_send({"kind": "ask", "actor": "alice", "targets": ["gus"], "speech": ["Got a minute, Gus?", "Sure, go ahead.",
+		"Never mind, later."]})
+	_check(await _until(func() -> bool: return _lines("alice", t0).any(func(s: Array) -> bool: return s[2] == "Never mind, later."), 30.0),
+		"alice visits gus (asleep) and says her lines")
+	_check(await _until(_crew_settled, 40.0), "everyone is back at their desk%s" % _unsettled())
+	_check(_lines("gus", t0).is_empty(), "gus, asleep, says none of them (got %s)" % [_lines("gus", t0)])
+	_check(_lines("alice", t0).size() == 2, "alice says only hers (got %s)" % [_lines("alice", t0)])
 
 
 # --- ambient_banter off: the canned lines are quiet ------------------------------------------------------------------------
@@ -421,6 +571,15 @@ func _talk(id: String, t0: float) -> Array:
 func _lines(id: String, t0: float) -> Array:
 	return _said.filter(func(s: Array) -> bool:
 		return float(s[0]) >= t0 - 0.001 and (id.is_empty() or s[1] == id) and s[2] != ZZZ)
+
+
+## The text of the speech bubble over `id` on screen now ("" without one).
+func _bubble(id: String) -> String:
+	var c: OfficeCharacter = _office.characters[id]
+	for it: Dictionary in _office.float_text._items:
+		if it.get("kind") == "say" and it.get("follow") == c and is_instance_valid(it.get("node")):
+			return ((it["node"] as Control).get_child(0) as Label).text
+	return ""
 
 
 func _private_lines(t0: float) -> Array:

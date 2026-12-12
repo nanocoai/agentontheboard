@@ -6,6 +6,7 @@ extends Node3D
 ## in the same frame: spec/docs/packs.md, slot `racket`), else the same shape in its own colours.
 
 const LENGTH := 0.46
+const HEAD := Vector3(0, 0.30, 0)      ## the head's centre
 
 static var _hole_mesh: Mesh
 static var _grip_mat: StandardMaterial3D
@@ -47,7 +48,7 @@ func _build(sweet_spot: bool) -> void:
 		add_child(model)
 	else:
 		_build_shape(face_m, rim_m)
-	var head_at := Vector3(0, 0.30, 0)
+	var head_at := HEAD
 	if sweet_spot:
 		# a pro racket's bigger sweet spot: a faint blue ring on the face
 		_sweet = MeshInstance3D.new()
@@ -112,7 +113,7 @@ func _build_shape(face_m: StandardMaterial3D, rim_m: StandardMaterial3D) -> void
 	head.material_override = face_m
 	head.rotation.x = PI / 2.0
 	head.scale = Vector3(0.25, 0.024, 0.29)
-	head.position = Vector3(0, 0.30, 0)
+	head.position = HEAD
 	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(head)
 	# the rim: a ring around the head

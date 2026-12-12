@@ -14,7 +14,7 @@
     "office": {
       "type": "object",
       "required": ["name"],
-      "properties": { "name": { "type": "string" }, "logo_url": { "type": "string", "format": "uri" } }
+      "properties": { "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "logo_url": { "type": "string", "format": "uri" } }
     },
     "auth": {
       "type": "object",
@@ -46,6 +46,13 @@
         "board": { "type": "string", "description": "The office's board (board.schema.json): absolute or server-relative URL, e.g. /v0/board. Absent when the office has no board." },
         "mcp": { "type": "string", "description": "The board's MCP endpoint for AI agents (Streamable HTTP; an agent sends its own token as a bearer), e.g. https://office.example.com/mcp." }
       }
+    }
+  },
+  "$defs": {
+    "oneLine": {
+      "type": "string",
+      "description": "Text an app shows on one line: no new line, tab or other control character, and no direction control (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C: one turns the rest of a sentence around).",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*$"
     }
   }
 }

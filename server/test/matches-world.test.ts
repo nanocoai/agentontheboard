@@ -228,6 +228,20 @@ test('a stopped server plays the weekly match it missed at once, as done, and pa
   assert.equal(feed().matches.world.played.length, 1, 'once');
 });
 
+test('a match kept with names from before names were one line shows them on one line (one-line.ts): the feed fits', () => {
+  const { office, feed, tick } = world();
+  tick('2030-01-03T12:00:00Z');
+  tick('2030-01-13T08:00:00Z');
+  const m = getMatch(office.store, 'wk_20300112T1000Z')!;
+  const marked = (s: string): string => `${s}\u200f\n`;
+  const bots = m.home.players.filter((p) => p.name !== undefined);
+  assert.ok(bots.length, 'a side with a bot, which has a name');
+  insertMatch(office.store, { ...m, id: 'wk_old', home: { ...m.home, name: marked(m.home.name), players: m.home.players.map((p) => (p.name === undefined ? p : { ...p, name: marked(p.name) })) } });
+  const old = feed().matches.world.played.find((x: any) => x.id === 'wk_old');
+  assert.equal(old.home.name, m.home.name);
+  assert.deepEqual(old.home.players.filter((p: any) => p.name !== undefined).map((p: any) => p.name), bots.map((p) => p.name));
+});
+
 test('Play now and practice: who may, one match at a time, 3 practices a day, practice pays nothing, one paid match a day', async () => {
   const { office, feed, go, tick, clock } = world();
   tick();

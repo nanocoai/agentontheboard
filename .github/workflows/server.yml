@@ -9,9 +9,9 @@ on:
   # did all the work again (decision 80).
   push:
     branches: ["main", "office-native"]
-    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "packs/padel/pack.json", "packs/padel/club/layout.json", "client/demo/feed.json", "client/demo/padel_feed.json", "client/demo/soccer.json", "client/app/net/office_link.gd", "packs/soccer/pack.json", "packs/school/pack.json", "packs/athletes/pack.json", "packs/athletes/cast/**", "packs/classmates/pack.json", "packs/classmates/cast/**", "deploy/**", ".github/workflows/server.yml"]
+    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "packs/padel/pack.json", "packs/padel/club/layout.json", "client/demo/feed.json", "client/demo/padel_feed.json", "client/demo/soccer.json", "client/demo/school.json", "client/app/net/office_link.gd", "packs/soccer/pack.json", "packs/school/pack.json", "packs/athletes/pack.json", "packs/athletes/cast/**", "packs/classmates/pack.json", "packs/classmates/cast/**", "deploy/**", ".github/workflows/server.yml"]
   pull_request:
-    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "packs/padel/pack.json", "packs/padel/club/layout.json", "client/demo/feed.json", "client/demo/padel_feed.json", "client/demo/soccer.json", "client/app/net/office_link.gd", "packs/soccer/pack.json", "packs/school/pack.json", "packs/athletes/pack.json", "packs/athletes/cast/**", "packs/classmates/pack.json", "packs/classmates/cast/**", "deploy/**", ".github/workflows/server.yml"]
+    paths: ["server/**", "spec/**", "packs/tools/**", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "packs/padel/pack.json", "packs/padel/club/layout.json", "client/demo/feed.json", "client/demo/padel_feed.json", "client/demo/soccer.json", "client/demo/school.json", "client/app/net/office_link.gd", "packs/soccer/pack.json", "packs/school/pack.json", "packs/athletes/pack.json", "packs/athletes/cast/**", "packs/classmates/pack.json", "packs/classmates/cast/**", "deploy/**", ".github/workflows/server.yml"]
 
 permissions:
   contents: read
@@ -48,6 +48,18 @@ jobs:
           school=""
           for p in ../packs/school/pack.json ../packs/classmates/pack.json; do if [ -f "$p" ]; then school="$school $p"; fi; done
           node tools/validate.mjs ../client/demo/feed.json ../client/demo/padel_feed.json ../packs/default/pack.json ../packs/padel/pack.json ../client/demo/soccer.json ../packs/soccer/pack.json $school ../packs/athletes/pack.json
+          # the school's demo feed where it is (held back with its packs): its theme, the school, is the app's own and not
+          # the spec's (docs/worlds.md, "The kids' gate"); the rest of it is checked as the feed a build without the
+          # school reads, the same document with the office's theme
+          if [ -f ../client/demo/school.json ]; then
+            node -e '
+              const fs = require("node:fs");
+              const doc = JSON.parse(fs.readFileSync("../client/demo/school.json", "utf8"));
+              if (doc.office?.world?.theme !== "school") { console.error("client/demo/school.json: its theme is not the school"); process.exit(1); }
+              doc.office.world.theme = "office";
+              fs.writeFileSync(process.argv[1], JSON.stringify(doc));' "$RUNNER_TEMP/school.json"
+            node tools/validate.mjs "$RUNNER_TEMP/school.json"
+          fi
 
       - name: Server type check and tests
         working-directory: server

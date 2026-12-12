@@ -617,7 +617,7 @@ func act_event(ev: Dictionary) -> void:
 	var kind := String(ev.get("kind", ""))
 	var what := _what(ev)
 	var speech := _speech(ev)
-	var scene_hint := String(ev.get("scene", ""))
+	var scene_hint := _str(ev.get("scene", ""))
 	var staged := _staged(ev, speech)
 	Bench.trace("event %s by %s" % [kind, actor])
 	if scene_hint == "whiteboard" and not _whiteboard().is_empty():
@@ -1766,8 +1766,10 @@ func _longest_wait_h(id: String) -> float:
 # smacks for show; event_scenes (default off): the fuller staging of events (act_event). Beats: scenes the server
 # schedules (feed `beats`, spec/v0/feed.schema.json#/$defs/beat), each played once (_beat_tick).
 
-const BEAT_STALE_S := 30.0      ## a beat first seen more than this after its play_at is skipped
-const BEAT_DEFER_MAX_S := 20.0  ## a beat whose people are asleep or busy waits this long, then is dropped
+const BEAT_STALE_S := 30.0      ## a beat first found due more than this after its play_at is skipped
+## a beat whose people are asleep or busy waits this long from when it was first found due (also past BEAT_STALE_S),
+## then is dropped
+const BEAT_DEFER_MAX_S := 20.0
 const BEAT_LINE_S := 3.8
 
 
@@ -1779,9 +1781,9 @@ func _idle_trips() -> bool:
 	return Feed.feature("idle_trips", true)
 
 
-## An event's own lines (`speech`: at most 4, each at most 140 characters, said in turn by the actor and the target),
-## and none for a redacted event: the viewer may not read what it was about (spec/docs/privacy.md, item 2), as _what
-## leaves out its text.
+## An event's own lines (`speech`: at most 4, each one line of at most 140 characters, said in turn by the actor and
+## the target), and none for a redacted event: the viewer may not read what it was about (spec/docs/privacy.md,
+## item 2), as _what leaves out its text.
 func _speech(ev: Dictionary) -> PackedStringArray:
 	if ev.get("redacted", false):
 		return PackedStringArray()
@@ -1791,42 +1793,70 @@ func _speech(ev: Dictionary) -> PackedStringArray:
 ## An event gets the fuller staging (act_event) when it asks for it, with a `scene` this client knows or `speech` the
 ## viewer may read, or when the office turns on office.features.event_scenes (off by default: events play as ever).
 func _staged(ev: Dictionary, speech: PackedStringArray) -> bool:
-	return not speech.is_empty() or String(ev.get("scene", "")) in SCENES or Feed.feature("event_scenes", false)
+	return not speech.is_empty() or _str(ev.get("scene", "")) in SCENES or Feed.feature("event_scenes", false)
 
 
+## A server's lines as the office says them: at most 4, each on one line (WorldWords.sentence_line: a new line, a tab
+## or another control character is a space; a direction mark stays, and the other direction controls go) of at most
+## 140 characters, the empty ones left out.
 static func _clean_lines(raw: Variant) -> PackedStringArray:
 	var out := PackedStringArray()
 	if typeof(raw) != TYPE_ARRAY:
 		return out
 	for item: Variant in raw:
-		var s := String(item).strip_edges().left(140)
+		var s := WorldWords.sentence_line(_str(item), 140)
 		if not s.is_empty() and out.size() < 4:
 			out.append(s)
 	return out
 
 
+## A beat's topic as the office shows it (the meeting room's screen, the whiteboard's pop): one line (as
+## _clean_lines) of at most 90 characters.
+static func _clean_topic(raw: Variant) -> String:
+	return WorldWords.sentence_line(_str(raw), 90)
+
+
+## A server's field as text: itself when it is text, else "" (in Godot, String() of a number, a list or null is a
+## script error).
+static func _str(v: Variant) -> String:
+	return String(v) if v is String or v is StringName else ""
+
+
+## A beat's id as the office keeps it (played, waiting): its text without spaces at the ends; "" when it has none.
+static func _beat_id(b: Dictionary) -> String:
+	return _str(b.get("id", "")).strip_edges()
+
+
 ## Pure scheduler helper (also unit-tested): picks beats due at `now_unix` and returns
-## {ready: Array[Dictionary], expired: PackedStringArray} without mutating state.
-static func select_due_beats(beats: Array, now_unix: float, played: Dictionary, stale_s := BEAT_STALE_S) -> Dictionary:
+## {ready: Array[Dictionary], expired: PackedStringArray, invalid: PackedStringArray} without mutating state: the
+## beats not played that are due (by their time), the ones found due more than `stale_s` late (but those in `waiting`,
+## which wait their own time: _beat_tick), and the ones whose play_at is not a time (Feed.is_time).
+static func select_due_beats(beats: Array, now_unix: float, played: Dictionary, stale_s := BEAT_STALE_S,
+		waiting: Dictionary = {}) -> Dictionary:
 	var ready: Array[Dictionary] = []
 	var expired := PackedStringArray()
+	var invalid := PackedStringArray()
 	for raw: Variant in beats:
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
 		var b: Dictionary = raw
-		var id := String(b.get("id", "")).strip_edges()
+		var id := _beat_id(b)
 		if id.is_empty() or played.has(id):
 			continue
-		var at := Feed.parse_time(String(b.get("play_at", "")))
-		if at <= 0.0 or at > now_unix:
+		var when := _str(b.get("play_at", ""))
+		if not Feed.is_time(when):
+			invalid.append(id)
 			continue
-		if now_unix - at > stale_s:
+		var at := Feed.parse_time(when)
+		if at > now_unix:
+			continue
+		if now_unix - at > stale_s and not waiting.has(id):
 			expired.append(id)
 		else:
 			ready.append(b)
 	ready.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return Feed.parse_time(String(a.get("play_at", ""))) < Feed.parse_time(String(b.get("play_at", ""))))
-	return {"ready": ready, "expired": expired}
+		return Feed.parse_time(_str(a.get("play_at", ""))) < Feed.parse_time(_str(b.get("play_at", ""))))
+	return {"ready": ready, "expired": expired, "invalid": invalid}
 
 
 func _beat_tick(delta: float) -> void:
@@ -1835,6 +1865,8 @@ func _beat_tick(delta: float) -> void:
 		return
 	_beat_check_in = 0.5
 	var beats := Feed.beats()
+	if not _beat_defer.is_empty():
+		_forget_unlisted(beats)
 	if beats.is_empty():
 		return
 	var now := Feed.now()
@@ -1843,18 +1875,21 @@ func _beat_tick(delta: float) -> void:
 		for bid: String in _played_beats.keys():
 			if now - float(_played_beats[bid]) > 1800.0:
 				_played_beats.erase(bid)
-	var picked := select_due_beats(beats, now, _played_beats)
+	var picked := select_due_beats(beats, now, _played_beats, BEAT_STALE_S, _beat_defer)
+	for bad_id: String in picked["invalid"]:
+		_played_beats[bad_id] = now   # dropped once, not read again
+		push_warning("director: beat %s has no valid play_at (a UTC time ending in Z); it is dropped" % bad_id)
 	for exp_id: String in picked["expired"]:
 		_played_beats[exp_id] = now
 		_beat_defer.erase(exp_id)
 	for b: Dictionary in picked["ready"]:
-		var bid := String(b.get("id", ""))
-		var actor := Feed.shown_for(String(b.get("actor", "")))
+		var bid := _beat_id(b)
+		var actor := Feed.shown_for(_str(b.get("actor", "")))
 		if actor.is_empty() or not office.characters.has(actor):
 			_played_beats[bid] = now
 			_beat_defer.erase(bid)
 			continue
-		var target := Feed.shown_for(String(b.get("target", "")))
+		var target := Feed.shown_for(_str(b.get("target", "")))
 		if target == actor:
 			target = ""
 		var actor_free := _free(actor)
@@ -1873,11 +1908,28 @@ func _beat_tick(delta: float) -> void:
 		break   # at most one new curated beat starts per tick so scenes stay readable
 
 
+## The waiting beats that `beats` (a new list: a snapshot or a live replace) leaves out stop waiting: their ids leave
+## _beat_defer (the ids played stay in _played_beats).
+func _forget_unlisted(beats: Array) -> void:
+	var listed := {}
+	for raw: Variant in beats:
+		if typeof(raw) == TYPE_DICTIONARY:
+			listed[_beat_id(raw)] = true
+	for bid: String in _beat_defer.keys():
+		if not listed.has(bid):
+			_beat_defer.erase(bid)
+
+
+## `lines` said in turn: the actor `a` the first, the third, and `b` the others (`a` all of them without `b`). Someone
+## asleep says nothing: their turns are left out.
 func _play_exchange(a: OfficeCharacter, b: OfficeCharacter, lines: PackedStringArray) -> void:
 	for i in lines.size():
 		if not _ok(a):
 			return
-		var speaker: OfficeCharacter = b if (i % 2 == 1 and _ok(b)) else a
+		var theirs := i % 2 == 1 and _ok(b)
+		if theirs and b.asleep:
+			continue
+		var speaker: OfficeCharacter = b if theirs else a
 		speaker.do_act("talk", 1.8)
 		speaker.say(lines[i], BEAT_LINE_S)
 		await _wait(3.2 if i < lines.size() - 1 else 2.6)
@@ -1926,15 +1978,15 @@ func _play_beat(beat: Dictionary, actor: String, target: String) -> void:
 	if c == null:
 		return
 	var tc: OfficeCharacter = office.characters.get(target) if not target.is_empty() else null
-	var scene := String(beat.get("scene", "talk"))
+	var scene := _str(beat.get("scene", "talk"))
 	# a redacted beat (the viewer may not read what it came from: spec/docs/privacy.md, item 2) plays without its
 	# lines and topic, even when a server sent them
 	var lines := PackedStringArray()
 	var topic := ""
 	if not beat.get("redacted", false):
 		lines = _clean_lines(beat.get("lines", []))
-		topic = String(beat.get("topic", "")).strip_edges().left(90)
-	Bench.trace("beat %s %s (%s -> %s)" % [String(beat.get("id", "")), scene, actor, target])
+		topic = _clean_topic(beat.get("topic", ""))
+	Bench.trace("beat %s %s (%s -> %s)" % [_beat_id(beat), scene, actor, target])
 	match scene:
 		"visit":
 			if tc == null:

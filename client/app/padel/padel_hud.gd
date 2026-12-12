@@ -14,6 +14,9 @@ const GOLD := Color("f2c14e")
 const GOLDD := Color("c8962a")
 const ACC := Color("c9643a")
 const SHADE := Color(0.168, 0.133, 0.106, 0.78)
+## The smallest letters of the start's pill ("Clean desk" with a long seat): the size of the notes beside it, easy to
+## read on a phone; a pill too wide even so is cut with an ellipsis (_txt), the same on both cards.
+const PILL_LEAST := 11.0
 
 var game: PadelGame
 var bubbles: Array[Dictionary] = []
@@ -30,6 +33,8 @@ var _sb := StyleBoxFlat.new()
 var _rng := RandomNumberGenerator.new()
 var record := false                  ## tests: keep every text drawn (in drawn) while on
 var drawn := {}                      ## tests: text -> where _txt drew it last (a Rect2 on the game's W x H canvas)
+var drawn_all: Array = []            ## tests: [text, Rect2, the text as drawn (cut: with an ellipsis)] of each text the
+                                     ## last frame drew, in order (a text twice: twice)
 
 
 func _ready() -> void:
@@ -127,6 +132,8 @@ func _draw() -> void:
 	_s = minf(size.x / W, size.y / H)
 	_o = (size - Vector2(W, H) * _s) * 0.5
 	_buttons.clear()
+	if record:
+		drawn_all.clear()
 	var sim := game.sim
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_tags(sim)
@@ -199,29 +206,55 @@ func _owner(a: Dictionary) -> String:
 	return "" if game != null and not game.words.is_empty() and o == String(a.get("name", "")) else o
 
 
-## Tests: keeps a drawn text (record on), and where _txt drew it.
-func _rec(text: String, at := Rect2()) -> void:
+## Tests: keeps a drawn text (record on), where _txt drew it and the text as drawn (`shown`: cut, it ends in "…").
+func _rec(text: String, at := Rect2(), shown := "") -> void:
 	if record:
 		drawn[text] = at
+		drawn_all.append([text, at, shown if not shown.is_empty() else text])
 
 
-## Text centred on (x, y) (align 0), or starting at x (align -1), or ending at x (align 1); y is the middle.
+## Text centred on (x, y) (align 0), or starting at x (align -1), or ending at x (align 1); y is the middle. With
+## `max_w`, a text too wide gets smaller letters, down to `least` px where it is given (a size still easy to read on a
+## phone): one too wide even then is cut, after a whole character, and ends in an ellipsis (_cut).
 func _txt(text: String, x: float, y: float, fs: float, weight: int, col: Color, align := 0, outline := 0.0,
-		ocol := INK, max_w := 0.0) -> float:
+		ocol := INK, max_w := 0.0, least := 0.0) -> float:
 	var f := _font(weight)
 	var isz := maxi(1, roundi(fs))
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
-	if max_w > 0.0 and w > max_w:
-		var k := max_w / w
-		isz = maxi(1, roundi(fs * k))
+	var shown := text
+	if max_w > 0.0 and w > max_w:   # smaller letters to fit: never wider than max_w (a size rounded up steps down)
+		var floor_px := maxi(1, mini(isz, roundi(least))) if least > 0.0 else 1
+		isz = maxi(floor_px, roundi(fs * max_w / w))
 		w = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
+		while isz > floor_px and w > max_w:
+			isz -= 1
+			w = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
+		if w > max_w:
+			shown = _cut(text, f, isz, max_w)
+			w = f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
 	var left := x - w * 0.5 if align == 0 else (x if align < 0 else x - w)
-	_rec(text, Rect2(left, y - isz * 0.5, w, isz))
+	_rec(text, Rect2(left, y - isz * 0.5, w, isz), shown)
 	var base := y + (f.get_ascent(isz) - f.get_descent(isz)) * 0.5
 	if outline > 0.0:
-		draw_string_outline(f, Vector2(left, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz, roundi(outline), ocol)
-	draw_string(f, Vector2(left, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz, col)
+		draw_string_outline(f, Vector2(left, base), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, isz, roundi(outline), ocol)
+	draw_string(f, Vector2(left, base), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, isz, col)
 	return w
+
+
+## The longest start of `text` that fits in `max_w` px with an ellipsis after it, cut after a whole character (an
+## emoji with its joiners, a letter with its accents) and without the spaces before the ellipsis; just the ellipsis
+## where not even one character fits.
+static func _cut(text: String, f: Font, px: int, max_w: float) -> String:
+	var ends := TextServerManager.get_primary_interface().string_get_character_breaks(text, "")
+	var lo := 0   # characters that fit (a count of `ends`)
+	var hi := ends.size()
+	while lo < hi:
+		var mid := int((lo + hi + 1) / 2.0)
+		if f.get_string_size(text.left(ends[mid - 1]).strip_edges(false, true) + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= max_w:
+			lo = mid
+		else:
+			hi = mid - 1
+	return (text.left(ends[lo - 1]).strip_edges(false, true) if lo > 0 else "") + "…"
 
 
 func _tw(text: String, fs: float, weight: int) -> float:
@@ -628,7 +661,11 @@ func _draw_menu() -> void:
 		_txt("Shop rackets give small edges: Pro = bigger sweet spot · Carbon = harder smash, +speed · Legendary = 1 power shot per point", 480, 512, 12.5, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
 	_txt(_w("Rule: only agents with a clean desk (0 waits on their owner) can play."), 480, 560, 13, 600, Color("c9b394"), 0, 0.0,
 		INK, 900)
-	_button("back", Rect2(_left() + 16, 14, 150, 34), _w("← Office (Esc)"), "", CREAM, INK, Color(), 14.0)
+	# the way back keeps its 14 px: its button (150 px) grows with a long place, up to the game's width (24 letters of
+	# the spec's longest place fit at 14 px; only wider would make the letters smaller)
+	var back := _w("← Office (Esc)")
+	var back_w := clampf(_tw(back, 14, 900) + 24.0, 150.0, _right() - _left() - 32.0)
+	_button("back", Rect2(_left() + 16, 14, back_w, 34), back, "", CREAM, INK, Color(), 14.0)
 
 
 func _draw_picker(me_step: bool) -> void:
@@ -699,9 +736,12 @@ func _draw_intro(sim: PadelSim) -> void:
 		var done := t >= tc
 		_rr(Rect2(x + 28, y + 270, w - 56, 30), 15, Color("dcefd6") if done else Color("f3e9db"))
 		var note := _w("inbox zero") if i == 0 else _w("2 reviews done")
-		# the pill's words (a long seat: smaller) end 10 px before the note, the longer of its two
-		var room := w - 116.0 - maxf(_tw(note, 11, 600), _tw("checking…", 11, 600))
-		_txt(_w("Clean desk"), x + 46, y + 285.5, 15, 800, Color("2f6b3a") if done else Color("7a634d"), -1, 0.0, INK, room)
+		# the pill's words (a long seat: smaller, down to the notes' 11 px, then cut) end 10 px before the note: the
+		# widest note of both cards (and "checking…"), so both cards show the same words at the same size
+		var room := w - 116.0 - maxf(maxf(_tw(_w("inbox zero"), 11, 600), _tw(_w("2 reviews done"), 11, 600)),
+			_tw("checking…", 11, 600))
+		_txt(_w("Clean desk"), x + 46, y + 285.5, 15, 800, Color("2f6b3a") if done else Color("7a634d"), -1, 0.0, INK, room,
+			PILL_LEAST)
 		_txt(note if done else "checking…", x + w - 60, y + 285.5, 11, 600, Color("7a634d"), 1)
 		if done:
 			var pk := PadelSim.ease_back(clampf((t - tc) / 0.3, 0.0, 1.0))

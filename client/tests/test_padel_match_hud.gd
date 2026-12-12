@@ -22,6 +22,9 @@ extends Node
 ##   ones the court was half that size and its near end was cut off;
 ## - the hello button and the challenge court's sign wait while the court is framed and come back with the overview
 ##   (the sign stood over the match court's near glass on an upright screen);
+## - the invite card (a challenge for you) waits while the world's start shows (its name and line, the first seconds)
+##   and comes once the start is gone. It comes with the people, after the start has its place, and stood over the
+##   club's name on a phone held sideways;
 ## - on a phone held sideways the room's pill stands at the top and the ticker shows one line in the match view (two
 ##   again with the overview, lines coming and going as ever), so the court comes closer: under 32 m (34.1 m with
 ##   two lines); an iPad, an upright phone and a desktop keep their lines;
@@ -343,6 +346,7 @@ func _padel() -> void:
 	var play := PadelClub.match_points(world.club.match_room.get("bounds"), true, world.club.board_top())
 	await _sweep(world, hud, vp, status, play)
 	await _padel_follow(world, hud, vp)
+	await _invite_waits(hud, po)
 	Layout.force(false)
 	vp.queue_free()
 	await _frames(2)
@@ -533,6 +537,19 @@ func _padel_follow(world: PadelWorld, hud: Hud, vp: SubViewport) -> void:
 	_check(hud.ticker.max_lines == 2, "the padel club, a phone held sideways, following someone: two ticker lines")
 	rig.follow(null)
 	await _settle(rig)
+
+
+## The invite card waits while the world's start shows (Hud.starting) and comes once it is gone (PadelOffice).
+func _invite_waits(hud: Hud, po: PadelOffice) -> void:
+	po.refresh()
+	await _frames(2)
+	_check(po._invite.visible, "the padel club: the demo's invite card shows (Bob challenges you)")
+	hud._intro()
+	await _frames(2)
+	_check(hud.starting() and not po._invite.visible, "the padel club: the invite card waits while the start shows")
+	var gone := await _until(func() -> bool: return not hud.starting(), 10.0)
+	await _frames(2)
+	_check(gone and po._invite.visible, "the padel club: the invite card comes once the start is gone")
 
 
 # --- the web office's places --------------------------------------------------------------------------------------

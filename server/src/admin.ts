@@ -13,6 +13,7 @@ import { SERVER_VERSION } from './config.ts';
 import { isWeekday } from './time.ts';
 import { keepRemoved } from './board/agent-ids.ts';
 import { isLoopbackHost } from './web.ts';
+import { oneLineName } from './one-line.ts';
 import { worldAdminState, worldAdminEdit, ruleEditProblem, WORLD_SCRIPT, WORLD_CSS } from './activity/admin.ts';
 import { deleteMarks, isDeletedLine } from './activity/deleted.ts';
 import { TEAMS_CARD, TEAMS_CSS, TEAMS_SCRIPT } from './matches/admin-card.ts';
@@ -107,7 +108,8 @@ export function adminEdit(o: Office, action: string, body: Record<string, unknow
     path.forEach((p, i) => { if (i === path.length - 1) node[p] = value; else { node[p] = {}; node = node[p] as Record<string, unknown>; } });
     ov.rules = merge(ov.rules || {}, patch);
   } else if (action === 'settings') {
-    const name = String(body.name ?? '').trim().replace(/\s+/g, ' '), timezone = String(body.timezone ?? '').trim();
+    // the name on one line (one-line.ts): a mark nobody sees in the field is taken out, never a reason to refuse it
+    const name = oneLineName(String(body.name ?? '')), timezone = String(body.timezone ?? '').trim();
     const days = Array.isArray(body.days) ? [...new Set(body.days.map(String))] : [];
     const start = String(body.start ?? ''), end = String(body.end ?? '');
     if (!name || name.length > 60) return 'Give the office a name (at most 60 characters).';

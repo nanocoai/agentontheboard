@@ -41,6 +41,11 @@ const CLAP_EVERY_S := 0.35
 ## (the sheet must stay open: closed, the game is not opened, main.gd)
 const GAME_WAITS := "Keep this open: the game opens once everyone is in"
 const BOARD_WAIT_S := 1.5   ## a burst of board events or waits asks the board for its count once, this long after
+const START_SIZE := 46      ## the start's name (_show_start), in px
+const START_SMALLEST := 40  ## a name a little too wide for the screen gets letters this small at most before it wraps
+const START_LINES := 4      ## the most lines a wrapped name takes: a longer one gets smaller letters first
+const START_FLOOR := 28     ## the smallest letters of a wrapped name: one longer still ends in an ellipsis
+const START_GAP := 6.0      ## between the start and each part of the HUD it keeps clear of
 
 var office: Office
 var live := false
@@ -84,6 +89,7 @@ var board: BoardState               ## the office's board (BoardPanel); null whe
 var _board_btn: Button
 var _board_at := 0.0                ## when to ask the board for its count again (0: nothing asked)
 var _drafts := {}                   ## drafts(): what the viewer is writing here, for the person _drafts_for
+var _start: VBoxContainer           ## the start's name and line while they show (_show_start), else null
 var _drafts_for := ""
 
 
@@ -360,6 +366,9 @@ func _apply_layout() -> void:
 		leaderboard.visible = false
 	_fit_banner()
 	HudRoom.place(self)
+	# the start keeps its place on the screen as it is now, once the HUD's parts have theirs (the next frame)
+	if is_instance_valid(_start) and is_inside_tree() and not get_tree().process_frame.is_connected(_place_start):
+		get_tree().process_frame.connect(_place_start, CONNECT_ONE_SHOT)
 
 
 # --- state from the feed -----------------------------------------------------------------------------------------
@@ -827,40 +836,172 @@ func _fly_coins(from: Vector2, to: Vector2, n: int, who: String) -> void:
 
 
 func _intro() -> void:
+	_show_start(String(Feed.office().get("name", "Agent Office")), WorldWords.of("Live office · coins, XP and who's waiting on whom"
+		if live else "Demo office · coins, XP and who's waiting on whom"))
+
+
+## The start of every world (the office's _intro, a club's and the school's): its name (`title`) in big capitals and
+## `line` under it, for a moment, in the middle of the safe area and clear of what the HUD shows (_place_start). Taps
+## go through it. One start at a time: a new one takes the place of one that still shows.
+func _show_start(title: String, line: String) -> void:
+	if is_instance_valid(_start):
+		_start.free()
 	var box := Ui.vbox(4)
+	box.name = "Start"
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := Ui.label(String(Feed.office().get("name", "Agent Office")).to_upper(), "Big")
-	t.add_theme_font_size_override("font_size", 46)
+	var t := Ui.label(title.to_upper(), "Big")
+	t.name = "StartName"
+	t.add_theme_font_size_override("font_size", START_SIZE)
 	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
 	t.add_theme_constant_override("shadow_offset_y", 3)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var sub := Ui.label(WorldWords.of("Live office · coins, XP and who's waiting on whom" if live
-		else "Demo office · coins, XP and who's waiting on whom"), "Heading")
+	var sub := Ui.label(line, "Heading")
+	sub.name = "StartLine"
 	sub.add_theme_color_override("font_color", Ui.MINT)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	root.add_child(box)
-	# a long name or place (a phone): its line wraps inside the screen, the HUD's edge from each side (as the banner's)
-	var edge := 8.0 if Layout.phone else 16.0
-	var most := root.get_viewport_rect().size.x - Layout.insets.x - Layout.insets.z - 2.0 * edge
-	for l: Label in [t, sub]:
-		if l.get_minimum_size().x > most:
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.custom_minimum_size.x = most
+	_start = box
+	_place_start()
 	box.modulate.a = 0.0
 	var tw := box.create_tween()
+	# placed again once the HUD's parts have their places (a world's cards come after its start), and as it shows
+	tw.tween_callback(_place_start)
 	tw.tween_interval(0.6)
+	tw.tween_callback(_place_start)
 	tw.tween_property(box, "modulate:a", 1.0, 0.4)
 	tw.tween_interval(2.0)
 	tw.tween_property(box, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(func() -> void:
 		box.queue_free()
 		ticker.intro())
+
+
+## The start shows (_show_start: the world's name and its line, its first seconds). A part that comes later and stands
+## in the middle of the screen waits for it, as the padel invite does (PadelOffice._place_invite): the start keeps
+## clear of what the HUD shows as it is placed, and the parts that come after would stand over it.
+func starting() -> bool:
+	return is_instance_valid(_start)
+
+
+## Fits the start (_show_start) to the screen as it is now and places it: the name in the biggest letters and the
+## fewest lines that leave the start a place clear of what the HUD shows, centred across the safe area and as near
+## its middle as it can be (start_spot), the HUD's edge from each side. The tries, in turn: one line, from START_SIZE
+## down to START_SMALLEST (a name a little too wide); wrapped, from START_SIZE down to START_FLOOR, in at most
+## START_LINES lines; at START_FLOOR, fewer lines, the last one ending in an ellipsis. With no clear place even so (a
+## screen too small for it), the start is in the middle of the safe area, still inside it. The line under the name
+## wraps where it is too wide.
+func _place_start() -> void:
+	if not is_instance_valid(_start) or _start.is_queued_for_deletion():
+		return
+	var t := _start.get_node("StartName") as Label
+	var sub := _start.get_node("StartLine") as Label
+	var vp := root.get_viewport_rect().size
+	var ins := Layout.insets
+	var edge := 8.0 if Layout.phone else 16.0
+	var area := Rect2(ins.x + edge, ins.y + edge, vp.x - ins.x - ins.z - 2.0 * edge, vp.y - ins.y - ins.w - 2.0 * edge)
+	var most := area.size.x
+	sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+	sub.custom_minimum_size.x = 0.0
+	if sub.get_minimum_size().x > most:
+		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sub.custom_minimum_size.x = most
+		sub.size.x = most
+	sub.update_minimum_size()
+	var taken := _start_taken()
+	var tries: Array[Vector2i] = []   # (letters in px, the most lines: 0 for one line only)
+	for px in range(START_SIZE, START_SMALLEST - 1, -1):
+		tries.append(Vector2i(px, 0))
+	for px in range(START_SIZE, START_FLOOR - 1, -1):
+		tries.append(Vector2i(px, START_LINES))
+	for n in range(START_LINES - 1, 0, -1):
+		tries.append(Vector2i(START_FLOOR, n))
+	for i in tries.size():
+		var need := _start_form(t, tries[i].x, tries[i].y, most)
+		if tries[i].y == 0 and need > 1:
+			continue
+		if tries[i].y > 0 and need > tries[i].y and tries[i].x > START_FLOOR:   # too many lines: smaller letters first
+			continue
+		var at: Variant = start_spot(_start.get_combined_minimum_size(), area, taken)
+		if at != null or i == tries.size() - 1:
+			_start.position = at if at != null else area.get_center() - _start.get_combined_minimum_size() / 2.0
+			_start.reset_size()
+			_start.queue_sort()   # its labels to its size: a try's bigger letters left them wider
+			return
+
+
+## The start's name `t` in `px` letters: on one line where it fits in `most`, else (with `lines` more than 0) wrapped
+## in `most` in at most `lines` lines, the last one ending in an ellipsis where the name needs more. Returns the lines
+## the name needs in these letters (1 where it fits on one line).
+static func _start_form(t: Label, px: int, lines: int, most: float) -> int:
+	t.add_theme_font_size_override("font_size", px)
+	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	t.custom_minimum_size.x = 0.0
+	t.max_lines_visible = -1
+	t.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	t.update_minimum_size()
+	if t.get_minimum_size().x <= most:
+		return 1
+	if lines == 0:
+		return 2
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = most
+	t.size.x = most
+	var need := t.get_line_count()
+	t.max_lines_visible = lines
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t.update_minimum_size()
+	return need
+
+
+## Where a start of `size` goes in `area` (the safe area, the HUD's edge from each side): centred across the area,
+## and down it as near its middle as it can be without coming within START_GAP of any of `taken` (the HUD's parts);
+## null where no place is clear.
+static func start_spot(size: Vector2, area: Rect2, taken: Array[Rect2]) -> Variant:
+	if size.x > area.size.x + 0.5 or size.y > area.size.y + 0.5:
+		return null
+	var x := area.position.x + (area.size.x - size.x) / 2.0
+	var mid := area.position.y + (area.size.y - size.y) / 2.0
+	var near: Array[Rect2] = []   # the parts across the start's width, with the gap around them
+	for r: Rect2 in taken:
+		if r.position.x < x + size.x + START_GAP and r.end.x > x - START_GAP:
+			near.append(r.grow(START_GAP))
+	var ys: Array[float] = [mid]
+	for r: Rect2 in near:
+		ys.append(r.end.y)
+		ys.append(r.position.y - size.y)
+	ys.sort_custom(func(a: float, b: float) -> bool: return absf(a - mid) < absf(b - mid))
+	for y: float in ys:
+		if y < area.position.y - 0.5 or y + size.y > area.end.y + 0.5:
+			continue
+		var at := Rect2(Vector2(x, y), size)
+		if near.all(func(r: Rect2) -> bool: return not r.intersects(at)):
+			return Vector2(x, y)
+	return null
+
+
+## What the HUD shows that the start keeps clear of: the place of each of its parts in sight (a label, a button, a
+## panel, a picture; the connection pill too), but the start's own, the toasts (they come and go) and anything as big
+## as half the screen (a panel over it).
+func _start_taken() -> Array[Rect2]:
+	var vp := root.get_viewport_rect().size
+	var out: Array[Rect2] = []
+	var parts: Array[Node] = find_children("*", "Control", true, false)
+	if status_pill != null:
+		parts.append(status_pill)
+	for n: Node in parts:
+		var c := n as Control
+		if c == _start or _start.is_ancestor_of(c) or c == toasts or toasts.is_ancestor_of(c) or not c.is_visible_in_tree():
+			continue
+		if not (c is Label or c is Button or c is RichTextLabel or c is TextureRect or c is PanelContainer):
+			continue
+		var r := c.get_global_rect()
+		if r.size.x < 1.0 or r.size.y < 1.0 or r.get_area() > 0.5 * vp.x * vp.y:
+			continue
+		out.append(r)
+	return out
 
 
 # --- keys --------------------------------------------------------------------------------------------------------

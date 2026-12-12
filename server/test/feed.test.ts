@@ -120,6 +120,76 @@ test("the office's rules are in the feed (office.rules), as the config says", ()
   assert.deepEqual(rules.presence, cfg.presence, 'the presence windows, for the pills\' hover words');
 });
 
+test("the spec's beats and an event's speech: one line each, no words when redacted, no other field on a beat, 100 beats at most", () => {
+  const { office } = testOffice();
+  const doc = snapshot({ office, viewer: bob, base: 'http://localhost', now: office.now() }) as Record<string, any>;
+  const at = '2026-12-02T12:00:00Z';
+  const beat = (i: number) => ({ id: `b-${i}`, play_at: at, scene: 'talk', actor: 'alice', target: 'bob', lines: ['Coffee?', 'Sure.'],
+    topic: 'Release day', visibility: 'public' });
+  doc.events = [{ id: 'e-1', at, kind: 'ask', actor: 'alice', targets: ['bob'], speech: ['Got a minute?', 'Sure.'] },
+    { id: 'e-2', at, kind: 'approved', actor: 'bob', targets: ['alice'], visibility: 'restricted', redacted: true }];
+  doc.beats = [...Array.from({ length: 99 }, (_, i) => beat(i)),
+    { id: 'b-99', play_at: at, scene: 'meeting', actor: 'alice', target: 'bob', visibility: 'restricted', redacted: true }];
+  assert.deepEqual(specErrors('feed', doc), [], 'lines and a topic on one line, a redacted beat without words, 100 beats');
+  const paths = (d: unknown) => [...new Set(specErrors('feed', d).map((e) => e.split(' ')[0]))].sort();
+  // a line of more than one line: a new line, a tab, a line separator
+  const rows = structuredClone(doc);
+  rows.events[0].speech[1] = 'Sure,\nnow.';
+  rows.beats[0].lines[0] = 'Coffee\tlater?';
+  rows.beats[1].topic = 'Release\u2028day';
+  assert.deepEqual(paths(rows), ['/beats/0/lines/0', '/beats/1/topic', '/events/0/speech/1']);
+  // words of something redacted: an event's speech, a beat's lines and topic
+  const told = structuredClone(doc);
+  told.events[1].speech = ['The launch plan'];
+  told.beats[99].lines = ['The launch plan'];
+  told.beats[99].topic = 'The launch plan';
+  assert.deepEqual(paths(told), ['/beats/99', '/beats/99/lines', '/beats/99/topic', '/events/1', '/events/1/speech']);
+  // a field a beat does not have (its source), and a 101st beat
+  const more = structuredClone(doc);
+  more.beats[2].source_ref = 'thread-123';
+  more.beats.push(beat(100));
+  assert.deepEqual(paths(more), ['/beats', '/beats/2']);
+});
+
+// A sentence (an event's speech, a beat's lines and its topic: sentenceLine) may hold the three direction marks a
+// Hebrew or Arabic sentence with a Latin word in it often needs; a name (oneLine: an office's own words, a wing's name)
+// holds none, as an app puts it inside its own sentences. Both refuse the embeddings, overrides and isolates.
+test("a sentence may hold a direction mark, a name none; neither an embedding, an override or an isolate", () => {
+  const { office } = testOffice();
+  const doc = snapshot({ office, viewer: bob, base: 'http://localhost', now: office.now() }) as Record<string, any>;
+  const at = '2026-12-02T12:00:00Z';
+  const hebrew = 'מיזגתי את ה-PR\u200f!';   // "I merged the PR!": the right-to-left mark keeps the "!" at its end
+  doc.events = [{ id: 'e-1', at, kind: 'approved', actor: 'alice', targets: ['bob'], speech: [hebrew, '\u200eOK, merged'] }];
+  doc.beats = [{ id: 'b-1', play_at: at, scene: 'meeting', actor: 'alice', target: 'bob', lines: ['تم الدمج\u061c 2', hebrew],
+    topic: 'תוכנית Q3\u200f', visibility: 'public' }];
+  assert.deepEqual(specErrors('feed', doc), [], 'a right-to-left mark, a left-to-right mark and an Arabic letter mark');
+  const paths = (d: unknown) => [...new Set(specErrors('feed', d).map((e) => e.split(' ')[0]))].sort();
+  for (const u of [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]) {
+    const turned = structuredClone(doc);
+    const c = String.fromCodePoint(u);
+    turned.events[0].speech[0] = `Shipped ${c}the fix`;
+    turned.beats[0].lines[1] = `${c}${hebrew}`;
+    turned.beats[0].topic = `The plan${c}`;
+    assert.deepEqual(paths(turned), ['/beats/0/lines/1', '/beats/0/topic', '/events/0/speech/0'], `U+${u.toString(16)} in a sentence`);
+  }
+  // a name with a right-to-left mark: a wing's name, the office's word for itself
+  const named = structuredClone(doc);
+  named.office.layout = { ref: 'default:studio', ...named.office.layout, wings: [{ id: 'south', name: '\u200fדרום' }] };
+  named.office.theme = { ...named.office.theme, place: 'מעבדה\u200f' };
+  assert.deepEqual(paths(named), ['/office/layout/wings/0/name', '/office/theme/place']);
+  // the two rules differ in the three marks only
+  const marks = [0x200e, 0x200f, 0x061c];
+  const differ: string[] = [];
+  for (let u = 0; u < 0x3100; u++) {
+    if (u >= 0xd800 && u < 0xe000) continue;
+    const t = `a${String.fromCodePoint(u)}b`;
+    const name = specErrors('feed', t, 'oneLine').length === 0;
+    const sentence = specErrors('feed', t, 'sentenceLine').length === 0;
+    if (sentence !== (name || marks.includes(u)) || (name && marks.includes(u))) differ.push(`U+${u.toString(16)}`);
+  }
+  assert.deepEqual(differ, [], 'sentenceLine takes what oneLine takes, and the three marks');
+});
+
 test('presence follows the windows of the rules: working, around, away, offline', () => {
   const { office } = testOffice();
   const P = office.cfg.rules.presence, now = office.now(), M = 60_000;

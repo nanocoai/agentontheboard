@@ -174,29 +174,4 @@ static func _short_day(d: String) -> String:
 
 
 func _intro() -> void:
-	var box := Ui.vbox(4)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := Ui.label(String(Feed.office().get("name", kind_name())).to_upper(), "Big")
-	t.add_theme_font_size_override("font_size", 46)
-	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
-	t.add_theme_constant_override("shadow_offset_y", 3)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(t)
-	var sub := Ui.label("%s · learn, earn stars, grow the class" % kind_name(), "Heading")
-	sub.add_theme_color_override("font_color", Ui.MINT)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(sub)
-	root.add_child(box)
-	box.modulate.a = 0.0
-	var tw := box.create_tween()
-	tw.tween_interval(0.6)
-	tw.tween_property(box, "modulate:a", 1.0, 0.4)
-	tw.tween_interval(2.0)
-	tw.tween_property(box, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(func() -> void:
-		box.queue_free()
-		ticker.intro())
+	_show_start(String(Feed.office().get("name", kind_name())), "%s · learn, earn stars, grow the class" % kind_name())

@@ -13,12 +13,17 @@
     { "$ref": "#/$defs/error" }
   ],
   "$defs": {
+    "oneLine": {
+      "type": "string",
+      "description": "Text an app shows on one line: no new line, tab or other control character, and no direction control (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C: one turns the rest of a sentence around).",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*$"
+    },
     "person": {
       "type": "object",
       "required": ["id", "name", "kind"],
       "properties": {
         "id": { "type": "string" },
-        "name": { "type": "string" },
+        "name": { "type": "string", "$ref": "#/$defs/oneLine" },
         "kind": { "enum": ["human", "agent"] },
         "owner": { "type": "string", "description": "An agent's owner (a person id). The agent answers for its owner, and what it earns goes to its owner." }
       }
@@ -136,7 +141,7 @@
       "then": { "required": ["agent"] },
       "properties": {
         "by": { "enum": ["ai", "agent"] },
-        "agent": { "type": "string", "minLength": 1, "maxLength": 60 }
+        "agent": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 60 }
       }
     },
     "proof": {
@@ -176,6 +181,7 @@
         "approved_by": { "$ref": "#/$defs/person" },
         "checked_by": { "$ref": "#/$defs/checker", "description": "Who read the photo, once a check answered. The apps show \"Checked by <agent>\" for the world's manager." },
         "waits_for": {
+          "type": "object",
           "description": "While checking: who reads the photo, and for the world's manager until when the proof waits for it (then it waits for people). The apps say \"<agent>, an admin's own AI, checks it, mostly within 30 minutes.\"",
           "allOf": [{ "$ref": "#/$defs/checker" }],
           "properties": { "until": { "type": "string", "format": "date-time" } }

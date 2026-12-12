@@ -9,6 +9,15 @@
 - Teams that give each human one agent persona usually show the human (with the persona as avatar) and fold their
   agents into them (`shown: false`, `owner` set): work done by any of Alice's agents plays on Alice's character.
   Teams with standalone agents show those agents as their own characters.
+- **Names** are one line, by the rule an office's own words follow (`oneLine` in the schemas: no new line, tab or
+  other control character, and no direction control, U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C):
+  the office's name, a person's and their character's, the world's manager's (an admin's own AI agent), a team's and
+  a bot's, the currency's, the levels', and the shop's (its tabs, items and their makers, upgrades and cards, and what
+  it calls its cards). The board, the discovery document and the League carry the same names by the same rule. A server refuses an office.yaml that writes a name
+  otherwise, in words; a name it is given (a sign-in's `name` claim, a GitHub profile, a name typed on the admin page)
+  it cleans: a direction control goes (it is invisible), a line break or another control character is a space. So
+  a name needs no mark: an app shows a name in its own direction, set by its first letter (a right-to-left name that
+  ends in "!" or a digit keeps them on its left).
 
 ## Seats, rooms and floors
 
@@ -16,9 +25,9 @@
   lounge, court) and camera presets. The feed only refers to their ids.
 - `person.seat` assigns a desk. `rooms` in the feed holds who holds a room and until when.
 - `office.layout.wings` lists the office's **wings**, groups of people, each with an `id` and a `name` (one line of 1
-  to 40 characters). `person.wing` names one by its id, and the person's card shows its name. A server checks that
-  each person's wing is one its config lists; an app shows no wing for one the layout does not list. A change of the
-  wings is not a new version of the office (the apps read them as they come).
+  to 40 characters, as an office's own words below). `person.wing` names one by its id, and the person's card shows
+  its name. A server checks that each person's wing is one its config lists; an app shows no wing for one the layout
+  does not list. A change of the wings is not a new version of the office (the apps read them as they come).
 
 ## Presence
 
@@ -41,27 +50,47 @@ idle trips (a visit, the whiteboard, coffee, the terrace, padel, a smoke break),
 a long wait, and canned lines (catchphrases, card brags, pets' lines, greetings). A server can change that:
 
 - **Office flags** (`office.features`, set in `office.yaml` like the other features). `ambient_banter` (default
-  true): false turns the canned lines off; what still shows is an event's own text and `speech`, a beat's `lines`,
-  what the office tells (a smack's wait, the card of a knock at a focus room, an item tried on) and "Zzz…" over
-  someone asleep. `idle_trips` (default true): false turns off the idle trips and the smacks for show; people still
-  move for events, beats and what the feed itself shows (a meeting about a long wait, a focus room, the shop).
+  true): false turns the canned lines off; what still shows is an event's `speech`, its own text (in its pop; a merge
+  or a shipped fix also says it), a beat's `lines`, what the office tells (a smack's wait, the card of a knock at a
+  focus room, an item tried on) and "Zzz…" over someone asleep. `idle_trips` (default true): false turns off the
+  idle trips and the smacks for show; people still move for events, beats and what the feed itself shows (a meeting
+  about a long wait, a focus room, the shop).
   `event_scenes` (default false): true stages events more: on an approval the reviewer walks to the author's desk
   for a high five (on changes requested, a talk there), a reply or a post is a visit to the person it answers, and a
   doc posted or a task created is a scene at the whiteboard.
 - **An event's lines and scene.** An event may carry `speech`, up to 4 lines of at most 140 characters said in place
-  of the client's canned line (a visit, a meeting or a scene at the whiteboard says them in turn, the actor and the
-  event's first target taking turns when both are in it; a short reaction, a high five or a cheer, says the first),
-  and `scene`, a hint (`whiteboard` and `meeting` play that scene). An event with either is staged as with
-  `event_scenes`, also when the office has it off. A redacted event has no `speech`, and a client says none
+  of the client's canned line, and `scene`, a hint (`whiteboard` and `meeting` play that scene). An event with either
+  is staged as with `event_scenes`, also when the office has it off. A visit says the lines in turn, the actor and
+  the event's first target taking turns (`ask`, `review_requested` and `wait_opened`; `changes_requested`, `reply`
+  and `post` when the target is free), and so do a scene at the whiteboard (`doc_posted` and `task_created` in an
+  office with one, or `scene: whiteboard`) and a meeting (`scene: meeting`); a short reaction says the first line
+  (`merged`, `fix_shipped` and `approved`; `fast_answer` when the target is not busy; `design_approved` in an office
+  with a whiteboard; `changes_requested`, `reply` and `post` when the target is busy, asleep or away). The other
+  kinds say none: `hello`, `clap`, `answer`, `task_done`, `level_up`, `purchase` and the rest. Someone asleep says
+  nothing: a visit to them says only the actor's lines. A redacted event has no `speech`, and a client says none
   ([privacy](privacy.md)).
+- **Lines on one line.** Each line of `speech`, each of a beat's `lines` and a beat's `topic` is a sentence on one
+  line, as the feed's schema has it (`$defs/sentenceLine`): no new line, tab or other control character (a client
+  shows a new line or a tab as a space), and no embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069:
+  one turns the rest of a line around; a client takes one out). Unlike a [name](#people-and-agents) (`oneLine`), a
+  sentence may hold the three direction marks, U+200E (left to right), U+200F (right to left) and U+061C (the Arabic
+  letter mark), and a client keeps them. A name is a few words: an app shows it in its own direction or puts it
+  inside its own sentences ("Watching the lab now"), where a mark could move the app's words around it, so a name
+  needs none. A sentence mixes words: a Hebrew or Arabic sentence with a Latin word in it, such as a PR's name, often
+  needs a mark to show its words in the right order, and it has its line to itself (a bubble, the meeting room's
+  screen), so a mark moves only its own words. A client wraps a long line in its speech bubble, on at most three
+  lines and "…" after that, so a bubble fits a phone's screen.
 - **Beats** (`beats`): scenes the server schedules: `talk`, `visit`, `whiteboard`, `meeting`, `coffee`, `terrace`,
   `celebrate` or `check_in`, each with an `id`, a time (`play_at`, on the server's clock), an `actor`, maybe a
-  `target`, up to 4 `lines` and a `topic` (the meeting room's screen, or a pop at the whiteboard). A client plays
-  each id once and starts at most one beat every half second. It plays a beat only within 30 s of its time: a beat
-  it sees later is skipped, and so is a beat whose actor the office does not draw. When the actor or the target is
-  asleep (away or offline) or busy in another scene (an event's, for example), the beat waits; after 20 s it is
-  dropped without a trace. A live update's `replace.beats` replaces the whole list. Beats are built per viewer: a
-  beat the viewer may not read is left out or comes redacted, without words ([privacy](privacy.md)).
+  `target`, up to 4 `lines` and a `topic` (the meeting room's screen, or a pop at the whiteboard), and no other
+  field. At most 100: a server sends the beats due soon and leaves out the ones played; a client reads the first
+  100. A client plays each id once and starts at most one beat every half second. It plays a beat only within 30 s
+  of its time: a beat it first finds due later is skipped, and so is a beat whose actor the office does not draw,
+  and one whose `play_at` is not a time (UTC, ending in Z). When the actor or the target is asleep (away or offline)
+  or busy in another scene (an event's, for example), the beat waits 20 s from when the client first found it due
+  (also past those 30 s), then it is dropped without a trace. A live update's `replace.beats` replaces the whole
+  list; a waiting beat it leaves out stops waiting. Beats are built per viewer: a beat the viewer may not read is
+  left out or comes redacted, without words ([privacy](privacy.md)).
 
 ## Waits
 
@@ -160,10 +189,15 @@ rules:
 - An office's object form can also carry its own words: `place` (its word for itself, such as `lab`), `place_icon`
   (`🧪`), `seat` (a person's seat, such as `bench`) and `upgrades_label` (`Lab upgrades`). The apps say them in the
   office's own texts: "Demo lab", "Watching the lab now", the clean-bench rule, "Gave to a lab upgrade" (the article
-  follows the word as it sounds: "an MBA lounge", "a utopia"). They keep the word as written, but a capital first
-  letter goes small in a sentence where the rest is small ("Lab" says "lab"; "AI lab" keeps its capitals). Each is
-  one line (no new line or other control character) of at most 24, 8, 24 and 40 characters. Without them the apps say
-  office, 🏢, desk and Office upgrades, as before. A club and the school keep their own words.
+  follows the word as it sounds: "an MBA lounge", "a utopia", "an UPPER DECK", "an SUV"). They keep the word as
+  written, but a capital first letter goes small in a sentence where the rest is small ("Lab" says "lab"; "AI lab"
+  keeps its capitals), and a word whose second letter is a capital keeps its small first one at the start of a
+  sentence ("iPad lab upgrades"). Each is one line of at most 24, 8, 24 and 40 characters: no new line or other
+  control character, and no direction control (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C: one would
+  turn the rest of a sentence around). In office.yaml, a YAML block (`place: |`) keeps a last new line, so a server
+  refuses it; `|-` drops it. An app cuts a longer word after its last whole sign (an emoji with its joiners, a flag, a
+  letter with its accent). Without them the apps say office, 🏢, desk and Office upgrades, as before. A club and the
+  school keep their own words.
 - `office.max_players` (1 to 1000) counts people (`kind: human`); agents do not count. Without it a world has no
   limit. An admin may set a lower number on the admin page (2 or more), never a higher one: the config's number is
   the ceiling (a hosting service sets it for its plan).
@@ -227,7 +261,8 @@ rules:
 A person who is not in the world yet joins at their first sign-in: with `auth.type: github` when
 `auth.github.add_members` is on (the default), with `auth.type: oidc` when `auth.add_members` is true (hosted worlds
 set it: the hosting service decides who gets a token for the world). The new person gets the token's name (the
-`name` claim, else the part of the email before the `@`) and a character from the default pack. Their id comes from
+`name` claim, else the part of the email before the `@`), on one line ([names](#people-and-agents)), and a character
+from the default pack. Their id comes from
 that name (with `auth.type: github`, from the login): the first of `name`, `name-2`, `name-3` … that nobody in the
 world has, that was no removed person's or agent's, and that the world keeps nothing of, so nobody new inherits
 someone's points, posts or activity ([privacy](privacy.md), item 11).

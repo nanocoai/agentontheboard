@@ -11,6 +11,7 @@ import { activityOn } from '../activity/activity.ts';
 import { TOKEN, SHOWN, TOKEN_PREFIX } from '../board/tokens.ts';
 import { isAgentName, isGameMasterName, isPersonName } from '../gm/names.ts';
 import { LINK } from '../gm/texts.ts';
+import { oneLineName } from '../one-line.ts';
 import { random, sha256 } from '../web.ts';
 import { iso, ms } from '../time.ts';
 import { aiService } from '../runtime.ts';
@@ -131,7 +132,8 @@ export class Manager {
     const refused = this.refusal();
     if (refused) return { error: refused };
     if (this.gone(admin)) return { error: 'Only a person on this world\'s list of admins can connect a manager. Make yourself an admin there first (People, Make admin).' };
-    const name = typeof nameIn === 'string' ? nameIn.replace(/\s+/g, ' ').trim() : '';
+    // on one line (one-line.ts): a mark nobody sees in the field is taken out, never a reason to refuse the name
+    const name = oneLineName(nameIn);
     if (!name || name.length > MANAGER_NAME_MAX) return { error: `Give your agent a name (1 to ${MANAGER_NAME_MAX} characters), such as "Rosa's Claude".` };
     if (!NAME_CHARS.test(name) || !/\p{L}/u.test(name) || LINK.test(name)) return { error: 'Use letters, digits, spaces and . , \' & - in the name.' };
     if (isGameMasterName(name)) return { error: 'Game Master is the world\'s own name. Give your agent another name.' };

@@ -29,6 +29,7 @@ import { readForm, random, sha256, hmac, safeEqual, esc, cookies, setCookie, hos
 import { shell, openButtons, COPY_SCRIPT } from './pages.ts';
 import { log, errMsg, plainError } from './log.ts';
 import { browserCanRun } from './play.ts';
+import { oneLineName } from './one-line.ts';
 
 /** What a server mode answers: the setup page, then the office (http.ts). */
 export interface App { handle(req: IncomingMessage, res: ServerResponse): Promise<void>; upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void; close(): void }
@@ -428,7 +429,8 @@ ${openButtons({ base, play: web ? '/play/signin' : null, download: o.downloadUrl
 
   const postOffice = (res: ServerResponse, session: string, base: string, f: URLSearchParams): void => {
     const v = {
-      name: (f.get('name') || '').trim().replace(/\s+/g, ' '), timezone: (f.get('timezone') || '').trim(),
+      // the name on one line (one-line.ts): a mark nobody sees in the field is taken out, never a reason to refuse it
+      name: oneLineName(f.get('name') || ''), timezone: (f.get('timezone') || '').trim(),
       days: DAYS.filter((d) => f.getAll('days').includes(d)), start: f.get('start') || '', end: f.get('end') || '',
     };
     const error = !v.name || v.name.length > 60 ? 'Give the office a name (at most 60 characters).'
@@ -762,7 +764,7 @@ if (!nav || nav.type !== 'back_forward') document.getElementById('gh').submit();
 
 /** office.yaml from the setup's answers: schema-valid, with no secrets. */
 export function officeDoc(st: State, admin: GhUser, base: string, o: { api: string; downloadUrl?: string; hooks: boolean; webhookSecret: boolean; proxy?: ProxyTrust }): Record<string, unknown> {
-  const off = st.office!, gh = st.github!;
+  const off = st.office!, gh = st.github!, officeName = oneLineName(off.name) || 'Office';
   const list = [...(st.people || [])];
   // the admin is the account that just signed in: matched by its id, else by its login
   const isAdmin = (p: Chosen): boolean => (p.id ? p.id === admin.id : p.login.toLowerCase() === admin.login.toLowerCase());
@@ -775,11 +777,12 @@ export function officeDoc(st: State, admin: GhUser, base: string, o: { api: stri
     if (me) adminId = id;
     // github_id: the account's numeric id, which a rename does not change (sign-in finds people by it)
     const ghid = me ? admin.id : p.id;
-    return { id, kind: me ? 'human' : p.kind, name: p.name, avatar: { cast: p.cast }, identities: { github: me ? admin.login : p.login, ...(ghid ? { github_id: String(ghid) } : {}) } };
+    // GitHub's name on one line (one-line.ts), as office.yaml's schema has it
+    return { id, kind: me ? 'human' : p.kind, name: oneLineName(p.name) || p.login, avatar: { cast: p.cast }, identities: { github: me ? admin.login : p.login, ...(ghid ? { github_id: String(ghid) } : {}) } };
   });
   return {
     office: {
-      id: officeId(off.name), name: off.name, timezone: off.timezone, work_hours: { days: off.days, start: off.start, end: off.end },
+      id: officeId(officeName), name: officeName, timezone: off.timezone, work_hours: { days: off.days, start: off.start, end: off.end },
       layout: { ref: 'default:studio', floors: ['ground'] },
     },
     people,

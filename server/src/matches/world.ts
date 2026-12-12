@@ -6,6 +6,7 @@ import type { Section } from '../store.ts';
 import { DAY, MINUTE, dayStart, iso, ms, localDate, localParts } from '../time.ts';
 import { slotTimes } from './calendar.ts';
 import { log, errMsg } from '../log.ts';
+import { fitsOneLine, oneLineName } from '../one-line.ts';
 import { hash32 } from './rng.ts';
 import { matchSettings, LEVELS, type Level, type MatchSettings, type PadelFormat, type Reward, type TeamMode } from './settings.ts';
 import { computeStats, statsFrom, addDays, core, STATS_RULES, type CoreStats, type PlayerStats, type StatsRules } from './stats.ts';
@@ -471,7 +472,10 @@ export class WorldMatches {
 }
 
 function sideDoc(x: MatchSide): Doc {
-  return clean({ team: x.team, name: x.name, colour: x.colour, players: x.players, bench: x.bench, bots_only: x.bots_only ? true : undefined });
+  // a match keeps its sides as they were (store.ts): their names on one line (one-line.ts), whatever rule they were kept by
+  const fit = (s: string): string => (fitsOneLine(s) ? s : oneLineName(s));
+  const players = x.players?.map((p) => (typeof p.name === 'string' && !fitsOneLine(p.name) ? { ...p, name: oneLineName(p.name) } : p));
+  return clean({ team: x.team, name: typeof x.name === 'string' ? fit(x.name) : x.name, colour: x.colour, players, bench: x.bench, bots_only: x.bots_only ? true : undefined });
 }
 /** The score in words: goals (soccer), the set's games (padel, one set) or sets won. from: whose number first. */
 function scoreText(m: MatchRow, from: SideName = 'home'): string {

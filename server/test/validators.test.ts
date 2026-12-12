@@ -10,7 +10,8 @@ import * as generated from '../src/generated/validators.js';
 import { SPEC } from '../src/config.ts';
 import { demoBacklog, demoStep } from '../src/demo.ts';
 import { officeDoc } from '../src/setup.ts';
-import { SCHEMAS, OUT_JS, OUT_DTS, validatorsModule, makeAjv, type SchemaName } from '../tools/validators.ts';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import { SCHEMAS, OUT_JS, OUT_DTS, validatorsModule, makeAjv, addFormats, type SchemaName } from '../tools/validators.ts';
 import { BASE_CONFIG, ROOT, SPEC_V0 } from './helpers.ts';
 
 test('the committed validators are the tool\'s output for today\'s schemas (node tools/validators.ts)', () => {
@@ -18,6 +19,36 @@ test('the committed validators are the tool\'s output for today\'s schemas (node
   assert.ok(readFileSync(OUT_JS, 'utf8') === js, 'src/generated/validators.js is out of date: run node tools/validators.ts');
   assert.ok(readFileSync(OUT_DTS, 'utf8') === dts, 'src/generated/validators.d.ts is out of date: run node tools/validators.ts');
   assert.deepEqual(Object.keys(generated).sort(), Object.keys(SCHEMAS).sort());
+});
+
+// Another server (or a check of a feed) may compile the schemas with ajv's default options, where strict mode logs a
+// warning for a keyword without its type: no schema of the spec's or the server's gives one. office.yaml's schema and
+// the feed's have one oneLine rule, word for word (the app's WorldWords.one_line cleans the same characters: client
+// test_office_words).
+test("ajv's default options compile every schema of the spec and the server without a warning; oneLine is one rule", () => {
+  const office = JSON.parse(readFileSync(SCHEMAS.office, 'utf8'));
+  const feed = JSON.parse(readFileSync(join(SPEC_V0, 'feed.schema.json'), 'utf8'));
+  const files = [...readdirSync(SPEC_V0).filter((f) => f.endsWith('.schema.json')).map((f) => join(SPEC_V0, f)),
+    ...readdirSync(join(ROOT, 'schema')).filter((f) => f.endsWith('.json')).map((f) => join(ROOT, 'schema', f))];
+  assert.ok(files.length >= 10, files.join(', '));
+  for (const file of files) {
+    const said: string[] = [];
+    const keep = (...a: unknown[]): void => { said.push(a.map(String).join(' ')); };
+    const ajv = new Ajv2020({ logger: { log: keep, warn: keep, error: keep } });
+    addFormats(ajv);
+    ajv.compile(JSON.parse(readFileSync(file, 'utf8')));
+    assert.deepEqual(said, [], `${file}: ajv says nothing`);
+  }
+  assert.deepEqual(office.$defs.oneLine, feed.$defs.oneLine, "office.yaml's oneLine is the feed's");
+  // the rule: no control character, no line break and no direction control (one turns the rest of a sentence around)
+  const ajv = makeAjv();
+  ajv.addSchema(feed);
+  const oneLine = ajv.getSchema(`${feed.$id}#/$defs/oneLine`);
+  assert.ok(oneLine);
+  const refused = [0x00, 0x09, 0x0a, 0x0d, 0x1f, 0x7f, 0x85, 0x9f, 0x2028, 0x2029, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e,
+    0x2066, 0x2067, 0x2068, 0x2069, 0x200e, 0x200f, 0x061c];
+  for (const u of refused) assert.equal(oneLine(`lab${String.fromCodePoint(u)}B`), false, `oneLine refuses U+${u.toString(16)}`);
+  assert.equal(oneLine('Lab upgrades \u00a0 🧪 👩\u200d🔬 é \u200b'), true, 'oneLine takes letters, spaces, emoji and joiners');
 });
 
 test('the server compiles no schema: nothing in src imports ajv but the generated module', () => {

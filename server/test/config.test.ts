@@ -82,6 +82,50 @@ test("an office's own words load with its look; a person's wing is one office.ya
   assert.equal(padel.people.find((p) => p.id === 'alice')?.wing, 'north');
 });
 
+// A word that must be one line (oneLine: the theme's words, a wing's name) says why in words: no pattern, no lines
+// about the theme's other form (a name). A YAML block (place: |) keeps its last new line: refused, with why and how to
+// drop it (|-), so office.yaml and the spec stay one rule (a server that trimmed it would take what the spec refuses).
+test('a word that is not one line is refused in plain words; a YAML block\'s last new line says why', () => {
+  const why = (file: string): string => {
+    try { loadConfig(file); } catch (e) { if (e instanceof ConfigError) return e.message; throw e; }
+    return 'loaded';
+  };
+  const plain = why(tempConfig({ office: { theme: { place: 'lab\nB' } } }));
+  assert.match(plain, /^office\.yaml is not valid:\n  \/office\/theme\/place must be one line, but it has a new line \(U\+000A\) at character 4: no new line, tab or other control character, and no direction control$/);
+  assert.equal(why(tempConfig({ office: { theme: { seat: 'bench\tA' } } })).split('\n').length, 2, 'one line of why');
+  assert.match(why(tempConfig({ office: { theme: { seat: 'bench\tA' } } })), /\/office\/theme\/seat must be one line, but it has a tab \(U\+0009\) at character 6/);
+  assert.match(why(tempConfig({ office: { theme: { upgrades_label: 'Lab\u2028upgrades' } } })), /has a line break \(U\+2028\) at character 4/);
+  assert.match(why(tempConfig({ office: { theme: { place_icon: '\u0007' } } })), /place_icon must be one line, but it has a control character \(U\+0007\) at character 1/);
+  for (const u of [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0x200e, 0x200f, 0x061c]) {
+    const hex = u.toString(16).toUpperCase().padStart(4, '0');
+    assert.match(why(tempConfig({ office: { theme: { place: `lab${String.fromCodePoint(u)}` } } })),
+      new RegExp(`/office/theme/place must be one line, but it has a direction control \\(U\\+${hex}\\) at character 4`), `U+${hex}`);
+  }
+  const wing = why(tempConfig({ office: { layout: { ref: 'default:studio', wings: [{ id: 'north', name: 'North\rwing' }] } } }));
+  assert.match(wing, /\/office\/layout\/wings\/0\/name must be one line, but it has a carriage return \(U\+000D\) at character 6/);
+  for (const m of [plain, wing]) assert.doesNotMatch(m, /pattern|\\u0000|oneOf|allowed values/, 'no pattern, no other form');
+  // the same place in a YAML block: `place: |` keeps the last new line (refused, with why); `place: |-` drops it
+  const block = (head: string): string => {
+    const file = tempConfig({ office: { theme: { place: 'PLACE', seat: 'bench' } } });
+    fs.writeFileSync(file, readFileSync(file, 'utf8').replace('place: PLACE', `place: ${head}\n      lab`));
+    return file;
+  };
+  assert.match(why(block('|')), /\/office\/theme\/place must be one line, but it ends with a new line: a YAML block \(key: \| or key: >\) keeps its last new line\. Write the text on one line, or start the block with \|- or >- to drop it$/);
+  assert.match(why(block('>')), /place must be one line, but it ends with a new line: a YAML block/);
+  assert.equal(loadConfig(block('|-')).office.theme?.place, 'lab');
+  // a quoted text with a new line at its end is no block: it is told of its new line only
+  const quoted = tempConfig({ office: { theme: { place: 'PLACE', seat: 'bench' } } });
+  fs.writeFileSync(quoted, readFileSync(quoted, 'utf8').replace('place: PLACE', 'place: "lab\\n"'));
+  assert.match(why(quoted), /^office\.yaml is not valid:\n  \/office\/theme\/place must be one line, but it has a new line \(U\+000A\) at character 4: no new line, tab or other control character, and no direction control$/);
+  // a word that breaks the rule hides no other mistake of the theme (a key it does not have), only the lines that say
+  // the theme is not a theme's name (the enum and oneOf's own line)
+  const both = why(tempConfig({ office: { theme: { place: 'lab\nB', colour: 'red' } } }));
+  assert.match(both, /\/office\/theme\/place must be one line, but it has a new line \(U\+000A\) at character 4/);
+  assert.match(both, /\/office\/theme must NOT have additional properties \{"additionalProperty":"colour"\}/);
+  assert.doesNotMatch(both, /oneOf|allowed values|pattern/, 'no line about the theme\'s other form');
+  assert.equal(both.split('\n').length, 3, 'two lines of why');
+});
+
 test('mistakes give readable errors', () => {
   const bad = (over: Record<string, unknown>, re: RegExp) => assert.throws(() => loadConfig(tempConfig(over)), (e: unknown) => e instanceof ConfigError && re.test(e.message));
   bad({ admins: ['nobody'] }, /admins: unknown person nobody/);
@@ -151,6 +195,8 @@ test('a config builds from objects as from its files, and leaves the objects it 
   const bad = (doc: unknown, re: RegExp) => assert.throws(() => buildConfig(doc, {}, origin), (e: unknown) => e instanceof ConfigError && re.test(e.message));
   bad({ ...raw, people: 'everyone' }, /office.yaml is not valid/);
   bad({ ...raw, admins: ['nobody'] }, /admins: unknown person nobody/);
+  // objects have no YAML blocks: a text's last new line is a new line
+  bad({ ...raw, office: { ...raw.office, theme: { place: 'lab\n' } } }, /\/office\/theme\/place must be one line, but it has a new line \(U\+000A\) at character 4: no new line/);
 });
 
 test('the default documents load without files: handed over once, nothing reads rules/, catalog/ or a schema', () => {

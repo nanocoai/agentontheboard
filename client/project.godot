@@ -54,6 +54,11 @@ enabled=PackedStringArray("res://addons/office_tools/plugin.cfg", "res://addons/
 import/fbx2gltf/enabled=false
 import/blender/enabled=false
 
+[internationalization]
+
+locale/include_text_server_data=true
+locale/include_text_server_data.ao_pack=false
+
 [rendering]
 
 textures/vram_compression/import_etc2_astc=true

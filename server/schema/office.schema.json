@@ -13,7 +13,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
-        "name": { "type": "string" },
+        "name": { "type": "string", "$ref": "#/$defs/oneLine" },
         "timezone": { "type": "string", "description": "IANA zone, e.g. Europe/Lisbon. Work hours and office days use it." },
         "work_hours": {
           "type": "object",
@@ -37,10 +37,10 @@
                 "sign_text": { "type": "string" },
                 "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
                 "logo_url": { "type": "string", "format": "uri" },
-                "place": { "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The office's word for itself, such as lab: the apps say it where they say office (Demo lab, Watching the lab now). None: office." },
-                "place_icon": { "$ref": "#/$defs/oneLine", "maxLength": 8, "description": "The place's icon, such as 🧪, where the apps show 🏢." },
-                "seat": { "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The word for a person's seat, such as bench: the apps say it where they say desk (the clean-desk rule). None: desk." },
-                "upgrades_label": { "$ref": "#/$defs/oneLine", "maxLength": 40, "description": "The name of the shop's tab of the office's upgrades as the apps say it. None: the place's word and upgrades (Lab upgrades)." }
+                "place": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The office's word for itself, such as lab: the apps say it where they say office (Demo lab, Watching the lab now). None: office." },
+                "place_icon": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 8, "description": "The place's icon, such as 🧪, where the apps show 🏢." },
+                "seat": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 24, "description": "The word for a person's seat, such as bench: the apps say it where they say desk (the clean-desk rule). None: desk." },
+                "upgrades_label": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 40, "description": "The name of the shop's tab of the office's upgrades as the apps say it. None: the place's word and upgrades (Lab upgrades)." }
               }
             }
           ]
@@ -63,7 +63,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
-                  "name": { "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 }
+                  "name": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 }
                 }
               }
             }
@@ -104,7 +104,7 @@
             }
           }
         },
-        "currency": { "type": "object", "properties": { "name": { "type": "string" }, "symbol": { "type": "string" } } },
+        "currency": { "type": "object", "properties": { "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "symbol": { "type": "string" } } },
         "features": { "type": "object", "additionalProperties": { "type": "boolean" } },
         "links": { "type": "object", "additionalProperties": { "type": "string", "format": "uri" } }
       }
@@ -129,7 +129,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,23}$" },
-                  "name": { "type": "string", "minLength": 1, "maxLength": 24 },
+                  "name": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 24 },
                   "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
                 }
               }
@@ -291,8 +291,8 @@
   "$defs": {
     "oneLine": {
       "type": "string",
-      "description": "Text the apps show on one line: no new line, tab or other control character.",
-      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*$"
+      "description": "Text an app shows on one line: no new line, tab or other control character, and no direction control (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F, U+061C: one turns the rest of a sentence around).",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069]*$"
     },
     "identityValue": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
     "person": {
@@ -302,7 +302,7 @@
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$" },
         "kind": { "enum": ["human", "agent"] },
-        "name": { "type": "string" },
+        "name": { "type": "string", "$ref": "#/$defs/oneLine" },
         "owner": { "type": "string" },
         "shown": { "type": "boolean" },
         "player": { "type": "boolean", "description": "Earns and spends (default: humans and agents without an owner)." },
@@ -312,7 +312,7 @@
           "additionalProperties": false,
           "properties": {
             "cast": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9_./-]*$" },
-            "name": { "type": "string" },
+            "name": { "type": "string", "$ref": "#/$defs/oneLine" },
             "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
             "companion": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9_./-]*$", "description": "A pet that follows this person: <pack id>:<pet id>, a cast entry of kind pet." }
           }
