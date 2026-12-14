@@ -9,9 +9,13 @@ const PATH := "user://settings.cfg"
 
 static var _test := -1                       ## whether this process runs one of the client's tests (-1: not looked yet)
 static var _in_memory := ConfigFile.new()    ## a test's settings
+static var reads := 0                        ## how often get_value was asked: a test counts them
 
 
+## A choice, or `default` when the person made none. Each time it loads and parses the file: who needs a choice in every
+## frame keeps it in a variable.
 static func get_value(section: String, key: String, default: Variant) -> Variant:
+	reads += 1
 	if _fixed():
 		return default
 	if is_test():

@@ -49,6 +49,18 @@ export function baseUrl(o: Office, req: IncomingMessage): string {
   return `${proto}://${host}`;
 }
 
+/** The pages of the service that hosts this office (a hosted world's hub), for the apps: `hub`, its first page, where a
+ *  person finds all their offices, and `invite`, the page of this office's people there (Runtime.peoplePage), at the
+ *  invite link that they send to friends. None where the service does not sign the people in too (auth.issuer). */
+function hubOf(o: Office): { hub?: string; invite?: string } {
+  const page = o.runtime.peoplePage?.(), a = o.cfg.auth;
+  if (!page || a.type !== 'oidc' || !a.issuer || !URL.canParse(page) || !URL.canParse(a.issuer)) return {};
+  const invite = new URL(page);
+  if (invite.origin !== new URL(a.issuer).origin) return {};
+  invite.hash = 'invite';
+  return { hub: new URL('/', invite).href, invite: invite.href };
+}
+
 export function discovery(o: Office, base: string): Record<string, unknown> {
   const a = o.cfg.auth;
   const auth: Record<string, unknown> = { type: a.type };
@@ -80,6 +92,7 @@ export function discovery(o: Office, base: string): Record<string, unknown> {
     server: { name: 'agent-office-server', version: SERVER_VERSION },
     office: { name: o.cfg.office.name, ...(typeof o.cfg.office.theme === 'object' && o.cfg.office.theme.logo_url ? { logo_url: o.cfg.office.theme.logo_url } : {}) },
     auth,
+    ...hubOf(o),
     endpoints: { feed: '/v0/feed', actions: '/v0/actions', live: `${ws}/v0/live`, packs: '/v0/packs', ...board },
   };
 }
@@ -211,7 +224,10 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
     const refused = s.client === WEB_PAGE.id ? 'Use the admin page for this.' : notForAdmin(a, s.client);
     if (refused) throw new AuthError(403, refused);
     const v = s.viewer;
-    if (!v.admin) throw new AuthError(v.person ? 403 : 401, v.person ? 'Only the office\'s admins can open this page. An admin can make you one here (People, Make admin).' : 'Sign in to open the admin page.');
+    if (!v.admin) throw new AuthError(v.person ? 403 : 401, !v.person ? 'Sign in to open the admin page.'
+      // where the office's people are kept elsewhere (a hosted world's hub), only the owner makes admins (passRule)
+      : office.runtime.peoplePage?.() ? 'Only the world\'s owner and its admins can open this page. The owner can make you an admin.'
+      : 'Only the office\'s admins can open this page. An admin can make you one here (People, Make admin).');
     return v;
   };
   // the office's board: people and their agents (each with its own token) post, ask, answer and resolve
@@ -248,7 +264,7 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
       // public and secret-free: the office's name and address; cacheable when the address is fixed
       // a full world says so before anyone installs anything (people already in still get in)
       const full = office.full();
-      sendHtml(res, 200, joinPage({ nonce: n, office: office.cfg.office.name, base, download: office.cfg.server.download_url, play: playLink(office, playNow(), base), theme: office.cfg.world.theme, full: full ? fullText(full.players, full.max) : null }), pageCsp(n),
+      sendHtml(res, 200, joinPage({ nonce: n, office: office.cfg.office.name, base, download: office.cfg.server.download_url, play: playLink(office, playNow(), base), theme: office.cfg.world.theme, full: full ? fullText(full.players, full.max) : null, home: office.runtime.peoplePage?.() }), pageCsp(n),
         office.cfg.server.public_url ? { 'cache-control': 'public, max-age=60' } : {});
       return;
     }
@@ -362,7 +378,7 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
     if (path === '/admin' || path === '/admin/') {
       // the page's script reads the admin API here and, with an OpenID provider, the provider's endpoints
       const n = nonce();
-      sendHtml(res, 200, adminPage(n, office.cfg), pageCsp(n, { connect: ['*'] }));
+      sendHtml(res, 200, adminPage(n, office.cfg, !!office.runtime.peoplePage?.()), pageCsp(n, { connect: ['*'] }));
       return;
     }
     m = /^\/admin\/api\/([a-z]+)$/.exec(path);

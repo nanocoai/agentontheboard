@@ -143,7 +143,9 @@ rules:
 
 - **A day's counted minutes** = the sum over the sources of `minutes × percent / 100`, rounded down, at most
   `daily_cap_minutes`. A day pays `counted × per_minute` XP; coins follow XP as everywhere. The ledger has one line
-  per day (`rule: sport_day`, "Active 45 min, Tue 8 Jan"); when the day grows, it pays the difference.
+  per day (`rule: sport_day`, "Active 45 min, Tue 8 Jan"); when the day grows, it pays the difference. Where a
+  source's minutes do not count in full, the line says both numbers, as a proof says the minutes it claims: "Active 31
+  min (45 min at 70 %), Tue 8 Jan".
 - **The weekly bonus** (`rule: sport_week`): the day a person reaches `weekly.days` active days in a week
   (Monday to Sunday, world time) pays `weekly.xp` once. Rest days are allowed.
 - **The monthly award** (`rule: sport_month`): once a month's days can no longer change (`pay_days` days after it
@@ -165,14 +167,23 @@ rules:
 
 The feed's `activity` section (a top-level section, replaced whole like the others; only in worlds that count
 activity) holds each player's numbers for the HUD, keyed by person id. Every member reads everyone's (it is a team
-game); it carries no sessions and no raw data.
+game); it carries no sessions and no raw data. The viewer's own entry may also have `proofs` (below): nobody else
+gets it.
 
 ```json
 "activity": {
   "dana": {
     "today": { "date": "2030-01-08", "minutes": 52, "counted": 52, "active": true, "xp": 52 },
     "week": { "start": "2030-01-07", "minutes": 130, "counted": 120, "active_days": 3, "goal_days": 4, "bonus": false },
-    "streak": { "days": 3, "weeks": 2 }
+    "streak": { "days": 3, "weeks": 2 },
+    "proofs": {
+      "approve": [
+        { "thread": "t_Qm3x9ZkLp2Aa", "person": "sam", "minutes": 45, "kind": "padel", "date": "2030-01-08", "source": "photo", "at": "2030-01-08T18:03:10Z" }
+      ],
+      "mine": [
+        { "thread": "t_Wd8r1BvNc4Xe", "state": "held", "minutes": 30, "kind": "running", "date": "2030-01-07", "source": "peer", "at": "2030-01-07T20:15:00Z" }
+      ]
+    }
   }
 }
 ```
@@ -184,7 +195,12 @@ game); it carries no sessions and no raw data.
 - `streak.days`: active days in a row up to today (today counts once it is active; a day that is not over yet never
   breaks it). `streak.weeks`: weeks in a row that reached the weekly goal, up to this week (this week counts once
   it has).
-- The section changes when a person's days change and when the world's day turns.
+- `proofs`, only in the viewer's own entry and only when there is one: the proofs on the board that wait for their
+  Approve (`approve`: other people's, the first posted first, at most 50), and their own (`mine`: the last posted
+  first, at most 10, each with its `state`; an approved one also `counted_minutes`, and `approved_by` when a person
+  approved it). Both hold proofs of the days that still pay ([board](board.md#who-hears-of-it)). An agent's feed has
+  none. `POST /v0/activity` leaves it out of its `summary`.
+- The section changes when a person's days change, when a proof's state changes and when the world's day turns.
 
 ## For the server's other modules
 

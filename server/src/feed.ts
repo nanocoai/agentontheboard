@@ -5,7 +5,7 @@
 // a ref either.
 import { createHash } from 'node:crypto';
 import type { Office } from './office.ts';
-import { SPEC, type OfficeConfig } from './config.ts';
+import { SPEC, hasPullRequests, type OfficeConfig } from './config.ts';
 import { SECTIONS, type Section } from './store.ts';
 import { FEED_KINDS, type StoredEvent, type Viewer, type Subject } from './types.ts';
 import { DAY, HOUR, iso, ms, localDate, officeClock } from './time.ts';
@@ -14,6 +14,7 @@ import { packList } from './packs.ts';
 import { activityOn } from './activity/activity.ts';
 import { GAME_MASTER } from './board/board.ts';
 import { worldDoc, sportDoc, activityDoc } from './activity/feed.ts';
+import { nameIn, sentenceLineText, sentenceLinesText } from './one-line.ts';
 
 type Doc = Record<string, unknown>;
 export interface FeedCtx { office: Office; viewer: Viewer; base: string; now: number }
@@ -63,6 +64,7 @@ function officeDoc(ctx: FeedCtx): Doc {
   const o = ctx.office.cfg.office, cfg = ctx.office.cfg;
   const features: Record<string, boolean> = {};
   for (const f of FEATURES) features[f] = featureOn(ctx.office, f);
+  if (cfg.world.theme === 'office' && !hasPullRequests(cfg)) features.pull_requests = false;
   for (const [k, v] of Object.entries(o.features || {})) features[k] = v;
   return clean({
     id: o.id, name: o.name, timezone: o.timezone, ...officeClock(ctx.now, o.timezone), work_hours: o.work_hours,
@@ -126,10 +128,17 @@ function presenceDoc(ctx: FeedCtx): Doc {
   return out;
 }
 
+/** A one-line sentence of the feed (an event's text, a subject's title, a wait's text, a score line's text and why, a
+ *  news item's title), as the spec's sentenceLine has it (one-line.ts sentenceLineText): on one line, each name's
+ *  isolate whole, and the direction mark in front where the apps need it. */
+function line(s: string | undefined): string | undefined {
+  return typeof s === 'string' ? sentenceLineText(s) : undefined;
+}
+
 function subjectDoc(s: Subject | undefined, readable: boolean): Doc | undefined {
   if (!s) return undefined;
   if (!readable) return clean({ kind: s.kind, redacted: true });
-  return clean({ kind: s.kind, ref: s.ref, title: s.title, url: validUrl(s.url) });
+  return clean({ kind: s.kind, ref: s.ref, title: line(s.title), url: validUrl(s.url) });
 }
 
 /** Ledger entries that came from events: event id → first score delta. */
@@ -153,7 +162,7 @@ export function eventDoc(ctx: FeedCtx, e: StoredEvent, scores: Map<string, Doc>)
     id: eventIdOf(e), at: iso(ms(e.at)), kind: e.kind,
     actor: gm ? GAME_MASTER.id : person(e.actor) ?? undefined, targets: targets.length ? targets : undefined,
     subject: subjectDoc(e.subject, readable),
-    text: readable ? e.text : undefined,
+    text: readable ? line(e.text) : undefined,
     source: e.source, visibility: o.visibility(e.source, e.scope), redacted: readable ? undefined : true,
     score: scores.get(e.id),
   });
@@ -183,7 +192,7 @@ function waitsDoc(ctx: FeedCtx): Doc[] {
     out.push(clean({
       id: waitIdOf(w.id), from, to, since: iso(ms(w.since)), kind: w.kind,
       subject: subjectDoc(w.subject, readable),
-      text: readable ? w.text : undefined, full_text: readable ? w.full_text : undefined, summary: readable ? w.summary : undefined,
+      text: readable ? line(w.text) : undefined, full_text: readable ? w.full_text : undefined, summary: readable ? w.summary : undefined,
       refs: readable && w.refs?.length ? w.refs : undefined,
       follow_ups: readable ? followUpsDoc(w.data?.follow_ups) : undefined,
       links: readable ? linksDoc(w.data?.links) : undefined,
@@ -207,14 +216,14 @@ function scoresDoc(ctx: FeedCtx): Doc {
       history: b.history.map((h) => {
         const readable = !h.source || o.canRead(ctx.viewer, h.source, h.scope);
         const ev = h.event && seqOf.has(h.event) ? 'e' + seqOf.get(h.event) : undefined;
-        return clean({ at: iso(ms(h.at)), rule: h.rule, xp: h.xp, coins: h.coins, text: readable ? h.text : undefined, event: ev, open: h.open, redacted: readable ? undefined : true });
+        return clean({ at: iso(ms(h.at)), rule: h.rule, xp: h.xp, coins: h.coins, text: readable ? line(h.text) : undefined, event: ev, open: h.open, redacted: readable ? undefined : true });
       }),
       not_paid: notPaid.get(p)?.map((l) => {
-        if (l.count != null) return clean({ text: l.text, why: l.why, count: l.count });
+        if (l.count != null) return clean({ text: line(l.text), why: line(l.why), count: l.count });
         const readable = !l.source || o.canRead(ctx.viewer, l.source, l.scope);
         const ev = l.event && seqOf.has(l.event) ? 'e' + seqOf.get(l.event) : undefined;
-        return readable ? clean({ at: l.at ? iso(ms(l.at)) : undefined, rule: l.rule, text: l.text, why: l.why, event: ev })
-          : clean({ at: l.at ? iso(ms(l.at)) : undefined, rule: l.rule, why: l.why_private ?? l.why, redacted: true });
+        return readable ? clean({ at: l.at ? iso(ms(l.at)) : undefined, rule: l.rule, text: line(l.text), why: line(l.why), event: ev })
+          : clean({ at: l.at ? iso(ms(l.at)) : undefined, rule: l.rule, why: line(l.why_private ?? l.why), redacted: true });
       }),
     });
   }
@@ -222,7 +231,7 @@ function scoresDoc(ctx: FeedCtx): Doc {
   const me = ctx.viewer.person;
   if (me && out[me] && ctx.viewer.member && featureOn(o, 'ask_why')) {
     const asks = asksOf(o, me);
-    (out[me] as Doc).asks = asks.map((a) => clean({ id: a.id, at: a.at, question: a.question, state: a.state, answer: a.answer ?? undefined, answered_at: a.answered_at ?? undefined }));
+    (out[me] as Doc).asks = asks.map((a) => clean({ id: a.id, at: a.at, question: a.question, state: a.state, answer: a.answer == null ? undefined : sentenceLinesText(a.answer), answered_at: a.answered_at ?? undefined }));
     (out[me] as Doc).asks_left = asksLeft(o, me, ctx.now);
   }
   return out;
@@ -290,10 +299,10 @@ function shopDoc(ctx: FeedCtx): Doc {
   const mine = me ? owned.get(me) || new Set<string>() : new Set<string>();
   const catalog = cfg.shop.items.filter((i) => !i.hidden).map((i) => {
     let lock: string | undefined;
-    if (i.only_for && me && !i.only_for.includes(me)) lock = 'Only for ' + i.only_for.map((p) => o.ids.firstName(p)).join(', ');
-    else if (i.requires && i.requires.some((r) => !mine.has(r))) lock = 'Needs ' + i.requires.map((r) => cfg.shop.items.find((x) => x.id === r)?.name || r).join(', ') + ' first';
+    if (i.only_for && me && !i.only_for.includes(me)) lock = 'Only for ' + i.only_for.map((p) => nameIn(o.ids.firstName(p))).join(', ');
+    else if (i.requires && i.requires.some((r) => !mine.has(r))) lock = 'Needs ' + i.requires.map((r) => nameIn(cfg.shop.items.find((x) => x.id === r)?.name || r)).join(', ') + ' first';
     else if ((i.level_min || 1) > myLevel) lock = `Level ${i.level_min} needed`;
-    return clean({ id: i.id, item: i.item, name: i.name, tab: i.tab, price: i.free ? 0 : i.price, rarity: i.rarity, slot: i.slot ?? i.place, level_min: i.level_min, locked: lock ? true : undefined, lock_reason: lock, play: i.play, brand: i.brand, colors: i.colors, themes: i.themes });
+    return clean({ id: i.id, item: i.item, name: i.name, tab: i.tab, price: i.free ? 0 : i.price, rarity: i.rarity, slot: i.slot ?? i.place, level_min: i.level_min, locked: lock ? true : undefined, lock_reason: line(lock), play: i.play, brand: i.brand, colors: i.colors, themes: i.themes });
   });
   const inventory: Doc = {};
   const worn = new Map<string, Record<string, string>>();
@@ -359,7 +368,8 @@ function matchesDoc(ctx: FeedCtx): Doc {
     score: r.score ? String(r.score) : undefined, live: Number(r.live) ? true : undefined, ghost: Number(r.ghost) ? true : undefined,
     stake: r.stake === null || r.stake === undefined ? undefined : Number(r.stake), pot: Number(r.pot || 0),
   }));
-  const last = res[0];
+  // the crown is for a match with a bet: a friendly game crowns nobody, and takes nobody's crown
+  const last = M.friendly ? o.store.get('SELECT r.at AS at, r.winner AS winner FROM match_results r LEFT JOIN challenges c ON c.id = r.challenge WHERE r.kind IS NULL AND COALESCE(c.stake, 1) > 0 ORDER BY r.at DESC LIMIT 1') : res[0];
   const until = last ? ms(String(last.at)) + M.champion_hours * HOUR : 0;
   const champion = last && until > now ? String(last.winner) : undefined;
   // review debts: who owes whom a review after a lost match, newest first; the winner's pull request as the reader may see it
@@ -370,23 +380,25 @@ function matchesDoc(ctx: FeedCtx): Doc {
       state: String(d.state), pr: e ? subjectDoc(e.subject, o.canRead(ctx.viewer, e.source, e.scope)) : undefined,
     });
   });
-  const rules = {
+  const rules = clean({
     stake_min: M.stake_min, stake_max: M.stake_max, clean_desk: M.clean_desk, challenge_expires_hours: M.challenge_expires_hours,
     ghost_after_minutes: M.ghost_after_minutes, away_minutes: M.away_minutes, champion_hours: M.champion_hours,
-    review_owed_hours: M.review_owed_hours, review_reward_coins: M.review_reward_coins,
-  };
+    review_owed_hours: M.review_owed_hours, review_reward_coins: M.review_reward_coins, friendly: M.friendly || undefined,
+  });
   return clean({ game: M.game, challenges, results, champion, champion_until: champion ? iso(until) : undefined, owes, world: o.worldMatches.feedDoc(now), rules });
 }
 
-/** whats_new, newest first: the office's news (config whats_new) and its people's ideas; the viewer's own are mine. */
+/** whats_new, newest first: the office's news (config whats_new), its people's ideas (the viewer's own are mine) and a
+ *  line for each of the world's matches that ended (matches/world.ts). */
 function newsDoc(ctx: FeedCtx): Doc[] {
   const me = ctx.viewer.person;
-  return ctx.office.store.all('SELECT * FROM news ORDER BY at DESC LIMIT 50').map((n) => clean({
-    id: String(n.id), at: iso(ms(String(n.at))), kind: String(n.kind), title: String(n.title), body: n.body ? String(n.body) : undefined,
+  const kept = ctx.office.store.all('SELECT * FROM news ORDER BY at DESC LIMIT 50').map((n) => clean({
+    id: String(n.id), at: iso(ms(String(n.at))), kind: String(n.kind), title: sentenceLineText(String(n.title)), body: n.body ? String(n.body) : undefined,
     by: n.by ? ctx.office.ids.firstName(String(n.by)) : undefined, state: n.state ? String(n.state) : undefined,
     horizon: n.kind === 'roadmap' && (n.horizon === 'next' || n.horizon === 'later') ? n.horizon : undefined,
     mine: me && n.kind === 'request' && n.by === me ? true : undefined,
   }));
+  return [...kept, ...ctx.office.worldMatches.newsDoc()].sort((a, b) => ms(String(b.at)) - ms(String(a.at)));
 }
 
 function liveDoc(ctx: FeedCtx): Doc {
@@ -408,8 +420,19 @@ export function section(ctx: FeedCtx, s: Section): unknown {
     case 'matches': return matchesDoc(ctx);
     case 'whats_new': return newsDoc(ctx);
     case 'live': return liveDoc(ctx);
-    case 'activity': return activityDoc(ctx.office, ctx.now);
+    case 'activity': return activityDoc(ctx.office, ctx.now, ctx.viewer);
     case 'game_master': return ctx.office.gm.doc(ctx.now);
+  }
+}
+
+/** Whether the office sends this section: those it has off are left out, of a snapshot and of a change alike. */
+function sends(o: Office, s: Section): boolean {
+  switch (s) {
+    case 'activity': return activityOn(o);
+    case 'game_master': return o.gm.on();
+    case 'shop': case 'collectibles': case 'matches': case 'whats_new': return featureOn(o, s);
+    case 'rooms': return featureOn(o, 'focus_rooms');
+    default: return true;
   }
 }
 
@@ -419,7 +442,7 @@ export function snapshot(ctx: FeedCtx): Doc {
   const v = viewerDoc(ctx);
   if (v) doc.viewer = v;
   for (const s of SECTIONS) {
-    if ((s === 'activity' && !activityOn(o)) || (s === 'game_master' && !o.gm.on()) || (s === 'shop' && !featureOn(o, 'shop')) || (s === 'collectibles' && !featureOn(o, 'collectibles')) || (s === 'matches' && !featureOn(o, 'matches')) || (s === 'rooms' && !featureOn(o, 'focus_rooms')) || (s === 'whats_new' && !featureOn(o, 'whats_new'))) continue;
+    if (!sends(o, s)) continue;
     doc[s] = section(ctx, s);
     if (s === 'people') doc.events = eventsDoc(ctx);
   }
@@ -447,7 +470,7 @@ export function delta(ctx: FeedCtx, cursor: string): Doc | null {
   const evs = o.store.eventsAfterSeq(c.e).filter((e) => FEED_SET.has(e.kind));
   if (!sections.size && !evs.length) return null;
   const replace: Doc = {};
-  for (const s of sections) if ((SECTIONS as readonly string[]).includes(s) && !(s === 'activity' && !activityOn(o)) && !(s === 'game_master' && !o.gm.on())) replace[s] = section(ctx, s as Section);
+  for (const s of sections) if ((SECTIONS as readonly string[]).includes(s) && sends(o, s as Section)) replace[s] = section(ctx, s as Section);
   const scores = scoreByEvent(ctx, iso(ctx.now - 30 * DAY));
   const msg: Doc = { t: 'feed', cursor: now };
   if (Object.keys(replace).length) msg.replace = replace;

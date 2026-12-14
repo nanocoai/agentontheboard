@@ -24,6 +24,9 @@ static func ok(url: String) -> bool:
 const TAB := "_blank"
 const TAB_FEATURES := "noopener,noreferrer"
 
+## A test's stand-in for the browser: it gets the address that would open. The test sets it back.
+static var stand_in := Callable()
+
 
 ## Opens `url` in the browser when ok() takes it, and says whether it did. On the web a new tab that cannot reach
 ## back to this one: the page's window.open, called with the address as a value (no code is built from it, and the
@@ -32,7 +35,9 @@ static func open(url: String) -> bool:
 	if not ok(url):
 		print("[link] not opened: only web addresses open")
 		return false
-	if OS.has_feature("web"):
+	if stand_in.is_valid():
+		stand_in.call(url)
+	elif OS.has_feature("web"):
 		JavaScriptBridge.get_interface("window").open(url, TAB, TAB_FEATURES)
 	else:
 		OS.shell_open(url)

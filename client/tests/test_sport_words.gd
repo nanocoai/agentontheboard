@@ -1,9 +1,10 @@
 extends Node
 ## No office or code words in a sport world (docs/worlds.md, WorldWords): a friends' padel or soccer club never sees
 ## the office's work words. A word list (WORDS: PR, merge, review, LGTM, ship, desk, office, task, bug, agent, commit,
-## inbox, work and more) is checked against everything a person can see. So are the office's texts that have no listed
-## word: a level of the office's after "Lv N" ("Lv 3 Dev"; a friend may be called Dev), a crowd sign of the office's
-## ("0 waits!") and a commentary line of the office's ("The ball is ON FIRE. HR has been notified.").
+## inbox, work and more; proof too, which a club calls activity) is checked against everything a person can see. So are
+## the office's texts that have no listed word: a level of the office's after "Lv N" ("Lv 3 Dev"; a friend may be called
+## Dev), a crowd sign of the office's ("0 waits!") and a commentary line of the office's ("The ball is ON FIRE. HR has
+## been notified.").
 ## - The club's words for the office's texts (WorldWords.CLUB) and the padel game's club lines, signs and court words:
 ##   none has an office word; each club text takes only the values its office text has ({0} {1} ...); each office text
 ##   is still one in the app's code (a text that changed leaves no club text behind).
@@ -29,12 +30,13 @@ const DEFAULT_PACK := "res://packs/default/pack.json"
 ## The office's and code's words. Some as they are written only: PR, LGTM, HR and AI in capitals (an away friend's
 ## stand-in is their ghost in a club), "dev" in small letters (a friend may be called Dev).
 const WORDS_CASED := "\\b(PRs?|LGTM|HR|AI|devs?)\\b"
-const WORDS := "(?i)\\b(pull requests?|merg(e|es|ed|ing)|review(s|ed|er|ers|ing)?|ship(s|ped|ping)?|desks?|offices?|" \
+const WORDS := "(?i)\\b(proofs?|pull requests?|merg(e|es|ed|ing)|review(s|ed|er|ers|ing)?|ship(s|ped|ping)?|desks?|offices?|" \
 	+ "tasks?|bugs?|agents?|commits?|branch(es)?|deploy\\w*|prod|staging|stand-?ups?|backlog|velocity|invoices?|code|" \
 	+ "coding|repos?|rollback|force-push\\w*|hot ?fix(es)?|inbox|work|working|meetings?|intern)\\b"
 ## Phrases with such a word that are not about work (any case): the app's own name, something that did not work, how
-## the coins work, and the padel game's demo of two computer players (a game's own words: "Watch AI vs AI").
-const ALLOWED := ["Agent Office", "did not work", "does not work", "didn't work", "how coins work", "AI vs AI", "AI demo"]
+## the coins work, the padel game's demo of two computer players (a game's own words: "Watch AI vs AI"), and who reads the
+## photos in a club with a manager (the server's words too: a club never says "agent" to its players).
+const ALLOWED := ["Agent Office", "did not work", "does not work", "didn't work", "how coins work", "AI vs AI", "AI demo", "an admin's own AI"]
 ## The server's answer to Ask why in an office (rules/why.ts): a sport world has Ask why off, so a club shows none of it.
 const ASK_ANSWER := "In the last 7 days you earned 0 XP, and waiting cost you 0 XP this season.\n\nName one pull request or task (for example #123) and I will say what it paid, or why it did not."
 ## The panels a person opens in a club (the About panel is the app's own; the office's own do not open there).
@@ -351,7 +353,7 @@ func _club(kind: String, demo: String) -> void:
 		for l: Dictionary in PadelOffice.tv_lines():
 			tv_lines.append("%s %s" % [l.get("text", ""), l.get("sub", "")])
 		_clean("%s: court 2's board lines (a ghost match, coffees owed)" % kind, tv_lines)
-		_check(" | ".join(tv_lines).contains("ghost match vs %s ·" % Words.name_of(_others[0])),
+		_check(" | ".join(tv_lines).contains("ghost match vs %s ·" % WorldWords.name_in(Words.name_of(_others[0]))),
 			"%s: court 2's board has the ghost match (%s)" % [kind, " | ".join(tv_lines)])
 		var tv := world.find_children("*", "PadelTv", true, false)
 		_check(tv.size() == 1 and (tv[0] as PadelTv).text().begins_with("🎾 PADEL · CLUB LEAGUE"), "%s: court 2's board is the club's" % kind)
@@ -388,7 +390,7 @@ func _club(kind: String, demo: String) -> void:
 	for p: Dictionary in Feed.shown_people():
 		await _panel(hud, kind, "card", String(p["id"]))
 	await _panel(hud, kind, "card", "bot:nova")   # someone not in the feed: the card says they left
-	for k: String in ["shop", "score", "rules", "news", "activity", "proof", "waits", "leaderboard"]:
+	for k: String in ["shop", "score", "rules", "news", "activity", "proof", "waits", "leaderboard", "match"]:
 		await _panel(hud, kind, k)
 	hud.open_panel("score", "ask")
 	await _frames(3)
@@ -399,8 +401,8 @@ func _club(kind: String, demo: String) -> void:
 	hud.close_panel()
 	var menu_read := String(_read.get("%s: menu" % kind, ""))
 	var card_read := String(_read.get("%s: card %s" % [kind, OfficeActions.me()], ""))
-	_check(menu_read.contains("📜  My score: paid · not paid") and card_read.contains("📜 My score: paid · not paid")
-		and not (menu_read + card_read).contains("ask why"), "%s: the menu's and your card's score buttons do not name Ask why" % kind)
+	_check(menu_read.contains("📜  My coins, line by line") and card_read.contains("📜 My coins, line by line")
+		and not (menu_read + card_read).contains("paid ·"), "%s: the menu's and your card's way to the score speaks of your coins" % kind)
 	await _ask_on(hud, kind)
 	await _frames(2)
 	var score := String(_read.get("%s: score" % kind, ""))
@@ -423,8 +425,8 @@ func _club(kind: String, demo: String) -> void:
 	if kind == "padel":
 		await _panel(hud, kind, "padel")
 		var sheet := String(_read.get("%s: padel" % kind, ""))
-		var bob := Words.name_of(_others[0])
-		var carol := Words.name_of(_others[1])
+		var bob := WorldWords.name_in(Words.name_of(_others[0]))   # names in sentences come isolated
+		var carol := WorldWords.name_in(Words.name_of(_others[1]))
 		_check(sheet.contains("or play %s's ghost" % bob) and sheet.contains("🎾 You challenged %s · 20" % carol)
 			and sheet.contains("Play %s's ghost now: the result counts." % carol) and sheet.contains("👻 Ghost match vs %s" % carol),
 			"%s: the challenge sheet: an accepted challenge, one not answered (a ghost match), one to answer" % kind)
@@ -465,16 +467,16 @@ func _debts(kind: String) -> void:
 	for l: Dictionary in PadelOffice.tv_lines():
 		lines.append("%s · %s" % [l.text, l.sub])
 	var me := Words.name_of(OfficeActions.me())
-	_check(lines == PackedStringArray(["%s owes %s a coffee ☕ · 1h left" % [Words.name_of(_others[0]), me],
-		"%s bought %s a coffee ☕ · debt paid" % [Words.name_of(_others[1]), me]]),
+	_check(lines == PackedStringArray(["%s owes %s a coffee ☕ · 1h left" % [WorldWords.name_in(Words.name_of(_others[0])), WorldWords.name_in(me)],
+		"%s bought %s a coffee ☕ · debt paid" % [WorldWords.name_in(Words.name_of(_others[1])), WorldWords.name_in(me)]]),
 		"%s: court 2's board: the coffees owed name no coins (%s)" % [kind, " | ".join(lines)])
 	_clean("%s: court 2's board, the coffees owed" % kind, lines)
 	Feed.apply_snapshot(was)
 	await _frames(2)
 
 
-## A club that turns Ask why on (its office.yaml): the score has the tab, and the menu's and your card's score buttons
-## name it.
+## A club that turns Ask why on (its office.yaml): the score has the tab, and the menu and your card have their words as
+## ever.
 func _ask_on(hud: WorldHud, kind: String) -> void:
 	var was: Dictionary = Feed.snapshot
 	var on: Dictionary = was.duplicate(true)
@@ -494,9 +496,8 @@ func _ask_on(hud: WorldHud, kind: String) -> void:
 		hud.close_panel()
 		await _frames(2)
 	_check(String(read["tabs"]) == "Paid, Not paid, How coins work, Ask why"
-		and String(read["menu"]).contains("📜  My score: paid · not paid · ask why")
-		and String(read["card"]).contains("📜 My score: paid · not paid · ask why"),
-		"%s: a club that turns Ask why on: the tab (%s), and the menu's and your card's buttons name it" % [kind, read["tabs"]])
+		and String(read["menu"]).contains("📜  My coins, line by line") and String(read["card"]).contains("📜 My coins, line by line"),
+		"%s: a club that turns Ask why on has the tab (%s)" % [kind, read["tabs"]])
 	Feed.apply_snapshot(was)
 	await _frames(2)
 
@@ -527,7 +528,8 @@ func _club_states(kind: String) -> void:
 		mt["challenges"] = [
 			{"id": "c-acc", "from": _others[0], "to": me, "stake": 20, "at": at.call(now - 60), "state": "accepted"},
 			{"id": "c-out", "from": me, "to": _others[1], "stake": 20, "at": at.call(now - 7200), "state": "open"},
-			{"id": "c-in", "from": _others[2], "to": me, "stake": 15, "at": at.call(now - 30), "state": "open"}]
+			{"id": "c-in", "from": _others[2], "to": me, "stake": 15, "at": at.call(now - 30), "state": "open"},
+			{"id": "c-fr", "from": _others[3], "to": me, "stake": 0, "at": at.call(now - 40), "state": "open"}]
 		mt["results"] = [{"winner": me, "loser": _others[0], "stake": 20, "ghost": true, "score": "6-4", "at": at.call(now - 3600)}]
 		mt["owes"] = [{"person": _others[0], "to": me, "until": at.call(now + 3600), "state": "open"},
 			{"person": _others[1], "to": me, "until": at.call(now - 3600), "state": "paid"}]
@@ -593,7 +595,7 @@ func _padel_game() -> void:
 	add_child(g)
 	g.set_process(false)
 	g.hud.record = true
-	g.open({"mode": "menu", "seed": 7})
+	g.open({"mode": "menu", "seed": 7, "bet": 20})
 	_check(g.words == "padel" and g.sim.lines == WorldWords.PADEL_LINES and g.sim.text_of.is_valid(),
 		"the padel game in a club has the club's words")
 	var a := g.agent_of(g.me_id)
@@ -654,6 +656,41 @@ func _padel_game() -> void:
 	_clean("the padel game's screens, as drawn", drawn)
 	_clean("the padel game's lines", said)
 	gh.queue_free()
+	await _frames(2)
+	await _padel_friendly()
+
+
+## A club's practice and a friendly game have no bet: no screen says a word of coins to win, of a pot or of a coffee.
+func _padel_friendly() -> void:
+	var g := PadelGame.new()
+	add_child(g)
+	g.set_process(false)
+	g.hud.record = true
+	g.open({"mode": "menu", "seed": 7})
+	await _frames(3)
+	_check(g.bet == 0 and g.hud.drawn.has("Practice: no coins, nothing counts"), "a club's practice has no bet (%d)" % g.bet)
+	g.screen = "pick_vs"
+	await _frames(3)
+	g.screen = "lobby"
+	await _frames(3)
+	g.start("cpu")
+	var said := {}
+	for i in 600 * 8:
+		g._process(0.1)
+		said[g.hud._ticker] = true
+		if i % 20 == 19:
+			await get_tree().process_frame
+		if g.sim.state == "end" and g.sim.state_t > 3.0:
+			break
+	await _frames(3)
+	var drawn := PackedStringArray(g.hud.drawn.keys())
+	_check(drawn.has("FRIENDLY") and Array(drawn).any(func(t: String) -> bool: return t.contains("Well played, ")),
+		"the score bar and the result say a friendly game")
+	var stakes := RegEx.create_from_string("(?i)coins each|coffee ☕|\\bpot\\b|on the line")
+	var bad := Array(drawn + PackedStringArray(said.keys())).filter(func(t: String) -> bool: return stakes.search(t) != null)
+	_check(bad.is_empty(), "and nothing of a pot, a bet or a coffee (%s)" % [bad])
+	_clean("the friendly padel game", drawn + PackedStringArray(said.keys()))
+	g.queue_free()
 	await _frames(2)
 
 
@@ -717,6 +754,6 @@ func _office_keeps() -> void:
 	var a := g2.agent_of(g2.me_id)
 	var owner := String(a["owner"])
 	_check(not owner.is_empty() and String(a["name"]) == owner and g2.hud._owner(a) == owner
-		and g2.hud.drawn.has("%s's agent" % owner), "the office's padel game names an agent's owner, also when the agent has its person's name (%s's agent, %s · %s)" % [owner, a["name"], g2.hud._owner(a)])
+		and g2.hud.drawn.has("%s's agent" % WorldWords.name_in(owner)), "the office's padel game names an agent's owner, also when the agent has its person's name (%s's agent, %s · %s)" % [owner, a["name"], g2.hud._owner(a)])
 	g2.queue_free()
 	await _frames(2)

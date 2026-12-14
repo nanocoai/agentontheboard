@@ -26,10 +26,12 @@ export const PHOTO_LIMITS = { side: 30_000, pixels: 40_000_000, parts: 500 } as 
 /** The pictures a reader takes: at most `side` pixels on a side and `pixels` in all (a runtime may take less than
  *  PHOTO_LIMITS, never more: runtime.ts, proofLimits). */
 export interface PhotoBounds { side: number; pixels: number }
+/** A number of pixels for people: "30,000". */
+export const thousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 /** Throws when a picture of `w` x `h` is outside `b` (or PHOTO_LIMITS). */
 function checkSize(w: number, h: number, b: PhotoBounds = PHOTO_LIMITS): void {
   const side = Math.min(b.side, PHOTO_LIMITS.side), pixels = Math.min(b.pixels, PHOTO_LIMITS.pixels);
-  if (w > side || h > side) throw new PhotoError(`The photo is wider or taller than ${String(side).replace(/\B(?=(\d{3})+$)/g, ',')} pixels.`);
+  if (w > side || h > side) throw new PhotoError(`The photo is wider or taller than ${thousands(side)} pixels.`);
   if (w * h > pixels) throw new PhotoError(`The photo has more than ${+(pixels / 1e6).toFixed(1)} megapixels.`);
 }
 

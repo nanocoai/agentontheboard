@@ -99,9 +99,16 @@ long rallies, and form make fewer errors. Keep such changes small (a few percent
   (5 a side: fewer than 6; padel: fewer than 2), every person is in the first team and the second is all bots: its
   `name` is then `"Bots"` and it has `"bots_only": true`.
 - **Bots** (`matches.world.bots`) have a name, a character from the default cast (`cast`), a `level` (`easy`,
-  `normal` or `hard`, the world's `bots.level`) and stats (about 32, 50 or 68, a little different for each bot and
-  stat). A team keeps its bots from match to match. Bots never earn anything. Their ids start with `bot:`; they are
-  never people.
+  `normal` or `hard`, the world's `bots.level`) and stats, which follow the people's. A team keeps its bots from match
+  to match. Bots never earn anything. Their ids start with `bot:`; they are never people.
+- **A match's bots are as good as the people who play in it**, so new people have a match, too. A bot beside people
+  has the mean of those people's `overall` as its base. A whole team of bots (a small world's opponent, practice's
+  team) has it 6 points lower at `easy`, the same at `normal` and 10 points higher at `hard`. No base goes over the
+  level's own number, 32, 50 or 68: people who are fitter keep what they earned. A bot's stats are a little different
+  for each bot and stat: up to 8 points from its base, never more than a quarter of it. So 5 a side against a team
+  of bots, people up to the level's number win about half of the matches at `easy`, as many as they lose at `normal`
+  and one in five at `hard`; in padel, without draws, 6, 5 and 4 in ten. `matches.world.bots` has the stats for a
+  match of all the world's people today; a match's line-ups keep the ones it was played with.
 - **The line-up.** A match takes `team_size` players from each team: the people who played the fewest matches in
   the last 4 weeks first, then the better `overall`; the others sit on the `bench`. Bots fill the free places.
 
@@ -117,7 +124,7 @@ never play.
 
 - **Play now** (`play_now`, admins, also on the admin page): the world's match, now. It pays as a weekly match.
 - **Practice** (`practice`, any player, `level`: `easy`, `normal` or `hard`): the player's team, with them in it,
-  against a team of bots at that level (team `bots`). At most 3 a day per person. Practice pays nothing.
+  against a team of bots at that level (team `bots`). At most 10 a day per person. Practice pays nothing.
 - **One match at a time.** While a match is on, Play now and practice are refused, and they are refused when they
   would still be on when the next weekly match starts. A weekly match whose time comes while another match is on
   starts right after it.
@@ -140,7 +147,7 @@ never play.
 | `score` | done: `[home, away]`, goals (soccer) or sets (padel) |
 | `sets` | done, padel: the games of each set, `[[6, 4]]` |
 | `winner`, `draw` | done: the winning team's id; a soccer match can be a draw (`draw: true`, no `winner`) |
-| `best` | done: the player of the match, a person (bots are never it) |
+| `best` | done: the player of the match, a person (bots are never it); not there when nobody is: only bots played, or a soccer practice was lost by two goals or more and nobody of that team's people scored or set up a goal |
 | `rewards` | done: what each person got, `{ "alice": { "xp": 15, "coins": 30 } }`: XP, and all the coins it added (XP's coins included); people the day's limit left out are not listed |
 | `timeline` | the moments, oldest first: the live match and the 3 newest played ones (older ones keep their score) |
 | `commentary` | with the timeline: the Game Master's lines for its key moments, made when the match starts and never changed after, `{ "lines": [{ "moment": 31, "text": "Goal! Ben sets up Ana: 1–0 to Reds. What a finish!" }] }`; `moment` is the index in `timeline` ([Game Master](game-master.md#match-commentary)) |
@@ -166,8 +173,9 @@ A player in `players`:
 **Playing it.** A moment happens at `at` + `t` (server time; apps already keep the server's clock from the feed).
 An app shows each moment when its time comes, never earlier, and the score so far from the moments shown: the
 result is in `score` only once the match is `done`. An app that opens during a live match starts at the moment
-that is due. The server turns a match `done` within a few seconds after `ends_at`, pays it, and posts a
-`match_result` event (below).
+that is due. A scoreboard or a card that shows a live match shows this same score so far, and changes when the next
+moment that changes it comes. The server turns a match `done` within a few seconds after `ends_at`, pays it, and
+posts a `match_result` event (below).
 
 ## The soccer timeline
 
@@ -250,13 +258,18 @@ When a match ends the server:
   `per_day` matches a person each office day; practice pays nothing;
 - posts a `match_result` event (not for practice): `actor` the player of the match, `targets` the other people who
   played, `subject` `{ "kind": "other", "ref": "<match id>", "title": "Reds 3–2 Blues" }`, and a text such as "Reds
-  beat Blues 3–2" (padel: the games of a one-set match, else the sets).
+  beat Blues 3–2" (padel: the games of a one-set match, else the sets). The text is the [Game Master](game-master.md)'s
+  news, not the player's words: the apps' line of it has his name and mark;
+- gives the match one line in What's new (not for practice): an item of `whats_new` with `kind` `match`, `id`
+  `match:<match id>`, `at` the match's end, and the result with the player of the match as its `title`: "Reds beat
+  Blues 3–2. Player of the match: Ana". The server makes these lines from the matches it keeps (the newest 20) each
+  time it sends them, so they name people as the world does now, and nobody who left it.
 
 ## Actions
 
 | type | who | fields | what |
 |---|---|---|---|
-| `practice` | a player | `level`: `easy`, `normal` (default) or `hard` | a practice match now; refusals: `forbidden` (not a player of a world with matches), `invalid` (a match is on, or the weekly one starts soon), `rate_limited` (3 a day) |
+| `practice` | a player | `level`: `easy`, `normal` (default) or `hard` | a practice match now; refusals: `forbidden` (not a player of a world with matches), `invalid` (a match is on, or the weekly one starts soon), `rate_limited` (10 a day) |
 | `play_now` | an admin | none | the world's match now; refusals: `forbidden` (not an admin, or no matches here), `invalid` (a match is on, the weekly one starts soon, or nobody plays yet) |
 
 Both are in `viewer.can` when the viewer may do them (`practice` for the world's players, `play_now` for admins). As

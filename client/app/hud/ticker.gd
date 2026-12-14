@@ -14,7 +14,7 @@ var max_lines := MAX
 var line_cap := 380.0      ## how wide a line's words may be before they are cut
 var align_left := false    ## lines keep to the left (the phone layout) instead of the middle
 var fit := false           ## lines keep to the ticker's width (width): a framed court keeps clear of it, and on an
-                           ## upright phone a line ends inside the screen (HudRoom)
+                           ## upright phone a line ends inside the screen, and in a club beside the bar (HudRoom)
 var _line_h := 28.0        ## a line's height: the tallest one so far (reserved_rect)
 
 
@@ -46,16 +46,18 @@ func add_event(ev: Dictionary, live: bool) -> void:
 		# the web's: the line is the newcomer's, "👋 welcome gift from A" (with the coins) or "👋 A said hello"
 		var sc: Variant = ev.get("score", {})
 		var gift := int((sc as Dictionary).get("coins", 0)) if sc is Dictionary else 0
-		text = ("👋 welcome gift from %s" if gift > 0 else "👋 %s said hello") % Words.name_of(who)
+		text = WorldWords.sentence(("👋 welcome gift from %s" if gift > 0 else "👋 %s said hello") % WorldWords.name_in(Words.name_of(who)))
 		who = String((targets as Array)[0])
-	add_line(tag, who, text, delta_text(ev.get("score", {})), delta_colour(ev))
+	elif WorldFeed.is_match_result(ev):
+		who = Words.GAME_MASTER   # his news of the world's match; its actor is the player of the match, who did not say it
+	add_line(tag, who, Words.beside_name(text, who), delta_text(ev.get("score", {})), delta_colour(ev))
 
 
 ## A clap (as the web's): the clapped person, "you clapped" or "<name> clapped", and 👏 where the coins go.
 func _on_clap(person: String, target: String) -> void:
 	var mine := person == OfficeActions.me() and not person.is_empty()
 	add_line("" if mine else ("demo" if OfficeActions.local else "LIVE"), target if not target.is_empty() else person,
-		"you clapped" if mine else "%s clapped" % Words.name_of(person), "👏", Color("d4a8ff"))
+		"you clapped" if mine else WorldWords.sentence("%s clapped" % WorldWords.name_in(Words.name_of(person))), "👏", Color("d4a8ff"))
 
 
 ## How many lines show, how wide a line's words may be, and whether the lines keep to the left (the phone layout
@@ -146,7 +148,7 @@ func add_line(tag: String, who_id: String, text: String, delta: String, colour: 
 	if gm:
 		who.add_theme_color_override("font_color", Ui.GOLD)
 	h.add_child(who)
-	var what := Ui.label("· " + text, "")
+	var what := Ui.label(WorldWords.sentence("· " + text), "")
 	what.name = "What"
 	what.add_theme_font_size_override("font_size", 13)
 	var full := what.get_minimum_size().x   # the whole line, before it may be cut

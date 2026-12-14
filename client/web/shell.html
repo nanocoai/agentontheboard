@@ -9,10 +9,13 @@
   The web build's page (Godot's custom HTML shell, export preset "Web"): the canvas, and over it a loading screen
   with the app's name and the download's progress. The loading screen stays until the app says what it shows
   (window.agentOffice.shown, called by WebPage.shown in the app), so the first frames of a page that is still
-  starting are never seen. <html data-agent-office> keeps the page's state: loading, starting, connect, office,
-  people, or no-webgl, error and stalled (then #notice says why). "stalled" (no download progress for a minute while
-  the page was shown) goes away when the start goes on after all; the others stay. Everything comes from this folder:
-  no fonts or scripts from elsewhere.
+  starting are never seen. Before the app makes a world, which can hold the whole page still for half a minute on a
+  first visit (the browser builds the graphics), it says which one (agentOffice.opening): the loading screen then has
+  the world's name and the app's line about the wait, and comes back when it was gone; its bar goes on moving
+  meanwhile, as the browser moves it without the page. <html data-agent-office> keeps the page's state: loading,
+  starting, opening, connect, office, people, or no-webgl, error and stalled (then #notice says why). "stalled" (no
+  download progress for a minute while the page was shown) goes away when the start goes on after all; the others
+  stay. Everything comes from this folder: no fonts or scripts from elsewhere.
 -->
 <style>
 html, body { margin: 0; padding: 0; height: 100%; background: #0a0f1e; overflow: hidden; }
@@ -25,9 +28,11 @@ body { color: #eafffa; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe
   background: radial-gradient(ellipse at 50% 38%, #18213d 0%, #0a0f1e 70%); transition: opacity 0.45s ease;
 }
 #loading.gone { opacity: 0; pointer-events: none; }
+#loading[hidden] { display: none; }
 #mark { width: 76px; height: 76px; filter: drop-shadow(0 0 24px rgba(95, 245, 210, 0.22)); }
-#name { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.3px; }
-#status { margin: 0; min-height: 1.45em; color: #8fa3c7; }
+#name { margin: 0; max-width: min(640px, 100%); font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.3px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; }
+#status { margin: 0; max-width: 420px; min-height: 1.45em; color: #8fa3c7; text-wrap: balance; }
 #bar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: rgba(143, 163, 199, 0.18); overflow: hidden; }
 #fill { width: 0; height: 100%; border-radius: 3px; background: #5ff5d2; transition: width 0.2s linear; }
 #bar.busy #fill { width: 30%; animation: busy 1.4s ease-in-out infinite; }
@@ -51,7 +56,7 @@ $GODOT_HEAD_INCLUDE
     <circle cx="50" cy="62" r="7" fill="#06221d"/><circle cx="78" cy="62" r="7" fill="#06221d"/>
     <path d="M48 80 Q64 92 80 80" fill="none" stroke="#06221d" stroke-width="6" stroke-linecap="round"/>
   </svg>
-  <h1 id="name">Agent Office</h1>
+  <h1 id="name" dir="auto">Agent Office</h1>
   <p id="status">Loading…</p>
   <div id="bar" class="busy" aria-hidden="true"><div id="fill"></div></div>
   <p id="hint"></p>
@@ -65,16 +70,19 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
   'use strict';
   const root = document.documentElement;
   const loading = document.getElementById('loading');
+  const name = document.getElementById('name');
   const status = document.getElementById('status');
   const bar = document.getElementById('bar');
   const fill = document.getElementById('fill');
   const hint = document.getElementById('hint');
   const notice = document.getElementById('notice');
   const FALLBACK_MS = 120000;   // the loading screen goes after this even when the app never says what it shows
-  const HINT_MS = 15000;        // then the page explains the wait (a first visit prepares the graphics)
+  const HINT_MS = 15000;        // the app still asks its office after this: the page says that the wait is long
   const STALL_MS = 60000;       // no download progress for this long while the page is shown: the start has stalled
   let hintTimer = 0;
   let fallbackTimer = 0;
+  let goneTimer = 0;
+  let peopleIn = false;
 
   function state(s) { root.dataset.agentOffice = s; }
 
@@ -100,24 +108,181 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
     state('loading');
   }
 
+  // The loading screen fades and goes; show() brings it back.
   function hide() {
     clearTimeout(hintTimer);
     clearTimeout(fallbackTimer);
     if (!loading.classList.contains('gone')) {
       loading.classList.add('gone');
-      setTimeout(() => loading.remove(), 600);
+      goneTimer = setTimeout(() => { loading.hidden = true; }, 600);
     }
   }
 
-  // The app calls this (WebPage.shown) with what it shows: connect, office (the floors are drawn), people.
+  // The loading screen says what the app does now (`line`, its bar moving), for FALLBACK_MS at most.
+  function show(line) {
+    clearTimeout(goneTimer);
+    loading.hidden = false;
+    loading.classList.remove('gone');
+    status.textContent = line;
+    fill.style.width = '';   // the download's
+    bar.classList.add('busy');
+    waits();
+  }
+
+  // The clocks of the loading screen once the engine runs. They count only while the page is shown, and start again
+  // when it is: a hidden page (another tab, another app on a phone) draws no frame, so the app stands still there.
+  function waits() {
+    clearTimeout(hintTimer);
+    clearTimeout(fallbackTimer);
+    const now = root.dataset.agentOffice;
+    if (document.hidden || (now !== 'starting' && now !== 'opening')) return;
+    fallbackTimer = setTimeout(hide, FALLBACK_MS);
+    if (now === 'opening') return;
+    hintTimer = setTimeout(() => {
+      hint.textContent = 'This takes longer than usual. The connection may be slow.';
+    }, HINT_MS);
+  }
+  document.addEventListener('visibilitychange', waits);
+
+  // <photo-fit> the same text in server/src/activity/photo-fit.ts and client/web/shell.html
+  const fitPhoto = (() => {
+    // Whether EXIF (its block at i) says that the picture, as stored, lies on its side.
+    const onSide = (v, i) => {
+      const little = v.getUint16(i) === 0x4949, list = i + v.getUint32(i + 4, little);
+      for (let k = v.getUint16(list, little), at = list + 2; k > 0; k--, at += 12) {
+        if (v.getUint16(at, little) === 0x0112) return v.getUint16(at + 8, little) > 4;
+      }
+      return false;
+    };
+    // A JPEG's or a PNG's sides (upright), what it holds besides its picture (EXIF and other words, small copies of it, a
+    // film after its end), and whether it was read to its end.
+    const header = (b) => {
+      const v = new DataView(b.buffer), out = { w: 0, h: 0, besides: [], whole: false };
+      const name = (i) => String.fromCharCode(...b.subarray(i, i + 4));
+      try {
+        let i = 8;
+        if (v.getUint32(0) === 0x89504e47) {
+          out.w = v.getUint32(16);
+          out.h = v.getUint32(20);
+          for (let type = ''; type !== 'IEND';) {
+            const next = i + 12 + v.getUint32(i);
+            type = name(i + 4);
+            if (!['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND', 'gAMA', 'cHRM', 'sRGB', 'pHYs'].includes(type)) out.besides.push([i, next]);
+            i = next;
+          }
+        } else {
+          if (v.getUint16(0) !== 0xffd8) return out;
+          i = 2;
+          for (let turned = false; v.getUint16(i) !== 0xffd9;) {
+            const mark = v.getUint16(i), size = v.getUint16(i + 2), says = name(i + 4);
+            if (mark < 0xffc0) return out;
+            if (mark === 0xffe1 && says === 'Exif') turned = onSide(v, i + 10);
+            const frame = mark <= 0xffcf && ![0xffc4, 0xffc8, 0xffcc].includes(mark);
+            if (frame) {
+              const sides = [v.getUint16(i + 7), v.getUint16(i + 5)];
+              [out.w, out.h] = turned ? sides.reverse() : sides;
+            }
+            let next = i + 2 + size;
+            // what draws it: its tables and scans, the usual 16 bytes of JFIF and 14 of Adobe, a colour profile
+            if (!frame && ![0xffc4, 0xffcc, 0xffda, 0xffdb, 0xffdc, 0xffdd].includes(mark) && !(mark === 0xffe0 && says === 'JFIF' && size === 16)
+              && !(mark === 0xffee && says === 'Adob' && size === 14) && !(mark === 0xffe2 && says === 'ICC_')) out.besides.push([i, next]);
+            if (mark === 0xffda) while (next < b.length && (b[next] !== 0xff || !b[next + 1] || (b[next + 1] & 0xf8) === 0xd0)) next++;   // the scan
+            i = next;
+          }
+          i += 2;
+        }
+        if (i < b.length) out.besides.push([i, b.length]);
+        out.whole = i <= b.length;
+      } catch (e) { /* it breaks off here */ }
+      return out;
+    };
+    return async (file, most) => {
+      const is = header(new Uint8Array(await file.slice(0, most.bytes).arrayBuffer()));
+      if (is.whole && !is.besides.length && file.size <= most.bytes && is.w * is.h > 0
+        && Math.max(is.w, is.h) <= most.side && is.w * is.h <= most.pixels) return file;
+      const side = Math.min(most.side, 2048);
+      const scale = (w, h) => Math.min(1, side / Math.max(w, h), Math.sqrt(most.pixels / (w * h)));
+      const px = (n) => Math.max(1, Math.floor(n + 1e-6));
+      const read = await createImageBitmap(file, { resizeWidth: is.w ? px(is.w * scale(is.w, is.h)) : side, resizeQuality: 'high' });
+      for (let k = scale(read.width, read.height), quality = 0.85; k > 0.01;) {
+        const canvas = document.createElement('canvas');
+        canvas.width = px(read.width * k);
+        canvas.height = px(read.height * k);
+        const draw = canvas.getContext('2d');
+        draw.fillStyle = '#fff';   // behind a PNG's clear parts
+        draw.fillRect(0, 0, canvas.width, canvas.height);
+        draw.imageSmoothingQuality = 'high';
+        draw.drawImage(read, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+        canvas.width = canvas.height = 0;   // its memory goes now
+        const made = new Uint8Array(await blob.arrayBuffer()), parts = [];
+        let at = 0;
+        for (const [from, to] of header(made).besides) {   // Safari writes a small EXIF of its own
+          parts.push(made.subarray(at, from));
+          at = to;
+        }
+        const photo = new File([...parts, made.subarray(at)], 'photo.jpg', { type: 'image/jpeg' });
+        if (photo.size <= most.bytes) {
+          read.close();
+          return photo;
+        }
+        if (quality > 0.6) quality -= 0.15; else k *= 0.75;
+      }
+      throw new Error('the photo does not get small enough');
+    };
+  })();
+  // </photo-fit>
+
+  let chooser = null;   // the file field of the photo asked for last
+
+  // What the app calls (WebPage, in the app's web_page.gd).
   window.agentOffice = {
+    // what the app shows: connect, office (the floors are drawn), people
     shown(what) {
       recover();
       const now = root.dataset.agentOffice;
-      // "office" can come just after "people": the floors' first frame is drawn after the people have loaded
-      if (now === 'error' || now === 'no-webgl' || (what === 'office' && now === 'people')) return;
-      state(String(what));
+      if (now === 'error' || now === 'no-webgl') return;
+      // "office" can come just after "people": the floors' first frame is drawn after the people have loaded, and the
+      // loading screen stays until that frame
+      if (what === 'people') peopleIn = true;
+      if (what === 'people' && now === 'opening') return;
+      state(what === 'office' && peopleIn ? 'people' : String(what));
       hide();
+    },
+    // the app makes a world now: its name, and what the person waits for (until shown("office"))
+    opening(world, line) {
+      recover();
+      const now = root.dataset.agentOffice;
+      if (now === 'error' || now === 'no-webgl') return;
+      state('opening');
+      peopleIn = false;
+      hint.textContent = '';
+      name.textContent = String(world);
+      show(String(line));
+    },
+    // "Add a photo": the browser's own chooser, or with `camera` a phone's camera at once. The app calls it inside the
+    // person's click: no browser opens a chooser otherwise. `said` hears "working" when a photo is chosen, then the
+    // photo as it may be sent (an ArrayBuffer: at most `bytes` bytes, `side` pixels a side, `pixels` in all), or
+    // "unreadable". A person who cancels changes nothing, so it hears nothing. JPEG and PNG, not image/*: an iPhone
+    // then gives its HEIC photos as JPEGs.
+    photo(camera, bytes, side, pixels, said) {
+      if (chooser) chooser.remove();
+      const field = chooser = document.createElement('input');
+      field.type = 'file';
+      field.accept = 'image/jpeg,image/png';
+      if (camera) field.setAttribute('capture', 'environment');
+      field.style.cssText = 'position: fixed; top: 50%; left: 50%; opacity: 0; pointer-events: none';
+      field.addEventListener('change', async () => {
+        const file = field.files[0];
+        if (!file || field !== chooser) return;
+        said('working');
+        const photo = await fitPhoto(file, { bytes, side, pixels }).then((f) => f.arrayBuffer()).catch(() => 'unreadable');
+        if (field !== chooser) return;   // another was asked for meanwhile
+        field.remove();
+        said(photo);
+      });
+      document.body.append(field);
+      field.click();
     },
   };
 
@@ -176,22 +341,17 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
       progressAt = Date.now();
       recover();
       if (current > 0 && total > 0) {
-        bar.classList.remove('busy');
-        fill.style.width = Math.min(100, (100 * current) / total).toFixed(1) + '%';
-        status.textContent = 'Loading · ' + mb(current) + ' of ' + mb(total) + ' MB';
+        const whole = current >= total;   // all here: the engine starts, and holds the page still meanwhile
+        bar.classList.toggle('busy', whole);
+        fill.style.width = whole ? '' : ((100 * current) / total).toFixed(1) + '%';
+        status.textContent = whole ? 'Opening…' : 'Loading · ' + mb(current) + ' of ' + mb(total) + ' MB';
       }
     },
   }).then(() => {
     recover();
     if (root.dataset.agentOffice !== 'loading') return;   // the app has already said what it shows
     state('starting');
-    status.textContent = 'Opening the office…';
-    bar.classList.add('busy');
-    hintTimer = setTimeout(() => {
-      hint.textContent = 'The first visit prepares the office\'s graphics for this computer. It can take a minute; ' +
-        'the next visits are quicker.';
-    }, HINT_MS);
-    fallbackTimer = setTimeout(hide, FALLBACK_MS);
+    show('Opening…');   // what opens, the app says (agentOffice.opening): an office, a club or a class
   }, (err) => {
     console.error(err);
     fail('Agent Office could not start', err instanceof Error ? err.message : String(err || 'An unknown error.'));

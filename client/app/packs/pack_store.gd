@@ -17,6 +17,10 @@ signal settled(id: String, ok: bool)
 const PackIndex := preload("res://app/office/pack_index.gd")
 ## The largest pack build the client takes.
 const MAX_BYTES := 512 * 1024 * 1024
+## How long a download may take, and how long the server may send nothing meanwhile: an office that loads waits for its
+## packs (wait_for), so a download that stopped must not hold it for the whole quarter of an hour.
+const DOWNLOAD_S := 900.0
+const QUIET_S := 60.0
 
 ## Where downloaded packs are kept (tests use their own folder).
 var cache_dir := "user://packs"
@@ -200,12 +204,12 @@ func _same_origin(url: String) -> bool:
 ## Downloads a build into `part`; "" when it arrived whole, else what went wrong.
 func _download(url: String, size: int, part: String) -> String:
 	DirAccess.make_dir_recursive_absolute(part.get_base_dir())
-	var req := HTTPRequest.new()
-	req.use_threads = true
+	var req := HttpCall.new()
 	req.accept_gzip = false   # packs are compressed already; the bytes on the wire are the bytes the feed lists
 	req.download_file = part
 	req.body_size_limit = size
-	req.timeout = 900.0
+	req.timeout = DOWNLOAD_S
+	req.quiet_timeout = QUIET_S
 	add_child(req)
 	var err := req.request(url, headers if _same_origin(url) else PackedStringArray())
 	if err != OK:
@@ -217,6 +221,8 @@ func _download(url: String, size: int, part: String) -> String:
 	var code: int = res[1]
 	if result == HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED:
 		return "the download grew past the %d bytes the feed lists" % size
+	if result == HTTPRequest.RESULT_TIMEOUT:
+		return "the download took too long, or stopped"
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return "the download failed (HTTPRequest result %d)" % result
 	if code != 200:

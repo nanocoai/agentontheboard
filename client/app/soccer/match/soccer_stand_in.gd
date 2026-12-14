@@ -161,7 +161,7 @@ func make(opts: Dictionary) -> Dictionary:
 ## The player of the match as the server picks it once a match is done (server/src/matches/world.ts bestOf, with
 ## referee.ts soccerPoints): a person, never a bot, by what they did (a goal 4, an assist 2.5, a save 1.5, a tackle
 ## 1, a dribble past someone or a shot on target 0.5, a pass that found someone 0.1), the winners 2 ahead; a tie goes
-## to the first id in order. "" when only bots played.
+## to the first id in order. "" when only bots played. (The server also names nobody after a clear loss in practice.)
 static func best_of(m: Dictionary) -> String:
 	var pts := {}
 	for mo: Variant in m.get("timeline", []):

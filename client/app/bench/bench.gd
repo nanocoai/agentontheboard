@@ -13,7 +13,9 @@ extends Node
 ##   --quit-after-bench    quit when done (default true when --bench is set)
 ##   --trace-spikes        print every frame over 30 ms with its time, plus what the office did (Bench.trace) and
 ##                         the render pipelines Godot builds ([pipelines]: "draw" ones are built while a frame
-##                         waits, a stutter where the system has not cached them yet, as on a first start)
+##                         waits, a stutter where the system has not cached them yet, as on a first start); on its
+##                         own too (no bench): the iOS Simulator's sign-in test (e2e_ios_simulator.mjs) lists the
+##                         frames longer than the Office Server's wait for a socket's hello
 ##   --trace-smack         with --trace-spikes: also print the smacker every frame of a smack (hand, grip and aim
 ##                         in the attacker's own frame), to check the swing against the web's numbers
 ##   --frames-out=path.csv write every recorded frame: interval ms, GPU ms, CPU ms (render thread work), main-thread
@@ -35,9 +37,9 @@ extends Node
 ##                         answer as an "action" milestone (debug builds; client/tests/e2e_connect.mjs)
 ##   --e2e-board           once the office's board is in, post, reply, resolve and approve through the board panel,
 ##                         a milestone a step (debug builds; BoardE2E, client/tests/e2e_board.mjs)
-##   --spread-loads=off    on or off: whether every scene's threaded loads spread its parts over the worker pool, to
-##                         measure the loads; without it, they do except on the Mobile renderer while the scene is
-##                         cold (AppQuit.spread_loads)
+##   --spread-loads=on     on: every scene loads as before decision 98, all at once and each on all threads; off: one
+##                         thing at a time, as a first start does; to measure the gate (AppQuit.request_load)
+##   --loads-at-once=2     so many loads at once when nothing is cold, whatever the computer has (AppQuit.slots)
 ##   --quit-at=characters_loading   quit (the app's own way) when the app reaches this milestone (floors_loading,
 ##                         characters_loading, live...): checks that quitting in the middle of loading is clean
 ##   --soak=600            once the people are in, sample memory and object counts every --soak-every seconds
@@ -119,7 +121,7 @@ func _ready() -> void:
 				_take_shot_later(_shots[i], _shot_names[i])
 			if not args.has("bench"):
 				get_tree().create_timer(_shots.max() + 1.0).timeout.connect(func() -> void: AppQuit.quit(get_tree()))
-	set_process(enabled)
+	set_process(enabled or args.has("trace-spikes"))   # without a bench: --trace-spikes only (_process)
 	if args.has("soak"):
 		_soak()
 	if enabled:
@@ -131,9 +133,10 @@ func _ready() -> void:
 				AppQuit.quit(get_tree(), 3))
 
 
-## A step an end-to-end test waits for (connected, signed in, live, an event seen...), written to --e2e-report.
-## Callers never pass a token or other secret in `data`.
+## A step an end-to-end test waits for (connected, signed in, live, an event seen...), written to --e2e-report, and into
+## the log of "Report a problem" (ReportLog). Callers never pass a token or other secret in `data`.
 func milestone(name: String, data: Dictionary = {}) -> void:
+	ReportLog.step(name, data)
 	if String(args.get("quit-at", "")) == name:
 		print("[bench] quit at %s" % name)
 		AppQuit.quit(get_tree())
@@ -190,9 +193,12 @@ func mark_people_in(count: int) -> void:
 	people_in.emit()
 
 
-## Called by the office when the floors are in and the first frame is about to draw.
+## Called by the office when the floors are in and the first frame is about to draw. Only the first office of a run
+## counts here; a web page hears of each (its loading screen stands over every one that comes: WebPage.opening).
 func mark_office_ready(context: Dictionary = {}) -> void:
 	if office_ready_ms >= 0.0:
+		await RenderingServer.frame_post_draw
+		WebPage.shown("office")
 		return
 	_context.merge(context, true)
 	await RenderingServer.frame_post_draw

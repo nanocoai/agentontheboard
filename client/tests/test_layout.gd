@@ -185,7 +185,7 @@ func _shop() -> void:
 
 
 ## The connect screen on a phone (390 x 844 points): its card inside the screen with a margin, also with a sign-in
-## code and its buttons showing.
+## code, its buttons and the link to report a problem showing.
 func _connect_card() -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(390, 844)
@@ -195,11 +195,12 @@ func _connect_card() -> void:
 	await frames(3)
 	var r: Rect2 = c._card.get_global_rect()
 	check(r.position.x >= 8.0 and r.end.x <= 382.0, "phone: the connect card fits the screen (%s)" % r)
-	c._busy = true
+	c._set_busy(true)
 	c._on_sign_in_code("WDJB-MJHT", "https://login.example.com/device")
 	await frames(3)
 	r = c._card.get_global_rect()
-	check(c._code_box.visible and r.position.x >= 8.0 and r.end.x <= 382.0 and r.end.y <= 844.0,
+	check(c._code_box.visible and c._cancel_btn.visible and (c.find_child("Report", true, false) as Control).is_visible_in_tree()
+		and r.position.x >= 8.0 and r.end.x <= 382.0 and r.position.y >= 0.0 and r.end.y <= 844.0,
 		"phone: the card with a sign-in code still fits (%s)" % r)
 	c._busy = false
 	vp.queue_free()
@@ -284,6 +285,11 @@ func _top_checks(what: String, sc: Array, hud: Hud, status: Label) -> void:
 				check(words.custom_minimum_size.x < hud.ticker.line_cap,
 					"%s: the long line's words cut to fit (%.0f of %.0f)" % [what, words.custom_minimum_size.x,
 						hud.ticker.line_cap])
+		elif hud is WorldHud:   # a club's bar has more buttons: its news ends before them on every screen
+			var bar := hud._bottom_plate.get_global_rect()
+			check(not r.grow(7.0).intersects(bar) and r.position.x >= ins.x + 8.0 - 0.01 and not who.clip_text,
+				"%s: the %s ticker line ends before the bar, the name whole (%s, %s)" % [what,
+					"long" if long else "short", r, bar])
 		elif long:
 			check(is_equal_approx(words.custom_minimum_size.x, hud.ticker.line_cap) and not who.clip_text,
 				"%s: the long line as before, its words at the ticker's %.0f points, the name whole (%.0f)" % [what,

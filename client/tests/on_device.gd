@@ -9,20 +9,20 @@ extends Node
 ## iOS tests build in an iPhone Simulator (the Compatibility renderer, with --no-worlds).
 ##
 ## First, that the build has its id (PipelineWarmer.BUILD_ID: each export writes a new one, and the scenes' warm notes
-## are keyed on it, decision 98). Then the kept sign-in (KeychainChecks), the app's Android plugin (PhoneChecks), then
+## are keyed on it, decision 98). Then the kept sign-in (KeychainChecks), the app's Android plugin (PhoneChecks), the
+## signs, emoji and names in the phone's own font with the app's two after it (SignChecks), then
 ## the sport worlds on the phone's renderer (WorldChecks; --no-worlds leaves them out). The engine's errors are counted
 ## from the start (ErrorLog): any shader or script error fails the run, and the other errors are listed.
-## After a freeze in a world, run_android.sh (CI only, decision 98) starts the app once more and names that world in
-## FROM_FILE: then this run starts at that world. The checks before it ran in the try that froze, in the same log.
-## "<world> warm" there (run_android.sh's WARM_START): a second start of that world alone, with the run before's data,
-## which must start warm (WorldChecks.warm). WORLDS_FILE (run_android.sh's WORLDS) names the worlds to check when it
-## is not all of them: CI checks each world on its own emulator.
+## WARM_FILE (run_android.sh's WARM_START) names a world for a second start of it alone, with the run before's data:
+## it must start warm (WorldChecks.warm). WORLDS_FILE (run_android.sh's WORLDS) names the worlds to check when it is not
+## all of them: CI checks each world on its own emulator.
 
 const KeychainChecks := preload("res://tests/keychain_checks.gd")
 const PhoneChecks := preload("res://tests/phone_checks.gd")
+const SignChecks := preload("res://tests/sign_checks.gd")
 const WorldChecks := preload("res://tests/world_checks.gd")
 const ErrorLog := preload("res://tests/error_log.gd")
-const FROM_FILE := "user://on-device-from.txt"
+const WARM_FILE := "user://on-device-warm.txt"
 const WORLDS_FILE := "user://on-device-worlds.txt"
 
 var _errors := ErrorLog.new()
@@ -45,16 +45,16 @@ func _ready() -> void:
 		printerr("FAIL build: no build id (%s): a new build would find its scenes warm" % PipelineWarmer.BUILD_ID)
 	print("on-device: build %s" % PipelineWarmer._build_stamp())
 	_add(out, "build", 1, 0 if has_id else 1)
-	var plan := _from().split(" ", false)
-	var from := plan[0] if plan.size() > 0 else ""
-	var warm := plan.size() > 1 and plan[1] == "warm"
-	if warm:
-		out["from"] = from
-		out["warm"] = true
-		print("on-device: a second start of the world %s, with the data of the run before" % from)
-	elif from != "":
-		out["from"] = from
-		print("on-device: once more, from the world %s (the checks before it ran in the try before)" % from)
+	# a cold start's loads, one after the other (decision 98): after a freeze, the log says what loaded; the frames say
+	# what the turns cost on a phone, which draws them far faster than this emulator
+	AppQuit.say = func(line: String) -> void: print("on-device: %s (frame %d)" % [line, Engine.get_frames_drawn()])
+	var warm := _warm()
+	if warm != "":
+		out["warm"] = warm
+		print("on-device: a second start of the world %s, with the data of the run before" % warm)
+		var ph := PhoneChecks.new()
+		ph.run_warm()
+		_add(out, "phone", ph.checks, ph.failed)
 	else:
 		var kc := KeychainChecks.new()
 		kc.run()
@@ -62,11 +62,14 @@ func _ready() -> void:
 		var ph := PhoneChecks.new()
 		await ph.run()
 		_add(out, "phone", ph.checks, ph.failed)
+		var sc := SignChecks.new()
+		Ui.share_fallbacks()   # as the app's start does (main.gd)
+		sc.run("this phone (%s)" % OS.get_name())
+		_add(out, "signs", sc.checks, sc.failed)
 	if "--no-worlds" in OS.get_cmdline_args() or "--no-worlds" in OS.get_cmdline_user_args():
 		print("on-device: worlds: left out (--no-worlds)")
 	else:
 		var wc := WorldChecks.new()
-		wc.from = from
 		wc.warm = warm
 		wc.worlds = _worlds()
 		if wc.worlds != WorldChecks.WORLDS:
@@ -75,6 +78,8 @@ func _ready() -> void:
 		_add(out, "worlds", wc.checks, wc.failed)
 		(out["worlds"] as Dictionary).merge({"fps": wc.fps, "shots": wc.shots, "seconds": wc.timings,
 			"checked": wc.worlds})
+	for line: String in PhoneChecks.pipeline_files():
+		print("on-device: the engine's file of finished pipelines: %s" % line)
 	# the engine's errors: none from a shader or a script
 	var errs := _errors.report()
 	OS.remove_logger(_errors)
@@ -97,17 +102,16 @@ func _ready() -> void:
 	get_tree().quit(1 if int(out["failed"]) > 0 else 0)
 
 
-## What FROM_FILE says (read once, then removed): a world, then "warm" for a warm second start; "" without it.
-func _from() -> String:
-	if not FileAccess.file_exists(FROM_FILE):
+## What WARM_FILE says (read once, then removed): the world of a warm second start; "" without it.
+func _warm() -> String:
+	if not FileAccess.file_exists(WARM_FILE):
 		return ""
-	var from := FileAccess.get_file_as_string(FROM_FILE).strip_edges()
-	DirAccess.remove_absolute(FROM_FILE)
-	return from
+	var world := FileAccess.get_file_as_string(WARM_FILE).strip_edges()
+	DirAccess.remove_absolute(WARM_FILE)
+	return world
 
 
-## What WORLDS_FILE says: the worlds to check, by name (kept: a second start after a freeze checks the same ones);
-## every world (WorldChecks.WORLDS) without it.
+## What WORLDS_FILE says: the worlds to check, by name; every world (WorldChecks.WORLDS) without it.
 func _worlds() -> Array:
 	if not FileAccess.file_exists(WORLDS_FILE):
 		return WorldChecks.WORLDS.duplicate()

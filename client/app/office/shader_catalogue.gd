@@ -7,8 +7,8 @@ extends Resource
 ## the faces'), and a first start compiled each of those shaders when it first drew it: Godot updates a new material
 ## only once its shader is compiled, and the frame waits for that. The materials here have the same shaders as the
 ## ones the app makes (the same modes, flags and texture slots set; empty pictures), so the shaders are in the export.
-## Made by tools/shader_catalogue.tscn from the demo office; tests/test_shader_catalogue.tscn fails when the demo
-## office draws a kind of material this does not list.
+## Made by tools/shader_catalogue.tscn from the demo office and the clubs' demos; tests/test_shader_catalogue.tscn fails
+## when one of them draws a kind of material this does not list.
 
 const PATH := "res://app/office/shader_catalogue.tres"
 

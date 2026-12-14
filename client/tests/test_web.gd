@@ -5,7 +5,8 @@ extends Node
 ## the web smoke test rely on), and the "Web" export preset: no threads, the shell, and an exclude filter that leaves
 ## in everything the demo office loads (the ground floor's files, and every res:// path the app's code names) and
 ## leaves out the school (SCHOOL_GATE). And the office floors' reflection boxes: from 5 mm above each floor
-## (_floor_boxes).
+## (_floor_boxes). And a proof's photo from the browser's own chooser (WebPage.photo), with a stand-in for the page; the
+## page's side runs in headless Chrome (server/test/photo-page.test.ts).
 ## A scene (the warm-up uses the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_web.tscn
 ## The page's script runs in tests/web_shell.test.mjs (Node, a stand-in page) and the page itself in
@@ -36,6 +37,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	_query()
 	_outside_browser()
+	await _photo()
 	_shell()
 	_preset()
 	_floor_boxes()
@@ -110,10 +112,62 @@ func _outside_browser() -> void:
 	_eq(WebPage.args(), {}, "outside a browser no page gives options")
 	_eq(WebPage.play_office(), "", "outside a browser no office serves the page")
 	WebPage.shown("office")   # does nothing outside a browser
+	_eq(WebPage.opening("Sunday FC", "Getting the club ready."), false, "outside a browser no loading screen says what comes")
 	WebPage.reload()
 	WebPage.go("/play/signin")
+	_eq(WebPage.takes_photos(), false, "outside a browser there is no browser's chooser")
+	WebPage.photo(false, func(_state: String, _bytes: PackedByteArray) -> void: _ok(false, "and nobody answers"))
 	_ok(PipelineWarmer.off(), "no warm-up without a renderer (headless)")
 	_eq(PipelineWarmer.start([]), -1, "the warm-up starts nothing where it is off")
+
+
+## The page in a test's hands: what it was asked for, and the way its answers come back (a JavaScript callback's: one
+## array of arguments).
+class PageStandIn:
+	extends RefCounted
+	var showed: Array = []
+	var asked: Array = []
+	var said: Callable
+
+	func shown(what: String) -> void:
+		showed.append(what)
+
+	func photo(camera: bool, bytes: int, side: int, pixels: int, to: Callable) -> void:
+		asked.append([camera, bytes, side, pixels])
+		said = to
+
+
+func _photo() -> void:
+	var page := PageStandIn.new()
+	WebPage.use(page)
+	WebPage.shown("people")
+	_eq(page.showed, ["people"], "the page hears what the app shows")
+	_eq(WebPage.takes_photos(), true, "in a browser its own chooser gives photos")
+	var heard: Array = []
+	WebPage.photo(false, func(state: String, bytes: PackedByteArray) -> void: heard.append([state, bytes]))
+	_eq(page.asked, [[false, 3 * 1024 * 1024, 2048, 2048 * 2048]], "the chooser opens at once, with what every world takes")
+	page.said.call(["working"])
+	page.said.call([PackedByteArray([1, 2, 3])])
+	page.said.call(["unreadable"])
+	page.said.call([])
+	_eq(heard, [], "its answers come after the page's own call has ended")
+	await get_tree().process_frame
+	var none := PackedByteArray()
+	_eq(heard, [["working", none], ["photo", PackedByteArray([1, 2, 3])], ["unreadable", none], ["unreadable", none]],
+		"a photo was chosen, the photo, a file that is none, and nothing at all")
+	WebPage.photo(true, func(_state: String, _bytes: PackedByteArray) -> void: heard.append("the second"))
+	_eq(page.asked[1][0], true, "a phone's camera")
+	page.said.call(["working"])
+	await get_tree().process_frame
+	_eq(heard.size(), 5, "who asked last hears it, and only they")
+	_eq(heard[4], "the second", "the second one")
+	var gone := Node.new()   # a panel that closed while its photo was made smaller
+	WebPage.photo(false, gone.set_meta)
+	gone.free()
+	page.said.call([PackedByteArray([1])])
+	await get_tree().process_frame
+	WebPage.use(null)
+	_eq(WebPage.takes_photos(), false, "the page is gone again")
 
 
 func _shell() -> void:
@@ -124,6 +178,9 @@ func _shell() -> void:
 			"typeof Engine === 'undefined'", "'unhandledrejection'", "STALL_MS", "document.hidden", "'visibilitychange'",
 			"'stalled'", "recover()"]:
 		_ok(html.contains(want), "the shell has %s" % want)
+	_ok(html.contains("shown(what)") and html.contains("opening(world, line)"), "the shell hears what the app shows, and which world comes")
+	for want in ["photo(camera, bytes, side, pixels, said)", "'image/jpeg,image/png'", "'capture'", "fitPhoto(file,"]:
+		_ok(html.contains(want), "the shell gives a photo from the browser's chooser: %s" % want)
 	# a start that never settles still ends "Loading…": the watchdog runs from before startGame()
 	_ok(html.find("const watchdog") >= 0 and html.find("const watchdog") < html.find("engine.startGame("),
 		"the shell's watchdog starts before the engine")
@@ -155,11 +212,13 @@ func _preset() -> void:
 	_eq(o.get("html/custom_html_shell"), "res://web/shell.html", "the web build uses the app's page")
 	_eq(o.get("vram_texture_compression/for_desktop"), true, "the web build has the computers' textures")
 	_eq(o.get("vram_texture_compression/for_mobile"), false, "and not the phones' too (they would double the download)")
-	_ok(String(p["include"]).contains("fonts/emoji/OFL.txt"), "the emoji font's licence goes with it")
+	for licence in ["fonts/emoji/OFL.txt", "fonts/signs/OFL.txt"]:
+		_ok(String(p["include"]).contains(licence), "the licence of a font goes with it (%s)" % licence)
 	var excludes := PackedStringArray()
 	for f in String(p["exclude"]).split(",", false):
 		excludes.append(f.strip_edges())
-	_ok(not _excluded("fonts/emoji/NotoColorEmoji.ttf", excludes), "the web build keeps the emoji font (no system fonts)")
+	for font in ["fonts/emoji/NotoColorEmoji.ttf", "fonts/signs/AppSigns.ttf"]:
+		_ok(not _excluded(font, excludes), "the web build keeps the app's own font (no system fonts): %s" % font)
 	_ok(_excluded("packs/default/office/upper.tscn", excludes), "the web build leaves out the upper floor")
 	_eq(Array(excludes.slice(excludes.size() - SCHOOL_GATE.size())), SCHOOL_GATE,
 		"the filter ends with the school's gate (CI's school build takes those three out)")

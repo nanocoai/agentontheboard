@@ -15,7 +15,7 @@ const SPEC_MAJOR := "agent-office-feed/0."   ## the feed's major version this ap
 ## /join page has its own download link (the server's OFFICE_DOWNLOAD_URL); this one is the app's.
 const DOWNLOAD_PAGE := "https://agentontheboard.dev/#apps"
 const MAX_NAME := 80                          ## characters of an office's name shown; a longer one is cut
-const NOT_OFFICE := "There is no Agent Office at %s. Check the invite link with the person who sent it."
+const NOT_OFFICE := "There is no Agent Office at %s. " + OfficeUrl.INVITE_HELP
 const APP_OLD := "This version of Agent Office is too old for %s. Get the new version, then open the invite link again."
 const OFFICE_OLD := "%s runs an older Office Server that this app cannot open. Ask the office's admin to update it."
 const SIGN_IN_UNKNOWN := "%s signs people in a way this version of Agent Office does not know. Get the new version of the app."

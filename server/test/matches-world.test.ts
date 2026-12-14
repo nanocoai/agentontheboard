@@ -6,7 +6,7 @@ import { testOffice, specErrors } from './helpers.ts';
 import { startServer } from '../src/http.ts';
 import { iso } from '../src/time.ts';
 import { Actions } from '../src/actions.ts';
-import { snapshot } from '../src/feed.ts';
+import { snapshot, delta } from '../src/feed.ts';
 import { adminEdit, adminState } from '../src/admin.ts';
 import { setActivityReader } from '../src/matches/activity.ts';
 import { addDays, type DayActivity } from '../src/matches/stats.ts';
@@ -207,13 +207,70 @@ test('calendar: the weekly match starts on time in the world\'s time zone, plays
   assert.equal(ev.kind, 'match_result');
   assert.equal(ev.actor, done.best);
   assert.match(String(ev.text), done.draw ? /drew \d+–\d+$/ : /beat .+ \d+–\d+$/);
-  assert.ok(f.events.some((e: any) => e.kind === 'match_result'));
+  assert.ok(f.events.some((e: any) => e.kind === 'match_result' && e.subject.ref === done.id), 'the apps know it as the world\'s match by its subject');
   const r = office.store.get("SELECT * FROM match_results WHERE kind = 'world'")!;
   assert.equal(r.fixture, done.id);
   assert.deepEqual([f.matches.results, f.matches.champion], [[], undefined], 'the challenges\' results and champion stay theirs');
   // the same line-ups and seed give the same timeline
   const again = simulateSoccer({ home: done.home.players.map((p: any) => ({ id: p.id, role: p.role as SoccerRole, stats: p.stats })), away: done.away.players.map((p: any) => ({ id: p.id, role: p.role as SoccerRole, stats: p.stats })), seed: done.seed });
   assert.deepEqual(again.timeline, done.timeline);
+});
+
+test('each match that ended leaves one line in What\'s new, with the result and the best player; practice leaves none', async () => {
+  const { office, feed, go, tick } = world({ world: { calendar: [] } });
+  const ctx = () => ({ office, viewer: { person: 'bob', member: true, admin: false }, base: 'http://localhost', now: office.now() });
+  tick('2030-01-08T09:00:00Z');
+  assert.equal((await go('bob', { type: 'practice' })).ok, true);
+  tick('2030-01-08T09:30:00Z');
+  assert.deepEqual([feed().matches.world.played.length, feed().whats_new], [1, []], 'a practice match is nobody\'s news');
+  office.store.run('INSERT INTO news (id, at, kind, title) VALUES (?,?,?,?)', 'n-old', '2030-01-08T09:40:00Z', 'new', 'A new pitch');
+  tick('2030-01-08T10:00:00Z');
+  assert.equal((await go('alice', { type: 'play_now' })).ok, true);
+  const live = feed().matches.world.live, before = office.cursor();
+  tick(new Date(Date.parse(live.ends_at) - 1000).toISOString());
+  assert.deepEqual(feed().whats_new.map((n: any) => n.id), ['n-old'], 'nothing before its end');
+  tick(new Date(Date.parse(live.ends_at) + 3000).toISOString());
+  const done = feed().matches.world.played[0], line = feed().whats_new[0];
+  const [home, away] = done.score, name = (s: string) => `\u2068${s}\u2069`;
+  const said = done.draw ? `${name(done.home.name)} and ${name(done.away.name)} drew ${home}–${away}`
+    : home > away ? `${name(done.home.name)} beat ${name(done.away.name)} ${home}–${away}` : `${name(done.away.name)} beat ${name(done.home.name)} ${away}–${home}`;
+  const best = done.best[0].toUpperCase() + done.best.slice(1);
+  assert.deepEqual(line, { id: 'match:' + done.id, at: done.ends_at, kind: 'match', title: `${said}. Player of the match: ${name(best)}` });
+  assert.equal(office.store.event('office:wresult:' + done.id)!.text, said, 'the event says the same');
+  assert.deepEqual(feed().whats_new.map((n: any) => n.id), [line.id, 'n-old'], 'the newest first, with the office\'s own news');
+  // an app that is open gets the line with the match's end
+  const change = delta(ctx(), before)! as any;
+  assert.deepEqual(specErrors('live', change), []);
+  assert.deepEqual(change.replace.whats_new[0], line);
+  assert.equal(change.replace.matches.world.played[0].id, done.id);
+  // someone who left is in no line
+  office.ids.people.delete(done.best);
+  assert.equal(feed().whats_new[0].title, said);
+  // What's new turned off: neither the feed nor a change has it
+  (office.cfg.office as unknown as Record<string, unknown>).features = { whats_new: false };
+  assert.equal(feed().whats_new, undefined);
+  const off = delta(ctx(), before)! as any;
+  assert.ok(off.replace.matches && !('whats_new' in off.replace));
+});
+
+test('the ledger says a win and a draw from the player\'s own side', async () => {
+  const { office, feed, go, tick } = world({ world: { calendar: [] } });
+  const seen = { home: 0, away: 0, draw: 0 };
+  for (let day = 8; day < 31 && !(seen.home && seen.away && seen.draw); day++) {
+    const d = String(day).padStart(2, '0');
+    tick(`2030-01-${d}T10:00:00Z`);
+    assert.equal((await go('alice', { type: 'play_now' })).ok, true);
+    tick(`2030-01-${d}T10:30:00Z`);
+    const m = feed().matches.world.played[0], [home, away] = m.score;
+    seen[m.draw ? 'draw' : home > away ? 'home' : 'away']++;
+    for (const side of ['home', 'away'] as const) for (const p of m[side].players) {
+      if (p.bot) continue;
+      const other = `\u2068${m[side === 'home' ? 'away' : 'home'].name}\u2069`, mine = side === 'home' ? `${home}–${away}` : `${away}–${home}`;
+      const said = ledgerOf(office, `wm:${m.id}:${p.id}:%`).filter((r) => ['match_win', 'match_draw'].includes(String(r.rule))).map((r) => r.text);
+      assert.deepEqual(said, m.draw ? [`Drew ${mine} with ${other}`] : m.winner === m[side].team ? [`Won ${mine} against ${other}`] : []);
+    }
+  }
+  assert.ok(seen.home && seen.away && seen.draw, `a win of each side and a draw: ${JSON.stringify(seen)}`);
 });
 
 test('a stopped server plays the weekly match it missed at once, as done, and pays it; a first start plays none', () => {
@@ -242,7 +299,7 @@ test('a match kept with names from before names were one line shows them on one 
   assert.deepEqual(old.home.players.filter((p: any) => p.name !== undefined).map((p: any) => p.name), bots.map((p) => p.name));
 });
 
-test('Play now and practice: who may, one match at a time, 3 practices a day, practice pays nothing, one paid match a day', async () => {
+test('Play now and practice: who may, one match at a time, 10 practices a day, practice pays nothing, one paid match a day', async () => {
   const { office, feed, go, tick, clock } = world();
   tick();
   assert.ok(feed('alice').viewer.can.includes('play_now') && feed('alice').viewer.can.includes('practice'));
@@ -265,10 +322,9 @@ test('Play now and practice: who may, one match at a time, 3 practices a day, pr
   assert.equal(ledgerOf(office).length, 0, 'practice pays nothing');
   assert.equal(office.store.get("SELECT COUNT(*) AS n FROM match_results WHERE kind = 'world'")!.n, 0);
   assert.equal(office.store.get("SELECT COUNT(*) AS n FROM events WHERE kind = 'match_result'")!.n, 0, 'no event for practice');
-  for (let i = 0; i < 2; i++) { assert.equal((await go('bob', { type: 'practice' })).ok, true); clock.add(8 * 60_000); tick(); }
-  const fourth = await go('bob', { type: 'practice' });
-  assert.equal(fourth.error?.code, 'rate_limited');
-  assert.match(String(fourth.error?.message), /3 practice matches today/);
+  for (let i = 0; i < 9; i++) { assert.equal((await go('bob', { type: 'practice' })).ok, true); clock.add(8 * 60_000); tick(); }
+  const more = await go('bob', { type: 'practice' });
+  assert.deepEqual(more.error, { code: 'rate_limited', message: 'You played your 10 practice matches today. Come back tomorrow.' });
   // Play now pays; a second paid match the same day pays nobody twice
   assert.equal((await go('alice', { type: 'play_now' })).ok, true);
   assert.equal(feed().matches.world.live.kind, 'now');
@@ -286,10 +342,38 @@ test('Play now and practice: who may, one match at a time, 3 practices a day, pr
   assert.deepEqual([near.error?.code, /10:00/.test(String(near.error?.message))], ['invalid', true]);
 });
 
-test('practice: a day\'s 3 practices count from its first minute, also where a clock change skips midnight (Santiago, Sunday 8 September 2030)', async () => {
+test('practice: after a clear loss nobody is the player of the match who had no part in a goal', async () => {
+  // who practises alone is the only person in the match: after 0–3 that title would sound like a joke
+  const { office, feed, go, tick, clock } = world({ people: 1 });
+  tick();
+  /** How a match of alice and eight bots ends when it goes like this: [the side that scored, by, assist] for each goal. */
+  const ends = async (type: 'practice' | 'play_now', goals: Array<['mine' | 'theirs', string?, string?]>) => {
+    assert.equal((await go('alice', { type })).ok, true);
+    const m = feed().matches.world.live;
+    const mine = m.home.players.some((p: any) => p.id === 'alice') ? 'home' : 'away', theirs = mine === 'home' ? 'away' : 'home';
+    const bots = { mine: m[mine].players.filter((p: any) => p.bot).map((p: any) => p.id), theirs: m[theirs].players.map((p: any) => p.id) };
+    const row = getMatch(office.store, m.id)!;
+    const made = goals.map(([who, by, assist], i) => ({ t: 10 + i, minute: 10 + i, kind: 'goal', side: who === 'mine' ? mine : theirs, by: by ?? bots[who][0], ...(assist ? { assist } : {}) }));
+    const timeline = [row.timeline[0], { t: 5, minute: 5, kind: 'save', side: mine, by: 'alice' }, ...made, row.timeline.at(-1)];
+    office.store.run('UPDATE world_matches SET timeline = ? WHERE id = ?', JSON.stringify(timeline), m.id);
+    clock.add(8 * 60_000); tick();
+    const done = feed().matches.world.played.find((x: any) => x.id === m.id);
+    return [done.score[mine === 'home' ? 0 : 1], done.score[mine === 'home' ? 1 : 0], done.best ?? null];
+  };
+  const alice = 'alice';
+  assert.deepEqual(await ends('practice', [['theirs'], ['theirs'], ['theirs']]), [0, 3, null], 'a clear loss, and no part in a goal: nobody');
+  assert.deepEqual(await ends('practice', [['theirs'], ['mine'], ['theirs'], ['theirs']]), [1, 3, null], 'also when a bot scored for them');
+  assert.deepEqual(await ends('practice', [['theirs'], ['mine', alice], ['theirs'], ['theirs']]), [1, 3, alice], 'who scored has it');
+  assert.deepEqual(await ends('practice', [['theirs'], ['mine', undefined, alice], ['theirs'], ['theirs']]), [1, 3, alice], 'and who set up a goal');
+  assert.deepEqual(await ends('practice', [['theirs']]), [0, 1, alice], 'a close loss: as before');
+  assert.deepEqual(await ends('practice', [['mine'], ['mine']]), [2, 0, alice], 'a win: as before');
+  assert.deepEqual(await ends('play_now', [['theirs'], ['theirs'], ['theirs']]), [0, 3, alice], 'the world\'s own match: as before');
+});
+
+test('practice: a day\'s practices (here 3) count from its first minute, also where a clock change skips midnight (Santiago, Sunday 8 September 2030)', async () => {
   // Chile's summer time began at that midnight: the Sunday started at 01:00 (04:00 UTC). Practices in Saturday's last
   // hour (23:00 to 23:59, 03:00 to 03:59 UTC) are Saturday's, not Sunday's.
-  const { go, tick, clock } = world({ tz: 'America/Santiago', at: '2030-09-08T03:00:00Z' });
+  const { go, tick, clock } = world({ world: { practice_per_day: 3 }, tz: 'America/Santiago', at: '2030-09-08T03:00:00Z' });
   tick();
   for (let i = 0; i < 3; i++) { assert.equal((await go('bob', { type: 'practice' })).ok, true); clock.add(8 * 60_000); tick(); }
   assert.equal((await go('bob', { type: 'practice' })).error?.code, 'rate_limited', 'Saturday 23:24: three played today');
@@ -328,11 +412,28 @@ test('the feed: stats on the score cards; the line-ups carry stats; bots carry t
   assert.ok(f.scores.carol.stats.stamina > f.scores.alice.stats.stamina);
 });
 
+test('a club of new people: the bots are at their level, in the list, the next match and a practice', async () => {
+  const { office, feed, go, tick, clock } = world({ people: 3 });
+  setActivityReader(office, () => []);   // nobody has done anything yet: 15 in every stat
+  tick();
+  const mean = (players: any[]): number => players.reduce((a, p) => a + p.stats.overall, 0) / players.length;
+  const f = feed(), w = f.matches.world, bots = (x: any): any[] => [x.home, x.away].find((y: any) => y.bots_only).players;
+  assert.deepEqual(['alice', 'bob', 'carol'].map((p) => f.scores[p].stats.overall), [15, 15, 15]);
+  for (const x of [w.bots, bots(w.next)]) assert.ok(Math.abs(mean(x) - 15) <= 2, `about 15, like the people: ${mean(x)}`);
+  for (const [level, base] of [['hard', 25], ['easy', 9], [undefined, 15]] as const) {
+    assert.equal((await go('bob', { type: 'practice', ...(level ? { level } : {}) })).ok, true);
+    const x = bots(feed().matches.world.live);
+    assert.ok(x.every((b: any) => b.level === (level ?? 'normal')) && Math.abs(mean(x) - base) <= 3, `practice, ${level ?? 'no level'}: about ${base}: ${mean(x)}`);
+    clock.add(8 * 60_000);
+    tick();
+  }
+});
+
 test('admin page: the Teams card shows the teams; moving a person fixes them; even teams again; Play now', () => {
   const { office, feed, tick } = world();
   tick();
   const s = adminState(office, { person: 'alice', member: true, admin: true }).matches as any;
-  assert.equal(s.mode, 'balance');
+  assert.deepEqual([s.mode, s.bot_level, s.bot_most], ['balance', 'normal', 50], 'the card says how good the bots are, and the most they can be');
   assert.equal(s.teams.length, 2);
   assert.ok(s.teams[0].people[0].name.endsWith('Example') && typeof s.teams[0].people[0].overall === 'number');
   const who = s.teams[0].people[0].id, other = s.teams[1].id;
@@ -368,6 +469,12 @@ test('padel: a weekly match is two against two, left and right, with sets; it pa
   const sets = done.timeline.filter((m: any) => m.kind === 'set');
   assert.deepEqual(sets.at(-1).score.sets, done.score);
   assert.ok(ledgerOf(office).length >= 4);
+  // one set: its games, the winner's first, in What's new and in the ledger
+  const games = done.winner === done.home.team ? done.sets[0] : [...done.sets[0]].reverse(), of = (side: 'home' | 'away') => `\u2068${done[side].name}\u2069`;
+  const [won, lost] = done.winner === done.home.team ? [of('home'), of('away')] : [of('away'), of('home')];
+  assert.ok(games[0] > games[1]);
+  assert.ok(feed().whats_new[0].title.startsWith(`${won} beat ${lost} ${games.join('–')}. Player of the match: `), feed().whats_new[0].title);
+  assert.ok(ledgerOf(office).some((r) => r.rule === 'match_win' && r.text === `Won ${games.join('–')} against ${lost}`));
 });
 
 test('Play now: an admin as the feed says, also one made by the sign-in\'s admin claim (not in office.yaml)', async () => {

@@ -135,26 +135,31 @@ func _live_now() -> bool:
 	return d <= 0.0 or Feed.now() - Feed.parse_time(String((live as Dictionary).get("at", ""))) <= d
 
 
+## The match on the court, of the world's matches (matches.world): the live one, else the newest played one with its
+## timeline, whose best points the court plays again; {} with neither.
+static func on_court(w: Dictionary) -> Dictionary:
+	if _is_padel(w.get("live")):
+		return w["live"]
+	var played: Variant = w.get("played")
+	for p: Variant in played if played is Array else []:
+		if _is_padel(p):
+			return p
+	return {}
+
+
 ## The live match while it plays; then its final score for FINAL_HOLD seconds after its end, by the match's own
 ## times, whatever the server's state (a server moves a match to `played` within seconds of its end); else the
 ## newest played match's best points, else the next match's time on the board.
 func _pick() -> void:
 	var w := _world()
-	var pick: Dictionary = {}
+	var pick := on_court(w)
 	var want := "none"
-	var live: Variant = w.get("live")
-	if _is_padel(live):
-		var t := Feed.now() - Feed.parse_time(String((live as Dictionary).get("at", "")))
-		var dur := _duration(live)
-		pick = live
-		want = "live" if t <= dur else ("final" if t <= dur + FINAL_HOLD else "replay")
-	if pick.is_empty():
-		for p: Variant in w.get("played", []):
-			if _is_padel(p):
-				pick = p
-				var t := Feed.now() - Feed.parse_time(String((p as Dictionary).get("at", "")))
-				want = "final" if t <= _duration(p) + FINAL_HOLD else "replay"
-				break
+	if not pick.is_empty():
+		var t := Feed.now() - Feed.parse_time(String(pick.get("at", "")))
+		var dur := _duration(pick)
+		want = "final" if t <= dur + FINAL_HOLD else "replay"
+		if t <= dur and is_same(pick, w.get("live")):
+			want = "live"
 	_next = w.get("next", {}) if w.get("next") is Dictionary else {}
 	if pick.is_empty():
 		want = "next" if not _next.is_empty() else "none"
@@ -199,8 +204,8 @@ func _set_match(m: Dictionary) -> void:
 
 ## Whether the world's people are in (SportWorld.is_crowd_ready; yes for a court without a world). Until then the court
 ## waits, as a soccer match view does: no match, no players. Making a player loads their athlete's model on the main
-## thread, and while a club starts for the first time (decision 98) its shaders are new. There, on the Mobile renderer
-## (phones), Godot 4.7.2 holds one lock for all scene shaders while a new shader compiles on the worker threads, and the
+## thread, and while a club starts for the first time (decision 98) its shaders are new. There
+## Godot 4.7.2 holds one lock for all scene shaders while a new shader compiles on the worker threads, and the
 ## pipelines a model loaded on the main thread asks for take those threads, each waiting for that lock: the padel club
 ## froze on most first starts on the Android emulator, as its warm-up ran. Once the people are in, the athletes' models
 ## are loaded and their shaders built, so the players bring no new shader with them.
@@ -281,8 +286,9 @@ func _add_player(id: String, info: Dictionary) -> void:
 		var rk := PadelRacket.make(colour.darkened(0.1), Color("f3efe6"))
 		d["racket"] = rk
 		d["in_hand"] = _hold(rk, c, tilt)
+	var mine := not bot and id == OfficeActions.me()
 	var label := Label3D.new()
-	label.text = player_name(id, info)
+	label.text = WorldWords.sentence("%s (you)" % WorldWords.name_in(player_name(id, info))) if mine else player_name(id, info)
 	label.font_size = 44
 	label.pixel_size = 0.0085   # 0.37 m letters: about a name pill's size in the club's overview
 	label.outline_size = 12
@@ -291,6 +297,10 @@ func _add_player(id: String, info: Dictionary) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.position = Vector3(0, 1.95, 0)
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if mine:   # found at once in a replay: the viewer's own name in their name pill's mint, over the others'
+		label.modulate = NamePills.MINT
+		label.render_priority = 2
+		label.outline_render_priority = 1
 	rig.add_child(label)
 	d["label"] = label
 	var p := centre + _rest_place(id)
@@ -321,7 +331,7 @@ func _make_bot(id: String, info: Dictionary, parent: Node3D) -> OfficeCharacter:
 	if def.is_empty():
 		return null
 	var dir := PackIndex.pack_dir(cp[0])
-	var scene := ResourceLoader.load(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
+	var scene := AppQuit.load_now(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
 	if scene == null:
 		return null
 	var c := OfficeCharacter.new()
@@ -715,7 +725,7 @@ func _point_won(mo: Dictionary, r: PadelRally) -> void:
 	if r.how == "error" and int(mo.get("shots", 1)) <= 1:
 		_line = "Double fault"
 	else:
-		_line = String(LINES.get(r.how, "%s wins it")) % name
+		_line = WorldWords.sentence(String(LINES.get(r.how, "%s wins it")) % WorldWords.name_in(name))
 	for id: String in _players:
 		var c: OfficeCharacter = _players[id]["char"]
 		if c == null:
@@ -735,11 +745,11 @@ func _cheer_side(side: String, kind: String) -> void:
 	var team := tl.side_name(side) if side in ["home", "away"] else ""
 	match kind:
 		"game":
-			_line = "Game: %s" % _pair_name(side) if not team.is_empty() else _line
+			_line = WorldWords.sentence("Game: %s" % _pair_name(side, true)) if not team.is_empty() else _line
 		"set":
-			_line = "Set: %s" % _pair_name(side)
+			_line = WorldWords.sentence("Set: %s" % _pair_name(side, true))
 		"end":
-			_line = "%s win!" % _pair_name(side)
+			_line = WorldWords.sentence("%s win!" % _pair_name(side, true))
 	for id: String in _players:
 		var c: OfficeCharacter = _players[id]["char"]
 		if c == null:
@@ -752,12 +762,16 @@ func _cheer_side(side: String, kind: String) -> void:
 			c.set_expression("tired", false, 2.0)
 
 
-## A side as the board names it: its players as the court shows them ("Patch & Nova"), else its team name.
-func _pair_name(side: String) -> String:
+## A side as the board names it: its players as the court shows them ("Patch & Nova"), else its team name. In a
+## sentence (`in_sentence`, the board's line), each name isolated (WorldWords.name_in).
+func _pair_name(side: String, in_sentence := false) -> String:
 	var names := PackedStringArray()
 	for id in tl.side_players(side):
-		names.append(player_name(id, tl.players[id]))
-	return " & ".join(names) if not names.is_empty() else tl.side_name(side)
+		var n := player_name(id, tl.players[id])
+		names.append(WorldWords.name_in(n) if in_sentence else n)
+	if not names.is_empty():
+		return " & ".join(names)
+	return WorldWords.name_in(tl.side_name(side)) if in_sentence else tl.side_name(side)
 
 
 # --- the scoreboard ----------------------------------------------------------------------------------------------

@@ -598,6 +598,8 @@ func _rough(world: SoccerWorld) -> void:
 	_check(not _uniform(own, "turf_tint").is_empty() and _uniform(own, "turf_tint") == _uniform(inc, "grass_tint")
 		and _uniform(inc, "grass_gain") == "1.0", "toward the turf's own green: its grass_tint (%s) times its grass_gain (%s)"
 			% [_uniform(inc, "grass_tint"), _uniform(inc, "grass_gain")])
+	_check(not _uniform(own, "turf_evening").is_empty() and _uniform(own, "turf_evening") == _uniform(inc, "evening_tint"),
+		"and in the evening too: its evening_tint (%s)" % _uniform(inc, "evening_tint"))
 	var pools := RoughGrass.pools_of(lay)
 	var lit := 0
 	for q: Vector4 in pools:

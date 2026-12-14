@@ -2,8 +2,9 @@
 // messages. Server-rendered HTML: no build step, no script or font from elsewhere, one small inline script with a
 // per-response nonce. Phones first; light and dark. The invite page, the code pages and the messages are in the
 // project's light look (`look: 'site'`): sand and paper, navy ink, mint buttons, round corners.
-import { esc, REFERRER_POLICY } from './web.ts';
-import { brandLine, isSportWorld, PRODUCT } from './brand.ts';
+import { esc, nameHtml, REFERRER_POLICY } from './web.ts';
+import { nameIn } from './one-line.ts';
+import { brandLine, isSportWorld, PRODUCT, TAB_ICON } from './brand.ts';
 import { qrSvg } from './qr.ts';
 import { DEFAULT_CASTS } from './github-app.ts';
 
@@ -78,11 +79,13 @@ details.help code{overflow-wrap:anywhere}
 `;
 
 /** The project's light look, over the pages' own style: the sand and paper theme with navy ink, the mint button, the
- * rounded system face, soft shadows and 20 px corners (the invite page, the code pages and the messages). */
+ * rounded system face, soft shadows and 20 px corners (the invite page, the page before the game in a browser, the code
+ * pages and the messages; a hosted world's admin page too). A page's own style comes after it: the two rules for the
+ * fields of such a page are strong enough to hold there. */
 const SITE_CSS = `
 :root{color-scheme:light;--bg:#f5eee5;--card:#fffbf6;--fg:#1c1f2c;--muted:#5a5e72;--line:#e2d5c3;--field:#9a8770;--accent:#5a41d1;--accent-fg:#fff;--ok:#0b7d63;--bad:#b22c41;--ink-2:#474c60;--sand-2:#eee5d9;--mint:#5ff5d2;--mint-2:#24d4a8;--mint-ink:#06221d}
 html{background:var(--bg)}
-body{font:16px/1.55 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(900px 520px at 12% -120px,rgba(255,180,107,.28),transparent 70%) no-repeat,radial-gradient(800px 480px at 92% 80px,rgba(95,245,210,.16),transparent 70%) no-repeat,radial-gradient(rgba(126,104,74,.14) 1px,transparent 1.2px) 0 0/24px 24px,var(--bg)}
+body{min-height:100vh;min-height:100svh;font:16px/1.55 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(900px 520px at 12% -120px,rgba(255,180,107,.28),transparent 70%) no-repeat,radial-gradient(800px 480px at 92% 80px,rgba(95,245,210,.16),transparent 70%) no-repeat,radial-gradient(rgba(126,104,74,.14) 1px,transparent 1.2px) 0 0/24px 24px,var(--bg)}
 main{max-width:540px;padding:40px 20px 64px}
 a{color:var(--accent);font-weight:650;text-underline-offset:.18em}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:10px}
@@ -99,6 +102,8 @@ label{font-weight:750}
 input[type=text],input[type=time],select{font-size:16px;padding:12px 14px;border:1.5px solid var(--field);border-radius:14px;background:#fff;box-shadow:inset 0 1px 2px rgba(28,31,44,.05)}
 input:focus-visible,select:focus-visible{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(90,65,209,.22)}
 input[readonly]{background:var(--sand-2);border-color:var(--sand-2);color:var(--ink-2)}
+:root main :is(input[type=number],input:not([type]),td select,.inline select){background:#fff;border-color:var(--field)}
+:root main :is(input[type=number],input:not([type]),td select,.inline select):focus-visible{border-color:var(--accent)}
 button,.button{font-weight:750;line-height:1.2;padding:.78em 1.3em;border:0;border-radius:999px;background:var(--card);color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--line),0 4px 0 var(--line);transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}
 button:hover,.button:hover{transform:translateY(-1px)}
 button:active,.button:active{transform:translateY(3px);box-shadow:inset 0 0 0 1.5px var(--line),0 1px 0 var(--line)}
@@ -110,6 +115,7 @@ button:active,.button:active{transform:translateY(3px);box-shadow:inset 0 0 0 1.
 .eyebrow{display:inline-block;margin:0 0 14px;padding:.42em .95em;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:.76rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
 .join h1{font-size:clamp(2.3rem,9vw,3.2rem);margin-bottom:12px;overflow-wrap:anywhere}
 .join .stack{margin:0 0 22px}
+.join .row{justify-content:center;margin:0 0 20px}
 .join .card{text-align:left}
 .copy input{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.92rem}
 .code{font:700 1.7rem/1.2 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.14em}
@@ -124,7 +130,7 @@ form.card>button.primary,.stack>.primary{margin-top:4px}
  * own style; `look: 'site'` puts the project's light look over it. */
 export function shell(o: { title: string; nonce: string; body: string; script?: string; css?: string; look?: 'site' }): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
-    + `<meta name="referrer" content="${REFERRER_POLICY}"><title>${esc(o.title)}</title><style nonce="${o.nonce}">${CSS}${o.look === 'site' ? SITE_CSS : ''}${o.css || ''}</style></head>`
+    + `<meta name="referrer" content="${REFERRER_POLICY}"><title>${esc(o.title)}</title>${TAB_ICON}<style nonce="${o.nonce}">${CSS}${o.look === 'site' ? SITE_CSS : ''}${o.css || ''}</style></head>`
     + `<body><main>${o.body}</main>${o.script ? `<script nonce="${o.nonce}">${o.script}</script>` : ''}</body></html>`;
 }
 
@@ -171,37 +177,43 @@ export function messagePage(o: { nonce: string; title: string; text: string; lin
   return shell({ nonce: o.nonce, title: o.title, look: 'site', body: `${brandLine(o.brand ?? PRODUCT)}<h1>${esc(o.title)}</h1><p class="note${o.bad ? ' bad' : ''}">${esc(o.text)}</p>${links ? `<p>${links}</p>` : ''}` });
 }
 
-/** The invite page: public and free of secrets (the office's name and address only). `play`: where "Open in your
- * browser" goes, when the office opens in a browser (openButtons). */
-export function joinPage(o: { nonce: string; office: string; base: string; download?: string; play?: string | null; theme?: string; full?: string | null }): string {
-  const join = `${o.base}/join`;
+/** The page at an office's own address (/join, where / leads): public and free of secrets (the office's name and
+ * address only). It is the invite of an office that keeps its own people. `home`: where they are kept elsewhere, their
+ * page there (Runtime.peoplePage: a hosted world's page at its hub). Nobody new comes in by this page then, so it
+ * welcomes who is in, and says where to go: the game, the board, and that page, which has the invite link. `play`:
+ * where "Open in your browser" goes, when the office opens in a browser (openButtons). */
+export function joinPage(o: { nonce: string; office: string; base: string; download?: string; play?: string | null; theme?: string; full?: string | null; home?: string | null }): string {
+  const join = `${o.base}/join`, home = safeHref(o.home || undefined), sport = isSportWorld(o.theme);
   const qr = qrSvg(join, `QR code of ${join}`);
   // a sport world is for friends who play; a full one says so before anyone installs anything
-  const lead = o.theme === 'soccer' || o.theme === 'padel'
-    ? `Your ${o.theme} world: move, log your active minutes and play matches with your friends.`
-    : 'Your team\'s office: see who is working on what, and what is waiting for you.';
+  const lead = sport ? `Your ${o.theme} club: move, log your active minutes and play matches with your friends.`
+    : home ? 'Your team\'s office: a fast answer on its board, and an approval you are asked for, earn points.'
+      : 'Your team\'s office: see who is working on what, and what is waiting for you.';
   // a sport world's page names the world (its heading), not the product (brand.ts)
   const body = `<div class="join center">
-${isSportWorld(o.theme) ? '' : brandLine(PRODUCT)}
-<p class="eyebrow">You are invited to</p>
-<h1>${esc(o.office)}</h1>
+${sport ? '' : brandLine(PRODUCT)}
+<p class="eyebrow">${home ? 'Welcome to' : 'You are invited to'}</p>
+<h1>${nameHtml(o.office)}</h1>
 <p class="lead">${esc(lead)}</p>
-${o.full ? `<p class="note bad" role="status">${esc(o.full)}</p>` : ''}
+${o.full && !home ? `<p class="note bad" role="status">${esc(o.full)}</p>` : ''}
 ${openButtons({ base: o.base, play: o.play, download: o.download, app: 'Open in Agent Office', downloadText: 'Download Agent Office' })}
+${home ? `<div class="row"><a class="button" href="/board">Open the board</a>
+<a class="button" href="${esc(home)}">People and the invite link</a></div>
+<p class="muted">Not in it yet? ${esc(o.full || 'Ask someone in it for the invite link.')}</p>` : ''}
 <div class="card">
-<label for="addr">Office address<span class="hint">In the app, choose Connect to an office and paste it.</span></label>
+<label for="addr">${sport ? 'Club' : 'Office'} address<span class="hint">For the app: paste it into the app's first screen and press Connect.</span></label>
 <div class="copy"><input type="text" id="addr" readonly value="${esc(o.base)}"><button type="button" data-copy="addr">Copy</button></div>
 </div>
 ${qr ? `<figure class="qr">${qr}<figcaption>Scan to open this page on your phone</figcaption></figure>` : ''}
 </div>`;
-  return shell({ nonce: o.nonce, title: `Join ${o.office}`, body, script: COPY_SCRIPT, look: 'site' });
+  return shell({ nonce: o.nonce, title: home ? nameIn(o.office) : `Join ${nameIn(o.office)}`, body, script: COPY_SCRIPT, look: 'site' });
 }
 
 /** The page of the sign-in with a code: the person checks (or types) the code, then signs in with GitHub. */
 export function devicePage(o: { nonce: string; office: string; code: string; csrf: string; error?: string; brand?: string }): string {
   return shell({
-    nonce: o.nonce, title: `Sign in to ${o.office}`, look: 'site', body: `${brandLine(o.brand ?? PRODUCT)}
-<h1>Sign in to ${esc(o.office)}</h1>
+    nonce: o.nonce, title: `Sign in to ${nameIn(o.office)}`, look: 'site', body: `${brandLine(o.brand ?? PRODUCT)}
+<h1>Sign in to ${nameHtml(o.office)}</h1>
 <p class="lead">Type the code your Agent Office app shows. Only go on if you started this sign-in yourself, on a device you hold: someone who sends you a code is trying to sign in as you.</p>
 ${o.error ? `<p class="note bad">${esc(o.error)}</p>` : ''}
 <form method="post" action="/oauth/device" class="card">
@@ -217,13 +229,13 @@ ${o.error ? `<p class="note bad">${esc(o.error)}</p>` : ''}
  * the sign-in was asked for. Approve or Deny (the token is also in a cookie of this browser). */
 export function deviceConfirmPage(o: { nonce: string; office: string; code: string; login: string; name: string | null; from: string; ago: string; token: string; brand?: string }): string {
   return shell({
-    nonce: o.nonce, title: `Sign in to ${o.office}?`, look: 'site', body: `${brandLine(o.brand ?? PRODUCT)}
+    nonce: o.nonce, title: `Sign in to ${nameIn(o.office)}?`, look: 'site', body: `${brandLine(o.brand ?? PRODUCT)}
 <h1>Sign in the app with code <span class="nb">${esc(o.code)}</span> as @${esc(o.login)}?</h1>
-<p class="lead">An Agent Office app asked to sign in to ${esc(o.office)} ${esc(o.ago)}, from the address ${esc(o.from)}. It shows the code <b class="nb">${esc(o.code)}</b>.</p>
+<p class="lead">An Agent Office app asked to sign in to ${nameHtml(o.office)} ${esc(o.ago)}, from the address ${esc(o.from)}. It shows the code <b class="nb">${esc(o.code)}</b>.</p>
 <p class="note">Approve only if you started this sign-in yourself and your device shows this code. If someone sent you the code, press Deny.</p>
 <form method="post" action="/oauth/device/confirm" class="card">
 <input type="hidden" name="token" value="${esc(o.token)}">
-<p>You are <b>${esc(o.name || o.login)}</b> (@${esc(o.login)} on GitHub).</p>
+<p>You are <b>${nameHtml(o.name || o.login)}</b> (@${esc(o.login)} on GitHub).</p>
 <div class="stack"><button class="primary big" name="action" value="approve">Approve</button><button class="big wide" name="action" value="deny">Deny</button></div>
 </form>`,
   });

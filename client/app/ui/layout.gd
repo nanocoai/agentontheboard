@@ -7,14 +7,21 @@ extends Node
 ## parts scale with the window from 1600 x 900, as before.
 ## --phone forces the phone layout (a phone-sized window on a computer, for pictures and checks); --insets=l,t,r,b
 ## adds a safe area in points (a notch and a home bar on a computer).
+## A phone's keyboard lies over the app, whose window stays as it is: what has a text field makes room for it (Sheet, the
+## connect screen), by `keyboard` and keyboard_moved. The HUD under it stays where it is.
 
 signal changed   ## the layout switched between desktop and phone, or the phone turned
+signal keyboard_moved   ## `keyboard` has another height: a phone's keyboard comes and goes over some frames
 
 const DESKTOP_BASE := Vector2i(1600, 900)
 
 var phone := false
 var landscape := false
 var insets := Vector4.ZERO   ## left, top, right, bottom of the safe area, in the 2D parts' units
+var keyboard := 0.0          ## how far up a phone's keyboard covers the screen now, in the 2D parts' units
+## The same in the window's pixels, as the system says it. Tests stand in for a keyboard here (headless there is none).
+var keyboard_px := func() -> int:
+	return DisplayServer.virtual_keyboard_get_height() if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) else 0
 var _updating := false
 
 
@@ -37,6 +44,18 @@ func ratio() -> float:
 		elif OS.has_feature("mobile") and dpi > 0.0:
 			s = dpi / 160.0
 	return maxf(1.0, s)
+
+
+## The keyboard is there for the field that has the focus: without one it is gone, or on its way out. Nothing moves under a
+## finger that is down: what it presses stays there, and a field does not take the move for a drag over its text.
+func _process(_delta: float) -> void:
+	var on := get_viewport().gui_get_focus_owner()
+	var px := maxi(0, keyboard_px.call()) if phone and (on is LineEdit or on is TextEdit) else 0
+	var now := px * get_viewport().get_visible_rect().size.y / maxf(1.0, get_window().size.y)
+	if is_equal_approx(now, keyboard) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	keyboard = now
+	keyboard_moved.emit()
 
 
 ## The bottom bar's height on the phone layout (the web's --bar: 68 points and the home bar).

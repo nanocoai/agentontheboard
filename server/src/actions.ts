@@ -10,6 +10,8 @@ import { featureOn, ACTIONS_BY_FEATURE, SPEND_ACTIONS, waitIdOf, seasonOpen, ask
 import { answerWhy } from './rules/why.ts';
 import { log, errMsg } from './log.ts';
 import { text as postText } from './board/board.ts';
+import { nameIn, sentenceLineText } from './one-line.ts';
+import { friendlyGame } from './shop-themes.ts';
 
 type Req = Record<string, unknown> & { spec: string; id: string; type: string };
 export interface ActionResult { spec: string; id: string; ok: boolean; duplicate?: boolean; error?: { code: string; message?: string }; coins?: number; cursor?: string }
@@ -19,7 +21,8 @@ class Refuse extends Error {
   code: string;
   constructor(code: string, message: string) { super(message); this.code = code; }
 }
-const refuse = (code: string, message: string): never => { throw new Refuse(code, message); };
+/** A refusal, said as a sentence on one line (one-line.ts sentenceLineText): a name in it is isolated (nameIn). */
+const refuse = (code: string, message: string): never => { throw new Refuse(code, sentenceLineText(message)); };
 
 interface Done { sections: Section[]; events?: StoredEvent[]; coinsChanged?: boolean }
 
@@ -107,7 +110,9 @@ export class Actions {
     if (!this.o.ids.people.has(p) || !this.o.ids.isPlayer(p)) refuse('not_found', 'There is no such person here.');
     return p;
   }
-  private name(p: string): string { return this.o.ids.firstName(p); }
+  /** A person's first name as a sentence says it: isolated (one-line.ts nameIn), so a name in another direction keeps
+   *  the sentence's order (the score after a Hebrew loser's name still reads "6–4", never "4–6"). */
+  private name(p: string): string { return nameIn(this.o.ids.firstName(p)); }
   /** Agents watch the office: they earn and lose coins by the rules, but never spend them (or bet them). */
   private isAgent(p: string): boolean { return this.o.cfg.people.find((x) => x.id === p)?.kind === 'agent'; }
   private gameEvent(kind: string, actor: string, id: string, text: string, extra: Record<string, unknown> = {}): StoredEvent[] {
@@ -135,9 +140,9 @@ export class Actions {
         if ((it.level_min || 1) > this.levelOf(me)) refuse('level_too_low', `You need level ${it.level_min}.`);
         this.need(me, it.price);
         S.run('INSERT INTO inventory (person, item, at, paid, via) VALUES (?,?,?,?,?)', me, it.id, iso(now), it.price, 'shop');
-        S.appendLedger({ id: `spend:buy:${me}:${it.id}`, person: me, at: iso(now), rule: 'buy', kind: 'spend', xp: 0, coins: -it.price, text: `Bought ${it.name}`, group_key: null, meta: { item: it.id } });
+        S.appendLedger({ id: `spend:buy:${me}:${it.id}`, person: me, at: iso(now), rule: 'buy', kind: 'spend', xp: 0, coins: -it.price, text: `Bought ${nameIn(it.name)}`, group_key: null, meta: { item: it.id } });
         if (it.slot && (it.auto_wear || !S.get('SELECT 1 FROM worn WHERE person = ? AND slot = ?', me, it.slot))) S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, it.slot, it.id);
-        return { sections: ['shop', 'scores', 'people'], events: this.gameEvent('purchase', me, `buy:${me}:${it.id}`, `${this.name(me)} bought ${it.name}`, { subject: { kind: 'other', ref: it.id, title: it.name } }), coinsChanged: true };
+        return { sections: ['shop', 'scores', 'people'], events: this.gameEvent('purchase', me, `buy:${me}:${it.id}`, `${this.name(me)} bought ${nameIn(it.name)}`, { subject: { kind: 'other', ref: it.id, title: it.name } }), coinsChanged: true };
       }
       case 'wear': {
         const it = this.item(r.item);
@@ -182,8 +187,8 @@ export class Actions {
         this.need(me, amt);
         const total = funded + amt;
         S.run('INSERT INTO upgrades (id, funded, done_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET funded = excluded.funded, done_at = excluded.done_at', u.id, total, total >= u.goal ? iso(now) : null);
-        S.appendLedger({ id: `spend:donate:${r.id}`, person: me, at: iso(now), rule: 'donate', kind: 'spend', xp: 0, coins: -amt, text: `Gave ${amt} to ${u.name || u.id}`, group_key: null, meta: { upgrade: u.id } });
-        return { sections: ['shop', 'scores'], events: this.gameEvent('donation', me, `donate:${r.id}`, total >= u.goal ? `${this.name(me)} gave ${amt} coins and unlocked ${u.name || u.id} for the office!` : `${this.name(me)} gave ${amt} coins to ${u.name || u.id}`, { subject: { kind: 'other', ref: u.id, title: u.name || u.id } }), coinsChanged: true };
+        S.appendLedger({ id: `spend:donate:${r.id}`, person: me, at: iso(now), rule: 'donate', kind: 'spend', xp: 0, coins: -amt, text: `Gave ${amt} to ${nameIn(u.name || u.id)}`, group_key: null, meta: { upgrade: u.id } });
+        return { sections: ['shop', 'scores'], events: this.gameEvent('donation', me, `donate:${r.id}`, total >= u.goal ? `${this.name(me)} gave ${amt} coins and unlocked ${nameIn(u.name || u.id)} for the office!` : `${this.name(me)} gave ${amt} coins to ${nameIn(u.name || u.id)}`, { subject: { kind: 'other', ref: u.id, title: u.name || u.id } }), coinsChanged: true };
       }
       case 'rent_room': {
         const R = cfg.shop.rooms;
@@ -257,15 +262,17 @@ export class Actions {
         const to = this.player(r.person);
         if (to === me) refuse('invalid', 'Pick someone else.');
         if (this.isAgent(to)) refuse('invalid', `${this.name(to)} is an agent; agents do not bet coins.`);
-        const stake = Number(r.stake ?? M.stake_min);
-        if (!Number.isInteger(stake) || stake < M.stake_min || stake > M.stake_max) refuse('invalid', `Bet ${M.stake_min} to ${M.stake_max} coins.`);
+        const stake = Number(r.stake ?? M.stake_min), friendly = friendlyGame(M, stake);
+        if (!friendly && (!Number.isInteger(stake) || stake < M.stake_min || stake > M.stake_max)) refuse('invalid', `Bet ${M.stake_min} to ${M.stake_max} coins.`);
         if (M.clean_desk) {
           const mine = this.waitsOn(me), theirs = this.waitsOn(to);
           if (mine) refuse('locked', `Answer ${mine} wait${mine > 1 ? 's' : ''} to unlock matches.`);
           if (theirs) refuse('locked', `${this.name(to)} has open waits.`);
         }
-        this.need(me, stake);
-        if (this.coinsOf(to) < stake) refuse('not_enough_coins', `${this.name(to)} does not have ${stake} coins.`);
+        if (!friendly) {
+          this.need(me, stake);
+          if (this.coinsOf(to) < stake) refuse('not_enough_coins', `${this.name(to)} does not have ${stake} coins.`);
+        }
         const busy = (p: string): boolean => !!S.get("SELECT 1 FROM challenges WHERE state IN ('open','accepted') AND (from_p = ? OR to_p = ?)", p, p);
         if (busy(me)) refuse('invalid', 'You are already in a match.');
         if (busy(to)) refuse('invalid', `${this.name(to)} is already in a match.`);
@@ -307,7 +314,8 @@ export class Actions {
           ghost = true;
         }
         const loser = winner === a ? b : a;
-        const pot = Math.min(Number(c.stake), this.coinsOf(loser));
+        const friendly = friendlyGame(M, Number(c.stake));
+        const pot = friendly ? 0 : Math.min(Number(c.stake), this.coinsOf(loser));
         const score = r.score ? String(r.score).slice(0, 20) : null;
         // a report without a mode keeps the first rule: every match that was not a ghost counts as live
         const live = ghost ? false : mode ? mode === 'live' : true;
@@ -316,10 +324,10 @@ export class Actions {
         S.run('INSERT INTO match_reports (challenge, person, winner, at, mode) VALUES (?,?,?,?,?)', String(c.id), me, winner, iso(now), ghost ? 'ghost' : mode);
         S.run('INSERT INTO match_results (id, challenge, at, winner, loser, score, ghost, live, pot) VALUES (?,?,?,?,?,?,?,?,?)', `r_${c.id}`, String(c.id), iso(now), winner, loser, score, ghost ? 1 : 0, live ? 1 : 0, pot);
         if (pot > 0) {
-          S.appendLedger({ id: `match:${c.id}:won`, person: winner, at: iso(now), rule: 'match_won', kind: 'gift', xp: 0, coins: pot, text: `${game}: beat ${this.name(loser)}${score ? ' ' + score : ''}${ghost ? ' (ghost match)' : ''}`, group_key: null });
-          S.appendLedger({ id: `match:${c.id}:lost`, person: loser, at: iso(now), rule: 'match_lost', kind: 'gift', xp: 0, coins: -pot, text: `${game}: lost to ${this.name(winner)}`, group_key: null });
+          S.appendLedger({ id: `match:${c.id}:won`, person: winner, at: iso(now), rule: 'match_won', kind: 'gift', xp: 0, coins: pot, text: `${nameIn(game)}: beat ${this.name(loser)}${score ? ' ' + score : ''}${ghost ? ' (ghost match)' : ''}`, group_key: null });
+          S.appendLedger({ id: `match:${c.id}:lost`, person: loser, at: iso(now), rule: 'match_lost', kind: 'gift', xp: 0, coins: -pot, text: `${nameIn(game)}: lost to ${this.name(winner)}`, group_key: null });
         }
-        S.run('INSERT OR IGNORE INTO owes (id, person, to_p, at, until, state, pr_event) VALUES (?,?,?,?,?,?,?)', `o_${c.id}`, loser, winner, iso(now), iso(now + M.review_owed_hours * HOUR), 'open', this.o.lastPullRequest(winner, now));
+        if (!friendly) S.run('INSERT OR IGNORE INTO owes (id, person, to_p, at, until, state, pr_event) VALUES (?,?,?,?,?,?,?)', `o_${c.id}`, loser, winner, iso(now), iso(now + M.review_owed_hours * HOUR), 'open', this.o.lastPullRequest(winner, now));
         return { sections: ['matches', 'scores'], events: this.gameEvent('match_result', winner, `result:${c.id}`, `${this.name(winner)} beat ${this.name(loser)}${score ? ' ' + score : ''}`, { targets: [loser] }), coinsChanged: true };
       }
       case 'buy_collectible': {
@@ -330,10 +338,10 @@ export class Actions {
         if ((card.level_min || 1) > this.levelOf(me)) refuse('level_too_low', `You need level ${card.level_min}.`);
         this.need(me, card.price);
         S.run('INSERT INTO inventory (person, item, at, paid, via) VALUES (?,?,?,?,?)', me, card.id, iso(now), card.price, 'collectible');
-        S.appendLedger({ id: `spend:card:${card.id}`, person: me, at: iso(now), rule: 'buy_collectible', kind: 'spend', xp: 0, coins: -card.price, text: `Collected ${card.name || card.id}`, group_key: null, meta: { card: card.id } });
+        S.appendLedger({ id: `spend:card:${card.id}`, person: me, at: iso(now), rule: 'buy_collectible', kind: 'spend', xp: 0, coins: -card.price, text: `Collected ${nameIn(card.name || card.id)}`, group_key: null, meta: { card: card.id } });
         const sections: Section[] = ['collectibles', 'scores', 'shop'];
         if (this.roomForCards(me, now)) sections.push('rooms');
-        return { sections, events: this.gameEvent('collectible_bought', me, `card:${card.id}`, `${this.name(me)} collected ${card.name || card.id}`, { subject: { kind: 'other', ref: card.id, title: card.name || card.id } }), coinsChanged: true };
+        return { sections, events: this.gameEvent('collectible_bought', me, `card:${card.id}`, `${this.name(me)} collected ${nameIn(card.name || card.id)}`, { subject: { kind: 'other', ref: card.id, title: card.name || card.id } }), coinsChanged: true };
       }
     }
     return refuse('invalid', 'Unknown action.');

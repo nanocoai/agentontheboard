@@ -1,7 +1,7 @@
 {
   "spec": "agent-office-feed/0.1",
   "generated_at": "2030-01-15T20:00:00Z",
-  "cursor": "82.1",
+  "cursor": "83.1",
   "viewer": {
     "person": "ben",
     "roles": ["member"],
@@ -64,8 +64,8 @@
       {
         "id": "show_the_proof",
         "kind": "proofs",
-        "title": "Show the proof",
-        "text": "1 approved proof",
+        "title": "Show what you did",
+        "text": "1 approved activity",
         "goal": 1,
         "coins": 15,
         "progress": {"ana": 0, "ben": 0, "cleo": 0, "dev": 0, "eva": 0, "finn": 0, "gil": 0},

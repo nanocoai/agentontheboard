@@ -172,6 +172,8 @@ hello:
   max_coins: 50
 
 # Small matches between two people (padel). The winner takes the pot (their stake back plus the loser's).
+# friendly: whether two people may also play without a bet (no coins move, no review is owed, no crown). Not set here: yes
+# in a club, whose newcomers have no coins yet, and no in an office.
 matches:
   game: padel
   stake_min: 1

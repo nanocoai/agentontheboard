@@ -13,8 +13,17 @@ export const KINDS = ['soccer', 'padel', 'tennis', 'squash', 'badminton', 'baske
 /** One of KINDS. */
 export const isKind = (k: unknown): k is string => typeof k === 'string' && (KINDS as readonly string[]).includes(k);
 export const kindOf = (k: string): string => (isKind(k) ? k : 'other');
+/** KINDS with `first` in front when it is one: a club's own sport leads its proof form, as in the apps. */
+export const kindsFrom = (first: string): string[] => [...new Set([first, ...KINDS])].filter(isKind);
 /** A kind in words: "martial arts", and "activity" for other. */
 export const kindWords = (k: string): string => (k === 'other' ? 'activity' : k.replace(/_/g, ' '));
+/** A kind's name in the proof form's list, as the apps have it (activity_kinds.gd, NAMES): "Martial arts", "Other". */
+export const kindName = (k: string): string => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ');
+/** The example in the proof form's note, for a kind, as the apps have it (activity_kinds.gd, note_example): not every
+ *  sport is played in sets. `other`: any other kind's. */
+export const NOTE_EXAMPLES: Record<string, string> = { soccer: 'Five-a-side with Sam', padel: 'Two sets with Sam', tennis: 'Two sets with Sam', other: 'Together with Sam' };
+/** Minutes as the apps write them: "34 min", "3 h", "3 h 10 min". */
+export const minutesWords = (n: number): string => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ''}`);
 /** A kind as sent: a short lower-case word. */
 export const KIND_WORD = /^[a-z][a-z0-9_]{0,31}$/;
 
@@ -75,6 +84,16 @@ export function countedMinutes(d: DayMinutes, r: SportRules): number {
   let sum = 0;
   for (const s of SOURCES) sum += Math.max(0, d[s] || 0) * (r.percent[s] ?? 0);
   return Math.max(0, Math.min(r.daily_cap_minutes, Math.floor(sum / 100)));
+}
+/** A day's counted minutes in words, for its ledger line: "45 min", or "31 min (45 min at 70 %)" when a source's
+ *  minutes do not count in full. A proof says the minutes it claims and the points say what counts of them: the two
+ *  numbers meet here. Sources with the same percent are added up. */
+export function countedWords(d: DayMinutes, r: SportRules): string {
+  const counted = countedMinutes(d, r), at = new Map<number, number>();
+  for (const s of SOURCES) if ((d[s] || 0) > 0) at.set(r.percent[s] ?? 0, (at.get(r.percent[s] ?? 0) || 0) + d[s]!);
+  if ([...at.keys()].every((p) => p === 100)) return `${counted} min`;
+  const sum = Math.floor([...at].reduce((n, [p, min]) => n + p * min, 0) / 100);
+  return `${counted} min (${[...at].map(([p, min]) => (p === 100 ? `${min} min` : `${min} min at ${p} %`)).join(' + ')}${sum > counted ? `, at most ${r.daily_cap_minutes} a day` : ''})`;
 }
 export const dayXp = (counted: number, r: SportRules): number => counted * r.per_minute;
 export const isActive = (counted: number, r: SportRules): boolean => counted >= r.active_day_minutes;

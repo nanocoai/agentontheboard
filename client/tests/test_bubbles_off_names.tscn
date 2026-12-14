@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/test_bubbles_off_names.gd" id="1"]
+
+[node name="TestBubblesOffNames" type="Node"]
+script = ExtResource("1")

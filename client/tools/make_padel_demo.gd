@@ -5,7 +5,8 @@ extends SceneTree
 ## morning's practice against the bots and last Saturday's weekly match played (the newest one's best points replay),
 ## and the next weekly match. Until servers send world matches, this is how the club's matches can be seen. The rest
 ## is a club's as a sport world's server sends it (_club): the sport levels and rules, the shop's things for a padel
-## club, and the club's own news; a friend plays as themselves (no avatar name of their own).
+## club, and the club's own news, with the weekly match's line among them (_news_of); a friend plays as themselves (no
+## avatar name of their own).
 ##   Godot --headless --path client --script res://tools/make_padel_demo.gd
 
 const StandIn := preload("res://tools/padel_stand_in.gd")
@@ -42,7 +43,7 @@ const OFFICE_TABS := ["desk", "furniture", "smack"]
 ## The club's own news (an admin's, config whats_new).
 const NEWS := [
 	{"id": "n-1", "at": "2030-01-06T12:00:00Z", "kind": "new", "title": "Court 2 takes challenges",
-		"body": "Tap court 2 and challenge a friend: 20 coins each, and the loser buys the coffee."},
+		"body": "Tap court 2 and challenge a friend: a friendly game, or 20 coins each and the loser buys the coffee."},
 	{"id": "n-2", "at": "2030-01-05T09:00:00Z", "kind": "new", "title": "Saturday doubles",
 		"body": "The weekly match is on Saturday at 10:00. The teams come out balanced."},
 	{"id": "n-3", "at": "2030-01-04T18:00:00Z", "kind": "note", "title": "No phone tracker?",
@@ -142,6 +143,9 @@ func _init() -> void:
 	m["world"] = {"sport": "padel", "format": StandIn.FORMAT.duplicate(), "mode": "balance", "teams": [home, away],
 		"bots": bots, "calendar": [{"day": "sat", "time": "10:00"}], "rewards": rewards,
 		"next": next, "live": live, "played": [practice, weekly]}
+	var news: Array = f["whats_new"]
+	news.append(_news_of(weekly))
+	news.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["at"]) > String(b["at"]))
 	# one moment a line: the timelines stay short to read and to diff
 	var tls := {}
 	for mm: Dictionary in [live, practice, weekly]:
@@ -207,6 +211,7 @@ func _club(f: Dictionary) -> void:
 	for ow: Dictionary in (f["matches"] as Dictionary).get("owes", []):
 		if String(ow.get("state", "")) == "paid":
 			ow["state"] = "lapsed"
+	((f["matches"] as Dictionary)["rules"] as Dictionary)["friendly"] = true   # a club's two people may play without a bet
 
 
 ## A level from XP on the sport levels: {n, name, progress to the next, next_xp} (the last level has no next).
@@ -240,6 +245,23 @@ func _bot_side(list: Array, bots: Array) -> Dictionary:
 				players.append({"id": b["id"], "bot": true, "name": b["name"], "cast": b["cast"], "level": b["level"],
 					"role": e[1], "stats": b["stats"]})
 	return {"team": "bots", "name": "Bots", "colour": "#7d8796", "players": players, "bench": [], "bots_only": true}
+
+
+## A played match's line in What's new, as a server writes it (server/src/matches/world.ts, newsDoc): the winner first,
+## each name isolated (U+2068 and U+2069).
+static func _news_of(mt: Dictionary) -> Dictionary:
+	var sides: Array = [mt["home"], mt["away"]]
+	var games: Array = (mt["sets"][0] as Array).duplicate()
+	if String(mt["away"]["team"]) == String(mt["winner"]):
+		sides.reverse()
+		games.reverse()
+	var best := ""
+	for fr: Array in FRIENDS:
+		if fr[0] == mt["best"]:
+			best = fr[1]
+	return {"id": "match:" + String(mt["id"]), "at": mt["ends_at"], "kind": "match",
+		"title": "\u2068%s\u2069 beat \u2068%s\u2069 %d–%d. Player of the match: \u2068%s\u2069" % [sides[0]["name"], sides[1]["name"],
+			games[0], games[1], best]}
 
 
 ## The player of the match: the person who won the most points themselves, on the winning side when a person

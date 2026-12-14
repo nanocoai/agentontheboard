@@ -133,5 +133,6 @@ class RestConnector implements Connector {
   }
 }
 
-registerConnector('webhook', (ctx) => new WebhookConnector(ctx));
-registerConnector('rest', (ctx) => new RestConnector(ctx));
+// both can say who was seen (presence, last_seen): whether a tool does so is not known before its first document
+registerConnector('webhook', (ctx) => new WebhookConnector(ctx), { saysWhoWasSeen: true });
+registerConnector('rest', (ctx) => new RestConnector(ctx), { saysWhoWasSeen: true });

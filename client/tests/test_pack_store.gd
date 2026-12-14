@@ -26,7 +26,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await process_frame   # the tree runs from the first frame on: HTTPRequest needs it
+	await process_frame   # the tree runs from the first frame on: a request needs it
 	var started := Time.get_ticks_msec()
 	_rm_tree(ProjectSettings.globalize_path(CACHE))
 	_safety_cases()

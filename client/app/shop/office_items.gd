@@ -30,6 +30,8 @@ func setup(o: Office) -> void:
 
 
 func _on_feed_changed(sections: PackedStringArray) -> void:
+	if not office.people_in() and AppQuit.cold_loading():
+		return   # a first start still loads people: the office dresses everyone once they are in (decision 98)
 	if "shop" in sections or "people" in sections or "office" in sections or "collectibles" in sections:
 		sync()
 
@@ -424,7 +426,7 @@ static func donor_lines(up: Dictionary) -> Array:
 		return int(d[a]) > int(d[b]) or (int(d[a]) == int(d[b]) and String(a) < String(b)))
 	var out: Array = []
 	for i in ids.size():
-		out.append("#%d %s · %d 🪙" % [i + 1, Words.name_of(String(ids[i])), int(d[ids[i]])])
+		out.append(WorldWords.sentence("#%d %s · %d 🪙" % [i + 1, WorldWords.name_in(Words.name_of(String(ids[i]))), int(d[ids[i]])]))
 	return out
 
 

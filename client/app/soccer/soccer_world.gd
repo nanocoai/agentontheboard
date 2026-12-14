@@ -16,21 +16,35 @@ extends SportWorld
 ##                                 sees it, x along the length from the left goal line, y across from the far
 ##                                 touchline) in the pitch's frame; to_timeline(p) is the other way
 ##   crowd.hold(ids) / release(ids)  take people out of the stands for the match, and give them back
+##   route(from, to)               a walk to a place on the pitch or off it goes over its rail with a hop (PitchWay)
 ##   crowd.bench_seat(team, i)     a substitute's seat on a bench
-##   camera_rig.view("broadcast")  the broadcast view (WorldCamera)
+##   camera_rig.view("broadcast")  the broadcast view (WorldCamera): the club opens in it while a match is on
+## A live match is drawn there for everyone in the club (SoccerLive, `live_match`); the watch takes it over while it is
+## open.
 
-## Where the scoreboard's words go on its face (fractions of the face's size from its top left) and their sizes.
-const BOARD_ROWS := {"name": [0.5, 0.2, 0.17], "teams": [0.5, 0.56, 0.15], "score": [0.5, 0.82, 0.2]}
+## Where the scoreboard's words go on its face (fractions of the face's size from its top left) and their sizes. The
+## clock (a live match's minute) stands beside the score.
+const BOARD_ROWS := {"name": [0.5, 0.2, 0.17], "teams": [0.5, 0.56, 0.15], "score": [0.5, 0.82, 0.2], "clock": [0.83, 0.82, 0.14]}
+## The viewer's own place (front_places) on the stadium's ground: between the pitch's fence and the drinks kiosk, in the
+## middle of the overview; in the broadcast view by the halfway line, before the stand.
+const FRONT := {"default": Vector3(17.6, 0, -7.4), "broadcast": Vector3(0, 0, -11.2)}
 
 var area: Dictionary = {}          ## the layout's match_area, read: {centre, size, yaw, goal, goal_a, goal_b, ...}
 var pitch: Node3D                  ## the pitch's anchor (match_area): the match view adds its nodes here
 var turf: PitchTurf                ## the pitch's turf over the ground's grass and lines (docs/pitch-turf.md), or null
 var rough: RoughGrass              ## the rough grass round the pitch, with the paths people wear (docs/pitch-turf.md), or null
 var lamps: ClubLamps               ## the club's warm lamps in the evening (the terrace, the warm-up), or null
+var live_match: SoccerLive         ## the match being played, on the pitch
 var _extras: Node3D
+var _ball: SoccerMatchView         ## a match's ball, out of sight but for _before_shown
 var _board: Dictionary = {}        ## the scoreboard's labels
 var _club_sign: Label3D
 var _board_shows: Dictionary = {}  ## what the scoreboard shows instead of the feed's (show_on_board), or {}
+var _board_timer: Timer            ## the live match's next moment, when the scoreboard changes (LiveScore)
+
+
+func front_places() -> Dictionary:
+	return FRONT
 
 
 func _build_world() -> Node3D:
@@ -46,14 +60,68 @@ func _build_world() -> Node3D:
 	turf = PitchTurf.dress(_extras, pitch, area, floors_root, $Evening as EveningCycle)
 	rough = RoughGrass.dress(_extras, floors_root, layout, PackIndex.pack_dir(layout_pack), $Evening as EveningCycle, area)
 	lamps = ClubLamps.dress(_extras, layout, $Evening as EveningCycle)
+	NearLeaves.dress(_extras, floors_root, camera_rig as WorldCamera)
+	_ball = SoccerMatchView.new()
+	_ball.only_ball()
+	_ball.visible = false
+	_extras.add_child(_ball)
 	people_ready.connect(_warm_people, CONNECT_ONE_SHOT)   # the people's own shaders for the evening
 	_build_scoreboard()
 	_build_club_sign()
+	_board_timer = LiveScore.timer(_extras, refresh_words)
 	refresh_words()
 	Feed.changed.connect(func(s: PackedStringArray) -> void:
 		if "matches" in s or "office" in s:
 			refresh_words())
+	live_match = SoccerLive.new(self)
+	add_child(live_match)
 	return _extras
+
+
+## The club opens looking at its pitch while a match is on.
+func _first_view() -> String:
+	return "broadcast" if not SoccerLive.match_now().is_empty() else ""
+
+
+## Someone comes in: a player of the match that is on comes in on the pitch (SoccerLive.person_in).
+func _spawn(job: Dictionary, i: int) -> OfficeCharacter:
+	var c := super(job, i)
+	if c != null and live_match != null:
+		live_match.person_in(String((job["person"] as Dictionary)["id"]))
+	return c
+
+
+## The way between two places in the world, as in any world; to a place on the pitch or from one it goes over the pitch's
+## rail with a hop (PitchWay).
+func route(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var a := to_pitch(from)
+	var b := to_pitch(to)
+	if not (PitchWay.inside(a) or PitchWay.inside(b)):
+		return super(from, to)
+	var out := PackedVector3Array()
+	for p in PitchWay.hopped(PitchWay.between(a, b, _ground_way, _open_grass())).slice(1):
+		out.append(to_world(p))
+	return out
+
+
+## The ways on to the pitch from a place in the world, as far as its rail (PitchWay.starts), in the pitch's frame.
+func ways_on(from: Vector3) -> Array[Dictionary]:
+	return PitchWay.starts(to_pitch(from), _ground_way, _open_grass())
+
+
+## Where people stand about on open grass, in the pitch's frame: from there it is straight to the pitch.
+func _open_grass() -> Array[AABB]:
+	var out: Array[AABB] = []
+	for r in rooms_of("warmup") + rooms_of("standing"):
+		out.append(pitch.global_transform.affine_inverse() * WorldCrowd._box(r))
+	return out
+
+
+func _ground_way(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for p in super.route(to_world(from), to_world(to)):
+		out.append(to_pitch(p))
+	return out
 
 
 ## The web build's shaders for the evening's lamps (the floodlights and the club's), built while the club loads and
@@ -61,8 +129,26 @@ func _build_world() -> Node3D:
 ## changes no pixel; the web only): the floors' and the extras' before the club shows, and the people's once they have
 ## landed (they drop in from above the view, where nothing of them is drawn), one mesh at a time
 ## (EveningCycle.warm_meshes: on screen, a frame that builds all of theirs would be a hitch).
+## The match's ball, too, lies on the pitch for these frames, with its marks on the grass: the first match's would come
+## with a hitch of a quarter of a second. (The other renderers build them with the rest of the extras: PipelineWarmer.)
 func _before_shown() -> void:
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility" and DisplayServer.get_name() != "headless":
+		_ball.global_transform = Transform3D(Basis.IDENTITY, _pitch_in_view())
+		_ball.visible = true
+		for i in 2:
+			await RenderingServer.frame_post_draw
 	await _warm_evening()
+	_ball.visible = false
+
+
+## A place on the pitch that the camera sees now (the centre spot when it sees none of it).
+func _pitch_in_view() -> Vector3:
+	for x: float in [0.0, 0.25, -0.25, 0.5, -0.5]:
+		for z: float in [0.0, 0.5, -0.5]:
+			var p := to_world(Vector3(x * (area["size"] as Vector2).x, 0.0, z * (area["size"] as Vector2).y))
+			if camera_rig.camera.is_position_in_frustum(p):
+				return p
+	return pitch.global_position
 
 
 func _warm_people() -> void:
@@ -146,7 +232,8 @@ func to_pitch(p: Vector3) -> Vector3:
 
 
 ## The scoreboard's and the clubhouse's words from the feed: the world's name, the teams and the score (the match being
-## played, else the last result, else the next match at 0-0: WorldFeed.scoreboard).
+## played with its minute, else the last result, else the next match at 0-0: WorldFeed.scoreboard). While a match is on it
+## reads them again at each of its moments, also while nobody watches it.
 func refresh_words() -> void:
 	var name := String(Feed.office().get("name", "Soccer club"))
 	if _club_sign != null:
@@ -155,13 +242,15 @@ func refresh_words() -> void:
 		return
 	var sb := WorldFeed.scoreboard() if _board_shows.is_empty() else _board_shows
 	(_board["name"] as Label3D).text = name.to_upper()
-	(_board["teams"] as Label3D).text = "%s   v   %s" % [String(sb["home"]).to_upper().left(10), String(sb["away"]).to_upper().left(10)]
+	(_board["teams"] as Label3D).text = WorldWords.sentence("%s   v   %s" % [WorldWords.name_in(String(sb["home"]).to_upper().left(10)), WorldWords.name_in(String(sb["away"]).to_upper().left(10))])
 	var sc: Array = sb["score"]
 	(_board["score"] as Label3D).text = "%d  –  %d" % [int(sc[0]), int(sc[1])]
 	(_board["score"] as Label3D).modulate = Color("ff5c6c") if bool(sb["live"]) else Color("ffd166")
+	(_board["clock"] as Label3D).text = String(sb.get("clock", ""))
+	LiveScore.wait_for(_board_timer, float(sb.get("next", 0.0)))
 
 
-## The scoreboard shows `sb` ({home, away, score: [a, b], live}, as WorldFeed.scoreboard) instead of the feed's: the
+## The scoreboard shows `sb` ({home, away, score: [a, b], live, clock}, as WorldFeed.scoreboard) instead of the feed's: the
 ## match view's match while it is open (SoccerWatch), so a match watched again does not give its result away. {}
 ## gives the board back to the feed.
 func show_on_board(sb: Dictionary) -> void:

@@ -3,17 +3,20 @@ extends Control
 ## Padel in the office (the reference game's padel module): a tap on the court opens the challenge panel (the
 ## clean-desk rule); the court's sign says how to play, or what to answer first (a click on a locked sign opens the
 ## waits); bubbles over the challenged people's desks (a match on, challenged you, a ghost match ready, challenged
-## by …); the invite card on the challenged person's own screen (Accept & play, Not now); the champion's crown for a
+## by …); the invite card on the challenged person's own screen (Accept & play, Not now), and in a club (hears_more) on
+## the challenger's once they accepted, or on either's while the other waits in the game (Play live, Not now); the
+## champion's crown for a
 ## day, with its tag; and in TV mode the newest padel line as a lower third. A mark goes over the person, above their
 ## name pill, while they are in the office, else over their desk; the crown floats over the champion, above their name
-## pill (and what they are saying), else over their desk (as the reference game's). The courtside TV is PadelTv, the panel PadelSheet, the game PadelGame.
+## pill (and what they are saying), else over their desk (as the reference game's). Marks that would lie on each other
+## make way (keep_apart). The courtside TV is PadelTv, the panel PadelSheet, the game PadelGame.
 ## The state is the feed's matches section (the server settles every action); the actions are challenge, accept
 ## and decline (the game sends match_result).
 
 const BETS := [5, 10, 20, 40, 80]
 ## The reference game's rules, for an office that sends none (feed matches.rules).
 const RULES := {"stake_min": 1, "stake_max": 500, "clean_desk": true, "ghost_after_minutes": 3, "away_minutes": 30,
-	"champion_hours": 24, "review_owed_hours": 2, "review_reward_coins": 4, "challenge_expires_hours": 24}
+	"champion_hours": 24, "review_owed_hours": 2, "review_reward_coins": 4, "challenge_expires_hours": 24, "friendly": false}
 const LIME := Color("d8f03c")
 const NAVY := Color("1b2238")
 const NIGHT := Color(0.067, 0.098, 0.18, 0.9)
@@ -27,6 +30,13 @@ const CROWN_Y := 2.0                   ## the floating crown, metres over the de
 const CROWN_DESK := 1.25               ## the floating crown's size
 const CROWN_PX := 22.0                 ## the crown over a person: its height on screen, between their name pill and its tag
 const CROWN_H := 0.355                 ## the crown's own height (metres at scale 1; its origin is 0.065 over its rim)
+const MARK_FS := 13                    ## a mark's text, and its smaller part's
+const MARK_FS_SMALL := 12
+const MARK_POINT := 6.0                ## a mark's point under its pill (px)
+const MARK_END := 14.0                 ## how near the pill's ends its point may go
+const MARK_GAP := 4.0                  ## between two marks
+const MARK_STEP := 12.0                ## a step up this small keeps a mark over its place
+const HEARD_MS := 5000                 ## who waits in a match's lobby says so every 1.3 s (PadelLive.HI_EVERY_MS)
 
 var office: Office
 var hud: Hud
@@ -36,13 +46,19 @@ var _crown: Node3D
 var _crown_light: OmniLight3D
 var _invite: PanelContainer
 var _invite_for := ""
+var _invite_c: Dictionary = {}          ## the challenge the card is about now
+var _invite_says: Label
+var _invite_told := ""                  ## the card a toast told of already, while a panel covered its place
 var _snoozed: Dictionary = {}
+var _heard: Dictionary = {}             ## a match's id -> when the other player was last heard in its game (ms)
+var _asked: Dictionary = {}             ## the viewer's own challenges: id -> the state it had
 var _bubbles: Array[Dictionary] = []   ## {who, pos: Vector3 (their desk's), text, small, kind}
 var _champ := ""                        ## the champion, when the office shows the crown
 var _tag := ""                          ## the champion's tag ("" when nobody is champion)
 var _tag_pos := Vector3.ZERO
 var _invite_want := false               ## an invite is due (it shows while no panel is open, outside TV mode)
 var _lifts: Dictionary = {}             ## person id -> [how far their marks sit over their head now (px, eased), frame]
+var _ways: Dictionary = {}              ## a mark's id -> how far it has made way for the others now (px, eased)
 var _crown_over := false                ## the crown floats over the champion (they are in the office)
 var _lower: Dictionary = {}             ## TV mode: the newest line
 var _t := 0.0
@@ -75,6 +91,17 @@ static func rules() -> Dictionary:
 	if typeof(sent) == TYPE_DICTIONARY:
 		r.merge(sent, true)
 	return r
+
+
+## Whether two people may play here without a bet (a friendly game: a challenge whose stake is 0): nobody needs a coin
+## for it, and it pays, owes and crowns nobody (a club has them: matches.rules.friendly).
+static func friendly() -> bool:
+	return bool(rules().friendly)
+
+
+## A challenge's stake, as its mark, its row and the TV say it: "20 ¢ each", or a game without a bet.
+static func stake_text(stake: int) -> String:
+	return "%d %s each" % [stake, Ui.coin_symbol()] if stake > 0 else "a friendly game"
 
 
 ## Challenges still in play (open or accepted), newest first.
@@ -146,18 +173,42 @@ static func ago(seconds: float) -> String:
 	return "%d min" % m if m < 60 else "%dh" % roundi(m / 60.0)
 
 
+## How long ago, in a sentence: "just now", "4 min ago", "3h ago".
+static func when(seconds: float) -> String:
+	return "just now" if seconds < 30.0 else ago(seconds) + " ago"
+
+
 static func plural(n: int, word: String) -> String:
 	return "%d %s%s" % [n, word, "" if n == 1 else "s"]
 
 
-## The court's sign.
+## The court's sign. A match that waits for the viewer comes before a new challenge: one who left it by mistake has its way
+## back there, on a button (the mark over the other player's head is no button).
 static func sign_text(me: String) -> String:
 	if me.is_empty():
 		return "🎾 Padel · tap the court"
 	var n := waits_on(me)
 	if n > 0:
 		return "🔒 Answer %s to unlock padel" % plural(n, "wait")
-	return "🎾 Tap the court to challenge"
+	var c := my_match(me)
+	if c.is_empty():
+		return "🎾 Tap the court to challenge"
+	if String(c.get("state", "")) == "accepted":
+		return WorldWords.sentence("🎾 Your match vs %s is on · tap to play" % WorldWords.name_in(
+			who(String(c.get("to", "")) if String(c.get("from", "")) == me else String(c.get("from", "")))))
+	return WorldWords.sentence("👻 Your ghost match vs %s is ready · tap to play" % WorldWords.name_in(agent_name(String(c.get("to", "")))))
+
+
+## A challenge of the viewer's that they can play now: an accepted one, or theirs that nobody answered (ghost_ok). {}
+## where there is none.
+static func my_match(me: String) -> Dictionary:
+	var ready := {}
+	for c: Dictionary in challenges():
+		if String(c.get("state", "")) == "accepted" and me in [String(c.get("from", "")), String(c.get("to", ""))]:
+			return c
+		if ready.is_empty() and String(c.get("from", "")) == me and ghost_ok(c):
+			ready = c
+	return ready
 
 
 ## The bubble over a challenged person's desk: {text, small, kind: accepted, ghost or ""}.
@@ -166,12 +217,13 @@ static func bubble(c: Dictionary, me: String) -> Dictionary:
 	var b := String(c.get("to", ""))
 	var stake := int(c.get("stake", 0))
 	if String(c.get("state", "")) == "accepted":
-		return {"text": "🎾 vs %s · match on" % who(a), "small": "", "kind": "accepted"}
+		return {"text": WorldWords.sentence("🎾 vs %s · match on" % WorldWords.name_in(who(a))), "small": "", "kind": "accepted"}
 	if b == me:
-		return {"text": "🎾 %s challenged you" % who(a), "small": "%d %s" % [stake, Ui.coin_symbol()], "kind": ""}
+		return {"text": WorldWords.sentence("🎾 %s challenged you" % WorldWords.name_in(who(a))),
+			"small": "%d %s" % [stake, Ui.coin_symbol()] if stake > 0 else stake_text(0), "kind": ""}
 	if a == me and ghost_ok(c):
 		return {"text": "👻 ghost match ready", "small": agent_name(b), "kind": "ghost"}
-	return {"text": "🎾 challenged by %s" % who(a), "small": "%d %s each" % [stake, Ui.coin_symbol()], "kind": ""}
+	return {"text": WorldWords.sentence("🎾 challenged by %s" % WorldWords.name_in(who(a))), "small": stake_text(stake), "kind": ""}
 
 
 ## The courtside TV's lines, newest first: the last 3 results, 3 challenges in play, 2 open review debts and the
@@ -190,18 +242,19 @@ static func tv_lines() -> Array:
 		var res := r as Dictionary
 		var ghost := bool(res.get("ghost", false))
 		var l := String(res.get("loser", ""))
-		var sub := "+%d %s" % [int(res.get("stake", res.get("pot", 0))) * 2, coin]
+		var stake := int(res.get("stake", res.get("pot", 0)))
+		var sub := "+%d %s" % [stake * 2, coin] if stake > 0 else stake_text(0)
 		if ghost:
-			sub += WorldWords.of(" · ghost match vs %s's AI", [agent_name(l)])
-		sub += " · %s ago" % ago(now - Feed.parse_time(String(res.get("at", ""))))
+			sub += WorldWords.of(" · ghost match vs %s's AI", [WorldWords.name_in(agent_name(l))])
+		sub += " · " + when(now - Feed.parse_time(String(res.get("at", ""))))
 		var score := String(res.get("score", ""))
-		out.append({"icon": "👻" if ghost else "🏆", "text": "%s beat %s%s" % [who(String(res.get("winner", ""))), who(l),
-			" " + score if not score.is_empty() else ""], "sub": sub, "colour": CROWN})
+		out.append({"icon": "👻" if ghost else "🏆", "text": WorldWords.sentence("%s beat %s%s" % [WorldWords.name_in(who(String(res.get("winner", "")))), WorldWords.name_in(who(l)),
+			" " + score if not score.is_empty() else ""]), "sub": sub, "colour": CROWN})
 	for c: Dictionary in challenges().slice(0, 3):
 		var state := "match on" if String(c.get("state", "")) == "accepted" else \
 			("ghost match ready" if ghost_ok(c) else "waiting " + ago(now - Feed.parse_time(String(c.get("at", "")))))
-		out.append({"icon": "🎾", "text": "%s → %s" % [who(String(c.get("from", ""))), who(String(c.get("to", "")))],
-			"sub": "%d %s each · %s" % [int(c.get("stake", 0)), coin, state], "colour": LIME})
+		out.append({"icon": "🎾", "text": WorldWords.sentence("%s → %s" % [WorldWords.name_in(who(String(c.get("from", "")))), WorldWords.name_in(who(String(c.get("to", ""))))]),
+			"sub": "%s · %s" % [stake_text(int(c.get("stake", 0))), state], "colour": LIME})
 	var owes: Array = (m.get("owes", []) as Array).filter(func(o: Variant) -> bool: return typeof(o) == TYPE_DICTIONARY)
 	var n := 0
 	for o: Dictionary in owes:
@@ -211,12 +264,13 @@ static func tv_lines() -> Array:
 		n += 1
 		var pr: Variant = o.get("pr")
 		var title := String((pr as Dictionary).get("title", "")) if typeof(pr) == TYPE_DICTIONARY else ""
-		out.append({"icon": "📝", "text": WorldWords.of("%s owes %s a review", [who(String(o.get("person", ""))), who(String(o.get("to", "")))]),
-			"sub": "%s%s left%s" % [title + " · " if not title.is_empty() else "", ago(until - now),
-				" · +%d %s" % [reward, coin] if pays else ""], "colour": DEBT})
+		# the pull request's title is isolated as a name is: the line keeps its own direction
+		out.append({"icon": "📝", "text": WorldWords.of("%s owes %s a review", [WorldWords.name_in(who(String(o.get("person", "")))), WorldWords.name_in(who(String(o.get("to", ""))))]),
+			"sub": WorldWords.sentence("%s%s left%s" % [WorldWords.name_in(title) + " · " if not title.is_empty() else "", ago(until - now),
+				" · +%d %s" % [reward, coin] if pays else ""]), "colour": DEBT})
 	for o: Dictionary in owes:
 		if String(o.get("state", "")) == "paid":
-			out.append({"icon": "✅", "text": WorldWords.of("%s reviewed %s's PR", [who(String(o.get("person", ""))), who(String(o.get("to", "")))]),
+			out.append({"icon": "✅", "text": WorldWords.of("%s reviewed %s's PR", [WorldWords.name_in(who(String(o.get("person", "")))), WorldWords.name_in(who(String(o.get("to", ""))))]),
 				"sub": ("+%d %s · " % [reward, coin] if pays else "") + "debt paid", "colour": ACCEPTED})
 			break
 	return out.slice(0, 5)
@@ -235,14 +289,31 @@ static func game_opts(c: Dictionary, me: String, how: String) -> Dictionary:
 	return o
 
 
-## The open challenge to the viewer that the invite card shows (the newest not snoozed), or {}.
-static func invite_for(me: String, snoozed: Dictionary) -> Dictionary:
-	if me.is_empty():
-		return {}
+## Whether two people hear more of each other on their way to a live match than the card of an open challenge: the card
+## for a match that is on, a message while another panel covers it and after a "Not now", and the question over a game
+## against the computer (call_over). In the clubs: an office keeps the one card it always had.
+static func hears_more() -> bool:
+	return WorldWords.is_club()
+
+
+## The challenge that the card on the viewer's screen is about, or {}: first a match that is on whose other player waits in
+## the game (`waiting`: the matches' ids), then the newest of the open ones to the viewer and of their own that somebody
+## accepted. None that the viewer put off (`snoozed`).
+static func invite_for(me: String, snoozed: Dictionary, waiting := {}) -> Dictionary:
+	var newest := {}
 	for c: Dictionary in challenges():
-		if String(c.get("to", "")) == me and String(c.get("state", "")) == "open" and not snoozed.has(String(c.get("id", ""))):
+		var id := String(c.get("id", ""))
+		var mine := String(c.get("from", "")) == me
+		if me.is_empty() or snoozed.has(id) or not (mine or String(c.get("to", "")) == me):
+			continue
+		var accepted := String(c.get("state", "")) == "accepted"
+		if accepted and not hears_more():
+			continue
+		if accepted and waiting.has(id):
 			return c
-	return {}
+		if newest.is_empty() and accepted == mine:
+			newest = c
+	return newest
 
 
 # --- in the office ----------------------------------------------------------------------------------------------------
@@ -271,6 +342,8 @@ func _ready() -> void:
 	Feed.changed.connect(func(s: PackedStringArray) -> void:
 		if "matches" in s or "waits" in s or "presence" in s or "people" in s or "viewer" in s or "office" in s:
 			refresh())
+	Link.match_message.connect(_on_match_message)
+	visibility_changed.connect(refresh)   # back from the game: what came meanwhile
 	refresh()
 
 
@@ -297,6 +370,7 @@ func refresh() -> void:
 			_bubbles.append(b)
 	var champ := champion() if on else {}
 	var cp: Variant = desk_point(String(champ.get("id", ""))) if not champ.is_empty() else null
+	visible = _start_over()
 	_crown.visible = cp != null
 	_champ = String(champ.get("id", "")) if cp != null else ""
 	_tag = ""
@@ -313,11 +387,20 @@ func refresh() -> void:
 	var lines := tv_lines() if on else []
 	_lower = lines[0] if not lines.is_empty() else {}
 	_refresh_invite(me if on else "")
+	if on:
+		_say_declined(me)
 	queue_redraw()
 
 
 func _tv() -> bool:
 	return office != null and office.camera_rig != null and office.camera_rig.tv
+
+
+## The sign and the marks stand over things in the world, in the middle of the screen, so they come once it is there and its
+## name in big letters has gone (Hud.starting), as the people's names do. Before, they would stand in an empty sky, and
+## the sign on the card that says that the world comes in (OpeningCard), then on that name.
+func _start_over() -> bool:
+	return hud == null or not hud.starting()
 
 
 ## The court's sign shows when it has something to say, outside TV mode; it waits while the camera frames a room (the
@@ -416,15 +499,21 @@ func _style_sign(locked: bool) -> void:
 		_sign.add_theme_stylebox_override(st, hover)
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		_sign.add_theme_color_override(c, fg)
-	_sign.tooltip_text = "See what is waiting on you" if locked else "Challenge someone to padel"
+	_sign.tooltip_text = "See what is waiting on you" if locked else ("Challenge someone to padel" if my_match(OfficeActions.me()).is_empty()
+		else "Play your match")
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	_slow_t += delta
-	if _slow_t > 15.0:   # ages, the ghost match's clock and the champion's hours move on their own
+	if _slow_t > 15.0 or visible != _start_over():   # ages, the ghost match's clock and the champion's hours move on their own
 		_slow_t = 0.0
 		refresh()
+	var now := Time.get_ticks_msec()
+	for id: String in _heard.keys():
+		if now - int(_heard[id]) > HEARD_MS:   # gone from the game without a word
+			_heard.erase(id)
+			refresh()
 	if office == null or office.camera_rig == null:
 		return
 	var cam := office.camera_rig.camera
@@ -520,35 +609,85 @@ func _lift_of(who: String) -> float:
 func _draw() -> void:
 	if office == null or office.camera_rig == null:
 		return
-	var cam := office.camera_rig.camera
-	var tag_at: Variant = _mark_at(cam, _champ, _tag_pos) if not _tag.is_empty() else null
-	if tag_at != null:
-		_pill(tag_at, _tag.get_slice(" · ", 0), _tag.get_slice(" · ", 1), CROWN)
-	for b: Dictionary in _bubbles:
-		var at: Variant = _mark_at(cam, String(b.who), b.pos)
-		if at == null:
-			continue
-		if tag_at != null and String(b.who) == _champ:
-			at = (at as Vector2) - Vector2(0, 36)   # the champion's own bubble goes over their tag
-		var kind := String(b.kind)
-		var bg := ACCEPTED if kind == "accepted" else (GHOST if kind == "ghost" else LIME)
-		_pill(at, String(b.text), String(b.small), bg)
+	for m: Dictionary in _marks():
+		var id: String = m["id"]
+		_ways[id] = (_ways.get(id, m["way"]) as Vector2).lerp(m["way"], 0.25)
+		_draw_mark(m, _ways[id])
 	if _tv() and not _lower.is_empty():
 		_lower_third()
 
 
-## A bubble with a point at the bottom (its tip at `at`): bold text, then a smaller part. Near the screen's edge the
-## bubble moves along so all of it shows; its point stays on its person.
-func _pill(at: Vector2, text: String, small: String, bg: Color) -> void:
-	var fs := 13
-	var fs2 := 12
-	var w1 := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var w2 := _font_small.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x if not small.is_empty() else 0.0
-	var w := 18.0 + w1 + (6.0 + w2 if w2 > 0.0 else 0.0)
-	var h := 26.0
-	var r := Rect2(at - Vector2(w * 0.5, h + 6.0), Vector2(w, h)).abs()
-	r.position = Vector2(inside(r.position, r.size, _screen()).x, r.position.y).round()
-	at.x = clampf(at.x, r.position.x + 14.0, r.end.x - 14.0)
+## The marks on screen now, the champion's tag first (_mark), each with its way off the others (keep_apart).
+func _marks() -> Array[Dictionary]:
+	var cam := office.camera_rig.camera
+	var out: Array[Dictionary] = []
+	var tag_at: Variant = _mark_at(cam, _champ, _tag_pos) if not _tag.is_empty() else null
+	if tag_at != null:
+		out.append(_mark("tag", tag_at, _tag.get_slice(" · ", 0), _tag.get_slice(" · ", 1), CROWN))
+	for b: Dictionary in _bubbles:
+		var at: Variant = _mark_at(cam, String(b.who), b.pos)
+		if at == null:
+			continue
+		var kind := String(b.kind)
+		var bg := ACCEPTED if kind == "accepted" else (GHOST if kind == "ghost" else LIME)
+		out.append(_mark(String(b.who), at, String(b.text), String(b.small), bg))
+	keep_apart(out, _screen())
+	return out
+
+
+## A mark: bold text, then a smaller part, on a pill (`box`) with a point at the bottom (its tip at `at`). Near the
+## screen's edge the pill moves along so all of it shows; its point stays on its person.
+func _mark(id: String, at: Vector2, text: String, small: String, bg: Color) -> Dictionary:
+	var w1 := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FS).x
+	var w2 := _font_small.get_string_size(small, HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FS_SMALL).x if not small.is_empty() else 0.0
+	var pill := Vector2(18.0 + w1 + (6.0 + w2 if w2 > 0.0 else 0.0), 26.0)
+	var box := Rect2(at - Vector2(pill.x * 0.5, pill.y + MARK_POINT), pill)
+	box.position = Vector2(inside(box.position, pill, _screen()).x, box.position.y).round()
+	return {"id": id, "at": at, "box": box, "text": text, "small": small, "small_x": 15.0 + w1, "bg": bg, "way": Vector2.ZERO}
+
+
+## Marks that would lie on each other make way (`way`: how far each moves from its `box`). Of two, the one whose point
+## (`at`) is higher on the screen, or the later one over the same place, goes up over the other when a small step is
+## enough. Else they slide apart, one to the left and one to the right, inside `area` and as far as their points allow,
+## which stay on their people. With the points too close together for that, the higher one goes up all the same.
+static func keep_apart(marks: Array[Dictionary], area: Rect2) -> void:
+	for turn in marks.size() * 2:
+		var met := false
+		for i in marks.size():
+			for k in i:
+				var m := marks[k]
+				var n := marks[i]
+				if not _now(m).grow(MARK_GAP - 0.5).intersects(_now(n)):
+					continue
+				met = true
+				var up := m if m["at"].y < n["at"].y else n
+				var down := n if m["at"].y < n["at"].y else m
+				var step := _now(up).end.y + MARK_POINT + MARK_GAP - _now(down).position.y
+				var l := m if m["at"].x <= n["at"].x else n
+				var r := n if m["at"].x <= n["at"].x else m
+				var over := _now(l).end.x + MARK_GAP - _now(r).position.x
+				var l_may := clampf(minf(_now(l).end.x - MARK_END - l["at"].x, _now(l).position.x - area.position.x), 0.0, over)
+				var r_may := clampf(minf(r["at"].x - MARK_END - _now(r).position.x, area.end.x - _now(r).end.x), 0.0, over)
+				if step > MARK_STEP and turn < marks.size() and l_may + r_may >= over:
+					var l_by := clampf(over * 0.5, over - r_may, l_may)
+					l["way"] -= Vector2(l_by, 0.0)
+					r["way"] += Vector2(over - l_by, 0.0)
+				else:
+					up["way"] -= Vector2(0.0, step)
+		if not met:
+			return
+
+
+## A mark's pill after it made way.
+static func _now(m: Dictionary) -> Rect2:
+	return Rect2((m["box"] as Rect2).position + (m["way"] as Vector2), (m["box"] as Rect2).size)
+
+
+func _draw_mark(m: Dictionary, way: Vector2) -> void:
+	var r := m["box"] as Rect2
+	r.position = (r.position + way).round()
+	var at := (m["at"] as Vector2) + Vector2(0.0, way.y)
+	at.x = clampf(at.x, r.position.x + MARK_END, r.end.x - MARK_END)
 	var shadow := StyleBoxFlat.new()
 	shadow.bg_color = Color(0, 0, 0, 0.0)
 	shadow.shadow_color = Color(0, 0, 0, 0.35)
@@ -557,23 +696,23 @@ func _pill(at: Vector2, text: String, small: String, bg: Color) -> void:
 	shadow.set_corner_radius_all(14)
 	draw_style_box(shadow, r)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
+	sb.bg_color = m["bg"]
 	sb.set_corner_radius_all(14)
 	sb.anti_aliasing = true
 	draw_style_box(sb, r)
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -6.5), at + Vector2(6, -6.5), at]), bg)
-	var base := r.position.y + (h + _font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
-	draw_string(_font, Vector2(r.position.x + 9.0, base), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, NAVY)
-	if w2 > 0.0:
-		draw_string(_font_small, Vector2(r.position.x + 15.0 + w1, base), small, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(NAVY, 0.75))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -6.5), at + Vector2(6, -6.5), at]), m["bg"])
+	var base := r.position.y + (r.size.y + _font.get_ascent(MARK_FS) - _font.get_descent(MARK_FS)) * 0.5
+	draw_string(_font, Vector2(r.position.x + 9.0, base), m["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FS, NAVY)
+	if not String(m["small"]).is_empty():
+		draw_string(_font_small, Vector2(r.position.x + float(m["small_x"]), base), m["small"], HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FS_SMALL, Color(NAVY, 0.75))
 
 
 ## TV mode: the newest padel line runs as a lower third (the scoreboard is small from across the room).
 func _lower_third() -> void:
 	var champ := champion()
 	var label := "🎾 PADEL"
-	var line := "%s %s · %s" % [_lower.icon, _lower.text, _lower.sub]
-	var crown := "👑 %s is champion" % who(String(champ.id)) if not champ.is_empty() else ""
+	var line := WorldWords.sentence("%s %s · %s" % [_lower.icon, _lower.text, _lower.sub])
+	var crown := WorldWords.sentence("👑 %s is champion" % WorldWords.name_in(who(String(champ.id)))) if not champ.is_empty() else ""
 	var fs := 18
 	var w0 := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 28.0
 	var w1 := _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -704,38 +843,137 @@ func _build_invite() -> void:
 
 
 func _refresh_invite(me: String) -> void:
-	var c := invite_for(me, _snoozed)
+	var c := invite_for(me, _snoozed, _heard)
 	var id := String(c.get("id", ""))
+	_invite_c = c
 	_invite_want = not c.is_empty()
-	if c.is_empty() or id + str(c.get("stake")) == _invite_for:
+	if c.is_empty():
 		return
-	_invite_for = id + str(c.get("stake"))
+	var accepted := String(c.get("state", "")) == "accepted"
+	var says := _invite_words(me)
+	var key := "%s %s %s" % [id, c.get("stake"), c.get("state")]
+	if key != _invite_told:
+		_invite_told = key
+		if hears_more() and not hud.panel_kind() in ["", "padel"]:   # the card waits for that panel to close; padel's own says it
+			hud.toast(says[0])
+	if key == _invite_for:
+		_invite_says.text = says[1]   # in place: the buttons stay under a finger that is on one
+		return
+	_invite_for = key
 	for ch in _invite.get_children():
 		ch.queue_free()
-	var a := String(c.get("from", ""))
-	var stake := int(c.get("stake", 0))
-	var r := rules()
-	var coin := Ui.coin_symbol()
 	var v := Ui.vbox(4)
-	var t := Ui.label("🎾 %s challenged you to padel" % who(a), "Heading", true)
+	var t := Ui.label(says[0], "Heading", true)
 	t.add_theme_font_size_override("font_size", 16)
 	v.add_child(t)
-	var s := Ui.label(WorldWords.of("%s vs %s · %d %s each, winner takes %d. Loser reviews the winner's PR within %dh (+%d %s).\nNot now? After %d min %s can play your agent's AI instead.", [
-		agent_name(a), agent_name(me), stake, coin, stake * 2, int(r.review_owed_hours), int(r.review_reward_coins), coin,
-		int(r.ghost_after_minutes), who(a)]), "Muted", true)
-	s.custom_minimum_size.x = _invite_w() - 30.0
-	v.add_child(s)
+	_invite_says = Ui.label(says[1], "Muted", true)
+	_invite_says.custom_minimum_size.x = _invite_w() - 30.0
+	v.add_child(_invite_says)
 	var row := Ui.hbox(8)
-	var acc := Ui.button("Accept & play", "", func() -> void: _accept(id))
-	acc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	acc.custom_minimum_size.y = 40
-	_lime_button(acc)
-	row.add_child(acc)
-	var no := Ui.button("Not now", "Ghost", func() -> void: _decline(id))
+	var yes := Ui.button(says[2], "", play.bind(id))
+	yes.name = "Yes"
+	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	yes.custom_minimum_size.y = 40
+	_lime_button(yes)
+	row.add_child(yes)
+	var no := Ui.button("Not now", "Ghost", func() -> void:
+		if accepted:   # the match stays on: the court's panel has it
+			_snoozed[id] = true
+			refresh()
+		else:
+			_decline(id))
+	no.name = "No"
 	no.custom_minimum_size.y = 40
 	row.add_child(no)
 	v.add_child(row)
 	_invite.add_child(v)
+
+
+## The card's words now: its title, its text and its first button.
+func _invite_words(me: String) -> Array[String]:
+	if String(_invite_c.get("state", "")) != "accepted":
+		return _challenged(_invite_c, me)
+	return _match_on(_invite_c, me, _heard.has(String(_invite_c.get("id", ""))))
+
+
+## The card, for a game against the computer that hides the club: PadelGame asks its question. {id, title, text, yes,
+## waits: whether the other is in the live game now}, {} for none. In a game of that same match, where the computer plays in
+## the other's place, only while the other waits.
+func call_over(match_id: String) -> Dictionary:
+	var id := String(_invite_c.get("id", ""))
+	if id.is_empty() or not hears_more() or (id == match_id and not _heard.has(id)):
+		return {}
+	var says := _invite_words(OfficeActions.me())
+	return {"id": id, "title": says[0], "text": says[1].get_slice("\n", 0), "yes": says[2], "waits": _heard.has(id)}   # (the rest is of its "Not now")
+
+
+## The card's first button, and the question's: both play live; an open challenge is accepted first.
+func play(id: String) -> void:
+	var c := challenge(id)
+	if String(c.get("state", "")) == "accepted":
+		hud.padel_requested.emit(game_opts(c, OfficeActions.me(), "live"))
+	else:
+		_accept(id)
+
+
+## The card's words for an open challenge to the viewer.
+func _challenged(c: Dictionary, me: String) -> Array[String]:
+	var a := String(c.get("from", ""))
+	var stake := int(c.get("stake", 0))
+	var r := rules()
+	var coin := Ui.coin_symbol()
+	var names := [WorldWords.name_in(agent_name(a)), WorldWords.name_in(agent_name(me))]
+	var later := [int(r.ghost_after_minutes), WorldWords.name_in(who(a))]
+	return [WorldWords.sentence("🎾 %s challenged you to padel" % WorldWords.name_in(who(a))),
+		WorldWords.of("%s vs %s · %d %s each, winner takes %d. Loser reviews the winner's PR within %dh (+%d %s).\nNot now? After %d min %s can play your agent's AI instead.",
+			names + [stake, coin, stake * 2, int(r.review_owed_hours), int(r.review_reward_coins), coin] + later) if stake > 0 else
+		WorldWords.of("%s vs %s · a friendly game, no coins.\nNot now? After %d min %s can play your agent's AI instead.", names + later),
+		"Accept & play"]
+
+
+## The card's words for a match that is on: the other accepted the viewer's challenge, or waits in the game.
+func _match_on(c: Dictionary, me: String, waits: bool) -> Array[String]:
+	var mine := String(c.get("from", "")) == me
+	var other := WorldWords.name_in(who(String(c.get("to" if mine else "from", ""))))
+	var title := "🎾 %s accepted your challenge" if mine else "🎾 %s waits for you on the court"
+	var text := "You play each other live, each on your own screen."
+	if mine and waits:
+		text = "%s waits for you on the court. " % other + text
+	return [WorldWords.sentence(title % other), WorldWords.sentence(text), "Play live"]
+
+
+## A live match's message to the viewer (the office passes them to the other player only). "hi": the other is in the game
+## (PadelLive); when they come to it, their card shows also where the viewer put it off before. "bye": they wait no more.
+func _on_match_message(m: Dictionary) -> void:
+	var id := String(m.get("match", ""))
+	var s: Variant = m.get("state")
+	var k := String((s as Dictionary).get("k", "")) if s is Dictionary else ""
+	if not k in ["hi", "bye"]:
+		return
+	var was := _heard.has(id)
+	if k == "hi":
+		_heard[id] = Time.get_ticks_msec()
+	else:
+		_heard.erase(id)
+	if _heard.has(id) != was:
+		if k == "hi":
+			_snoozed.erase(id)
+		refresh()
+
+
+## Tells the viewer, once, that somebody said "Not now" to their challenge (an "Accept" brings the card); after the game
+## when one hides the club.
+func _say_declined(me: String) -> void:
+	if me.is_empty() or not hears_more() or not is_visible_in_tree():
+		return
+	for c: Variant in matches().get("challenges", []):
+		if typeof(c) != TYPE_DICTIONARY or String((c as Dictionary).get("from", "")) != me:
+			continue
+		var id := String((c as Dictionary).get("id", ""))
+		var state := String((c as Dictionary).get("state", ""))
+		if state == "declined" and _asked.get(id) == "open":
+			hud.toast(WorldWords.sentence("%s can't play now. Ask again later." % WorldWords.name_in(who(String((c as Dictionary).get("to", ""))))))
+		_asked[id] = state
 
 
 ## The invite shows while no panel is open (the padel panel has the same buttons) and outside TV mode, just over
@@ -799,4 +1037,4 @@ func _decline(id: String) -> void:
 	_invite.visible = false
 	var res: Dictionary = await OfficeActions.send("decline", {"challenge": id})
 	if is_inside_tree():
-		hud.answer(res, "Not now: %s hears it." % who(String(challenge(id).get("from", ""))))
+		hud.answer(res, WorldWords.sentence("Not now: %s hears it." % WorldWords.name_in(who(String(challenge(id).get("from", ""))))))

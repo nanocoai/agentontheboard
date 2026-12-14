@@ -1,7 +1,7 @@
 {
   "spec": "agent-office-feed/0.1",
   "generated_at": "2030-01-12T10:30:00Z",
-  "cursor": "11.1",
+  "cursor": "12.1",
   "viewer": {
     "person": "ana",
     "roles": ["member", "admin"],
@@ -859,24 +859,41 @@
           ],
           "commentary": {
             "lines": [
-              {"moment": 0, "text": "Play! Sun against Sea, one set to 6 games."},
-              {"moment": 4, "text": "The point goes to Sun. Sun 15–40 Sea."},
-              {"moment": 5, "text": "The point goes to Sea. Game to Sea: Sun 0–1 Sea."},
-              {"moment": 10, "text": "Smash from Eva! Sun 40–15 Sea."},
-              {"moment": 11, "text": "A clean winner from Eva! Sun 40–30 Sea."},
-              {"moment": 13, "text": "Golden point! The point goes to Sea. Game to Sea: Sun 0–2 Sea."},
-              {"moment": 19, "text": "Game to Sun: Sun 1–2 Sea."},
-              {"moment": 24, "text": "Game to Sea: Sun 1–3 Sea."},
-              {"moment": 28, "text": "The point goes to Sun. Sun 15–40 Sea."},
-              {"moment": 29, "text": "A clean winner from Cleo! Game to Sea: Sun 1–4 Sea."},
-              {"moment": 37, "text": "Game to Sea: Sun 1–5 Sea."},
-              {"moment": 43, "text": "Game to Sun: Sun 2–5 Sea."},
-              {"moment": 48, "text": "Game to Sea: Sun 2–6 Sea."},
-              {"moment": 50, "text": "Game, set and match: Sea beat Sun 6–2!"}
+              {"moment": 0, "text": "Play! \u2068Sun\u2069 against \u2068Sea\u2069, one set to 6 games."},
+              {"moment": 4, "text": "The point goes to \u2068Sun\u2069. \u2068Sun\u2069 15–40 \u2068Sea\u2069."},
+              {
+                "moment": 5,
+                "text": "The point goes to \u2068Sea\u2069. Game to \u2068Sea\u2069: \u2068Sun\u2069 0–1 \u2068Sea\u2069."
+              },
+              {"moment": 10, "text": "Smash from \u2068Eva\u2069! \u2068Sun\u2069 40–15 \u2068Sea\u2069."},
+              {"moment": 11, "text": "A clean winner from \u2068Eva\u2069! \u2068Sun\u2069 40–30 \u2068Sea\u2069."},
+              {
+                "moment": 13,
+                "text": "Golden point! The point goes to \u2068Sea\u2069. Game to \u2068Sea\u2069: \u2068Sun\u2069 0–2 \u2068Sea\u2069."
+              },
+              {"moment": 19, "text": "Game to \u2068Sun\u2069: \u2068Sun\u2069 1–2 \u2068Sea\u2069."},
+              {"moment": 24, "text": "Game to \u2068Sea\u2069: \u2068Sun\u2069 1–3 \u2068Sea\u2069."},
+              {"moment": 28, "text": "The point goes to \u2068Sun\u2069. \u2068Sun\u2069 15–40 \u2068Sea\u2069."},
+              {
+                "moment": 29,
+                "text": "A clean winner from \u2068Cleo\u2069! Game to \u2068Sea\u2069: \u2068Sun\u2069 1–4 \u2068Sea\u2069."
+              },
+              {"moment": 37, "text": "Game to \u2068Sea\u2069: \u2068Sun\u2069 1–5 \u2068Sea\u2069."},
+              {"moment": 43, "text": "Game to \u2068Sun\u2069: \u2068Sun\u2069 2–5 \u2068Sea\u2069."},
+              {"moment": 48, "text": "Game to \u2068Sea\u2069: \u2068Sun\u2069 2–6 \u2068Sea\u2069."},
+              {"moment": 50, "text": "Game, set and match: \u2068Sea\u2069 beat \u2068Sun\u2069 6–2!"}
             ]
           }
         }
       ]
     }
-  }
+  },
+  "whats_new": [
+    {
+      "id": "match:wk_20300112T1000Z",
+      "at": "2030-01-12T10:03:05Z",
+      "kind": "match",
+      "title": "\u2068Sea\u2069 beat \u2068Sun\u2069 6–2. Player of the match: \u2068Cleo\u2069"
+    }
+  ]
 }

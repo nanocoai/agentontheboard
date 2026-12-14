@@ -35,6 +35,10 @@ export function safeEqual(a: string, b: string): boolean {
 
 export const esc = (s: unknown): string =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** A name (a person's, an agent's, the world's) in a page's text, in its own direction (<bdi>), as the apps isolate a
+ *  name in a sentence (one-line.ts nameIn): a right-to-left name does not turn the words around it. A page's title and
+ *  an attribute take no element: they get the name as nameIn makes it. */
+export const nameHtml = (s: unknown): string => `<bdi>${esc(s)}</bdi>`;
 
 export function cookies(req: IncomingMessage): Record<string, string> {
   const out: Record<string, string> = {};

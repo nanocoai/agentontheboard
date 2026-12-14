@@ -26,7 +26,7 @@ func build() -> void:
 	for k: Array in [["messages", "messages"], ["approvals", "approvals"], ["merges", "merges"], ["asks", "asks"], ["people", "people"]]:
 		tiles.add_child(_tile(Ui.number(int(tot.get(k[0], 0))), k[1]))
 	var med: Variant = tot.get("median_first_answer_seconds")
-	tiles.add_child(_tile(Ui.ago(float(med)) if med != null else "—", "first answer (median)"))
+	tiles.add_child(_tile(("< 1 min" if float(med) < 60.0 else Ui.ago(float(med))) if med != null else "—", "first answer (median)"))
 	body.add_child(tiles)
 	var daily: Array = t.get("daily", [])
 	if not daily.is_empty():
@@ -65,7 +65,7 @@ func build() -> void:
 	if not lvl.is_empty() or not q.is_empty():
 		var row := Ui.hbox(8)
 		if not lvl.is_empty():
-			row.add_child(_tile("Lv %d" % int(lvl.get("n", 1)), "office level · " + String(lvl.get("name", ""))))
+			row.add_child(_tile("Lv %d" % int(lvl.get("n", 1)), WorldWords.sentence("office level · " + WorldWords.name_in(String(lvl.get("name", ""))))))
 		if not q.is_empty():
 			row.add_child(_tile(Ui.number(int(q.get("open", 0))), "open in the queue"))
 			row.add_child(_tile(Ui.number(int(q.get("done_today", 0))), "done today"))
@@ -77,7 +77,7 @@ func build() -> void:
 			flow.add_theme_constant_override("h_separation", 6)
 			for i in ladder.size():
 				var here := i + 1 == int(lvl.get("n", 0))
-				var chip := Ui.label("Lv %d %s" % [i + 1, String((ladder[i] as Dictionary).get("name", ""))], "MintLabel" if here else "Small")
+				var chip := Ui.label(WorldWords.sentence("Lv %d %s" % [i + 1, WorldWords.name_in(String((ladder[i] as Dictionary).get("name", "")))]), "MintLabel" if here else "Small")
 				flow.add_child(Ui.panel("Pill", chip))
 			body.add_child(flow)
 	body.add_child(Sheet.caption("People"))
@@ -97,7 +97,7 @@ func build() -> void:
 		g.add_child(n)
 		var lv: Dictionary = s.get("level", {}) if typeof(s.get("level")) == TYPE_DICTIONARY else {}
 		var lname := String(lv.get("name", ""))
-		g.add_child(Ui.label("Lv %d" % int(lv.get("n", 1)) + ((" · " + lname) if not lname.is_empty() else ""), "Muted"))
+		g.add_child(Ui.label(WorldWords.sentence("Lv %d" % int(lv.get("n", 1)) + ((" · " + WorldWords.name_in(lname)) if not lname.is_empty() else "")), "Muted"))
 		g.add_child(Ui.label(Ui.number(int(s.get("xp", 0))), ""))
 		g.add_child(Ui.label(Ui.number(int(s.get("coins", 0))), "Coins"))
 	body.add_child(g)

@@ -2,6 +2,7 @@
 // admin may lower office.yaml's number, never raise it) and, in a sport world, the sport values within their limits
 // (src/activity/sport.ts SPORT_LIMITS). Edits go to the overrides file like the page's others (admin.ts).
 import type { Office } from '../office.ts';
+import { isSportWorld } from '../brand.ts';
 import { merge, type Overrides } from '../config.ts';
 import { MAX_PLAYERS_LIMIT, MIN_PLAYERS_ADMIN } from '../world.ts';
 import { activityOn } from './activity.ts';
@@ -10,7 +11,7 @@ import { SPORT_LIMITS, defaultSport, sportValueProblem } from './sport.ts';
 export function worldAdminState(o: Office): Record<string, unknown> {
   const w = o.cfg.world, on = activityOn(o);
   return {
-    theme: w.theme, layout: o.cfg.office.layout.ref, players: o.players(), full: !!o.full(),
+    theme: w.theme, club: isSportWorld(w.theme), layout: o.cfg.office.layout.ref, players: o.players(), full: !!o.full(),
     max_players: w.max_players ?? null, ceiling: w.max_players_ceiling ?? MAX_PLAYERS_LIMIT, has_ceiling: w.max_players_ceiling != null, min: MIN_PLAYERS_ADMIN,
     activity: on, teams: w.teams ?? null, bots: w.bots ?? null, calendar: w.calendar ?? null,
     sport: on ? { values: o.cfg.rules.sport, defaults: defaultSport(), limits: SPORT_LIMITS } : null,
@@ -72,7 +73,7 @@ function renderWorld(s) {
   if (!w) { card.hidden = true; return; }
   card.hidden = false;
   const get = (o, p) => p.split('.').reduce((x, k) => (x && typeof x === 'object' ? x[k] : undefined), o);
-  const head = el('p', { class: 'worldhead' }, el('b', {}, WORLD_THEMES[w.theme] || w.theme), el('span', { class: 'muted' }, ' · ' + w.players + (w.max_players ? ' of ' + w.max_players : '') + (w.players === 1 ? ' player' : ' players')),
+  const head = el('p', { class: 'worldhead' }, el('b', {}, WORLD_THEMES[w.theme] || w.theme), el('span', { class: 'muted' }, ' · ' + w.players + (w.max_players ? ' of ' + w.max_players : '') + ((w.max_players || w.players) === 1 ? ' player' : ' players')),
     w.full ? el('span', { class: 'tag bad' }, 'full') : '', w.activity ? el('span', { class: 'tag' }, 'counts activity') : '');
   const mp = el('input', { type: 'number', min: String(w.min), max: String(w.ceiling), step: '1', value: w.max_players == null ? '' : String(w.max_players), placeholder: w.has_ceiling ? String(w.ceiling) : 'no limit', size: 6 });
   const limit = el('div', { class: 'inline' }, el('label', { class: 'inl' }, 'Max players ', mp), act('Save', async () => {
@@ -102,7 +103,7 @@ export const WORLD_CSS = `
 .worldhead .tag{vertical-align:1px}
 label.inl{display:inline-flex;align-items:center;gap:6px;max-width:none;margin:0}
 .sportgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 18px;margin:0 0 6px}
-#world input[type=number]{width:7em;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.card input[type=number]{width:7em;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
 .sportgrid label{max-width:none;display:flex;flex-direction:column}
 .sportgrid .hint{margin-top:auto}
 .sportgrid input{display:block;margin-top:4px}

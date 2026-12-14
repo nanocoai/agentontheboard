@@ -3,8 +3,9 @@ extends Button
 ## "Watch the match": the soccer club's button, in the match card of its HUD, under the teams (WorldHud.match_card,
 ## WorldHud.add_match_action; install, from SoccerWatch.hook in main.gd). It shows while the feed has a soccer match
 ## to watch (the live one, else the newest played one with its timeline: SoccerWatch.find_match) and says which:
-## "Watch live" or "Watch the last match". A click asks the HUD for the watch (Hud.soccer_requested, which main.gd
-## opens with SoccerWatch.open_over). The words follow the feed.
+## "Watch live" or, from the final whistle on (LiveScore.is_on), "Watch the last match". A click asks the HUD for the
+## watch (Hud.soccer_requested, which main.gd opens with SoccerWatch.open_over). The words follow the feed, and the match's
+## clock with the card they are in (WorldHud._refresh_match).
 
 var hud: Node
 var match_id := ""
@@ -44,7 +45,7 @@ func refresh() -> void:
 	var m := SoccerWatch.find_match()
 	visible = not m.is_empty()
 	match_id = String(m.get("id", ""))
-	live = String(m.get("state", "")) == "live"
+	live = LiveScore.is_on(m)
 	text = "🔴  Watch live" if live else "▶  Watch the last match"
 
 

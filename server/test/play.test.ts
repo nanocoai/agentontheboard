@@ -128,7 +128,7 @@ describe('the office in a browser on a GitHub office', () => {
     const b = new Browser();
     const r = await b.req(`${k.base}/play`, { headers: { origin: 'https://elsewhere.example' } });
     assert.equal(r.status, 200);
-    assert.match(r.body, /<h1>Open Test Office in your browser<\/h1>/);
+    assert.match(r.body, /<h1>Open <bdi>Test Office<\/bdi> in your browser<\/h1>/);
     assert.match(r.body, /<a class="button primary big" href="\/play\/signin">Sign in with GitHub<\/a>/);
     assert.doesNotMatch(r.body, /Your sign-in has ended/);
     assert.equal(r.headers.get('cache-control'), 'no-store');
@@ -250,6 +250,21 @@ describe('the office in a browser on a GitHub office', () => {
     const none = await tokenOf(new Browser(), k.base);
     assert.equal(none.status, 401);
     assert.equal(none.body.error, 'signed_out');
+  });
+
+  test('the token names its person, as that token\'s feed does, also after someone else signed in in the same browser', async () => {
+    const viewerOf = async (t: string): Promise<string> => ((await (await fetch(`${k.base}/v0/feed`, { headers: bearer(t) })).json()) as any).viewer.person;
+    const { b } = await signedIn(k);
+    const ada = (await tokenOf(b, k.base)).body;
+    assert.deepEqual([ada.person, await viewerOf(ada.access_token)], ['ada-park', 'ada-park']);
+    // in another tab Ada signs out and Ben signs in: this browser's page session is his now
+    assert.equal((await b.req(`${k.base}/play/signout`, { method: 'POST', headers: { origin, [PLAY_HEADER]: 'play' } })).status, 200);
+    k.fake.signedIn = 'ben-ito';
+    try {
+      await signedIn(k, b);
+      const ben = (await tokenOf(b, k.base)).body;
+      assert.deepEqual([ben.person, await viewerOf(ben.access_token)], ['ben-ito', 'ben-ito']);
+    } finally { k.fake.signedIn = 'ada-park'; }
   });
 
   test('the token works where the board page and the apps work, never on the admin page\'s API', async () => {

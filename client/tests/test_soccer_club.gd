@@ -177,7 +177,7 @@ func _club() -> void:
 	await _frames(1)
 	var b := hud.find_child("WatchMatch", true, false) as SoccerWatchButton
 	var box := hud.match_card.get_child(0)
-	_check(b != null and b.get_parent() == box and b.get_index() == box.get_child_count() - 1,
+	_check(b != null and box.is_ancestor_of(b) and box.get_child(box.get_child_count() - 1).is_ancestor_of(b),
 		"the Watch button is in the match card, at its foot")
 	if b == null:
 		return
@@ -243,6 +243,7 @@ func _club() -> void:
 	await _frames(1)
 	var score := world._board["score"] as Label3D
 	var teams := world._board["teams"] as Label3D
+	var clock := world._board["clock"] as Label3D
 	_check(teams.text.contains("REDS") and score.text == "0  –  0",
 		"the scoreboard: this match, 0-0 at the start (%s)" % score.text)
 	var first := watch.tl.goals()
@@ -251,6 +252,8 @@ func _club() -> void:
 		await _frames(1)
 		var sc := watch.tl.score_at(first[0].t)
 		_check(score.text == "%d  –  %d" % [sc[0], sc[1]], "and its score after the first goal (%s)" % score.text)
+		_check(clock.text.ends_with("'") and absi(clock.text.to_int() - watch.tl.minute_at(watch.t)) <= 1,
+			"with the watch's minute (%s, %d on its clock)" % [clock.text, watch.tl.minute_at(watch.t)])
 	watch.close()
 	await _frames(3)
 	_check(get_node_or_null("SoccerLayer") == null and hud.visible and not get_viewport().disable_3d, "the watch closes")
@@ -261,10 +264,10 @@ func _club() -> void:
 			back = back and world.crowd.place_of(id) != "held" and bc.visible and bc.can_process()
 	_check(back, "its players go back to the crowd, moving again")
 	var fb := WorldFeed.scoreboard()
-	_check(score.text == "%d  –  %d" % [int(fb["score"][0]), int(fb["score"][1])] and score.modulate == Color("ffd166"),
-		"the scoreboard is the feed's again: the last result (%s)" % score.text)
+	_check(score.text == "%d  –  %d" % [int(fb["score"][0]), int(fb["score"][1])] and score.modulate == Color("ffd166") and clock.text.is_empty(),
+		"the scoreboard is the feed's again: the last result, no minute (%s %s)" % [score.text, clock.text])
 	_check(world.pitch.get_node_or_null("SoccerMatch") == null, "the match view leaves the pitch")
-	# a live match: the card says so, and the button watches it live
+	# a live match: the card and the stadium's board say so, and the button watches it live
 	var lv := SoccerWatch.stand_in_match({"size": 5, "seed": 7, "live": true, "at": 30.0})
 	lv["id"] = "wm_club_live"
 	lv["kind"] = "now"
@@ -275,11 +278,13 @@ func _club() -> void:
 	await _frames(1)
 	_check(b.visible and b.live and b.text.contains("live") and hud._match_head.text == "LIVE NOW",
 		"a live match: LIVE NOW on the card, and the button watches it live (%s)" % b.text)
+	await _live_score(world, hud, lv)
 	b.pressed.emit()
 	if _check_ok(await _until(_watch_built, 30.0), "the button opens it"):
 		watch = get_node("SoccerLayer/Soccer") as SoccerWatch
-		_check(watch.tl.id == "wm_club_live" and watch.live and watch.club == world and absf(watch.t - 30.0) < 3.0,
-			"live, in the club, at the moment that is due (%.1f)" % watch.t)
+		var due := Feed.now() - Feed.parse_time(String(lv["at"]))
+		_check(watch.tl.id == "wm_club_live" and watch.live and watch.club == world and absf(watch.t - due) < 3.0,
+			"live, in the club, at the moment that is due (%.1f of %.1f)" % [watch.t, due])
 		_check(world._board["score"].modulate == Color("ff5c6c"), "the scoreboard's score is red while it is live")
 		_kits(watch)
 		watch.close()
@@ -288,6 +293,30 @@ func _club() -> void:
 	hud.queue_free()
 	world.queue_free()
 	await _frames(4)
+
+
+## A live match nobody watches: the stadium's board and the card have its score and its minute, and both change when a
+## goal's moment comes, with no news from the feed. Before, the board stayed at 0 - 0 until somebody opened the watch.
+func _live_score(world: SoccerWorld, hud: WorldHud, m: Dictionary) -> void:
+	var tl := SoccerTimeline.from_dict(m)
+	var goals := tl.goals()
+	if not _check_ok(not goals.is_empty(), "the live match has a goal"):
+		return
+	var g := goals[0]
+	var before := tl.score_at(g.t - 0.01)
+	var after := tl.score_at(g.t)
+	var score := world._board["score"] as Label3D
+	var clock := world._board["clock"] as Label3D
+	Feed._server_unix += (g.t - 1.0) - (Feed.now() - Feed.parse_time(String(m["at"])))
+	Feed.changed.emit(PackedStringArray(["matches"]))
+	_check(score.text == "%d  –  %d" % [before[0], before[1]] and score.modulate == Color("ff5c6c") and clock.text.ends_with("'"),
+		"the board before the goal: the score so far, in red, and the minute (%s %s)" % [score.text, clock.text])
+	_check(hud._match_when.text == "%d – %d · %s" % [before[0], before[1], clock.text], "the card says the same (%s)" % hud._match_when.text)
+	var came := await _until(func() -> bool: return score.text == "%d  –  %d" % [after[0], after[1]], 5.0)
+	var at := Feed.now() - Feed.parse_time(String(m["at"]))
+	_check(came and at >= g.t and clock.text == "%d'" % g.minute, "the goal's moment: the board has it, with its minute, not before its time (%s %s, %.2f of %.2f)"
+		% [score.text, clock.text, at, g.t])
+	_check(hud._match_when.text == "%d – %d · %d'" % [after[0], after[1], g.minute], "and so has the card (%s)" % hud._match_when.text)
 
 
 ## A world with no match to come (one that plays only on Play now): the card stays for the button, with the last match,
@@ -312,7 +341,7 @@ func _last_match(hud: WorldHud, b: SoccerWatchButton) -> void:
 	Layout.force(true)
 	await _frames(1)
 	_check(b.is_visible_in_tree() and hud._match_compact.is_visible_in_tree()
-		and hud._match_compact.text == "⚽ Last match · %s %d – %d %s" % [home, int(sc[0]), int(sc[1]), away],
+		and hud._match_compact.text == "⚽ Last match · %s %d – %d %s" % [WorldWords.name_in(home), int(sc[0]), int(sc[1]), WorldWords.name_in(away)],
 		"on a phone: its short line and the button (%s)" % hud._match_compact.text)
 	Layout.force(false)
 	await _frames(1)

@@ -23,11 +23,13 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
 - The server pushes `feed` messages: top-level sections that **replace** the client's copy (presence, scores, …)
   and new **events** to append. Sections are replaced whole; there are no partial patches inside a section.
 - If the socket drops, the client reconnects with its last cursor. If the server cannot serve a delta from that
-  cursor, it sends a `feed` message with `full`.
+  cursor, or the client sent none (its person is another one now: [auth](auth.md)), it sends a `feed` message with
+  `full`.
 - Without a socket (restricted networks), clients poll `GET /v0/feed?since=<cursor>` every 10 to 30 seconds.
 - The socket's first message is `hello` with the token, the cursor and whether the app's window is in front
   (`watching`); it must come within 10 seconds. Clients send `ping` every 25 seconds (the server answers `pong`)
-  and treat a socket that has been silent for 70 seconds as dead.
+  and treat a socket that has been silent for 70 seconds as dead. Where an open app counts as being seen
+  ([model.md](model.md#presence)), the pings are also how the server knows that a person is still here.
 - A client sends `{t: "shop", on}` when its person opens or closes the shop, and `{t: "shop", on: true, item}` when
   they try an item on. The server tells everyone about each person's first open, last close and items tried
   (`person`, `on`, `item`, `at`), and the feed's `live.shoppers` lists who has the shop open, so a client that
@@ -47,9 +49,18 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
   keep." (what the server keeps with this socket grew past its limit) and `1012` "Connect again." (after the server
   woke from a hibernation it could not read what it kept with this socket).
 - Reconnects back off: 1, 2, 4, 8, 15, then 30 seconds, each with up to a quarter more at random. After two failed
-  tries in a row the apps also poll every 15 seconds until the socket is back.
+  tries in a row the apps also poll every 15 seconds until the socket is back. A socket that is not open after 20
+  seconds is a failed try too, and after one of those they poll at once.
 - On a demo office without sign-in (`auth.type: none`), an anonymous socket gets `welcome` with `person: "guest"`;
   its snapshot has no `viewer` and it cannot act.
+- An office that a hosting service runs names that service's first page in its discovery document (`hub`): there a
+  person finds all their offices, and an app's menu offers it. `invite` is the office's own page there, at the link
+  that invites friends: an app's menu offers it too (Invite friends), and a person who is the only one in the office
+  sees it as their first step. An app opens both only at the address where the office's people sign in
+  (`auth.issuer`'s scheme, host and port). When such an office is deleted, its address answers
+  `404` on every path. So an app whose feed answers `404` asks `/.well-known/agent-office` again: `404` there too
+  means that the office is gone, and the app stops, says so and offers the `hub`. Any other answer, or none, can
+  pass, and the app keeps trying.
 
 ## Actions
 
@@ -77,23 +88,32 @@ on these duties first:
   or an agent), never the sender. Anything else is refused (`forbidden`, `not_found` or `invalid`) with a plain
   message.
 - **Never where children are.** A world for children (the school) never offers messages, whatever office.yaml
-  says.
+  says. An office whose people include children keeps messages off too, whatever its theme (for example a club's youth
+  team in the soccer or padel world): that is its admin's duty.
 - **Only the target reads it.** The server delivers the message only to the person or agent it names, in a place
   that is theirs alone (their direct messages, or their own inbox): never on the board, in a shared channel or
   anywhere else others can read it. The apps say "A message to Bob" and "Sent to Bob": the sender expects that only
-  Bob reads it.
+  Bob reads it. For an agent, that place is the agent's input: its owner, and the agent's own system and logs, can
+  read and keep what reaches it, and the apps say so on an agent's box ("Its owner can read it."). The agent's
+  answer goes only to the sender, privately, under the same rules (plain text, no event).
 - **Plain text.** The server delivers the text as plain text, in the place's own way. It escapes the place's markup,
-  so no Markdown, HTML or BBCode is rendered. Mentions (`@here`, `@channel`, `<!channel>`, `@everyone`, a person's
-  mention) ping nobody. Links get no preview and show their full address, never behind other words.
-  Direction-control characters (such as U+202E) and other invisible format characters are removed.
+  so no Markdown, HTML or BBCode is rendered. Any mention, of a person, a group, a channel or everyone (such as
+  `@here`, `@channel`, `<!channel>` or `@everyone`), pings nobody. Links get no preview and show their full address,
+  never behind other words. These invisible characters are removed: the direction controls (U+202A to U+202E,
+  U+2066 to U+2069, U+200E, U+200F and U+061C), the zero-width space (U+200B), the word joiner (U+2060) and U+FEFF
+  (a zero-width no-break space). The joiners U+200C and U+200D stay: some emoji and the words of some languages need
+  them.
 - **Who sent it.** The delivered message says that it came from the office and who sent it. It never reads as if
-  another person, or the target's own tool, wrote it.
+  another person, or the target's own tool, wrote it. The plain-text rules hold for everything the server writes
+  around the text too, such as the sender's name and the office's name (a name can come from a place its person
+  controls, such as a chat display name).
 - **Limits.** A rate limit per sender and per target, and a cap per sender and day. Past them the answer is
   `rate_limited`, with `Retry-After` on the HTTP answer.
-- **Mute and report.** A person can turn off messages to them, or mute one sender, and can report a message. A
-  message they do not take is refused (`forbidden`) with the same plain message either way: the sender does not
-  learn which. A report goes to the office's admins and holds what the reporter chooses to send with it (the text
-  they got, if they choose to): it is the reporter's, not a copy the server kept of the message.
+- **Mute and report.** A person can turn off messages to them, or mute one sender, and can report a message. The
+  delivered message tells them how to mute the sender, turn messages off and report it. A message they do not take
+  is refused (`forbidden`) with the same plain message either way: the sender does not learn which. A report goes to
+  the office's admins and holds what the reporter chooses to send with it (the text they got, if they choose to): it
+  is the reporter's, not a copy the server kept of the message.
 - **Agents.** A message to an agent starts its work, which costs: it goes through the same limits and approvals as
   the agent's other inputs, and the agent's owner (who pays for its work) can turn messages to it off. The agent
   treats the text as words from the sender, never as its owner's instructions. It does nothing the sender could not
@@ -102,11 +122,14 @@ on these duties first:
   agent reads from others, as for the world's manager ([board](board.md#tricks)).
 - **No event.** A message adds no event, scene or line to the feed: who writes to whom stays between the two of them.
 - **No text kept.** Servers keep and log no message text ([privacy](privacy.md), item 6): only ids, the time and the
-  result. A stored action keeps no `text`.
+  result. A stored action keeps no `text`. A queue holds the text only until the message is delivered, never in a
+  log or a backup.
 - **The answer.** `ok` once the message is delivered or queued, a refusal otherwise. A repeated `id` from the same
-  sender is the same message: the server delivers it at most once and answers the first result again with
-  `duplicate: true`, as for every action. The apps send a message again with the same `id` after no answer, also
-  when the person presses Send again with the same text, so a message that did arrive is not delivered twice.
+  sender is the same message: the server delivers it at most once, and once it took the message (delivered or
+  queued) it answers the first result again with `duplicate: true`, as for every action. Refusals that may pass later
+  (`rate_limited`, `server_error`, `source_failed`) are not kept, as for every action: the same `id` is tried again.
+  After no answer or such a refusal the apps send a message again with the same `id`, also when the person presses
+  Send again with the same text, so a message that did arrive is not delivered twice.
 
 ## Limits and errors
 

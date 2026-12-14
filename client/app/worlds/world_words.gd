@@ -38,6 +38,7 @@ const OFFICE_WORDS := {
 	"Demo office · coins, XP and who's waiting on whom": "Demo {place} · coins, XP and who's waiting on whom",
 	"Watching the office now": "Watching the {place} now",
 	"This office has no shop.": "This {place} has no shop.",
+	"Getting the office ready. The first time can take a minute.": "Getting the {place} ready. The first time can take a minute.",
 	"✨  New version of the office · ": "✨  New version of the {place} · ",
 	# the office's moments: a gift to an upgrade, an upgrade done, the office's next level
 	"🏢 %s": "{place_icon} %s",
@@ -86,11 +87,25 @@ const OFFICE_SEAT := "desk"
 const WORD_MAX := {"place": 24, "place_icon": 8, "seat": 24, "upgrades_label": 40}
 ## The direction controls one_line takes out, as the spec's oneLine refuses them (spec/v0/feed.schema.json): the
 ## embeddings and overrides (U+202A to U+202E), the isolates (U+2066 to U+2069) and the marks (U+200E, U+200F, U+061C).
-## sentence_line takes out all but the marks (DIRECTION_MARKS).
+## sentence_line takes out all but the marks (DIRECTION_MARKS) and the isolate around a name (FSI and PDI).
 const DIRECTION_CONTROLS := [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0x200e, 0x200f, 0x061c]
 ## The direction marks a sentence keeps (sentence_line, as the spec's sentenceLine takes them): the left-to-right mark
 ## (U+200E), the right-to-left mark (U+200F) and the Arabic letter mark (U+061C).
 const DIRECTION_MARKS := [0x200e, 0x200f, 0x061c]
+## The isolate around a name in a sentence (name_in): the first strong isolate before the name (FSI, U+2068) and the
+## isolate's end after it (PDI, U+2069). A sentence keeps both (sentence_line, as the spec's sentenceLine takes them);
+## the other isolates (U+2066, U+2067) go.
+const FSI := "\u2068"
+const PDI := "\u2069"
+## The marks sentence() puts in front of a sentence that Godot would lay out the other way: left to right (LRM, U+200E)
+## and right to left (RLM, U+200F).
+const LRM := "\u200e"
+const RLM := "\u200f"
+## The most isolates a sentence holds one inside another (a name is one), as the server keeps them (server/src/
+## one-line.ts ISOLATE_DEPTH): a deeper one goes with its PDI.
+const ISOLATE_DEPTH := 4
+## What sentence_line keeps of the direction controls: the marks and FSI and PDI.
+const SENTENCE_KEEPS := [0x200e, 0x200f, 0x061c, 0x2068, 0x2069]
 ## Capitals said letter by letter that look like a word to article's rules (they start and end as English words do):
 ## an SEO room, an SLA desk, an MIT lab, an SOS room. Only a list can tell them; these are common ones.
 const SPELLED := ["MEP", "MIT", "MOT", "NAACP", "NYPD", "SEO", "SLA", "SME", "SOS"]
@@ -106,6 +121,8 @@ const CLUB := {
 	"✨  New version of the office · ": "✨  New version of the club · ",
 	"Light: the office's own time": "Light: the club's own time",
 	"TV mode follows the office's own time": "TV mode follows the club's own time",
+	# the page's loading screen in a browser (main.gd)
+	"Getting the office ready. The first time can take a minute.": "Getting the club ready. The first time can take a minute.",
 	# the menu
 	"the office's own time": "the club's own time",
 	"🔌  Another office": "🔌  Another club",
@@ -140,9 +157,13 @@ const CLUB := {
 	"Merges, approvals, fast answers, finished tasks, docs and designs earn XP. Your office decides how much.":
 		"Active minutes, active weeks and the games earn XP. Your club decides how much.",
 	"work hours": "club hours",
-	"Sign in as a member of this office to see your score.": "Sign in as a member of this club to see your score.",
-	"Newest first, the last %d lines. 🔒 = private work: only the rule and the amount show.":
-		"Newest first, the last {0} lines. 🔒 = private: only the rule and the amount show.",
+	"My score": "My coins",
+	"%s's score": "{0}'s coins",
+	"My score: %s": "My coins, line by line",
+	"%s's score: paid · not paid": "{0}'s coins, line by line",
+	"Sign in as a member of this office to see your score.": "Sign in as a member of this club to see your coins.",
+	"Newest first, the last %s. 🔒 = private work: only the rule and the amount show.":
+		"Newest first, the last {0}. 🔒 = private: only the rule and the amount show.",
 	"XP comes from work: merges, reviews, fast answers, finished tasks and more. The office's own rules say how much (❓ How coins work).":
 		"XP comes from moving: your active minutes, your active weeks and the games. The club's own rules say how much (❓ How coins work).",
 	"❓ The office's rules": "❓ The club's rules",
@@ -174,6 +195,38 @@ const CLUB := {
 	"Something went wrong on the office server. Try again later.": "Something went wrong on the club's server. Try again later.",
 	"The office could not read this (%d).": "The club could not read this ({0}).",
 	"Answer it where it was asked: the office sees it close there.": "Answer it where it was asked: the club sees it close there.",
+	# real activity: the panels have the lower bar's words for it (ClubBar: "Add activity")
+	"📸  Post proof": "📸  Add activity",
+	"Post proof": "Add",
+	"Activity your phone did not record. Your team sees it on the board.":
+		"What you did, and for how long. Your friends see it on the board.",
+	"Sending your proof to the board…": "Sending it to the board…",
+	"📸  Proof posted": "📸  Activity added",
+	"Your proofs": "Activity you added",
+	"Open the proof on the board": "Open it on the board",
+	"📸  1 proof to approve": "📸  1 activity to approve",
+	"📸  %d proofs to approve": "📸  {0} activities to approve",
+	"📸  %d proofs wait for your approval": "📸  {0} activities wait for your approval",
+	"📸  News of %d of your proofs: see My activity": "📸  News of {0} activities you added: see My activity",
+	"proof · %s": "activity · {0}",
+	"Reject this proof: it does not count (admins only)": "Reject this activity: it does not count (admins only)",
+	"Only an admin or a teammate can approve a proof.": "Only an admin or a teammate can approve it.",
+	"Look at the earlier proof ›": "Look at the earlier photo ›",
+	"Deleted with the proof's activity.": "Deleted with the activity.",
+	"Here an admin's own AI reads proof photos and their text. It checks a photo mostly within 30 minutes.":
+		"Here an admin's own AI reads the photos and their text. It checks a photo mostly within 30 minutes.",
+	"A teammate or an admin approves each proof here.": "A teammate or an admin approves it here.",
+	"This phone has no Health Connect, so Agent Office cannot read your exercise here. You can still post proof on the board.":
+		"This phone has no Health Connect, so Agent Office cannot read your exercise here. You can still add your activity yourself.",
+	"Your activity comes from Health Connect on an Android phone: open Agent Office there and connect it. Here you can post proof on the board.":
+		"Your activity comes from Health Connect on an Android phone: open Agent Office there and connect it. Here you can add it yourself.",
+	"No phone data? Post proof on the board: a photo of a watch, a machine or a match sheet.":
+		"No phone data? Add your activity yourself, with a photo of a watch, a machine or a match sheet.",
+	"Removes all your days and proof photos from this world": "Removes all your days and photos from this world",
+	"your coins and XP, and your proof posts as \"Deleted proof\", with the time you posted them, any \"approved\" mark and other people's replies.":
+		"your coins and XP, and your posts without their text and photo, with the time you posted them, any \"approved\" mark and other people's replies.",
+	"Minutes on a proof photo or a teammate's word count %d %%": "Minutes with a photo or a teammate's word count {0} %",
+	"Minutes on a proof photo count %d %%, a teammate's word %d %%": "Minutes with a photo count {0} %, with a teammate's word {1} %",
 	# the ticker's words, the demo's refusals
 	"joined the office": "joined the club",
 	"gave to an office upgrade": "gave to a club upgrade",
@@ -241,7 +294,6 @@ const CLUB := {
 	"then you play %s's AI (the result still counts)": "then you play {0}'s ghost (the result still counts)",
 	"Play %s's AI now": "Play {0}'s ghost now",
 	"Who are you? Pick your agent.": "Who are you? Pick yourself.",
-	"your screen sent the result to the office": "your screen sent the result to the club",
 	"the result is in the office": "the result is in the club",
 	"the office did not take it: ": "the club did not take it: ",
 	"👻 GHOST MATCH · vs %s's AI · the result counts": "👻 GHOST MATCH · vs {0}'s ghost · the result counts",
@@ -257,7 +309,11 @@ const CLUB := {
 	"%s didn't show up. You play %s's AI instead.": "{0} didn't show up. You play {1}'s ghost instead.",
 	"%s dropped. %s's AI takes over.": "{0} dropped. {1}'s ghost takes over.",
 	"%s dropped · AI plays": "{0} dropped · their ghost plays",
+	"%s left. %s's AI takes over.": "{0} left. {1}'s ghost takes over.",
+	"%s left · AI plays": "{0} left · their ghost plays",
 	"You chose %s's AI.": "You chose {0}'s ghost.",
+	"%s beat your AI %s meanwhile.": "{0} beat your ghost {1} meanwhile.",
+	"Your AI beat %s %s meanwhile.": "Your ghost beat {0} {1} meanwhile.",
 	"no edge: buy a racket in the office shop": "no edge: buy a racket in the club shop",
 	"Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review.":
 		"Welcome to the Club Open! Pot: {0} coins. Loser buys the coffee ☕",
@@ -272,19 +328,23 @@ const CLUB := {
 	"%s's agent · %s": "{1}",
 	"or play %s's AI": "or play {0}'s ghost",
 	# a friend plays as themselves: their name once
-	"🎾 You challenged %s (%s) · %d %s each · %s": "🎾 You challenged {0} · {2} {3} each · {4}",
+	"🎾 You challenged %s (%s) · %s · %s": "🎾 You challenged {0} · {2} · {3}",
 	"%s Play %s's AI now: the result counts.": "{0} Play {1}'s ghost now: the result counts.",
 	" · ghost match vs %s's AI": " · ghost match vs {0}",
 	"%s owes %s a review": "{0} owes {1} a coffee ☕",
 	"%s reviewed %s's PR": "{0} bought {1} a coffee ☕",
 	"%s vs %s · %d %s each, winner takes %d. Loser reviews the winner's PR within %dh (+%d %s).\nNot now? After %d min %s can play your agent's AI instead.":
 		"{0} vs {1} · {2} {3} each, winner takes {4}. The loser buys the coffee ☕\nNot now? After {8} min {9} can play your ghost instead.",
+	"%s vs %s · a friendly game, no coins.\nNot now? After %d min %s can play your agent's AI instead.":
+		"{0} vs {1} · a friendly game, no coins.\nNot now? After {2} min {3} can play your ghost instead.",
 	"🎾 PADEL · OFFICE LEAGUE": "🎾 PADEL · CLUB LEAGUE",
 }
 
 ## The school's own texts for the office's (club_of): where a club's speak of sport, moving or games, and where a class
 ## says it its own way. The others are the club's, with the class's nouns (class_nouns).
 const SCHOOL := {
+	# the page's loading screen in a browser: the room, as the class is its children
+	"Getting the office ready. The first time can take a minute.": "Getting the classroom ready. The first time can take a minute.",
 	# a person's card and name pill: busy with a task, the stars it earned
 	"Working": "Busy",
 	"Working: a live task or recent work": "Busy: a task now or lately",
@@ -360,6 +420,7 @@ const PADEL_LINES := {
 	"mug_got": ["{W} drinks the mystery coffee. Whose mug WAS that??"],
 	"mug_gone": ["The mug escaped. Nobody saw anything."],
 	"mp": ["MATCH POINT! The next coffee is on the line."],
+	"mp_friendly": ["MATCH POINT!"],
 	"golden": ["Time's up and it's tied. GOLDEN POINT!"],
 }
 ## The padel crowd's signs in a club (PadelCrowd has the office's), by seat; the green ones, the rest orange.
@@ -408,14 +469,22 @@ static func of(text: String, args: Array = [], context := "") -> String:
 
 ## The office's text with its values, in the office's own words where its theme names them (OFFICE_WORDS); exactly
 ## `text % args` (or `text`) where it names none, or for a text that says none of them. A caller that knows it is in
-## the office (the office's padel game) asks here; any other asks `of`.
+## the office (the office's padel game) asks here; any other asks `of`. A name among the values comes isolated
+## (name_in), and the sentence then goes through sentence().
 static func office_of(text: String, args: Array = []) -> String:
 	var t: Variant = OFFICE_WORDS.get(text)
 	var own := office_words() if t != null else {}
-	if own.is_empty():
-		return text % args if not args.is_empty() else text
-	var s := with_words(String(t), own, not args.is_empty())
-	return s % args if not args.is_empty() else s
+	var s := with_words(_without_prs(String(t)), own, not args.is_empty()) if not own.is_empty() else _without_prs(text)
+	return sentence(s % args) if not args.is_empty() else s
+
+
+## An office's text, before its values: where the office has no pull requests, as the feed says (office.features.
+## pull_requests false: its own board is its only source), what a match's loser owes is a review of the winner's work.
+## Any other office, and any other text, keeps its words.
+static func _without_prs(text: String) -> String:
+	if not text.contains("PR") or Feed.feature("pull_requests"):
+		return text
+	return text.replace("PR review", "review").replace("'s PR", "'s work")
 
 
 ## The office's own words from its theme (own_words of the feed's office.theme).
@@ -429,7 +498,7 @@ static func office_words() -> Dictionary:
 ## as the office wrote them, but a capital first letter goes small where the rest is small ("Lab": "lab"; "AI lab",
 ## "VR bench" and "Example Lab" keep their capitals; {Place} has the capital, but a word with a capital after a small
 ## letter stays as written: "iPad lab", "eBike shed", "macOS lab"). Each word is one line and at most the spec's length
-## (one_line, WORD_MAX).
+## (one_line, WORD_MAX), and a right-to-left one is isolated from the sentence around it (word_in).
 static func own_words(theme: Variant) -> Dictionary:
 	var t: Dictionary = theme as Dictionary if theme is Dictionary else {}
 	var place := _in_sentence(_theme_word(t, "place"))
@@ -440,8 +509,8 @@ static func own_words(theme: Variant) -> Dictionary:
 		return {}
 	place = place if not place.is_empty() else OFFICE_PLACE
 	var cap := place if _keeps_small(place) else place.left(1).to_upper() + place.substr(1)
-	return {"place": place, "Place": cap, "a/an": article(place), "place_icon": icon if not icon.is_empty() else OFFICE_ICON,
-		"seat": seat if not seat.is_empty() else OFFICE_SEAT, "upgrades_label": label if not label.is_empty() else cap + " upgrades"}
+	return {"place": word_in(place), "Place": word_in(cap), "a/an": article(place), "place_icon": word_in(icon) if not icon.is_empty() else OFFICE_ICON,
+		"seat": word_in(seat) if not seat.is_empty() else OFFICE_SEAT, "upgrades_label": word_in(label) if not label.is_empty() else word_in(cap) + " upgrades"}
 
 
 ## Whether a word keeps its small first letter at the start of a sentence: its first word has a capital after a small
@@ -478,14 +547,212 @@ static func one_line(text: String, most: int) -> String:
 	return _one_line(text, most, [])
 
 
-## A sentence from the server for one line of the app (an event's speech, a beat's lines and its topic:
-## OfficeDirector._clean_lines and _clean_topic): as one_line, but it keeps the direction marks (DIRECTION_MARKS), as
-## the spec's sentenceLine does. A Hebrew or Arabic sentence with a Latin word in it often needs one so that its words
-## show in the right order, and a sentence has its line to itself (a bubble, the meeting room's screen). The other
-## direction controls (the embeddings, overrides and isolates) are taken out, as one_line takes them out: one would
-## turn the rest of the line around.
-static func sentence_line(text: String, most: int) -> String:
-	return _one_line(text, most, DIRECTION_MARKS)
+## A sentence from the server for one line of the app (an event's text and speech, a beat's lines and its topic, a
+## score line, a commentary line, a title: OfficeDirector._clean_lines and _clean_topic, and the other places that show
+## one): as one_line, but it keeps the direction marks (DIRECTION_MARKS) and the isolates around names (FSI ... PDI), as
+## the spec's sentenceLine does, and it goes through sentence(): its isolates balanced, and a mark in front where Godot
+## needs one. A Hebrew or Arabic sentence with a Latin word in it often needs a mark so that its words show in the right
+## order, and a name in a sentence its isolate (name_in). The other direction controls (the embeddings, the overrides
+## and the isolates LRI and RLI) are taken out, as one_line takes them out: one would turn the rest of the line around.
+## At most `most` characters with the isolates' ends and the mark, cut after a whole sign as one_line cuts, and never
+## with an isolate left open; with no `most`, as long as it is (a server's sentence the app shows whole).
+static func sentence_line(text: String, most := -1) -> String:
+	var s := balanced(_one_line(text, most + 1 if most >= 0 else text.length() + 1, SENTENCE_KEEPS))
+	var out := _with_mark(s)
+	if most < 0 or out.length() <= most:
+		return out
+	var ends := TextServerManager.get_primary_interface().string_get_character_breaks(s)
+	var n := 0
+	while n < ends.size() and ends[n] <= most:
+		n += 1
+	while n > 0:   # the isolates' ends and the mark take a little room: a sign less, until it fits
+		out = _with_mark(balanced(s.left(ends[n - 1]).strip_edges()))
+		if out.length() <= most:
+			return out
+		n -= 1
+	return ""
+
+
+## A name inside a sentence the app builds ("%s beat %s 6–4", "%s joined"): isolated, FSI before it and PDI after it
+## (spec/docs/model.md, Names), so that a right-to-left name (Hebrew, Arabic) does not turn the words and numbers
+## around it: "Ana beat <a Hebrew name> 6–4" would show 4–6, and a "!" after the name would show on its far side. The
+## name is one line first (one_line): it holds no direction control of its own, so the isolate stays whole. A name
+## alone (a name tag, a list row, a field) needs none: a label shows it in its own direction. The sentence then goes
+## through sentence(), which puts a mark in front of it where Godot needs one. An empty name stays empty.
+static func name_in(name: String) -> String:
+	var n := _one_line(name, name.length(), [])
+	return FSI + n + PDI if not n.is_empty() else ""
+
+
+## An office's own word in a sentence the app builds or beside a number (its theme's place and seat, its currency's
+## symbol, an item's reference): one with a letter of a right-to-left script is isolated as a name is, with the mark of
+## the app's own direction in front, so that it turns neither the sentence that starts with it nor the number next to
+## it ("<a Hebrew symbol> 40 to start with"). Any other word is as it is: it reads the way the app's sentences do.
+static func word_in(word: String) -> String:
+	for i in word.length():
+		if _rtl_letter(word.unicode_at(i)):
+			return LRM + name_in(word)
+	return word
+
+
+## A sentence for a label, as the app built it with its names (name_in) or as the server sent it: its isolates balanced
+## (a PDI with no open isolate goes, an isolate still open at the end is closed, and one deeper than ISOLATE_DEPTH goes
+## with its PDI), and the mark of its own direction in front where Godot would lay it out the other way (needs_mark).
+## A text without an isolate stays as it is.
+static func sentence(text: String) -> String:
+	if not text.contains(FSI) and not text.contains(PDI):
+		return text
+	return _with_mark(balanced(text))
+
+
+## A text of several lines (an answer, a body): each line its own sentence (sentence()), as Godot lays out each line
+## as its own paragraph.
+static func sentence_lines(text: String) -> String:
+	if not text.contains(FSI) and not text.contains(PDI):
+		return text
+	var lines := text.split("\n")
+	for i in lines.size():
+		lines[i] = sentence(lines[i])
+	return "\n".join(lines)
+
+
+## Whether Godot lays a text out from right to left (a label's auto direction): by the first strong letter of the
+## whole text, also one inside an isolate (ICU's ubidi_getBaseDirection); a text without one, as the app's language
+## (left to right).
+static func is_rtl(text: String) -> bool:
+	return _first_strong(text, false) == "R"
+
+
+## The characters that give a text its direction, as first and last code points in hex: the letters of every script, and
+## the signs that count as letters (a flag, a Roman numeral, a circled or a squared letter, the digits of the Indic and
+## other scripts, the Hebrew maqaf, geresh and gershayim, the Arabic question mark): Unicode's bidirectional classes L,
+## R and AL, as Godot's text server reads them (test_names_in_sentences compares). Which way one reads: _rtl_letter. A
+## range may go over code points that no character has yet, and over marks that combine with its script's letters: no
+## text starts with those. The same list as the server's (one-line.ts; its test compares the two).
+const STRONG := "41-5a 61-7a aa b5 ba c0-d6 d8-f6 f8-2b8 2bb-2c1 2d0-2d1 2e0-2e4 2ee 370-373 376-37d 37f 386 " \
+	+ "388-3f5 3f7-589 5be-5f4 608 60b 60d 61b-64a 66d-6d5 6e5-6e6 6ee-6ef 6fa-7f5 7fa-88f 8a0-8c9 904-9f1 9f4-9fa " \
+	+ "9fc-af0 af9-bf2 c05-c77 c7f-e33 e40-f38 f40-138f 13a0-13fd 1401-167f 1681-169a 16a0-17da 17dc-17e9 1810-191e " \
+	+ "1946-19da 1a00-1fbc 1fbe 1fc2-1fcc 1fd0-1fdb 1fe0-1fec 1ff2-1ffc 2071 207f 2090-209c 2102 2107 210a-2113 2115 " \
+	+ "2119-211d 2124 2126 2128 212a-212d 212f-2139 213c-213f 2145-2149 214e-214f 2160-2188 2336-237a 2395 249c-24e9 " \
+	+ "26ac 2800-28ff 2c00-2ce4 2ceb-2cf3 2d00-2dde 3005-3007 3021-3029 3031-3035 3038-303c 3041-3096 309d-309f " \
+	+ "30a1-30fa 30fc-31bf 31f0-321c 3220-324f 3260-327b 327f-32b0 32c0-32cb 32d0-3376 337b-33dd 33e0-33fe 3400-4dbf " \
+	+ "4e00-a48c a4d0-a60c a610-a66e a680-a6f7 a722-a787 a789-a822 a830-a837 a840-a873 a882-ab69 ab70-fb28 fb2a-fbc2 " \
+	+ "fbd3-fd3d fd50-fd8f fd92-fdc7 fdf0-fdfc fe70-fefc ff21-ff3a ff41-ff5a ff66-ffdc 10000-10100 10102-1013f " \
+	+ "1018d-1018e 101d0-102d0 10300-1091b 10920-10b35 10b40-10d23 10d4a-10d65 10d6f-10d8f 10e80-10ecf 10ed9-1104d " \
+	+ "11066-11659 11680-11fd4 11fff-16fe1 16fe3-1bc9f 1ccd6-1ccef 1cf50-1d16c 1d183-1d1e8 1d2c0-1d2f3 1d360-1d6c0 " \
+	+ "1d6c2-1d6da 1d6dc-1d6fa 1d6fc-1d714 1d716-1d734 1d736-1d74e 1d750-1d76e 1d770-1d788 1d78a-1d7a8 1d7aa-1d7c2 " \
+	+ "1d7c4-1d7cb 1d800-1e2f9 1e4d0-1eebb 1f110-1f12e 1f130-1f169 1f170-1f1ac 1f1e6-1f251 20000-33479"
+## Where the ranges of STRONG begin and where they have ended, in order: a code point is in a range when the number of
+## these at or under it is odd.
+static var _strong_edges := _edges(STRONG)
+
+
+static func _edges(ranges: String) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for r: String in ranges.split(" "):
+		out.append(r.get_slice("-", 0).hex_to_int())
+		out.append(r.get_slice("-", 1).hex_to_int() + 1)   # a range of one is written once: get_slice gives it again
+	return out
+
+
+## The direction of a text's first strong character (STRONG): "R" for one of a right-to-left script (_rtl_letter) or a
+## right-to-left mark (RLM, ALM), "L" for any other or LRM, "" for none. With `outside`, one inside an isolate does not
+## count (Unicode's rule for a paragraph's direction); without, every one counts (Godot's rule). Read character by
+## character, as the server's one-line.ts reads it: no text is laid out, so a label drawn every frame (the padel HUD's)
+## can ask each time.
+static func _first_strong(text: String, outside: bool) -> String:
+	var depth := 0
+	for i in text.length():
+		var u := text.unicode_at(i)
+		if u == 0x2066 or u == 0x2067 or u == 0x2068:
+			depth += 1
+		elif u == 0x2069:
+			depth = maxi(0, depth - 1)
+		elif outside and depth > 0:
+			continue
+		elif u == 0x200e:
+			return "L"
+		elif u == 0x200f or u == 0x061c:
+			return "R"
+		elif _strong_edges.bsearch(u, false) % 2 == 1:
+			return "R" if _rtl_letter(u) else "L"
+	return ""
+
+
+## Whether a strong character (STRONG) is of a right-to-left script: Hebrew, Arabic, Syriac, Thaana, N'Ko, Samaritan,
+## Mandaic and the Arabic supplements (U+0590 to U+08FF), the Hebrew and Arabic presentation forms, and the blocks of
+## the other planes that hold only right-to-left scripts (U+10800 to U+10FFF: Hanifi Rohingya, Old Uyghur and others;
+## U+1E800 to U+1EFFF: Adlam, Mende Kikakui and others). The same ranges as the server's one-line.ts.
+static func _rtl_letter(u: int) -> bool:
+	return (u >= 0x0590 and u <= 0x08ff) or (u >= 0xfb1d and u <= 0xfdff) or (u >= 0xfe70 and u <= 0xfeff) \
+		or (u >= 0x10800 and u <= 0x10fff) or (u >= 0x1e800 and u <= 0x1efff)
+
+
+## Whether a sentence needs a direction mark in front: Godot reads its direction from its first strong letter, also
+## one inside a name's isolate, where Unicode's rule (and the sentence's own words) skip the isolates. So a sentence
+## that starts with a right-to-left name ("<name> joined 2 days ago.", "🏆 <name> won") would be laid out from right
+## to left as a whole, and a Hebrew sentence that starts with a Latin name from left to right.
+static func needs_mark(text: String) -> bool:
+	if not (text.contains(FSI) or text.contains(char(0x2066)) or text.contains(char(0x2067))):
+		return false
+	return (_first_strong(text, false) == "R") != (_first_strong(text, true) == "R")
+
+
+## `text` with the mark of its own direction in front where it needs one (needs_mark): RLM for a right-to-left
+## sentence, LRM for the others.
+static func _with_mark(text: String) -> String:
+	if not needs_mark(text):
+		return text
+	return (RLM if _first_strong(text, true) == "R" else LRM) + text
+
+
+## `text` with its isolates (FSI ... PDI) balanced: a PDI with no open isolate goes, one deeper than ISOLATE_DEPTH goes
+## with its PDI, and each isolate still open at the end is closed there (also a bubble's last line before its "…":
+## FloatText.fit_lines).
+static func balanced(text: String) -> String:
+	if (not text.contains(FSI) and not text.contains(PDI)) or _is_balanced(text):
+		return text
+	var out := ""
+	var depth := 0
+	var deeper := 0
+	for c: String in text:
+		if c == FSI:
+			if depth >= ISOLATE_DEPTH:
+				deeper += 1
+				continue
+			depth += 1
+		elif c == PDI:
+			if deeper > 0:
+				deeper -= 1
+				continue
+			if depth == 0:
+				continue
+			depth -= 1
+		out += c
+	return out + PDI.repeat(depth)
+
+
+## Whether `text`'s isolates are balanced as they are: each PDI closes an open isolate, none is deeper than
+## ISOLATE_DEPTH and none is left open (as name_in builds a sentence, and as a server's sentenceLineText sends one).
+static func _is_balanced(text: String) -> bool:
+	var depth := 0
+	var at := 0
+	while true:
+		var f := text.find(FSI, at)
+		var p := text.find(PDI, at)
+		if f < 0 and p < 0:
+			return depth == 0
+		if f >= 0 and (p < 0 or f < p):
+			depth += 1
+			if depth > ISOLATE_DEPTH:
+				return false
+			at = f + 1
+		else:
+			depth -= 1
+			if depth < 0:
+				return false
+			at = p + 1
+	return false
 
 
 ## one_line and sentence_line: the direction controls in `keep` stay, the others are taken out.
@@ -615,8 +882,8 @@ static func club_of(text: String, kind: String, args: Array = [], context := "")
 		if w is Dictionary:
 			w = (w as Dictionary).get(kind, (w as Dictionary).get("", null))
 	if w == null:
-		return text % args if not args.is_empty() else text
-	return fill(String(w), args)
+		return sentence(text % args) if not args.is_empty() else text
+	return sentence(fill(String(w), args))
 
 
 ## The school's text for an office text (`key`: the text, after its context word if it has one), with its values as

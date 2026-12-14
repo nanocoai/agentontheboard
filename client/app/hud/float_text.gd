@@ -29,6 +29,15 @@ const TAIL_MIN := 10.0
 const SAY_WIDTH := 320.0
 ## A speech bubble's lines at most: the last ends in "…" when there is more.
 const SAY_LINES := 3
+## What a wrapped bubble's lines are joined with (fit_lines): the line separator (U+2028), a line break that is not a
+## new paragraph. With "\n" each line would be its own paragraph, with its own direction set by its first letter: a
+## right-to-left line's second line that starts with a Latin word would show its words in the wrong order, and a
+## name's isolate (WorldWords.name_in) would end at the line's end. So the bubble is one paragraph, and every line has
+## the direction of the whole text.
+const LINE_BREAK := "\u2028"
+
+## The bubbles' and the pops' fonts, by name (the first that the system has).
+const FAMILIES := ["SF Pro Rounded", "SF Pro Text", "Helvetica Neue", "Inter", "Roboto", "sans-serif"]
 
 ## The name pills (set by the office): a speech bubble sits just above its speaker's pill on screen. Placed in
 ## 3D the gap would shrink to nothing under the office's high, narrow camera and the bubble would cover the name.
@@ -37,7 +46,7 @@ var _font: SystemFont
 var _heavy: SystemFont
 var _weights: Dictionary = {}          ## font weight -> SystemFont (the pops' bold and small lines)
 var _star_tex: GradientTexture2D
-## {kind, node: Control, follow: Node3D, offset: Vector3, point: Vector3, rise: float (m, or px for pops), t, life}
+## {kind, node: Control, follow: Node3D, offset: Vector3, rise: float (m, or px for pops), t, life}
 ## (a bubble also: id, shift, and when it is moved, tip: where its tail points, this frame)
 var _items: Array[Dictionary] = []
 ## The tails of the moved bubbles, drawn under the name pills and the bubbles: a name a tail passes stays whole, and
@@ -50,14 +59,8 @@ var _measure: PanelContainer
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_font = SystemFont.new()
-	_font.font_names = PackedStringArray(["SF Pro Rounded", "SF Pro Text", "Helvetica Neue", "Inter", "Roboto", "sans-serif"])
-	_font.font_weight = 650
-	_font.fallbacks = [Ui.emoji_font()]   # the app's one emoji font (a font without it loads the system's again)
-	_heavy = SystemFont.new()
-	_heavy.font_names = PackedStringArray(["SF Pro Rounded", "SF Pro Display", "Helvetica Neue", "Inter", "Arial Black", "sans-serif"])
-	_heavy.font_weight = 900
-	_heavy.fallbacks = [Ui.emoji_font()]
+	_font = Ui.named(FAMILIES, 650)
+	_heavy = Ui.named(["SF Pro Rounded", "SF Pro Display", "Helvetica Neue", "Inter", "Arial Black", "sans-serif"], 900)
 	_warm_up.call_deferred()
 
 
@@ -77,7 +80,7 @@ func _warm_up() -> void:
 
 ## A speech bubble over a character for some seconds (replaces that character's previous bubble), over their name pill,
 ## or moved from there on screen by `shift` pixels, with a tail down to the pill (or beside it: tip_for) so it still
-## points at its speaker (a world that keeps bubbles off names and off one another moves some: SchoolWorld.take_line;
+## points at its speaker (a world that keeps bubbles off names and off one another moves some: SportWorld.free_spot;
 ## every other caller leaves it at zero, and its bubbles have no tail).
 func say(who: Node3D, text: String, seconds: float, height: float, shift := Vector2.ZERO) -> void:
 	for it in _items:
@@ -102,7 +105,7 @@ func say(who: Node3D, text: String, seconds: float, height: float, shift := Vect
 
 
 ## The size on screen of the bubble say() makes for `text` (its shadow left out), before it shows: a world that keeps
-## bubbles off other things can tell where one would go (SchoolWorld.take_line). Measured in a hidden bubble that
+## bubbles off other things can tell where one would go (SportWorld.free_spot). Measured in a hidden bubble that
 ## _say_panel makes as it makes every bubble, so it is the bubble's own size.
 func say_size(text: String) -> Vector2:
 	if not is_instance_valid(_measure):
@@ -128,7 +131,8 @@ func say_text(text: String) -> String:
 ## `text` on lines at most `width` wide in `font` at `font_size`: as it is when it fits (no line wider, at most
 ## `most` lines), else wrapped between words (inside a word only when the word alone is wider), on `most` lines at
 ## most, the last ending in "…" when there is more (cut between letters, never inside one: an emoji with its skin
-## tone, a flag). A new line in `text` starts a line, as before.
+## tone, a flag; a name's isolate cut there closed before the "…"). A new line in `text` starts a line, as before. The
+## lines are joined with LINE_BREAK, so the bubble stays one paragraph in the direction of the whole text.
 static func fit_lines(text: String, font: Font, font_size: int, width: float, most := SAY_LINES) -> String:
 	if not _breaks.search(text) and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
 		return text
@@ -146,8 +150,20 @@ static func fit_lines(text: String, font: Font, font_size: int, width: float, mo
 		while not last.is_empty() and font.get_string_size(last + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
 			var ends := TextServerManager.get_primary_interface().string_get_character_breaks(last)
 			last = last.left(ends[ends.size() - 2] if ends.size() > 1 else 0).strip_edges()
-		lines[most - 1] = last + "…"
-	return "\n".join(lines)
+		lines[most - 1] = last
+		return WorldWords.balanced(LINE_BREAK.join(lines)) + "…"
+	return LINE_BREAK.join(lines)
+
+
+## The rows of a text that is drawn row by row on a canvas (a match's caption), as the lines of one paragraph, joined
+## as fit_lines joins a bubble's: draw_line(item, at, row) draws a row as its part of the whole text. Drawn as a text
+## of its own, a row takes its direction from its own first letter and loses a name's isolate that began in the row
+## before: one that starts with a right-to-left name turns around, and its score with it (3–2 reads 2–3).
+static func rows_of(rows: PackedStringArray, font: Font, font_size: int) -> TextParagraph:
+	var para := TextParagraph.new()
+	para.break_flags = TextServer.BREAK_MANDATORY
+	para.add_string(LINE_BREAK.join(rows), font, font_size)
+	return para
 
 
 ## The characters that start a new line (fit_lines): a line feed, a carriage return, a vertical tab, a form feed, a
@@ -160,7 +176,8 @@ func _say_font_size() -> int:
 
 
 ## A speech bubble for `text` (say), not yet shown: a white panel with round corners and a soft shadow, its line in
-## the bubbles' font (smaller on a phone).
+## the bubbles' font (smaller on a phone), aligned with its direction: a right-to-left text on the right, so a wrapped
+## bubble's short last line ends where its lines start.
 func _say_panel(text: String) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -177,6 +194,7 @@ func _say_panel(text: String) -> PanelContainer:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := Label.new()
 	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if WorldWords.is_rtl(text) else HORIZONTAL_ALIGNMENT_LEFT
 	l.add_theme_font_override("font", _font)
 	l.add_theme_font_size_override("font_size", _say_font_size())
 	l.add_theme_color_override("font_color", Color(0.08, 0.09, 0.12))
@@ -241,7 +259,7 @@ static func tail_of(box: Rect2, tip: Vector2) -> PackedVector2Array:
 
 ## The boxes of the moved bubbles' tails showing now, but `but`'s, global (tail_box), as say_rects finds their bubbles
 ## (a bubble said since the last frame: where its tail will be). A world that keeps a bubble off the others keeps it
-## off their tails too (SchoolWorld.take_line).
+## off their tails too (SportWorld.free_spot).
 func tail_rects(but := "") -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for it: Dictionary in _items:
@@ -255,7 +273,7 @@ func tail_rects(but := "") -> Array[Rect2]:
 			if node.visible and at.is_finite():
 				box = Rect2(get_global_rect().position + node.position, node.size)
 				tip = get_global_rect().position + at
-		elif it["follow"] != null and is_instance_valid(it["follow"]):
+		elif is_instance_valid(it["follow"]):
 			var id := String(it.get("id", ""))
 			box = _say_at(it["follow"], it["offset"], id, node.get_combined_minimum_size(), it.get("shift", Vector2.ZERO))
 			tip = _tip_of(it["follow"], it["offset"], id, box)
@@ -267,26 +285,44 @@ func tail_rects(but := "") -> Array[Rect2]:
 
 ## The bubbles showing now, but `but`'s (a speaker's id), as global boxes at full size: where _process put each one,
 ## or, for a bubble said since the last frame, where it will put it. A world that keeps bubbles off one another asks
-## (SchoolWorld.take_line).
+## (SportWorld.free_spot).
 func say_rects(but := "") -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for it: Dictionary in _items:
-		var node: Control = it["node"]
-		if it.get("kind") != "say" or String(it.get("id", "")) == but or not is_instance_valid(node):
-			continue
-		if float(it["t"]) > 0.0:
-			if node.visible:
-				out.append(Rect2(get_global_rect().position + node.position, node.size))
-		elif it["follow"] != null and is_instance_valid(it["follow"]):
-			var r := _say_at(it["follow"], it["offset"], String(it.get("id", "")), node.get_combined_minimum_size(),
-				it.get("shift", Vector2.ZERO))
+		if it.get("kind") == "say" and String(it.get("id", "")) != but:
+			var r := _say_now(it)
 			if r.has_area():
 				out.append(r)
 	return out
 
 
+## Who is saying something now, and where their bubble is (id -> its box, as say_rects): the names make way for who
+## talks, and keep off the bubbles (NamePills).
+func speakers() -> Dictionary:
+	var out := {}
+	for it: Dictionary in _items:
+		if it.get("kind") == "say" and not String(it.get("id", "")).is_empty():
+			var r := _say_now(it)
+			if r.has_area():
+				out[String(it["id"])] = r
+	return out
+
+
+## The box of one bubble (an entry of _items) that shows now (say_rects); empty when it does not.
+func _say_now(it: Dictionary) -> Rect2:
+	var node: Control = it["node"]
+	if not is_instance_valid(node):
+		return Rect2()
+	if float(it["t"]) > 0.0:
+		return Rect2(get_global_rect().position + node.position, node.size) if node.visible else Rect2()
+	if not is_instance_valid(it["follow"]):
+		return Rect2()
+	return _say_at(it["follow"], it["offset"], String(it.get("id", "")), node.get_combined_minimum_size(), it.get("shift", Vector2.ZERO))
+
+
 ## A bubble's box (`box`: its size) over `who`'s point `offset` up, as _process places it: over their pill, moved by
-## `shift`, kept whole across the screen.
+## `shift`, kept whole across the screen, and its top on the screen (lower than the pill when there is no room above:
+## a three-line bubble over someone near the top, in a close-up or on a phone on its side).
 func _say_at(who: Node3D, offset: Vector3, id: String, box: Vector2, shift: Vector2) -> Rect2:
 	var cam := get_viewport().get_camera_3d()
 	var base := who.global_position + offset
@@ -295,13 +331,19 @@ func _say_at(who: Node3D, offset: Vector3, id: String, box: Vector2, shift: Vect
 	var lift := 6.0 + (pills.pill_height(id) if pills else 0.0)
 	var at := (cam.unproject_position(base) - Vector2(box.x * 0.5, box.y + lift) + shift).round()
 	at.x = clampf(at.x, 4.0, maxf(4.0, size.x - box.x - 4.0))
+	at.y = maxf(at.y, _top())
 	return Rect2(get_global_rect().position + at, box)
+
+
+## The highest a bubble's top goes (_say_at, _process): 4 points under the screen's top, and under a phone's notch.
+func _top() -> float:
+	return 4.0 + Layout.insets.y
 
 
 ## Where a moved bubble's tail points, for the bubble at `box` and the point `sp` on screen over a person (`id`), both
 ## in this node's frame: over their pill, or beside it (tip_for).
 func _tip_at(sp: Vector2, id: String, box: Rect2) -> Vector2:
-	return tip_for(box, sp, pills.pill_size(id) if pills else Vector2.ZERO)
+	return tip_for(box, sp + pills.pill_shift(id), pills.pill_size(id)) if pills else tip_for(box, sp, Vector2.ZERO)
 
 
 ## As _tip_at, for `who`'s point `offset` up and the bubble at `box` (global), now: a global point; Vector2.INF when it
@@ -356,14 +398,15 @@ func _draw_tails() -> void:
 		_tails.draw_colored_polygon(fill, Color(1, 1, 1, 0.97 * a))
 
 
-## The height on screen of what a person is saying now (0 when they say nothing), so a mark over them can sit above it.
+## How far over a person's name what they are saying now reaches on screen (0 when they say nothing): the bubble's
+## height, and how far up it moved (say's shift), so a mark over them can sit above it.
 func say_height(id: String) -> float:
 	var h := 0.0
 	for it: Dictionary in _items:
 		if it.get("kind") == "say" and String(it.get("id", "")) == id:
 			var n: Control = it["node"]
 			if is_instance_valid(n) and n.visible:
-				h = maxf(h, n.size.y * n.scale.y)
+				h = maxf(h, n.size.y * n.scale.y + maxf(0.0, -(it.get("shift", Vector2.ZERO) as Vector2).y))
 	return h
 
 
@@ -536,11 +579,7 @@ func _burst_node(word: String, n: int) -> Control:
 
 func _weight(w: int) -> SystemFont:
 	if not _weights.has(w):
-		var f := SystemFont.new()
-		f.font_names = _font.font_names
-		f.font_weight = w
-		f.fallbacks = [Ui.emoji_font()]
-		_weights[w] = f
+		_weights[w] = Ui.named(FAMILIES, w)
 	return _weights[w]
 
 
@@ -572,12 +611,12 @@ func _process(delta: float) -> void:
 		var t: float = it["t"]
 		var life: float = it["life"]
 		var node: Control = it["node"]
-		if t >= life or (it["follow"] != null and not is_instance_valid(it["follow"])):
+		if t >= life or not is_instance_valid(it["follow"]):   # over, or its person went (a freed one is `== null` too)
 			node.queue_free()
 			_items.remove_at(i)
 			i -= 1
 			continue
-		var base: Vector3 = (it["follow"] as Node3D).global_position + it["offset"] if it["follow"] != null else it["point"]
+		var base: Vector3 = (it["follow"] as Node3D).global_position + it["offset"]
 		var k := t / life
 		var kind := String(it["kind"])
 		if kind != "pop" and kind != "bonk":
@@ -611,6 +650,7 @@ func _process(delta: float) -> void:
 				node.position = (sp - Vector2(node.size.x * 0.5, node.size.y + lift) + Vector2(it.get("shift", Vector2.ZERO))).round()
 				if kind == "say" or kind == "banner":   # a bubble by the screen's edge stays whole on screen
 					node.position.x = clampf(node.position.x, 4.0, maxf(4.0, size.x - node.size.x - 4.0))
+					node.position.y = maxf(node.position.y, _top())
 				if it.has("tip"):   # a moved bubble's tail points at its speaker's pill
 					it["tip"] = _tip_at(sp, String(it["id"]), Rect2(node.position, node.size))
 			if kind == "banner":

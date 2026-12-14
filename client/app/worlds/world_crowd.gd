@@ -10,25 +10,34 @@ extends Node
 ##              seat was taken stand in the standing room instead (the layout's room with purpose "standing"): a
 ##              fixed grid, each person on a spot of their own (spare_seat). Nobody dozes on their feet: people
 ##              away there just stand and watch.
+##   front      the person who looks at this world has a place of their own, in sight of the view they look from
+##              (SportWorld.front_places), and faces the camera: they find themselves at once. In a view with another
+##              such place they come along to it. They are here, so they never doze
+## On their feet at the warm-up and at the clubhouse, two of three turn to the camera's side too, so who comes in sees
+## faces; the others look the way their place is made for (the pitch, the bar). Somebody new is greeted (welcome).
+## Someone who comes back (in a club, whoever opens the app) says hello, and waves at their place; someone who goes
+## away says goodbye on the way to their seat.
 ## A place that is full sends the rest to the stands. People walk between places along the world's routes. Their
 ## lines are the athletes' own, for the place and the world's sport (SportWorld.crowd_lines), said as the world's
-## chatter (SportWorld.take_chatter): a full club shows a few at a time. The match view takes players out with hold()
+## chatter (SportWorld.take_line): a full club shows a few at a time. The match view takes players out with hold()
 ## (they stand where it puts them, and the crowd leaves them alone) and gives them back with release(); the benches
 ## (groups bench_home and bench_away) are for its substitutes (bench_seat).
 
 const PLACES := ["warmup", "clubhouse", "stands"]
 const BEAT_EVERY := Vector2(6.0, 14.0)
 const STEP := 0.8   ## the standing room's grid: metres between two people in a row, and between two rows
+const CLEAR := 2.0  ## so near to the viewer's own place (metres) a spot is taken last: their name would cover who stands there
 const AWAY := ["away", "offline"]
 
 var world: SportWorld
 var _place: Dictionary = {}      ## person id -> the place they are in (or walking to)
-var _spot: Dictionary = {}       ## person id -> {position, facing, pose, group, key}
+var _spot: Dictionary = {}       ## person id -> {position, facing, pose, key, turned (_facing)}
 var _taken: Dictionary = {}      ## spot key ("warmup:3") -> person id
 var _held: Dictionary = {}       ## person id -> true while the match view has them
 var _walking: Dictionary = {}    ## person id -> true while they walk to their place
 var _beat_in: Dictionary = {}    ## person id -> seconds to their next small beat
 var _zzz_in: Dictionary = {}
+var _gone: Dictionary = {}       ## person id -> whether they were away or offline when the crowd last looked
 var _groups: Dictionary = {}     ## group -> [spot], from the layout
 var _standing_of: Dictionary = {}   ## person id -> their spot's number in the standing room (people with no seat)
 var _standing_by: Dictionary = {}   ## spot number -> person id
@@ -40,6 +49,8 @@ func setup(w: SportWorld) -> void:
 	for g: String in ["stands", "warmup", "clubhouse", "bench_home", "bench_away"]:
 		_groups[g] = w.seats_in(g)
 	_grid = _standing_grid()
+	(w.camera_rig as WorldCamera).view_changed.connect(func(_id: String) -> void: refresh())   # the viewer comes along
+	Layout.changed.connect(refresh)   # their place may be another one on a phone (SportWorld.front_places)
 
 
 ## The place of someone with no seat in the stands (they joined when every seat was taken): the first free spot of
@@ -109,6 +120,7 @@ static func _box(room: Dictionary) -> AABB:
 func add(id: String, order: int) -> void:
 	_beat_in[id] = randf_range(2.0, 8.0)
 	_zzz_in[id] = randf_range(1.0, 5.0)
+	_gone[id] = _is_gone(id)
 	var c := _char(id)
 	if c == null:
 		return
@@ -118,7 +130,7 @@ func add(id: String, order: int) -> void:
 	var delay := 0.1 + (order % 4) * 0.12
 	c.drop_in(16.0, delay)
 	await _wait(delay + 1.05)
-	if is_instance_valid(c) and _ok(c) and not c.asleep:   # they may have left meanwhile (a freed character)
+	if is_instance_valid(c) and _ok(c) and not c.asleep and not _held.has(id):   # they may have left meanwhile (a freed character)
 		_hello(id, c)
 
 
@@ -130,7 +142,7 @@ func _hello(_id: String, c: OfficeCharacter) -> void:
 func remove(id: String) -> void:
 	_free_spot(id)
 	_standing_by.erase(_standing_of.get(id, -1))
-	for d: Dictionary in [_place, _held, _walking, _beat_in, _zzz_in, _standing_of]:
+	for d: Dictionary in [_place, _held, _walking, _beat_in, _zzz_in, _gone, _standing_of]:
 		d.erase(id)
 
 
@@ -165,30 +177,63 @@ func bench_seat(team: int, i: int) -> Dictionary:
 	return list[i % list.size()] if not list.is_empty() else {}
 
 
-## Where this person is now: warmup, clubhouse, stands, held (the match view has them), or "" (on the way in).
+## Where this person is now: warmup, clubhouse, stands, front (the viewer), held (the match view has them), or "" (on
+## the way in).
 func place_of(id: String) -> String:
 	return "held" if _held.has(id) else String(_place.get(id, ""))
 
 
-## Everyone to the place their presence asks for (after a presence change).
+## Everyone to the place their presence asks for (after a presence change), with a hello from who came back and a
+## goodbye from who went away. Who still falls in (a newcomer, whose presence comes a moment after them) lands at the
+## new place, and waves there as everyone does (add).
 func refresh() -> void:
 	if world == null:
 		return
 	for id: String in world.characters:
+		var gone := _is_gone(id)
+		var turned: bool = gone != bool(_gone.get(id, gone))
+		_gone[id] = gone
 		if _held.has(id):
 			continue
+		var c: OfficeCharacter = world.characters[id]
 		var want := _want(id)
-		if want != String(_place.get(id, "")):
-			_go(id, want)
-		else:
+		if want == String(_place.get(id, "")) and not (want == "front" and _front() != _spot[id]["position"]):
 			if not _walking.has(id):
-				(world.characters[id] as OfficeCharacter).asleep = _dozes(id)   # away now, or back
+				c.asleep = _dozes(id)   # away now, or back
 			_mood(id)
+		elif c.dropping():
+			_free_spot(id)
+			_settle_now(id)
+		else:
+			_go(id, want)
+		if turned and not c.dropping() and not (gone and want == "front"):   # who looks from their own place is here
+			_turn(id, gone)
+
+
+## Someone came back: a hello, and a wave when they are at their place. Someone went away: a goodbye. Both are news of a
+## friend, not small talk (_talk): with no free place for the bubble they show over their speaker.
+func _turn(id: String, gone: bool) -> void:
+	var c := _char(id)
+	var text := _line("leave" if gone else "wake")
+	if not text.is_empty() and world.take_chatter(c, 2.6, float(c.def.get("height_m", 1.4))):
+		c.say(text, 2.6)
+	if gone:
+		return
+	if _walking.has(id):
+		await c.arrived
+	if is_instance_valid(c) and _ok(c) and not _held.has(id) and not _walking.has(id) and not c.asleep:
+		_hello(id, c)
+
+
+static func _is_gone(id: String) -> bool:
+	return String(Feed.presence(id).get("state", "around")) in AWAY
 
 
 ## The place presence asks for: warmup for people active now (and the world's bots), the clubhouse for people around,
-## else the stands. A full place sends them to the stands.
+## else the stands. A full place sends them to the stands. The viewer's is the front, where the world has one.
 func _want(id: String) -> String:
+	if id == OfficeActions.me() and not world.front_places().is_empty():
+		return "front"
 	var st := String(Feed.presence(id).get("state", "around"))
 	if id.begins_with("bot:"):
 		st = "working"   # the world's bots are always ready to play
@@ -210,7 +255,7 @@ func _settle_now(id: String) -> void:
 	_place[id] = want
 	if not spot.is_empty():
 		c.global_position = spot["position"]
-		c.rotation.y = float(spot["facing"])
+		c.rotation.y = _facing(id)
 	_settle(id)
 
 
@@ -243,13 +288,23 @@ func _settle(id: String) -> void:
 	if c == null:
 		return
 	var spot: Dictionary = _spot.get(id, {})
-	c.face_dir = float(spot.get("facing", c.rotation.y))
+	c.face_dir = _facing(id)
 	c.settle_turn = true
 	c.at_desk = false
 	c.asleep = _dozes(id)
 	c.set_base("sit" if String(spot.get("pose", "stand")) == "sit" else "idle")
 	_mood(id)
 	c.look_at_point(Vector3.ZERO, 0.0)
+
+
+## Which way a person in their place looks: the place's own way; for who turned to the camera's side, that way, each a
+## little differently.
+func _facing(id: String) -> float:
+	var spot: Dictionary = _spot.get(id, {})
+	if not bool(spot.get("turned", false)):
+		return float(spot.get("facing", _char(id).rotation.y))
+	var camera := (world.camera_rig as WorldCamera).side()
+	return camera if _place.get(id, "") == "front" else camera + 0.7 * (fposmod(float(hash(id)) * 0.618, 1.0) - 0.5)
 
 
 func _mood(id: String) -> void:
@@ -267,13 +322,29 @@ func _mood(id: String) -> void:
 ## Whether a person dozes: away or offline, in the stands on a seat (never on their feet), and not on their way.
 func _dozes(id: String) -> bool:
 	return not _walking.has(id) and String(_place.get(id, "")) == "stands" \
-		and String((_spot.get(id, {}) as Dictionary).get("pose", "")) == "sit" \
-		and String(Feed.presence(id).get("state", "around")) in AWAY
+		and String((_spot.get(id, {}) as Dictionary).get("pose", "")) == "sit" and _is_gone(id)
+
+
+## The viewer's place for the view they look from now: that view's own, else where they are, else the overview's.
+func _front() -> Vector3:
+	var all := world.front_places()
+	var me := OfficeActions.me()
+	var here: Vector3 = _spot[me]["position"] if _place.get(me, "") == "front" and _spot.has(me) else all["default"]
+	return all.get((world.camera_rig as WorldCamera).view_id, here)
+
+
+## Whether people on their feet in this place may turn from the way it is made for (a world where each has their work
+## before them there says no).
+func _may_turn(_at: String) -> bool:
+	return true
 
 
 ## The spot for a person in a place: in the stands their home seat, else their spot in the standing room; elsewhere
 ## the first free spot of the place's group.
 func _take_spot(id: String, place: String) -> Dictionary:
+	if place == "front":
+		_spot[id] = {"position": _front(), "facing": 0.0, "pose": "stand", "turned": true}
+		return _spot[id]
 	if place == "stands":
 		var home := _home(id)
 		_spot[id] = home if not home.is_empty() else spare_seat(id)
@@ -286,25 +357,33 @@ func _take_spot(id: String, place: String) -> Dictionary:
 	var list: Array = _groups.get(place, [])
 	var s: Dictionary = (list[int(key.get_slice(":", 1))] as Dictionary).duplicate()
 	s["key"] = key
+	s["turned"] = String(s["pose"]) == "stand" and _may_turn(place) and _place.values().count(place) % 3 != 2
 	_spot[id] = s
 	return s
 
 
 ## The first free spot of a group, as "group:index"; "" when it is full (or the layout has none). Spots are taken in
-## an order that spreads people out (every other spot first), so a few people do not stand in a tight row. A seat that
-## is someone's home seat is theirs.
+## an order that spreads people out (every other spot first), so a few people do not stand in a tight row, and those
+## beside the viewer's own place last (CLEAR). A seat that is someone's home seat is theirs.
 func _free_key(group: String) -> String:
 	var list: Array = _groups.get(group, [])
 	var homes := {}
 	for oid: String in world.characters:
 		homes[String((world.characters[oid] as Node).get_meta("seat_id", ""))] = true
 	var n := list.size()
+	var mine: Array = world.front_places().values()
+	var last := ""
 	for pass_i in 2:
 		for i in range(pass_i, n, 2):
 			var key := "%s:%d" % [group, i]
-			if not _taken.has(key) and not homes.has(String((list[i] as Dictionary).get("id", ""))):
+			if _taken.has(key) or homes.has(String((list[i] as Dictionary).get("id", ""))):
+				continue
+			var at: Vector3 = list[i]["position"]
+			if not mine.any(func(p: Vector3) -> bool: return p.distance_to(at) < CLEAR):
 				return key
-	return ""
+			if last.is_empty():
+				last = key
+	return last
 
 
 func _free_spot(id: String) -> void:
@@ -340,7 +419,7 @@ func _process(delta: float) -> void:
 				_zzz_in[id] = randf_range(5.0, 9.0)
 				_talk(c, _line("doze"), 1.8)
 			continue
-		if String(Feed.presence(id).get("state", "")) in AWAY:
+		if _is_gone(id) and String(_place.get(id, "")) != "front":
 			continue   # away on their feet (no seat to doze on): they stand and watch, quietly
 		_beat_in[id] = float(_beat_in.get(id, 6.0)) - delta
 		if _beat_in[id] <= 0.0:
@@ -352,6 +431,17 @@ func _process(delta: float) -> void:
 func _beat(id: String, c: OfficeCharacter) -> void:
 	var r := randf()
 	match String(_place.get(id, "")):
+		"front":
+			if r < 0.3:
+				c.do_act("wave", 1.1)
+			elif r < 0.5:
+				c.do_act("cheer", 1.2)   # arms up: a stretch
+			elif r < 0.7:
+				c.do_act("sip", 2.2)
+			elif r < 0.85:
+				c.look_at_point(world.camera_rig.camera.global_position, 0.5)
+			else:
+				c.look_at_point(Vector3.ZERO, 0.0)
 		"warmup":
 			if r < 0.4:
 				_jog(id, c)
@@ -393,18 +483,51 @@ func _beat(id: String, c: OfficeCharacter) -> void:
 				c.look_at_point(Vector3.ZERO, 0.0)
 
 
+## A greeting for somebody new here (WorldHud, as their first steps show): the nearest three who are awake wave, one
+## after the other, and they wave back. A bot among them says hi too: words in a person's name would look like theirs.
+func welcome(id: String) -> void:
+	var c := _char(id)
+	if c == null or _held.has(id):
+		return
+	var near: Array[String] = []
+	for oid: String in world.characters:
+		var o: OfficeCharacter = world.characters[oid]
+		if oid != id and not (_held.has(oid) or _walking.has(oid) or o.asleep or o.dropping() or _is_gone(oid)):
+			near.append(oid)
+	near.sort_custom(func(a: String, b: String) -> bool:
+		return _char(a).global_position.distance_to(c.global_position) < _char(b).global_position.distance_to(c.global_position))
+	near.resize(mini(near.size(), 3))
+	for oid in near:
+		_beat_in[oid] = maxf(float(_beat_in.get(oid, 0.0)), 3.0)   # no run of their own just before their wave
+	var said := false
+	for oid in near:
+		await _wait(0.5)
+		var o := _char(oid)
+		if o == null or _held.has(oid) or _walking.has(oid):
+			continue
+		if bool((_spot.get(oid, {}) as Dictionary).get("turned", false)):
+			o.face_dir = _facing(oid)   # back from a word with a neighbour
+		_hello(oid, o)
+		if oid.begins_with("bot:") and not said:
+			said = true
+			o.say(WorldWords.sentence("Hi %s!" % WorldWords.name_in(Words.name_of(id))), 3.2)
+	await _wait(0.5)
+	if _ok(c) and not near.is_empty() and not _held.has(id):
+		_hello(id, c)
+
+
 ## One of the athletes' lines for a place or a moment (SportWorld.crowd_lines), or "" when there is none.
 func _line(place: String) -> String:
 	var some := world.crowd_lines(place)
 	return String(some.pick_random()) if not some.is_empty() else ""
 
 
-## A line of the crowd's own (small talk, a cheer, a Zzz): the world's chatter, said when it may show (take_chatter).
-## Nothing for "".
+## A line of the crowd's own (small talk, a cheer, a Zzz): the world's chatter, said when it may show and its bubble
+## has a free place (SportWorld.take_line). Nothing for "".
 func _talk(c: OfficeCharacter, text: String, secs: float) -> void:
 	if text.is_empty():
 		return
-	if world.take_chatter(c, secs, float(c.def.get("height_m", 1.4))):
+	if world.take_line(c, text, secs, float(c.def.get("height_m", 1.4))):
 		c.say(text, secs)
 
 

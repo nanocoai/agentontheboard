@@ -36,10 +36,7 @@ var _sig := ""              ## what was last written (to skip writing the same a
 
 
 func build(layout: Dictionary) -> void:
-	_font = SystemFont.new()
-	_font.font_names = PackedStringArray(FONTS)
-	_font.font_weight = 700
-	_font.fallbacks = [Ui.emoji_font()]
+	_font = Ui.named(FONTS, 700)
 	_font.multichannel_signed_distance_field = true
 	_font.msdf_pixel_range = 12
 	_star_tex = _star_texture(64)

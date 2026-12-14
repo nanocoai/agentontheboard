@@ -46,6 +46,9 @@ uniform float chalk_soft = 0.012;      // the chalk's soft edge (m)
 
 // --- day and evening (EveningCycle's m: 0 day, 1 evening) ---
 uniform float evening = 0.0;
+// on top of grass_tint in the evening (linear): the moonlight and the sky are blue then, and the grass went milky in
+// it. With less blue of its own it keeps the green that it has by day, as a camera's white balance would.
+uniform vec3 evening_tint = vec3(1.0, 1.0, 0.71);
 
 const float TURF_PI = 3.14159265;
 const float TURF_TURN = 0.61;          // the second sampling's turn (radians)
@@ -176,5 +179,5 @@ vec3 turf_grass(vec2 p, vec4 na, vec4 nb, out vec3 orh, out vec2 nrm) {
 	float patch = na.r * 0.6 + nb.r * 0.4;
 	col *= mix(1.0, mix(0.8, 1.15, smoothstep(0.15, 0.85, patch)) * mix(0.93, 1.07, na.b), patches);
 	col = mix(col, col * vec3(1.14, 1.04, 0.74), smoothstep(0.52, 0.9, na.g) * 0.55 * patches);
-	return col * grass_tint * grass_gain;
+	return col * grass_tint * grass_gain * mix(vec3(1.0), evening_tint, evening);
 }

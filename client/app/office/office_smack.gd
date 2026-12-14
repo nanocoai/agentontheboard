@@ -123,7 +123,7 @@ func try_hit(attacker: String, item: String, back: Callable) -> void:
 		sm = SMACKERS[DEFAULT_SMACKER].duplicate()
 		sm["id"] = DEFAULT_SMACKER
 	var name := String(it.get("name", sm.get("name", "smacker")))
-	var title := ("%s %s" % [ItemArt.emoji(it) if not it.is_empty() else "💥", name]).strip_edges()
+	var title := WorldWords.sentence(("%s %s" % [ItemArt.emoji(it) if not it.is_empty() else "💥", WorldWords.name_in(name)]).strip_edges())
 	for i in 12:
 		var a: OfficeCharacter = office.characters.get(attacker) if office != null else null
 		if a == null:
@@ -134,7 +134,7 @@ func try_hit(attacker: String, item: String, back: Callable) -> void:
 				< a.global_position.distance_squared_to(office.characters[y].global_position))
 		if not near.is_empty() and _can_swing(attacker):
 			var q := [{"points": 0, "unit": "", "what": "just a test hit, no coins", "waiter": attacker, "vis": true, "title": title}]
-			var line: String = ["Testing my %s…" % name, "Hold still, it's a demo."].pick_random()
+			var line: String = [WorldWords.sentence("Testing my %s…" % WorldWords.name_in(name)), "Hold still, it's a demo."].pick_random()
 			if _go(near.slice(0, 3).pick_random(), attacker, q, {"line": line, "vis": true, "sm": sm, "only": true, "back": back}):
 				return
 		await _wait(0.5)
@@ -986,8 +986,8 @@ func _ambient() -> bool:
 	var w: Dictionary = c["w"]
 	var age_s := OfficeDirector.age_text(float(c["age"]))
 	var v: OfficeCharacter = office.characters[c["v"]]
-	var line := ("Wake up! " if v.asleep else "") + "%s waited %s on you!" % [director.first_name(c["a"]), age_s]
-	var what := ("%s: %s" % [String(w.get("kind", "ask")).capitalize(), director.wait_title(w)]).left(60)
+	var line := WorldWords.sentence(("Wake up! " if v.asleep else "") + "%s waited %s on you!" % [WorldWords.name_in(director.first_name(c["a"])), age_s])
+	var what := WorldWords.sentence_line("%s: %s" % [String(w.get("kind", "ask")).capitalize(), director.wait_title(w)], 60)
 	return show_hit(c["v"], c["a"], "⏰ %s wait" % age_s, what, line)
 
 

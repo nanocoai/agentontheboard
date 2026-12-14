@@ -21,7 +21,9 @@ export type Page = 'play' | 'board';
 /** A page session that may be used: who, whether an admin, its sign-in family at the provider (the token's sid, to
  * end its live sockets), and until when its token is good (ms). */
 export interface PageSession { person: string; admin: boolean; family: string; until: number }
-export type TokenAnswer = { access_token: string; token_type: 'Bearer'; expires_in: number };
+/** What /play/token answers: a token, and the person it is for (their id in the feed): the app then knows when the browser
+ * is signed in as another person than the one on its screen. */
+export type TokenAnswer = { access_token: string; token_type: 'Bearer'; expires_in: number; person: string };
 export type TokenRefusal = { status: number; error: string; message: string };
 
 const MIN = 60_000, DAY = 24 * 60 * MIN;
@@ -96,7 +98,7 @@ export class PageSignIn {
     return null;
   }
 
-  /** POST /play/token: the provider's access token for the app, renewed when it has less than a minute left. */
+  /** POST /play/token: the provider's access token for the app, renewed when it has less than two minutes left. */
   async token(cookie: string): Promise<TokenAnswer | TokenRefusal> {
     const r = this.row('play', cookie);
     if (!r) return { status: 401, error: 'signed_out', message: 'Your sign-in has ended. Sign in again.' };
@@ -104,7 +106,7 @@ export class PageSignIn {
     const left = r.access_exp - Date.now();
     if (left >= RENEW_EARLY_MS) {
       const t = this.open(r.sealed);
-      if (t) return { access_token: t.bearer, token_type: 'Bearer', expires_in: Math.floor(left / 1000) };
+      if (t) return { access_token: t.bearer, token_type: 'Bearer', expires_in: Math.floor(left / 1000), person: r.person };
     }
     return this.renew(r);
   }
@@ -169,7 +171,7 @@ export class PageSignIn {
     const exp = expOf(next.bearer, s.expiresAt), now = Date.now();
     this.o.store.run('UPDATE page_sessions SET sealed = ?, access_exp = ?, checked = ?, admin = ?, sid = COALESCE(?, sid) WHERE id = ? AND ended IS NULL',
       this.seal(next), exp, now, s.viewer.admin ? 1 : 0, s.family || null, r.id);
-    return { access_token: next.bearer, token_type: 'Bearer', expires_in: Math.max(0, Math.floor((exp - now) / 1000)) };
+    return { access_token: next.bearer, token_type: 'Bearer', expires_in: Math.max(0, Math.floor((exp - now) / 1000)), person: r.person };
   }
 
   /** A grant at the provider's token endpoint (through the back channel): the token the office checks (the access

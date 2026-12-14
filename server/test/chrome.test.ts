@@ -150,4 +150,32 @@ describe('the office in Chrome', { skip }, () => {
       assert.deepEqual(t.problems, []);
     } finally { await k.close(); }
   });
+
+  test('the admin page on a phone and on a computer: what a button far down the page answers is in view there; before any answer nothing lies over the page', async () => {
+    const k = await appOffice();
+    try {
+      for (const [width, height] of [[360, 740], [1280, 800]]) {
+        const t = await chrome.tab(), at = `${width} px`;
+        await t.cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 });
+        // the page signs in by itself (GitHub is a stand-in, where ada-park is signed in)
+        await t.goto(`${k.base}/admin`);
+        const save = `[...document.querySelectorAll('#settings button')].find((b) => b.textContent === 'Save settings')`;
+        await t.until(save, 'the admin page, signed in');
+        await t.eval(`${save}.scrollIntoView({ block: 'center' })`);
+        // where the answer's line is, and whether the top of the window shows it or the page under it
+        const line = () => t.eval<{ top: number; bottom: number; scrolled: number; covers: boolean; wide: number }>(`(() => {
+          const b = document.getElementById('msg').getBoundingClientRect();
+          return { top: b.top, bottom: b.bottom, scrolled: scrollY, covers: !!document.elementFromPoint(innerWidth / 2, 8)?.closest('#msg'), wide: document.documentElement.scrollWidth - innerWidth };
+        })()`);
+        const before = await line();
+        assert.ok(before.scrolled > height / 2 && before.bottom <= 0 && !before.covers, `${at}, no answer yet: ${JSON.stringify(before)}`);
+        await t.eval(`${save}.click()`);
+        await t.until(`document.getElementById('msg').textContent === 'Settings saved'`, 'the answer');
+        const after = await line();
+        assert.ok(after.scrolled > height / 2 && after.top >= 0 && after.bottom <= height / 6 && after.covers, `${at}, the answer: ${JSON.stringify(after)}`);
+        assert.ok(after.wide <= 0, `${at}: nothing wider than the window`);
+        assert.deepEqual(t.problems, []);
+      }
+    } finally { await k.close(); }
+  });
 });

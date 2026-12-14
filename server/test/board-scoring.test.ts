@@ -246,10 +246,10 @@ test('reopening a thread asks again: resolving, asking anew and reopening stays 
   assert.equal(waiting(), 3);
   // reopening an older one would make a fourth wait on bob: refused, as a new ask is (the page, the web API and the
   // MCP tools all reopen through here)
-  await assert.rejects(b.setState(as('carol'), old[1].id, 'open'), capped(/Bob Example already has 3 of your asks waiting/));
+  await assert.rejects(b.setState(as('carol'), old[1].id, 'open'), capped(/\u2068Bob Example\u2069 already has 3 of your asks waiting/));
   // bob (or an admin) reopening it is held to the same cap, in words about carol's asks
-  await assert.rejects(b.setState(as('bob'), old[2].id, 'open'), capped(/Bob Example already has 3 of Carol Example's asks waiting/));
-  await assert.rejects(b.setState(as('alice', true), old[2].id, 'open'), capped(/of Carol Example's asks/));
+  await assert.rejects(b.setState(as('bob'), old[2].id, 'open'), capped(/\u2068Bob Example\u2069 already has 3 of \u2068Carol Example\u2069's asks waiting/));
+  await assert.rejects(b.setState(as('alice', true), old[2].id, 'open'), capped(/of \u2068Carol Example\u2069's asks/));
   assert.equal(waiting(), 3);
   assert.equal(b.thread(as('carol'), old[1].id).state, 'resolved');
   // a thread bob answered last waits on nobody when it opens again: it may reopen

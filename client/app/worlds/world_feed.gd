@@ -6,7 +6,7 @@ extends RefCounted
 ##              activity.<person id> = {today: {minutes}, week: {minutes, active_days}, streak: {days, weeks}}
 ##   matches    matches.world (the matches contract, spec/docs/matches.md): its next, live and played matches, each
 ##              with home and away sides {team, name, colour, players: [{id, bot, name}], bench}, `at`, and `score`
-##              once done.
+##              once done (a live one's score so far: LiveScore).
 ## Both contracts are written in their own pull requests; until those land, the demo feed (res://demo/soccer.json)
 ## carries the same shapes.
 
@@ -35,15 +35,35 @@ static func world() -> Dictionary:
 	return _dict(_dict(Feed.snapshot, "matches"), "world")
 
 
-## The world's bots (matches.world.bots: they make up the teams in its matches): [{id, name, cast}], each with an id.
+## The world's bots (matches.world.bots: they make up the teams in its matches): [{id, name, cast, stats}], each with
+## an id.
 static func bots() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var list: Variant = world().get("bots", [])
 	for b: Variant in list if list is Array else []:
 		if b is Dictionary and not String((b as Dictionary).get("id", "")).is_empty():
 			out.append({"id": String(b["id"]), "name": String((b as Dictionary).get("name", "Bot")),
-				"cast": String((b as Dictionary).get("cast", ""))})
+				"cast": String((b as Dictionary).get("cast", "")), "stats": _dict(b, "stats")})
 	return out
+
+
+## The same bots, each as a person of kind "bot", named "🤖 <name>" on its name pill.
+static func bot_people() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for b in bots():
+		out.append({"id": b["id"], "kind": "bot", "name": b["name"], "stats": b["stats"],
+			"avatar": {"cast": b["cast"], "name": "🤖 " + String(b["name"]), "colour": "#9aa4b2"}})
+	return out
+
+
+## Who has this id: a person of the feed, else one of the world's bots, else {}.
+static func person(id: String) -> Dictionary:
+	var p := Feed.person(id)
+	if p.is_empty():
+		for b in bot_people():
+			if String(b["id"]) == id:
+				return b
+	return p
 
 
 ## The next match (state scheduled), or {}.
@@ -62,13 +82,43 @@ static func last_match() -> Dictionary:
 	return played[0] if played is Array and not (played as Array).is_empty() and played[0] is Dictionary else {}
 
 
-## What the scoreboard shows: the match being played (its score so far, `live_score`), else the last result, else
-## the next match at 0–0, else the world's two teams. {home, away (names), home_colour, away_colour, score: [a, b],
-## live, has (false: no match at all)}
-static func scoreboard(live_score := [0, 0]) -> Dictionary:
+## The newest weekly or Play now match played (a practice is the matter of who played it), or {}.
+static func last_team_match() -> Dictionary:
+	var played: Variant = world().get("played", [])
+	for m: Variant in played if played is Array else []:
+		if m is Dictionary and String((m as Dictionary).get("kind", "")) != "practice":
+			return m
+	return {}
+
+
+## Whether an event is the result of one of the world's matches: its subject names the match (spec/docs/matches.md). A
+## challenge between two people has none: its winner's own news.
+static func is_match_result(ev: Dictionary) -> bool:
+	return String(ev.get("kind", "")) == "match_result" and not String(_dict(ev, "subject").get("ref", "")).is_empty()
+
+
+## When a match ended or ends (unix seconds, the server's clock); 0 when the feed does not say.
+static func ended(m: Dictionary) -> float:
+	return Feed.parse_time(String(m.get("ends_at", "")))
+
+
+## A played match's result in words, as the server says it (server/src/matches/world.ts, scoreText): "3 – 1"; in padel the
+## games of its one set, "7 – 6", or the sets won when it has more ("" without a score).
+static func result(m: Dictionary) -> String:
+	var sets: Variant = m.get("sets")
+	var s: Variant = sets[0] if sets is Array and (sets as Array).size() == 1 else m.get("score")
+	return LiveScore.games([s])
+
+
+## What the scoreboard shows: the match being played with its score so far and its clock (LiveScore), else the last
+## result, else the next match at 0–0, else the world's two teams. {home, away (names), home_colour, away_colour, score:
+## [a, b], live (a match is on: LiveScore.is_on), clock ("23'"; "" when none is), next (the seconds until the live match's
+## next moment; 0: nothing to wait for), has (false: no match at all)}
+static func scoreboard() -> Dictionary:
 	var m := live_match()
-	var live := not m.is_empty()
-	var score: Array = live_score
+	var live := LiveScore.is_on(m)
+	var now := LiveScore.of(m)
+	var score: Array = now.get("score", [0, 0])
 	if m.is_empty():
 		m = last_match()
 		score = m.get("score", [0, 0]) if m.get("score") is Array else [0, 0]
@@ -79,7 +129,7 @@ static func scoreboard(live_score := [0, 0]) -> Dictionary:
 	return {"home": String(sides[0]["name"]), "away": String(sides[1]["name"]),
 		"home_colour": sides[0]["colour"], "away_colour": sides[1]["colour"],
 		"score": [int(score[0]) if score.size() > 0 else 0, int(score[1]) if score.size() > 1 else 0],
-		"live": live, "has": not m.is_empty()}
+		"live": live, "clock": String(now.get("clock", "")), "next": float(now.get("next", 0.0)), "has": not m.is_empty()}
 
 
 ## A match's two sides, home then away: [{name, colour (Color), players: [{id, name, bot}], bench: [ids]}]. Without

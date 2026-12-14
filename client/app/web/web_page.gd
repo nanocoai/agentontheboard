@@ -16,10 +16,13 @@ extends RefCounted
 ## Any other option is ignored: an address is a link anyone can send, so it never reaches the test, benchmark and
 ## sign-in options (--bench, --feed=<file>, --as=<person>, ...). A flag that is 0, false, no or off is left out. The
 ## page's own start options (its shell's engine arguments) win over the address.
-## The page (client/web/shell.html) shows its loading screen until the app says what it shows (shown()).
+## The page (client/web/shell.html) shows its loading screen until the app says what it shows (shown()), and again,
+## with the world's name, while the app makes a world (opening()).
 ## The office in a browser: an Office Server serves this page at /play/<build>/ (server/src/play.ts). The app then
 ## opens that office by itself (play_office), signs in through the page (Link), and takes no demo, connect or server
 ## option from the address.
+## A proof's photo comes through the page too (photo()): the app draws on a canvas, and only the page can open the
+## browser's file chooser.
 ## The app talks to the page through JavaScriptBridge's objects only, never JavaScriptBridge.eval: the office's page
 ## has a Content-Security-Policy without 'unsafe-eval' (test_web_link checks that no eval comes back).
 
@@ -34,8 +37,14 @@ const NOT_AT_PLAY := ["demo", "connect", "server", "world"]
 ## Where an Office Server serves this page (server/src/play.ts).
 const PLAY_PATH := "/play/"
 
+## What the page makes a photo fit: the most that every world takes (a hosted one is the strictest).
+const PHOTO := {"bytes": 3 * 1024 * 1024, "side": 2048, "pixels": 2048 * 2048}
+
 static var _args: Variant = null
 static var _home: Variant = null
+static var _stand_in: Object = null       ## in the page's place (use())
+static var _photo_to := Callable()        ## who asked for a photo last
+static var _photo_said: Variant = null    ## the page's way to _photo_heard: kept, or the page calls nobody
 
 
 ## The options the page's address gives (read once), or {} outside a browser.
@@ -115,10 +124,68 @@ static func parse_query(search: String, play := false) -> Dictionary:
 ## Tells the page what the app shows now: "connect", "office" (the floors are drawn) or "people" (everyone is in).
 ## The page takes its loading screen away at the first, and keeps the latest in <html data-agent-office="…">.
 static func shown(state: String) -> void:
-	if OS.has_feature("web"):
-		var page: JavaScriptObject = JavaScriptBridge.get_interface("agentOffice")
-		if page != null:
-			page.shown(state)
+	var page: Variant = _page()
+	if page != null:
+		page.shown(state)
+
+
+## Tells the page that the app makes a world now: its name, and a line for the person who waits. The page's loading
+## screen says both until the world's first frame is drawn (shown("office")), over whatever the app draws meanwhile. The
+## browser shows them once the app has let it draw a frame. False outside a browser (there is no such screen).
+static func opening(world: String, line: String) -> bool:
+	var page: Variant = _page()
+	if page != null:
+		page.opening(world, line)
+	return page != null
+
+
+## Whether a photo can come from the browser's own chooser: in a browser.
+static func takes_photos() -> bool:
+	return _page() != null
+
+
+## Opens the browser's own chooser for a photo, or with `camera` a phone's camera at once. Call it inside the person's
+## click (a button's `pressed`): no browser opens a chooser otherwise. `to` hears ("working", no bytes) when a photo is
+## chosen, then ("photo", its bytes: a JPEG or a PNG that fits PHOTO, upright, without its location and camera
+## details), or ("unreadable", no bytes). A person who cancels changes nothing: it hears nothing.
+static func photo(camera: bool, to: Callable) -> void:
+	var page: Variant = _page()
+	if page == null:
+		return
+	_photo_to = to
+	if _photo_said == null:
+		_photo_said = JavaScriptBridge.create_callback(_photo_heard) if _stand_in == null else _photo_heard
+	page.photo(camera, PHOTO["bytes"], PHOTO["side"], PHOTO["pixels"], _photo_said)
+
+
+## The page's answer: "working", "unreadable", or the photo as an ArrayBuffer.
+static func _photo_heard(args: Array) -> void:
+	var said: Variant = args[0] if not args.is_empty() else null
+	var bytes := PackedByteArray()
+	if said is PackedByteArray:   # a stand-in's photo
+		bytes = said
+	elif said is JavaScriptObject and JavaScriptBridge.is_js_buffer(said):
+		bytes = JavaScriptBridge.js_buffer_to_packed_byte_array(said)
+	var state := "photo" if not bytes.is_empty() else "unreadable"
+	if said is String and said == "working":
+		state = "working"
+	if _photo_to.is_valid():   # its panel may have closed meanwhile
+		_photo_to.call_deferred(state, bytes)
+
+
+## Puts `stand_in` (an object with the page's functions: window.agentOffice in client/web/shell.html) in the page's
+## place, or the page again (null). Tests and pictures.
+static func use(stand_in: Object) -> void:
+	_stand_in = stand_in
+	_photo_said = null
+	_photo_to = Callable()
+
+
+## The page's object, or null outside a browser.
+static func _page() -> Variant:
+	if _stand_in != null:
+		return _stand_in
+	return JavaScriptBridge.get_interface("agentOffice") if OS.has_feature("web") else null
 
 
 ## Loads the page again, with the same address (how a web page takes a new version of the office).

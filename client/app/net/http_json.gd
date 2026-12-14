@@ -1,19 +1,22 @@
 class_name HttpJson
 extends RefCounted
-## One HTTP request with a JSON answer, on an HTTPRequest node it adds under `parent` and frees again.
+## One HTTP request with a JSON answer, on an HttpCall node it adds under `parent` and frees again: the time limit ends
+## it whatever the other side does, and the app's frames go on meanwhile.
 ##
-## Never follows a redirect: a request that carries a sign-in must not be sent on to another address, and an
-## office that moved should be typed in again. The answer is
+## Never follows a redirect (HttpCall): an office that moved should be typed in again. The answer is
 ## {ok, status, data, text, error, headers, result}: ok when the request went through and the status is 2xx; data is
 ## the parsed JSON (null when the body is not JSON); error is a plain-language reason when it did not go through;
-## result is HTTPRequest's result code (RESULT_SUCCESS when an answer came, whatever its status).
+## result is HTTPRequest's result code (RESULT_SUCCESS when an answer came, whatever its status). A request for a `file`
+## (a photo) has its bytes in `bytes` when it is ok, and no text or data; a refusal is JSON as ever.
 
 const MAX_BYTES := 16 * 1024 * 1024
 
 
 static func request(parent: Node, url: String, method := HTTPClient.METHOD_GET, headers := PackedStringArray(),
-		body := "", timeout_s := 20.0, max_bytes := MAX_BYTES) -> Dictionary:
-	var req := node(timeout_s, max_bytes)
+		body := "", timeout_s := 20.0, max_bytes := MAX_BYTES, file := false) -> Dictionary:
+	var req := HttpCall.new()
+	req.timeout = timeout_s
+	req.body_size_limit = max_bytes
 	parent.add_child(req)
 	var err := req.request(url, headers, method, body)
 	if err != OK:
@@ -24,7 +27,11 @@ static func request(parent: Node, url: String, method := HTTPClient.METHOD_GET, 
 	req.queue_free()
 	var result: int = res[0]
 	var status: int = res[1]
-	var text := (res[3] as PackedByteArray).get_string_from_utf8()
+	if file and result == HTTPRequest.RESULT_SUCCESS and status >= 200 and status < 300:
+		var got := _result(true, status, null, "", "", res[2], result)
+		got["bytes"] = res[3]
+		return got
+	var text := (res[3] as PackedByteArray).get_string_from_utf8() if not file or result == HTTPRequest.RESULT_SUCCESS else ""
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return _result(false, status, null, text, _why(result, url), res[2], result)
 	var data: Variant = null
@@ -33,20 +40,6 @@ static func request(parent: Node, url: String, method := HTTPClient.METHOD_GET, 
 		data = json.data
 	return _result(status >= 200 and status < 300, status, data, text, "" if status < 400 else
 		"%s answered %d." % [_host(url), status], res[2], result)
-
-
-## The HTTPRequest for one request, not in the tree yet. In a browser (in_browser), the browser asks for a packed
-## answer and unpacks it itself, and a page cannot change that: Godot would unpack a gzip answer a second time and fail
-## ("Cannot reach" the office). So there the unpacking is the browser's alone. An office's host, or a proxy in front of
-## it, may well pack its JSON with gzip.
-static func node(timeout_s: float, max_bytes: int, in_browser := OS.has_feature("web")) -> HTTPRequest:
-	var req := HTTPRequest.new()
-	req.timeout = timeout_s
-	req.max_redirects = 0
-	req.body_size_limit = max_bytes
-	req.use_threads = true
-	req.accept_gzip = not in_browser
-	return req
 
 
 ## A JSON body.

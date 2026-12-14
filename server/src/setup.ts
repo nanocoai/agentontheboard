@@ -25,7 +25,7 @@ import { FileSecrets } from './secrets.ts';
 import { GithubApp, appManifest, manifestPostUrl, convertManifest, accountKind, appsSettingsUrl, DEFAULT_CASTS, personId, looksLikeBot, LOGIN, GITHUB_WEB, GITHUB_API, type AppRecord, type GhUser } from './github-app.ts';
 import { loadConfig, SERVER_VERSION } from './config.ts';
 import { WindowLimiter } from './limits.ts';
-import { readForm, random, sha256, hmac, safeEqual, esc, cookies, setCookie, hostCookie, clientIp, rateKey, sendJson, sendHtml, redirect, nonce, pageCsp, originOf, isLoopbackHost, type ProxyTrust } from './web.ts';
+import { readForm, random, sha256, hmac, safeEqual, esc, nameHtml, cookies, setCookie, hostCookie, clientIp, rateKey, sendJson, sendHtml, redirect, nonce, pageCsp, originOf, isLoopbackHost, type ProxyTrust } from './web.ts';
 import { shell, openButtons, COPY_SCRIPT } from './pages.ts';
 import { log, errMsg, plainError } from './log.ts';
 import { browserCanRun } from './play.ts';
@@ -261,7 +261,7 @@ ${WHERE_LINK}` }));
 ${error ? `<p class="note bad">${esc(error)}</p>` : ''}
 <form method="post" action="/setup/office" class="card">
 <input type="hidden" name="csrf" value="${esc(csrfOf(session))}">
-<label>Office name<input type="text" name="name" required maxlength="60" value="${esc(v?.name || '')}" placeholder="Northwind Studio" autofocus></label>
+<label>Office name<input type="text" name="name" required maxlength="60" dir="auto" value="${esc(v?.name || '')}" placeholder="Northwind Studio" autofocus></label>
 <label>Time zone<span class="hint">Work hours and office days follow it.</span><input type="text" id="tz" name="timezone" list="zones" required value="${esc(v?.timezone || 'UTC')}" data-auto="${v?.timezone ? '0' : '1'}"></label>
 <datalist id="zones">${zones().map((z) => `<option value="${esc(z)}">`).join('')}</datalist>
 <fieldset><legend>Work hours</legend>
@@ -350,7 +350,7 @@ ${csrf}
       const dot = `dot${i}`;
       return `<li><input type="checkbox" name="in" value="${esc(r.login)}"${r.checked ? ' checked' : ''} aria-label="Include ${esc(r.name)}">
 ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
-<span class="who"><b>${esc(r.name)}</b><span class="muted">@${esc(r.login)}</span></span>
+<span class="who"><b>${nameHtml(r.name)}</b><span class="muted">@${esc(r.login)}</span></span>
 <select name="kind:${esc(r.login)}" aria-label="${esc(r.name)} joins as"><option value="human"${r.kind === 'human' ? ' selected' : ''}>Person</option><option value="agent"${r.kind === 'agent' ? ' selected' : ''}>Agent</option></select>
 <span><span class="dot c-${esc(r.cast.split(':')[1])}" id="${dot}"></span><select name="cast:${esc(r.login)}" data-dot="${dot}" aria-label="${esc(r.name)}'s character">${DEFAULT_CASTS.map((c) => `<option value="${c.id}"${c.id === r.cast ? ' selected' : ''}>${c.name}</option>`).join('')}</select></span></li>`;
     };
@@ -372,7 +372,7 @@ ${st.github?.account_type === 'user' ? '' : '<p class="muted">With everyone chec
     page(res, 200, n, frame(n, 'signin', `<h1>Sign in to finish</h1>
 <p class="lead">Sign in with GitHub as yourself. You become the office's first admin; you must be ${st.github?.account_type === 'user' ? `the account <b>${esc(st.github?.account || '')}</b>` : `a member of <b>${esc(st.github?.account || '')}</b>`}.</p>
 <form method="post" action="/setup/signin" class="card"><input type="hidden" name="csrf" value="${esc(csrfOf(session))}"><button class="primary big">Sign in with GitHub</button></form>
-<p class="muted">${esc(off.name)} · ${esc(off.timezone)} · ${esc(days)} ${esc(off.start)}-${esc(off.end)} · GitHub ${esc(st.github?.account || '')} · ${ppl.length - agents} people${agents ? `, ${agents} agent${agents > 1 ? 's' : ''}` : ''}</p>`));
+<p class="muted">${nameHtml(off.name)} · ${esc(off.timezone)} · ${esc(days)} ${esc(off.start)}-${esc(off.end)} · GitHub ${esc(st.github?.account || '')} · ${ppl.length - agents} people${agents ? `, ${agents} agent${agents > 1 ? 's' : ''}` : ''}</p>`));
   };
 
   const donePage = (res: ServerResponse, base: string, people: number, agents: number): void => {
@@ -384,7 +384,7 @@ ${st.github?.account_type === 'user' ? '' : '<p class="muted">With everyone chec
     if (!hooks(base)) notes.push('GitHub cannot reach this address, so the office asks GitHub for news every 2 minutes instead of getting live events. With a public address (OFFICE_PUBLIC_URL) set before setup, live events work.');
     const web = !!o.play && browserCanRun(base);   // browsers run the office on https or on this computer only
     page(res, 200, n, frame(n, 'done', `<h1>Your office is ready</h1>
-<p class="lead">${esc(st.office?.name || 'The office')} has ${people} ${people === 1 ? 'person' : 'people'}${agents ? ` and ${agents} agent${agents > 1 ? 's' : ''}` : ''}, and reads GitHub ${esc(st.github?.account || '')}.</p>
+<p class="lead">${st.office?.name ? nameHtml(st.office.name) : 'The office'} has ${people} ${people === 1 ? 'person' : 'people'}${agents ? ` and ${agents} agent${agents > 1 ? 's' : ''}` : ''}, and reads GitHub ${esc(st.github?.account || '')}.</p>
 ${notes.map((t) => `<p class="note">${esc(t)}</p>`).join('')}
 <div class="card"><h2>Invite your team</h2><p class="muted">Send them this link. ${web ? 'It opens the office in their browser or in the app.' : 'It opens the office in the app, or helps them get it.'}</p>
 <div class="copy"><input type="text" id="invite" readonly value="${esc(join)}"><button type="button" data-copy="invite">Copy</button></div></div>

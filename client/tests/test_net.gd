@@ -80,7 +80,8 @@ func _office_url() -> void:
 		var r := OfficeUrl.from_input(typed)
 		_eq([r["url"], r["error"]], ["", "This address has a hidden character in it. Type the address, or copy it again."],
 			"refused, a hidden character: %s" % typed.c_escape())
-	_eq(OfficeUrl.from_input("https://office.example.com/a\u00a0b")["error"], "An office address has no spaces.",
+	_eq(OfficeUrl.from_input("https://office.example.com/a\u00a0b")["error"],
+		"An office address has no spaces. If someone sent you an invite link, open it in your browser first.",
 		"refused: a no-break space")
 	_eq([OfficeUrl.hidden_char(0x202E), OfficeUrl.hidden_char(0x2028), OfficeUrl.hidden_char(0xE007F),
 		OfficeUrl.hidden_char(0x41), OfficeUrl.hidden_char(0x0301), OfficeUrl.hidden_char(0x200A)],
@@ -103,6 +104,10 @@ func _office_url() -> void:
 		{"scheme": "wss", "host": "office.example.com", "port": 0, "path": "/v0/live"}, "parse wss")
 	_eq(OfficeUrl.parse("https://[::1]:443/x"), {"scheme": "https", "host": "[::1]", "port": 443, "path": "/x"}, "parse ipv6")
 	_eq(OfficeUrl.parse("https://example.com\\@evil.example.net/"), {}, "parse refuses a backslash")
+	for end: String in ["\r\n", "\n", "\r"]:
+		_eq(OfficeUrl.parse("https://example.com/a HTTP/1.1%sHost: evil.example.net" % end), {}, "parse refuses a line break (%s)" % end.c_escape())
+	_eq([OfficeUrl.parse("https://my_packs.example.com/a"), OfficeUrl.parse("https://my_packs.example.com/a", "_").get("host")],
+		[{}, "my_packs.example.com"], "parse: another character in a host only where it is asked for")
 	_eq(OfficeUrl.origin("https://example.com:443/a"), "https://example.com", "origin drops the default port")
 	_eq(OfficeUrl.origin("http://127.0.0.1:8480/a"), "http://127.0.0.1:8480", "origin keeps another port")
 
@@ -301,7 +306,8 @@ func _peek() -> void:
 		"o.example.com is not working right now (it answered 500). Try again in a few minutes. If it goes on, tell the office's admin.",
 		"judge: 500")
 	_eq(OfficePeek.judge("https://o.example.com", {"status": 200, "data": "hello"})["message"],
-		"There is no Agent Office at o.example.com. Check the invite link with the person who sent it.", "judge: no JSON object")
+		"There is no Agent Office at o.example.com. If someone sent you an invite link, open it in your browser first.",
+		"judge: no JSON object")
 	_eq(OfficePeek.judge("https://o.example.com", {"result": HTTPRequest.RESULT_CONNECTION_ERROR})["problem"], "offline",
 		"judge: connection error")
 	var trusted := OfficePeek.judge("https://o.example.com", {"result": HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR})
@@ -369,15 +375,12 @@ func _http() -> void:
 	var h := PackedStringArray(["Content-Type: text/html", "location: http://127.0.0.1:9/callback?code=c"])
 	_eq(HttpJson.header(h, "Location"), "http://127.0.0.1:9/callback?code=c", "header: case does not matter")
 	_eq(HttpJson.header(h, "ETag"), "", "header: missing")
-	# a request: no redirect, the size limit; gzip unpacked by the app, but in a browser by the browser alone (it has
-	# unpacked the answer already: unpacking it again fails)
-	var app := HttpJson.node(5.0, 4096, false)
-	var page := HttpJson.node(5.0, 4096, true)
-	_eq([app.accept_gzip, app.max_redirects, app.body_size_limit, app.timeout], [true, 0, 4096, 5.0], "request: in the app")
-	_eq([page.accept_gzip, page.max_redirects, page.body_size_limit, page.timeout], [false, 0, 4096, 5.0],
-		"request: in a browser, gzip is the browser's")
-	app.free()
-	page.free()
+	# what a request asks for: the path and the query, never the fragment
+	var asks := {"https://o.example.com": "/", "https://o.example.com/v0/feed?since=c1#top": "/v0/feed?since=c1",
+		"https://o.example.com?x=/a": "/?x=/a", "http://127.0.0.1:8480/": "/", "https://[::1]:8443/a//b": "/a//b",
+		"https://o.example.com#/not/this": "/", "https://o.example.com/a?to=https://e.example.net/": "/a?to=https://e.example.net/"}
+	for url: String in asks:
+		_eq(HttpCall.target_of(url), asks[url], "a request for %s" % url)
 
 
 # --- actions (Link) ----------------------------------------------------------------------------------------------

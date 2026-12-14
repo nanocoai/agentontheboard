@@ -6,6 +6,8 @@ import { askAi, CHECK_TIMEOUT_MS, type CheckerConfig } from '../activity/checker
 import { addDays } from '../activity/sport.ts';
 import { challengeText, type Challenge } from './challenges.ts';
 import { latinLooks, NO_NAME } from './names.ts';
+import { nameIn, sentenceLinesText, withoutIsolates } from '../one-line.ts';
+import { say } from '../words.ts';
 
 /** The summary text's length, at most (characters). */
 export const SUMMARY_MAX = 600;
@@ -68,7 +70,8 @@ export interface SummaryRequest {
     totals: WeekFacts['totals'];
   };
 }
-/** What the AI service reads: the facts with names only (no ids), the most active players first. */
+/** What the AI service reads: the facts with names only (no ids), the most active players first, and the matches'
+ *  results as plain text (without the isolates around their names: resultOf). */
 export function summaryRequest(f: WeekFacts): SummaryRequest {
   const name = new Map(f.players.map((p) => [p.id, p.name]));
   return {
@@ -76,7 +79,7 @@ export function summaryRequest(f: WeekFacts): SummaryRequest {
     facts: {
       players: f.players.slice(0, FACTS_PLAYERS).map(({ id: _id, ...rest }) => rest),
       player_of_the_week: f.player_of_the_week.map((id) => name.get(id) ?? NO_NAME),
-      matches: f.matches.slice(0, FACTS_MATCHES), totals: f.totals,
+      matches: f.matches.slice(0, FACTS_MATCHES).map((m) => ({ ...m, result: withoutIsolates(m.result) })), totals: f.totals,
     },
   };
 }
@@ -100,7 +103,7 @@ how well great good nice big huge solid strong quiet busy another everyone every
 more only just also and but so then now next last first finally meanwhile still yet even plus overall together congratulations congrats
 kudos cheers bravo special top best in on at by for from with after before over across between thanks thank keep let's let can will could
 would should time wow today once again credit honourable honorable watch look remember don't never always ready match matches week weekend
-team teams players player minutes points coins streak streaks proof proofs challenge challenges goal goals win wins won lost draw score
+team teams players player minutes points coins streak streaks proof proofs activity activities challenge challenges goal goals win wins won lost draw score
 final fun hard tough close long fast bring shout hats as if when while since though although despite whoever lovely fantastic brilliant
 amazing impressive steady consistent active sport sports game games training practice play played playing one two three four five six seven
 eight nine ten zero nothing someone somebody anyone that's who's where why which whose soccer padel football office see welcome proud
@@ -122,6 +125,7 @@ export const NUMBER_WORDS: Record<string, number> = {
 type Unit = 'minutes' | 'days' | 'proofs' | 'matches' | 'wins' | 'coins' | 'challenges' | 'players';
 const UNIT_OF: Record<string, Unit> = {
   minute: 'minutes', minutes: 'minutes', min: 'minutes', mins: 'minutes', day: 'days', days: 'days', proof: 'proofs', proofs: 'proofs',
+  activity: 'proofs', activities: 'proofs',   // (a club's words for proofs: words.ts)
   match: 'matches', matches: 'matches', game: 'matches', games: 'matches', win: 'wins', wins: 'wins', victory: 'wins', victories: 'wins',
   coin: 'coins', coins: 'coins', challenge: 'challenges', challenges: 'challenges', player: 'players', players: 'players', people: 'players',
   member: 'players', members: 'players', friend: 'players', friends: 'players',
@@ -233,16 +237,17 @@ export function namesIn(text: string, players: Array<{ name: string }>): Array<{
   return out;
 }
 /** What the number that ends at j counts: the first of the next three words that counts something of the facts,
- *  past any words before it ("310 active minutes", "a 9-day streak", "685 padel minutes"); null when none does. */
+ *  past any words before it ("310 active minutes", "a 9-day streak", "685 padel minutes", "3 activity days"); null
+ *  when none does. */
 function unitAfter(s: string, j: number, padel: boolean): Unit | null {
   const m = /^(?:\s*-\s*|\s+)([\p{L}][\p{L}'’-]*)(?:\s+([\p{L}][\p{L}'’-]*))?(?:\s+([\p{L}][\p{L}'’-]*))?/u.exec(s.slice(j, j + 80));
-  for (const w of m ? [m[1], m[2], m[3]] : []) {
+  const of = (w = ''): Unit | undefined => own(UNIT_OF, w.toLowerCase()) ?? own(UNIT_OF, w.toLowerCase().split('-')[0]);
+  for (const [w, next] of m ? [[m[1], m[2]], [m[2], m[3]], [m[3]]] : []) {
     if (!w) return null;
-    const lw = w.toLowerCase();
     // in padel a game is part of a set ("7 games to 5"), not a match: it counts nothing of the facts
-    if (padel && /^games?$/.test(lw.split('-')[0])) return null;
-    const u = own(UNIT_OF, lw) ?? own(UNIT_OF, lw.split('-')[0]);
-    if (u) return u;
+    if (padel && /^games?$/.test(w.toLowerCase().split('-')[0])) return null;
+    const u = of(w);
+    if (u) return (/^activity$/i.test(w) && of(next)) || u;
   }
   return null;
 }
@@ -402,7 +407,7 @@ export function templateSummary(f: WeekFacts): string {
   if (!T.minutes) out.push(`A quiet week: nobody had active minutes.`);
   else {
     const best = f.player_of_the_week, top = f.players.find((p) => p.id === best[0]);
-    if (top) out.push(`${and(best.map((id) => name.get(id) ?? NO_NAME))} ${best.length > 1 ? 'are the players' : 'is the player'} of the week, with ${plural(top.minutes, 'active minute')}.`);
+    if (top) out.push(`${and(best.map((id) => nameIn(name.get(id) ?? NO_NAME)))} ${best.length > 1 ? 'are the players' : 'is the player'} of the week, with ${plural(top.minutes, 'active minute')}.`);
     // a world of one player has said it all
     if (T.players > 1) out.push(`${T.active_players === T.players ? 'All' : `${n(T.active_players)} of`} ${plural(T.players, 'player')} had an active day, with ${plural(T.minutes, 'minute')} in all.`);
   }
@@ -418,29 +423,29 @@ export function factsList(f: WeekFacts): string[] {
   const list = (xs: string[]): string => xs.slice(0, FACTS_PLAYERS).join(', ') + (xs.length > FACTS_PLAYERS ? `, and ${plural(xs.length - FACTS_PLAYERS, 'more player')}` : '');
   const lines: string[] = [];
   const top = f.players.find((p) => p.id === f.player_of_the_week[0]);
-  if (top) lines.push(`Player of the week: ${and(f.player_of_the_week.map((id) => name.get(id) ?? NO_NAME))} (${plural(top.minutes, 'active minute')})`);
-  if (f.players.length) lines.push(`Active minutes: ${list(f.players.map((p) => `${p.name} ${n(p.minutes)}${p.active_days ? ` (${plural(p.active_days, 'day')})` : ''}`))}`);
+  if (top) lines.push(`Player of the week: ${and(f.player_of_the_week.map((id) => nameIn(name.get(id) ?? NO_NAME)))} (${plural(top.minutes, 'active minute')})`);
+  if (f.players.length) lines.push(`Active minutes: ${list(f.players.map((p) => `${nameIn(p.name)} ${n(p.minutes)}${p.active_days ? ` (${plural(p.active_days, 'day')})` : ''}`))}`);
   const streaks = f.players.filter((p) => p.streak_days >= 2).sort((a, b) => b.streak_days - a.streak_days).slice(0, 5);
-  if (streaks.length) lines.push(`Streaks: ${streaks.map((p) => `${p.name} ${plural(p.streak_days, 'day')} in a row`).join(', ')}`);
+  if (streaks.length) lines.push(`Streaks: ${streaks.map((p) => `${nameIn(p.name)} ${plural(p.streak_days, 'day')} in a row`).join(', ')}`);
   const proofs = f.players.filter((p) => p.proofs > 0);
-  if (proofs.length) lines.push(`Proofs approved: ${list(proofs.map((p) => `${p.name} ${n(p.proofs)}`))}`);
+  if (proofs.length) lines.push(`${say(f.world.theme, 'Proofs approved')}: ${list(proofs.map((p) => `${nameIn(p.name)} ${n(p.proofs)}`))}`);
   const more = f.matches.length - FACTS_MATCHES;
   if (f.matches.length) lines.push(`Matches: ${f.matches.slice(0, FACTS_MATCHES).map((m) => `${m.day}: ${m.result}`).join('; ')}${more > 0 ? `; and ${plural(more, 'more match', 'more matches')}` : ''}`);
   const done = f.players.filter((p) => p.challenges > 0).sort((a, b) => b.challenges - a.challenges);
-  if (done.length) lines.push(`Challenges done: ${list(done.map((p) => `${p.name} ${n(p.challenges)}`))}`);
+  if (done.length) lines.push(`Challenges done: ${list(done.map((p) => `${nameIn(p.name)} ${n(p.challenges)}`))}`);
   const coins = f.players.filter((p) => p.coins > 0).sort((a, b) => b.coins - a.coins);
-  if (coins.length) lines.push(`Coins earned: ${list(coins.map((p) => `${p.name} ${n(p.coins)}`))}`);
+  if (coins.length) lines.push(`Coins earned: ${list(coins.map((p) => `${nameIn(p.name)} ${n(p.coins)}`))}`);
   return lines.map((l) => `- ${l}`);
 }
 
 // ---- the weekly thread ----
-export const challengeLine = (x: Challenge): string => `${x.title}: ${challengeText(x)} (+${plural(x.coins, 'coin')})`;
+export const challengeLine = (x: Challenge, theme: string): string => `${x.title}: ${challengeText(x, theme)} (+${plural(x.coins, 'coin')})`;
 /** The fixed line under a summary that the world's manager wrote (spec/docs/game-master.md): its name, as its admin gave
  *  it. A club world never says "agent" to its players (brand.ts isSportWorld): there it is "an admin's own AI". */
-export const creditLine = (agent: string, club: boolean): string => `Written by ${agent}, ${club ? 'an admin\'s own AI' : 'an admin\'s agent'}.`;
+export const creditLine = (agent: string, club: boolean): string => `Written by ${nameIn(agent)}, ${club ? 'an admin\'s own AI' : 'an admin\'s agent'}.`;
 /** The weekly thread: the summary of the week before (when there is one), then this week's challenges. `credit`: the
- *  line under a text the world's manager wrote (creditLine). */
-export function weeklyThread(week: string, challenges: Challenge[], summary: { facts: WeekFacts; text: string; credit?: string } | null): { title: string; body: string } {
+ *  line under a text the world's manager wrote (creditLine). `theme`: the world's, for its words. */
+export function weeklyThread(week: string, challenges: Challenge[], summary: { facts: WeekFacts; text: string; credit?: string } | null, theme: string): { title: string; body: string } {
   const parts: string[] = [];
   if (summary) {
     parts.push(summary.text);
@@ -450,15 +455,15 @@ export function weeklyThread(week: string, challenges: Challenge[], summary: { f
   } else {
     parts.push('I am the Game Master. Every Monday at 09:00 I post the summary of the week before and the new challenges.');
   }
-  parts.push(`**This week's challenges (${weekLabel(week)})**\n${challenges.map((x) => `- ${challengeLine(x)}`).join('\n')}`);
+  parts.push(`**This week's challenges (${weekLabel(week)})**\n${challenges.map((x) => `- ${challengeLine(x, theme)}`).join('\n')}`);
   parts.push('Each one pays once. I reply here when someone completes one.');
-  return { title: summary ? `Weekly summary: ${weekLabel(summary.facts.week.start)}` : `This week's challenges: ${weekLabel(week)}`, body: parts.join('\n\n') };
+  return { title: summary ? `Weekly summary: ${weekLabel(summary.facts.week.start)}` : `This week's challenges: ${weekLabel(week)}`, body: sentenceLinesText(parts.join('\n\n')) };
 }
 /** Completions named in one reply; past them, a count. */
 const DONE_LINES = 30;
 /** A reply with the challenges completed since the last one: a line each. */
-export function doneReply(done: Array<{ name: string; challenge: Challenge }>): string {
-  const lines = done.slice(0, DONE_LINES).map((d) => `${d.name} completed **${d.challenge.title}**: ${challengeText(d.challenge)}. +${plural(d.challenge.coins, 'coin')}.`);
+export function doneReply(done: Array<{ name: string; challenge: Challenge }>, theme: string): string {
+  const lines = done.slice(0, DONE_LINES).map((d) => `${nameIn(d.name)} completed **${d.challenge.title}**: ${challengeText(d.challenge, theme)}. +${plural(d.challenge.coins, 'coin')}.`);
   if (done.length > DONE_LINES) lines.push(`And ${plural(done.length - DONE_LINES, 'more completed challenge')}.`);
-  return lines.join('\n');
+  return sentenceLinesText(lines.join('\n'));
 }

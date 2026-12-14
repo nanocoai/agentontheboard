@@ -63,6 +63,11 @@ They have the same shapes and sizes as the ground's line meshes.
   (`PitchTurf.follow`).
 - **The evening.** The turf follows the club's evening (`EveningCycle`): under the floodlights the grass is a little
   smoother and glossier, with a soft sheen and stronger stripes.
+  The floodlights and the moonlight together give the pitch about the day's light, a little more in its middle: in
+  more than twice of it the grass is pale, the stripes fade and the shirts look washed out. So the floodlights are drawn
+  softer than the light bake has them (their meta `evening_live`: `FLOOD_LIVE` in `client/tools/build_stadium.gd`;
+  `test_club_evening` works the light out), and the grass has a little less blue of its own in the evening
+  (`evening_tint`): in the blue moonlight it stays as green as by day.
 
 **Phones** (and a phone's or a tablet's browser) get the 1K pictures, one sampling, no detail normal and no blades.
 The computer apps get the 2K pictures. **The web** on a computer gets the full turf and the blades with the 1K
@@ -154,9 +159,9 @@ keep their bounds.
 ## Tuning
 
 Every value is a uniform in `pitch_turf.gdshaderinc`, with its default and what it does: the grass picture's sizes
-(`tile_m`, `tile_b`), its tint (`grass_tint`, linear), the colour patches (`patches`), the mowing (`stripe_view`,
-`stripe_tone`, `stripe_rough`, `lean_tilt`), the wear (`wear`, `soil`) and the chalk (`chalk`, `chalk_soft`). The
-blades' sizes are in `pitch_turf.gd` (`PATCH`, `BLADE_H`, `MIN_PX`).
+(`tile_m`, `tile_b`), its tint (`grass_tint`, linear; in the evening times `evening_tint`), the colour patches
+(`patches`), the mowing (`stripe_view`, `stripe_tone`, `stripe_rough`, `lean_tilt`), the wear (`wear`, `soil`) and the
+chalk (`chalk`, `chalk_soft`). The blades' sizes are in `pitch_turf.gd` (`PATCH`, `BLADE_H`, `MIN_PX`).
 
 ## Making the pictures again
 

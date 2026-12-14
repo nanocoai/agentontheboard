@@ -4,7 +4,8 @@ extends Node
 ## scorer's celebration. A scorer does the celebration they wear (Celebrate, driven by the plan's time: it runs where
 ## the plan takes them, any time, back and forward), the plain cheer without one (and bots always), within the time
 ## before the restart, at believable speeds; they turn into it smoothly, and the camera cuts once after the goal, to
-## one that films it from their front, frames it and stays on it until it ends, then the replay. A cross from a wing
+## one that films it from their front, frames it and stays on it until it ends, then the replay. The replay's second
+## angle: over the advertising boards behind the goal, with the ball and the scorer in it. A cross from a wing
 ## headed at goal: in the air to the head, a header, its kick heard when the crosser kicks it. The soccer demo's
 ## matches are the engine's, and its scorers wear their celebrations.
 ## After an import:
@@ -29,6 +30,7 @@ func _ready() -> void:
 	_plans()
 	_engine()
 	_keep_in_cap()
+	_second_angle()
 	await _fronts()
 	await _watch()
 	await _cuts()
@@ -330,6 +332,92 @@ func _keep_in_cap() -> void:
 				screen, rad_to_deg(behind)])
 	_ok(still, "keep in: a scorer in the picture leaves the camera on the celebration's middle")
 	_ok(fits, "keep in: a scorer off its side, near enough, gets in the picture with room, as before")
+
+
+## The replay's second angle (SoccerCamera._over_boards) at every goal of a few matches, at both ends, as the watch
+## plays it (0.45 speed, 60 frames a second) on every shape of screen: none of the advertising boards behind the goal
+## is in the picture, nor the rail behind them (their places: tools/build_stadium.gd); the ball is in it nearly always
+## (a fast ball may cross an upright phone's narrow picture ahead of the camera's turn), and, once it lies in the net,
+## above the watch's controls; the scorer is in it until the goal, and the keeper.
+func _second_angle() -> void:
+	var plans: Array[SoccerPlan] = []
+	for size: int in [3, 5, 7]:
+		for seed in range(1, 4):
+			var p := SoccerPlan.new()
+			p.build(SoccerTimeline.from_dict(SoccerStandIn.new().make({"people": PEOPLE, "size": size, "seed": seed,
+				"at": 1893456000.0})))
+			plans.append(p)
+	var screens := {"16:9": 16.0 / 9.0, "4:3": 4.0 / 3.0, "a phone held sideways": 915.0 / 412.0,
+		"an upright iPad": 0.75, "an upright phone": 412.0 / 915.0}
+	for screen: String in screens:
+		var aspect: float = screens[screen]
+		var ends := {}
+		var n := 0
+		var ball := 0
+		var scorer := 0
+		var scorer_n := 0
+		var whole := 0
+		var whole_n := 0
+		var lowest := 0.0
+		var boards := ""
+		for plan in plans:
+			for g in plan.tl.goals():
+				var goal := plan.goal_of(g.side, g.t)
+				var gs := signf(goal.x)
+				ends[gs] = true
+				var by := -1
+				for i in plan.players.size():
+					if plan.players[i].id == g.by:
+						by = i
+				var cam := SoccerCamera.new(plan)
+				cam.set_replay(goal, g.t - SoccerWatch.REPLAY_BEFORE, g.t + SoccerWatch.REPLAY_AFTER)
+				var dt := SoccerWatch.REPLAY_SLOW / 60.0
+				var t := g.t - SoccerWatch.REPLAY_BEFORE
+				while t < g.t + SoccerWatch.REPLAY_AFTER:
+					t += dt
+					var f := cam.frame(t, dt, aspect)
+					if cam._replay_angle == 0:
+						continue
+					n += 1
+					var eye := (f.transform as Transform3D).affine_inverse()
+					var up := tan(deg_to_rad(float(f.fov)) * 0.5)
+					var edge := Vector2(up * aspect, up)
+					var b := _in_picture(eye, edge, plan.ball(t))
+					ball += int(absf(b.x) <= 1.0 and absf(b.y) <= 1.0)
+					if t > g.t + 0.4:
+						lowest = minf(lowest, b.y)
+					if by >= 0 and t < g.t:
+						scorer_n += 1
+						var p2 := plan.pos(by, t)
+						var s := _in_picture(eye, edge, Vector3(p2.x, 0.7, p2.y))
+						scorer += int(absf(s.x) <= 1.0 and absf(s.y) <= 1.0)
+					for i in plan.players.size():
+						var p3 := plan.pos(i, t)
+						var feet := _in_picture(eye, edge, Vector3(p3.x, 0.0, p3.y))
+						if absf(feet.x) <= 1.0 and absf(feet.y) <= 1.0:
+							whole_n += 1
+							whole += int(_in_picture(eye, edge, Vector3(p3.x, 1.5, p3.y)).y <= 1.0)
+					if n % 4 != 0 or not boards.is_empty():
+						continue
+					for k in 37:
+						for at: Vector2 in [Vector2(1.55, 0.79), Vector2(1.67, 0.79), Vector2(1.8, 0.97)]:
+							var q := _in_picture(eye, edge, Vector3(gs * (plan.L + at.x), at.y, -9.0 + 0.5 * k))
+							if absf(q.x) <= 1.0 and absf(q.y) <= 1.0:
+								boards = "a goal at %.1f s: %.2f m high, %.2f m behind the line, %.2f s from the goal" % [
+									g.t, at.y, at.x, t - g.t]
+		_ok(ends.size() == 2 and n > 1000, "the replay's second angle, %s: goals at both ends (%d frames)" % [screen, n])
+		_ok(boards.is_empty(), "%s: no board or rail in the picture (%s)" % [screen, boards])
+		_ok(ball >= n * (0.99 if aspect > 0.7 else 0.95), "%s: the ball in the picture (%.1f %% of the frames)" % [screen, 100.0 * ball / n])
+		_ok(lowest > -0.85, "%s: the ball in the net stays above the controls (lowest %.2f)" % [screen, lowest])
+		_ok(scorer >= scorer_n * 0.97, "%s: the scorer in the picture until the goal (%.1f %%)" % [screen, 100.0 * scorer / maxi(1, scorer_n)])
+		_ok(whole >= whole_n * 0.97, "%s: the players' heads in the picture with their feet (%.1f %%)" % [screen, 100.0 * whole / maxi(1, whole_n)])
+
+
+## Where a point is in a camera's picture: x from -1 (left) to 1 (right), y from -1 (its foot) to 1 (its top); far out
+## (9) behind the camera. `eye`: the world seen from the camera; `edge`: the tangents of the lens's half angles.
+static func _in_picture(eye: Transform3D, edge: Vector2, q: Vector3) -> Vector2:
+	var l := eye * q
+	return Vector2(l.x / -l.z / edge.x, l.y / -l.z / edge.y) if l.z < -0.05 else Vector2(9.0, 9.0)
 
 
 ## One plan's scorers through their goals and celebrations, frame by frame (1/60 s) as the watch shows them: the main

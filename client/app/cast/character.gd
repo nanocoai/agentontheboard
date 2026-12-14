@@ -125,7 +125,7 @@ func setup(person: Dictionary, char_def: Dictionary, pack_dir: String, scene: Pa
 	self.pack_dir = pack_dir
 	name = "char_" + person_id.validate_node_name()
 	if scene == null:
-		scene = load(pack_dir.path_join(String(def["model"]))) as PackedScene
+		scene = AppQuit.load_now(pack_dir.path_join(String(def["model"])), "PackedScene") as PackedScene
 	if scene == null:
 		push_error("character: cannot load %s" % def["model"])
 		return false
@@ -149,15 +149,13 @@ func setup(person: Dictionary, char_def: Dictionary, pack_dir: String, scene: Pa
 	var info_path := ""
 	if def.has("face"):
 		info_path = pack_dir.path_join(String(def["face"]))
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(info_path))
-		if typeof(parsed) == TYPE_DICTIONARY:
-			info = parsed
+		info = bake_info(def, pack_dir)
 	if info.has("moveFace"):
 		move_face = info["moveFace"]
 	if def.has("idle_face"):   # the pack's face for idle moments (a calm smile for a cheerful character)
 		move_face = move_face.duplicate()
 		move_face["idle"] = String(def["idle_face"])
-	upgrade_materials(model)
+	upgrade_materials(model, info)
 	Athletes.dress(self, person)   # an athlete: their look and their kit (nothing for anyone else)
 	Classmates.dress(self, person)   # a classmate: the class's look (nothing for anyone else)
 	_setup_animation()
@@ -191,20 +189,44 @@ func _add_name_tag(height: float, colour: String) -> void:
 	add_child(l)
 
 
-## Upgrades a model's baked glTF materials: real PBR response instead of the web's flat look.
-static func upgrade_materials(model: Node) -> void:
+## Upgrades a model's baked glTF materials: real PBR response instead of the web's flat look. Each is of the kind the
+## character is drawn with from the start (drawn_materials): a surface that gets a material asks for its shader at once.
+static func upgrade_materials(model: Node, bake: Dictionary) -> void:
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if mi.name == "face":
 			continue
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for s in mi.get_surface_override_material_count():
-			var m := upgraded_material(mi.mesh.surface_get_material(s))
-			if m != null:
-				mi.set_surface_override_material(s, m)
+			var mats := drawn_materials(mi.name, mi.mesh.surface_get_material(s), bake)
+			if not mats.is_empty():
+				mi.set_surface_override_material(s, mats[0])
 
 
-## The upgraded copy of one baked material, or null when it is not upgraded (not a StandardMaterial3D). Static: the
-## office builds these materials' pipelines before the first character with the model appears (decision 81).
+## The bake's info of a pack's character (its face.json: clips, faces, office fit, an athlete's looks); {} without one.
+static func bake_info(char_def: Dictionary, dir: String) -> Dictionary:
+	if not char_def.has("face"):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(String(char_def["face"]))))
+	return parsed if parsed is Dictionary else {}
+
+
+## The materials a surface of a character's model is drawn with (`node`: its mesh node, `src`: its baked material,
+## `bake`: bake_info): the face's, or its upgraded one as an athlete's clothes change it (Athletes.worn_materials: the
+## first is the one everybody comes in); none when it keeps its baked one. They are of the right kind, their colours and
+## pictures still to come: the office builds these materials' pipelines before the first character with the model appears
+## (decision 81).
+static func drawn_materials(node: StringName, src: Material, bake: Dictionary) -> Array[Material]:
+	var m: Material = null
+	if node != &"face":
+		m = upgraded_material(src)
+	elif not bake.is_empty():
+		m = face_material()
+	if m == null:
+		return []
+	return Athletes.worn_materials(m, bake.get("looks"))
+
+
+## The upgraded copy of one baked material, or null when it is not upgraded (not a StandardMaterial3D).
 static func upgraded_material(src: Material) -> StandardMaterial3D:
 	if not (src is StandardMaterial3D):
 		return null
@@ -376,8 +398,7 @@ func _setup_face(json_path: String) -> void:
 	set_expression(String(f.get("start", "neutral")), true)
 
 
-## A material with the face shader, as _setup_face makes (without its pictures, which no pipeline depends on): for
-## the office's pipeline build before the first character with a face appears.
+## A material with the face shader, as _setup_face makes (without its pictures, which no pipeline depends on).
 static func face_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = FACE_SHADER
@@ -478,6 +499,12 @@ func hold_still(k: float) -> void:
 		life.damp = still
 
 
+## Lets the act playing now run at least `seconds` more (a padel stroke paced slower once started: PadelView).
+func act_at_least(seconds: float) -> void:
+	if not act.is_empty():
+		_act_dur = maxf(_act_dur, _act_t + seconds)
+
+
 ## Ends the act now (a scene cut short), back to the base move.
 func stop_act() -> void:
 	act = ""
@@ -553,6 +580,14 @@ func drop_in(height := 16.0, delay := 0.0) -> void:
 ## True while the character still falls in from above (its first appearance).
 func dropping() -> bool:
 	return _dropping
+
+
+## Ends a drop-in: the character stands on the ground now (a match takes them as they come in).
+func land() -> void:
+	_dropping = false
+	_drop_sq = 0.0
+	if model != null:
+		model.position.y = 0.0
 
 
 ## Play a gesture with the arms on top of the current move (e.g. wave while walking), for some seconds.

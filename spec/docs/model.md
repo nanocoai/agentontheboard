@@ -18,6 +18,16 @@
   it cleans: a direction control goes (it is invisible), a line break or another control character is a space. So
   a name needs no mark: an app shows a name in its own direction, set by its first letter (a right-to-left name that
   ends in "!" or a digit keeps them on its left).
+- **A name inside a sentence is isolated**: U+2068 (first strong isolate) before it and U+2069 (pop directional
+  isolate) after it, by the server that writes the sentence and by an app that builds one ("<name> beat <name> 6–4",
+  "Said hello to <name>"). Without them, a right-to-left name turns the words and numbers next to it around: "Ana
+  beat <a Hebrew name> 6–4" shows 4–6, and a "!" after the name shows on its far side. The isolate goes around the
+  name, never into it: the name keeps the rule above. A name alone (a name tag, a list row, a field, a page's
+  heading) needs none. A text for an AI (a summary request, a tool's answer, the board's answers to an agent's
+  token) has no isolates and no direction mark of the server's: an AI reads the plain name. On a web page, a name in
+  a sentence is in `<bdi>` (and a title, which has no elements, takes the two characters). Other words that people
+  or an office write (a thread's title, a change's reference, the office's `place` and `seat`, the currency's symbol)
+  are isolated in a sentence the same way when they are in a right-to-left script.
 
 ## Seats, rooms and floors
 
@@ -35,6 +45,20 @@
 the thresholds (for example, working = activity in the last 45 minutes or a live task; around = seen in the last
 30 minutes). Clients draw working people at their desks, people around moving about, and absent people asleep or
 gone.
+
+What counts as being seen depends on what the world can hear:
+
+- **An office with a source that says who was seen** (a chat, the tool its board is on, a webhook) hears it from that
+  source. Its own app open on a screen says nothing.
+- **Any other world** hears it from its apps: a club (any world whose theme is not `office`), and an office whose
+  sources only say what people did (its own board, GitHub). There a person whose app is open is seen now. They are at
+  least `around` while their app has a live connection ([transport.md](transport.md), after its `hello`), whatever
+  window is in front, and for `around_minutes` after the server last heard it; then `away`, then `offline`. An app
+  that has gone silent (a connection that broke, a phone in a pocket) is not heard, so its person goes the same way.
+
+Being here is only being seen. It is not activity: `working` and `last_active_at` still come from what a person did,
+and nothing is paid for it. Reading the feed without a live connection is not being here, because other programs do
+that all day.
 
 ## Events
 
@@ -69,17 +93,33 @@ a long wait, and canned lines (catchphrases, card brags, pets' lines, greetings)
   kinds say none: `hello`, `clap`, `answer`, `task_done`, `level_up`, `purchase` and the rest. Someone asleep says
   nothing: a visit to them says only the actor's lines. A redacted event has no `speech`, and a client says none
   ([privacy](privacy.md)).
-- **Lines on one line.** Each line of `speech`, each of a beat's `lines` and a beat's `topic` is a sentence on one
-  line, as the feed's schema has it (`$defs/sentenceLine`): no new line, tab or other control character (a client
-  shows a new line or a tab as a space), and no embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069:
-  one turns the rest of a line around; a client takes one out). Unlike a [name](#people-and-agents) (`oneLine`), a
-  sentence may hold the three direction marks, U+200E (left to right), U+200F (right to left) and U+061C (the Arabic
-  letter mark), and a client keeps them. A name is a few words: an app shows it in its own direction or puts it
-  inside its own sentences ("Watching the lab now"), where a mark could move the app's words around it, so a name
-  needs none. A sentence mixes words: a Hebrew or Arabic sentence with a Latin word in it, such as a PR's name, often
-  needs a mark to show its words in the right order, and it has its line to itself (a bubble, the meeting room's
-  screen), so a mark moves only its own words. A client wraps a long line in its speech bubble, on at most three
-  lines and "…" after that, so a bubble fits a phone's screen.
+- **Lines on one line.** Each line of `speech`, each of a beat's `lines` and a beat's `topic`, and the feed's other
+  short sentences (an event's `text`, a subject's `title`, a wait's `text`, a score line's `text`, a not-paid line's
+  `text` and `why`, a shop item's `lock_reason`, a world match's commentary line, a news item's `title` and a
+  challenge's `title`) is a sentence on one line, as the feed's schema has it (`$defs/sentenceLine`): no new line,
+  tab or other control character (a client shows a new line or a tab as a space), and no embedding, override or
+  other isolate (U+202A to U+202E, U+2066, U+2067: one turns the rest of a line around; a client takes one out).
+  Unlike a [name](#people-and-agents) (`oneLine`), a sentence may hold the isolates around its names (U+2068 ...
+  U+2069), balanced: a client drops a U+2069 that closes nothing, closes an isolate still open at the end of the
+  line, and keeps at most four inside each other; a cut never leaves one open. It may also hold the three direction
+  marks, U+200E (left to right), U+200F (right to left) and U+061C (the Arabic letter mark), and a client keeps them.
+  A name is a few words: an app shows it in its own direction or puts it inside its own sentences ("Watching the lab
+  now"), where a mark could move the app's words around it, so a name needs none. A sentence mixes words: a Hebrew
+  or Arabic sentence with a Latin word in it, such as a PR's name, often needs a mark to show its words in the right
+  order, and it has its line to itself (a bubble, the meeting room's screen), so a mark moves only its own words. A
+  client wraps a long line in its speech bubble, on at most three lines and "…" after that, so a bubble fits a
+  phone's screen; its wrapped lines stay one paragraph, so each has the direction of the whole sentence.
+- **A mark in front where the two rules differ.** Unicode's rule takes a sentence's direction from its first strong
+  letter outside its isolates (none: left to right); Godot, and the ICU library under it, from the first strong
+  letter of the whole text, also one inside an isolate. So "<a Hebrew name> joined 2 days ago." would show from
+  right to left as a whole, and "<a Latin name> said hello" in Hebrew words from left to right. Where the two rules
+  differ, the sentence starts with the mark of its own direction (U+200E for left to right, U+200F for right to
+  left): the server puts it there when a sentence goes out (an event, a score line, a commentary line, a refusal),
+  and an app when it builds or shows one.
+- **One line, also from other servers.** These fields were plain text before; the spec is v0, and they are one line
+  now: a server that sends a new line, a tab, an embedding or an override in one of them fails the schema. The
+  longer texts stay plain text: a wait's `full_text`, `summary` and follow-ups, a news item's `body` and a
+  challenge's `text`.
 - **Beats** (`beats`): scenes the server schedules: `talk`, `visit`, `whiteboard`, `meeting`, `coffee`, `terrace`,
   `celebrate` or `check_in`, each with an `id`, a time (`play_at`, on the server's clock), an `actor`, maybe a
   `target`, up to 4 `lines` and a `topic` (the meeting room's screen, or a pop at the whiteboard), and no other
@@ -120,10 +160,15 @@ socket (`match` messages relayed by the server).
 - **Challenge** (`challenge`, person + stake): both players need a clean desk (no open waits on them) when the
   office asks for one, the stake in coins, and no other open or accepted challenge. The challenged person accepts
   or declines. A challenge expires after `challenge_expires_hours`.
+- **Friendly game**: a challenge with the stake 0, in a world whose `rules.friendly` says so (every club unless its
+  catalogue says no; an office only when its catalogue says yes). Nobody needs a coin for it, so two people who are
+  new can play. It has a result and nothing else: no coins move, no review is owed, and the champion stays who it was.
 - **Result** (`match_result`, match + winner + score + mode): the first report settles the match. The winner gets
   the pot (the stake, or what the loser has) from the loser, becomes champion for `champion_hours`, and the loser
   owes the winner a review: a review (approved or changes requested) of one of the winner's pull requests within
-  `review_owed_hours` pays the loser `review_reward_coins`. A **ghost match** is the challenger playing the other's
+  `review_owed_hours` pays the loser `review_reward_coins`. (An office whose only source is its own board has no pull
+  requests: its feed says so with `office.features.pull_requests: false`, the loser owes a review of the winner's work,
+  such as an approval on their thread, and the words say that.) A **ghost match** is the challenger playing the other's
   agent run by the computer, while the challenge is open, after `ghost_after_minutes` or at once when the other has
   not been seen for `away_minutes`. Mode `live`: the other player may report too; the same winner confirms, another
   winner voids the match (coins back, no result, no debt). Mode `ai` never disputes.
@@ -135,21 +180,27 @@ socket (`match` messages relayed by the server).
 Both players open the same accepted challenge. The challenger's screen (the host) runs the match; the other screen
 (the guest) moves its own player at once, sends its inputs and draws the host's snapshots. Each message is
 `{t: "match", match, seq, state}`; the server adds `person` and `conn` (the sender's socket) and passes it to the
-other player only. A player keeps to the first `conn` it hears from in a match. `state.k` says what it is:
+other player only. A player listens to one `conn` of the other at a time. The other's app gets a new one in the middle
+of a match too (a renewed sign-in, a lost line, a sleep): it takes the old one's place after 0.5 s without a word on
+that. One that spoke beside the old one for 2 s or more (the same match open on a second device) has to wait for 8 s.
+The match is on the host's screen only: when its page is loaded again, both screens start again at 0-0. The guest's
+page, loaded again, comes back into the match as it is. `state.k` says what a message is:
 
 | k | from | fields | when |
 |---|---|---|---|
 | `hi` | both | `role`: `h` or `g` | every 1.3 s or more, in the lobby and during the match |
-| `go` | host | | once, when the host hears the guest's `hi` in the lobby |
-| `s` | host | the snapshot: state, clock, scores, ball, players, effects (see the client's `padel_live.gd`) | every third frame (20 a second) until the end screen |
-| `i` | guest | `x`, `y`, `vx`, `vy` (its player), `a` aim, `sm` smash count, `t` its clock, `r` its round trip | every third frame, or at once after a smash, never within 34 ms of the last |
-| `bye` | both | | the sender plays the computer instead (the lobby ran out, or they chose to) |
+| `go` | host | | once, when the host hears the guest's `hi` in the lobby. Should it be lost, the first `s` starts the guest's match too, also where the host had left |
+| `s` | host | the snapshot: state, clock, scores, ball, players, effects (see the client's `padel_live.gd`) | every third frame (20 a second) until 4 s after the match's end |
+| `i` | guest | `x`, `y`, `vx`, `vy` (its player), `a` aim, `sm` smash count, `t` its clock, `r` its round trip | every third frame, or at once after a smash, never within 34 ms of the last, until the match's end |
+| `bye` | both | | the sender plays the computer instead (the lobby ran out, or they chose to), or leaves before the match's end. Nothing follows it from that screen |
 
-A snapshot stays under 3,800 characters (the server's cap is 8 KiB). No input from the guest for 8 s: the host's
-computer plays the guest's agent until inputs come back. No snapshot for 8 s: the guest waits and says so. A
-refused message (the challenge is not accepted, or the sender does not play it) is answered once with
-`{t: "error", code: "forbidden", match}`: the lobby then offers the match against the computer. Only the host
-reports the result (mode `live`); a player who falls back to the computer reports with mode `ai`.
+A snapshot stays under 3,800 characters (the server's cap is 8 KiB). After the guest's `bye`, or no input from them
+for 8 s, the host's computer plays the guest's agent until inputs come back. No snapshot for 8 s: the guest waits
+and says so, and once the feed has the match's result its screen ends with that. A refused message (the challenge is
+not accepted, or the sender does not play it) is answered once with `{t: "error", code: "forbidden", match}`: the
+lobby then offers the match against the computer. Only the host reports the result (mode `live`); a player who falls
+back to the computer reports with mode `ai`. After the end each screen keeps the result until its player goes back;
+the other one's silence, or its leaving, is no news then, and no screen says a word of it.
 
 ## Worlds: the theme and the world's settings
 
@@ -175,7 +226,7 @@ world:
       - { id: away, name: Blues, colour: "#2e6fd8" }
   bots:
     fill_to: 5             # players a side: bots take the empty places
-    level: normal          # easy, normal or hard
+    level: normal          # how good they are next to the people: easy, normal or hard
   calendar:                # when the world's matches start, in the world's time zone
     - { day: sat, time: "10:00" }
     - { day: wed, time: "19:30" }
@@ -211,7 +262,8 @@ rules:
 
 - `world.teams`: `mode` is `split` or `balance`; `list` holds exactly two teams, each with an `id`
   (`^[a-z0-9][a-z0-9_-]{0,23}$`, the two differ), a `name` (1 to 24 characters) and a `colour` (`#rrggbb`).
-- `world.bots`: `fill_to` 0 to 11, `level` `easy`, `normal` or `hard`.
+- `world.bots`: `fill_to` 0 to 11, `level` `easy`, `normal` or `hard` (how good the bots are next to the people:
+  [matches](matches.md#teams-and-bots)).
 - `world.calendar`: up to 14 entries, each a `day` (`mon` to `sun`) and a `time` (`HH:MM`, 00:00 to 23:59), no two
   the same. Times are the world's (`office.timezone`).
 - The server refuses a config outside these limits at start, with a message that names the field.
@@ -275,6 +327,7 @@ Ask an admin to make room."
 - `auth.type: oidc`: the feed, the actions and the live socket answer `403` with
   `{"error": "<the text>", "code": "world_full"}` (the socket closes with `4403` and that text). The apps show the
   text.
-- `/join` says it above its buttons, so a friend with the link knows before they install anything.
+- `/join` says it above its buttons, so a friend with the link knows before they install anything. (Where the world's
+  people are kept elsewhere, such as a hosted world's hub, `/join` is no invite: there it says it to who is not in yet.)
 
 People already in the world always get in, also when an admin lowers `max_players` below their number.

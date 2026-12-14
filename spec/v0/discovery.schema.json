@@ -35,6 +35,8 @@
         "app_redirect": { "type": "boolean", "description": "true: the provider takes the Android app's own return address for this client, <package>:/oauth/callback (a private-use scheme, RFC 8252 7.1), so the Android app signs in in a Custom Tab that comes back to it. Absent: it signs in with a code (device_grant)." }
       }
     },
+    "hub": { "type": "string", "format": "uri", "description": "Where a person finds all their offices, when a hosting service runs this one for its owner (a hub, with its hosted worlds): the hub's first page, at the address where people sign in (auth.issuer's scheme, host and port). Absent for an office on a server of its own. An app opens it in the browser: in its menu, and when this office is no longer there (docs/transport.md)." },
+    "invite": { "type": "string", "format": "uri", "description": "Where this office's people find the link that invites their friends, when a hosting service runs the office: its own page at the `hub`, with the same scheme, host and port. The page asks for a sign-in and shows the link to the office's people only; the address itself lets nobody in. Absent without a `hub`. An app opens it in the browser: in its menu, and as the first step of a person who is the only one there (docs/transport.md)." },
     "endpoints": {
       "type": "object",
       "required": ["feed", "actions"],

@@ -29,11 +29,11 @@ func build() -> void:
 	set_titles("🗣️  Meeting room", state)
 	if m.has("topic"):
 		# a meeting an event or a beat asked for (OfficeDirector.meeting_now): who meets, and its topic; no wait
-		var pair := Ui.label("%s and %s" % [Words.name_of(String(m.get("a", ""))), Words.name_of(String(m.get("b", "")))],
+		var pair := Ui.label(WorldWords.sentence("%s and %s" % [WorldWords.name_in(Words.name_of(String(m.get("a", "")))), WorldWords.name_in(Words.name_of(String(m.get("b", ""))))]),
 			"Heading", true)
 		pair.add_theme_font_size_override("font_size", 15)
 		body.add_child(pair)
-		var topic := Ui.label(String(m["topic"]), "Muted", true)
+		var topic := Ui.label(WorldWords.sentence_line(String(m["topic"])), "Muted", true)
 		topic.max_lines_visible = 4
 		body.add_child(topic)
 		return
@@ -47,9 +47,9 @@ func build() -> void:
 	var on_me := not me.is_empty() and Hud.waits_on(me).any(func(x: Dictionary) -> bool: return x.get("id") == w.get("id"))
 	var to := PackedStringArray()
 	for t in w.get("to", []):
-		to.append("you" if Feed.shown_for(String(t)) == me and not me.is_empty() else Words.name_of(String(t)))
-	var who := Ui.label("%s waits on %s · %s" % [Words.name_of(String(w.get("from", ""))), ", ".join(to),
-		Words.since(String(w.get("since", "")))], "Heading", true)
+		to.append("you" if Feed.shown_for(String(t)) == me and not me.is_empty() else WorldWords.name_in(Words.name_of(String(t))))
+	var who := Ui.label(WorldWords.sentence("%s waits on %s · %s" % [WorldWords.name_in(Words.name_of(String(w.get("from", "")))), ", ".join(to),
+		Words.since(String(w.get("since", "")))]), "Heading", true)
 	who.add_theme_font_size_override("font_size", 15)
 	body.add_child(who)
 	var what := Ui.label("%s · %s" % [String(w.get("kind", "review")), Words.wait_title(w)], "Muted", true)

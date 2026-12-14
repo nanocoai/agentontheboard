@@ -81,3 +81,27 @@ test('discovery: auth.app_redirect (the Android app\'s own return address) only 
     } finally { t.office.close(); }
   }
 });
+
+test('discovery: hub, the first page of the service that hosts the office, and invite, the office\'s own page there at its invite link, only where that service has its people and signs them in', async () => {
+  const { discovery } = await import('../src/http.ts');
+  const { specErrors } = await import('./helpers.ts');
+  const hosted = { type: 'oidc', issuer: 'https://hub.example.com', client_id: 'office-app' };
+  const page = 'https://hub.example.com/w/lima';
+  for (const [what, auth, people, want] of [
+    ['a hosted office', hosted, page, 'https://hub.example.com/'],
+    ['no page of its people (a server of its own)', hosted, undefined, undefined],
+    ['the page is not known yet', hosted, null, undefined],
+    ['its people sign in somewhere else', { ...hosted, issuer: 'https://login.example.com' }, page, undefined],
+    ['nobody signs in', { type: 'none' }, page, undefined],
+    ['no address', hosted, 'the hub', undefined],
+  ] as const) {
+    const t = testOffice({ auth });
+    try {
+      if (people !== undefined) t.office.runtime.peoplePage = () => people;
+      const d = discovery(t.office, 'https://office.example.com');
+      assert.equal(d.hub, want, what);
+      assert.equal(d.invite, want && `${page}#invite`, what);
+      assert.deepEqual(specErrors('discovery', d), [], what);
+    } finally { t.office.close(); }
+  }
+});

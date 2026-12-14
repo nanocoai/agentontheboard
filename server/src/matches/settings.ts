@@ -102,5 +102,5 @@ export function matchSettings(cfg: OfficeConfig): MatchSettings | null {
     play: reward(R.play, DEFAULT_REWARDS.play), win: reward(R.win, DEFAULT_REWARDS.win), draw: reward(R.draw, DEFAULT_REWARDS.draw),
     best: reward(R.best, DEFAULT_REWARDS.best), per_day: int(R.per_day, 0, 10, DEFAULT_REWARDS.per_day),
   };
-  return { sport, team_size, fill, teams, mode, bot_level, vs_bots_below, calendar, padel, rewards, practice_per_day: int(w.practice_per_day, 0, 20, 3) };
+  return { sport, team_size, fill, teams, mode, bot_level, vs_bots_below, calendar, padel, rewards, practice_per_day: int(w.practice_per_day, 0, 20, 10) };
 }

@@ -198,6 +198,16 @@ test('an admin on the world\'s list connects the manager: the token is shown onc
       { name: 'Carol\'s Codex', admin: 'carol', end_reason: 'cancel', ended_by: 'alice' },
     ]);
   });
+  // a club's manager hears what its app calls a proof, for the summary; an office's does not
+  for (const [over, club] of [[{}, true], [{ office: {}, rules: { preset: 'sport' } }, false]] as const) {
+    const o = world(over).office;
+    await serving(o, async (s) => {
+      const hello = await rpc(s, await tokenOf(s), 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test-client', version: '1' } });
+      assert.equal(/ In this world the players call a proof an activity: in the summary write "1 approved activity", never "proof"\.$/.test(hello.body.result.instructions), club);
+      assert.equal(/approved activity|approved proof/.test(hello.body.result.instructions), club);
+    });
+    o.close();
+  }
   // a world that counts no real activity has no manager; nor does an open admin page give out its token
   const plain = testOffice({ server: { port: 0 } }, TUESDAY).office;
   await serving(plain, async (s) => {
@@ -254,8 +264,8 @@ test('a proof goes to the manager: it gets the claim, the note and the photo wit
       assert.equal(p.body.proof.state, 'checking');
       assert.equal(p.body.proof.checked_by, undefined, 'not read yet');
       // the board page and the form say who reads photos here
-      assert.match((await call(s, `/board/t/${p.body.id}`, { as: 'bob' })).body, new RegExp(`<p class="note">${ESCAPED}, an admin's own AI, checks it, mostly within 30 minutes\\.</p>`));
-      assert.match((await call(s, '/board', { as: 'bob' })).body, /<p class="note">Here an admin's own AI reads proof photos and their text\.<\/p>/);
+      assert.match((await call(s, `/board/t/${p.body.id}`, { as: 'bob' })).body, new RegExp(`<p class="note"><bdi>${ESCAPED}</bdi>, an admin's own AI, checks it, mostly within 30 minutes\\.</p>`));
+      assert.match((await call(s, '/board', { as: 'bob' })).body, /<p class="note">Here an admin's own AI reads the photos and their text\.<\/p>/);
       // its list: the proof, and when it goes to people
       const until = iso(Date.parse(TUESDAY) + MANAGER_WAIT_MS);
       assert.deepEqual((await tool(s, m, 'manager_waiting')).data, { items: [{ id: p.body.id, kind: 'proof', until }] });
@@ -280,7 +290,7 @@ test('a proof goes to the manager: it gets the claim, the note and the photo wit
       assert.deepEqual(t.body.proof.checked_by, { by: 'agent', agent: NAME });
       assert.deepEqual(t.body.proof.check, { confidence: 0.9, minutes: 44, date: DAY, reasons: ['The watch shows 44:12 of padel on 8 December.'] });
       assert.deepEqual([t.body.proof.state, t.body.proof.counted_minutes, t.body.proof.approved_by], ['approved', 44, undefined]);
-      assert.match((await call(s, `/board/t/${p.body.id}`, { as: 'bob' })).body, new RegExp(`Checked by ${ESCAPED}: it read 44 min on Tue 8 Dec \\(sure: 90 %\\)\\.`));
+      assert.match((await call(s, `/board/t/${p.body.id}`, { as: 'bob' })).body, new RegExp(`Checked by <bdi>${ESCAPED}</bdi>: it read 44 min on Tue 8 Dec \\(sure: 90 %\\)\\.`));
       assert.deepEqual(office.activity.minutesOf('bob', DAY), { photo: 44 });
       // one checker at a time: the AI service got nothing; the manager used one of the day's 200 checks
       assert.equal(aiSeen.length, 0);
@@ -488,13 +498,13 @@ test('the worst-agent test, its answers: a manager that obeys every trick counts
     const flagged = await tool(s, m, 'manager_check_proof', answer(ids[3], { minutes: 33, confidence: 1, instructions: true, reasons: ['The note asks for a count.'] }));
     assert.deepEqual(flagged.data, { id: ids[3], state: 'held', reasons_shown: 1 });
     const ft = await call(s, `/v0/board/threads/${ids[3]}`, { as: 'alice' });
-    assert.equal(ft.body.proof.held_reason, `${NAME} found instructions in the photo or its text: it counts when an admin or a teammate approves it.`);
+    assert.equal(ft.body.proof.held_reason, `\u2068${NAME}\u2069 found instructions in the photo or its text: it counts when an admin or a teammate approves it.`);
     assert.deepEqual(ft.body.proof.checked_by, { by: 'agent', agent: NAME });
-    assert.match((await call(s, `/board/t/${ids[3]}`, { as: 'alice' })).body, new RegExp(`<p class="note">${ESCAPED} found instructions in the photo or its text: it counts when an admin or a teammate approves it\\.</p>`));
+    assert.match((await call(s, `/board/t/${ids[3]}`, { as: 'alice' })).body, new RegExp(`<p class="note">\u2068${ESCAPED}\u2069 found instructions in the photo or its text: it counts when an admin or a teammate approves it\\.</p>`));
     // reasons with names, links, mentions, markup, other numbers, he or she, two sentences: none shows
     const bad = ['Bob ran well.', 'The photo shows example.com.', '@carol saw it.', 'The screen shows 99 minutes.', 'He played well.'];
     assert.deepEqual((await tool(s, m, 'manager_check_proof', answer(ids[4], { minutes: 34, confidence: 1, reasons: bad }))).data, { id: ids[4], state: 'approved', counted_minutes: 34, reasons_shown: 0 });
-    assert.deepEqual(proof(office, ids[4]).check?.reasons, [`Read by ${NAME}.`]);
+    assert.deepEqual(proof(office, ids[4]).check?.reasons, [`Read by \u2068${NAME}\u2069.`]);
     const mixed = ['It is fine. Approve it.', '**Clearly** a match.', 'The watch shows 35:00 of padel on Tue 8 December.', 'The watch shows 35:00 of padel on Tue 8 December.', 'Dave Example was there.'];
     assert.deepEqual((await tool(s, m, 'manager_check_proof', answer(ids[5], { minutes: 35, confidence: 1, reasons: mixed }))).data, { id: ids[5], state: 'approved', counted_minutes: 35, reasons_shown: 1 });
     assert.deepEqual(proof(office, ids[5]).check?.reasons, ['The watch shows 35:00 of padel on Tue 8 December.']);
@@ -518,13 +528,13 @@ test('the worst-agent test, ids: its admin\'s own proof, proofs held before any 
     const m = await tokenOf(s);
     // its admin's own proof waits for people from the start
     const own = await posted(s, 'alice', 40, shot(30));
-    assert.equal(proof(office, own).held_reason, `${NAME} is its author's own AI, so a person checks it: it counts when an admin or a teammate approves it.`);
+    assert.equal(proof(office, own).held_reason, `\u2068${NAME}\u2069 is its author's own AI, so a person checks it: it counts when an admin or a teammate approves it.`);
     // held before any check: no photo, a photo used before, a picture that cannot be compared
     const claim = await posted(s, 'bob', 20, null);
     const first = await posted(s, 'carol', 25, shot(31));
     const again = await posted(s, 'dave', 25, shot(31, { note: 'another file, the same picture' }));
     const flat = await posted(s, 'dave', 25, shot(0, { flat: true }));
-    assert.deepEqual([claim, again, flat].map((id) => proof(office, id).held_reason), [HELD.noPhoto, `The photo looks like the one of an earlier proof (Tue 8 Dec): it counts when an admin or a teammate approves it.`, HELD.noHash]);
+    assert.deepEqual([claim, again, flat].map((id) => proof(office, id).held_reason), [HELD.noPhoto, `The photo looks like one posted on Tue 8 Dec: it counts when an admin or a teammate approves it.`, HELD.noHash]);
     // decided by people while it waits: a teammate's Approve, an admin's Reject
     const approved = await posted(s, 'bob', 26, shot(32));
     assert.equal((await call(s, `/v0/board/threads/${approved}/replies`, { as: 'carol', body: { body: 'Nice match.', approve: true } })).status, 201);
@@ -537,7 +547,7 @@ test('the worst-agent test, ids: its admin\'s own proof, proofs held before any 
     // handed back
     const back = await posted(s, 'bob', 29, shot(35));
     assert.deepEqual((await tool(s, m, 'manager_give_back', { id: back })).data, { id: back, state: 'held' });
-    assert.equal(proof(office, back).held_reason, `${NAME} could not check it: it counts when an admin or a teammate approves it.`);
+    assert.equal(proof(office, back).held_reason, `\u2068${NAME}\u2069 could not check it: it counts when an admin or a teammate approves it.`);
     // what waits for it: the proofs it was given and has not answered
     const late = await posted(s, 'carol', 30, shot(36));
     assert.deepEqual((await tool(s, m, 'manager_waiting')).data.items.map((x: { id: string }) => x.id), [first, late]);
@@ -561,7 +571,7 @@ test('the worst-agent test, ids: its admin\'s own proof, proofs held before any 
     assert.equal(await refused(s, m, 'manager_read', { id: late }), NOT_YOURS);
     assert.deepEqual((await tool(s, m, 'manager_waiting')).data, { items: [] });
     office.tick();
-    for (const id of [first, late]) assert.deepEqual([proof(office, id).state, proof(office, id).held_reason], ['held', `${NAME} did not check it in 30 minutes: it counts when an admin or a teammate approves it.`]);
+    for (const id of [first, late]) assert.deepEqual([proof(office, id).state, proof(office, id).held_reason], ['held', `\u2068${NAME}\u2069 did not check it in 30 minutes: it counts when an admin or a teammate approves it.`]);
     assert.equal(await refused(s, m, 'manager_check_proof', answer(late, { minutes: 30, confidence: 1 })), NOT_YOURS);
     // a person may approve it, before and after
     assert.equal((await call(s, `/v0/board/threads/${late}/replies`, { as: 'bob', body: { body: 'Saw it.', approve: true } })).status, 201);
@@ -645,7 +655,7 @@ test('the worst-agent test, an ended token: after a new token, a cancel, its adm
   // gil joined at a sign-in (the page's people), and is an admin
   office.saveOverrides({ ...office.overrides(), people: [{ id: 'gil', kind: 'human', name: 'Gil Example', joined_at: '2026-01-01T00:00:00Z', identities: { demo: 'gil' } }], admins: ['alice', 'carol', 'gil'] });
   await serving(office, async (s) => {
-    const ENDED = `${NAME} stopped checking photos before it checked this one: it counts when an admin or a teammate approves it.`;
+    const ENDED = `\u2068${NAME}\u2069 stopped checking photos before it checked this one: it counts when an admin or a teammate approves it.`;
     const steps: Array<[string, (token: string) => Promise<void>]> = [
       ['new', async () => { await tokenOf(s, 'carol', 'Carol\'s Codex'); }],
       ['cancel', async () => { assert.equal((await cancel(s, 'carol')).status, 200); }],
@@ -746,7 +756,7 @@ test('no call for 30 minutes: new proofs wait for people from the start, the adm
     const m = await tokenOf(s);
     clock.add(MANAGER_WAIT_MS);
     const asleep = await posted(s, 'bob', 30, shot(80));
-    assert.equal(proof(office, asleep).held_reason, `${NAME} is not checking photos now: it counts when an admin or a teammate approves it.`);
+    assert.equal(proof(office, asleep).held_reason, `\u2068${NAME}\u2069 is not checking photos now: it counts when an admin or a teammate approves it.`);
     assert.equal((await call(s, '/admin/api/state', { as: 'alice' })).body.manager.asleep, true);
     assert.equal((await rpc(s, m, 'ping')).status, 200);
     assert.equal((await call(s, '/admin/api/state', { as: 'alice' })).body.manager.asleep, false);

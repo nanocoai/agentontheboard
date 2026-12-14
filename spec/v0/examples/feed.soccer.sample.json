@@ -1,7 +1,7 @@
 {
   "spec": "agent-office-feed/0.1",
   "generated_at": "2030-01-12T10:01:00Z",
-  "cursor": "11.1",
+  "cursor": "12.1",
   "viewer": {
     "person": "ana",
     "roles": ["member", "admin"],
@@ -1371,24 +1371,30 @@
         ],
         "commentary": {
           "lines": [
-            {"moment": 0, "text": "We are under way: Reds against Blues."},
-            {"moment": 4, "text": "What a save from Doodle!"},
-            {"moment": 8, "text": "Goal! Cleo scores for Blues: 1–0."},
-            {"moment": 11, "text": "Dev tries a shot for Reds. Wide this time."},
-            {"moment": 18, "text": "Goal for Reds! Dev finishes the pass from Ana: level at 1–1."},
-            {"moment": 21, "text": "Cleo shoots, just wide."},
-            {"moment": 26, "text": "Gadget keeps out the shot from Ana."},
-            {"moment": 37, "text": "Close from Dev, but it goes wide."},
-            {"moment": 47, "text": "Dev tries a shot for Reds. Wide this time."},
-            {"moment": 55, "text": "Half time: Reds 1–1 Blues."},
-            {"moment": 56, "text": "The second half is under way: Dev kicks off for Reds."},
-            {"moment": 66, "text": "Dev again! 2–1 to Reds."},
-            {"moment": 75, "text": "Great stop by Doodle."},
-            {"moment": 86, "text": "Goal for Blues! Gil finishes the pass from Cleo: level at 2–2."},
-            {"moment": 91, "text": "What a save from Gadget!"},
-            {"moment": 95, "text": "Dev shoots, just wide."},
-            {"moment": 108, "text": "Gadget keeps out the shot from Ana."},
-            {"moment": 115, "text": "Full time: Reds and Blues draw 2–2."}
+            {"moment": 0, "text": "We are under way: \u2068Reds\u2069 against \u2068Blues\u2069."},
+            {"moment": 4, "text": "What a save from \u2068Doodle\u2069!"},
+            {"moment": 8, "text": "Goal! \u2068Cleo\u2069 scores for \u2068Blues\u2069: 1–0."},
+            {"moment": 11, "text": "\u2068Dev\u2069 tries a shot for \u2068Reds\u2069. Wide this time."},
+            {
+              "moment": 18,
+              "text": "Goal for \u2068Reds\u2069! \u2068Dev\u2069 finishes the pass from \u2068Ana\u2069: level at 1–1."
+            },
+            {"moment": 21, "text": "\u2068Cleo\u2069 shoots, just wide."},
+            {"moment": 26, "text": "\u2068Gadget\u2069 keeps out the shot from \u2068Ana\u2069."},
+            {"moment": 37, "text": "Close from \u2068Dev\u2069, but it goes wide."},
+            {"moment": 47, "text": "\u2068Dev\u2069 tries a shot for \u2068Reds\u2069. Wide this time."},
+            {"moment": 55, "text": "Half time: \u2068Reds\u2069 1–1 \u2068Blues\u2069."},
+            {"moment": 56, "text": "The second half is under way: \u2068Dev\u2069 kicks off for \u2068Reds\u2069."},
+            {"moment": 66, "text": "\u2068Dev\u2069 again! 2–1 to \u2068Reds\u2069."},
+            {"moment": 75, "text": "Great stop by \u2068Doodle\u2069."},
+            {
+              "moment": 86,
+              "text": "Goal for \u2068Blues\u2069! \u2068Gil\u2069 finishes the pass from \u2068Cleo\u2069: level at 2–2."
+            },
+            {"moment": 91, "text": "What a save from \u2068Gadget\u2069!"},
+            {"moment": 95, "text": "\u2068Dev\u2069 shoots, just wide."},
+            {"moment": 108, "text": "\u2068Gadget\u2069 keeps out the shot from \u2068Ana\u2069."},
+            {"moment": 115, "text": "Full time: \u2068Reds\u2069 and \u2068Blues\u2069 draw 2–2."}
           ]
         }
       },
@@ -2631,23 +2637,31 @@
           ],
           "commentary": {
             "lines": [
-              {"moment": 0, "text": "And we are off! Dev kicks off for Reds."},
-              {"moment": 8, "text": "Great stop by Gadget."},
-              {"moment": 20, "text": "Goal! Eva sets up Dev: 1–0 to Reds."},
-              {"moment": 48, "text": "Ana shoots, just wide."},
-              {"moment": 52, "text": "Close from Cleo, but it goes wide."},
-              {"moment": 58, "text": "What a save from Doodle!"},
-              {"moment": 62, "text": "Half time: Reds 1–0 Blues."},
-              {"moment": 63, "text": "The second half is under way: Cleo kicks off for Blues."},
-              {"moment": 75, "text": "Dev tries a shot for Reds. Wide this time."},
-              {"moment": 80, "text": "Dev again! 2–0 to Reds."},
-              {"moment": 87, "text": "Goal! Cleo scores for Blues: 2–1 to Reds."},
-              {"moment": 109, "text": "Cleo again! Level at 2–2."},
-              {"moment": 123, "text": "Full time: Reds and Blues draw 2–2."}
+              {"moment": 0, "text": "And we are off! \u2068Dev\u2069 kicks off for \u2068Reds\u2069."},
+              {"moment": 8, "text": "Great stop by \u2068Gadget\u2069."},
+              {"moment": 20, "text": "Goal! \u2068Eva\u2069 sets up \u2068Dev\u2069: 1–0 to \u2068Reds\u2069."},
+              {"moment": 48, "text": "\u2068Ana\u2069 shoots, just wide."},
+              {"moment": 52, "text": "Close from \u2068Cleo\u2069, but it goes wide."},
+              {"moment": 58, "text": "What a save from \u2068Doodle\u2069!"},
+              {"moment": 62, "text": "Half time: \u2068Reds\u2069 1–0 \u2068Blues\u2069."},
+              {"moment": 63, "text": "The second half is under way: \u2068Cleo\u2069 kicks off for \u2068Blues\u2069."},
+              {"moment": 75, "text": "\u2068Dev\u2069 tries a shot for \u2068Reds\u2069. Wide this time."},
+              {"moment": 80, "text": "\u2068Dev\u2069 again! 2–0 to \u2068Reds\u2069."},
+              {"moment": 87, "text": "Goal! \u2068Cleo\u2069 scores for \u2068Blues\u2069: 2–1 to \u2068Reds\u2069."},
+              {"moment": 109, "text": "\u2068Cleo\u2069 again! Level at 2–2."},
+              {"moment": 123, "text": "Full time: \u2068Reds\u2069 and \u2068Blues\u2069 draw 2–2."}
             ]
           }
         }
       ]
     }
-  }
+  },
+  "whats_new": [
+    {
+      "id": "match:now_o69nsqo0",
+      "at": "2030-01-11T18:03:21Z",
+      "kind": "match",
+      "title": "\u2068Reds\u2069 and \u2068Blues\u2069 drew 2–2. Player of the match: \u2068Cleo\u2069"
+    }
+  ]
 }

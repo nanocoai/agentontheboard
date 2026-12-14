@@ -3,7 +3,8 @@ extends Sheet
 ## The shop (feed sections shop, rooms and collectibles; actions buy, wear, unwear, show, hide, donate, rent_room
 ## and buy_collectible). Left: a try-on stage with a person's character. Right: the viewer's locker: tabs, item
 ## cards, and a dock with the chosen item and what can be done with it. On the phone layout (Layout) the shop fills
-## the screen with the stage over the locker (34 / 66; side by side 40 / 60 on a phone turned sideways), the tabs in
+## the screen with the stage over the locker (34 / 66; side by side 40 / 60 on a phone turned sideways), the close
+## button in the top right corner, as every panel's, and the stage's reset on its picture, the tabs in
 ## one row that scrolls sideways, two cards a row (three sideways) and the dock's buttons under the chosen item, as
 ## the web's. Anything can be tried on anyone (nothing
 ## is bought by trying); the viewer buys, wears and places only their own things. The office says what is on sale
@@ -44,6 +45,10 @@ var _tabs_scroll: ScrollContainer
 var _split: BoxContainer
 var _left: Control
 var _right: Control
+var _left_top: HBoxContainer      ## each side's first row
+var _right_top: HBoxContainer
+var _reset: Button                ## the stage's view back to the front: in the left side's first row, or on a phone ...
+var _corner: MarginContainer      ## ... in the corner of the stage's picture
 var _hint: Label
 var _info: Label
 var _list: VBoxContainer
@@ -80,8 +85,7 @@ func _ready() -> void:
 	dim.color = Color(0.02, 0.035, 0.08, 0.72)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.gui_input.connect(func(e: InputEvent) -> void:   # the dim edge round the shop closes it, as the web's backdrop
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed \
-				and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if press_closes(e) and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			close())
 	add_child(dim)
 	frame = Ui.panel("Sheet")
@@ -108,6 +112,7 @@ func _ready() -> void:
 	frame.pivot_offset = get_viewport_rect().size * 0.5
 	var tw := create_tween()
 	tw.tween_property(frame, "modulate:a", 1.0, 0.18)
+	tw.tween_callback(_stage.start)
 	_shopping(true)
 
 
@@ -115,6 +120,10 @@ func _exit_tree() -> void:
 	if get_viewport() != null:
 		get_viewport().disable_3d = false
 	_shopping(false)
+
+
+func foot() -> Control:
+	return _dock
 
 
 ## The viewer's character walks to the shop while the shop is open (others see "🛍️ Shopping").
@@ -151,9 +160,10 @@ func _build_left() -> Control:
 		_show_stage_person())
 	top.add_child(_people)
 	top.add_child(Ui.spacer())
-	var reset := Ui.button("↺", "Close", func() -> void: _stage.reset_view())
-	reset.tooltip_text = "Turn back to the front (or double-click the stage)"
-	top.add_child(reset)
+	_reset = Ui.button("↺", "Close", func() -> void: _stage.reset_view())
+	_reset.tooltip_text = "Turn back to the front (or double-click the stage)"
+	top.add_child(_reset)
+	_left_top = top
 	left.add_child(top)
 	_owner_lbl = Ui.label("", "Small")
 	var own := Ui.panel("Pill", _owner_lbl)
@@ -165,6 +175,13 @@ func _build_left() -> Control:
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	mask.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mask.add_theme_stylebox_override("panel", Ui.box(Color("0c1430"), 18))
+	_corner = MarginContainer.new()
+	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_corner.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_corner.size_flags_vertical = Control.SIZE_SHRINK_END
+	_corner.add_theme_constant_override("margin_right", 6)
+	_corner.add_theme_constant_override("margin_bottom", 6)
+	mask.add_child(_corner)
 	left.add_child(mask)
 	var emotes := Ui.hbox(6)
 	emotes.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -195,16 +212,17 @@ func _build_right() -> Control:
 	_coins_lbl = Ui.label("", "Coins")
 	_coins_lbl.add_theme_font_size_override("font_size", 17)
 	top.add_child(Ui.panel("Pill", _coins_lbl))
-	var x := Ui.button("×", "Close", close)
-	x.tooltip_text = "Close (Esc)"
-	top.add_child(x)
+	_x = Ui.button("×", "Close", close)
+	_x.tooltip_text = "Close (Esc)"
+	top.add_child(_x)
+	_right_top = top
 	right.add_child(top)
 	# every tab in sight: they wrap to a second row in a narrow window; one row that scrolls sideways on a phone
 	_tabs_flow = HFlowContainer.new()
 	_tabs_flow.add_theme_constant_override("h_separation", 2)
 	_tabs_flow.add_theme_constant_override("v_separation", 4)
 	right.add_child(_tabs_flow)
-	_tabs_scroll = ScrollContainer.new()
+	_tabs_scroll = SwipeList.new()
 	_tabs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_tabs_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_tabs_row = Ui.hbox(8)
@@ -213,7 +231,7 @@ func _build_right() -> Control:
 	_tabs = _tabs_flow
 	_info = Ui.label("", "Muted", true)
 	right.add_child(_info)
-	_list_scroll = ScrollContainer.new()
+	_list_scroll = SwipeList.new()
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list = Ui.vbox(10)
@@ -249,6 +267,15 @@ func _apply_layout(rebuild_list := true) -> void:
 		c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_left.size_flags_stretch_ratio = (0.34 if stacked else 0.4) if phone else 0.62
 	_right.size_flags_stretch_ratio = (0.66 if stacked else 0.6) if phone else 1.0
+	_put(_x, _left_top if stacked else _right_top)
+	_put(_reset, _corner if phone else _left_top)
+	for names: OptionButton in [_people, _acting]:   # a phone: a list takes what its row leaves, a long name ends in "…"
+		names.fit_to_longest_item = not phone
+		names.clip_text = phone
+		names.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if phone else TextServer.OVERRUN_NO_TRIMMING
+		names.size_flags_horizontal = Control.SIZE_EXPAND_FILL if phone else Control.SIZE_FILL
+	_owner_line()
+	(_left_top.get_child(2) as Control).visible = not phone   # the space after it
 	_hint.visible = not phone
 	_tabs_scroll.visible = phone
 	_tabs_flow.visible = not phone
@@ -260,7 +287,8 @@ func _apply_layout(rebuild_list := true) -> void:
 		_refresh()
 
 
-## A card's width: the desktop's, or on the phone layout two to a row (three on a phone turned sideways).
+## A card's least width (CardGrid fills the row from there): the desktop's, or on the phone layout two to a row (three on
+## a phone turned sideways).
 func _card_w() -> float:
 	if not Layout.phone:
 		return CARD_W
@@ -270,6 +298,13 @@ func _card_w() -> float:
 		w = (w - 10.0) * 0.6
 	var cols := 3 if Layout.landscape else 2
 	return floorf((w - 10.0 * (cols - 1) - 10.0) / cols)
+
+
+## A small button to the end of its place in this layout, with the look it has there.
+static func _put(b: Button, to: Container) -> void:
+	if b.get_parent() != to:
+		b.reparent(to, false)
+	_square(b)
 
 
 # --- feed ----------------------------------------------------------------------------------------------------------
@@ -387,7 +422,8 @@ func _fill_people() -> void:
 			continue
 		_people_ids.append(id)
 		var yours := id == OfficeActions.me() or (not OfficeActions.me().is_empty() and String(p.get("owner", "")) == OfficeActions.me())
-		_people.add_item(("★ " if yours else "") + Words.full_name(id) + ("  (you)" if id == OfficeActions.me() else ""))
+		_people.add_item(WorldWords.sentence("★ " + WorldWords.name_in(Words.full_name(id)) + ("  (you)" if id == OfficeActions.me() else ""))
+			if yours else Words.full_name(id))
 
 
 func _show_stage_person() -> void:
@@ -419,7 +455,7 @@ func _refresh() -> void:
 		_title_lbl.text = "🛍️  Shop"
 		_coins_lbl.text = "👀 Guest"
 	else:
-		_title_lbl.text = "🛍️  %s's Locker · Lv %d" % [Ui.first_name(p), _level()]
+		_title_lbl.text = WorldWords.sentence("🛍️  %s's Locker · Lv %d" % [WorldWords.name_in(Ui.first_name(p)), _level()])
 		_coins_lbl.text = Ui.coins(_coins())
 	_owner_line()
 	_fill_acting()
@@ -514,7 +550,7 @@ func _build_list() -> void:
 			_cards_list()
 		"owned":
 			var mine := cat.filter(func(it: Dictionary) -> bool: return _owned(String(it.get("id", ""))) or int(it.get("price", 0)) == 0)
-			_info.text = "%d things are yours. %s" % [mine.size(), _desk_words()]
+			_info.text = "%s yours. %s" % [Words.count(mine.size(), "thing is", "things are"), _desk_words()]
 			_section("", mine)
 		"all":
 			_info.text = "Pick anything to try it on. " + _desk_words()
@@ -533,13 +569,11 @@ func _section(title: String, items: Array) -> void:
 		return
 	if not title.is_empty():
 		_list.add_child(Sheet.caption(title))
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 10)
-	flow.add_theme_constant_override("v_separation", 10)
+	var grid := CardGrid.new(_card_w())
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("price", 0)) < int(b.get("price", 0)))
 	for it: Dictionary in items:
-		flow.add_child(_item_card(it))
-	_list.add_child(flow)
+		grid.add_child(_item_card(it))
+	_list.add_child(grid)
 
 
 ## "On your desk 2 of 3 · by the desk 0 of 2".
@@ -587,8 +621,6 @@ func _item_card(it: Dictionary) -> Control:
 	var selected := _sel == id
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(_card_w(), CARD_H)
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	card.add_theme_stylebox_override("panel", Ui.box(Color(0.075, 0.105, 0.21, 0.95) if not selected else Color(0.1, 0.17, 0.3, 1.0),
 		16, Ui.MINT if selected else Color(rc, 0.45), 2 if selected else 1, Vector4(8, 6, 8, 8)))
 	var v := Ui.vbox(4)
@@ -609,6 +641,7 @@ func _item_card(it: Dictionary) -> Control:
 	kind.add_theme_font_size_override("font_size", 12)
 	kind.add_theme_color_override("font_color", Color(rc, 0.9))
 	kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kind.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # long words make no card wider than the others
 	v.add_child(kind)
 	var foot := Ui.hbox(6)
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -618,29 +651,32 @@ func _item_card(it: Dictionary) -> Control:
 		var tr := Ui.button("▶ Try", "Chip", func() -> void: _try_hit(it))
 		tr.name = "TryHit"
 		tr.add_theme_font_size_override("font_size", 12)
-		tr.tooltip_text = "Watch %s whack someone with it. Just a demo: no coins." % Words.name_of(_who)
+		tr.tooltip_text = WorldWords.sentence("Watch %s whack someone with it. Just a demo: no coins." % WorldWords.name_in(Words.name_of(_who)))
 		foot.add_child(tr)
 	v.add_child(foot)
 	card.add_child(v)
 	if it.get("locked", false) and not _owned(id):
 		v.modulate = Color(1, 1, 1, 0.55)
-	card.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			_pick(it))
-	card.tooltip_text = String(ItemArt.SLOT_WORDS.get(slot, ""))
+	on_tap(card, _pick.bind(it))
+	card.tooltip_text = String(ItemArt.SLOT_WORDS.get(ItemArt.kind(it), ""))
 	return card
 
 
 ## The card's small line (the web's): "Rare · smacker 💥💥💥" (one 💥 for each point of the smacker's weight), or the
-## rarity and what kind of thing it is.
+## rarity and what kind of thing it is ("Common · racket").
 static func kind_line(it: Dictionary) -> String:
-	var slot := String(it.get("slot", ""))
+	var kind := ItemArt.kind(it)
 	var rarity := String(it.get("rarity", "common")).capitalize()
-	if slot == "smack":
+	if kind == "smack":
 		var st: Variant = ItemArt.pack_item(String(it.get("item", ""))).get("stats")
 		var heavy := clampi(int((st as Dictionary).get("weight", 1)) if st is Dictionary else 1, 1, 5)
 		return "%s · smacker %s" % [rarity, "💥".repeat(heavy)]
-	return "%s · %s" % [rarity, String(KIND_WORDS.get(slot, slot.replace("_", " ")))]
+	return _dotted(rarity, String(KIND_WORDS.get(kind, kind.replace("_", " "))))
+
+
+## "Common · racket"; the first words alone when there are no others.
+static func _dotted(first: String, more: String) -> String:
+	return "%s · %s" % [first, more] if not more.is_empty() else first
 
 
 ## The item's picture: its pack icon, else a big emoji.
@@ -778,7 +814,7 @@ func _fill_dock(h: HBoxContainer) -> void:
 	name_l.add_theme_font_size_override("font_size", 19)
 	v.add_child(name_l)
 	var rarity := String(it.get("rarity", "common"))
-	var sub := Ui.label("%s · %s" % [rarity.capitalize(), String(ItemArt.SLOT_WORDS.get(slot, ""))], "Small")
+	var sub := Ui.label(_dotted(rarity.capitalize(), String(ItemArt.SLOT_WORDS.get(ItemArt.kind(it), ""))), "Small")
 	sub.add_theme_color_override("font_color", ItemArt.rarity_colour(rarity))
 	v.add_child(sub)
 	var desc := description(it)
@@ -795,7 +831,7 @@ func _fill_dock(h: HBoxContainer) -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	if slot == "smack" and _can_try_hit():
 		var t := Ui.button("▶  Try the hit", "Ghost", func() -> void: _try_hit(it))
-		t.tooltip_text = "Watch %s whack someone with it. Just a demo: no coins." % Words.name_of(_who)
+		t.tooltip_text = WorldWords.sentence("Watch %s whack someone with it. Just a demo: no coins." % WorldWords.name_in(Words.name_of(_who)))
 		t.custom_minimum_size = Vector2(230, 40)
 		buttons.add_child(t)
 	for b: Button in _actions(it):
@@ -816,6 +852,24 @@ func _status_line(it: Dictionary) -> String:
 		return String(it.get("lock_reason", "Locked."))
 	var short := int(it.get("price", 0)) - _coins()
 	return "You have %s." % Ui.coins(_coins()) if short <= 0 else "You need %s more." % Ui.coins(short)
+
+
+## Whether the viewer can buy something now: a thing for sale that is not theirs yet, not locked, and within their coins
+## (one whose button says Buy: _actions).
+static func can_buy() -> bool:
+	var me := OfficeActions.me()
+	var shop: Variant = Feed.snapshot.get("shop")
+	if me.is_empty() or not OfficeActions.can("buy") or not shop is Dictionary:
+		return false
+	var inv: Variant = (shop as Dictionary).get("inventory")
+	var mine: Variant = (inv as Dictionary).get(me) if inv is Dictionary else null
+	var owned: Array = (mine as Dictionary).get("owned", []) if mine is Dictionary else []
+	var coins := int(Feed.score(me).get("coins", 0))
+	for it: Dictionary in (shop as Dictionary).get("catalog", []):
+		var price := int(it.get("price", 0))
+		if price > 0 and price <= coins and not it.get("locked", false) and not owned.has(String(it.get("id", ""))):
+			return true
+	return false
 
 
 ## The dock's buttons for an item, in the state it is in for the viewer.
@@ -842,7 +896,7 @@ func _actions(it: Dictionary) -> Array[Button]:
 			var lv := int(it.get("level_min", 1))
 			var why := String(it.get("lock_reason", ""))
 			var b := Ui.button("Unlocks at level %d" % lv if lv > _level() else (
-				"🔒 Only %s can buy" % why.trim_prefix("Only for ") if why.begins_with("Only for ") else "🔒 Locked"), "Ghost")
+				WorldWords.sentence("🔒 Only %s can buy" % why.trim_prefix("Only for ")) if why.begins_with("Only for ") else "🔒 Locked"), "Ghost")
 			b.disabled = true
 			out.append(b)
 		elif price > _coins():
@@ -909,8 +963,20 @@ func _owner_line() -> void:
 		_owner_lbl.text = "✓ You · buy and wear"
 		colour = Ui.MINT
 	else:
-		_owner_lbl.text = "👀 Trying on %s · what you buy is yours" % Words.name_of(_who)
+		_owner_lbl.text = WorldWords.sentence("👀 Trying on %s · what you buy is yours" % WorldWords.name_in(Words.name_of(_who)))
 	_owner_lbl.add_theme_color_override("font_color", colour)
+	# a phone: at most as wide as the stage under it, a long name ends in "…" (the row over it ends at the screen's edge)
+	var wide := _owner_lbl.get_theme_font("font").get_string_size(_owner_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		_owner_lbl.get_theme_font_size("font_size")).x
+	_owner_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if Layout.phone else TextServer.OVERRUN_NO_TRIMMING
+	_owner_lbl.custom_minimum_size.x = minf(ceilf(wide), _stage_w() - 24.0) if Layout.phone else 0.0
+
+
+## How wide the stage is on the phone layout (points).
+func _stage_w() -> float:
+	var ins := Layout.insets
+	var w := get_viewport_rect().size.x - 20.0 - ins.x - ins.z
+	return (w - 10.0) * 0.4 if Layout.landscape else w
 
 
 ## The demo office (no sign-in): "Acting as" anyone in it, as the web's standalone shop.
@@ -929,7 +995,7 @@ func _fill_acting() -> void:
 		if String(p.get("kind", "human")) == "agent":
 			continue
 		var id := String(p.get("id", ""))
-		_acting.add_item("Acting as %s" % Words.full_name(id))
+		_acting.add_item(WorldWords.sentence("Acting as %s" % WorldWords.name_in(Words.full_name(id))))
 		_acting.set_item_metadata(_acting.item_count - 1, id)
 		if id == OfficeActions.me():
 			_acting.select(_acting.item_count - 1)
@@ -987,7 +1053,7 @@ func _upgrade_dock(h: HBoxContainer, id: String) -> void:
 		b.disabled = true
 	else:
 		b = Ui.button("🏢 Donate %d %s" % [amt, Ui.coin_symbol()], "Mint", func() -> void:
-			_act("donate", {"upgrade": id, "coins": amt}, "💛 Thank you! %d coins to %s." % [amt, String(u.get("name", id))]))
+			_act("donate", {"upgrade": id, "coins": amt}, WorldWords.sentence("💛 Thank you! %d coins to %s." % [amt, WorldWords.name_in(String(u.get("name", id)))])))
 		b.disabled = _sending or amt > _coins()
 	b.name = "DonateMain"
 	b.custom_minimum_size = Vector2(230, 44)
@@ -1014,7 +1080,7 @@ func _buy(it: Dictionary) -> void:
 	if res.get("ok", false) and slot in ["desk", "floor", "shelf"]:
 		var placed: Dictionary = await OfficeActions.send("show", {"item": id})
 		if not placed.get("ok", false) and is_inside_tree():
-			hud.toast(String(placed.get("message", "")) + " It is in your locker.", "info")
+			hud.toast(WorldWords.sentence(String(placed.get("message", "")) + " It is in your locker."), "info")
 	_sending = false
 	if not is_inside_tree():
 		return
@@ -1022,7 +1088,7 @@ func _buy(it: Dictionary) -> void:
 		_tried.erase(slot)
 		_stage.celebrate()
 		Sfx.play("coin")
-	hud.answer(res, "🎉 %s is yours!" % String(it.get("name", id)))
+	hud.answer(res, WorldWords.sentence("🎉 %s is yours!" % WorldWords.name_in(String(it.get("name", id)))))
 	_refresh()
 	_dress_stage()
 
@@ -1076,7 +1142,7 @@ func _room_card() -> Control:
 		if holder == me:
 			mine = r
 		var when := "for good" if r.get("permanent", false) else "until " + Words.day_time(String(r.get("until", "")))
-		chips.add_child(Ui.panel("Pill", Ui.label("%s · %s" % [Words.name_of(holder), when], "Small")))
+		chips.add_child(Ui.panel("Pill", Ui.label(WorldWords.sentence("%s · %s" % [WorldWords.name_in(Words.name_of(holder)), when]), "Small")))
 	if chips.get_child_count() > 0:
 		v.add_child(chips)
 	var row := Ui.hbox(8)
@@ -1114,8 +1180,8 @@ func _donors_line() -> void:
 	ids.sort_custom(func(a: String, b: String) -> bool: return int(total[a]) > int(total[b]))
 	var parts := PackedStringArray()
 	for p: String in ids.slice(0, 5):
-		parts.append("%s %s" % [Words.name_of(p), Ui.number(int(total[p]))])
-	_list.add_child(Ui.label("💛  Top givers: " + " · ".join(parts), "Small", true))
+		parts.append("%s %s" % [WorldWords.name_in(Words.name_of(p)), Ui.number(int(total[p]))])
+	_list.add_child(Ui.label(WorldWords.sentence("💛  Top givers: " + " · ".join(parts)), "Small", true))
 
 
 func _upgrade_card(u: Dictionary) -> Control:
@@ -1140,19 +1206,19 @@ func _upgrade_card(u: Dictionary) -> Control:
 		ids.sort_custom(func(a: String, b: String) -> bool: return int(dn[a]) > int(dn[b]))
 		var parts := PackedStringArray()
 		for p: String in ids.slice(0, 4):
-			parts.append("%s %d" % [Words.name_of(p), int(dn[p])])
-		v.add_child(Ui.label("Given by " + ", ".join(parts), "Small", true))
+			parts.append("%s %d" % [WorldWords.name_in(Words.name_of(p)), int(dn[p])])
+		v.add_child(Ui.label(WorldWords.sentence("Given by " + ", ".join(parts)), "Small", true))
 	if not done and not OfficeActions.me().is_empty() and OfficeActions.can("donate"):
 		var row := Ui.hbox(6)
 		var left := goal - funded
 		for a: int in DONATE:
 			if a >= left:
 				continue
-			var b := Ui.button("+%d" % a, "Chip", func() -> void: _act("donate", {"upgrade": id, "coins": a}, "💛 Thank you! %d coins to %s." % [a, String(u.get("name", id))]))
+			var b := Ui.button("+%d" % a, "Chip", func() -> void: _act("donate", {"upgrade": id, "coins": a}, WorldWords.sentence("💛 Thank you! %d coins to %s." % [a, WorldWords.name_in(String(u.get("name", id)))])))
 			b.disabled = _sending or a > _coins()
 			row.add_child(b)
 		var fin := Ui.button("Finish it · %s" % Ui.coins(left), "Mint", func() -> void:
-			_act("donate", {"upgrade": id, "coins": left}, WorldWords.of("🎉 %s is in the office!", [String(u.get("name", id))])))
+			_act("donate", {"upgrade": id, "coins": left}, WorldWords.of("🎉 %s is in the office!", [WorldWords.name_in(String(u.get("name", id)))])))
 		fin.disabled = _sending or left > _coins()
 		row.add_child(fin)
 		v.add_child(row)
@@ -1160,12 +1226,11 @@ func _upgrade_card(u: Dictionary) -> Control:
 	var p := Ui.panel("Card", h)
 	if _sel == "upgrade:" + id:
 		p.add_theme_stylebox_override("panel", Ui.box(Color(0.1, 0.17, 0.3, 1.0), 16, Ui.MINT, 2, Vector4(14, 12, 14, 12)))
-	p.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
-			_sel = "upgrade:" + id
-			_stage.try_item({"slot": "office", "item": String(u.get("item", ""))})
-			_build_list_keep_scroll()
-			_build_dock())
+	on_tap(p, func() -> void:
+		_sel = "upgrade:" + id
+		_stage.try_item({"slot": "office", "item": String(u.get("item", ""))})
+		_build_list_keep_scroll()
+		_build_dock())
 	return p
 
 
@@ -1187,8 +1252,8 @@ func _cards_list() -> void:
 		if typeof(Feed.snapshot.get("collectibles")) == TYPE_DICTIONARY else 0
 	var info := "One of one: each card has one owner, ever."
 	if need > 0:
-		info += " Collect %d %s and a focus room is yours for good (you have %d)." % [need, Words.cards_name(), mine]
-	_info.text = info
+		info += " Collect %d %s and a focus room is yours for good (you have %d)." % [need, WorldWords.name_in(Words.cards_name()), mine]
+	_info.text = WorldWords.sentence(info)
 	var seasons := {}
 	for c: Dictionary in cards:
 		var s := int(c.get("season", 1))
@@ -1204,13 +1269,13 @@ func _cards_list() -> void:
 		var head_l := "Season %d · %d of %d collected" % [s, owned, list.size()]
 		if locked:
 			head_l += " · 🔒 opens when every card of season %d has an owner" % (s - 1)
-		_list.add_child(Sheet.caption(head_l))
-		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", 10)
-		flow.add_theme_constant_override("v_separation", 10)
+		var says := Sheet.caption(head_l)
+		says.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # in one line it is wider than a phone, and made the shop so
+		_list.add_child(says)
+		var grid := CardGrid.new(_card_w())
 		for c: Dictionary in list:
-			flow.add_child(_collectible(c))
-		_list.add_child(flow)
+			grid.add_child(_collectible(c))
+		_list.add_child(grid)
 
 
 func _collectible(c: Dictionary) -> Control:
@@ -1224,12 +1289,8 @@ func _collectible(c: Dictionary) -> Control:
 	box.add_theme_stylebox_override("panel", Ui.box(Color(0.075, 0.105, 0.21, 0.95), 14, Ui.MINT if sel else Color(Ui.GOLD, 0.35), 2 if sel else 1, Vector4(7, 7, 7, 8)))
 	var v := Ui.vbox(5)
 	var face := _face(c, Vector2(136, 176))
-	face.mouse_filter = Control.MOUSE_FILTER_STOP
-	face.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	face.tooltip_text = "See the card"
-	face.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-			_zoom(c))
+	on_tap(face, _zoom.bind(c))
 	v.add_child(face)
 	var n := Ui.label(String(c.get("name", id)), "Heading", true)
 	n.add_theme_font_size_override("font_size", 13)
@@ -1237,7 +1298,7 @@ func _collectible(c: Dictionary) -> Control:
 	v.add_child(n)
 	var line := ""
 	if not owner.is_empty():
-		line = "Collected by " + ("you" if owner == me else Words.name_of(owner))
+		line = WorldWords.sentence("Collected by " + ("you" if owner == me else WorldWords.name_in(Words.name_of(owner))))
 	elif locked:
 		line = "🔒 Season %d" % int(c.get("season", 1))
 	else:
@@ -1249,7 +1310,7 @@ func _collectible(c: Dictionary) -> Control:
 	if owner.is_empty() and not locked and not me.is_empty() and OfficeActions.can("buy_collectible"):
 		var price := int(c.get("price", 0))
 		var ask := _confirm == id
-		var b := Ui.button("Tap again to collect" if ask else "Collect", "Mint" if ask else "Ghost", func() -> void:
+		var b := Ui.button("Tap again" if ask else "Collect", "Mint" if ask else "Ghost", func() -> void:
 			if _confirm != id:
 				_confirm = id
 				_sel = "card:" + id
@@ -1260,6 +1321,7 @@ func _collectible(c: Dictionary) -> Control:
 		b.disabled = _sending or price > _coins()
 		if price > _coins():
 			b.text = "Need %s more" % Ui.number(price - _coins())
+			b.add_theme_font_size_override("font_size", 13)   # as wide as the card's face: three to a row on a phone held sideways
 		v.add_child(b)
 	box.add_child(v)
 	if locked and owner.is_empty():
@@ -1310,7 +1372,7 @@ func _zoom(c: Dictionary) -> void:
 	face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(face)
-	var n := Ui.label(String(c.get("name", c.get("id", ""))) + ("  ·  " + String(c.get("number", "")) if c.has("number") else ""), "Title")
+	var n := Ui.label(WorldWords.sentence(WorldWords.name_in(String(c.get("name", c.get("id", "")))) + "  ·  " + String(c.get("number", ""))) if c.has("number") else String(c.get("name", c.get("id", ""))), "Title")
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(n)
 	var t := Ui.label("Tap anywhere to close", "Small")
@@ -1318,7 +1380,7 @@ func _zoom(c: Dictionary) -> void:
 	v.add_child(t)
 	o.add_child(v)
 	o.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		if press_closes(e):
 			o.queue_free())
 	add_child(o)
 
@@ -1341,7 +1403,7 @@ func _collect(c: Dictionary) -> void:
 		_stage.celebrate()
 	elif String(res.get("error", "")) == "sold_out":
 		res["message"] = "🃏 Too late! Someone collected it first. No coins spent."
-	hud.answer(res, "🃏 %s is yours. One of one!" % String(c.get("name", "")))
+	hud.answer(res, WorldWords.sentence("🃏 %s is yours. One of one!" % WorldWords.name_in(String(c.get("name", "")))))
 	_refresh()
 
 

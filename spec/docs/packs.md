@@ -402,8 +402,8 @@ casts; a pet bought in the shop still follows its person.
   shows (a robot's antenna goes down); a kit's sweatband or visor steps aside for a hat or an outfit and comes back
   after. On a head without hair, a band (the shop's headband, a kit's sweatband or visor) goes close round the head.
 - `lines` by sport and place: `soccer_warmup`, `soccer_clubhouse`, `soccer_stands`, `padel_warmup`,
-  `padel_clubhouse`, `padel_stands`, and `laugh` and `doze` for both. A sport world's people and bots say only these:
-  never an office's or a pet's line.
+  `padel_clubhouse`, `padel_stands`, and for both `laugh`, `doze`, and `wake` and `leave` (who comes into the world,
+  and who goes away). A sport world's people and bots say only these: never an office's or a pet's line.
 - Moves: every character's 35 clips and eleven of their own (`jog`, `sprint`, `pass`, `header`, `padel_ready`,
   `padel_jog`, `padel_sprint`, `forehand`, `backhand`, `volley`, `smash`):
   [docs/character-kit.md](../../docs/character-kit.md), "Athlete moves". Their racket moves are right-handed:
@@ -438,7 +438,8 @@ parts:
   | `standing` | `standing` | the back of the terrace: people who joined when every seat in `stands` was taken stand here, facing the courts (laid out as the soccer ground's) |
 
   `bounds` is `[[x0, y0, z0], [x1, y1, z1]]` in metres, as in `studio`. A click on court 2 opens the padel game
-  (while the world plays padel: `features.matches`), on the match court it brings the camera there.
+  (while the world plays padel: `features.matches`), on the match court it brings the camera there. While the match
+  court has no match to show (none is on and none was played), a click there opens the padel game too.
 - **Seats** (`seats`) for the people who are not playing: `id`, `floor`, `position` `[x, y, z]`, `facing` (yaw in
   radians, 0 faces +Z), `pose`, and a `group`, as the soccer ground's (a seat without one is in `stands`):
 
@@ -543,6 +544,20 @@ brightest spot, `client/tools/sky_sun.gd`). The client turns the sky so that sun
 (`lights`, id `sun`: `position` toward `target`) comes from, so the light from the sky (reflections, the ambient
 light on people) and the shadows agree. Such a layout has no `hdri.rotation_y`: the office's layouts keep theirs.
 
+**The evening as it is drawn.** A layout's `evening` values say what its evening's light bake was made with: the
+lights `sun` and `sky`, and `environment.hdri.evening_scale.objects`. Where the evening on the screen is to be another
+one (a brighter moon, say), the layout says so next to them, and the client draws these instead, with no new bake:
+
+| where | field | in place of |
+|---|---|---|
+| a light with id `sun`, `window_fill` or `sky` | `evening_live`, with the fields of `evening` | its `evening` |
+| `environment.hdri.evening_scale` | `live` | `objects` |
+| a lamp of the floor scene (group `office_lamps`) | the meta `evening_live` | its meta `evening_energy` |
+
+Both clubs do: in the evening the moonlight lets the people away from the lamps, their names and the ground around them
+be seen, and the soccer club's floodlights are so much softer that the grass keeps its green
+(`client/tests/test_club_evening.gd`).
+
 Axes: metres; +X along the pitch's length (toward goal B), +Z across it toward the near touchline and the main
 camera, +Y up; the centre spot is the origin.
 
@@ -629,7 +644,16 @@ camera, +Y up; the centre spot is the origin.
   A phone camera's (`phone`, `<id>_phone`) `dist_mul` scales its distance on a phone held sideways (`landscape`) or
   upright (`portrait`), and `portrait_fov` is its lens upright: the soccer club's sees a sideways phone's low screen
   from closer (0.62). The `phone` camera's `start` names the view a phone or a narrow window opens in (a camera's id or
-  its `view` word), the overview next in the cycle; without it, the overview.
+  its `view` word), the overview next in the cycle; without it, the overview. While a match is played, the soccer club
+  opens in `broadcast` on every screen; where that picture is too narrow for the whole pitch, the view goes along the
+  pitch with the ball.
+- **Plants**: a mesh with a material named `leaf_cards`, `leaf_core`, `hedge` or `bark` is a plant's (in such a mesh
+  `wall_white` is the birches' trunks). Where a view keeps the camera every plant is whole, however near it stands. When
+  the viewer turns, zooms or moves the view, or follows a person, the trees between the camera and what it looks at fade
+  away, up to nine tenths of the way, and come back as the camera goes; their shadows stay
+  (`client/app/worlds/near_leaves.gd`). So a tree may stand where a turned camera comes to. A mesh less than 4 m tall
+  holds pots, beds and hedges: these fade only within 8 m of the camera, so keep them in meshes apart from the trees. The
+  padel club's plants have the same names.
 - **Walking routes** (`stadium/navigation.json`): a graph (`graph.nodes`: `id`, `position`; `graph.edges`: pairs of
   ids). Each seat is a node with the seat's id. The others: `walk_<x>` (the far walkway), `aisle_<w|e>_r<row>` (the
   stand's aisles), `west_<z>` (the terrace's walkway), `east_<n>`, `deck_<x>` and `deck_steps` (the way to the

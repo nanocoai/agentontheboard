@@ -105,14 +105,30 @@ setup_keychain() {
   say "signing with $(security find-identity -p codesigning "$kc" | grep -F "$identity" | head -1 | sed 's/^[^"]*"//; s/".*//')"
 }
 
+# codesign with Apple's secure timestamp, which a release needs. Apple's service for it is away for a moment now and then
+# (it turned a check red): then again a little later, five times in all. Any other error stops at once.
+TIMESTAMP_WAIT=${TIMESTAMP_WAIT:-15}   # seconds before the second try; each further wait is longer by as much
+sign_stamped() {
+  local said n=1
+  while ! said=$(codesign --force --timestamp --sign "$identity" --keychain "$kc" "$@" 2>&1); do
+    printf '%s\n' "$said" >&2
+    case "$said" in *"timestamp service is not available"*) ;; *) return 1 ;; esac
+    [ $n -lt 5 ] || return 1
+    say "Apple's timestamp service did not answer; again in $((n * TIMESTAMP_WAIT)) s"
+    sleep $((n * TIMESTAMP_WAIT))
+    n=$((n + 1))
+  done
+  [ -z "$said" ] || printf '%s\n' "$said"
+}
+
 sign_app() {
   # the code inside first (none today: Godot's export puts everything in the one executable), then the app
   if [ -d "$app/Contents/Frameworks" ]; then
     while IFS= read -r -d '' f; do
-      codesign --force --timestamp --options runtime --sign "$identity" --keychain "$kc" "$f"
+      sign_stamped --options runtime "$f"
     done < <(find "$app/Contents/Frameworks" -type f \( -name '*.dylib' -o -name '*.so' -o -perm -u+x \) -print0)
   fi
-  codesign --force --timestamp --options runtime --sign "$identity" --keychain "$kc" "$app"
+  sign_stamped --options runtime "$app"
   codesign --verify --strict --deep --verbose=2 "$app"
   codesign -dvv "$app" 2>&1 | grep -E "^(Identifier|Authority|TeamIdentifier|Timestamp|CodeDirectory)" || true
 }
@@ -178,7 +194,7 @@ ln -s /Applications "$stage/Applications"
 say "making $(basename "$out")"
 make_image
 if [ $sign = 1 ]; then
-  codesign --force --timestamp --sign "$identity" --keychain "$kc" "$out"
+  sign_stamped "$out"
   codesign --verify --verbose=2 "$out"
   if [ $notarize = 1 ]; then
     notarize_file "$out"

@@ -6,12 +6,13 @@ import type { Section } from '../store.ts';
 import { DAY, MINUTE, dayStart, iso, ms, localDate, localParts } from '../time.ts';
 import { slotTimes } from './calendar.ts';
 import { log, errMsg } from '../log.ts';
-import { fitsOneLine, oneLineName } from '../one-line.ts';
+import { fitsOneLine, nameIn, oneLineName } from '../one-line.ts';
 import { hash32 } from './rng.ts';
 import { matchSettings, LEVELS, type Level, type MatchSettings, type PadelFormat, type Reward, type TeamMode } from './settings.ts';
-import { computeStats, statsFrom, addDays, core, STATS_RULES, type CoreStats, type PlayerStats, type StatsRules } from './stats.ts';
+import { computeStats, statsFrom, addDays, core, STATS_RULES, type PlayerStats, type StatsRules } from './stats.ts';
 import { activityOf } from './activity.ts';
-import { planTeams, botTeam, lineupOf, type Plan } from './teams.ts';
+import { planTeams, sidesOf, type Plan } from './teams.ts';
+import { LEVEL_BASE } from './bots.ts';
 import { simulateSoccer, SOCCER_ENGINE, type SoccerMoment, type SoccerRole } from './soccer.ts';
 import { simulatePadel, PADEL_ENGINE, type PadelMoment, type PadelRole } from './padel.ts';
 import { checkSoccer, checkPadel, soccerPoints, padelPoints } from './referee.ts';
@@ -122,18 +123,8 @@ export class WorldMatches {
     return n;
   }
   private sidesFor(s: MatchSettings, plan: Plan, at: number, kind: MatchKind, by?: string | null, level?: Level): { home: MatchSide; away: MatchSide } | null {
-    const asOf = localDate(at, this.tz), played = this.playedCounts(at);
-    const statsOf = (p: string): CoreStats => core(this.statsOf(p, asOf));
-    if (kind === 'practice') {
-      const ti = plan.teams.findIndex((t) => !!by && t.people.includes(by));
-      if (ti < 0) return null;
-      const mine = lineupOf(s, plan.teams[ti], statsOf, played, by || undefined);
-      const bots = lineupOf(s, botTeam(this.world, mine.players.length, level || 'normal'), statsOf, played);
-      // a team plays on its own side: the world's first team at home
-      return ti === 0 ? { home: mine, away: bots } : { home: bots, away: mine };
-    }
-    if (!plan.teams[0].people.length && !plan.teams[1].people.length) return null;
-    return { home: lineupOf(s, plan.teams[0], statsOf, played), away: lineupOf(s, plan.teams[1], statsOf, played) };
+    const asOf = localDate(at, this.tz);
+    return sidesOf(s, this.world, plan, (p) => core(this.statsOf(p, asOf)), this.playedCounts(at), kind === 'practice' ? { by: by || '', level: level || 'normal' } : undefined);
   }
   private formatOf(s: MatchSettings, home: MatchSide, away: MatchSide): Doc {
     return s.sport === 'padel' ? { ...s.padel } : { team_size: Math.max(home.players.length, away.players.length) };
@@ -221,16 +212,19 @@ export class WorldMatches {
     const people = SIDES.flatMap((x) => m[x].players.filter((p) => !p.bot).map((p) => p.id));
     const actor = m.best || people[0];
     if (!actor) return;
-    const text = won ? `${m[won].name} beat ${m[lost!].name} ${scoreText(m, won)}` : `${m.home.name} and ${m.away.name} drew ${scoreText(m)}`;
-    this.o.gameEvent({ id: 'wresult:' + m.id, kind: 'match_result', at: m.ends_at, actor, targets: people.filter((p) => p !== actor), subject: { kind: 'other', ref: m.id, title: titleOf(m) }, text });
+    this.o.gameEvent({ id: 'wresult:' + m.id, kind: 'match_result', at: m.ends_at, actor, targets: people.filter((p) => p !== actor), subject: { kind: 'other', ref: m.id, title: titleOf(m) }, text: resultLine(m) });
   }
-  /** The player of the match: a person (never a bot), by what they did, the winners a little ahead. */
+  /** The player of the match: a person (never a bot), by what they did, the winners a little ahead. Not after a clear
+   *  loss in practice (soccer, by two goals or more), unless they scored or set up a goal: who practises alone is the
+   *  only person in the match, and the title would sound like a joke. Null then, when nobody else has it. */
   private bestOf(m: MatchRow, won: SideName | null): string | null {
     const pts = m.sport === 'soccer' ? soccerPoints(m.timeline as SoccerMoment[]) : padelPoints(m.timeline as PadelMoment[]);
     const bonus = m.sport === 'soccer' ? 2 : 3;
+    const beaten = m.kind === 'practice' && m.sport === 'soccer' && Math.abs(m.score![0] - m.score![1]) >= 2;
+    const inGoals = new Set((m.timeline as SoccerMoment[]).flatMap((g) => (g.kind === 'goal' ? [g.by, g.assist] : [])));
     let best: string | null = null, top = -Infinity;
     for (const x of SIDES) for (const p of m[x].players) {
-      if (p.bot) continue;
+      if (p.bot || (beaten && x !== won && !inGoals.has(p.id))) continue;
       const v = (pts.get(p.id) || 0) + (x === won ? bonus : 0);
       if (v > top + 1e-9 || (Math.abs(v - top) <= 1e-9 && best !== null && p.id < best)) { top = v; best = p.id; }
     }
@@ -242,8 +236,10 @@ export class WorldMatches {
     for (const x of SIDES) for (const p of m[x].players) {
       if (p.bot || this.paidMatches(p.id, day, m.id) >= R.per_day) continue;
       const lines: Array<[string, string, Reward, string]> = [['play', 'match_play', R.play, `Played ${title}`]];
-      if (!won) lines.push(['draw', 'match_draw', R.draw, `Drew ${title}`]);
-      else if (x === won) lines.push(['win', 'match_win', R.win, `Won ${title}`]);
+      // a win and a draw as their player says them: their side's score first
+      const other = nameIn(m[x === 'home' ? 'away' : 'home'].name);
+      if (!won) lines.push(['draw', 'match_draw', R.draw, `Drew ${scoreText(m)} with ${other}`]);
+      else if (x === won) lines.push(['win', 'match_win', R.win, `Won ${scoreText(m, won)} against ${other}`]);
       if (m.best === p.id) lines.push(['best', 'match_best', R.best, `Player of the match, ${title}`]);
       let xp = 0, coins = 0;
       for (const [k, rule, r, text] of lines) {
@@ -284,7 +280,7 @@ export class WorldMatches {
       if (ms(m.ends_at) + END_GRACE > now) continue;
       this.finish(m, s);
       out.add('matches');
-      if (m.kind !== 'practice') out.add('scores');
+      if (m.kind !== 'practice') out.add('scores').add('whats_new');
     }
     if (!s) {
       // matches are off: forget the calendar's place, so turning them on again later plays no missed matches
@@ -310,7 +306,7 @@ export class WorldMatches {
           this.keepTeams(s, at);
           this.start(m, now);
           out.add('matches');
-          if (ms(m.ends_at) + END_GRACE <= now) { this.finish(m, s); out.add('scores'); }
+          if (ms(m.ends_at) + END_GRACE <= now) { this.finish(m, s); out.add('scores').add('whats_new'); }
         }
       }
       S.setKv('wm:checked', upTo);
@@ -407,12 +403,8 @@ export class WorldMatches {
     const S = this.o.store, asOf = localDate(now, this.tz);
     const plan = this.plan(s, asOf);
     const live = liveMatches(S)[0];
-    let next: Doc | undefined;
-    const slot = this.nextSlot(s, now);
-    if (slot !== null && (plan.teams[0].people.length || plan.teams[1].people.length)) {
-      const sides = this.sidesFor(s, plan, now, 'weekly');
-      if (sides) next = { id: weeklyId(slot), kind: 'weekly', sport: s.sport, state: 'scheduled', at: iso(slot), format: this.formatOf(s, sides.home, sides.away), home: sideDoc(sides.home), away: sideDoc(sides.away) };
-    }
+    const n = this.nextWeekly(s, plan, now);
+    const next = n ? { id: weeklyId(n.at), kind: 'weekly', sport: s.sport, state: 'scheduled', at: iso(n.at), format: this.formatOf(s, n.home, n.away), home: sideDoc(n.home), away: sideDoc(n.away) } : undefined;
     // the played ones: practice only from the last day (5 at most); the newest 3 with their timelines
     const played = playedMatches(S, PLAYED_MAX, TIMELINES_SHOWN, { since: iso(now - DAY), limit: PRACTICE_SHOWN });
     const bots = [...plan.teams[0].bots, ...plan.teams[1].bots];
@@ -423,6 +415,36 @@ export class WorldMatches {
       calendar: s.calendar, rewards: s.rewards, next, live: live ? this.matchDoc(live, true) : undefined,
       played: played.map((m, i) => this.matchDoc(m, i < TIMELINES_SHOWN)),
     });
+  }
+  /** What's new of the matches (whats_new, kind match): one line for each weekly and Play now match that ended, newest
+   *  first, at its end. Made from the matches, not kept with the office's news: a name in it is the world's of now, and
+   *  a person who left is in none. */
+  newsDoc(): Doc[] {
+    try {
+      if (!this.settings()) return [];
+      const people = this.o.ids.people;
+      return playedMatches(this.o.store, PLAYED_MAX, 0, { since: '', limit: 0 }).map((m) => ({
+        id: 'match:' + m.id, at: m.ends_at, kind: 'match',
+        title: resultLine(m) + (m.best && people.has(m.best) ? `. Player of the match: ${nameIn(this.o.ids.firstName(m.best))}` : ''),
+      }));
+    } catch (e) { this.failed('news', e); return []; }
+  }
+
+  /** The calendar's next match with today's line-ups; null without one, or without people. */
+  private nextWeekly(s: MatchSettings, plan: Plan, now: number): { at: number; home: MatchSide; away: MatchSide } | null {
+    const slot = this.nextSlot(s, now), sides = slot === null ? null : this.sidesFor(s, plan, now, 'weekly');
+    return slot !== null && sides ? { at: slot, ...sides } : null;
+  }
+  /** The match that is on now, else the calendar's next one: what the board page of a club says at its top (board/club.ts).
+   *  Null: neither. */
+  upNext(now: number): { live: boolean; sport: MatchSettings['sport']; at: number; home: MatchSide; away: MatchSide } | null {
+    try {
+      const s = this.settings(), live = s ? liveMatches(this.o.store)[0] : undefined;
+      if (!s) return null;
+      if (live) return { live: true, sport: live.sport, at: ms(live.at), home: live.home, away: live.away };
+      const n = this.nextWeekly(s, this.plan(s, localDate(now, this.tz)), now);
+      return n && { live: false, sport: s.sport, ...n };
+    } catch (e) { this.failed('board page', e); return null; }
   }
 
   // ---- the admin page ----
@@ -436,13 +458,13 @@ export class WorldMatches {
     const name = (p: string): string => this.o.ids.name(p);
     const slot = this.nextSlot(s, now), live = liveMatches(this.o.store)[0];
     return {
-      sport: s.sport, mode: s.mode, team_size: s.fill ? s.team_size : null, vs_bots: plan.vs_bots, bot_level: s.bot_level, calendar: s.calendar, next_at: slot !== null ? iso(slot) : null,
+      sport: s.sport, mode: s.mode, team_size: s.fill ? s.team_size : null, vs_bots: plan.vs_bots, bot_level: s.bot_level, bot_most: LEVEL_BASE[s.bot_level], calendar: s.calendar, next_at: slot !== null ? iso(slot) : null,
       teams: plan.teams.map((t) => ({
         id: t.id, name: t.name, colour: t.colour, bots_only: !!t.bots_only,
         people: t.people.map((p) => ({ id: p, name: name(p), overall: this.statsOf(p, asOf).overall })),
         bots: t.bots.map((b) => ({ name: b.name, level: b.level, overall: b.stats.overall })),
       })),
-      live: live ? { id: live.id, kind: live.kind, at: live.at, ends_at: live.ends_at, title: `${live.home.name} – ${live.away.name}`, commentary: this.o.gm.commentary.adminDoc(live, now) } : null,
+      live: live ? { id: live.id, kind: live.kind, at: live.at, ends_at: live.ends_at, title: `${nameIn(live.home.name)} – ${nameIn(live.away.name)}`, commentary: this.o.gm.commentary.adminDoc(live, now) } : null,
       played: playedMatches(this.o.store, 5, TIMELINES_SHOWN).map((m) => ({ id: m.id, kind: m.kind, at: m.at, title: titleOf(m), best: m.best ? name(m.best) : null, commentary: this.o.gm.commentary.adminDoc(m) })),
     };
   }
@@ -484,5 +506,12 @@ function scoreText(m: MatchRow, from: SideName = 'home'): string {
   if (m.sport === 'padel' && m.sets && m.sets.length === 1) pair = m.sets[0];
   return from === 'home' ? `${pair[0]}–${pair[1]}` : `${pair[1]}–${pair[0]}`;
 }
-/** "Reds 3–2 Blues". */
-export function titleOf(m: MatchRow): string { return m.score ? `${m.home.name} ${scoreText(m)} ${m.away.name}` : `${m.home.name} – ${m.away.name}`; }
+/** A done match's result in a sentence, the winner first: "Reds beat Blues 3–2", "Reds and Blues drew 2–2". */
+function resultLine(m: MatchRow): string {
+  const won: SideName | null = m.draw || !m.winner ? null : m.winner === m.home.team ? 'home' : 'away';
+  if (!won) return `${nameIn(m.home.name)} and ${nameIn(m.away.name)} drew ${scoreText(m)}`;
+  return `${nameIn(m[won].name)} beat ${nameIn(m[won === 'home' ? 'away' : 'home'].name)} ${scoreText(m, won)}`;
+}
+/** "Reds 3–2 Blues", each team's name isolated (one-line.ts nameIn): the score stays between the right names in
+ *  either direction. */
+export function titleOf(m: MatchRow): string { return m.score ? `${nameIn(m.home.name)} ${scoreText(m)} ${nameIn(m.away.name)}` : `${nameIn(m.home.name)} – ${nameIn(m.away.name)}`; }

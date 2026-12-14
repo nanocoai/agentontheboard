@@ -4,6 +4,7 @@
 // Pure functions here: game-master.ts keeps the week's set, checks it against the records (week.ts) and pays.
 import type { Theme } from '../world.ts';
 import { daysBetween, type SportRules } from '../activity/sport.ts';
+import { say } from '../words.ts';
 
 export const CHALLENGE_KINDS = ['active_minutes', 'active_days', 'proofs', 'matches_played', 'matches_won'] as const;
 export type ChallengeKind = (typeof CHALLENGE_KINDS)[number];
@@ -23,11 +24,14 @@ const DAYS: Record<Theme, Challenge[]> = {
 };
 /** The third challenge in a world that plays matches. */
 const MATCHES: Record<'soccer' | 'padel', Challenge[]> = {
-  soccer: [c('match_day', 'matches_played', 'Match day', 1, 15), c('winning_side', 'matches_won', 'On the winning side', 1, 25), c('show_the_proof', 'proofs', 'Show the proof', 1, 15)],
+  soccer: [c('match_day', 'matches_played', 'Match day', 1, 15), c('winning_side', 'matches_won', 'On the winning side', 1, 25), c('show_the_proof', 'proofs', 'Show what you did', 1, 15)],
   padel: [c('match_day', 'matches_played', 'Match day', 1, 15), c('set_point', 'matches_won', 'Set point', 1, 25), c('photo_finish', 'proofs', 'Photo finish', 1, 15)],
 };
-/** The third challenge in a world without matches (the office). */
-const PROOFS: Challenge[] = [c('show_the_proof', 'proofs', 'Show the proof', 1, 15), c('two_proofs', 'proofs', 'Two proofs', 2, 25), c('proof_of_the_week', 'proofs', 'Proof of the week', 1, 15)];
+/** The third challenge in a world without matches: an office, or a club that plays none. */
+const PROOFS: Record<'office' | 'club', Challenge[]> = {
+  office: [c('show_the_proof', 'proofs', 'Show the proof', 1, 15), c('two_proofs', 'proofs', 'Two proofs', 2, 25), c('proof_of_the_week', 'proofs', 'Proof of the week', 1, 15)],
+  club: [c('show_the_proof', 'proofs', 'Show what you did', 1, 15), c('two_proofs', 'proofs', 'Two for the board', 2, 25), c('proof_of_the_week', 'proofs', 'Activity of the week', 1, 15)],
+};
 
 /** A Monday: the weeks count from it. */
 const FIRST_WEEK = '2024-01-01';
@@ -37,7 +41,7 @@ const FIRST_WEEK = '2024-01-01';
 export function weekChallenges(theme: Theme, monday: string, rules: SportRules, matches: boolean): Challenge[] {
   const n = Math.floor(daysBetween(FIRST_WEEK, monday) / 7);
   const pick = (list: Challenge[], k: number): Challenge => list[(((n + k) % list.length) + list.length) % list.length];
-  const third = theme !== 'office' && matches ? MATCHES[theme] : PROOFS;
+  const third = theme === 'office' ? PROOFS.office : matches ? MATCHES[theme] : PROOFS.club;
   return [pick(MINUTES[theme], 0), pick(DAYS[theme], 1), pick(third, 2)].map((x) => fit(x, rules));
 }
 
@@ -48,13 +52,13 @@ function fit(x: Challenge, r: SportRules): Challenge {
   return { ...x };
 }
 
-/** What a challenge asks, in words: "150 active minutes", "play 1 match". */
-export function challengeText(x: Pick<Challenge, 'kind' | 'goal'>): string {
+/** What a challenge asks, in the words of a world of this theme (words.ts): "150 active minutes", "play 1 match". */
+export function challengeText(x: Pick<Challenge, 'kind' | 'goal'>, theme: string): string {
   const n = x.goal, s = n === 1 ? '' : 'es';
   switch (x.kind) {
     case 'active_minutes': return `${n} active minutes`;
     case 'active_days': return `${n} active day${n === 1 ? '' : 's'}`;
-    case 'proofs': return `${n} approved proof${n === 1 ? '' : 's'}`;
+    case 'proofs': return n === 1 ? say(theme, '1 approved proof') : say(theme, '{0} approved proofs', n);
     case 'matches_played': return `play ${n} match${s}`;
     case 'matches_won': return `win ${n} match${s}`;
   }

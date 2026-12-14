@@ -240,6 +240,52 @@ static func _fill(pts: PackedVector3Array, dir: Vector3, fov: float, aspect: flo
 	return {"target": tgt, "dist": dist}
 
 
+## The target from which `pts`, seen along `dir` from `dist` away, stand in the middle of `win`: for points that have a
+## distance of their own (a followed person). Points taller than the window keep to its top.
+static func stand(pts: PackedVector3Array, dir: Vector3, fov: float, aspect: float, target: Vector3, dist: float,
+		win: Rect2) -> Vector3:
+	var to := target
+	for i in 2 * NUDGES:   # seen again from there: the view changes a little as the camera moves with its target
+		var s := span(pts, to, dist, dir, fov, aspect)
+		var mid := win.get_center()
+		mid.y = minf(mid.y, win.end.y - float(s["ey"]))
+		to = _moved(to, dist, dir, fov, aspect, mid - Vector2(float(s["cx"]), float(s["cy"])))
+	return to
+
+
+## The free part of `area` for something `need` big (one unit for all: points): of the rects that stay `gap` away from
+## every one of `parts`, the biggest that holds it; where none does, the one that holds the most of it.
+static func clearing(area: Rect2, parts: Array, need: Vector2, gap := 0.0) -> Rect2:
+	var taken: Array[Rect2] = []
+	var ys := PackedFloat32Array([area.position.y, area.end.y])
+	for p: Rect2 in parts:
+		var r := p.grow(gap).intersection(area)
+		if r.has_area():
+			taken.append(r)
+			ys.append_array([r.position.y, r.end.y])
+	taken.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
+	taken.append(Rect2(area.end.x, area.position.y, 0.0, area.size.y))   # the area's right edge, across every row
+	ys.sort()
+	var best := area
+	var most := -1.0
+	for i in ys.size():
+		for j in range(i + 1, ys.size()):
+			var x := area.position.x
+			for r in taken:   # along the row from ys[i] to ys[j]: the room before each part in it
+				if r.position.y >= ys[j] or r.end.y <= ys[i]:
+					continue
+				var free := Rect2(x, ys[i], r.position.x - x, ys[j] - ys[i])
+				x = maxf(x, r.end.x)
+				if not free.has_area():
+					continue
+				var holds := minf(minf(free.size.x / need.x, free.size.y / need.y), 1.0)
+				var worth := holds + 0.001 * free.get_area() / area.get_area()   # the bigger one of two that hold as much
+				if worth > most:
+					most = worth
+					best = free
+	return best
+
+
 ## The window without the side of the screen a part stands on (frame), `gap` away from it; the window as it is when
 ## that leaves too little.
 static func _without(w: Rect2, part: Rect2, gap: float, aspect: float) -> Rect2:

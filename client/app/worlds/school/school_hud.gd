@@ -8,34 +8,14 @@ extends WorldHud
 ##   my stars: today, this week and my streak of days with a checked task (SchoolFeed.stars),
 ##   today's tasks: the tasks on the whiteboard, each with its stars and how mine stands: ✅ the teacher checked it,
 ##   ⏳ it waits for her check, ⬜ not done yet (SchoolFeed.tasks).
-## On the phone layout each card is one line, as the clubs' cards are.
+## On the phone layout each card is one line, as the clubs' cards are. A press on my stars opens my score, one on the tasks
+## the board. Board is the lower bar's loud button (a class adds no activity), nobody is ranked, and the first steps of a
+## new child are a hello, a first task and a look into the treasure chest.
 
-const HELP_SCHOOL := "Drag · scroll · C camera · click the whiteboard for the board, the chest for the shop · S shop · Esc"
 const DAYS := ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 var _task_rows: Array[Dictionary] = []   ## [{row, mark, title, stars}]
-
-
-func _ready() -> void:
-	super()
-	var help := _help.get_child(0) as Label
-	help.text = HELP_SCHOOL
-	_help.reset_size()
-	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
-	if office is SchoolWorld:
-		(office as SchoolWorld).school_hud = self   # its chatter's bubbles keep clear of the cards (boxes)
-
-
-## The HUD's cards and buttons on screen now, as global boxes: the HUD draws over the world's speech bubbles, so a
-## bubble of the class's chatter keeps clear of them (SchoolWorld.take_line).
-func boxes() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	for n: Node in find_children("*", "PanelContainer", true, false) + find_children("*", "BaseButton", true, false):
-		var c := n as Control
-		if c.is_visible_in_tree() and c.modulate.a > 0.5 and c.size.x > 8.0 and c.size.y > 8.0:
-			out.append(c.get_global_rect())
-	return out
 
 
 func kind_name() -> String:
@@ -118,12 +98,49 @@ func _build_world_cards() -> void:
 	_top_left.add_child(match_card)
 
 
+func _open_cards() -> void:
+	_opens(activity_card, func() -> void: open_panel("score"))
+	_opens(match_card, func() -> void: open_panel("board"))
+
+
+func _has_ranks() -> bool:
+	return false
+
+
+## A child's first steps: say hello, do a task (it is done once the teacher has it to check), and see what stars buy. The
+## teacher has none.
+func first_steps(kept: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var me := OfficeActions.me()
+	if me == SchoolWorld.teacher():
+		return out
+	var hello := step_hello(kept)
+	if not hello.is_empty():
+		out.append(hello)
+	var tasks := SchoolFeed.tasks(_task_rows.size())
+	if board != null and not tasks.is_empty():
+		var did := tasks.any(func(t: Dictionary) -> bool:
+			return (t["checked"] as PackedStringArray).has(me) or (t["sent"] as PackedStringArray).has(me))
+		out.append({"id": "task", "text": "Do your first task", "done": did or kept.get("task", false) == true,
+			"go": func() -> void: open_panel("board")})
+	if _feature("shop"):
+		out.append({"id": "shop", "text": "Look into the treasure chest", "done": kept.get("shop", false) == true,
+			"go": func() -> void: open_panel("shop")})
+	return out
+
+
+func open_panel(kind: String, arg := "") -> void:
+	super(kind, arg)
+	if kind == "shop":
+		FirstSteps.did("shop")
+
+
 # --- state from the feed -------------------------------------------------------------------------------------------
 
 func refresh() -> void:
 	super()
 	var lv := SchoolFeed.class_level()
-	_mark_sub.text = "%s · Level %d · %s" % [kind_name(), int(lv["n"]), lv["name"]] if int(lv["n"]) > 0 else kind_name()
+	_mark_sub.text = WorldWords.sentence("%s · Level %d · %s" % [kind_name(), int(lv["n"]), WorldWords.name_in(String(lv["name"]))]) if int(lv["n"]) > 0 else kind_name()
 	if activity_card == null:
 		return
 	var me := OfficeActions.me()

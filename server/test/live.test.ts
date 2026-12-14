@@ -138,7 +138,8 @@ test('a socket ends the moment its sign-in expires, not at the next sweep', asyn
     assert.equal(c.ws.readyState, WebSocket.OPEN, 'signed in until the expiry');
     const code = await Promise.race([c.closed, sleep(2000).then(() => 0)]);
     assert.equal(code, 4401, 'closed when the sign-in expired (no sweep ran)');
-    assert.ok(Date.now() >= h.auth.expiresAt, 'not before the expiry');
+    // a timer can fire a millisecond before its time on the clock (the hub then ends the socket all the same)
+    assert.ok(Date.now() >= h.auth.expiresAt - 5, 'not before the expiry');
     assert.ok(c.msgs.some((m) => m.t === 'error' && m.code === 'unauthorized'));
     await sleep(50);
     assert.equal(h.live.size, 0);

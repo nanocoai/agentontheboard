@@ -7,14 +7,20 @@ extends Control
 ## On the phone layout (Layout) a panel fills the screen with a 44-point close button (FULL), the menu drops down
 ## under its button (DROPDOWN), and a card rises from the bottom over the bar, at most 62 % of the screen, or stands
 ## at the right on a phone turned sideways (BOTTOM), as the web's mobile rules.
+## While a phone's keyboard is open the panel ends above it, and the field that a person types in is in sight, with what
+## stands at it (Send, the count). Where that leaves too little room, as on a phone held sideways, the panel does without
+## its title meanwhile, then without the field's further lines (_make_room).
 
 signal closed
 
 enum Place { CENTER, LEFT, RIGHT }
 enum PhoneStyle { FULL, DROPDOWN, BOTTOM }
 
+const OPEN := &"open_sheets"   ## the group of every panel and card, until it closes (any_open)
+const FULL_SCREEN := &"full_screen_sheets"   ## the group of the panels that fill the whole screen (covers_all)
 const TOP := 74.0          ## side panels start under the top bar
 const BOTTOM := 86.0       ## and end above the bottom buttons and the ticker
+const LEAST_FIELD := 44.0  ## the least height of a text field over a phone's keyboard: its line, and half of the next
 
 var hud: Hud
 var place := Place.CENTER
@@ -35,12 +41,19 @@ var footer: VBoxContainer
 var _title_l: Label
 var _sub_l: Label
 var _x: Button
+var _top: HBoxContainer       ## the titles, the header and the close button
 var _scroll: ScrollContainer
+var _low: TextEdit            ## the field that _make_room made lower, and the height it had
+var _low_from := 0.0
+var _foot_typing := false     ## the keyboard is open for a field in the panel's foot
 var _closing := false
+var _outside := false   ## the last press started outside the frame (close_outside)
+var _pressed := Rect2()   ## the button of the last press, where it stood then (in_use)
 var _queued := false
 
 
 func _ready() -> void:
+	add_to_group(OPEN)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if place == Place.CENTER:
@@ -48,7 +61,7 @@ func _ready() -> void:
 		backdrop.color = Color(0.02, 0.035, 0.08, 0.55)
 		backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		backdrop.gui_input.connect(func(e: InputEvent) -> void:
-			if e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+			if press_closes(e):
 				close())
 		add_child(backdrop)
 	frame = Ui.panel("Sheet")
@@ -56,7 +69,7 @@ func _ready() -> void:
 	add_child(frame)
 	var v := Ui.vbox(12)
 	frame.add_child(v)
-	var top := Ui.hbox(8)
+	_top = Ui.hbox(8)
 	var tv := Ui.vbox(3)
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_l = Ui.label(title, "Title", true)
@@ -66,13 +79,13 @@ func _ready() -> void:
 	tv.add_child(_sub_l)
 	head = Ui.vbox(6)
 	tv.add_child(head)
-	top.add_child(tv)
+	_top.add_child(tv)
 	_x = Ui.button("×", "Close", close)
 	_x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_x.tooltip_text = "Close (Esc)"
-	top.add_child(_x)
-	v.add_child(top)
-	_scroll = ScrollContainer.new()
+	_top.add_child(_x)
+	v.add_child(_top)
+	_scroll = SwipeList.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body = Ui.vbox(8)
@@ -84,6 +97,8 @@ func _ready() -> void:
 	Feed.changed.connect(_on_feed)
 	get_viewport().size_changed.connect(_fit)
 	Layout.changed.connect(_fit)
+	Layout.keyboard_moved.connect(_over_keyboard)
+	get_viewport().gui_focus_changed.connect(_on_focus)
 	if refresh_every > 0.0:
 		var t := Timer.new()
 		t.wait_time = refresh_every
@@ -138,6 +153,7 @@ func close() -> void:
 	if _closing:
 		return
 	_closing = true
+	remove_from_group(OPEN)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tw.tween_property(frame, "modulate:a", 0.0, 0.12)
 	tw.tween_property(frame, "scale", Vector2(0.97, 0.97), 0.12)
@@ -156,21 +172,63 @@ func _tick() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not close_outside or _closing or frame == null:
+	if _closing or frame == null:
 		return
-	var at := Vector2(-1, -1)
-	var mb := event as InputEventMouseButton
-	var st := event as InputEventScreenTouch
-	if mb != null and mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-		at = mb.position
-	elif st != null and st.pressed:
-		at = st.position
-	if at.x >= 0.0 and not frame.get_global_rect().has_point(at):
+	var mb := event as InputEventMouseButton   # a finger comes as its mouse copy
+	if mb == null or not mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		return
+	if mb.pressed:
+		_pressed = Rect2()
+		for b: BaseButton in frame.find_children("*", "BaseButton", true, false):
+			if b.is_visible_in_tree() and b.get_global_rect().has_point(mb.position):
+				_pressed = b.get_global_rect()
+	if not close_outside:
+		return
+	if mb.pressed:
+		_outside = not frame.get_global_rect().has_point(mb.position)
+	if _outside and press_closes(mb):
 		close()   # the click goes on too: it may pick a person or press a button
+
+
+## Whether this event is the press that closes what closes on a press beside it (or anywhere on it): a click as the
+## button goes down, a finger as it lifts. A finger that the system takes away (canceled) closes nothing: Android's
+## swipe for Back starts as one, and must close one thing, not two (AppBack).
+static func press_closes(e: InputEvent) -> bool:
+	var mb := e as InputEventMouseButton
+	if mb == null:
+		return false
+	return mb.is_released() if mb.device == InputEvent.DEVICE_ID_EMULATION else mb.pressed
 
 
 func is_closing() -> bool:
 	return _closing
+
+
+## What stands at the panel's foot, mostly its buttons (null: nothing): a short message stands right over it.
+func foot() -> Control:
+	return footer if footer != null and footer.visible else null
+
+
+## Where the things are that a person uses in this panel: the button pressed last (as it stood then: the answer may come
+## to a panel that was built again), then the field they type in. A short message keeps off them (HudRoom.place_toasts).
+func in_use() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _pressed.has_area():
+		out.append(_pressed)
+	var field := _field()
+	if field != null:
+		out.append(field.get_global_rect())
+	return out
+
+
+## Whether a panel or a card is open: what the world would do by itself waits for it.
+static func any_open(tree: SceneTree) -> bool:
+	return tree.get_first_node_in_group(OPEN) != null
+
+
+## Whether a panel covers the whole screen now (on a phone, once it has faded in): nobody sees the world under it.
+static func covers_all(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group(FULL_SCREEN).any(func(s: Node) -> bool: return (s as Sheet).frame.modulate.a > 0.99)
 
 
 func _on_feed(sections: PackedStringArray) -> void:
@@ -202,24 +260,37 @@ func _fit() -> void:
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
+	_lay()
+	if Layout.keyboard > 0.0:
+		_find_field(INF)
+
+
+func _lay() -> void:
 	var vp := get_viewport_rect().size
-	w = _width(vp)
+	var w := _width(vp)
 	var ins := Layout.insets
+	var end := vp.y - Layout.keyboard   # what the panel may reach down to
+	var foot := minf(end, vp.y - (ins.w if Layout.landscape else Layout.bar()))   # and what a card stands on
 	var full := Layout.phone and phone_style == PhoneStyle.FULL
+	if full:
+		add_to_group(FULL_SCREEN)
+	elif is_in_group(FULL_SCREEN):
+		remove_from_group(FULL_SCREEN)
 	var max_h := vp.y - 64.0 if place == Place.CENTER else vp.y - TOP - BOTTOM
 	if Layout.phone:
 		match phone_style:
 			PhoneStyle.FULL:
-				max_h = vp.y
+				max_h = end
 			PhoneStyle.DROPDOWN:
 				max_h = vp.y - 66.0 - ins.y - ins.w
 			PhoneStyle.BOTTOM:
-				max_h = vp.y - 16.0 - ins.y - ins.w if Layout.landscape else minf(vp.y * 0.62, vp.y - Layout.bar() - 24.0 - ins.y)
+				max_h = foot - 16.0 - ins.y if Layout.landscape else minf(vp.y * 0.62, foot - 24.0 - ins.y)
 	frame.custom_minimum_size.x = w
 	frame.size.x = w
+	var least := _make_room(max_h)
 	var chrome := frame.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
 	var want := body.get_combined_minimum_size().y
-	_scroll.custom_minimum_size.y = maxf(max_h - chrome, 80.0) if full or fill else clampf(want, 40.0, maxf(max_h - chrome, 80.0))
+	_scroll.custom_minimum_size.y = maxf(max_h - chrome, least) if full or fill else clampf(want, minf(40.0, least), maxf(max_h - chrome, least))
 	frame.reset_size()
 	frame.size.x = w
 	var h := frame.get_combined_minimum_size().y
@@ -227,12 +298,12 @@ func _fit() -> void:
 	if Layout.phone:
 		match phone_style:
 			PhoneStyle.FULL:
-				frame.position = Vector2.ZERO
+				frame.position = Vector2(0.0, minf(0.0, end - h))   # (higher than the screen: its foot is what shows)
 			PhoneStyle.DROPDOWN:
 				frame.position = Vector2(vp.x - w - 8.0 - ins.z, 58.0 + ins.y)
 			PhoneStyle.BOTTOM:
-				frame.position = Vector2(vp.x - w - 8.0 - ins.z, 8.0 + ins.y) if Layout.landscape \
-					else Vector2(8.0 + ins.x, vp.y - Layout.bar() - 8.0 - h)
+				frame.position = Vector2(vp.x - w - 8.0 - ins.z, minf(8.0 + ins.y, foot - 8.0 - h)) if Layout.landscape \
+					else Vector2(8.0 + ins.x, foot - 8.0 - h)
 		frame.pivot_offset = Vector2(w * 0.5, h if phone_style == PhoneStyle.BOTTOM else 0.0)
 		return
 	match place:
@@ -243,6 +314,99 @@ func _fit() -> void:
 		Place.RIGHT:
 			frame.position = Vector2(vp.x - w - 16.0, TOP)
 	frame.pivot_offset = Vector2(w * 0.5, minf(h * 0.5, 120.0))
+
+
+# --- over a phone's keyboard ----------------------------------------------------------------------------------------
+
+func _on_focus(_to: Control) -> void:
+	if Layout.keyboard > 0.0:   # on to the next field
+		_over_keyboard()
+
+
+## The keyboard moved, or the person went on to another field. What stood over the panel's foot stays there when the foot
+## moves with its field: the last words of a thread over the reply to them.
+func _over_keyboard() -> void:
+	if frame == null or _closing or not is_inside_tree():
+		return
+	var field := _field()
+	var was := _foot_typing
+	_foot_typing = Layout.keyboard > 0.0 and field != null and footer.is_ancestor_of(field)
+	var edge := _scroll.scroll_vertical + _scroll.size.y if was or _foot_typing else INF
+	_style()
+	_lay()
+	_find_field(edge)
+
+
+## The text field of this panel that a person types in, or null.
+func _field() -> Control:
+	var f := get_viewport().gui_get_focus_owner()
+	return f if (f is LineEdit or f is TextEdit) and frame.is_ancestor_of(f) else null
+
+
+## What has to be in sight with `field`: the first and the last of it. A field in a row, or in a bar of its own (a message
+## with its count and Send), shows with all of that; one that stands alone in the panel, with what comes next, unless the
+## panel has a foot: what sends it is there.
+func _with(field: Control) -> Array[Control]:
+	var c := field.get_parent_control() if field.get_parent() is SpinBox else field
+	var box := c.get_parent_control()
+	if box != body and box != footer:
+		return [box, box]
+	if box == body and footer.visible:
+		return [c, c]
+	for i in range(c.get_index() + 1, box.get_child_count()):
+		if (box.get_child(i) as Control).visible:
+			return [c, box.get_child(i)]
+	return [c, c]
+
+
+## Makes the panel lower than its content while the keyboard is open, so that the field and what stands with it fit into
+## `max_h`: without its title, then without the field's further lines. Says the least height for the body.
+func _make_room(max_h: float) -> float:
+	if _low != null and is_instance_valid(_low):
+		_low.custom_minimum_size.y = _low_from
+	_low = null
+	_top.visible = true
+	var field := _field() if Layout.keyboard > 0.0 else null
+	if field == null:
+		return 80.0
+	var ends := _with(field)
+	var need := ends[0].get_combined_minimum_size().y
+	if ends[1] != ends[0]:
+		need += ends[1].get_combined_minimum_size().y + (ends[0].get_parent() as BoxContainer).get_theme_constant("separation")
+	var inside := _scroll.is_ancestor_of(field)
+	var least := need + 2.0 if inside else 0.0   # (the list scrolls by whole points)
+	var chrome := frame.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	if chrome + least > max_h:
+		chrome -= _top.get_combined_minimum_size().y + (_top.get_parent() as BoxContainer).get_theme_constant("separation")
+		_top.visible = false
+	var over := (chrome + least if inside else need + frame.get_theme_stylebox("panel").get_margin(SIDE_BOTTOM)) - max_h
+	if over > 0.0 and field is TextEdit:
+		_low = field
+		_low_from = _low.custom_minimum_size.y
+		_low.custom_minimum_size.y = maxf(minf(LEAST_FIELD, _low_from), _low_from - over)
+		least = maxf(0.0, least - _low_from + _low.custom_minimum_size.y)
+	return least
+
+
+## Once the panel has its new size: scrolls the body to the field, or (one in the foot is in sight by itself) so that the
+## body's line `edge` is the last over the foot (INF: leaves it as it is).
+func _find_field(edge: float) -> void:
+	await get_tree().process_frame
+	var field := _field() if is_inside_tree() and Layout.keyboard > 0.0 else null
+	if field is TextEdit:
+		(field as TextEdit).adjust_viewport_to_caret()   # the line being written, in a field that got lower
+	if field == null or not _scroll.is_ancestor_of(field):
+		if edge < INF:
+			_scroll.scroll_vertical = int(edge - _scroll.size.y)
+		return
+	var ends := _with(field)
+	var to_body := body.get_global_transform().affine_inverse()
+	var from := (to_body * ends[0].global_position).y
+	var to := (to_body * ends[1].global_position).y + ends[1].size.y
+	if to - from > _scroll.size.y:   # no room for all of it: from the field's first line on
+		from = (to_body * field.global_position).y
+		to = from + _scroll.size.y
+	_scroll.scroll_vertical = int(clampf(_scroll.scroll_vertical, ceilf(to - _scroll.size.y), floorf(from)))
 
 
 ## The frame's width: the panel's own, at most the screen; on the phone layout the screen's (FULL), the screen less
@@ -266,22 +430,27 @@ func _style() -> void:
 	var ins := Layout.insets
 	if Layout.phone and phone_style == PhoneStyle.FULL:
 		frame.add_theme_stylebox_override("panel", Ui.box(Ui.FIELD, 0, Color(0, 0, 0, 0), 0,
-			Vector4(14.0 + ins.x, 8.0 + ins.y, 14.0 + ins.z, 12.0 + ins.w)))
+			Vector4(14.0 + ins.x, 8.0 + ins.y, 14.0 + ins.z, 12.0 + (ins.w if Layout.keyboard <= 0.0 else 0.0))))
 	else:
 		frame.remove_theme_stylebox_override("panel")
 	# a phone: a row too wide for the screen scrolls inside the panel instead of pushing the panel off the screen
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if Layout.phone \
 		else ScrollContainer.SCROLL_MODE_DISABLED
+	_square(_x)
+
+
+## A panel's small button (the close button) for the layout: a 44-point square box on a phone, its bare sign elsewhere.
+static func _square(b: Button) -> void:
 	if Layout.phone:
-		_x.custom_minimum_size = Vector2(44, 44)
+		b.custom_minimum_size = Vector2(44, 44)
 		for st: String in ["normal", "hover", "pressed", "focus"]:
-			_x.add_theme_stylebox_override(st, Ui.box(Ui.BUTTON.lightened(0.08) if st == "hover" else Ui.BUTTON, 12))
-		_x.add_theme_color_override("font_color", Color.WHITE)
+			b.add_theme_stylebox_override(st, Ui.box(Ui.BUTTON.lightened(0.08) if st == "hover" else Ui.BUTTON, 12))
+		b.add_theme_color_override("font_color", Color.WHITE)
 	else:
-		_x.custom_minimum_size = Vector2.ZERO
+		b.custom_minimum_size = Vector2.ZERO
 		for st: String in ["normal", "hover", "pressed", "focus"]:
-			_x.remove_theme_stylebox_override(st)
-		_x.remove_theme_color_override("font_color")
+			b.remove_theme_stylebox_override(st)
+		b.remove_theme_color_override("font_color")
 
 
 # --- small parts the panels share --------------------------------------------------------------------------------
@@ -300,6 +469,17 @@ static func none(text: String) -> Label:
 	return l
 
 
+## Whether `n` is on the screen in its panel: in the tree, not on its way out, and its panel is not closing (a bar
+## whose action's answer comes then is no place to say how it went: the HUD's toast says it).
+static func shows(n: Node) -> bool:
+	if not n.is_inside_tree() or n.is_queued_for_deletion():
+		return false
+	var p: Node = n.get_parent()
+	while p != null and not (p is Sheet):
+		p = p.get_parent()
+	return p == null or not (p as Sheet).is_closing()
+
+
 ## A row: a box with a horizontal line of parts; click: optional, makes the row a button.
 static func row(parts: Array, hot := false, click: Callable = Callable()) -> Control:
 	var h := Ui.hbox(8)
@@ -307,10 +487,26 @@ static func row(parts: Array, hot := false, click: Callable = Callable()) -> Con
 		h.add_child(p)
 	var box := Ui.panel("RowHot" if hot else "Row", h)
 	if click.is_valid():
-		box.mouse_filter = Control.MOUSE_FILTER_STOP
-		box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		box.gui_input.connect(func(e: InputEvent) -> void:
-			if e is InputEventMouseButton and (e as InputEventMouseButton).pressed \
-					and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-				click.call())
+		on_tap(box, click)
 	return box
+
+
+## Makes a box a button, in a list too (SwipeList): a mouse's click calls `click` as its button goes down, a finger's tap
+## as it lifts where it came down. A finger that moved on (it scrolls the list) or that the system took away (Android's
+## swipe for Back starts as one) calls nothing, and a press on a button or a field inside the box is theirs.
+static func on_tap(box: Control, click: Callable) -> void:
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var down := [Vector2.INF]   # where the finger came down
+	box.gui_input.connect(func(e: InputEvent) -> void:
+		var mb := e as InputEventMouseButton
+		if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		var came: Vector2 = down[0]
+		down[0] = Vector2.INF
+		if mb.pressed and SwipeList.taken(box, mb.global_position):
+			return
+		if mb.pressed and mb.device == InputEvent.DEVICE_ID_EMULATION:
+			down[0] = mb.global_position
+		elif mb.pressed or not mb.canceled and came.distance_to(mb.global_position) < SwipeList.SLOP:
+			click.call())

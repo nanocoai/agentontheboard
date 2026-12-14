@@ -39,6 +39,10 @@ static var _kept: Array[Material] = []
 ## Tasks of one start_pairs(): its first task id -> all of them.
 static var _groups: Dictionary = {}
 
+## What start() returns once the app quits (AppQuit.quitting): nothing is built any more, and done() stays false, so
+## what waits for those pipelines never appears.
+const NEVER := -2
+
 ## Where a start that built everything leaves its scene's note (note_path()): the things the caches depend on, as one
 ## line. In Godot's shader cache folder, so that whatever clears that cache (the user, a reinstall that drops the app's
 ## data, the benchmark's cold starts) brings the warm-up back with it.
@@ -179,7 +183,7 @@ static func unprime(rids: Array[RID]) -> void:
 
 
 ## Starts building the pipelines of the (surface, material) pairs under the roots that this run has not built yet.
-## Returns the task (see done()), or -1 when there is nothing to build or where off(). Call it on the
+## Returns the task (see done()), or -1 when there is nothing to build or where off(), or NEVER. Call it on the
 ## main thread, with the roots' materials as they will be drawn (the roots need not be in the tree).
 static func start(roots: Array) -> int:
 	if off():
@@ -187,19 +191,24 @@ static func start(roots: Array) -> int:
 	return start_pairs(pairs_of(roots))
 
 
-## Starts building the pipelines of these pairs (from pairs_of() or pair()). Returns the task, or -1 for none. Up to
-## four pairs are built at once (a quarter of the CPU's threads): on a first start each waits a tenth of a second or
-## more for the system's shader compiler, and one at a time left most of the CPU idle.
+## Starts building the pipelines of these pairs (from pairs_of() or pair()). Returns the task, -1 for none, or NEVER.
+## Up to four pairs are built at once (on a quarter of the worker pool's threads): on a first start each waits a tenth
+## of a second or more for the system's shader compiler, and one at a time left most of the CPU idle. Never on all
+## threads: each also waits for the main thread, as a load does (AppQuit.request_load).
 static func start_pairs(pairs: Array) -> int:
-	if pairs.is_empty() or off():
+	if pairs.is_empty():
 		return -1
-	var n := mini(clampi(OS.get_processor_count() / 4, 1, 4), pairs.size())
+	if AppQuit.quitting:
+		return NEVER
+	if off():
+		return -1
+	var n := mini(clampi(AppQuit.pool_threads() / 4, 1, 4), pairs.size())
 	var ids: Array[int] = []
 	for k in n:
 		var part := []
 		for i in range(k, pairs.size(), n):
 			part.append(pairs[i])
-		ids.append(AppQuit.run_task(_build.bind(part, "%d/%d" % [k + 1, n]), "build pipelines", true))
+		ids.append(AppQuit.run_task(_build.bind(part, "%d/%d" % [k + 1, n]), AppQuit.BUILDS, true))
 	_groups[ids[0]] = ids
 	return ids[0]
 
@@ -207,7 +216,7 @@ static func start_pairs(pairs: Array) -> int:
 ## True when the task from start() has finished (or there was none).
 static func done(task: int) -> bool:
 	if task < 0:
-		return true
+		return task != NEVER
 	if not _groups.has(task):
 		return AppQuit.task_done(task)
 	for id: int in _groups[task]:

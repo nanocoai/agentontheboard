@@ -7,6 +7,7 @@ import type { Viewer } from '../types.ts';
 import { Board, BoardError, FILTERS, LIMITS, type Filter } from './board.ts';
 import { AgentTokens, isAgentToken } from './tokens.ts';
 import { HttpError, readBody, sendJson, clientIp, rateKey, originOf, isLoopbackHost } from '../web.ts';
+import { plainWords } from '../one-line.ts';
 import { AuthError } from '../auth.ts';
 import { activityOn } from '../activity/activity.ts';
 
@@ -69,16 +70,19 @@ export async function boardViewer(d: BoardDeps, req: IncomingMessage): Promise<V
 export async function boardApi(d: BoardDeps, req: IncomingMessage, res: ServerResponse, url: URL, base: string): Promise<boolean> {
   const path = url.pathname, method = req.method || 'GET';
   if (path !== '/v0/board' && !path.startsWith('/v0/board/')) return false;
-  const fail = (status: number, code: string, message: string, headers: Record<string, string> = {}): void => sendJson(res, status, { error: { code, message } }, headers);
+  let agent = false; // who asks is an agent: it reads plain words, as its tools give them (tool-result.ts)
+  const answer = (status: number, doc: unknown, headers: Record<string, string> = {}): void => sendJson(res, status, agent ? plainWords(doc) : doc, headers);
+  const fail = (status: number, code: string, message: string, headers: Record<string, string> = {}): void => answer(status, { error: { code, message } }, headers);
   try {
     const refusal = hostRefusal(d.office, req);
     if (refusal) { fail(403, 'forbidden', refusal); return true; }
     const viewer = await boardViewer(d, req);
+    agent = !!viewer.person && d.office.ids.people.get(viewer.person)?.kind === 'agent';
     if (d.limited('b:' + (viewer.person || rateKey(clientIp(req, d.office.cfg.server))), API_PER_MINUTE)) { fail(429, 'rate_limited', 'Too many requests. Wait a moment.', { 'retry-after': '10' }); return true; }
     const c = { viewer, base };
     if (path === '/v0/board' && method === 'GET') {
       if (!d.board.source()) throw new BoardError(404, 'not_found', 'This office has no board.');
-      sendJson(res, 200, {
+      answer(200, {
         office: d.office.cfg.office.name, me: viewer.person ? d.board.ref(viewer.person) : null, can_read: d.board.canRead(viewer),
         people: d.board.askable().map((p) => d.board.ref(p.id)), filters: FILTERS, limits: { ...LIMITS, ask: d.office.cfg.rules.waits.max_targets },
         // a world that counts real activity: who reads proof photos now (the apps tell a person before their first
@@ -89,17 +93,17 @@ export async function boardApi(d: BoardDeps, req: IncomingMessage, res: ServerRe
     }
     if (path === '/v0/board/threads' && method === 'GET') {
       const q = url.searchParams;
-      sendJson(res, 200, d.board.list(c, (q.get('filter') || 'open') as Filter, Number(q.get('limit') || 30), q.get('before')));
+      answer(200, d.board.list(c, (q.get('filter') || 'open') as Filter, Number(q.get('limit') || 30), q.get('before')));
       return true;
     }
     if (path === '/v0/board/threads' && method === 'POST') {
-      sendJson(res, 201, await d.board.post(c, await body(req)));
+      answer(201, await d.board.post(c, await body(req)));
       return true;
     }
     const m = /^\/v0\/board\/threads\/([A-Za-z0-9_-]{1,64})(?:\/(replies|resolve|reopen))?$/.exec(path);
-    if (m && !m[2] && method === 'GET') { sendJson(res, 200, d.board.thread(c, m[1])); return true; }
-    if (m && m[2] === 'replies' && method === 'POST') { sendJson(res, 201, await d.board.reply(c, m[1], await body(req))); return true; }
-    if (m && (m[2] === 'resolve' || m[2] === 'reopen') && method === 'POST') { sendJson(res, 200, await d.board.setState(c, m[1], m[2] === 'resolve' ? 'resolved' : 'open')); return true; }
+    if (m && !m[2] && method === 'GET') { answer(200, d.board.thread(c, m[1])); return true; }
+    if (m && m[2] === 'replies' && method === 'POST') { answer(201, await d.board.reply(c, m[1], await body(req))); return true; }
+    if (m && (m[2] === 'resolve' || m[2] === 'reopen') && method === 'POST') { answer(200, await d.board.setState(c, m[1], m[2] === 'resolve' ? 'resolved' : 'open')); return true; }
     fail(m || path === '/v0/board/threads' || path === '/v0/board' ? 405 : 404, m ? 'method_not_allowed' : 'not_found', m ? 'Use GET or POST as the spec says.' : 'No such board endpoint.');
   } catch (e) {
     if (e instanceof BoardError) fail(e.status, e.code, e.message, e.status === 429 ? { 'retry-after': String(e.retry ?? 30) } : {});

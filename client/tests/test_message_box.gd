@@ -6,7 +6,8 @@ extends Node
 ##   refuses the message there too).
 ## - Offered (the demo feed with message in viewer.can, the demo office playing it): bob's card says "✉️  Message
 ##   Bob"; it opens the box with the focus; Send says Sent and no box keeps the text; another message starts empty;
-##   Cancel keeps the draft; the card opened again offers a new message. The demo office's own checks.
+##   Cancel keeps the draft; the card opened again offers a new message. The demo office's own checks. An agent's box
+##   says "Its owner can read it." (the message is the agent's input), a person's box does not.
 ## - While someone writes (the focus in the box), a feed change the card watches does not build it again (the box,
 ##   and a phone's keyboard, stay); once the focus leaves, it does, with the draft. "why?" builds it at once.
 ## - A live office (office_stub.gd, a server here that holds its answer): the card built again while a message is on
@@ -19,20 +20,29 @@ extends Node
 ## - One message, one id: after no answer (three tries with one id) the text comes back, and Send again with the same
 ##   text goes with the same id; a new message, another text or a try after a refusal the office keeps goes with a new
 ##   one.
-## - The layout on a phone (412 x 915), an upright iPad (820 x 1180) and a computer (1600 x 900): the closed and the
-##   open box, with their buttons, inside the screen and the card, and over none of the card's other buttons; a sent
-##   message with 80 new lines and an agent with a 38- or a 71-letter name keep the card and its × on the screen (the
-##   name is cut with "…" on the button), and the HUD's toast for that name fits the screen.
+## - The sign-in changes while a message waits to be tried again (Link.act; the review's case): in the office in a
+##   browser, alice's message has no answer and the app takes the page's new token, carol's (or gets a 401 and then
+##   carol's token): no try goes out with it, and the box keeps the text and says why; a welcome that names carol stops
+##   the next try too. The app's own new token for alice and a welcome for alice again do not: the next try goes, with
+##   the same id.
+## - The layout on a phone (412 x 915), a small phone (375 x 812), an upright iPad (820 x 1180) and a computer (1600 x
+##   900): the closed and the open box, with their buttons, inside the screen and the card, and over none of the card's
+##   other buttons; a sent message with 80 new lines and an agent with a 38-, a 71- or a 72-letter name (one word, and
+##   someone waits on it) keep the card and its × on the screen (the name is cut with "…" on the button), every row of
+##   the card inside it (its waits row and its score row wrap) and the card no wider than bob's, and the HUD's toast for
+##   that name fits the screen.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_message_box.tscn      (TEST_VERBOSE=1 prints every check)
 
 const FEED := "res://demo/feed.json"
 const SCHOOL := "res://demo/school.json"
 const SCREENS := [["a phone (412 x 915)", Vector2i(412, 915), true],
+	["a small phone (375 x 812)", Vector2i(375, 812), true],
 	["an upright iPad (820 x 1180)", Vector2i(820, 1180), true],
 	["a computer (1600 x 900)", Vector2i(1600, 900), false]]
 const NAME_38 := "Checkout and billing review helper bot"
 const NAME_71 := "Checkout and billing review helper bot for the whole finance team today"
+const NAME_72 := "ReviewHelperBotForTheWholeFinanceAndBillingTeamTodayTomorrowAndAfterThat"   ## one word
 const NO_ANSWER := "The office did not answer. Try again later."
 const Stub := preload("res://tests/office_stub.gd")
 
@@ -52,7 +62,9 @@ func _ready() -> void:
 	await _while_sending()
 	await _drafts_go()
 	await _same_id()
-	_check(NAME_38.length() == 38 and NAME_71.length() == 71, "the long names have 38 and 71 letters")
+	await _sign_in_changes()
+	_check(NAME_38.length() == 38 and NAME_71.length() == 71 and NAME_72.length() == 72 and not NAME_72.contains(" "),
+		"the long names have 38, 71 and 72 letters (the last one word)")
 	for s: Array in SCREENS:
 		await _layout(String(s[0]), s[1] as Vector2i, bool(s[2]))
 	print("test_message_box: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
@@ -251,7 +263,7 @@ func _offered() -> void:
 	await _card(hud, "bob")
 	var bar := _bar(hud)
 	var open := _node(bar, "MessageOpen") as Button
-	_check(open != null and open.text == "✉️  Message Bob",
+	_check(open != null and open.text == "✉️  Message " + WorldWords.name_in("Bob"),
 		"bob's card: \"✉️  Message Bob\" (%s)" % (open.text if open else "none"))
 	open.pressed.emit()
 	await _frames(2)
@@ -266,11 +278,11 @@ func _offered() -> void:
 	await _frames(2)
 	bar = _bar(hud)
 	var sent := _node(bar, "MessageSent") as Label
-	_check(sent != null and sent.text == "✅  Sent to Bob: Lunch at noon?" and _node(bar, "MessageText") == null,
+	_check(sent != null and sent.text == "✅  Sent to " + WorldWords.name_in("Bob") + ": Lunch at noon?" and _node(bar, "MessageText") == null,
 		"Send: Sent, and no box (%s)" % (sent.text if sent else "none"))
-	_check(not _toasts(hud).contains("Sent to Bob."), "the card says it: no toast")
+	_check(not _toasts(hud).contains("Sent to " + WorldWords.name_in("Bob") + "."), "the card says it: no toast")
 	var again := _node(bar, "MessageOpen") as Button
-	_check(again != null and again.text == "✉️  Another message to Bob", "then: another message")
+	_check(again != null and again.text == "✉️  Another message to " + WorldWords.name_in("Bob"), "then: another message")
 	again.pressed.emit()
 	await _frames(2)
 	t = _node(bar, "MessageText") as TextEdit
@@ -290,7 +302,7 @@ func _offered() -> void:
 	await _card(hud, "bob")
 	bar = _bar(hud)
 	open = _node(bar, "MessageOpen") as Button
-	_check(_node(bar, "MessageSent") == null and open != null and open.text == "✉️  Message Bob",
+	_check(_node(bar, "MessageSent") == null and open != null and open.text == "✉️  Message " + WorldWords.name_in("Bob"),
 		"bob's card opened again after a message went: a new message, not the last Sent")
 	var tries := [["bob", "Hi"], ["alice", "Hi"], ["nobody", "Hi"], ["bob", "   "], ["bob", "x".repeat(2001)],
 		["bob", "x".repeat(2000)]]
@@ -299,6 +311,16 @@ func _offered() -> void:
 		return "ok" if a.get("ok", false) else String(a.get("error", "")))
 	_check(got == ["ok", "invalid", "not_found", "invalid", "invalid", "ok"],
 		"the demo office: to bob, not to yourself, not to nobody, not empty, at most 2000 characters (%s)" % [got])
+	# an agent's box says that its owner can read the message (it is the agent's input); a person's box does not
+	await _card(hud, "helpdesk")
+	await _open_box(hud)
+	var owner := _node(_bar(hud), "MessageOwner") as Label
+	var said := owner.text if owner != null and owner.is_visible_in_tree() else "none"
+	await _card(hud, "carol")
+	await _open_box(hud)
+	_check(said == "Its owner can read it." and _node(_bar(hud), "MessageText") != null
+		and _node(_bar(hud), "MessageOwner") == null,
+		"an agent's box says \"Its owner can read it.\" (\"%s\"); a person's box has no such line" % said)
 	hud.queue_free()
 	await _frames(2)
 
@@ -362,14 +384,14 @@ func _while_sending() -> void:
 	var done := await _until(func() -> bool: return _office.answered == 1)
 	await _frames(4)
 	var sent := hud._panel.find_children("MessageSent", "Label", true, false)
-	_check(done and sent.size() == 1 and (sent[0] as Label).text == "✅  Sent to Bob: Hello Bob"
+	_check(done and sent.size() == 1 and (sent[0] as Label).text == "✅  Sent to " + WorldWords.name_in("Bob") + ": Hello Bob"
 		and hud._panel.find_children("MessageText", "", true, false).is_empty(),
 		"the office answers: the card then open says Sent, once, and no box holds the text")
 	var asked: Dictionary = _office.asked[0] if _office.asked.size() == 1 and _office.asked[0] is Dictionary else {}
 	_check(_office.asked.size() == 1 and String(asked.get("type", "")) == "message"
 		and String(asked.get("person", "")) == "bob" and String(asked.get("text", "")) == "Hello Bob",
 		"the office got the message once (%s)" % [_office.asked])
-	_check(not _toasts(hud).contains("Sent to Bob."), "the card said it: no toast")
+	_check(not _toasts(hud).contains("Sent to " + WorldWords.name_in("Bob") + "."), "the card said it: no toast")
 	# the card closed while the message is on its way: the HUD's toast says it
 	_office.asked.clear()
 	_office.hold = true
@@ -379,7 +401,7 @@ func _while_sending() -> void:
 	hud.close_panel()
 	await _until(func() -> bool: return hud.root.find_children("*", "PersonCard", true, false).is_empty(), 5.0)
 	_office.hold = false
-	done = await _until(func() -> bool: return _toasts(hud).contains("Sent to Carol."))
+	done = await _until(func() -> bool: return _toasts(hud).contains("Sent to " + WorldWords.name_in("Carol") + "."))
 	_check(done and hud._panel == null, "the card closed on the way: the HUD's toast says Sent (%s)" % _toasts(hud))
 	# a refusal, with the card built again on the way: one box comes back, with the text and why
 	_office.asked.clear()
@@ -527,6 +549,140 @@ func _same_id() -> void:
 	await _frames(2)
 
 
+# --- the sign-in changes while a message waits to be tried again (Link.act) ----------------------------------------------
+
+## Link as the office in a browser, signed in through the page with `token` (Link.open with play: the page's token,
+## kept in memory only), as alice (the last welcome).
+func _as_page(token: String) -> void:
+	var now := Time.get_unix_time_from_system()
+	Link.base = _office.base()
+	Link.play = true
+	Link._auth = {"type": "oidc"}
+	Link._tokens = {"access_token": token, "expires_at": now + 600.0, "refresh_at": now + 500.0}
+	Link.person = "alice"
+
+
+## Link with no sign-in again, as before _as_page (the connection closed).
+func _no_page() -> void:
+	Link.close()
+	Link.play = false
+	Link._auth = {}
+	Link._tokens = {}
+	Link.base = ""
+
+
+## The message box's red line, its text box and the HUD's toasts, for a check's words.
+func _said(hud: Hud) -> String:
+	var err := _node(_bar(hud), "MessageError") as Label
+	var box := _node(_bar(hud), "MessageText") as TextEdit
+	return "error \"%s\", box \"%s\", toasts \"%s\"" % [err.text if err else "none", box.text if box else "none",
+		_toasts(hud)]
+
+
+func _sign_in_changes() -> void:
+	Feed.apply_snapshot(_feed(true))
+	_office.start()
+	_office.reset()
+	_office.hold = false
+	_office.answer = {"ok": true}
+	var hud := await _hud()
+	await _card(hud, "bob")
+	# the review's case: alice's message has no answer; while the app waits to try again, the page is signed in as
+	# carol (signed out and in again in another tab), and the app takes the page's new token, as it does when the
+	# office closes the socket of alice's ended sign-in (_refresh_and_reconnect). No try goes out with carol's token.
+	_as_page("token-of-alice")
+	_office.drop = true
+	_office.play_token = "token-of-carol"
+	await _write_and_send(hud, "Alice's words")
+	await _until(func() -> bool: return _office.answered == 1)
+	var renewed: bool = await Link._refresh()
+	var back := await _until(func() -> bool: return _node(_bar(hud), "MessageError") != null, 8.0)
+	await get_tree().create_timer(0.5).timeout
+	var err := _node(_bar(hud), "MessageError") as Label
+	var box := _node(_bar(hud), "MessageText") as TextEdit
+	_check(renewed and back and _office.tokens == 1 and _office.asked.size() == 1
+		and _office.auth == PackedStringArray(["Bearer token-of-alice"]) and err.text == Link.SIGN_IN_CHANGED
+		and box != null and box.text == "Alice's words",
+		("no answer, then the page's token is carol's: no try goes out with it (%d requests, %s), and the box keeps"
+		+ " the text and says why (%s)") % [_office.asked.size(), _office.auth, _said(hud)])
+	# the same after a 401 (alice's sign-in ended in the other tab): the page's new token is carol's
+	_as_page("token-of-alice")
+	_office.reset()
+	_office.drop = false
+	_office.status = 401
+	await _write(hud, "Alice once more")
+	await _press(hud, "MessageSend")
+	back = await _until(func() -> bool: return _node(_bar(hud), "MessageError") != null, 8.0)
+	await _frames(3)
+	err = _node(_bar(hud), "MessageError") as Label
+	_check(back and _office.tokens == 1 and _office.auth == PackedStringArray(["Bearer token-of-alice"])
+		and err.text == Link.SIGN_IN_CHANGED,
+		"a 401, and the page's new token is carol's: the message does not go out again (%d requests, %s; %s)"
+		% [_office.asked.size(), _office.auth, _said(hud)])
+	# the connection names another person (a welcome for carol) while the app waits to try again: no next try
+	_as_page("token-of-alice")
+	Link.play = false
+	_office.reset()
+	_office.status = 200
+	_office.drop = true
+	await _write(hud, "Alice's third try")
+	await _press(hud, "MessageSend")
+	await _until(func() -> bool: return _office.answered == 1)
+	Link._on_message({"t": "welcome", "person": "carol"})
+	back = await _until(func() -> bool: return _node(_bar(hud), "MessageError") != null, 8.0)
+	await get_tree().create_timer(0.5).timeout
+	err = _node(_bar(hud), "MessageError") as Label
+	_check(back and _office.asked.size() == 1 and err.text == Link.SIGN_IN_CHANGED,
+		"a welcome names carol while the app waits to try again: no next try (%d requests; %s)"
+		% [_office.asked.size(), _said(hud)])
+	# the app's own new token (a refresh with its refresh token: the same person) and a welcome for alice again (a
+	# socket again): the next try goes, with the same id and the new token
+	_as_page("token-of-alice")
+	Link.play = false
+	_office.reset()
+	_office.drop = true
+	await _write(hud, "Alice's fourth try")
+	await _press(hud, "MessageSend")
+	await _until(func() -> bool: return _office.answered == 1)
+	_office.drop = false
+	var now := Time.get_unix_time_from_system()
+	Link._take_tokens({"access_token": "token-of-alice-2", "expires_at": now + 600.0, "refresh_at": now + 500.0})
+	Link._on_message({"t": "welcome", "person": "alice"})
+	var sent := await _until(func() -> bool: return _node(_bar(hud), "MessageSent") != null, 8.0)
+	var ids := _office.ids()
+	_check(sent and ids.size() == 2 and ids[0] == ids[1]
+		and _office.auth == PackedStringArray(["Bearer token-of-alice", "Bearer token-of-alice-2"]),
+		"the app's own new token and a welcome for alice again: the next try goes, with the same id (%s, %s)"
+		% [ids, _office.auth])
+	# Send again after "Your sign-in changed", alice again: the first try's id (that refusal keeps it too), so a
+	# message that did arrive is not delivered twice
+	_office.reset()
+	_office.drop = true
+	await _write(hud, "Alice's fifth try")
+	await _press(hud, "MessageSend")
+	await _until(func() -> bool: return _office.answered == 1)
+	Link._on_message({"t": "welcome", "person": "carol"})
+	back = await _until(func() -> bool: return _node(_bar(hud), "MessageError") != null, 8.0)
+	await _frames(3)
+	err = _node(_bar(hud), "MessageError") as Label
+	var refused := back and err != null and err.text == Link.SIGN_IN_CHANGED
+	Link._on_message({"t": "welcome", "person": "alice"})
+	_office.drop = false
+	await _press(hud, "MessageSend")
+	await _until(func() -> bool: return _office.answered == 2)
+	sent = await _until(func() -> bool: return _node(_bar(hud), "MessageSent") != null, 8.0)
+	ids = _office.ids()
+	_check(refused and sent and ids.size() == 2 and ids[0] == ids[1],
+		("Send again after \"Your sign-in changed\", alice again: the first try's id, so a message that did arrive"
+		+ " is not delivered twice (%s; %s)") % [ids, _said(hud)])
+	_no_page()
+	_office.play_token = ""
+	_office.drop = false
+	_office.stop()
+	hud.queue_free()
+	await _frames(2)
+
+
 # --- the layout -------------------------------------------------------------------------------------------------------
 
 func _layout(what: String, size: Vector2i, phone: bool) -> void:
@@ -542,6 +698,7 @@ func _layout(what: String, size: Vector2i, phone: bool) -> void:
 	await _frames(8)
 	var card := hud._panel
 	var bar := _bar(hud)
+	var plain := card.frame.size.x if card != null else 0.0   # bob's card: as wide as a card is here
 	_fits("%s, the closed box" % what, size, card, [_node(bar, "MessageOpen")])
 	(_node(bar, "MessageOpen") as Button).pressed.emit()
 	await _frames(8)
@@ -557,12 +714,15 @@ func _layout(what: String, size: Vector2i, phone: bool) -> void:
 	_on_screen("%s, sent with 80 new lines" % what, size, card)
 	hud.queue_free()
 	await _frames(2)
-	# an agent with a long name: its card, the box closed, open and sent, and the HUD's toast
-	for long: String in [NAME_38, NAME_71]:
+	# an agent with a long name: its card (every row inside it, and no wider than bob's), the box closed, open and
+	# sent, and the HUD's toast; the 72 letters are one word, and someone waits on that agent ("⏳ 1 waiting on …")
+	for long: String in [NAME_38, NAME_71, NAME_72]:
 		var snap := _feed(true)
 		for p: Dictionary in snap["people"]:
 			if String(p.get("id", "")) == "helpdesk":
 				p["name"] = long
+		if long == NAME_72:
+			((snap["waits"] as Array)[0]["to"] as Array).append("helpdesk")
 		Feed.apply_snapshot(snap)
 		hud = WorldTheme.hud(Feed.office())
 		vp.add_child(hud)
@@ -572,12 +732,15 @@ func _layout(what: String, size: Vector2i, phone: bool) -> void:
 		var named := "%s, an agent with %d letters" % [what, long.length()]
 		card = hud._panel
 		bar = _bar(hud)
+		_rows_inside(named, card, long == NAME_72)
+		_check(card != null and absf(card.frame.size.x - plain) < 0.5,
+			"%s: the card as wide as bob's (%d; bob's %d)" % [named, card.frame.size.x if card else 0.0, plain])
 		_fits("%s, the closed box" % named, size, card, [_node(bar, "MessageOpen")])
 		_on_screen("%s, the closed box" % named, size, card)
 		(_node(bar, "MessageOpen") as Button).pressed.emit()
 		await _frames(8)
-		_fits("%s, the open box" % named, size, card,
-			[_node(bar, "MessageText"), _node(bar, "MessageCancel"), _node(bar, "MessageSend")])
+		_fits("%s, the open box" % named, size, card, [_node(bar, "MessageText"), _node(bar, "MessageOwner"),
+			_node(bar, "MessageCancel"), _node(bar, "MessageSend")])
 		_on_screen("%s, the open box" % named, size, card)
 		t = _node(bar, "MessageText") as TextEdit
 		t.text = "Can you check the refund?"
@@ -607,7 +770,7 @@ func _layout(what: String, size: Vector2i, phone: bool) -> void:
 ## button in the card's scroll area shows only inside it).
 func _fits(what: String, size: Vector2i, card: Sheet, parts: Array) -> void:
 	var bad := PackedStringArray()
-	if card == null or parts.has(null):
+	if card == null or parts.any(func(p: Variant) -> bool: return p == null):   # has(null) misses a null Node
 		_check(false, "%s: the card and its box are there" % what)
 		return
 	var screen := Rect2(Vector2.ZERO, Vector2(size))
@@ -626,6 +789,35 @@ func _fits(what: String, size: Vector2i, card: Sheet, parts: Array) -> void:
 				bad.append("%s over \"%s\" %s" % [p.name, (b as Button).text, seen])
 	_check(bad.is_empty(), "%s: inside the screen and the card, over no other button (%s)%s" % [what, ", ".join(where),
 		"" if bad.is_empty() else ": " + "; ".join(bad)])
+
+
+## Every part of the card's head and body that shows (its rows, and what is in them) inside the card's frame from
+## side to side: none is cut at its right edge (a phone's card body scrolls sideways under a row too wide for it, and
+## its other rows then take that width too). With the agent's whole name in its waits row: "⏳ 1 waiting on <name>"
+## (`waited`), else "✅ Nobody is waiting on <name>".
+func _rows_inside(what: String, card: Sheet, waited: bool) -> void:
+	if card == null:
+		_check(false, "%s: the card is there" % what)
+		return
+	var frame := card.frame.get_global_rect()
+	var out := PackedStringArray()
+	var waits := ""
+	for part: Node in card.head.find_children("*", "Control", true, false) \
+			+ card.body.find_children("*", "Control", true, false):
+		var c := part as Control
+		if not c.is_visible_in_tree():
+			continue
+		var words := (c as Label).text if c is Label else ((c as Button).text if c is Button else "")
+		if words.contains(" waiting on "):
+			waits = words
+		var r := c.get_global_rect()
+		if r.position.x < frame.position.x - 0.5 or r.end.x > frame.end.x + 0.5:
+			out.append("%s \"%s\" %s" % [c.get_class(), words.left(40), r])
+	var name := WorldWords.name_in(Words.name_of(String(card.get("person"))))   # in a sentence: isolated
+	var row_ok := waits == WorldWords.sentence("⏳  1 waiting on %s · see them ›" % name if waited else "✅  Nobody is waiting on %s" % name)
+	_check(out.is_empty() and card.body.size.x <= card._scroll.size.x + 0.5 and row_ok,
+		"%s: every row of the card inside it (the card %s, its body %d wide in %d; \"%s\")%s" % [what, frame,
+		card.body.size.x, card._scroll.size.x, waits.left(60), "" if out.is_empty() else ": " + "; ".join(out.slice(0, 4))])
 
 
 ## The card's frame and its close button (×) inside the screen.

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import * as validators from '../src/generated/validators.js';
-import { ONE_LINE_PATTERN, DIRECTION, fitsOneLine, oneLineName, oneLineText } from '../src/one-line.ts';
+import { ONE_LINE_PATTERN, SENTENCE_LINE_PATTERN, DIRECTION, FSI, PDI, ISOLATE_DEPTH, STRONG, fitsOneLine, nameIn, oneLineName, oneLineText, sentenceLineText, wordsIn } from '../src/one-line.ts';
 import { loadConfig, ConfigError } from '../src/config.ts';
 import { nameFromClaims } from '../src/auth.ts';
 import { AgentTokens } from '../src/board/tokens.ts';
@@ -16,6 +16,8 @@ import { adminEdit } from '../src/admin.ts';
 import { officeDoc } from '../src/setup.ts';
 import { snapshot } from '../src/feed.ts';
 import { discovery } from '../src/http.ts';
+import { Board, type Ctx } from '../src/board/board.ts';
+import { leagueDoc } from '../src/activity/league.ts';
 import type { Office } from '../src/office.ts';
 import { BASE_CONFIG, ROOT, SPEC_V0, specErrors, tempConfig, testOffice } from './helpers.ts';
 
@@ -60,8 +62,9 @@ test('for every character of the BMP and some astral ones: the rule is the schem
     if (!fits) refused++;
     const kept = oneLineName(name);
     assert.ok(takes(kept), `U+${cp.toString(16)}: made one line`);
-    // a direction control and half of a surrogate pair go; another refused character or a space is one space
-    const want = (cp >= 0xd800 && cp <= 0xdfff) || DIRECTION.test(c) ? 'ab' : !fits || /\s/.test(c) ? 'a b' : name;
+    // a direction control and half of a surrogate pair go; another refused character or a space is one space, but a
+    // narrow no-break space (U+202F) and the ideographic space (U+3000) stay
+    const want = (cp >= 0xd800 && cp <= 0xdfff) || DIRECTION.test(c) ? 'ab' : !fits || (/\s/.test(c) && cp !== 0x202f && cp !== 0x3000) ? 'a b' : name;
     assert.equal(kept, want, `U+${cp.toString(16)}`);
     assert.equal(fitsOneLine(oneLineText(name)), true);
   }
@@ -110,13 +113,21 @@ test('a name office.yaml writes is refused in plain words: the office\'s, a pers
   assert.equal(why({ office: { name: `${HEBREW} ${SCIENTIST}` }, ...alice(`${ARABIC}\u200d`, { name: 'Mint' }) }), 'loaded');
 });
 
-/** The documents the apps read, checked by the spec: the feed (as alice, an admin) and the discovery document. */
-function documentsFit(office: Office): void {
+/** The documents the apps read, checked by the spec: the feed (as alice, an admin), the discovery document, the League
+ *  and the board (its list and a thread, with a post by each of `posters`, so their names are in it). */
+async function documentsFit(office: Office, posters: string[] = []): Promise<void> {
+  const as = (person: string, admin = false): Ctx => ({ viewer: { person, member: true, admin }, base: 'http://localhost' });
+  const board = new Board(office);
+  const threads: string[] = [];
+  for (const p of posters) threads.push((await board.post(as(p), { title: 'Is the build green?', body: 'Asking for the demo.' })).id);
   assert.deepEqual(specErrors('feed', snapshot({ office, viewer: { person: 'alice', member: true, admin: true }, base: 'http://localhost', now: office.now() })), []);
   assert.deepEqual(specErrors('discovery', discovery(office, 'http://localhost')), []);
+  assert.deepEqual(specErrors('league', leagueDoc(office)), []);
+  assert.deepEqual(specErrors('board', board.list(as('alice', true), 'all'), 'list'), []);
+  for (const id of threads) assert.deepEqual(specErrors('board', board.thread(as('alice', true), id), 'thread'), []);
 }
 
-test('every way a name comes in cleans it, and none refuses it for a mark: the admin page, an agent\'s token, a GitHub member, a sign-in', () => {
+test('every way a name comes in cleans it, and none refuses it for a mark: the admin page, an agent\'s token, a GitHub member, a sign-in', async () => {
   const { office } = testOffice({ server: { port: 0 } });
   assert.equal(adminEdit(office, 'settings', { name: 'North\u200f Studio\n', timezone: 'UTC', days: ['mon', 'tue'], start: '09:00', end: '17:00' }), null);
   assert.equal(office.cfg.office.name, 'North Studio');
@@ -127,11 +138,11 @@ test('every way a name comes in cleans it, and none refuses it for a mark: the a
   assert.equal(office.ids.name(gh), 'Ana Example');
   const signed = office.addSignedIn('oidc', 'sub-dee', nameFromClaims({ name: `${HEBREW}!\u200f\r\n` }));
   assert.equal(office.ids.name(signed), `${HEBREW}!`);
-  documentsFit(office);
+  await documentsFit(office, [gh, signed]);
   office.close();
 });
 
-test('names the overrides file kept from before names were one line are made one line when it loads: the config and the documents fit', () => {
+test('names the overrides file kept from before names were one line are made one line when it loads: the config and the documents fit', async () => {
   const { office } = testOffice();
   // the file as older code may have written it (saveOverrides writes what it is given)
   office.saveOverrides({
@@ -143,7 +154,7 @@ test('names the overrides file kept from before names were one line are made one
   });
   assert.equal(office.cfg.office.name, 'Studio North');
   assert.deepEqual([office.ids.name('dana'), office.cfg.people.find((p) => p.id === 'dana')?.avatar?.name, office.ids.name('marks')], [`${HEBREW}!`, 'Pal', 'Player']);
-  documentsFit(office);
+  await documentsFit(office, ['dana', 'marks']);
   office.close();
 });
 
@@ -154,4 +165,111 @@ test('the setup wizard writes GitHub names and the office\'s on one line: its of
     { login: 'admin-example', id: 1, name: 'Admin\u2067 Example' } as never, 'https://office.example.com', { api: 'https://api.github.com', hooks: true, webhookSecret: true } as never) as { office: { name: string }; people: Array<{ name: string }> };
   assert.equal(validators.office(doc), true);
   assert.deepEqual([doc.office.name, ...doc.people.map((p) => p.name)], ['Example Works', 'Admin Example', 'Ana Example']);
+});
+
+test('a name with nothing to see in it is an empty name, and the fallback for one stands: joiners, fillers, blanks', () => {
+  // the zero-width space, ZWNJ, ZWJ, the word joiner, the Hangul filler, the braille blank, the soft hyphen, VS16, CGJ
+  const nothing = ['\u200b', '\u200c', '\u200d', '\u2060', '\u3164', '\u2800', '\u00ad', '\ufe0f', '\u034f', '\u200b \u2060\u3164', '\u115f\u1160\uffa0'];
+  for (const n of nothing) {
+    assert.equal(oneLineName(n), '', JSON.stringify(n));
+    assert.equal(nameFromClaims({ name: n }), 'Player', JSON.stringify(n));
+    assert.equal(nameFromClaims({ name: n, email: 'dana.k@example.com' }), 'dana.k', JSON.stringify(n));
+  }
+  // a name with something to see keeps its joiners and fillers (a Persian ZWNJ, an emoji's ZWJ)
+  assert.equal(oneLineName('\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645'), '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645');
+  assert.equal(oneLineName(`\u200b${SCIENTIST}`), `\u200b${SCIENTIST}`);
+  // a cut that leaves nothing to see: empty too
+  assert.equal(oneLineName(`${'\u200b'.repeat(5)}Ann`, 4), '');
+});
+
+test('a narrow no-break space (Mongolian) and the ideographic space (Chinese, Japanese) stay in a name; other spaces are one plain space', () => {
+  assert.equal(oneLineName('\u182e\u1823\u1829\u202f\u1820'), '\u182e\u1823\u1829\u202f\u1820');
+  assert.equal(oneLineName('\u5c71\u7530\u3000\u592a\u90ce'), '\u5c71\u7530\u3000\u592a\u90ce');
+  assert.equal(oneLineName('Ann\u00a0\u2003 Bo\t\ufeffCy'), 'Ann Bo Cy');
+  assert.equal(oneLineName('\u3000Ann\u202f'), 'Ann', 'none at either end');
+});
+
+test('the sentence rule (sentenceLine): one-line.ts has the feed schema\'s pattern, and a sentence made to fit it is one the schema takes', () => {
+  const feed = JSON.parse(readFileSync(join(SPEC_V0, 'feed.schema.json'), 'utf8'));
+  assert.equal(SENTENCE_LINE_PATTERN, feed.$defs.sentenceLine.pattern);
+  const fits = new RegExp(SENTENCE_LINE_PATTERN, 'u');
+  const marks = [0x200e, 0x200f, 0x061c];
+  for (let cp = 0; cp < 0x10000; cp++) {
+    const c = String.fromCodePoint(cp), t = `a${c}b`, made = sentenceLineText(t);
+    assert.ok(fits.test(made), `U+${cp.toString(16)}: made to fit`);
+    // FSI is closed at the end and a PDI alone goes; a mark stays; the other direction controls and half of a
+    // surrogate pair go; another refused character is a space; the rest stays
+    const want = cp === 0x2068 ? `a${FSI}b${PDI}` : marks.includes(cp) ? t : (cp >= 0xd800 && cp <= 0xdfff) || DIRECTION.test(c) ? 'ab' : !fits.test(t) ? 'a b' : t;
+    assert.equal(made, want, `U+${cp.toString(16)}`);
+  }
+  // the schema takes FSI and PDI, and no other isolate, embedding or override
+  assert.deepEqual(specErrors('feed', `Ana beat ${FSI}\u05d3\u05e0\u05d4${PDI} 6\u20134`, 'sentenceLine'), []);
+  for (const u of [0x2066, 0x2067, 0x202a, 0x202e]) assert.notDeepEqual(specErrors('feed', `a${String.fromCodePoint(u)}b`, 'sentenceLine'), [], `U+${u.toString(16)}`);
+});
+
+test('the characters that give a text its direction are one list, here and in the apps (world_words.gd), in order and with no range twice', () => {
+  const gd = readFileSync(join(ROOT, '..', 'client', 'app', 'worlds', 'world_words.gd'), 'utf8');
+  const at = gd.indexOf('const STRONG := '), list = gd.slice(at, gd.indexOf('\n#', at));
+  assert.ok(at > 0);
+  assert.equal([...list.matchAll(/"([^"]*)"/g)].map((m) => m[1]).join(''), STRONG);
+  let end = 0;
+  for (const r of STRONG.split(' ')) {
+    const [first, last = first] = r.split('-').map((h) => parseInt(h, 16));
+    assert.ok(first > end && last >= first, r);
+    end = last;
+  }
+});
+
+test('a title or a reference in a sentence is isolated (wordsIn) only where it and the sentence can read in two directions', () => {
+  const title = '\u05ea\u05d9\u05e7\u05d5\u05df 2.0 (beta)';
+  assert.equal(wordsIn(title), `${FSI}${title}${PDI}`);
+  assert.equal(wordsIn('Fix the login page'), 'Fix the login page', 'left to right, as the sentence is');
+  assert.equal(wordsIn('Price: 5€ \u{1f389}'), 'Price: 5€ \u{1f389}');
+  assert.equal(wordsIn('web#9', '\u05de\u05d5\u05d6\u05d2 {ref}!'), `${FSI}web#9${PDI}`, 'in a right-to-left sentence');
+  assert.equal(wordsIn('web#9', 'Merged {ref}!'), 'web#9');
+  assert.equal(wordsIn('', '\u05de\u05d5\u05d6\u05d2'), '', 'nothing is no isolate');
+  // its own isolates stay (a title can hold a name), balanced, and its own direction controls go
+  assert.equal(wordsIn(`\u05ea\u05d5\u05d3\u05d4 ${FSI}Ana`), `${FSI}\u05ea\u05d5\u05d3\u05d4 ${FSI}Ana${PDI}${PDI}`);
+  assert.equal(wordsIn('\u202e\u05ea\u05d5\u05d3\u05d4\u202c\n2'), `${FSI}\u05ea\u05d5\u05d3\u05d4 2${PDI}`);
+});
+
+test('a name in a sentence is isolated (nameIn), and a sentence goes out balanced, with the direction mark the apps need in front', () => {
+  assert.equal(nameIn(HEBREW), `${FSI}${HEBREW}${PDI}`);
+  assert.equal(nameIn(`\u200f${HEBREW}\u202e!\u2069\n`), `${FSI}${HEBREW}! ${PDI}`, 'the name\'s own direction controls go first');
+  // the three shapes Godot lays out from the first letter of the whole text, also one inside an isolate
+  assert.equal(sentenceLineText(`${nameIn(HEBREW)} joined 2 days ago.`), `\u200e${FSI}${HEBREW}${PDI} joined 2 days ago.`);
+  assert.equal(sentenceLineText(`\u{1f3c6} ${nameIn(HEBREW)} won`), `\u200e\u{1f3c6} ${FSI}${HEBREW}${PDI} won`);
+  assert.equal(sentenceLineText(`${nameIn('Ana')} \u05d0\u05de\u05e8\u05d4 \u05e9\u05dc\u05d5\u05dd`), `\u200f${FSI}Ana${PDI} \u05d0\u05de\u05e8\u05d4 \u05e9\u05dc\u05d5\u05dd`);
+  // a name of one rare Han letter (above U+FFFF), and one of a new Arabic letter, count as any other name
+  assert.equal(sentenceLineText(`${nameIn('\u{20bb7}')} \u05e0\u05d9\u05e6\u05d7\u05d4`), `\u200f${FSI}\u{20bb7}${PDI} \u05e0\u05d9\u05e6\u05d7\u05d4`);
+  assert.equal(sentenceLineText(`${nameIn('\u088f')} won`), `\u200e${FSI}\u088f${PDI} won`);
+  // none where the first letter is outside the names, or there is no isolate; once only
+  for (const s of [`Ana beat ${nameIn(HEBREW)} 6\u20134`, 'Ana beat Bob 6\u20134', `${HEBREW} joined`, `\u200e${FSI}${HEBREW}${PDI} joined`]) assert.equal(sentenceLineText(s), s);
+  // a sign that counts as a letter (a flag, a Roman numeral, a squared VS, a Devanagari digit; the gershayim and the
+  // Arabic question mark on the other side) gives the direction under both rules, so no mark is needed; an emoji, a digit
+  // and a stress mark (a letter by its category) do not
+  for (const first of ['\u{1f1ea}\u{1f1fa}', '\u2163', '\u{1f19a}', '\u0968']) {
+    assert.equal(sentenceLineText(`${first} ${nameIn(HEBREW)} won`), `${first} ${nameIn(HEBREW)} won`, first);
+    assert.equal(sentenceLineText(`${first} ${nameIn('Ana')} \u05e0\u05d9\u05e6\u05d7\u05d4`), `${first} ${nameIn('Ana')} \u05e0\u05d9\u05e6\u05d7\u05d4`, first);
+  }
+  for (const first of ['\u05f4', '\u05be', '\u061f']) assert.equal(sentenceLineText(`${first}${nameIn('Ana')} \u05e0\u05d9\u05e6\u05d7\u05d4`), `${first}${nameIn('Ana')} \u05e0\u05d9\u05e6\u05d7\u05d4`, first);
+  for (const first of ['\u{1f3be}', '2', '\u2116', '\u02c8', '\u0663']) assert.equal(sentenceLineText(`${first} ${nameIn(HEBREW)} won`), `\u200e${first} ${nameIn(HEBREW)} won`, first);
+  // balanced: an open isolate closed, a PDI alone gone, at most ISOLATE_DEPTH one inside another; LRI, RLI, the
+  // embeddings and the overrides go
+  assert.equal(sentenceLineText(`Thanks ${FSI}${HEBREW}`), `Thanks ${FSI}${HEBREW}${PDI}`);
+  assert.equal(sentenceLineText(`Done${PDI} ${PDI}!`), 'Done !');
+  assert.equal(sentenceLineText(`${FSI.repeat(6)}x${PDI.repeat(6)}`), `${FSI.repeat(ISOLATE_DEPTH)}x${PDI.repeat(ISOLATE_DEPTH)}`);
+  assert.equal(sentenceLineText('\u202eEvil\u202c \u2066x\u2069 \u2067y\u2069 ok\nnow'), 'Evil x y ok now');
+  // a cut: at most `max` code points with the PDIs and the mark, after a whole character, no isolate left open
+  const long = `Ana beat ${nameIn('\u05e9\u05e8\u05d4 \u05db\u05d4\u05df \u05dc\u05d5\u05d9')} 6\u20134 ${SCIENTIST}`;
+  for (let max = 0; max <= [...long].length + 1; max++) {
+    const cut = sentenceLineText(long, max), cps = [...cut];
+    assert.ok(cps.length <= max, `${max}: ${JSON.stringify(cut)}`);
+    let open = 0;
+    for (const c of cps) open += c === FSI ? 1 : c === PDI ? -1 : 0;
+    assert.equal(open, 0, `${max}: no isolate left open`);
+    assert.ok(!cut.endsWith('\u200d') && !cut.includes('\ud83d\u200d'), `${max}: the emoji whole or gone`);
+  }
+  const first = sentenceLineText(`${nameIn('\u05e9\u05e8\u05d4 \u05db\u05d4\u05df')} joined 2 days ago.`, 8);
+  assert.equal(first, `\u200e${FSI}\u05e9\u05e8\u05d4 \u05db${PDI}`, 'the mark and the closing PDI count');
 });

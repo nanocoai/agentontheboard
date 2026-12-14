@@ -64,41 +64,86 @@ var _ball_basis := Basis.IDENTITY
 var _last_t := -INF
 var carrier := -1                      ## the player on the ball at the time shown (-1: nobody)
 var char_scale := CHAR_SCALE           ## the characters' size over their office size (setup's char_size)
+var run_on: SoccerRunOn                ## the players' way on to the pitch while the match begins (SoccerLive), or null: until
+                                       ## it is done it has the players on their way, and the ball, instead of the plan
+var _office: Node
 
 
 ## Makes the players and the ball for the plan. `office`: the office, for its people's characters as it draws them.
 ## `char_size`: the characters' size over their office size (the club's people keep theirs on its pitch: 1).
 func setup(p: SoccerPlan, office: Node, pitch_node: SoccerPitch = null, char_size := CHAR_SCALE) -> void:
+	begin(p, office, pitch_node, char_size)
+	while not make_next():
+		pass
+
+
+## The same, one player at a time, for a place that goes on meanwhile (SoccerLive): begin once, then make_next in each
+## frame until it answers true.
+func begin(p: SoccerPlan, office: Node, pitch_node: SoccerPitch = null, char_size := CHAR_SCALE) -> void:
 	plan = p
 	pitch = pitch_node
 	char_scale = char_size
 	name = "Match"
+	_office = office
 	_build_ball()
-	for i in plan.players.size():
-		rigs.append(_make_rig(i, office))
 
 
-## Draws the match at plan time t. `dt`: plan seconds since the last frame (0 when paused; a jump of more than a
-## second, or back, is a seek: nothing smooths across it).
+## Makes the next player; true when everyone is here already.
+func make_next() -> bool:
+	if rigs.size() >= plan.players.size():
+		return true
+	rigs.append(_make_rig(rigs.size(), _office))
+	return false
+
+
+## Only the ball and its marks on the grass, for a place that draws them before a match needs them (SoccerWorld).
+func only_ball() -> void:
+	name = "MatchBall"
+	_build_ball()
+	ball.position.y = SoccerPlan.BALL_R
+	_ball_shadow.position.y = 0.03
+	_ring.position.y = 0.025
+	_ring.visible = true
+
+
 ## The ring under the one on the ball: on in the wide views, off up close and in replays, as on TV.
 var labels := true
 
 
+## Draws the match at plan time t. `dt`: plan seconds since the last frame (0 when paused; a jump of more than a
+## second, or back, is a seek: nothing smooths across it).
 func show_at(t: float, dt: float) -> void:
+	if run_on != null and run_on.done(t):
+		run_on = null
 	var seek := absf(t - _last_t) > 1.0 or t < _last_t - 0.001
 	_last_t = t
-	var b := plan.ball(t)
+	var b := _ball_place(t)
 	ball.position = b
+	ball.visible = run_on == null or run_on.ball_here(t)
+	_ball_shadow.visible = ball.visible
 	_ball_spin(t, dt, seek)
 	_ball_shadow.position = Vector3(b.x, 0.03, b.z)
 	var hgt := maxf(0.0, b.y - SoccerPlan.BALL_R)
 	_ball_shadow.scale = Vector3.ONE * (1.0 + hgt * 0.25)
 	(_ball_shadow.material_override as StandardMaterial3D).albedo_color.a = clampf(0.55 - hgt * 0.07, 0.12, 0.55)
-	carrier = plan.carrier(t)
+	carrier = plan.carrier(t) if run_on == null else run_on.carrier(t, plan.carrier(t))
 	for r in rigs:
 		_pose(r, t, dt, seek, b, carrier)
 	_carrier_ring(carrier)
 	_net(t)
+
+
+## Where the ball is at plan time t: the plan's place for it, or with the one who brings it on (run_on).
+func _ball_place(t: float) -> Vector3:
+	var b := plan.ball(t)
+	return b if run_on == null else run_on.ball(t, b)
+
+
+## Player i stands facing `yaw` (this node's frame) from plan time t on: the next show_at goes on from there, so someone
+## who was here already turns to the match instead of jumping round (SoccerLive).
+func start_from(i: int, yaw: float, t: float) -> void:
+	rigs[i].yaw = yaw
+	_last_t = t
 
 
 ## Where the ball is now, in this node's frame.
@@ -141,21 +186,27 @@ func _make_rig(i: int, office: Node) -> Rig:
 	return r
 
 
-## The team look, in one place: the shop's match kit (MatchKit.dress) puts on the side's shirt with the player's
-## number (the keeper's shirt in goal), their own gear for soccer from what they wear in the world (the timeline's
-## worn, from the feed's shop; a bot wears only the shirt) and takes the rest off; a capsule in the side's colour
-## (the keeper's for the keeper) when the cast cannot load.
+## The player's look in their side's kit (dress); a capsule in the side's colour (the keeper's for the keeper) when the
+## cast cannot load.
 func _dress(r: Rig, pp: SoccerPlan.PlayerPlan) -> void:
-	var tl := plan.tl
-	var team := tl.teams[pp.team]
+	var team := plan.tl.teams[pp.team]
 	r.colour = team.keeper_colour if pp.keeper else team.colour
 	if r.c == null:
 		r.body = _stand_in_body(r.colour)
 		r.tilt.add_child(r.body)
 		return
+	dress(r.c, r.i)
+
+
+## The team look, in one place: the shop's match kit (MatchKit.dress) puts on the side's shirt with player i's number
+## (the keeper's shirt in goal), their own gear for soccer from what they wear in the world (the timeline's worn, from
+## the feed's shop; a bot wears only the shirt) and takes the rest off.
+func dress(c: OfficeCharacter, i: int) -> void:
+	var tl := plan.tl
+	var pp := plan.players[i]
 	var tp := tl.player(pp.id)
 	var worn := {} if tp == null or tp.bot else tl.worn_of(pp.id)
-	MatchKit.dress(r.c, worn, tl.catalog, {"colour": team.colour, "against": tl.teams[1 - pp.team].colour,
+	MatchKit.dress(c, worn, tl.catalog, {"colour": tl.teams[pp.team].colour, "against": tl.teams[1 - pp.team].colour,
 		"side": pp.team, "number": pp.number, "keeper": pp.keeper, "sport": "soccer", "name": pp.name})
 
 
@@ -172,7 +223,7 @@ static func make_cast(ref: String, id: String, display: String, parent: Node3D) 
 	var dir := PackIndex.pack_dir(pack)
 	if def.is_empty() or dir.is_empty():
 		return null
-	var scene := ResourceLoader.load(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
+	var scene := AppQuit.load_now(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
 	if scene == null:
 		return null
 	var c := OfficeCharacter.new()
@@ -267,11 +318,18 @@ func _set_clip(r: Rig, k: int, clip: String, at: float, blend: StringName, w: fl
 
 func _pose(r: Rig, t: float, dt: float, seek: bool, b: Vector3, carrier: int) -> void:
 	var pp := plan.players[r.i]
+	# the plan's, or their own way on to the pitch as the match begins (run_on: nobody plays a ball that is not here)
+	var coming := run_on != null and run_on.on_way(r.i, t)
 	var p2 := plan.pos(r.i, t)
-	var v := plan.vel(r.i, t)
-	var sp := v.length()
 	r.root.position = Vector3(p2.x, 0.0, p2.y)
+	if coming:
+		r.root.position = run_on.place(r.i, t)
+		p2 = Vector2(r.root.position.x, r.root.position.z)
+	var v := run_on.vel(r.i, t) if coming else plan.vel(r.i, t)
+	var sp := v.length()
 	var act := _act_at(r, t)
+	if act != null and run_on != null and (coming or not run_on.plays(act)):
+		act = null
 	var tau := t - act.t if act != null else 0.0
 	# facing: the act's way, else where the player runs, else the ball; a scorer about to celebrate already faces its
 	# way while slowing into it (CELE_LEAD). They turn to it (TURN, at most TURN_MAX), at once only after a seek.
@@ -320,7 +378,8 @@ func _pose(r: Rig, t: float, dt: float, seek: bool, b: Vector3, carrier: int) ->
 	# standing (the keeper's ready stance near his goal, the ball in his hands) and running (jogging into sprinting),
 	# by speed
 	var stand := "idle"
-	var hold := carrier == r.i and plan.leg_at(t) != null and plan.leg_at(t).kind == "held"
+	var hold := carrier == r.i and plan.leg_at(t) != null and plan.leg_at(t).kind == "held" \
+		and (run_on == null or run_on.planned(t))
 	if pp.keeper:
 		var own_goal := -plan.goal_of(pp.team, t).x
 		stand = "hold" if hold else ("ready" if absf(b.x - own_goal) < plan.L * 1.1 else "idle")
@@ -330,7 +389,7 @@ func _pose(r: Rig, t: float, dt: float, seek: bool, b: Vector3, carrier: int) ->
 	var stride := clampf(1.5 + 0.12 * sp, 1.5, 2.4)
 	if seek:
 		r.run_phase = fmod(t * 1.37 + r.i * 0.29, 1.0)
-	else:
+	elif not r.c.dropping() and not (coming and run_on.in_air(r.i, t)):   # in the air the legs wait
 		r.run_phase = fmod(r.run_phase + sp * dt / stride, 1.0)
 	# the act of the moment over both: a move by its name, or a celebration's base move under Celebrate
 	var w_act := 0.0
@@ -507,7 +566,7 @@ func _ball_spin(t: float, dt: float, seek: bool) -> void:
 	if seek or dt == 0.0:
 		ball.basis = _ball_basis
 		return
-	var a := plan.ball(t - absf(dt))
+	var a := _ball_place(t - absf(dt))
 	var d := Vector3(ball.position.x - a.x, 0.0, ball.position.z - a.z)
 	var moved := d.length()
 	if moved > 0.0005:
@@ -518,8 +577,8 @@ func _ball_spin(t: float, dt: float, seek: bool) -> void:
 
 
 func _carrier_ring(on_ball: int) -> void:
-	_ring.visible = on_ball >= 0 and labels
-	if on_ball < 0:
+	_ring.visible = on_ball >= 0 and on_ball < rigs.size() and labels and ball.visible
+	if not _ring.visible:
 		return
 	var r := rigs[on_ball]
 	_ring.position = Vector3(r.root.position.x, 0.025, r.root.position.z)

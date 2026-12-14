@@ -57,6 +57,11 @@ func _want(id: String) -> String:
 	return "stands"
 
 
+## A child on their feet has their work before them (the easel, the plant, the bunny): nobody turns from it.
+func _may_turn(_at: String) -> bool:
+	return false
+
+
 ## As in every world, then the spot's work: at a desk writing (or sitting at it), in the reading corner reading, at
 ## the easel painting, by the plant watering, by the hutch petting the bunny. A stand-in on a seat is lifted onto it; a
 ## classmate on one sits still (sit_still) and, dozing, rests at the desk.
@@ -281,15 +286,6 @@ func _move_for(c: OfficeCharacter, move: String, secs: float, stand_in: String) 
 				c.set_base(back))
 	elif not stand_in.is_empty():
 		c.do_act(stand_in, secs)
-
-
-## As every crowd's line, through the class's own rule for its chatter (SchoolWorld.take_line: no bubble over another
-## person's name).
-func _talk(c: OfficeCharacter, text: String, secs: float) -> void:
-	if text.is_empty():
-		return
-	if (world as SchoolWorld).take_line(c, text, secs, float(c.def.get("height_m", 1.4))):
-		c.say(text, secs)
 
 
 ## A line for the place that no one said in the last few seconds (two children never say the same thing at once).

@@ -25,6 +25,9 @@ extends Node
 ## - Two sentences break between them when the line takes more than a row (an initial ends one only before a capital);
 ##   a word wider than a row breaks inside it (a Chinese or Japanese line); a right-to-left line has its rows and mark
 ##   on the right.
+## - Right-to-left names (Hebrew, Arabic) in a line of more rows: each row shows its words in the order the text server
+##   gives them in the whole sentence, so no score turns around (3–2 never reads 2–3), also in a row that starts with
+##   such a name or in the middle of one.
 ## - The look ahead past AHEAD is made a few steps a frame (BUDGET): never more in a frame of a whole match.
 ## After an import:
 ##   Godot --headless --path client res://tests/test_soccer_captions.tscn [-- --verbose]
@@ -88,11 +91,12 @@ func _ready() -> void:
 		await get_tree().process_frame
 	for part: Callable in [_seek_skip.bind(_with_lines(demo1)), _speeds.bind(_with_lines(demo1)), _live.bind(demo1),
 			_changes.bind(demo1), _same_time.bind(engine), _wrapping.bind(_with_lines(demo1)),
-			_text.bind(_with_lines(demo1))]:
+			_text.bind(_with_lines(demo1)), _row_order.bind(demo1)]:
 		part.call()
 		await get_tree().process_frame
 	await _redraw(_with_lines(demo1))
 	Layout.insets = Vector4.ZERO
+	Layout.force(false)
 	print("test_soccer_captions: %d checks, %d failed" % [checks, failed])
 	get_tree().quit(1 if failed > 0 else 0)
 
@@ -287,7 +291,7 @@ func _without(engine: Dictionary) -> void:
 			steps += 1
 			for l: Dictionary in w.hud.lines:
 				var text := String(l.text)
-				if not said.has(text):
+				if not said.has(text) and not w.lines_for_you().has(text):   # (the viewer's own player: test_soccer_match)
 					said.append(text)
 			if not w.captions.caption().is_empty():
 				shown += 1
@@ -298,7 +302,7 @@ func _without(engine: Dictionary) -> void:
 				"with lines: the goal's caption, and the HUD's line only for the replay, not for the goal (%s)" % [said])
 		else:
 			_ok(not w.captions.has_lines() and shown == 0, "without lines: no caption")
-			_eq(said, ["Goal! %s  %d – %d" % [who, sc[0], sc[1]], "Replay"], "without lines: the HUD's lines as today")
+			_eq(said, ["Goal! %s  %d – %d" % [WorldWords.name_in(who), sc[0], sc[1]], "Replay"], "without lines: the HUD's lines as today")
 		w.queue_free()
 	# a moment with no line of the Game Master's: its HUD line shows (the first save's, its line taken out); one with a
 	# line: none (the second save's)
@@ -324,26 +328,28 @@ func _without(engine: Dictionary) -> void:
 		for k in 30:
 			_tick(w2)
 			for l: Dictionary in w2.hud.lines:
-				if not said2.has(String(l.text)):
+				if not said2.has(String(l.text)) and not w2.lines_for_you().has(String(l.text)):
 					said2.append(String(l.text))
 		heard[m.index] = said2
 	var who2 := w2.tl.player(save.by).name
-	_ok(heard[save.index] == ["Saved by %s" % who2] and (heard[lined.index] as Array).is_empty(),
+	_ok(heard[save.index] == ["Saved by %s" % WorldWords.name_in(who2)] and (heard[lined.index] as Array).is_empty(),
 		"with lines: a save with no line of the Game Master's has the HUD's line, one with a line has none (%s)" % [heard])
 	w2.queue_free()
 
 
 # --- playing ----------------------------------------------------------------------------------------------------------
 
-## A watch at a screen's size ([its size in points, the 3D's pixels, the safe area's insets]), the match open: on the
-## watch's own pitch, or in `club` (the soccer club's pitch, its players and crowd).
+## A watch at a screen's size ([its size in points, the 3D's pixels, the safe area's insets]; each but the desktop has the
+## phone layout, as in the app), the match open: on the watch's own pitch, or in `club` (the soccer club's pitch, its
+## players and crowd).
 func _watch(md: Dictionary, screen: Array, opts := {}, club: Node3D = null) -> SoccerWatch:
+	var pts: Vector2i = screen[0]
 	Layout.insets = screen[2] if screen.size() > 2 else Vector4.ZERO
+	Layout.force(screen != SCREENS["a desktop"], pts.x > pts.y)
 	var w := SoccerWatch.new()
 	if club != null:
 		w.office = club
 	add_child(w)
-	var pts: Vector2i = screen[0]
 	w.vp.size = screen[1]
 	for c: Control in [w.hud, w.captions, w.tags]:
 		c.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -550,7 +556,8 @@ func _verdict(w: SoccerWatch, rec: Dictionary, tag: String) -> void:
 ## The scores in a line, as [home, away], read as the server's template writes them: "2–1 to Reds" (that side's
 ## first), "Half time: Reds 1–0 Blues" (between the two names), "Reds beat Blues 3–2" (the winner's first), "level at
 ## 1–1" and "draw 1–1", else the side the line names first ("Goal! Eli scores for Blues: 1–0": the scorer's side, ahead).
-static func _scores_in(text: String, tl: SoccerTimeline) -> Array:
+static func _scores_in(line: String, tl: SoccerTimeline) -> Array:
+	var text := _shown_words(line)   # the names in it are isolated (WorldWords.name_in), maybe a direction mark in front
 	var out: Array = []
 	var home := tl.teams[0].name
 	var away := tl.teams[1].name
@@ -795,9 +802,11 @@ func _live(demo: Dictionary) -> void:
 	var md := _with_lines(demo)
 	var g: SoccerTimeline.Moment = SoccerTimeline.from_dict(md, people).goals()[0]
 	md["state"] = "live"
+	# started so that its clock is 1.5 s before the goal now (again once the watch is open, as that takes a moment)
+	md["at"] = Feed.now() - (g.t - 1.5)
 	var w := _watch(md, SCREENS["a desktop"])
-	# started so that its clock is 1.5 s before the goal now
 	w.tl.starts_at = Feed.now() - (g.t - 1.5)
+	_ok(w.live, "live: a match that is on opens live")
 	w.seek(g.t - 1.5)
 	var caught := false
 	var fast := false
@@ -843,6 +852,7 @@ func _changes(demo: Dictionary) -> void:
 	var ai_lines: Array = (_with_lines(demo, true).commentary as Dictionary).lines
 	var g: SoccerTimeline.Moment = SoccerTimeline.from_dict(template, people).goals()[0]
 	template["state"] = "live"
+	template["at"] = Feed.now() - (g.t - 0.5)   # it is on now
 	var snap := Feed.snapshot.duplicate()
 	snap["matches"] = {"world": {"live": template, "played": []}}
 	Feed.apply_snapshot(snap)
@@ -979,6 +989,10 @@ func _wrapping(md: Dictionary) -> void:
 	_ok(SoccerCaptions.sentence_end("S.", "What") and not SoccerCaptions.sentence_end("S.", "2") and
 		SoccerCaptions.sentence_end("2.", "What") and SoccerCaptions.sentence_end("S.!", "Superb"),
 		"an initial ends a sentence before a capital (\"from Fay S. What a stop!\"), not in a name (\"Ana S. 2\")")
+	# a name in the line is isolated (WorldWords.name_in): its isolate's ends are no part of the words
+	var fay := WorldWords.name_in("Fay S.").get_slice(" ", 1)
+	_ok(SoccerCaptions.sentence_end("Goal!", WorldWords.name_in("Ana")) and SoccerCaptions.sentence_end(fay, "What") and
+		not SoccerCaptions.sentence_end(fay, "scores"), "a sentence ends before an isolated name, and after one that ends in an initial")
 	var fact := "Goal! Ana S. scores for Reds: 1–0."
 	var text := fact + " What a strike!"
 	var long := "A wonderful save from Nugget, diving low to keep the shot out of the corner of the net. Superb hands."
@@ -999,6 +1013,11 @@ func _wrapping(md: Dictionary) -> void:
 			var fewest := w.captions._greedy(t, _room(w), isz).size()
 			_ok(r.size() == fewest and r.size() <= SoccerCaptions.MAX_ROWS and " ".join(r) == t,
 				"on %s as few rows as its words take, every word (%s)" % [screen, r])
+			var isolated := t
+			for n: String in ["Ana S.", "Reds", "Nugget", "Fay S."]:
+				isolated = isolated.replace(n, WorldWords.name_in(n))
+			_eq(" / ".join(Array(_rows(w, isolated)).map(_shown_words)), " / ".join(r),
+				"on %s the rows break at the same words when the names are isolated" % screen)
 			if r.size() == 2 and t != long:
 				_eq(r[1], "Superb hands." if t == two else ("What a stop!" if t == initial else "What a strike!"),
 					"on %s two rows break between the sentences" % screen)
@@ -1063,6 +1082,142 @@ func _text(md: Dictionary) -> void:
 			"right" if to_left else "left", "right" if to_left else "left"])
 	w2.captions.cap = {}
 	w2.queue_free()
+
+
+## The names of the demo's lines, in right-to-left scripts (a name of two or three words may break over two rows).
+const NAMES := {
+	"two Hebrew sides": {"Reds": "אריות הנמל", "Blues": "נמרי החוף הצפוני", "Ana": "דנה", "Ben": "רוני לב",
+		"Gus": "גיל", "Fay": "טל", "Dev": "נועם", "Eli": "אורי", "Gizmo": "רובי", "Nugget": "פלפל"},
+	"two Arabic sides": {"Reds": "أسود الميناء", "Blues": "نمور الساحل الشمالي", "Ana": "سارة", "Ben": "نور الدين",
+		"Gus": "كريم", "Fay": "ليلى", "Dev": "سامي", "Eli": "هدى", "Gizmo": "روبي", "Nugget": "فلفل"},
+	"a Hebrew side and a Latin one": {"Reds": "אריות הנמל", "Blues": "River Foxes"}}
+
+
+## The rows of the demo's lines that say a score (the server's words), with the names of NAMES, alone and with a short
+## word after; and a Hebrew and an Arabic line with Latin names in them, isolated and not. On a small upright phone, a
+## phone held sideways and a desktop, at every place with room for them (the last two have the side places). As drawn
+## (_paragraph's lines), each row has its characters from left to right as the text server orders them in the whole
+## sentence (shaped_text_substr of it), and a score of an English line reads as written. The same rows each laid out
+## as a text of its own, as the captions drew them before, go wrong in some: the proof that the check sees it.
+func _row_order(md: Dictionary) -> void:
+	var lines := PackedStringArray()
+	for l: Dictionary in md.commentary.lines:
+		if String(l.text).contains("–"):
+			lines.append(String(l.text))
+	var texts := {}
+	for set_: String in NAMES:
+		texts[set_] = PackedStringArray()
+		for l in lines:
+			var named := l
+			for n: String in NAMES[set_]:
+				named = named.replace(WorldWords.name_in(n), WorldWords.name_in(String(NAMES[set_][n])))
+			for after: String in ["", " What a strike!"]:
+				texts[set_].append(SoccerCaptions.clean(named + after))
+	texts["Hebrew and Arabic lines"] = PackedStringArray()
+	for l: String in ["גול! %s מבקיעה לקבוצת %s: 3–2. איזו בעיטה נהדרת!", "سجلت %s هدفا رائعا لفريق %s: 3–2. يا لها من تسديدة!",
+			"%s 3–2 %s, והקהל מריע לשתי הקבוצות עד השריקה האחרונה!"]:
+		texts["Hebrew and Arabic lines"].append(SoccerCaptions.clean(l % [WorldWords.name_in("Ana"), WorldWords.name_in("River Foxes")]))
+		texts["Hebrew and Arabic lines"].append(SoccerCaptions.clean(l % ["Ana", "River Foxes"]))
+	var alone := {"wrong": 0, "turned": 0}
+	for screen: String in ["a small upright phone", "a sideways phone", "a desktop"]:
+		var w := _watch(md, SCREENS[screen])
+		for set_: String in texts:
+			var seen := {"layouts": 0, "rows": 0, "wrong": 0, "turned": 0, "sides": 0}
+			var read := {}   # the rows read on this screen: two places with the same width break a line the same way
+			var at := ""
+			for t: String in texts[set_]:
+				for place: String in SoccerCaptions.PLACES:
+					var lay := _box(w, t, place)
+					if lay.is_empty() or (lay.rows as PackedStringArray).size() < 2:
+						continue
+					seen.sides += 1 if place.contains("_") else 0
+					if read.has([lay.rows, lay.fs]):
+						continue
+					read[[lay.rows, lay.fs]] = true
+					seen.layouts += 1
+					for r: Dictionary in _orders(w.captions, lay, t):
+						seen.rows += 1
+						if r.drawn != r.want or r.turned:
+							at = "%s at %s" % [String(r.row).c_escape(), place]
+						seen.wrong += 1 if r.drawn != r.want else 0
+						seen.turned += 1 if r.turned else 0
+						alone.wrong += 1 if r.alone != r.want else 0
+						alone.turned += 1 if r.turned_alone else 0
+			_ok(int(seen.layouts) > 0 and (screen == "a small upright phone" or int(seen.sides) > 0) and int(seen.wrong) == 0
+				and int(seen.turned) == 0, "on %s, %s: each row in the sentence's own order, no score turned (%s) %s" % [screen, set_, seen, at])
+		# a line cut after MAX_ROWS rows inside a name: the name ends there, and the "…" stays at the row's end
+		if screen == "a small upright phone":
+			var long := SoccerCaptions.clean("GOOOOOOOOOOOOOOOOOOOOAL! GOOOOOOOOOOOOOOOOOOOOAL! GOOOOOOOOOOOOOOOOOOOOAL! For %s!"
+				% WorldWords.name_in("נמרי החוף הצפוני של העיר הגדולה ליד הנמל הישן והיפה"))
+			var lay := _box(w, long, "bottom")
+			var rows: PackedStringArray = lay.rows
+			var last := rows[-1]
+			var order := _places(w.captions._paragraph(lay).get_line_rid(rows.size() - 1), last, "\n".join(rows).length() - last.length())
+			_ok(rows.size() == SoccerCaptions.MAX_ROWS and last.ends_with(WorldWords.PDI + " …") and order[-1] == last.length() - 1,
+				"on %s a line cut inside a name: the name ends before the \"…\" (%d rows, the last %s)" % [screen, rows.size(), last.c_escape()])
+		w.captions.cap = {}
+		w.queue_free()
+	_ok(int(alone.wrong) > 0 and int(alone.turned) > 0, "each row as a text of its own would go wrong (%s)" % [alone])
+
+
+## The rows of a line's layout: {row, drawn: its characters' places from left to right as the captions draw it, want: as
+## the text server orders them in the whole sentence, alone: as it would draw the row as a text of its own, turned: a
+## score of an English line reads another way than it is written, turned_alone: and as a text of its own}.
+func _orders(c: SoccerCaptions, lay: Dictionary, t: String) -> Array:
+	var ts := TextServerManager.get_primary_interface()
+	var isz := maxi(1, roundi(float(lay.fs)))
+	var shape := func(text: String) -> RID:
+		var rid := ts.create_shaped_text(TextServer.DIRECTION_AUTO)
+		ts.shaped_text_add_string(rid, text, c._font.get_rids(), isz)
+		ts.shaped_text_shape(rid)
+		return rid
+	var whole: RID = shape.call(t)
+	var rows: PackedStringArray = lay.rows
+	var out := []
+	var from := 0     # where the row starts in the sentence
+	var line := 0     # and in the captions' paragraph
+	for i in rows.size():
+		from = maxi(from, t.find(rows[i], from))
+		var part := ts.shaped_text_substr(whole, from, rows[i].length())
+		var own: RID = shape.call(rows[i])
+		var r := {"row": rows[i], "drawn": _places(c._paragraph(lay).get_line_rid(i), rows[i], line), "want": _places(part, rows[i], from),
+			"alone": _places(own, rows[i], 0)}
+		r["turned"] = not bool(lay.rtl) and _scores_shown(rows[i], r.drawn) != _scores_shown(rows[i], range(rows[i].length()))
+		r["turned_alone"] = not bool(lay.rtl) and _scores_shown(rows[i], r.alone) != _scores_shown(rows[i], range(rows[i].length()))
+		out.append(r)
+		ts.free_rid(part)
+		ts.free_rid(own)
+		line += rows[i].length() + 1
+	ts.free_rid(whole)
+	return out
+
+
+## The places in `row` of the characters that show, from left to right, of a laid out text whose characters start at
+## `from` (a row's part of a sentence).
+static func _places(laid: RID, row: String, from: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for g: Dictionary in TextServerManager.get_primary_interface().shaped_text_get_glyphs(laid):
+		var i := int(g["start"]) - from
+		if i < 0 or i >= row.length() or (not out.is_empty() and out[-1] == i):   # the row's end, a break's empty glyph
+			continue
+		if not _shown_words(row[i]).strip_edges().is_empty():
+			out.append(i)
+	return out
+
+
+## The scores of a row as its characters read from left to right in the order `places`.
+static func _scores_shown(row: String, places: Array) -> Array:
+	var text := ""
+	for i: int in places:
+		text += row[i]
+	return RegEx.create_from_string("\\d+–\\d+").search_all(_shown_words(text)).map(func(m: RegExMatch) -> String: return m.get_string())
+
+
+## A text without the invisible characters of its names and its direction.
+static func _shown_words(text: String) -> String:
+	for c: String in [WorldWords.FSI, WorldWords.PDI, WorldWords.LRM, WorldWords.RLM]:
+		text = text.replace(c, "")
+	return text
 
 
 ## Real frames, drawn: a caption's box is on screen while it shows, and gone once it ends. A control keeps its last

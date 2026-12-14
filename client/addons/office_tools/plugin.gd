@@ -1,15 +1,18 @@
 @tool
 extends EditorPlugin
-## Unattended bakes, and the export filter for pack builds (pack_export.gd).
+## Unattended bakes, the export filter for pack builds (pack_export.gd), and the check that an export's baked shaders
+## fit the app (baked_shaders.gd).
 ## Godot has no command-line lightmap bake, so this drives the editor's own bake buttons:
 ##   Godot --editor --path client -- --bake-lightmaps=res://packs/default/office/floor1.tscn [--bake-occluders=...]
 ## Needs a GPU (run with a window, not --headless). Quits when done; a watchdog quits after --bake-timeout seconds.
 
 const PackExport := preload("res://addons/office_tools/pack_export.gd")
+const BakedShaders := preload("res://addons/office_tools/baked_shaders.gd")
 ## The layered-texture importer's compress/mode for Basis Universal.
 const BASIS := 4
 
 var _pack_export: EditorExportPlugin
+var _baked_shaders: BakedShaders
 var _lightmap_scenes: PackedStringArray = []
 var _occluder_scenes: PackedStringArray = []
 var _timeout := 1800.0
@@ -18,6 +21,8 @@ var _timeout := 1800.0
 func _enter_tree() -> void:
 	_pack_export = PackExport.new()
 	add_export_plugin(_pack_export)
+	_baked_shaders = BakedShaders.new()
+	add_export_plugin(_baked_shaders)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bake-lightmaps="):
 			_lightmap_scenes = a.trim_prefix("--bake-lightmaps=").split(",", false)
@@ -33,6 +38,14 @@ func _exit_tree() -> void:
 	if _pack_export:
 		remove_export_plugin(_pack_export)
 		_pack_export = null
+	if _baked_shaders:
+		if not _baked_shaders.misfit.is_empty() and Array(OS.get_cmdline_args()).any(func(a: String) -> bool: return a.begins_with("--export-")):
+			# Godot ends a command line's export with status 0 whatever an export plugin says: it takes the plugins out,
+			# then sets the status. So this sets it after that.
+			printerr("[office_tools] baked shaders: ", _baked_shaders.misfit)
+			get_tree().quit.call_deferred(1)
+		remove_export_plugin(_baked_shaders)
+		_baked_shaders = null
 
 
 func _run() -> void:

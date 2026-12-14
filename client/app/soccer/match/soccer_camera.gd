@@ -9,7 +9,8 @@ extends RefCounted
 ## - "close": a camera near one player (the keeper after a save, a scorer with no time to celebrate), at chest height;
 ##   for the scorer after their goal a camera in front of them for their celebration, which they run into, the ground
 ##   it covers framed whole (a backflip from the side).
-## - "replay": a goal again, slower: low beside the play, then from behind the goal for the finish.
+## - "replay": a goal again, slower: low beside the play, then from behind the goal for the finish, over the advertising
+##   boards (they stay under the picture).
 ## - "high": the whole pitch from high in a corner, turning slowly (before the kickoff, half time, the end).
 ##
 ## Cuts are hard, as on television; within a shot the camera eases (springs on the plan's time, so slow motion is
@@ -27,6 +28,21 @@ const CELE_NEAR := 4.5             ## and this far from it at least, as close as
 const CELE_FAR := 9.5              ## (_fit), and this far at most
 const FIT_TOP := 1.9               ## a tall player's head (m): the picture holds the celebration up to it
 const FIT_ROOM := 0.8              ## and this much room either side of each point of its run (m: arms out wide)
+## The replay's second angle stands behind the goal, BACK metres beyond its net (past the boards), BACK_UP high (on an
+## upright phone BACK_UP_TALL): low enough to see the players whole, the stands behind them, as the ball comes; high
+## enough to look down on the ball in the net, clear of the controls along the picture's foot. The picture's lower edge
+## passes over the boards (_over_boards).
+const BACK := 1.4
+const BACK_UP := 2.3
+const BACK_UP_TALL := 3.6
+const BACK_FOV := 57.0
+const BACK_ROOM := 0.55            ## it turns only as far as keeps the ball inside this much of the picture's half width
+const BACK_ROOM_TALL := 0.45       ## (this much on an upright phone)
+const BACK_TOP := 0.35             ## and looks up from the boards for a ball higher than this much of its half height
+const TALL := 0.45                 ## an upright phone's width over its height
+## What stands behind a goal: how far past the run-off (m) and how high, with a little room (tools/build_stadium.gd: the
+## LED boards, 0.79 m high from 0.05 m past it, and the rail behind them, 0.95 m high at 0.3 m).
+const BOARDS: Array[Vector2] = [Vector2(0.0, 0.84), Vector2(0.35, 1.02)]
 const PHONE_NEAR := 0.85           ## on a phone (Layout.phone) the wide shot shows this much of what it would: 15 %
                                    ## closer (a narrower lens), for the sport worlds' small robots on a small screen
 
@@ -136,10 +152,12 @@ func frame(t: float, dt: float, aspect: float) -> Dictionary:
 				pos = _ease_pos(want, dt, 2.5)
 				fov = lens(36.0, aspect)
 			else:
-				# just behind the net, inside the boards
-				var want2 := Vector3(_replay_goal.x + gs * (plan.net_d + 2.3), 2.3, clampf(b.z * 0.4, -plan.goal_w, plan.goal_w))
-				pos = _ease_pos(want2, dt, 3.0)
-				fov = lens(46.0, aspect)
+				# behind the goal, over the boards
+				var tall := _tall(aspect)
+				pos = _ease_pos(Vector3(_replay_goal.x + gs * (plan.net_d + BACK), lerpf(BACK_UP, BACK_UP_TALL, tall),
+					clampf(b.z * 0.5, -plan.goal_w, plan.goal_w)), dt, 3.0)
+				fov = lens(BACK_FOV, aspect)
+				look = pos + _over_boards(pos, look, gs, fov, aspect)
 		"high":
 			var a := t * 0.045
 			var r := plan.L * 1.1 + 5.0
@@ -176,6 +194,32 @@ func _out(look: Vector3, pos: Vector3, fov: float) -> Dictionary:
 	var basis := Basis.looking_at(fwd.normalized(), Vector3.UP)
 	vfov = fov
 	return {"transform": Transform3D(basis, pos), "fov": fov}
+
+
+## How tall a picture is: 0 for a wide one (WIDE or wider), 1 for an upright phone's (TALL).
+static func _tall(aspect: float) -> float:
+	return clampf((WIDE - aspect) / (WIDE - TALL), 0.0, 1.0)
+
+
+## The way the replay's second angle looks from `pos`, behind the goal on the side `gs` (the sign of its x): straight
+## onto the pitch, turned only as far as keeps the ball (`ball`, eased) inside BACK_ROOM of the picture's half width,
+## and down as far as the boards behind the goal stay under the picture; up from there for a ball in its top.
+func _over_boards(pos: Vector3, ball: Vector3, gs: float, fov: float, aspect: float) -> Vector3:
+	var half := deg_to_rad(fov) * 0.5
+	var across := atan(tan(half) * aspect)
+	var ahead := maxf(0.5, (pos.x - ball.x) * gs)
+	var a := atan2(ball.z - pos.z, ahead)
+	var turn := signf(a) * maxf(0.0, absf(a) - across * lerpf(BACK_ROOM, BACK_ROOM_TALL, _tall(aspect)))
+	# how far below the horizon the picture's lower edge may be: where its lower corner on the side the camera turns
+	# away from, which meets the boards first, still passes over them
+	var edge := PI * 0.5
+	for b in BOARDS:
+		var steep := (pos.y - b.y) / maxf(0.1, pos.x * gs - plan.L - plan.run_off - b.x)
+		var on := steep * cos(turn)
+		edge = minf(edge, atan(on) - asin(clampf(steep * sin(half) * aspect * absf(sin(turn)) / sqrt(1.0 + on * on), 0.0, 1.0)))
+	var to_ball := atan2(pos.y - ball.y, Vector2(ahead, ball.z - pos.z).length())
+	var down := minf(edge - half, to_ball + half * BACK_TOP)
+	return Vector3(-gs * cos(turn) * cos(down), -sin(down), sin(turn) * cos(down))
 
 
 ## The scorer's celebration (plan.celebration_at): the camera in front of the scorer (_place_celebration), looking at
@@ -216,9 +260,9 @@ func _keep_in(target: Vector3, p2: Vector2, aspect: float) -> Vector3:
 
 ## Where the camera stands for a celebration on a picture of `aspect`, worked out once for each: in front of the
 ## scorer, at most CONE off their front from wherever they are on its way (a backflip from the side, SIDE round),
-## turned LEAN toward the near side where that holds, as close as frames all of it (_fit), inside the ground: no
-## further out than the replay's cameras (behind the goal, over the near touchline); the lens opens up where the ground
-## keeps it closer than that.
+## turned LEAN toward the near side where that holds, as close as frames all of it (_fit), inside the ground (a few
+## metres past the goal line and the near touchline at most); the lens opens up where the ground keeps it closer than
+## that.
 func _place_celebration(cel: Dictionary, aspect: float) -> void:
 	_cele_t0 = float(cel.t0)
 	_cele_aspect = aspect

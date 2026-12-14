@@ -99,9 +99,9 @@ void fragment() {
 	vec3 n_w = normalize(mx * n2.x + up + mz * n2.y);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_w, 0.0)).xyz);
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(0.55, 1.0, orh.g) * mix(1.0, 0.84, evening) - stripe_rough * look, 0.3, 1.0);
-	SPECULAR = mix(0.32, 0.45, evening);
-	RIM = 0.1 * evening;
+	ROUGHNESS = clamp(mix(0.55, 1.0, orh.g) * mix(1.0, 0.92, evening) - stripe_rough * look, 0.3, 1.0);
+	SPECULAR = mix(0.32, 0.38, evening);
+	RIM = 0.05 * evening;
 	RIM_TINT = 0.55;
 	AO = mix(0.75, 1.0, v_k);
 }

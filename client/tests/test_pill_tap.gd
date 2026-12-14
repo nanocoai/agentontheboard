@@ -3,7 +3,7 @@ extends Node
 ## input system as a touch screen and a mouse send them, in the padel club (with a player of the live match, whose pill
 ## is over the match court), the soccer club and the office. Every touch has a new id, as iOS Safari sends them.
 ## - A tap on a pill and a click on it open that person's card, once, and pick nothing in the world (no other card, no
-##   room: no match view). A slow tap does the same, as a slow tap on the character picks them.
+##   room: no match view). A slow tap does the same, as a slow tap on the character picks them. A bot has no card.
 ## - A pinch with a finger on a pill, the first finger or the second, zooms, and opens no card.
 ## - A swipe that starts on a pill, and one from elsewhere over a pill, turn the camera, and open no card.
 ## - The mouse: a drag from a pill does not turn the camera (its press opens the card); a drag over a pill does.
@@ -12,6 +12,10 @@ extends Node
 ## - TV mode turned on with a finger down (on a free point, on a pill): the camera forgets the finger, whose release
 ##   it never sees; back from TV mode a tap is a tap again (not a pinch's second finger).
 ## - After each of them the camera keeps no finger or press, and at the end a tap on a free point still picks once.
+## - An open panel keeps what is pressed on it, with people and their pills behind it: nothing in the world is picked,
+##   and it stays open. A press beside a panel in the middle of the screen closes it, and picks nothing either.
+## - A club's card of my activity opens its panel, with a finger and the mouse, and picks nothing. And what the touches
+##   above did (turn, zoom, pick) is gone from its line of hints (HintLine).
 ## Each press on a pill waits until no other pill covers it (_press_at): the people walk, and a pill on top would take
 ## the finger.
 ## A scene, not a --script run (the app's autoloads). After an import:
@@ -31,8 +35,9 @@ var _blocked: Array[Rect2] = []     ## the screen's controls that take input (no
 
 
 func _ready() -> void:
-	await _app("res://demo/padel_feed.json", "the padel club", ["hana", "bob"])
-	await _app("res://demo/soccer.json", "the soccer club", ["ana", "ben"])
+	if OS.get_environment("TEST_ONLY") != "office":
+		await _app("res://demo/padel_feed.json", "the padel club", ["hana", "bob"])
+		await _app("res://demo/soccer.json", "the soccer club", ["ana", "ben"])
 	await _app("res://demo/feed.json", "the office", ["bob", "carol"])
 	print("test_pill_tap: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -447,6 +452,19 @@ func _app(feed: String, what: String, prefer: Array) -> void:
 			_check(rig.room_view.is_empty() and rig.following != null and rig.following.get("person_id") == who,
 				"%s: the camera follows %s, in no room's view ('%s')" % [what, who, rig.room_view])
 	var who := ids[0]
+	# a bot's name (here one of them plays the bot for a moment): the camera follows it, and the open card closes
+	if _w is SportWorld:
+		_w.pills.pill_clicked.emit(who)
+		var opened := _card()
+		var bot: OfficeCharacter = _w.characters[who]
+		rig.follow(null)
+		bot.person_id = "bot:quark"
+		_w.characters["bot:quark"] = bot
+		_w.pills.pill_clicked.emit("bot:quark")
+		_check(opened == who and _card().is_empty() and _hud.panel_kind().is_empty() and rig.following == bot,
+			"%s: a press on a bot's name opens no card, closes the one that is open ('%s'), and the camera follows the bot (%s)" % [what, opened, _state()])
+		_w.characters.erase("bot:quark")
+		bot.person_id = who
 	# a slow tap on a pill is a tap too, as on the character
 	await _reset()
 	var c := await _press_at(who)
@@ -552,7 +570,91 @@ func _app(feed: String, what: String, prefer: Array) -> void:
 	if free != Vector2.INF:
 		await _tap(free)
 		_check(_picks == 1 and _clean(), "%s: then a tap on a free point picks once in the world (%s)" % [what, _state()])
+	await _panels(what, who)
+	if _hud is WorldHud:
+		await _club_card(what)
 	m._leave_office()
 	await _frames(5)
 	m.queue_free()
 	await _frames(3)
+
+
+# --- panels and cards over the world ----------------------------------------------------------------------------------
+
+func _press(how: String, at: Vector2) -> void:
+	if how == "touch":
+		await _tap(at)
+		return
+	_button(at, true)
+	_button(at, false)
+	await _frames(3)
+
+
+## Nothing in the world was picked, and the camera is clean.
+func _none_picked() -> bool:
+	return _persons.is_empty() and _rooms.is_empty() and _picks == 0 and _clean()
+
+
+## A press on an open panel stays in it: the score's, in the middle over a dimmed world, and a person's card at the side.
+func _panels(what: String, who: String) -> void:
+	for open: Array in [["score", ""], ["card", who]]:
+		await _reset()
+		_hud.open_panel(open[0], open[1])
+		await _wait(0.6)   # it comes in, and its texts take their room
+		var panel := _hud._panel
+		var at := _on_sheet(panel, 3) if panel != null else [] as Array[Vector2]
+		_check(at.size() == 3, "%s: the panel %s is open, with places that are none of its buttons (%s)" % [what, open[0], at])
+		for how: String in ["touch", "mouse"]:
+			for p in at:
+				await _press(how, p)
+			_check(_hud._panel == panel and not panel.is_closing() and _none_picked(),
+				"%s: a %s on the panel %s stays in it: it picks nothing behind it, and the panel stays open (%s; '%s' is open)"
+				% [what, how, open[0], _state(), _hud.panel_kind()])
+	for how: String in ["touch", "mouse"]:
+		await _reset()
+		_hud.open_panel("score")
+		await _wait(0.6)
+		var frame := _hud._panel.frame.get_global_rect()
+		await _press(how, Vector2(frame.position.x * 0.5, frame.get_center().y))
+		await _wait(0.5)   # it fades, and then the HUD knows that it is gone
+		_check(_hud.panel_kind().is_empty() and _none_picked(), "%s: a %s beside the panel closes it, and picks nothing behind it (%s; '%s' is open)"
+			% [what, how, _state(), _hud.panel_kind()])
+
+
+## `n` places on a panel's frame, apart from each other, that are no button, field or row of its that takes a press:
+## those with a person or a pill behind them first.
+func _on_sheet(panel: Sheet, n: int) -> Array[Vector2]:
+	var own: Array[Rect2] = []
+	for c: Control in panel.frame.find_children("*", "Control", true, false):
+		if c.is_visible_in_tree() and (c is BaseButton or c is LineEdit or c is TextEdit or c is Range
+				or not c.gui_input.get_connections().is_empty()):
+			own.append(c.get_global_rect().grow(4.0))
+	var inside := panel.frame.get_global_rect().grow(-12.0)
+	var all: Array[Vector2] = []
+	var plain: Array[Vector2] = []
+	for y in 16:
+		for x in 10:
+			var p := inside.position + inside.size * Vector2((x + 0.5) / 10.0, (y + 0.5) / 16.0)
+			if own.any(func(r: Rect2) -> bool: return r.has_point(p)):
+				continue
+			if _on_pill(p, -4.0).is_empty() and not _near_person(p, 24.0):
+				plain.append(p)
+			else:
+				all.append(p)
+	all.append_array(plain)
+	var out: Array[Vector2] = []
+	for p in all:
+		if out.size() < n and out.all(func(o: Vector2) -> bool: return o.distance_to(p) > 50.0):
+			out.append(p)
+	return out
+
+
+func _club_card(what: String) -> void:
+	for how: String in ["touch", "mouse"]:
+		await _reset()
+		await _press(how, (_hud as WorldHud).activity_card.get_global_rect().get_center())
+		_check(_hud.panel_kind() == "activity" and _none_picked(), "%s: a %s on my activity opens its panel, and picks nothing (%s; '%s' is open)"
+			% [what, how, _state(), _hud.panel_kind()])
+	await _reset()
+	var left := (_hud as WorldHud).hints._left()
+	_check(left.is_empty() and not _hud._help.visible, "%s: who turned, zoomed and picked needs no hint for it (%s left)" % [what, left])

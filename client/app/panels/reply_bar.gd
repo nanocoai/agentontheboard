@@ -9,6 +9,8 @@ const TEXTS := {"yes": "👍 Yes, go ahead.", "no": "👎 Not now."}
 const MAX_CHARS := 1000
 const HIDE_S := 15 * 60
 
+signal drawn   ## the bar drew its state: the panel takes its new height (the box to write in is taller than the buttons)
+
 static var answered := {}     ## wait id -> unix time until which the wait stays hidden
 
 var hud: Hud
@@ -112,6 +114,7 @@ func _draw_state() -> void:
 		add_child(e)
 	if big and not url.is_empty() and _state != "writing":
 		add_child(_open_link(url))
+	drawn.emit()
 
 
 func _open_link(url: String) -> Button:

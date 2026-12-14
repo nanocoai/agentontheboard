@@ -4,6 +4,9 @@ extends Sheet
 ## answer) and "YOU ARE WAITING ON". Eight rows a section, then "+N more". A row over a day old is marked; a click
 ## opens the whole ask. The viewer can look at another person's waits ("Viewing: Bob", "↩ Me"); a guest picks
 ## who they are first (kept on this device).
+## In a world that counts activity, the proofs that wait for the viewer's Approve come first in "waiting on you", and the
+## viewer's own that wait in "you are waiting on" (ProofWaits: the feed says the viewer's own only); one press opens the
+## proof on the board.
 
 const ROWS := 8
 
@@ -15,7 +18,7 @@ func _init() -> void:
 	place = Place.LEFT
 	width = 430.0
 	title = "Waiting"
-	watch = PackedStringArray(["waits", "people", "viewer", "presence"])
+	watch = PackedStringArray(["waits", "people", "viewer", "presence", "activity"])
 	refresh_every = 30.0   # the ages move on, as the web's list does
 
 
@@ -33,15 +36,21 @@ func build() -> void:
 	var on := Hud.waits_on(viewing).filter(func(w: Dictionary) -> bool: return not ReplyBar.hidden(w))
 	var by := Feed.waits_by(viewing).filter(func(w: Dictionary) -> bool: return not ReplyBar.hidden(w))
 	var you := viewing == me
-	var who := Words.name_of(viewing)
-	set_titles("Waiting", ("%d waiting on you · you wait on %d" if you else "%d waiting on " + who + " · " + who + " waits on %d") % [on.size(), by.size()])
+	var proofs := ProofWaits.to_approve() if you else ([] as Array[Dictionary])
+	var held := ProofWaits.mine_held() if you else ([] as Array[Dictionary])
+	var who := WorldWords.name_in(Words.name_of(viewing))   # in sentences only
+	var to_you := on.size() + proofs.size()
+	var by_you := by.size() + held.size()
+	set_titles("Waiting", "%d waiting on you · you wait on %d" % [to_you, by_you] if you
+		else WorldWords.sentence("%d waiting on %s · %s waits on %d" % [to_you, who, who, by_you]))
 	var bar := Ui.hbox(8)
 	bar.add_child(Ui.label("Viewing:", "Muted"))
 	var pick := OptionButton.new()
 	pick.focus_mode = Control.FOCUS_NONE
 	var ids := _people()
 	for i in ids.size():
-		pick.add_item(Words.full_name(ids[i]) + ("  (you)" if ids[i] == me else ""), i)
+		var name := Words.full_name(ids[i])
+		pick.add_item(WorldWords.sentence(WorldWords.name_in(name) + "  (you)") if ids[i] == me else name, i)
 		if ids[i] == viewing:
 			pick.select(i)
 	pick.item_selected.connect(func(i: int) -> void:
@@ -55,27 +64,31 @@ func build() -> void:
 			viewing = me
 			rebuild()))
 	body.add_child(bar)
-	_section("on", ("Waiting on you" if you else "Waiting on " + who) + " · %d" % on.size(), on, true, you)
-	if on.is_empty():
-		body.add_child(Sheet.none("✅  Nobody is waiting on you." if you else "✅  Nobody is waiting on %s." % who))
-	_section("by", ("You are waiting on" if you else who + " is waiting on") + " · %d" % by.size(), by, false, false)
-	if by.is_empty():
-		body.add_child(Sheet.none("Nothing open." if you else "%s is not waiting on anyone." % who))
+	_section("on", WorldWords.sentence(("Waiting on you" if you else "Waiting on " + who) + " · %d" % to_you), on, true, you, proofs)
+	if on.is_empty() and proofs.is_empty():
+		body.add_child(Sheet.none("✅  Nobody is waiting on you." if you else WorldWords.sentence("✅  Nobody is waiting on %s." % who)))
+	_section("by", WorldWords.sentence(("You are waiting on" if you else who + " is waiting on") + " · %d" % by_you), by, false, false, held)
+	if by.is_empty() and held.is_empty():
+		body.add_child(Sheet.none("Nothing open." if you else WorldWords.sentence("%s is not waiting on anyone." % who)))
 
 
-func _section(key: String, heading: String, list: Array, on_viewer: bool, can_answer: bool) -> void:
-	if list.is_empty():
-		body.add_child(Sheet.caption(heading))
-		return
-	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.get("since", "")) < String(b.get("since", "")))
+## A section: its heading, then `proofs` (the first posted first), then the waits, the oldest first; ROWS of each, and
+## "+N more" for the rest.
+func _section(key: String, heading: String, list: Array, on_viewer: bool, can_answer: bool, proofs: Array[Dictionary] = []) -> void:
 	body.add_child(Sheet.caption(heading))
-	var n := list.size() if _all.get(key, false) else mini(list.size(), ROWS)
-	for i in n:
-		body.add_child(_row(list[i], on_viewer, can_answer))
-	if list.size() > n:
-		body.add_child(Ui.button("+%d more" % (list.size() - n), "Ghost", func() -> void:
+	var most := maxi(proofs.size(), list.size()) if _all.get(key, false) else ROWS
+	for p in proofs.slice(0, most):
+		body.add_child(_proof_row(p, on_viewer))
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.get("since", "")) < String(b.get("since", "")))
+	for w: Dictionary in list.slice(0, most):
+		body.add_child(_row(w, on_viewer, can_answer))
+	var rest := maxi(0, proofs.size() - most) + maxi(0, list.size() - most)
+	if rest > 0:
+		var more := Ui.button("+%d more" % rest, "Ghost", func() -> void:
 			_all[key] = true
-			rebuild()))
+			rebuild())
+		more.name = "More_" + key
+		body.add_child(more)
 
 
 func _row(w: Dictionary, on_viewer: bool, can_answer: bool) -> Control:
@@ -89,8 +102,8 @@ func _row(w: Dictionary, on_viewer: bool, can_answer: bool) -> Control:
 	else:
 		var names := PackedStringArray()
 		for t in w.get("to", []):
-			names.append(Words.name_of(String(t)))
-		other = "→ " + ", ".join(names)
+			names.append(WorldWords.name_in(Words.name_of(String(t))))
+		other = WorldWords.sentence("→ " + ", ".join(names))
 	var nl := Ui.label(other, "Heading")
 	nl.add_theme_font_size_override("font_size", 14)
 	top.add_child(nl)
@@ -128,6 +141,37 @@ func _row(w: Dictionary, on_viewer: bool, can_answer: bool) -> Control:
 		bar.thread_link = false   # the row has it
 		v.add_child(bar)
 	var box := Ui.panel("RowHot" if hours > 24.0 else "Row", v)
+	return box
+
+
+## A proof that waits (on_viewer: for the viewer's Approve; else the viewer's own): what it is and what to do; the whole
+## row opens it on the board.
+func _proof_row(p: Dictionary, on_viewer: bool) -> Control:
+	var thread := String(p["thread"])
+	var v := Ui.vbox(4)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var l := Ui.label(ProofWaits.ask_words(p) if on_viewer else ProofWaits.held_words(p), "Heading", true)
+	l.name = "Says"
+	l.add_theme_font_size_override("font_size", 14)
+	v.add_child(l)
+	var foot := Ui.hbox(8)
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hours := Words.hours_since(String(p["at"]))
+	var age := Ui.label("%s · waiting %s" % [ActivityApi.day_name(String(p["date"])), Words.since(String(p["at"]))], "Small")
+	age.add_theme_color_override("font_color", Ui.GOLD if hours > 8.0 else Ui.MUTED)
+	foot.add_child(age)
+	foot.add_child(Ui.spacer())
+	var go := Ui.label("Open it ›", "Small")
+	go.add_theme_color_override("font_color", Ui.LINK)
+	foot.add_child(go)
+	v.add_child(foot)
+	var icon := Ui.label("📸" if p["source"] != "peer" else "🙋", "")
+	icon.add_theme_font_size_override("font_size", 22)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var box := Sheet.row([icon, v], on_viewer)
+	Sheet.on_tap(box, func() -> void: hud.open_panel("board", thread))
+	box.name = "Proof_" + thread
+	box.tooltip_text = WorldWords.of("Open the proof on the board")
 	return box
 
 

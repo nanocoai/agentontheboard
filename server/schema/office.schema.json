@@ -141,7 +141,7 @@
           "additionalProperties": false,
           "properties": {
             "fill_to": { "type": "integer", "minimum": 0, "maximum": 11, "description": "Players a side: bots take the empty places." },
-            "level": { "enum": ["easy", "normal", "hard"] }
+            "level": { "enum": ["easy", "normal", "hard"], "description": "How good the bots are next to the people: as good as they are, a whole team of bots a little weaker (easy) or better (hard). Up to the level's own number, so fitter people win more." }
           }
         },
         "calendar": {

@@ -7,44 +7,39 @@
 #     client/tests/run_android.sh
 # APK=/path/to/agent-office-tests.apk installs a tests build made before instead (then GODOT is not needed).
 # The tests build runs the Mobile renderer on Vulkan, as the app does on a phone (the preset's command line), and the
-# sport worlds' checks (tests/world_checks.gd) open the soccer club and its match in it. WANT_RENDERER=mobile fails
+# worlds' checks (tests/world_checks.gd) open the clubs, the classroom and the office in it. WANT_RENDERER=mobile fails
 # the run when the device drew with another renderer (Godot falls back to OpenGL where Vulkan does not start).
 # Health Connect: the test app starts with no permission, and the checks open Health Connect's own permission screen
 # as the app's consent screen does; this script taps "Allow all" and Allow on it with UI Automator (through adb: it
 # works on an emulator with no window), and the checks then read the last 7 days. HEALTH=granted allows the test app
 # beforehand instead (adb), as a person who allowed it in Health Connect itself: then no screen opens.
+# Android's Back (the office's checks): this script presses the key each time the log asks for it. The app closes its
+# open menu with the first; the second puts it in the background, and the script starts it again as the launcher's icon
+# does. Its process must live on: a Back that ends the app fails the run.
 # The log goes to client/build/test-logs/on_device.log, and the result and the pictures to
 # client/build/test-logs/on-device/: on-device.json, each view's picture as the app saw it (<view>.png) and the
 # device's own screenshot taken while the app held that view (<view>-screen.png). The frame rates are printed for
 # information only. Exit status 0 when every check passed and the log has no shader or script error; 3 when adb did
 # not reach the device, or could not install or start the app (the phone builds workflow tries those once more on a
 # new emulator). A run that fails also keeps the device's whole log (logcat-all.txt there); one whose app stops before
-# its result fails at once, and so does one whose log has no new line for 10 minutes (TEST_QUIET_S: a frozen app),
-# after a dump of the app's threads (threads.txt there).
-# FREEZE_RETRY=1 (the phone builds workflow sets it): an app that froze in a world (Godot's loading deadlock,
-# godotengine/godot#125817, decision 98) gets one more start instead. The script keeps its threads (threads.txt),
-# prints a GitHub warning that names the world, stops the app and starts it again from that world, with its data (the
-# shaders the first try compiled stay in its cache; tests/on_device.gd leaves out the checks the first try ran, and
-# their lines stay in the log). A second freeze fails the run (its threads: threads-2.txt), and so does a check that
-# failed in the first try. A warm start (WARM_START) never gets one more start: it compiles no shaders, so a freeze
-# there would mean its loads spread over the worker pool are not safe (decision 98), and it fails at once. In CI
-# ($GITHUB_STEP_SUMMARY) each freeze also gets a line in the job's summary: where, when, and its threads' file.
-# tests/test_run_android.sh checks this with a stand-in for adb.
+# its result fails at once, and so does one whose log has no new line for 10 minutes (TEST_QUIET_S: a frozen app, as in
+# Godot's loading deadlock, godotengine/godot#125817, decision 98), after a dump of the app's threads (threads.txt
+# there); in CI ($GITHUB_STEP_SUMMARY) the freeze also gets a line in the job's summary: where, when, and its threads'
+# file. A frozen app gets no second start: a phone gives it none either. tests/test_run_android.sh checks this with a
+# stand-in for adb.
 # WARM_START=soccer or padel: a second start of that world alone, after a run of this script on the same device: no
 # export, no install and no pm clear, so the app keeps that run's data (its shader cache, and the note that the world's
-# pipelines were built, decision 98). The world must start warm: no warm-up, its loads spread over the worker pool, as
+# pipelines were built, decision 98). The world must start warm: no warm-up, and no frame between its loads, as
 # on most starts on a phone (tests/world_checks.gd: its load and first view). Its log and pictures go to
 # client/build/test-logs/on_device-warm.log and on-device-warm/.
-# WORLDS=soccer, padel or school (all three by default): the worlds to check (CI checks each world on its own
-# emulator). The app reads them from files/on-device-worlds.txt and keeps it, so a second start after a freeze checks
-# the same worlds. A warm start checks its own world only.
+# WORLDS=soccer, padel, school or office (all four by default): the worlds to check (CI checks each world on its own
+# emulator). The app reads them from files/on-device-worlds.txt. A warm start checks its own world only.
 # Times: at its end (also when it fails, once the app started) the script lists the times the checks measured (a
 # club's load, the soccer match's warm-up: tests/world_checks.gd's "worlds: time" lines, with their soft lines,
 # world_checks.gd's SOFT_S) and the whole run's (from the install to the result; its soft line: TEST_SOFT_S, none
 # without it), each with its soft line and its limit. A time past its soft line still passes (the limits stay as they
 # are), but gets a GitHub warning, and in CI ($GITHUB_STEP_SUMMARY) the job summary has a table of every time on every
-# run, so a run twice as slow shows while the checks stay green (decision 98). After a freeze, the times of the first
-# try say so ("(first try)"): the second start measures the world it froze in again.
+# run, so a run twice as slow shows while the checks stay green (decision 98).
 set -u
 case "${WARM_START:-}" in
   ""|soccer|padel) ;;
@@ -55,8 +50,8 @@ set -f   # the names as words, never as file names
 WORLDS=$(echo ${WORLDS:-})
 for w in $WORLDS; do
   case "$w" in
-    soccer|padel|school) ;;
-    *) echo "FAIL WORLDS is soccer, padel, school or some of them, not $WORLDS"; exit 2 ;;
+    soccer|padel|school|office) ;;
+    *) echo "FAIL WORLDS is soccer, padel, school, office or some of them, not $WORLDS"; exit 2 ;;
   esac
 done
 set +f
@@ -156,14 +151,12 @@ device_log() {
     "$OUT/logcat-all.txt" | tail -30
   echo "the device's whole log: client/$OUT/logcat-all.txt"
 }
-# dump_threads: every thread's stack in the app, to $OUT/threads.txt (a second dump: threads-2.txt; debuggerd needs
-# root: the emulator's Google APIs image has su), and for each thread that runs Godot's code, its first three frames
-# outside the C library
+# dump_threads: every thread's stack in the app, to $OUT/threads.txt (debuggerd needs root: the emulator's Google APIs
+# image has su), and for each thread that runs Godot's code, its first three frames outside the C library
 dumped=""   # the file dump_threads wrote ("" when the app had no process)
 dump_threads() {
   local pid f="$OUT/threads.txt"
   dumped=""
-  [ -e "$f" ] && f="$OUT/threads-2.txt"
   pid=$("$ADB" shell pidof "$PKG" 2>/dev/null | tr -d '\r')
   [ -n "$pid" ] || { echo "the app has no process: no threads to dump"; return; }
   { "$ADB" shell su 0 debuggerd -b "$pid" || "$ADB" shell debuggerd -b "$pid"; } > "$f" 2>&1
@@ -183,45 +176,36 @@ world_name() {
     soccer) w="the soccer club" ;;
     padel) w="the padel club" ;;
     school) w="the classroom" ;;
+    office) w="the office" ;;
   esac
   echo "$w${WARM_START:+ (a warm second start)}"
 }
 # freeze_note: a line in CI's job summary ($GITHUB_STEP_SUMMARY, when it is set) for a freeze: where, when (the
-# runner's clock, and the time since the app's start), its threads' file, and what came next ($1)
+# runner's clock, and the time since the app's start), and its threads' file
 freeze_note() {
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] || return 0
-  grep -q '^### The app froze' "$GITHUB_STEP_SUMMARY" 2>/dev/null || printf '%s\n\n%s\n\n' "### The app froze" \
-    "Godot's loading deadlock (godotengine/godot#125817, decision 98): the app's log had no new line for $QUIET s." \
-    >> "$GITHUB_STEP_SUMMARY"
   local place="before the worlds"
   [ -z "${where:-}" ] || place="in $where"
-  echo "- The app froze $place at $(date -u +%H:%M:%S) UTC, $((SECONDS - start)) s after its start. Its threads: ${dumped:-none (the app had no process)}. $1" \
+  printf '%s\n\n%s\n\n%s\n\n' "### The app froze" \
+    "The app's log had no new line for $QUIET s, as in Godot's loading deadlock (godotengine/godot#125817, decision 98)." \
+    "- The app froze $place at $(date -u +%H:%M:%S) UTC, $((SECONDS - start)) s after its start. Its threads: ${dumped:-none (the app had no process)}." \
     >> "$GITHUB_STEP_SUMMARY"
 }
-# start_from: tells the app where to start (tests/on_device.gd reads files/on-device-from.txt as it starts): a world,
-# and "warm" after it for a warm second start. Answers 0 when the app's file says so.
-start_from() {
-  "$ADB" shell "run-as $PKG sh -c 'mkdir -p files && echo $1 > files/on-device-from.txt'"
-  [ "$("$ADB" shell "run-as $PKG cat files/on-device-from.txt" 2>/dev/null | tr -d '\r')" = "$1" ]
-}
-# tell_worlds: the worlds this run checks (WORLDS), in the app's files (tests/on_device.gd reads
-# files/on-device-worlds.txt and keeps it). Answers 0 when the app's file says so.
-tell_worlds() {
-  "$ADB" shell "run-as $PKG sh -c 'mkdir -p files && echo $WORLDS > files/on-device-worlds.txt'"
-  [ "$("$ADB" shell "run-as $PKG cat files/on-device-worlds.txt" 2>/dev/null | tr -d '\r')" = "$WORLDS" ]
+# tell: a word for the app, in one of its files (tests/on_device.gd reads them as it starts): on-device-warm.txt, the
+# world of a warm second start, or on-device-worlds.txt, the worlds to check. Answers 0 when the app's file says so.
+tell() {
+  "$ADB" shell "run-as $PKG sh -c 'mkdir -p files && echo $2 > files/$1'"
+  [ "$("$ADB" shell "run-as $PKG cat files/$1" 2>/dev/null | tr -d '\r')" = "$2" ]
 }
 
 # times_report: the times (see the top), once the app has started: a line for each, a GitHub warning for each one past
-# its soft line, and in CI a table of them all in the job summary. The log's lines up to retry_line are the first
-# try's, when a freeze started the app once more.
+# its soft line, and in CI a table of them all in the job summary.
 app_started=""
-retry_line=0
 times_report() {
   [ -n "$app_started" ] || return 0
-  local n key took soft limit what rows="" over=0 cell
-  while IFS='|' read -r n key took soft limit what; do
+  local key took soft limit what rows="" over=0 cell
+  while IFS='|' read -r key took soft limit what; do
     [ -n "$key" ] || continue
-    [ "$n" -gt 0 ] && [ "$n" -le "$retry_line" ] && what="$what (first try)"
     cell="$took s"
     if [ "$soft" != "-" ] && awk -v a="$took" -v b="$soft" 'BEGIN { exit !(a > b) }'; then
       over=$((over + 1))
@@ -231,19 +215,19 @@ times_report() {
     [ "$soft" = "-" ] || soft="$soft s"
     echo "time: $what: $took s (soft line: $soft, limit: $limit s)"
     rows="$rows| $what | $cell | $soft | $limit s |"$'\n'
-  done < <({ grep -n -o -E "worlds: time [a-z_]+ [0-9.]+ s, soft line [0-9-]+ s, limit [0-9]+ s: .*" "$log" 2>/dev/null \
+  done < <({ grep -o -E "worlds: time [a-z_]+ [0-9.]+ s, soft line [0-9-]+ s, limit [0-9]+ s: .*" "$log" 2>/dev/null \
       | tr -d '\r' \
-      | sed -E 's/^([0-9]+):worlds: time ([a-z_]+) ([0-9.]+) s, soft line ([0-9-]+) s, limit ([0-9]+) s: (.*)$/\1|\2|\3|\4|\5|\6/'
-    echo "0|run|$((SECONDS - run_t0))|${TEST_SOFT_S:--}|$LIMIT|the whole run, to the result"; })
+      | sed -E 's/^worlds: time ([a-z_]+) ([0-9.]+) s, soft line ([0-9-]+) s, limit ([0-9]+) s: (.*)$/\1|\2|\3|\4|\5/'
+    echo "run|$((SECONDS - run_t0))|${TEST_SOFT_S:--}|$LIMIT|the whole run, to the result"; })
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] || return 0
   local title
   if [ -n "${WARM_START:-}" ]; then
     title=$(world_name "$WARM_START")
   else
     case "$WORLDS" in
-      soccer|padel|school) title=$(world_name "$WORLDS") ;;
+      soccer|padel|school|office) title=$(world_name "$WORLDS") ;;
       "soccer padel") title="the soccer and padel clubs" ;;
-      *) title="the worlds: ${WORLDS:-soccer padel school}" ;;
+      *) title="the worlds: ${WORLDS:-soccer padel school office}" ;;
     esac
   fi
   {
@@ -259,11 +243,11 @@ times_report() {
 "$ADB" logcat -s godot:V > "$log" 2>/dev/null &
 logcat=$!
 trap 'kill $logcat 2>/dev/null; times_report' EXIT
-if [ -n "${WARM_START:-}" ] && ! start_from "$WARM_START warm"; then
+if [ -n "${WARM_START:-}" ] && ! tell on-device-warm.txt "$WARM_START"; then
   echo "FAIL adb could not tell the app to start $(world_name "$WARM_START")"
   exit 3
 fi
-if [ -n "$WORLDS" ] && [ -z "${WARM_START:-}" ] && ! tell_worlds; then
+if [ -n "$WORLDS" ] && [ -z "${WARM_START:-}" ] && ! tell on-device-worlds.txt "$WORLDS"; then
   echo "FAIL adb could not tell the app its worlds ($WORLDS)"
   exit 3
 fi
@@ -280,8 +264,8 @@ heard_size=0
 asked=""     # when the checks asked Health Connect (seconds), "" before
 allowed=0
 taken=" "    # the views whose screenshot was taken
-tries=1      # the app's starts (FREEZE_RETRY: 2 after a freeze)
-froze_in=""  # the world the first try froze in
+backs=0      # how often Back was pressed
+returns=0    # how often the app was started again from the background
 while :; do
   grep -q -E "on-device: [0-9]+ checks, [0-9]+ failed" "$log" && break
   if ! kill -0 $logcat 2>/dev/null; then   # adb's server went away (and came back): read on from the last line
@@ -307,6 +291,26 @@ while :; do
     "$ADB" exec-out screencap -p > "$OUT/$v-screen.png" 2>/dev/null || rm -f "$OUT/$v-screen.png"
     taken="$taken$v "
   done
+  # Android's Back (tests/world_checks.gd, _back). sort -u: a line can come twice after adb's server went away
+  asks=$(grep "on-device: press Back" "$log" | sort -u | grep -c .)
+  if [ "$asks" -gt $backs ]; then
+    backs=$asks
+    "$ADB" shell input keyevent KEYCODE_BACK
+  fi
+  away=$(grep "on-device: in the background" "$log" | sort -u | grep -c .)
+  if [ "$away" -gt $returns ]; then
+    returns=$away
+    sleep 2   # a moment away
+    if gone && sleep 1 && gone; then
+      echo "FAIL Android's Back ended the app"
+      tail -n 20 "$log"
+      device_log
+      exit 1
+    fi
+    echo "Android's Back put the app in the background; it starts again from the launcher"
+    "$ADB" shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
+      -n "$PKG/com.godot.game.GodotAppLauncher" > /dev/null
+  fi
   # the app stopped before its result (a crash, or Android closed it): fail now, not at the time limit. Only when adb
   # answers, three times in a row (on a computer, another program's adb kill-server stops adb for a moment)
   if [ $((SECONDS - start)) -ge 20 ] && gone; then
@@ -323,8 +327,7 @@ while :; do
     exit 1
   fi
   # a frozen app (its main thread waits forever, as in Godot's loading deadlock, decision 98) writes nothing more: fail
-  # after QUIET seconds of silence, with its threads, rather than at the time limit. With FREEZE_RETRY=1, a first
-  # freeze in a world starts the app once more, from that world; never a warm start's
+  # after QUIET seconds of silence, with its threads, rather than at the time limit
   size=$(wc -c < "$log")
   if [ "$size" -ne "$heard_size" ]; then
     heard_size=$size
@@ -332,31 +335,10 @@ while :; do
   elif [ $((SECONDS - heard)) -ge "$QUIET" ]; then
     world=$(grep -o -E "on-device: world [a-z]+" "$log" | tail -1 | awk '{print $3}')
     where=${world:+$(world_name "$world")}
-    if [ "${FREEZE_RETRY:-}" = 1 ] && [ $tries -eq 1 ] && [ -n "$world" ] && [ -z "${WARM_START:-}" ]; then
-      echo "the app froze in $where: its log has had no new line for $QUIET s, $((SECONDS - start)) s after its start"
-      tail -n 20 "$log"
-      dump_threads
-      echo "::warning title=The app froze::The app froze in $where (Godot's loading deadlock, godotengine/godot#125817, decision 98): no log line for $QUIET s. Its threads are in threads.txt. Once more, from $where."
-      freeze_note "The app started once more, from there."
-      retry_line=$(( $(wc -l < "$log") ))   # the times in the log so far are the first try's (times_report)
-      "$ADB" shell am force-stop "$PKG"
-      if ! start_from "$world"; then
-        echo "FAIL adb could not tell the app to start from $where"
-        exit 3
-      fi
-      "$ADB" shell am start -n "$PKG/com.godot.game.GodotAppLauncher" > /dev/null || { echo "FAIL adb start"; exit 3; }
-      tries=2
-      froze_in=$world
-      start=$SECONDS
-      heard=$SECONDS
-      gone_n=0
-      sleep 1
-      continue
-    fi
     echo "FAIL the app's log has had no new line for $QUIET s, $((SECONDS - start)) s after its start${where:+, in $where}"
     tail -n 20 "$log"
     dump_threads
-    freeze_note "The run fails."
+    freeze_note
     device_log
     exit 1
   fi
@@ -382,18 +364,10 @@ for v in $(grep -o -E "on-device: view [a-z_]+" "$log" | awk '!seen[$3]++ {print
 done
 echo "pictures in client/$OUT: $(ls "$OUT" | grep -c '\.png$')"
 "$ADB" shell rm -f /sdcard/agent-office-window.xml
-[ $tries -eq 1 ] || echo "two tries: the first froze in $(world_name "$froze_in"), the second started from it"
 status=0
 grep -q -E "on-device: [0-9]+ checks, 0 failed" "$log" || status=1
-# a check that failed in a first try that froze (the second try's count leaves it out)
-if [ $status -eq 0 ] && grep -q -E " godot +: FAIL " "$log"; then
-  echo "FAIL a check failed in the first try:"
-  grep -E " godot +: FAIL " "$log" | sed -E 's/^.* godot +: //' | head -10
-  status=1
-fi
 # an error the app's own error log could not see (before its first scene, or in the engine's own messages); as
-# tests/run.sh, a script error fails the run even when the checks say 0 failed (it stops a check part way). The log
-# holds both tries of a retry, and a warm start has its own: every run is checked
+# tests/run.sh, a script error fails the run even when the checks say 0 failed (it stops a check part way)
 if grep -E "SCRIPT ERROR|SHADER ERROR|Parse Error|Failed to load script|shader compilation failed|Error compiling" "$log" \
     | sed -E 's/^.* godot +: //' | head -20 | grep .; then
   echo "FAIL shader or script errors in the log"

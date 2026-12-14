@@ -5,6 +5,9 @@ extends RefCounted
 
 ## Hosts that are this computer: plain http is allowed for them only.
 const LOOPBACK := ["127.0.0.1", "localhost", "[::1]"]
+## The way on when an address is no office's: many people who type one hold an invite, and an invite is a page to open in
+## the browser, whoever sent it.
+const INVITE_HELP := "If someone sent you an invite link, open it in your browser first."
 ## Characters that do not show, or that change how the text around them reads (hidden_char): Unicode's format
 ## characters (Cf: the soft hyphen, zero-width ones, direction marks, embeddings, overrides and isolates, the byte
 ## order mark, tags, ...) and the line and paragraph separators (Zl, Zp), as ranges.
@@ -28,16 +31,16 @@ static func from_input(text: String) -> Dictionary:
 	for ch in s:
 		var c := ch.unicode_at(0)
 		if c <= 32 or c == 127 or c in SPACES:
-			return _bad("An office address has no spaces.")
+			return _bad("An office address has no spaces. " + INVITE_HELP)
 		if hidden_char(c):   # it could make the address read as another one
 			return _bad("This address has a hidden character in it. Type the address, or copy it again.")
 	if not s.contains("://"):
 		s = "https://" + s
 	var parts := parse(s)
 	if parts.is_empty():
-		return _bad("That is not a web address.")
+		return _bad("That is not a web address. " + INVITE_HELP)
 	if parts["scheme"] != "https" and parts["scheme"] != "http":
-		return _bad("An office address starts with https://.")
+		return _bad("An office address starts with https://. " + INVITE_HELP)
 	if parts["scheme"] == "http" and not is_loopback(parts["host"]):
 		return _bad("Use an https address. Plain http is only for an office on this computer.")
 	var path := String(parts["path"])
@@ -49,10 +52,11 @@ static func from_input(text: String) -> Dictionary:
 
 ## {scheme, host, port, path} of an absolute http(s) or ws(s) URL, or {} when it is not one. The host is
 ## lowercase (an IPv6 address keeps its brackets); port is 0 when the URL gives none. A URL with a user name or
-## password is refused (it could hide the real host from a person).
-static func parse(url: String) -> Dictionary:
+## password is refused (it could hide the real host from a person), and so is one with a line break (a request would
+## say more than its address). A host has letters, digits, dots, hyphens and the characters of `also`.
+static func parse(url: String, also := "") -> Dictionary:
 	var i := url.find("://")
-	if i <= 0:
+	if i <= 0 or url.contains("\n") or url.contains("\r"):
 		return {}
 	var scheme := url.left(i).to_lower()
 	if not scheme in ["http", "https", "ws", "wss"]:
@@ -90,7 +94,7 @@ static func parse(url: String) -> Dictionary:
 		return {}
 	if not host.begins_with("["):
 		for ch in host:
-			if not (ch in "abcdefghijklmnopqrstuvwxyz0123456789.-"):
+			if not (ch in "abcdefghijklmnopqrstuvwxyz0123456789.-" + also):
 				return {}
 	return {"scheme": scheme, "host": host, "port": port, "path": path}
 

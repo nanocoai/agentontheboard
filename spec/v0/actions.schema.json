@@ -47,7 +47,7 @@
           }
         },
         { "if": { "properties": { "type": { "const": "request" } } }, "then": { "required": ["text"], "properties": { "kind": { "enum": ["feature", "bug", "other"] }, "text": { "type": "string", "maxLength": 2000 } } } },
-        { "if": { "properties": { "type": { "const": "challenge" } } }, "then": { "required": ["person"], "properties": { "person": { "type": "string" }, "stake": { "type": "integer", "minimum": 0 } } } },
+        { "if": { "properties": { "type": { "const": "challenge" } } }, "then": { "required": ["person"], "properties": { "person": { "type": "string" }, "stake": { "type": "integer", "minimum": 0, "description": "Coins each player bets. 0: a friendly game, where the feed's matches.rules.friendly says so." } } } },
         { "if": { "properties": { "type": { "enum": ["accept", "decline"] } } }, "then": { "required": ["challenge"], "properties": { "challenge": { "type": "string" } } } },
         {
           "if": { "properties": { "type": { "const": "match_result" } } },
@@ -60,7 +60,7 @@
           }
         },
         { "if": { "properties": { "type": { "const": "buy_collectible" } } }, "then": { "required": ["card"], "properties": { "card": { "type": "string" } } } },
-        { "if": { "properties": { "type": { "const": "practice" } } }, "then": { "properties": { "level": { "enum": ["easy", "normal", "hard"], "description": "The bot team's level (default normal). A practice match against bots, now (spec/docs/matches.md)." } } } },
+        { "if": { "properties": { "type": { "const": "practice" } } }, "then": { "properties": { "level": { "enum": ["easy", "normal", "hard"], "description": "How good the team of bots is next to the player's own team: easy (a little weaker), normal (the same, the default) or hard (better), up to the level's own number. A practice match against bots, now (spec/docs/matches.md)." } } } },
         {
           "if": { "properties": { "type": { "const": "ask_why" } } },
           "then": {

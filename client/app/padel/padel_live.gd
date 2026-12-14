@@ -8,19 +8,27 @@ extends Node
 ##
 ## The lobby waits for the other player (3 minutes by default), and up to 15 s for the office's socket; then, or when
 ## the person asks, or when the other leaves, or when the office refuses the room, the match is against the other's
-## agent run by the computer (its result counts too). The host's computer plays a guest who sends nothing for 8 s,
-## until they are back.
+## agent run by the computer (its result counts too). The host's computer plays for a guest who left the match, at once,
+## and for one who sends nothing for 8 s, until they are back.
+##
+## The end (over): nobody needs the other screen any more, so neither says a word of a lost one, of the other's leaving
+## or of the closed room. The guest sends nothing from then on, the host's last snapshots go out for END_SEND_MS. A
+## guest whose host is gone before that takes the end from the feed, once the office has the match's result (result).
 
 const HI_EVERY_MS := 1300
 const DROP_MS := 8000
 const BACK_MS := 1500
 const LOST_MS := 8000
+const END_SEND_MS := 4000          ## the host's snapshots after the end: the last effects, and a slow connection
+const SLOW_MS := 250.0             ## a round trip longer than this is a slow connection (PadelGame.badge_text)
 const SEND_GAP_MS := 34
 const SNAP_MAX := 3800
 const QUEUE_MAX := 30
 const EV_MAX := 14
 const LINK_WAIT_MS := 15000        ## the lobby waits this long for the office's live socket (just opened, reconnecting)
 const LINK_SOON := ["connecting", "signing_in", "loading", "reconnecting", "polling"]
+const NEXT_MS := 500               ## no word on the other's connection for this long: their next one counts (_hears)
+const BESIDE_MS := 2000            ## two of their connections that both spoke for this long are two devices
 
 var game: PadelGame
 var transport: Callable            ## tests: where messages go instead of the office's socket ({match, seq, state})
@@ -31,6 +39,7 @@ var peer := ""
 var peer_conn := ""
 var peer_seen := false
 var peer_left := false
+var _left := false                 ## this person left the match: nothing goes out after the goodbye (leave)
 var rtt := 0.0
 var sent := 0
 var got := 0
@@ -47,6 +56,7 @@ var _pt := 0.0
 var _pt_rx_ms := 0
 var _dropped := false
 var _smash_seen := -1
+var _end_ms := 0                   ## when the host's match ended (0: not yet)
 # the guest's side
 var _smashes := 0
 var _send_now := false
@@ -57,10 +67,14 @@ var _opp_v := Vector2.ZERO
 var _host_view := Vector2.ZERO
 var _ball: PadelSim.Ball
 var _ball_err := Vector3.ZERO
+var _held := false                 ## the host's last message told a hold of the ball (a smash, a power shot)
+var _hold_new := false             ## and no frame has drawn that hold yet (after_draw)
 var _rtts: Array[float] = []
 var _ended_seen := false
 var _lost := false
 var _link_seen_ms := 0
+var _conns := {}                   ## the other's connections: when each was first heard (_hears)
+var _heard_ms := 0                 ## when their last message that counted came
 
 
 ## Into the lobby. host: the challenger (the office passes it); else the smaller id hosts.
@@ -79,11 +93,11 @@ func start(g: PadelGame, host: String, wait_min: float) -> void:
 	_link_seen_ms = Time.get_ticks_msec()
 	if not transport.is_valid():
 		if OfficeActions.local or not (Link.state == "live" or Link.state in LINK_SOON):
-			fallback(g.world_text("Live play isn't available here. You play %s's AI instead.", [g.agent_of(peer).name]))
+			fallback(g.world_text("Live play isn't available here. You play %s's AI instead.", [WorldWords.name_in(String(g.agent_of(peer).name))]))
 			return
 		Link.match_message.connect(_on_message)
 	g.hud.clear_ticker()
-	g.hud.say("Live match! Waiting for %s to open the game…" % g.agent_of(peer).owner)
+	g.hud.say(WorldWords.sentence("Live match! Waiting for %s to open the game…" % WorldWords.name_in(String(g.agent_of(peer).owner))))
 	Bench.milestone("padel_lobby", {"match": match_id, "role": "host" if is_host else "guest", "peer": peer})
 	_hi()
 
@@ -97,7 +111,24 @@ func drives_sim() -> bool:
 	return not is_host and game.screen == "match" and game.mode == "live"
 
 
+## Whether the match has ended on this screen.
+func over() -> bool:
+	return game.screen == "match" and game.sim.state == "end"
+
+
+## This match's result as the office has it (the feed's matches.results), {} while it has none.
+func result() -> Dictionary:
+	var m: Variant = Feed.snapshot.get("matches")
+	var all: Variant = (m as Dictionary).get("results") if m is Dictionary else null
+	for r: Variant in all if all is Array else []:
+		if r is Dictionary and String((r as Dictionary).get("match", "")) == match_id:
+			return r
+	return {}
+
+
 func _send(state: Dictionary) -> void:
+	if _left:
+		return
 	_seq += 1
 	sent += 1
 	var m := {"match": match_id, "seq": _seq, "state": state}
@@ -116,19 +147,37 @@ func _hi() -> void:
 		_send({"k": "hi", "role": "h" if is_host else "g"})
 
 
+## Whether a message on this connection of the other player counts. One connection does at a time: they may have the
+## match open on two devices. But their app gets a new one in the middle of a match too: when it renews its sign-in (in
+## a hosted world every nine minutes), after a lost line, after a sleep, or as their page is loaded again. The new one
+## counts after NEXT_MS without a word on the old one: a screen that is there speaks 20 times a second. One that was
+## there beside it is a second device, or the old one itself with a late message: it has to wait for DROP_MS.
+func _hears(conn: String) -> bool:
+	var now := Time.get_ticks_msec()
+	var since: int = _conns.get_or_add(conn, now)
+	if conn != peer_conn and not peer_conn.is_empty():
+		var beside := _heard_ms - since >= BESIDE_MS
+		if now - _heard_ms < (DROP_MS if beside else NEXT_MS):
+			return false
+		peer_conn = conn
+		Bench.milestone("padel_next_conn", {"match": match_id, "role": "host" if is_host else "guest", "quiet_ms": now - _heard_ms})
+	_heard_ms = now
+	return true
+
+
 func _on_message(m: Dictionary) -> void:
 	if String(m.get("match", "")) != match_id:
 		return
 	if String(m.get("t", "")) == "error":
 		if game.screen == "lobby":
-			fallback(game.world_text("The live room is closed for you. You play %s's AI instead.", [game.agent_of(peer).name]))
-		else:
+			fallback(game.world_text("The live room is closed for you. You play %s's AI instead.", [WorldWords.name_in(String(game.agent_of(peer).name))]))
+		elif not over():
 			game.note = game.world_text("the office closed the live room")
 		return
 	if String(m.get("person", "")) != peer:
 		return
 	var conn := String(m.get("conn", ""))
-	if not peer_conn.is_empty() and conn != peer_conn:
+	if not _hears(conn):
 		return
 	var d: Variant = m.get("state")
 	if typeof(d) != TYPE_DICTIONARY:
@@ -146,10 +195,10 @@ func _on_message(m: Dictionary) -> void:
 		"bye":
 			peer_left = true
 			if game.screen == "lobby":
-				fallback(game.world_text("%s chose the AI match. You play %s's AI instead.", [game.agent_of(peer).owner,
-					game.agent_of(peer).name]))
-			else:
-				game.note = "%s left the live match" % game.agent_of(peer).owner
+				fallback(game.world_text("%s chose the AI match. You play %s's AI instead.", [WorldWords.name_in(String(game.agent_of(peer).owner)),
+					WorldWords.name_in(String(game.agent_of(peer).name))]))
+			elif not over():
+				game.note = "%s left the live match" % WorldWords.name_in(String(game.agent_of(peer).owner))
 		"i":
 			if is_host:
 				_input = s
@@ -159,6 +208,8 @@ func _on_message(m: Dictionary) -> void:
 				_pt_rx_ms = now
 				if s.has("r"):
 					rtt = float(s.r)
+				if peer_left and not _dropped:
+					game.note = ""   # they left, and are back before the computer took over
 				peer_left = false
 		"go":
 			if not is_host:
@@ -166,7 +217,7 @@ func _on_message(m: Dictionary) -> void:
 				_guest_start()
 		"s":
 			if not is_host:
-				if game.screen == "lobby":
+				if game.screen == "lobby" or peer_left:   # they left and play again, and their "go" did not get here
 					peer_conn = conn
 					_guest_start()
 				_apply_snap(s)
@@ -181,6 +232,7 @@ func _go() -> void:
 	_dropped = false
 	_in_at_ms = Time.get_ticks_msec()
 	_smash_seen = -1
+	_end_ms = 0
 	game.start("live")
 	game.note = ""
 
@@ -193,13 +245,17 @@ func before_step() -> void:
 		if _link_up():
 			_link_seen_ms = now
 		elif now - _link_seen_ms >= LINK_WAIT_MS:
-			fallback(game.world_text("The office's live room can't be reached. You play %s's AI instead.", [game.agent_of(peer).name]))
+			fallback(game.world_text("The office's live room can't be reached. You play %s's AI instead.", [WorldWords.name_in(String(game.agent_of(peer).name))]))
 			return
 		_hi()
-		if now >= _lobby_until_ms:
-			fallback(game.world_text("%s didn't show up. You play %s's AI instead.", [game.agent_of(peer).owner, game.agent_of(peer).name]))
+		var r := result()
+		if not r.is_empty():
+			game.too_late(r)
+		elif now >= _lobby_until_ms:
+			fallback(game.world_text("%s didn't show up. You play %s's AI instead.", [WorldWords.name_in(String(game.agent_of(peer).owner)),
+				WorldWords.name_in(String(game.agent_of(peer).name))]))
 		return
-	if game.mode != "live":
+	if game.mode != "live" or over():
 		return
 	_hi()
 	if is_host:
@@ -216,20 +272,24 @@ func _link_up() -> bool:
 func _host_net(now: int) -> void:
 	var sim := game.sim
 	var p := sim.players[1]
-	if sim.state != "end":
-		if not _dropped and p.ai.is_empty() and now - _in_at_ms > DROP_MS:
-			p.ai = PadelSim.mk_ai(0.8)
-			p.remote = false
-			_dropped = true
-			var a := game.agent_of(peer)
-			game.hud.say(game.world_text("%s dropped. %s's AI takes over.", [a.owner, a.name]))
-			game.note = game.world_text("%s dropped · AI plays", [a.owner])
-		elif _dropped and now - _in_at_ms < BACK_MS:
-			p.ai = {}
-			p.remote = true
-			_dropped = false
-			game.hud.say("%s is back!" % game.agent_of(peer).owner)
-			game.note = ""
+	if not _dropped and p.ai.is_empty() and (peer_left or now - _in_at_ms > DROP_MS):
+		p.ai = PadelSim.mk_ai(0.8)
+		p.remote = false
+		_dropped = true
+		var a := game.agent_of(peer)
+		var who := [WorldWords.name_in(String(a.owner)), WorldWords.name_in(String(a.name))]
+		if peer_left:
+			game.hud.say(game.world_text("%s left. %s's AI takes over.", who))
+			game.note = game.world_text("%s left · AI plays", [who[0]])
+		else:
+			game.hud.say(game.world_text("%s dropped. %s's AI takes over.", who))
+			game.note = game.world_text("%s dropped · AI plays", [who[0]])
+	elif _dropped and not peer_left and now - _in_at_ms < BACK_MS:
+		p.ai = {}
+		p.remote = true
+		_dropped = false
+		game.hud.say(WorldWords.sentence("%s is back!" % WorldWords.name_in(String(game.agent_of(peer).owner))))
+		game.note = ""
 	if p.remote:
 		_remote_move(p, now)
 
@@ -241,7 +301,7 @@ func _remote_move(p: PadelSim.Player, now: int) -> void:
 		return
 	if sim.state == "serve" and sim.server == p.side:
 		return   # the host walks the server to the serve
-	if sim.state == "point" and sim.pending_end != 0 or sim.state == "end" or sim.state == "intro":
+	if sim.state == "point" and sim.pending_end != 0 or sim.state == "intro":
 		return
 	var dt := PadelSim.DT
 	var age := minf(0.12, (now - _in_at_ms) / 1000.0 + rtt / 2000.0)
@@ -271,12 +331,23 @@ func _remote_move(p: PadelSim.Player, now: int) -> void:
 		p.smash_buf = 0.3
 
 
-## After each step: the host sends a snapshot every third frame (until the end screen has been sent).
+## After each step: the host sends a snapshot every third frame, to END_SEND_MS after the end.
 func after_step() -> void:
 	if not is_host or game.mode != "live" or game.screen != "match":
 		return
+	if over():
+		var now := Time.get_ticks_msec()
+		if _end_ms == 0:
+			_end_ms = now
+		if now - _end_ms > END_SEND_MS:
+			return
 	if _frame % 3 == 0:
 		_send(_snapshot())
+
+
+## After each frame the game draws: a hold in it is seen now, and runs out from here (guest_step).
+func after_draw() -> void:
+	_hold_new = false
 
 
 ## An effect to pass on to the guest (the host's sounds, bubbles, sparks…).
@@ -308,11 +379,14 @@ func _snapshot() -> Dictionary:
 		"gd": 1 if sim.golden else 0, "mp": 1 if sim.match_point else 0, "sl": snappedf(sim.slow, 0.01),
 		"se": 1 if sim.slow_end > 0.0 else 0, "sv": sim.server, "sy": roundi(sim.serve_y), "pe": sim.pending_end,
 		"b": [snappedf(b.x, 0.1), snappedf(b.y, 0.1), snappedf(b.z, 0.1), roundi(b.vx), roundi(b.vy), roundi(b.vz),
-			1 if b.live else 0, 1 if b.fire else 0, b.bounces, b.glass, b.last, b.hits, 1 if b.ps else 0, 1 if b.netted else 0],
+			1 if b.live else 0, 1 if b.fire else 0, b.bounces, b.glass, b.last, b.hits, 1 if b.ps else 0, 1 if b.netted else 0,
+			1 if b.volley else 0],
 		"p": ps, "mug": [roundi(float(sim.mug.x)), roundi(float(sim.mug.y)), snappedf(float(sim.mug.t), 0.01)] if not sim.mug.is_empty() else 0,
 		"fx": [snappedf(sim.shake, 0.1), snappedf(sim.flash, 0.01), snappedf(float(sim.glass_fx[0]), 0.01), snappedf(float(sim.glass_fx[1]), 0.01),
 			roundi(float(sim.glass_y[0])), roundi(float(sim.glass_y[1])), snappedf(sim.cheer, 0.01)],
 		"w": sim.winner, "ev": ev, "pt": _pt, "ph": now - _pt_rx_ms if _pt > 0.0 else 0}
+	if sim.hitstop > 0:
+		s["hs"] = sim.hitstop   # the steps the match still holds the ball for a smash or a power shot
 	if sim.state == "end":
 		var st: Dictionary = sim.stats
 		s["stats"] = {"max_rally": st.get("max_rally", 0), "smash": st.get("smash", 0), "glass": st.get("glass", 0),
@@ -328,6 +402,8 @@ func _guest_start() -> void:
 	Bench.milestone("padel_go", {"match": match_id, "role": "guest"})
 	game.start("live")
 	game.note = ""
+	peer_left = false
+	_lost = false
 	_smashes = 0
 	_have_snap = false
 	_ball_err = Vector3.ZERO
@@ -349,12 +425,48 @@ func _guest_net(now: int) -> void:
 		_sent_at_ms = now
 		_send({"k": "i", "x": snappedf(p.x, 0.1), "y": snappedf(p.y, 0.1), "vx": roundi(p.vx), "vy": roundi(p.vy),
 			"a": snappedf(p.aim_in, 0.01), "sm": _smashes, "t": float(now), "r": roundi(rtt)})
-	if _have_snap and now - _snap_at_ms > LOST_MS and not _lost:
-		_lost = true
-		game.note = "Lost %s's screen. Waiting…" % game.agent_of(peer).owner
+	if _have_snap and now - _snap_at_ms > LOST_MS:
+		if _end_by_result():
+			return
+		if not _lost:
+			_lost = true
+			if not peer_left:   # they left: the note says so already
+				game.note = "Lost %s's screen. Waiting…" % WorldWords.name_in(String(game.agent_of(peer).owner))
 	elif _lost and now - _snap_at_ms < LOST_MS:
 		_lost = false
 		game.note = ""
+
+
+## The guest's match stands still: the host left it, or their screen has been silent for long. (Where it is this screen's
+## own line that is gone, the match goes on at theirs, and its result counts.)
+func host_gone() -> bool:
+	return not is_host and (peer_left or (_lost and _link_up()))
+
+
+## The end without the host's last snapshots: the office has the match's result, so this screen ends as theirs did, with
+## the result's winner and score ("7–4", the winner's points first). False while there is no result.
+func _end_by_result() -> bool:
+	var r := result()
+	if r.is_empty():
+		return false
+	var sim := game.sim
+	sim.state = "end"
+	sim.state_t = 0.0
+	sim.slow = 1.0
+	_ended(-1 if String(r.get("winner", "")) == peer else 1)
+	var points := RegEx.create_from_string("(\\d+)\\D+(\\d+)").search(String(r.get("score", "")))
+	if points != null:
+		sim.player_of(sim.winner).score = int(points.get_string(1))
+		sim.player_of(sim.loser).score = int(points.get_string(2))
+	return true
+
+
+## The match's end on the guest's screen, won by this side.
+func _ended(winner: int) -> void:
+	_ended_seen = true
+	game.sim.winner = winner
+	game.sim.loser = -winner
+	game.sim.wave_x = -120.0
 
 
 ## One step on the guest's screen: its own player at once, the other player and the ball from the snapshots.
@@ -420,7 +532,10 @@ func guest_step() -> void:
 		b.z = 22.0 + sin(kk * PI) * 46.0
 		b.live = false
 	elif _ball != null:
-		if _ball.live:
+		if sim.hitstop > 0:
+			if not _hold_new:
+				sim.hitstop -= 1   # the host holds the ball
+		elif _ball.live:
 			sim._phys(_ball, gdt, false)
 		_ball_err *= exp(-dt / 0.1)
 		b.x = _ball.x + _ball_err.x
@@ -434,6 +549,7 @@ func guest_step() -> void:
 		b.ps = _ball.ps
 		b.hits = _ball.hits
 		b.last = _ball.last
+		b.volley = _ball.volley
 	if sim.wave_x > -999.0:
 		sim.wave_x += 760.0 * gdt
 		if sim.wave_x > 1120.0:
@@ -479,6 +595,12 @@ func _apply_snap(d: Dictionary) -> void:
 	sim.match_point = int(d.get("mp", 0)) == 1
 	sim.slow = float(d.get("sl", 1.0))
 	sim.slow_end = 1.0 if int(d.get("se", 0)) == 1 else 0.0
+	# the host holds the ball for a tenth of a second. A slow device's frame can be longer, and the hold was over before a
+	# frame drew it: it begins with the first frame that draws it, late rather than not at all
+	var hold := int(d.get("hs", 0))   # an older app's host does not say: the ball flies on
+	_hold_new = _hold_new or hold > 0 and not _held
+	_held = hold > 0
+	sim.hitstop = maxi(hold, 1) if _hold_new else hold
 	sim.server = int(d.get("sv", -1))
 	sim.serve_y = float(d.get("sy", sim.serve_y))
 	sim.pending_end = int(d.get("pe", 0))
@@ -530,7 +652,8 @@ func _apply_snap(d: Dictionary) -> void:
 		nb.bounces = int(bb[8]); nb.glass = int(bb[9]); nb.last = int(bb[10]); nb.hits = int(bb[11])
 		nb.ps = int(bb[12]) == 1
 		nb.netted = int(bb[13]) == 1
-		if nb.live:
+		nb.volley = bb.size() > 14 and int(bb[14]) == 1   # an older app's host does not say
+		if nb.live and hold == 0:
 			sim._phys(nb, age, false)
 		var drawn := Vector3(sim.ball.x, sim.ball.y, sim.ball.z)
 		var err := drawn - Vector3(nb.x, nb.y, nb.z)
@@ -546,10 +669,7 @@ func _apply_snap(d: Dictionary) -> void:
 			game.play_effect(e)
 	var w := int(d.get("w", 0))
 	if st == "end" and not _ended_seen and w != 0:
-		_ended_seen = true
-		sim.winner = w
-		sim.loser = -w
-		sim.wave_x = -120.0
+		_ended(w)
 	if d.has("stats"):
 		(sim.stats as Dictionary).merge(d.stats, true)
 
@@ -571,8 +691,9 @@ func fallback(why: String) -> void:
 
 
 func leave() -> void:
-	if game.screen == "lobby" or game.mode == "live":
+	if game.screen == "lobby" or game.mode == "live" and not over():
 		_send({"k": "bye"})
+	_left = true   # this screen still has the rest of the frame: an input after the goodbye would say that they are back
 	_disconnect()
 
 

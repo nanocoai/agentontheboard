@@ -13,12 +13,14 @@ import { log } from '../log.ts';
 import { activityOn, UPLOAD_DAYS, type DayInput, type Session } from './activity.ts';
 import { addDays, isDate, kindOf, KIND_WORD } from './sport.ts';
 import { leagueDoc } from './league.ts';
+import { say } from '../words.ts';
 import type { ProofInput } from './proofs.ts';
 
 /** Requests a minute per person on /v0/activity; wrong hub tokens a minute per address. */
 export const ACTIVITY_PER_MINUTE = 20, LEAGUE_BAD_PER_MINUTE = 10;
-/** A proof post: at most 7 MB, sent in at most two minutes (a slow phone link), read only once its sender may post. */
-export const PROOF_BODY = 7 * 1024 * 1024, UPLOAD_MS = 120_000;
+/** A proof post: at most 7 MB, sent in at most two minutes (a slow phone link), read only once its sender may post. Of
+ *  one that is not kept, at most 64 MB are read and dropped (readStart): far more than a usual phone photo. */
+export const PROOF_BODY = 7 * 1024 * 1024, UPLOAD_MS = 120_000, DROP_BODY = 64 * 1024 * 1024;
 const ACTIVITY_BODY = 64 * 1024;
 
 type Fail = (status: number, code: string, message: string, headers?: Record<string, string>) => void;
@@ -149,8 +151,10 @@ async function proofs(d: BoardDeps, req: IncomingMessage, res: ServerResponse, u
     if (!d.board.canRead(viewer)) throw new BoardError(viewer.person ? 403 : 401, viewer.person ? 'forbidden' : 'unauthorized', viewer.person ? 'You cannot read this board.' : 'Sign in first.');
     const img = await P.image(m[1], viewer);
     if (img === 'forbidden') return fail(403, 'forbidden', 'Only its author, an admin, or a teammate who may approve it sees this photo.');
-    if (!img) return fail(404, 'not_found', 'This proof has no photo.');
-    res.writeHead(200, { 'content-type': img.type, 'content-length': img.body.length, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+    if (!img) return fail(404, 'not_found', say(o.cfg.world.theme, 'This proof has no photo.'));
+    // no-store: the app shows it while the thread is open, and no copy stays on the device (an app in a browser gets it
+    // through the browser's cache)
+    res.writeHead(200, { 'content-type': img.type, 'content-length': img.body.length, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
     res.end(img.body);
     return;
   }
@@ -168,6 +172,30 @@ export function readUpload(req: IncomingMessage, ms = UPLOAD_MS): Promise<Buffer
       (b) => { clearTimeout(timer); resolve(b); },
       (e) => { clearTimeout(timer); reject(e instanceof HttpError && e.status === 413 ? new HttpError(413, 'The post is larger than 7 MB.') : e); },
     );
+  });
+}
+/** The start of a post that is not kept whole (at most `max` bytes), for what was typed in it: the board page's form has
+ *  the photo last. The rest is read and dropped before the answer, for at most `ms`: a browser shows the answer only once
+ *  it has sent its whole post, and a hosted world's runtime closes the connection of a post that nobody reads, so the
+ *  answer would be lost. A post that goes on past `most` bytes is cut off: nobody keeps a world busy with one. */
+export function readStart(req: IncomingMessage, max = 64 * 1024, ms = UPLOAD_MS, most = DROP_BODY): Promise<Buffer> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let n = 0;
+    const done = (): void => {
+      clearTimeout(timer);
+      req.off('data', take);
+      req.resume();
+      resolve(Buffer.concat(chunks).subarray(0, max));
+    };
+    const take = (c: Buffer): void => {
+      if (n < max) chunks.push(c);
+      n += c.length;
+      if (n > most) { done(); req.destroy(); }
+    };
+    const timer = setTimeout(done, ms);
+    req.on('data', take);
+    for (const e of ['end', 'close', 'error']) req.once(e, done);
   });
 }
 /** Base64 with any white space (line breaks) in it; a check in one pass, whatever the text is. */
@@ -200,29 +228,30 @@ export async function proofBody(req: IncomingMessage): Promise<ProofInput> {
 }
 
 export interface Part { name: string; filename: string | null; type: string | null; data: Buffer }
-/** The parts of a multipart/form-data body (at most 20). */
-export function multipart(body: Buffer, contentType: string): Part[] {
-  const m = /boundary=(?:"([^"]{1,70})"|([^;\s]{1,70}))/i.exec(contentType);
-  if (!m) throw new HttpError(400, 'The form has no boundary.');
-  const dash = Buffer.from(`--${m[1] || m[2]}`), next = Buffer.from(`\r\n--${m[1] || m[2]}`);
+/** The parts of a multipart/form-data body (at most 20). `cut`: the body may break off anywhere; its whole parts. */
+export function multipart(body: Buffer, contentType: string, cut = false): Part[] {
   const parts: Part[] = [];
+  const broken = (why: string): Part[] => { if (cut) return parts; throw new HttpError(400, why); };
+  const m = /boundary=(?:"([^"]{1,70})"|([^;\s]{1,70}))/i.exec(contentType);
+  if (!m) return broken('The form has no boundary.');
+  const dash = Buffer.from(`--${m[1] || m[2]}`), next = Buffer.from(`\r\n--${m[1] || m[2]}`);
   let i = body.indexOf(dash);
-  if (i < 0) throw new HttpError(400, 'The form is empty.');
+  if (i < 0) return broken('The form is empty.');
   i += dash.length;
   for (;;) {
     if (body[i] === 0x2d && body[i + 1] === 0x2d) return parts;
     if (body[i] === 0x0d && body[i + 1] === 0x0a) i += 2;
     const headEnd = body.indexOf('\r\n\r\n', i);
-    if (headEnd < 0) throw new HttpError(400, 'The form is damaged.');
+    if (headEnd < 0) return broken('The form is damaged.');
     const head = body.subarray(i, headEnd).toString('utf8');
     const end = body.indexOf(next, headEnd + 4);
-    if (end < 0) throw new HttpError(400, 'The form is damaged.');
+    if (end < 0) return broken('The form is damaged.');
     const disp = /content-disposition:\s*form-data([^\r\n]*)/i.exec(head)?.[1] || '';
     const name = /;\s*name="([^"]*)"/i.exec(disp)?.[1] ?? '';
     const filename = /;\s*filename="([^"]*)"/i.exec(disp)?.[1] ?? null;
     const type = /content-type:\s*([^\r\n;]+)/i.exec(head)?.[1]?.trim().toLowerCase() ?? null;
     parts.push({ name, filename, type, data: body.subarray(headEnd + 4, end) });
-    if (parts.length > 20) throw new HttpError(400, 'The form has too many parts.');
+    if (parts.length > 20) return broken('The form has too many parts.');
     i = end + next.length;
   }
 }

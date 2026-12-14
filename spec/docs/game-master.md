@@ -84,12 +84,12 @@ Content-Type: application/json
   "max_chars": 600,
   "facts": {
     "players": [
-      { "name": "Ana", "minutes": 300, "active_days": 6, "streak_days": 4, "proofs": 0, "matches": 1, "wins": 0, "coins": 425, "challenges": 2 },
-      { "name": "Ben", "minutes": 160, "active_days": 4, "streak_days": 0, "proofs": 0, "matches": 1, "wins": 0, "coins": 270, "challenges": 2 }
+      { "name": "Ana", "minutes": 300, "active_days": 6, "streak_days": 4, "proofs": 0, "matches": 1, "wins": 1, "coins": 460, "challenges": 3 },
+      { "name": "Ben", "minutes": 160, "active_days": 4, "streak_days": 0, "proofs": 0, "matches": 1, "wins": 0, "coins": 260, "challenges": 2 }
     ],
     "player_of_the_week": ["Ana"],
-    "matches": [ { "day": "Sat 12 Jan", "result": "Reds 3–3 Blues", "winner": null } ],
-    "totals": { "players": 7, "active_players": 6, "minutes": 780, "proofs": 0, "matches": 1, "coins": 1155 }
+    "matches": [ { "day": "Sat 12 Jan", "result": "Reds 2–4 Blues", "winner": "Blues" } ],
+    "totals": { "players": 7, "active_players": 6, "minutes": 780, "proofs": 0, "matches": 1, "coins": 1265 }
   }
 }
 ```
@@ -98,7 +98,7 @@ The request holds the players' names only ([the week's facts](#the-weeks-facts))
 records. It has at most 30 players (the most active first) and 20 matches. The service answers `200` with:
 
 ```json
-{ "text": "Ana is the player of the week with 300 active minutes on 6 active days. The Reds and the Blues drew 3–3 on Saturday." }
+{ "text": "Ana is the player of the week with 300 active minutes on 6 active days. The Blues beat the Reds 4–2 on Saturday." }
 ```
 
 The server waits up to 70 seconds, and asks once per week. It posts the text only when it passes these checks, and
@@ -133,7 +133,7 @@ else writes the summary from its template:
   it: it names whom that part names, and says what it says ("Ana led the week, with 685 active minutes" and "Ana
   topped the table (685 minutes)" fail). A true text these rules refuse costs only its words: the template writes
   the summary instead. "Of the 7 days" is the week's. In padel a game is part of a set ("7 games to 5"): it counts
-  no match.
+  no match. "Activities" are proofs: a soccer or padel world's word for them ([below](#challenges)).
 - Each word with a capital letter is in the facts (a player's or a team's name, the world's name) or a common word at
   the start of a sentence ("Welcome", "See you", "Such a week", "Onwards"). A day or a month counts only in a date (`Sat 12 Jan`, `12 January`, the week's
   `7–13 Jan`); a day of the week counts too when a match was on that day. So `May`, `June` or `Sunday` as a made-up
@@ -184,6 +184,8 @@ Each week has three challenges, from the theme's lists (`soccer`, `padel`, `offi
 minutes, one active days, and the third counts matches played or won, or approved proofs (in a world without
 matches, always proofs). The lists go round, so every world of a theme has the same challenges in the same week.
 Goals fit the world's sport rules: a minutes goal is at most 5 days at `daily_cap_minutes`, a days goal at most 7.
+In a soccer or padel world the titles, the texts and the facts list say "activity" for a proof ("1 approved activity",
+"Activities approved"), as all the server's words there do ([proof](board.md#proof)).
 
 | `kind` | counts, in the week |
 |---|---|

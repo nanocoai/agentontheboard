@@ -11,6 +11,7 @@ extends RefCounted
 
 const KINDS := ["kickoff", "pass", "dribble", "tackle", "shot", "save", "goal", "half_time", "end"]
 const NONE := Vector2(-1.0, -1.0)
+const SIGN_LETTERS := 5           ## a team's name up to this long is on the score sign in full (sign_name)
 
 
 class Player:
@@ -29,7 +30,7 @@ class Player:
 class Team:
 	var id := ""                  ## the world's team id (a, b, or bots)
 	var name := ""
-	var short := ""
+	var short := ""               ## on the score sign (SoccerHud): sign_name
 	var colour := Color.WHITE
 	var keeper_colour := Color.WHITE   ## the keeper's shirt (MatchKit.keeper_colours: the two keepers differ)
 	var players: Array[Player] = []
@@ -87,7 +88,7 @@ static func from_dict(d: Dictionary, people := {}, shop := {}) -> SoccerTimeline
 	tl.id = String(d.get("id", ""))
 	tl.kind = String(d.get("kind", "weekly"))
 	tl.state = String(d.get("state", "done"))
-	tl.starts_at = _time(d.get("at", 0.0))
+	tl.starts_at = start_of(d)
 	tl.engine = int(d.get("engine", 0))
 	tl.seed_value = int(d.get("seed", 0))
 	var fmt: Dictionary = d.get("format", {}) if d.get("format") is Dictionary else {}
@@ -96,7 +97,7 @@ static func from_dict(d: Dictionary, people := {}, shop := {}) -> SoccerTimeline
 		var team := Team.new()
 		team.id = String(s.get("team", side))
 		team.name = String(s.get("name", "Home" if side == "home" else "Away"))
-		team.short = team.name.left(3).to_upper()
+		team.short = sign_name(team.name)
 		team.colour = Color.from_string(String(s.get("colour", "")), Color("#e5484d") if side == "home" else Color("#3e7bfa"))
 		for b: Variant in s.get("bench", []):
 			team.bench.append(String(b))
@@ -182,7 +183,9 @@ static func from_dict(d: Dictionary, people := {}, shop := {}) -> SoccerTimeline
 	return tl
 
 
-static func _time(v: Variant) -> float:
+## When a match starts (its `at`), in unix seconds on the server's clock.
+static func start_of(d: Dictionary) -> float:
+	var v: Variant = d.get("at", 0.0)
 	if v is String:
 		return Time.get_unix_time_from_datetime_string(String(v).trim_suffix("Z")) if not String(v).is_empty() else 0.0
 	return float(v) if (v is float or v is int) else 0.0
@@ -213,6 +216,21 @@ static func _point(v: Variant) -> Vector2:
 	if v is Array and (v as Array).size() == 2:
 		return Vector2(clampf(float(v[0]), 0.0, 1.0), clampf(float(v[1]), 0.0, 1.0))
 	return NONE
+
+
+## A team's name as the score sign shows it: in full up to five letters ("Reds": REDS), else the first letters of its
+## words ("North End": NE), or the first three of a single word ("Millbrook": MIL).
+static func sign_name(team_name: String) -> String:
+	var n := team_name.strip_edges().to_upper()
+	if n.length() <= SIGN_LETTERS:
+		return n
+	var words := n.split(" ", false)
+	if words.size() < 2:
+		return n.left(3)
+	var out := ""
+	for w in words:
+		out += w.left(1)
+	return out.left(SIGN_LETTERS)
 
 
 ## The keeper first, then the line-up by role (defenders, midfield, forwards), keeping the server's order inside each.

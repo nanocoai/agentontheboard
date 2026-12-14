@@ -3,8 +3,9 @@ extends Node
 ## the challenged, the ghost clock, the champion, the courtside TV's lines and its board, the invite and what the game
 ## opens with; then the challenge panel: its lock (which opens the waits), the viewer's own challenge (Accept & play
 ## live, Not now), the opponents and their states, the bets within both players' coins, a challenge sent through the
-## demo office, and an accept that opens the live game with the challenger's screen hosting. And lounge padel's
-## court lines, rackets, odds and lines.
+## demo office, and an accept that opens the live game with the challenger's screen hosting. In the padel club: two
+## people without coins play a friendly game, and the computer is there for someone alone; on a phone held sideways the
+## panel's buttons leave the list half of the screen. And lounge padel's court lines, rackets, odds and lines.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_padel_office.tscn
 
@@ -38,6 +39,9 @@ func _ready() -> void:
 	await _sheet_locked()
 	await _sheet_send()
 	await _sheet_accept()
+	await _club_friendly()
+	await _club_sideways()
+	await _club_alone()
 	print("test_padel_office: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed else 0)
 
@@ -67,6 +71,11 @@ func _until(cond: Callable, frames := 240) -> bool:
 			return true
 		await get_tree().process_frame
 	return cond.call()
+
+
+## A name as the app puts it into a sentence: isolated (WorldWords.name_in).
+func _in(name: String) -> String:
+	return WorldWords.name_in(name)
 
 
 func _find(n: Node, node_name: String) -> Node:
@@ -128,6 +137,18 @@ func _rules_and_marks() -> void:
 		"an office without the clean-desk rule: waits do not lock")
 	_reset()
 	_check(PadelOffice.rules().clean_desk == true, "the rule is back")
+	# a match that waits for the viewer comes before a new challenge, on either side of it; nobody else reads of it
+	Feed.apply_update({"replace": {"waits": []}})
+	var m: Dictionary = PadelOffice.matches().duplicate(true)
+	(m["challenges"] as Array).filter(func(x: Dictionary) -> bool: return x.id == "m_demo_bob1")[0]["state"] = "accepted"
+	Feed.apply_update({"replace": {"matches": m}})
+	_check(PadelOffice.sign_text("alice") == "🎾 Your match vs %s is on · tap to play" % _in("Bob")
+		and PadelOffice.sign_text("bob") == "🎾 Your match vs %s is on · tap to play" % _in("Alice")
+		and PadelOffice.sign_text("carol") == "🎾 Tap the court to challenge", "an accepted match: both players' signs say so (%s, %s, %s)"
+		% [PadelOffice.sign_text("alice"), PadelOffice.sign_text("bob"), PadelOffice.sign_text("carol")])
+	_reset()
+	_check(PadelOffice.sign_text("bob") == "👻 Your ghost match vs %s is ready · tap to play" % _in("Patch"),
+		"a challenge nobody answered: its ghost match, for who sent it (got %s)" % PadelOffice.sign_text("bob"))
 	# challenges in play, who is busy, who is away
 	var cs := PadelOffice.challenges()
 	_check(cs.size() == 1 and String(cs[0].id) == "m_demo_bob1", "one challenge in play (a played one is not)")
@@ -136,9 +157,9 @@ func _rules_and_marks() -> void:
 	# the bubbles
 	var c := PadelOffice.challenge("m_demo_bob1")
 	var b := PadelOffice.bubble(c, "alice")
-	_check(b.text == "🎾 Bob challenged you" and String(b.small).begins_with("20 ") and b.kind == "", "alice's bubble (got %s)" % b)
+	_check(b.text == "🎾 %s challenged you" % _in("Bob") and String(b.small).begins_with("20 ") and b.kind == "", "alice's bubble (got %s)" % b)
 	var seen := PadelOffice.bubble(c, "carol")
-	_check(seen.text == "🎾 challenged by Bob" and String(seen.small).ends_with(" each"), "what others see (got %s)" % seen)
+	_check(seen.text == "🎾 challenged by %s" % _in("Bob") and String(seen.small).ends_with(" each"), "what others see (got %s)" % seen)
 	# the ghost clock: 10 min after the challenge, alice has not answered
 	_check(PadelOffice.ghost_ok(c) and PadelOffice.bubble(c, "bob").kind == "ghost", "after 3 min the challenger may play the ghost")
 	var fresh := c.duplicate()
@@ -151,7 +172,7 @@ func _rules_and_marks() -> void:
 	var acc := c.duplicate()
 	acc["state"] = "accepted"
 	var ab := PadelOffice.bubble(acc, "alice")
-	_check(ab.kind == "accepted" and ab.text == "🎾 vs Bob · match on" and not PadelOffice.ghost_ok(acc), "an accepted match (got %s)" % ab)
+	_check(ab.kind == "accepted" and ab.text == "🎾 vs %s · match on" % _in("Bob") and not PadelOffice.ghost_ok(acc), "an accepted match (got %s)" % ab)
 	# the champion
 	var ch := PadelOffice.champion()
 	_check(String(ch.get("id", "")) == "bob" and float(ch.until) - Feed.now() > 5.5 * 3600.0, "bob is champion for 6 more hours (got %s)" % ch)
@@ -162,11 +183,11 @@ func _rules_and_marks() -> void:
 	var lines := PadelOffice.tv_lines()
 	_check(lines.size() == 3, "a result, a challenge and a paid debt (got %d)" % lines.size())
 	if lines.size() == 3:
-		_check(lines[0].icon == "🏆" and lines[0].text == "Bob beat Carol 7–5" and String(lines[0].sub).begins_with("+20 ")
+		_check(lines[0].icon == "🏆" and lines[0].text == "%s beat %s 7–5" % [_in("Bob"), _in("Carol")] and String(lines[0].sub).begins_with("+20 ")
 			and String(lines[0].sub).ends_with(" ago"), "the result (got %s)" % lines[0])
-		_check(lines[1].icon == "🎾" and lines[1].text == "Bob → Alice" and String(lines[1].sub).contains("ghost match ready"),
+		_check(lines[1].icon == "🎾" and lines[1].text == "%s → %s" % [_in("Bob"), _in("Alice")] and String(lines[1].sub).contains("ghost match ready"),
 			"the challenge (got %s)" % lines[1])
-		_check(lines[2].icon == "✅" and lines[2].text == "Carol reviewed Bob's PR"
+		_check(lines[2].icon == "✅" and lines[2].text == "%s reviewed %s's PR" % [_in("Carol"), _in("Bob")]
 			and lines[2].sub == "+4 %s · debt paid" % Ui.coin_symbol(), "the paid debt, with its coins (got %s)" % lines[2])
 	# an open debt shows with its time left
 	var owes: Array = (_base.matches.owes as Array).duplicate(true)
@@ -175,8 +196,8 @@ func _rules_and_marks() -> void:
 	owes[0]["pr"] = {"title": "Cache the lookups"}
 	_put(["matches", "owes"], owes)
 	var debt: Array = PadelOffice.tv_lines().filter(func(l: Dictionary) -> bool: return l.icon == "📝")
-	_check(debt.size() == 1 and debt[0].text == "Carol owes Bob a review"
-		and debt[0].sub == "Cache the lookups · 1h left · +4 %s" % Ui.coin_symbol(), "an open debt: the review pays 4 coins (got %s)" % [debt])
+	_check(debt.size() == 1 and debt[0].text == "%s owes %s a review" % [_in("Carol"), _in("Bob")]
+		and debt[0].sub == "%s · 1h left · +4 %s" % [_in("Cache the lookups"), Ui.coin_symbol()], "an open debt: the review pays 4 coins (got %s)" % [debt])
 	_reset()
 	# what the game opens with
 	var live := PadelOffice.game_opts(c, "alice", "live")
@@ -220,10 +241,10 @@ func _lounge() -> void:
 		and is_equal_approx(OfficePadel.point_odds({"edge": 0}, {"edge": 90}), 0.2), "never past 20-80 %")
 	# the lines name the racket (its brand, else its name), the other's, the score
 	var l := OfficePadel._line(["{r} vs {o} {s} {k}"], bob, alice, "2–1")
-	_check(l == "%s vs the house racket 2–1 %s" % [bob.name, "Power" if int(bob.pow) >= int(bob.ctl) else "Control"], "a line (got %s)" % l)
+	_check(l == "%s vs the house racket 2–1 %s" % [_in(String(bob.name)), "Power" if int(bob.pow) >= int(bob.ctl) else "Control"], "a line (got %s)" % l)
 	var branded := bob.duplicate()
 	branded["brand"] = "Acme"
-	_check(OfficePadel._line(["My {r}, the {n}; you: {o}"], alice, branded) == "My Club racket, the Club racket; you: Acme",
+	_check(OfficePadel._line(["My {r}, the {n}; you: {o}"], alice, branded) == "My %s, the %s; you: %s" % [_in("Club racket"), _in("Club racket"), _in("Acme")],
 		"a brand when there is one (got %s)" % OfficePadel._line(["My {r}, the {n}; you: {o}"], alice, branded))
 
 
@@ -235,8 +256,9 @@ func _tv() -> void:
 	add_child(tv)
 	await _frames(2)
 	var t := tv.text()
-	_check(t.begins_with("🎾 PADEL · OFFICE LEAGUE\n👑 Bob · champion"), "the title and the champion (got %s)" % t)
-	_check(t.contains("🏆 Bob beat Carol 7–5 · +20") and t.contains("🎾 Bob → Alice") and t.contains("✅ Carol reviewed Bob's PR"),
+	_check(t.begins_with("🎾 PADEL · OFFICE LEAGUE\n👑 %s · champion" % _in("Bob")), "the title and the champion (got %s)" % t)
+	_check(t.contains("🏆 %s beat %s 7–5 · +20" % [_in("Bob"), _in("Carol")]) and t.contains("🎾 %s → %s" % [_in("Bob"), _in("Alice")])
+		and t.contains("✅ %s reviewed %s's PR" % [_in("Carol"), _in("Bob")]),
 		"the lines (got %s)" % t)
 	var snap: Dictionary = _base.duplicate(true)
 	snap.matches.results = []
@@ -282,11 +304,11 @@ func _sheet_send() -> void:
 	var hud := FakeHud.new()
 	var s: PadelSheet = await _sheet("carol", hud)
 	var send := _find(s, "Send") as Button
-	_check(send.disabled and send.text == "Send challenge to Carol 🎾", "alice is in bob's challenge: no second one yet")
+	_check(send.disabled and send.text == "Send challenge to %s 🎾" % _in("Carol"), "alice is in bob's challenge: no second one yet")
 	# Not now: bob's challenge is declined, and the panel builds again
 	(_find(s, "Do_decline") as Button).pressed.emit()
 	_check(await _until(func() -> bool: return String(PadelOffice.challenge("m_demo_bob1").get("state", "")) == "declined"), "Not now declines")
-	_check(hud.answers.size() == 1 and hud.answers[0].res.get("ok", false) and String(hud.answers[0].ok).begins_with("Not now: Bob hears it"),
+	_check(hud.answers.size() == 1 and hud.answers[0].res.get("ok", false) and String(hud.answers[0].ok).begins_with("Not now: %s hears it" % _in("Bob")),
 		"and says so (got %s)" % [hud.answers])
 	await _frames(3)
 	send = _find(s, "Send") as Button
@@ -299,21 +321,157 @@ func _sheet_send() -> void:
 	await _frames(3)
 	bets = _bets(s)
 	_check(bets["20"] and not bets["40"] and not bets["80"], "carol has 30: up to 20 (got %s)" % bets)
-	_check(_text(s).contains("Pot 40 ") and _text(s).contains("Carol has %s" % Ui.coins(30)), "the pot and her coins (got %s)" % _text(s))
+	_check(_text(s).contains("Pot 40 ") and _text(s).contains("%s has %s" % [_in("Carol"), Ui.coins(30)]), "the pot and her coins (got %s)" % _text(s))
 	# send
 	(_find(s, "Send") as Button).pressed.emit()
 	_check(await _until(func() -> bool: return hud.answers.size() == 2), "the challenge goes")
 	var mine := PadelOffice.challenges().filter(func(c: Dictionary) -> bool: return c.from == "alice" and c.to == "carol")
 	_check(mine.size() == 1 and int(mine[0].stake) == 20 and mine[0].state == "open", "alice → carol, 20 each, open (got %s)" % [mine])
-	_check(hud.answers.size() == 2 and hud.answers[1].res.get("ok", false) and String(hud.answers[1].ok).begins_with("Challenge sent to Carol: 20 "),
+	_check(hud.answers.size() == 2 and hud.answers[1].res.get("ok", false) and String(hud.answers[1].ok).begins_with("Challenge sent to %s: 20 " % _in("Carol")),
 		"and says so (got %s)" % [hud.answers])
 	await _frames(3)
 	var row_text := _text(s)
-	_check(row_text.contains("You challenged Carol (Beacon)") and row_text.contains("Ghost match unlocks in")
-		or row_text.contains("Play Beacon's AI now"), "her own challenge in the panel (got %s)" % row_text)
+	_check(row_text.contains("You challenged %s (%s)" % [_in("Carol"), _in("Beacon")]) and row_text.contains("Ghost match unlocks in")
+		or row_text.contains("Play %s's AI now" % _in("Beacon")), "her own challenge in the panel (got %s)" % row_text)
 	s.queue_free()
 	await _frames(1)
 	hud.free()
+
+
+## The padel club's demo with nobody in a challenge, and these people's coins.
+func _club(coins: Dictionary) -> void:
+	_check(Feed.load_file("res://demo/padel_feed.json") == OK, "the padel club's demo feed loads")
+	OfficeActions.local = true
+	var snap: Dictionary = Feed.snapshot.duplicate(true)
+	snap["matches"]["challenges"] = []
+	for p: String in coins:
+		snap["scores"][p]["coins"] = coins[p]
+	Feed.apply_snapshot(snap)
+
+
+## Two people without a coin: the panel offers a friendly game, the challenge goes, and its result pays, owes and
+## crowns nobody.
+func _club_friendly() -> void:
+	_club({"alice": 0, "carol": 0})
+	var hud := FakeHud.new()
+	var s: PadelSheet = await _sheet("carol", hud)
+	var send := _find(s, "Send") as Button
+	_check(s.bet == 0 and _find(s, "Bet_0") is Button and (_find(s, "Bet_0") as Button).text == "Friendly" and not (_find(s, "Bet_0") as Button).disabled,
+		"a friendly game is the choice of two people without coins (bet %d)" % s.bet)
+	_check(not _bets(s).values().has(true), "no bet of coins is open to them (got %s)" % _bets(s))
+	_check(send != null and not send.disabled and send.text == "Send challenge to %s 🎾" % _in("Carol"), "and the challenge can go")
+	_check((_find(s, "BetSays") as Label).text == "A friendly game: nobody pays. Bets start at %s: your activity earns coins." % Ui.coins(5),
+		"the panel says what it is, and how coins come (got %s)" % (_find(s, "BetSays") as Label).text)
+	var computer := _find(s, "Computer") as Button
+	_check(computer != null and computer.is_visible_in_tree(), "the computer is a button of its own")
+	send.pressed.emit()
+	_check(await _until(func() -> bool: return hud.answers.size() == 1), "it goes")
+	var mine := PadelOffice.challenges()
+	_check(mine.size() == 1 and mine[0].from == "alice" and mine[0].to == "carol" and int(mine[0].stake) == 0, "alice → carol, no bet (got %s)" % [mine])
+	_check(String(hud.answers[0].get("ok", "")) == "Challenge sent to %s: a friendly game." % _in("Carol"), "and says so (got %s)" % [hud.answers])
+	await _frames(3)
+	_check(_text(s).contains("You challenged %s · a friendly game · " % _in("Carol")), "her challenge in the panel (got %s)" % _text(s))
+	_check(PadelOffice.bubble(mine[0], "bob").small == "a friendly game" and PadelOffice.bubble(mine[0], "carol").small == "a friendly game",
+		"the mark over Carol says it too")
+	_check(PadelOffice.game_opts(mine[0], "alice", "live").bet == 0, "and the game has no bet")
+	s.queue_free()
+	# Carol accepts and wins: a result, and nothing else
+	var m: Dictionary = PadelOffice.matches().duplicate(true)
+	(m.challenges as Array)[0]["state"] = "accepted"
+	Feed.apply_update({"replace": {"matches": m}})
+	var crown := String(m.get("champion", ""))
+	var owes := (m.get("owes", []) as Array).size()
+	var r: Dictionary = await OfficeActions.send("match_result", {"match": mine[0].id, "winner": "carol", "score": "7–4", "mode": "live"})
+	m = PadelOffice.matches()
+	var res: Dictionary = (m.results as Array)[0]
+	_check(r.ok and res.winner == "carol" and int(res.stake) == 0 and int(res.pot) == 0, "the result stands (got %s)" % res)
+	_check(int(Feed.score("alice").coins) == 0 and int(Feed.score("carol").coins) == 0 and crown == "bob" and m.champion == crown
+		and (m.owes as Array).size() == owes, "no coins, no debt, and Bob keeps his crown")
+	var line: Dictionary = PadelOffice.tv_lines()[0]
+	_check(String(line.sub).begins_with("a friendly game · "), "the TV names no coins for it (got %s)" % line)
+	# with coins, a bet is there as before; one whose friend has too few says why
+	_club({"alice": 50, "carol": 3})
+	s = await _sheet("bob", hud)
+	_check(s.bet == 20 and _bets(s)["40"] and not _bets(s)["80"] and _find(s, "Bet_0") != null, "with coins: 20 is chosen, and friendly is there (bet %d)" % s.bet)
+	(_find(s, "Opp_carol") as Button).pressed.emit()
+	await _frames(2)
+	_check(s.bet == 0 and (_find(s, "BetSays") as Label).text == "A friendly game: nobody pays. %s has %s, too few for a bet." % [_in("Carol"), Ui.coins(3)],
+		"Carol has 3: friendly, and why (got %s)" % (_find(s, "BetSays") as Label).text)
+	s.queue_free()
+	# a club whose catalogue has no friendly games says that a game cannot start
+	var snap: Dictionary = Feed.snapshot.duplicate(true)
+	(snap["matches"]["rules"] as Dictionary).erase("friendly")
+	Feed.apply_snapshot(snap)
+	s = await _sheet("carol", hud)
+	_check((_find(s, "Send") as Button).disabled and _text(_find(s, "Opp_carol")).contains("too few coins for a bet")
+		and _text(_find(s, "Opp_bob")).contains("free to play"), "without friendly games: Carol cannot play, Bob can (got %s)" % _text(_find(s, "Opp_carol")))
+	s.queue_free()
+	await _frames(1)
+	hud.free()
+
+
+## On a phone held sideways the two big buttons stand beside each other and leave the list half of the screen; upright,
+## and once the phone turns, one is under the other.
+func _club_sideways() -> void:
+	_club({"alice": 50, "carol": 50})
+	var hud := FakeHud.new()
+	var vp := SubViewport.new()
+	vp.size = Vector2i(780, 360)
+	add_child(vp)
+	Layout.force(true, true)
+	var s := PadelSheet.new()
+	s.hud = hud
+	s.setup("carol")
+	vp.add_child(s)
+	await _frames(6)
+	var at := func(what: String) -> Rect2: return (_find(s, what) as Control).get_global_rect()
+	var screen := Rect2(Vector2.ZERO, Vector2(780, 360))
+	_check(at.call("Send").position.y == at.call("Computer").position.y and at.call("Send").end.x <= at.call("Computer").position.x
+		and screen.encloses(at.call("Send")) and screen.encloses(at.call("Computer")) and screen.encloses(at.call("Practice")),
+		"a phone held sideways: Send and the computer beside each other (%s, %s, %s)" % [at.call("Send"), at.call("Computer"), at.call("Practice")])
+	_check(s._scroll.size.y >= 180.0, "and the list has half of the screen (%.0f points)" % s._scroll.size.y)
+	vp.size = Vector2i(390, 844)
+	Layout.force(true, false)
+	await _frames(6)
+	_check(at.call("Send").position.x == at.call("Computer").position.x and at.call("Send").end.y <= at.call("Computer").position.y,
+		"the phone turns: one under the other (%s, %s)" % [at.call("Send"), at.call("Computer")])
+	# a small phone and a long name: the two buttons of an accepted challenge go on two lines, and nothing scrolls sideways
+	vp.size = Vector2i(360, 780)
+	var snap: Dictionary = Feed.snapshot.duplicate(true)
+	for p: Dictionary in snap["people"]:
+		if p.id == "bob":
+			p["name"] = "Maximiliana Long"
+	snap["matches"]["challenges"] = [{"id": "c1", "from": "bob", "to": "alice", "stake": 0, "state": "accepted", "at": _iso(Feed.now() - 60.0)}]
+	Feed.apply_snapshot(snap)
+	await _frames(6)
+	_check(at.call("Do_live").end.y <= at.call("Do_ai").position.y and s.body.size.x <= s._scroll.size.x and s.frame.size.x <= 360.0,
+		"a small phone, a long name: both buttons in sight, one under the other (%s, %s; %.0f of %.0f points wide)" % [at.call("Do_live"),
+		at.call("Do_ai"), s.body.size.x, s._scroll.size.x])
+	Layout.force(false)
+	vp.queue_free()
+	await _frames(1)
+	hud.free()
+
+
+## Alone in a new club: no bets and no grey button; the computer is the game to play.
+func _club_alone() -> void:
+	_club({"alice": 0})
+	var snap: Dictionary = Feed.snapshot.duplicate(true)
+	snap["people"] = (snap["people"] as Array).filter(func(p: Dictionary) -> bool: return p.id == "alice")
+	Feed.apply_snapshot(snap)
+	var hud := FakeHud.new()
+	var games: Array = []
+	hud.padel_requested.connect(func(o: Dictionary) -> void: games.append(o))
+	var s: PadelSheet = await _sheet("", hud)
+	_check(not (_find(s, "Send") as Button).is_visible_in_tree() and _bets(s).is_empty() and _text(s).contains("Nobody else is here yet"),
+		"alone: nothing grey to press (got %s)" % _text(s))
+	(_find(s, "Computer") as Button).pressed.emit()
+	_check(games == [{"mode": "cpu"}], "the computer plays (got %s)" % [games])
+	if is_instance_valid(s):
+		s.queue_free()
+	await _frames(1)
+	hud.free()
+	_reset()
 
 
 func _bets(s: PadelSheet) -> Dictionary:

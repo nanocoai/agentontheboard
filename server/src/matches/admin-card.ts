@@ -25,7 +25,8 @@ function teamsCard(s) {
   $('teamscard').hidden = !m;
   if (!m) return;
   const cal = m.calendar.length ? m.calendar.map((c) => DAY_NAME[c.day] + ' ' + c.time).join(', ') : 'none';
-  $('teamsnote').replaceChildren((SPORT_NAME[m.sport] || m.sport) + (m.team_size ? ', ' + m.team_size + ' a side' : '') + '. Weekly match: ' + cal + (m.next_at ? ' (next ' : ''), m.next_at ? when(m.next_at) : '', m.next_at ? ').' : '.', ' Bots fill the free places (' + m.bot_level + ').');
+  const alone = { easy: '; a whole team of bots is a little weaker', hard: '; a whole team of bots is better' }[m.bot_level] || '';
+  $('teamsnote').replaceChildren((SPORT_NAME[m.sport] || m.sport) + (m.team_size ? ', ' + m.team_size + ' a side' : '') + '. Weekly match: ' + cal + (m.next_at ? ' (next ' : ''), m.next_at ? when(m.next_at) : '', m.next_at ? ').' : '.', ' Bots fill the free places: as good as the people in the match, at most ' + m.bot_most + alone + ' (' + m.bot_level + ').');
   const how = m.vs_bots ? 'Fewer players than two half teams: everyone plays together against a team of bots. Move somebody to make two teams.'
     : m.mode === 'split' ? 'Fixed teams: people stay where you put them. Somebody new joins the smaller team.'
     : 'Even teams: the server makes them from the players\\' stats before each match. Move somebody to fix the teams.';

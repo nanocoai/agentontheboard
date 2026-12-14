@@ -106,6 +106,10 @@ const STANDING := Rect2(-16.0, 13.3, 32.0, 3.2)   ## the standing room on the ne
 const TABLES_X := [20.3, 22.9]           ## the deck's picnic tables
 const TABLE_Z := -10.2
 const TERRACE := Rect2(18.7, -9.25, 7.4, 3.15)   ## the paved terrace in front of the deck (x, z, width, depth)
+## The floodlights as the app draws them in the evening (their meta evening_live; the bounce in the bake is that of their
+## evening_energy, 9): with the moonlight they give the pitch's middle about the day's light, so the grass keeps its green
+## and its stripes (test_club_evening). At 9 it got more than twice the day's, and the grass was pale.
+const FLOOD_LIVE := 3.2
 ## The warm pools of lamp light on the grass in the evening (the layout's lights of type pool; at most 8): name, the
 ## lamp's foot (x, z), its reach (m) and its strength.
 const POOLS := [["lantern_1", Vector2(26.35, -5.0), 7.0, 0.6], ["lantern_2", Vector2(26.35, 4.0), 7.0, 0.6],
@@ -1611,6 +1615,7 @@ func _lamps(root: Node3D) -> int:
 		s.spot_attenuation = 0.6
 		s.light_color = Color(1.0, 0.97, 0.9)
 		_evening_only(s, 9.0)
+		s.set_meta("evening_live", FLOOD_LIVE)
 		lights.add_child(s)
 		s.owner = root
 		n += 1
@@ -1948,11 +1953,14 @@ func _light(id: String) -> Dictionary:
 func _layout_lights() -> Array:
 	var out: Array = [
 		{"id": "sun", "type": "directional", "position": [-50.0, 34.0, 44.0], "target": [0, 0, 0],
-			"day": {"colour": "#ffe8c6", "intensity": 4.6}, "evening": {"colour": "#9fb4ff", "intensity": 0.6}},
+			"day": {"colour": "#ffe8c6", "intensity": 4.6}, "evening": {"colour": "#9fb4ff", "intensity": 0.6},
+			"evening_live": {"colour": "#bccaff", "intensity": 2.4}},
 		{"id": "window_fill", "type": "directional", "position": [30.0, 18.0, -28.0], "target": [0, 0, 0],
-			"day": {"colour": "#d6e6ff", "intensity": 0.55}, "evening": {"colour": "#5a6aa8", "intensity": 0.22}},
+			"day": {"colour": "#d6e6ff", "intensity": 0.55}, "evening": {"colour": "#5a6aa8", "intensity": 0.22},
+			"evening_live": {"colour": "#9aaae4", "intensity": 1.15}},
 		{"id": "sky", "type": "hemisphere", "day": {"colour": "#d8e8f6", "ground_colour": "#58733a", "intensity": 0.5},
-			"evening": {"colour": "#4a5a96", "ground_colour": "#161c10", "intensity": 0.32}},
+			"evening": {"colour": "#4a5a96", "ground_colour": "#161c10", "intensity": 0.32},
+			"evening_live": {"colour": "#8898ce", "ground_colour": "#323c2c", "intensity": 0.9}},
 	]
 	for pl: Array in POOLS:
 		var at: Vector2 = pl[1]
@@ -1987,10 +1995,10 @@ func _environment() -> Dictionary:
 func _layout_environment() -> Dictionary:
 	return {
 		"hdri": {"slug": "kloofendal_48d_partly_cloudy_puresky", "source": "Poly Haven (CC0)", "intensity": 0.32,
-			"evening_scale": {"objects": 0.3}},
+			"evening_scale": {"objects": 0.3, "live": 0.62}},
 		"renderer": {"exposure": 1.0},
 		"bloom": {"day": [0.16, 0.4, 1.9], "evening": [0.62, 0.55, 0.9]},
-		"grade": {"vignette": 0.2, "vignette_evening_add": 0.14, "tint": [1.02, 1.0, 0.97]},
+		"grade": {"vignette": 0.2, "vignette_evening_add": 0.1, "tint": [1.02, 1.0, 0.97]},
 		"background": {"stops": [0, 0.55, 1], "day": ["#5d9bd8", "#a7cdee", "#e4eef3"],
 			"evening": ["#0d1330", "#2a2752", "#6a3d58"]},
 		"fog": {"near": 80.0, "far": 1000.0, "day": "#c4d6e6", "evening": "#262441"},

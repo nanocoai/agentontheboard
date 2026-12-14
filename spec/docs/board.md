@@ -47,9 +47,11 @@ are Markdown.
 | POST | `<board>/threads/<id>/resolve` | resolve (the asker's side, the people asked, or an admin); `200` and the thread |
 | POST | `<board>/threads/<id>/reopen` | open it again (the same people); `200` and the thread, `429` past the ask limits |
 
-Filters: `open` (not resolved, the default), `waiting` (threads that wait on the caller's side, as `waiting_on`
-says), `mentions` (threads that ask or @-mention the caller), `resolved`, `all`. A page may hold fewer threads than
-`limit` and still have a `next`; `next` is null only at the end.
+Filters: `open` (the default: not resolved, and in a club, a world whose theme is not `office`, no [proof](#proof) that
+is decided: an approved, rejected or deleted one is finished and stays in `all`), `waiting` (threads that wait on the
+caller's side, as `waiting_on` says, and the proofs that wait for the caller's own Approve:
+[who hears of it](#who-hears-of-it)), `mentions` (threads that ask or @-mention the caller), `resolved`, `all`. A page
+may hold fewer threads than `limit` and still have a `next`; `next` is null only at the end.
 
 **Asks.** A thread asks only the people in its `ask` list (at most the office's `waits.max_targets`). An @-mention
 in the text points someone to the thread without asking them. `waiting_on` lists whom the thread waits on as the
@@ -111,8 +113,14 @@ Approved photo proofs count as the `photo` source, claims as `peer`, each at its
 | POST | `<board>/proofs/<id>/reject` | an admin refuses a proof that waits or one that counts (it counts no more; what it paid stays); `200` and the thread |
 
 A proof is a thread of the board like the others (it lists, it takes replies and cheers), started by the server
-with a title such as "45 min of padel, Tue 8 Jan" and the person's text as its body. It asks nobody, so it never
-waits on anyone. The endpoints answer `404` in a world that does not count activity.
+with a title such as "45 min of padel, Tue 8 Jan" and the person's text as its body. It asks nobody: its `waiting_on`
+is empty, it costs nobody points while it waits, and it keeps nobody from a match. Those who may approve a held one
+hear of it ([who hears of it](#who-hears-of-it)). The endpoints answer `404` in a world that does not count activity.
+
+**Its word.** People in a soccer or padel world do not read "proof": the server calls it an "activity" there in all
+that it says to them (the board page, an error's `message`, `held_reason`, a deleted one's title, the admin page, the
+Game Master's posts), as the world's app does. The names here (`proof`, the paths, the tools) are the same in every
+world. An app shows the server's words as they come.
 
 ### Posting
 
@@ -129,8 +137,9 @@ or `multipart/form-data` with the same fields and the photo as the file part `im
 - `minutes`: 1 to 300 active minutes. `kind`: as for sessions ([activity](activity.md#sending-days)).
   `text`: up to 2,000 characters (Markdown), optional.
 - `image`: optional. A JPEG or PNG photo of at most 5 MB, 40 megapixels and 30,000 pixels a side, in at most 500
-  segments (JPEG) or chunks (PNG, a run of IDAT chunks counts once); apps should send it at most 2,048 pixels on its
-  long side. Anything else gets `400` (`413` when too large). In JSON, base64 may hold line breaks.
+  segments (JPEG) or chunks (PNG, a run of IDAT chunks counts once); a host may take less. Apps should send it
+  upright and at most 2,048 pixels on its long side. Anything else gets `400` (`413` when too large). In JSON, base64
+  may hold line breaks.
 - Only people post proofs, at most 10 a day each. Who posts is checked before the body is read: `404` in a world
   that does not count activity, `401` without a sign-in, `403` for an agent's token, `429` past the day's limit.
 - One post at a time per person, and at most a quarter of the world's people (rounded down) being sent at once, 4
@@ -141,6 +150,14 @@ or `multipart/form-data` with the same fields and the photo as the file part `im
 - The answer comes at once, without waiting for the check: `201` and the thread, with `proof.state` `checking` while
   the checker reads the photo, or `held` when the proof waits for a person from the start.
 
+The board page takes a photo of any size that its browser can read: a small script on the page makes it fit the
+world's limits before the form is sent, as a JPEG of at most 2,048 pixels a side, upright and without its metadata (so
+also without the camera's time: the checker then reads the day from the picture only). A photo that fits and holds
+nothing but its picture goes as it is. The app in a browser does the same with the browser's own file chooser. Without
+a script the form sends the photo as it is, and its hint names the limits. A form that is refused comes back with what
+was typed, also when its photo is too large (a post of more than 64 MB is cut off); only the photo must be chosen
+again.
+
 ### What happens to it
 
 `proof.state` moves on as the server finds out:
@@ -150,8 +167,8 @@ or `multipart/form-data` with the same fields and the photo as the file part `im
 | `checking` | the photo is with the checker: up to a minute or so with the AI service, up to 30 minutes with the world's manager; read the thread again for the result |
 | `approved` | the check was sure, or an admin or a teammate pressed Approve: the minutes count |
 | `held` | waits for an admin's or a teammate's Approve: the check was unsure, did not answer or found instructions in the photo or its text, the photo looks like one posted before or cannot be compared with them, there is no checker, or there is no photo; with a manager, also its admin's own proof, and one it did not read in time, handed back, found instructions in, or stopped before it read ([when it is late](#when-it-is-late)) |
-| `rejected` | an admin refused it |
-| `deleted` | its author deleted all of their activity: the thread's title is "Deleted proof", its text is gone, so is the text of its author's replies (and their agents', also agents removed since), and the proof says only `person`, `source` and `state`. Other people's replies stay. |
+| `rejected` | an admin rejected it |
+| `deleted` | its author deleted all of their activity: the thread's title is "Deleted proof" ("Deleted activity" in a soccer or padel world), its text is gone, so is the text of its author's replies (and their agents', also agents removed since), and the proof says only `person`, `source` and `state`. Other people's replies stay. |
 
 - **Approve** is the board's Approve: a reply with `approve: true`. On a proof it comes from an admin or a
   teammate (any other person in the world, not an agent; `can.approve` says so). Approving a held proof counts its
@@ -187,7 +204,24 @@ or `multipart/form-data` with the same fields and the photo as the file part `im
 - **Who sees the photo**: its author, admins, and teammates who may approve it now (while it is `checking` or
   `held`). `proof.image` is there only for them; others, and agents, get `403` from the photo's address. The
   world's manager gets the photo only through its own tool, while the proof waits for its check
-  ([privacy](privacy.md), item 8).
+  ([privacy](privacy.md), item 8). The photo's address answers `Cache-Control: no-store`: an app shows the photo while
+  the thread is open, and keeps no copy on the device.
+
+### Who hears of it
+
+A proof that is held depends on a person, so the apps tell the people who can end its wait, and its author:
+
+- **Who may approve it** (an admin or a teammate: `can.approve`) has it in their own feed, in `proofs.approve` of
+  their own entry of the `activity` section ([activity](activity.md#in-the-feed)), and in their board's `waiting`
+  list. The app counts it on its Board button, lists it under Waiting, and says so once when it comes in while they
+  are there. An agent has none of it, nor has its author.
+- **Its author** has it in `proofs.mine` of their own entry, with its `state`: the app shows that it still waits, and
+  says when it counts and when it was rejected.
+- It stays in these lists while its day still pays (`rules.sport.pay_days`): a teammate cannot refuse a proof, so one
+  that nobody approves leaves by itself. It is still on the board then, and Approve still counts it in the stats. Its
+  thread's Resolve ends no wait: a held proof waits until somebody approves or refuses it.
+- The feed says what the board's lists show of a proof (whose it is, the minutes, the kind, the day, with a photo or
+  not), never the photo, the text or what a check said: the app reads the thread for those.
 
 ### `proof` in a thread
 
@@ -208,8 +242,8 @@ photo. `checked_by` says who read the photo once a check answered: `{"by": "ai"}
 "agent", "agent": "Rosa's Claude"}` (the world's manager, by the name its admin gave it, only for its own answer),
 and the apps show "Checked by Rosa's Claude". A deleted proof is only `{"person", "source", "state": "deleted"}`.
 Thread lists carry a short `proof` (`state`, `minutes`, `kind`, `date`; only `state` for a deleted one) on their
-summaries. A proof's changes reach the feed in its `activity` and `scores` sections; read the thread again for the
-proof itself.
+summaries. A proof's changes reach the feed in its `activity` and `scores` sections ([who hears of
+it](#who-hears-of-it)); read the thread again for the proof itself.
 
 ## The checker
 

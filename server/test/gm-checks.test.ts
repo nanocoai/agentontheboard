@@ -38,6 +38,10 @@ test('kind and true summaries, as an AI writes them, pass the checks', () => {
     'Big week on court: Ana led with 310 active minutes, Ben followed with 180, and Cleo added 95.',
     'Ana completed all 3 challenges and earned 420 coins.',
     'In total, 5 players had an active day and 2 proofs were approved.',
+    // a club's word for a proof (words.ts); "activity" is also in its minutes and its days
+    'Cleo\'s approved activity and 95 minutes made it a solid week, and Finn joined in with 40.',
+    'In total, 5 players had an active day and 2 activities were approved.',
+    'Ana led with 310 minutes of activity, 5 activity days and 1 approved activity.',
     'A busy week at Riverside Padel (7–13 Dec): Ana stood out with 310 active minutes.',
     'Ana stood out this week with 310 active minutes, and Ben was close behind. The Volleys won a tight one on Sat 12 Dec. See you on court!',
     'Two matches this week, one win each for the Aces and the Volleys. Ana led everyone with 310 minutes.',
@@ -106,6 +110,10 @@ test('blame, judgement, insults and false numbers or names still fail', () => {
     ['Ana trained hard and logged 685 padel minutes.', NUMBER],
     ['Ana trained hard and logged 685 sweaty minutes.', NUMBER],
     ['Cleo won 2 matches this week.', NUMBER],
+    // a club's word for a proof counts as one; "1 activity day" is a day, not an approved activity
+    ['Cleo had 2 approved activities this week.', NUMBER],
+    ['Ben had 1 approved activity this week.', NUMBER],
+    ['Ana had 1 activity day this week.', NUMBER],
     ['Ana trained all 7 days this week.', NUMBER],
     ['Ana has a 7-day streak, the best in the club.', NUMBER],
     ['Riverside Padel played 9 matches this week.', NUMBER],

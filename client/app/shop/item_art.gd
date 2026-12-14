@@ -83,7 +83,7 @@ static func model(ref: String) -> PackedScene:
 	if not file.is_empty() and not file.contains(".."):
 		var path := String(it["_dir"]).path_join(file)
 		if ResourceLoader.exists(path):
-			sc = ResourceLoader.load(path, "PackedScene") as PackedScene
+			sc = AppQuit.load_now(path, "PackedScene") as PackedScene
 			if sc != null:
 				use_vertex_colours(sc)
 	_scenes[ref] = sc
@@ -139,8 +139,14 @@ static func instance(ref: String) -> Node3D:
 	return inst as Node3D
 
 
+## What kind of thing a catalogue item is, as a key of SLOT_WORDS and SLOT_EMOJI: where it goes (its slot), or its tab
+## for a thing that nobody wears (a racket waits for the court: the feed sends no slot for it).
+static func kind(cat: Dictionary) -> String:
+	return String(cat.get("slot", cat.get("tab", "")))
+
+
 static func emoji(cat: Dictionary) -> String:
-	return String(SLOT_EMOJI.get(String(cat.get("slot", cat.get("tab", ""))), "🎁"))
+	return String(SLOT_EMOJI.get(kind(cat), "🎁"))
 
 
 static func rarity_colour(r: String) -> Color:

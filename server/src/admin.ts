@@ -13,7 +13,7 @@ import { SERVER_VERSION } from './config.ts';
 import { isWeekday } from './time.ts';
 import { keepRemoved } from './board/agent-ids.ts';
 import { isLoopbackHost } from './web.ts';
-import { oneLineName } from './one-line.ts';
+import { nameIn, oneLineName } from './one-line.ts';
 import { worldAdminState, worldAdminEdit, ruleEditProblem, WORLD_SCRIPT, WORLD_CSS } from './activity/admin.ts';
 import { deleteMarks, isDeletedLine } from './activity/deleted.ts';
 import { TEAMS_CARD, TEAMS_CSS, TEAMS_SCRIPT } from './matches/admin-card.ts';
@@ -24,8 +24,9 @@ const DAY_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const validZone = (z: string): boolean => { try { new Intl.DateTimeFormat('en-US', { timeZone: z }); return !!z; } catch { return false; } };
 
-/** base: the office's address as the browser uses it (the invite link is base/join). adminsThere: where the office's
- *  people are kept elsewhere, the people who are admins there, when the page read its list (they show as admins). */
+/** base: the office's address as the browser uses it (the invite link is base/join, but where the office's people are
+ *  kept elsewhere: then the page there that has it, Runtime.peoplePage). adminsThere: where the office's people are kept
+ *  elsewhere, the people who are admins there, when the page read its list (they show as admins). */
 export function adminState(o: Office, viewer: Viewer, base = '', adminsThere?: Set<string>): Record<string, unknown> {
   const sources = o.cfg.sources.map((s) => {
     const st = o.store.sourceState(s.id);
@@ -53,12 +54,12 @@ export function adminState(o: Office, viewer: Viewer, base = '', adminsThere?: S
     const readable = !e.source || o.canRead(viewer, e.source, e.scope);
     return { seq: e.seq, at: e.at, person: e.person, rule: e.rule, kind: e.kind, xp: e.xp, coins: e.coins, text: readable ? e.text : '(private)', source: e.source };
   });
-  const off = o.cfg.office, acct = o.cfg.auth.github;
+  const off = o.cfg.office, acct = o.cfg.auth.github, there = o.runtime.peoplePage?.();
   let host = '';
   try { host = new URL(base).hostname; } catch { /* none */ }
   return {
     server: { version: SERVER_VERSION, office: off.name, timezone: off.timezone, config: o.cfg.path.split('/').slice(-1)[0], overrides: o.cfg.overridesPath.split('/').slice(-1)[0], cursor: o.cursor() },
-    invite: { url: base ? `${base}/join` : '/join', https: base.startsWith('https:') || isLoopbackHost(host) },
+    invite: { url: base ? `${base}/join` : '/join', https: base.startsWith('https:') || isLoopbackHost(host), ...(there ? { page: there } : {}) },
     // who can join, in the words the page shows: auth github lets in the account's members (or only the account)
     join: gh && acct ? { account: acct.account, account_type: acct.account_type === 'user' ? 'user' : 'org', add_members: acct.add_members !== false, can_add: !!o.githubApp() } : { auth: o.cfg.auth.type },
     settings: { name: off.name, timezone: off.timezone, days: off.work_hours.days, start: off.work_hours.start, end: off.work_hours.end },
@@ -140,9 +141,9 @@ export function adminEdit(o: Office, action: string, body: Record<string, unknow
     const person = String(body.person || '');
     const p = o.cfg.people.find((x) => x.id === person);
     if (!p) return 'No such person.';
-    if (!(ov.people || []).some((x) => x.id === person)) return `${p.name} is in ${o.cfg.path.split('/').slice(-1)[0]}: remove them there.`;
+    if (!(ov.people || []).some((x) => x.id === person)) return `${nameIn(p.name)} is in ${o.cfg.path.split('/').slice(-1)[0]}: remove them there.`;
     const agents = o.cfg.people.filter((x) => x.owner === person);
-    if (agents.length) return `${p.name} has agents: ${agents.map((x) => x.name).join(', ')}. Remove them first.`;
+    if (agents.length) return `${nameIn(p.name)} has agents: ${agents.map((x) => nameIn(x.name)).join(', ')}. Remove them first.`;
     if (o.cfg.admins.includes(person)) {
       const next = o.cfg.admins.filter((id) => id !== person);
       if (!next.some((id) => o.cfg.people.find((x) => x.id === id)?.kind === 'human')) return 'The office needs at least one admin. Make someone else an admin first.';
@@ -187,13 +188,15 @@ code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);paddin
 .token{display:block;word-break:break-all;margin:4px 0 8px;padding:6px 8px}
 .ok{color:var(--ok)}.bad{color:var(--bad)}
 #msg{min-height:22px}
+#msg:not(:empty){position:sticky;top:0;z-index:5;max-height:40vh;overflow:auto;padding:6px 0;background:var(--bg)}
 #msg p{margin:0 0 10px}
 time{white-space:nowrap}
 ${TEAMS_CSS}${AI_CSS}`;
 
 const ADMIN_BODY = `<p class="brand">Agent Office</p>
-<div class="top"><h1>Office admin</h1><span id="who" class="muted"></span><nav><a href="/join">Invite page</a> · <a href="/board">Board</a></nav></div>
+<div class="top"><h1>Office admin</h1><span id="who" class="muted"></span><nav><a id="invitepage" href="/join">Invite page</a> · <a href="/board">Board</a></nav></div>
 <div id="msg" role="status"></div>
+<div id="cards" hidden>
 <section class="card"><h2>Invite your team</h2><div id="invite"></div></section>
 <section class="card" id="worldcard" hidden><h2>World</h2><div id="world"></div></section>
 ${AI_CARD}
@@ -201,13 +204,17 @@ ${AI_CARD}
 ${TEAMS_CARD}
 <section class="card"><h2>Agents on the board</h2><p class="muted">An agent posts, asks and answers on the board with its own token, and acts only as itself; what it earns goes to its owner. The token is shown once, when you add the agent. Revoke a token to end it at once.</p><div id="addagent"></div><div id="agenttoken"></div><div id="agents" class="scroll"></div></section>
 <section class="card"><h2>Settings</h2><div id="settings"></div></section>
-<section class="card"><h2>GitHub and other sources</h2><p class="muted">Where the office reads your team's work. An error here says what went wrong; the office tries again by itself.</p><div id="sources" class="scroll"></div></section>
+<section class="card" id="sourcescard"><h2>GitHub and other sources</h2><p class="muted">Where the office reads your team's work. An error here says what went wrong; the office tries again by itself.</p><div id="sources" class="scroll"></div></section>
 <section class="card" id="unmappedcard" hidden><h2>Identities seen in sources that map to nobody</h2><p class="muted">Pick the person; the mapping is saved to the overrides file and old events pay again where the rules allow.</p><div id="unmapped" class="scroll"></div></section>
 <details class="card"><summary><h2>Rule values</h2></summary><p class="muted">What each action earns, and more. Change a number and press Save. Saved to the overrides file.</p><div id="rules" class="scroll"></div></details>
 <details class="card"><summary><h2>Recent ledger entries</h2></summary><div id="ledger" class="scroll"></div></details>
-<p class="muted" id="files"></p>`;
+<p class="muted" id="files"></p>
+</div>`;
 
 const ADMIN_SCRIPT = `const $ = (id) => document.getElementById(id);
+// a name in a sentence of the page, isolated as the server and the apps do (one-line.ts nameIn): a right-to-left name
+// does not turn the words around it
+const inName = (s) => '\\u2068' + s + '\\u2069';
 // times as the office's other pages show them: in the office's time zone (set from the state), the exact time on hover
 const TIME_FORMAT = ${JSON.stringify(TIME_FORMAT)};
 let fmt = null;
@@ -255,7 +262,7 @@ async function signIn(d) {
     const body = new URLSearchParams({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: redirect, client_id: d.auth.client_id, code_verifier: verifier });
     const t = await (await fetch(conf.token_endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body })).json();
     token = d.auth.token === 'id' ? t.id_token : (t.access_token || t.id_token);
-    if (!token) throw new Error('sign-in failed');
+    if (!token) throw new Error('The sign-in did not go through' + (t.error_description ? ': ' + t.error_description : '.') + ' Reload the page to try again.');
     sessionStorage.setItem('office-admin-token', token);
     return;
   }
@@ -282,41 +289,49 @@ function takenOut(mem, people) {
   if (!mem.hears) kids.push(el('p', { class: 'note' }, "The hub does not hear this page's changes yet. They wait here, and reach it by themselves when it does; until then, someone taken out here cannot sign in."));
   else if (mem.removed === null) kids.push(el('p', { class: 'note bad' }, 'The hub did not answer: the people taken out there are not listed now. Open the page again in a moment.'));
   const out = list.filter((x) => !back.has(x.subject) || x.waiting);
-  kids.push(out.length ? table(['Person', 'Taken out', ''], out.map((x) => [x.name + (x.waiting ? ' (not at the hub yet)' : ''), when(new Date(x.at).toISOString()),
+  kids.push(out.length ? table(['Person', 'Taken out', ''], out.map((x) => [x.waiting ? inName(x.name) + ' (not at the hub yet)' : x.name, when(new Date(x.at).toISOString()),
     back.has(x.subject) ? 'Let back in (not at the hub yet)' : act('Let back in', async () => {
-      if (!confirm('Let ' + x.name + ' back in? They can join again with the invite link, as someone new.')) return;
+      if (!confirm('Let ' + inName(x.name) + ' back in? They can join again with the invite link, as someone new.')) return;
       await api('back', { subject: x.subject, name: x.name });
-      msg('Let back in: ' + x.name + ' can join again with the invite link.'); load(); })])) : el('p', { class: 'muted' }, 'Nobody is taken out.'));
+      msg('Let back in: ' + inName(x.name) + ' can join again with the invite link.'); load(); })])) : el('p', { class: 'muted' }, 'Nobody is taken out.'));
   const other = waits.filter((w) => w.change === 'admin' || w.change === 'not_admin');
-  if (other.length) kids.push(el('p', { class: 'muted' }, 'Not at the hub yet: ' + other.map((w) => w.name + (w.change === 'admin' ? ' made an admin' : ' no longer an admin')).join(', ') + '. The hub hears it by itself.'));
+  if (other.length) kids.push(el('p', { class: 'muted' }, 'Not at the hub yet: ' + other.map((w) => inName(w.name) + (w.change === 'admin' ? ' made an admin' : ' no longer an admin')).join(', ') + '. The hub hears it by itself.'));
   kids.push(el('p', { class: 'muted' }, 'Someone taken out cannot come back by the invite link until an admin lets them back in (here, or on the hub).'));
   const refused = mem.refused || [];
-  if (refused.length) kids.push(el('p', { class: 'note bad' }, 'The hub did not take these changes of this page, and keeps these people as they were there: ' + refused.map((r) => r.name + ' ' + (CHANGE_WORDS[r.change] || r.change) + ' (' + when(new Date(r.at).toISOString()) + '): ' + r.why).join(' ')));
+  if (refused.length) kids.push(el('p', { class: 'note bad' }, 'The hub did not take these changes of this page, and keeps these people as they were there: ' + refused.map((r) => inName(r.name) + ' ' + (CHANGE_WORDS[r.change] || r.change) + ' (' + when(new Date(r.at).toISOString()) + '): ' + r.why).join(' ')));
   const named = (id) => (people.find((p) => p.id === id) || { name: id }).name;
-  if ((mem.list_only || []).length) kids.push(el('p', { class: 'note' }, 'Admins of this page only: ' + mem.list_only.map(named).join(', ') + ". At the hub they are players, so they cannot take people out or let them back in. The owner can make them admins on the hub's page, or end their admin role here."));
+  if ((mem.list_only || []).length) kids.push(el('p', { class: 'note' }, 'Admins of this page only: ' + mem.list_only.map((id) => inName(named(id))).join(', ') + ". At the hub they are players, so they cannot take people out or let them back in. The owner can make them admins on the hub's page, or end their admin role here."));
   $('takenout').replaceChildren(...kids);
 }
 function msg(text, bad) { $('msg').replaceChildren(el('p', { class: bad ? 'bad' : 'ok' }, text)); }
-// a button is off while its request runs: a double click sends one
-const act = (label, fn) => { const b = el('button', { on: { click: async () => { if (b.disabled) return; b.disabled = true; try { await fn(); } catch (e) { msg(e.message, true); } finally { b.disabled = false; } } } }, label); return b; };
+// a button is off while its request runs: a double click sends one. A sign-in lasts a while: one that ended on an open
+// page says how to go on (a reload signs in again by itself)
+const act = (label, fn) => { const b = el('button', { on: { click: async () => { if (b.disabled) return; b.disabled = true; try { await fn(); } catch (e) { msg(e.status === 401 ? 'Your sign-in has ended. Reload the page, then press the button again.' : e.message, true); } finally { b.disabled = false; } } } }, label); return b; };
 const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
 ${TEAMS_SCRIPT}${AI_SCRIPT}
+// the cards show once the page has the office's state: someone who may not see it reads why, and no empty cards
 async function load() {
   const s = await api('state');
+  $('cards').hidden = false;
   try { fmt = new Intl.DateTimeFormat('en-GB', { timeZone: s.server.timezone, ...TIME_FORMAT }); } catch { fmt = null; }
   $('who').textContent = s.server.office;
   renderWorld(s);
   aiCard(s);
-  $('files').textContent = 'Server ' + s.server.version + ' · config ' + s.server.config + ' · the edits on this page go to ' + s.server.overrides;
+  // where the people are kept elsewhere (a hosted world: its hub), its page there; a hosted world has no files to name
+  const there = s.invite && s.invite.page, club = !!(s.world && s.world.club);
+  $('files').textContent = 'Server ' + s.server.version + (there ? '' : ' · config ' + s.server.config + ' · the edits on this page go to ' + s.server.overrides);
   const j = s.join || {}, gh = !!j.account;
   // ---- invite ----
+  // (a hosted world's page at its hub has the invite link: the office's own /join lets nobody new in there)
+  $('invitepage').setAttribute('href', there || '/join');
   const link = el('input', { type: 'text', readonly: '', value: (s.invite && s.invite.url) || '/join' });
   const copy = el('button', { type: 'button', on: { click: async () => { try { await navigator.clipboard.writeText(link.value); } catch { link.select(); document.execCommand('copy'); } copy.textContent = 'Copied'; setTimeout(() => { copy.textContent = 'Copy'; }, 1500); } } }, 'Copy');
   const who = !gh ? 'Who can sign in is set by your identity provider.'
     : j.account_type === 'user' ? 'This office is for the personal account ' + j.account + ': only that account can sign in.'
     : j.add_members ? 'Every member of ' + j.account + ' on GitHub can join: they sign in with GitHub, and the office adds them at their first sign-in.'
     : 'Only the people below can sign in. To let in someone else, add them under People (they must be a member of ' + j.account + ' on GitHub), or let every member join in Settings.';
-  $('invite').replaceChildren(el('p', { class: 'muted' }, 'Send this link to your team. It opens the office in the app, or helps them get it.'), el('div', { class: 'copy' }, link, copy), el('p', { class: 'muted' }, who),
+  if (there) $('invite').replaceChildren(el('p', { class: 'muted' }, "The invite link is on this world's page at the hub. Copy it there and send it to your people: anyone with that link can join, until the world is full."), el('p', {}, el('a', { class: 'button', href: there }, 'Get the invite link')));
+  else $('invite').replaceChildren(el('p', { class: 'muted' }, 'Send this link to your team. It opens the office in the app, or helps them get it.'), el('div', { class: 'copy' }, link, copy), el('p', { class: 'muted' }, who),
     ...(s.invite && !s.invite.https ? [el('p', { class: 'note bad' }, 'The apps sign in over https only. Put the office behind https and set its public address (server.public_url) to that address.')] : []));
   // ---- people ----
   $('joinnote').textContent = gh && j.account_type !== 'user' ? (j.add_members ? 'Members of ' + j.account + ' come in at their first sign-in.' : 'Members of ' + j.account + ' come in only when they are listed here.') : '';
@@ -325,43 +340,43 @@ async function load() {
     const login = el('input', { placeholder: 'GitHub login', size: 22, maxlength: 39, autocapitalize: 'off', spellcheck: 'false' });
     $('addperson').replaceChildren(el('div', { class: 'inline' }, login, act('Add a person', async () => {
       const r = await api('person', { login: login.value.trim() });
-      msg('Added ' + r.name + ' (' + r.person + '). They can sign in now.');
+      msg('Added ' + inName(r.name) + ' (' + r.person + '). They can sign in now.');
       load();
     })));
   } else $('addperson').replaceChildren();
-  const endButton = (p) => act('End sign-ins', async () => { if (!confirm('End every sign-in of ' + p.name + '? Their apps sign out; they can sign in again if they may.')) return; const r = await api('signout', { person: p.id }); msg('Ended ' + r.ended + ' sign-in' + (r.ended === 1 ? '' : 's') + ' of ' + p.name); load(); });
+  const endButton = (p) => act('End sign-ins', async () => { if (!confirm('End every sign-in of ' + inName(p.name) + '? Their apps sign out; they can sign in again if they may.')) return; const r = await api('signout', { person: p.id }); msg('Ended ' + r.ended + ' sign-in' + (r.ended === 1 ? '' : 's') + ' of ' + inName(p.name)); load(); });
   // people sign in, and End sign-ins ends their sign-ins; an agent never signs in: it uses tokens, and Revoke ends them
   const liveTokens = (p) => (s.agents || []).filter((t) => t.agent === p.id && !t.revoked_at);
-  const revokeAll = (p, ts) => act(ts.length > 1 ? 'Revoke tokens' : 'Revoke token', async () => { const n = ts.length > 1 ? 'the ' + ts.length + ' tokens' : 'the token'; if (!confirm('Revoke ' + n + ' of ' + p.name + '? The agent can no longer use ' + (ts.length > 1 ? 'them' : 'it') + '.')) return; for (const t of ts) await api('revoke', { id: t.id }); msg('Revoked ' + n + ' of ' + p.name); load(); });
+  const revokeAll = (p, ts) => act(ts.length > 1 ? 'Revoke tokens' : 'Revoke token', async () => { const n = ts.length > 1 ? 'the ' + ts.length + ' tokens' : 'the token'; if (!confirm('Revoke ' + n + ' of ' + inName(p.name) + '? The agent can no longer use ' + (ts.length > 1 ? 'them' : 'it') + '.')) return; for (const t of ts) await api('revoke', { id: t.id }); msg('Revoked ' + n + ' of ' + inName(p.name)); load(); });
   const admins = (s.people || []).filter((p) => p.admin).length;
   // the office keeps one admin at least: the only one has no Remove button
   // the tokens someone made for other people's agents as an admin end when they leave or are no longer an admin (they
   // saw them): the answer names those agents, which need new ones
-  const tokensEnded = (r) => r.tokens_ended && r.tokens_ended.length ? ". The tokens they made for other people's agents ended too: make new ones for " + r.tokens_ended.join(', ') + ' (Add agent, with the same name and owner).' : '';
+  const tokensEnded = (r) => r.tokens_ended && r.tokens_ended.length ? ". The tokens they made for other people's agents ended too: make new ones for " + r.tokens_ended.map(inName).join(', ') + ' (Add agent, with the same name and owner).' : '';
   // where the world's people are kept by its hub (s.members): its rules. The owner (office.yaml's admins) stays an
   // admin and in the world, only the owner makes or ends an admin, and another admin takes out players only
   const mem = s.members || null, fixed = (p) => !!mem && (mem.owners || []).includes(p.id);
   const adminButton = (p) => p.kind !== 'human' || (p.admin && admins < 2) || (mem && (!mem.owner || fixed(p))) ? '' : act(p.admin ? 'Remove admin' : 'Make admin', async () => {
-    if (!confirm(p.admin ? 'Remove ' + p.name + ' as an admin? They can no longer open this page.' : 'Make ' + p.name + ' an admin? They can then open this page and change the office.')) return;
-    const r = await api('admin', { person: p.id, admin: !p.admin }); msg((p.admin ? 'Removed ' + p.name + ' as an admin' + tokensEnded(r) : p.name + ' is an admin now')); load(); });
+    if (!confirm(p.admin ? 'Remove ' + inName(p.name) + ' as an admin? They can no longer open this page.' : 'Make ' + inName(p.name) + ' an admin? They can then open this page and change the ' + (club ? 'club' : 'office') + '.')) return;
+    const r = await api('admin', { person: p.id, admin: !p.admin }); msg((p.admin ? 'Removed ' + inName(p.name) + ' as an admin' + tokensEnded(r) : inName(p.name) + ' is an admin now')); load(); });
   const action = (p) => (p.kind === 'agent' ? (s.board && liveTokens(p).length ? revokeAll(p, liveTokens(p)) : '') : s.can_end_signins && p.signins ? endButton(p) : '');
   // out of the office: anyone the page added, or who came in at their first sign-in (office.yaml's people are removed
   // there); never the only admin. What they did stays under their id, which nobody new gets: if they join again, they
   // come in as someone new (docs/self-hosting.md)
   const anew = 'as someone new: a new id, and none of their points, items or posts.';
   const removeButton = (p) => !p.removable || (p.admin && admins < 2) || (mem && (fixed(p) || (!mem.owner && p.admin))) ? '' : act('Remove', async () => {
-    if (!confirm(p.kind === 'agent' ? 'Remove the agent ' + p.name + '? Its tokens stop working.'
-      : mem ? 'Take ' + p.name + ' out of the world? Their sign-ins end now, and the invite link no longer lets them in until an admin lets them back in. If they come back, they come in ' + anew
-      : 'Remove ' + p.name + ' from the office? Their sign-ins end now.' + (gh && j.add_members && j.account_type !== 'user' ? ' As a member of ' + j.account + ', they can join again at their next sign-in, but ' + anew : ' If they join again, they come in ' + anew))) return;
+    if (!confirm(p.kind === 'agent' ? 'Remove the agent ' + inName(p.name) + '? Its tokens stop working.'
+      : mem ? 'Take ' + inName(p.name) + ' out of the world? Their sign-ins end now, and the invite link no longer lets them in until an admin lets them back in. If they come back, they come in ' + anew
+      : 'Remove ' + inName(p.name) + ' from the office? Their sign-ins end now.' + (gh && j.add_members && j.account_type !== 'user' ? ' As a member of ' + j.account + ', they can join again at their next sign-in, but ' + anew : ' If they join again, they come in ' + anew))) return;
     const r = await api('remove', { person: p.id });
-    msg('Removed ' + p.name + tokensEnded(r)); load(); });
+    msg('Removed ' + inName(p.name) + tokensEnded(r)); load(); });
   // a login in two entries (two adds at once made them, before): each shows its id, to tell them apart
   const logins = new Map();
   for (const p of s.people || []) if (p.login) logins.set(p.login.toLowerCase(), (logins.get(p.login.toLowerCase()) || 0) + 1);
   const owner = (id) => { const o = (s.people || []).find((x) => x.id === id); return o ? o.name : id; };
   // three columns, so that the buttons fit on a phone too: who, when they last signed in, what an admin can do
   const name = (p) => el('span', { title: p.identities.join(', ') }, p.name, p.admin ? el('span', { class: 'tag' }, 'admin') : '',
-    el('span', { class: 'sub' }, (p.login ? '@' + p.login + (logins.get(p.login.toLowerCase()) > 1 ? ' · ' + p.id : '') : p.id) + (p.kind === 'agent' ? ' · agent' + (p.owner ? ' of ' + owner(p.owner) : '') : '')));
+    el('span', { class: 'sub' }, (p.login ? '@' + p.login + (logins.get(p.login.toLowerCase()) > 1 ? ' · ' + p.id : '') : p.id) + (p.kind === 'agent' ? ' · agent' + (p.owner ? ' of ' + inName(owner(p.owner)) : '') : '')));
   const signedIn = (p) => p.kind === 'agent' ? '-' : p.signins ? el('span', {}, when(p.last_signin), p.signins > 1 ? el('span', { class: 'sub' }, 'on ' + p.signins + ' apps') : '') : 'not yet';
   $('people').replaceChildren(table(['Person', ...(s.can_end_signins ? ['Last sign-in'] : []), ''], (s.people || []).map((p) => [
     name(p), ...(s.can_end_signins ? [signedIn(p)] : []), el('div', { class: 'acts' }, adminButton(p), action(p), removeButton(p))])));
@@ -370,25 +385,25 @@ async function load() {
   // ---- agents ----
   const humans = (s.people || []).filter((p) => p.kind === 'human');
   if (s.board) {
-    const nameIn = el('input', { placeholder: 'Agent name', size: 22, maxlength: 60 });
-    const ownerSel = el('select', {}, el('option', { value: '' }, 'owned by…'), ...humans.map((p) => el('option', { value: p.id }, p.name + ' (' + p.id + ')')));
+    const nameIn = el('input', { placeholder: 'Agent name', size: 22, maxlength: 60, dir: 'auto' });
+    const ownerSel = el('select', {}, el('option', { value: '' }, 'owned by…'), ...humans.map((p) => el('option', { value: p.id }, inName(p.name) + ' (' + p.id + ')')));
     $('addagent').replaceChildren(el('div', { class: 'inline' }, nameIn, ownerSel, act('Add agent', async () => {
       const r = await api('agent', { name: nameIn.value, owner: ownerSel.value });
       const cmd = 'claude mcp add --transport http office-board ' + r.mcp + ' --header "Authorization: Bearer ' + r.token + '"';
-      $('agenttoken').replaceChildren(el('div', { class: 'note' }, el('p', {}, 'The token of ' + r.name + ' (' + r.agent + '). Copy it now: it is not shown again.'), el('code', { class: 'token' }, r.token),
+      $('agenttoken').replaceChildren(el('div', { class: 'note' }, el('p', {}, 'The token of ' + inName(r.name) + ' (' + r.agent + '). Copy it now: it is not shown again.'), el('code', { class: 'token' }, r.token),
         el('p', { class: 'muted' }, 'To connect Claude Code, run this where the agent works:'), el('code', { class: 'token' }, cmd)));
-      msg('Added a token for ' + r.name);
+      msg('Added a token for ' + inName(r.name));
       load();
     })));
-    const revoke = (t) => act('Revoke', async () => { if (!confirm('Revoke this token of ' + t.agent_name + '? The agent can no longer use it.')) return; await api('revoke', { id: t.id }); msg('Revoked a token of ' + t.agent_name); load(); });
+    const revoke = (t) => act('Revoke', async () => { if (!confirm('Revoke this token of ' + inName(t.agent_name) + '? The agent can no longer use it.')) return; await api('revoke', { id: t.id }); msg('Revoked a token of ' + inName(t.agent_name)); load(); });
     const agents = s.agents || [];
-    $('agents').replaceChildren(agents.length ? table(['Agent', 'Owner', 'Token', 'Made', 'Last used', 'State', ''], agents.map((t) => [t.agent_name + ' (' + t.agent + ')', t.owner || '-', el('code', {}, t.prefix + '…'), when(t.created_at), when(t.last_used_at),
+    $('agents').replaceChildren(agents.length ? table(['Agent', 'Owner', 'Token', 'Made', 'Last used', 'State', ''], agents.map((t) => [inName(t.agent_name) + ' (' + t.agent + ')', t.owner || '-', el('code', {}, t.prefix + '…'), when(t.created_at), when(t.last_used_at),
       t.revoked_at ? el('span', { class: 'bad' }, 'revoked ', when(t.revoked_at)) : el('span', { class: 'ok' }, 'live'), t.revoked_at ? '' : revoke(t)])) : el('p', { class: 'muted' }, 'No agent has a token yet.'));
   } else $('addagent').replaceChildren(el('p', { class: 'muted' }, 'This office has no board (office.features.board is off).'));
   // ---- settings ----
   const st = s.settings;
   if (st) {
-    const nm = el('input', { type: 'text', value: st.name, maxlength: 60 });
+    const nm = el('input', { type: 'text', value: st.name, maxlength: 60, dir: 'auto' });
     const tz = el('input', { type: 'text', value: st.timezone, list: 'zones' });
     let zones = [];
     try { zones = Intl.supportedValuesOf('timeZone'); } catch { zones = []; }
@@ -396,8 +411,8 @@ async function load() {
     const from = el('input', { type: 'time', value: st.start }), to = el('input', { type: 'time', value: st.end });
     const everyone = gh && j.account_type !== 'user' ? el('input', { type: 'checkbox', ...(j.add_members ? { checked: '' } : {}) }) : null;
     $('settings').replaceChildren(
-      el('label', {}, 'Office name', nm),
-      el('label', {}, 'Time zone', el('span', { class: 'hint' }, 'Work hours and office days follow it; the pages show times in it.'), tz), el('datalist', { id: 'zones' }, ...zones.map((z) => el('option', { value: z }))),
+      el('label', {}, club ? 'Club name' : 'Office name', nm),
+      el('label', {}, 'Time zone', el('span', { class: 'hint' }, (club ? 'Match times, days and work hours' : 'Work hours and office days') + ' follow it; the pages show times in it.'), tz), el('datalist', { id: 'zones' }, ...zones.map((z) => el('option', { value: z }))),
       el('fieldset', {}, el('legend', {}, 'Work hours'), el('div', { class: 'chips' }, ...dayBoxes.map((x) => x[1])), el('div', { class: 'row' }, el('label', {}, 'From ', from), el('label', {}, 'To ', to))),
       ...(everyone ? [el('fieldset', {}, el('legend', {}, 'Who can join'), el('label', {}, everyone, ' Every member of ' + j.account + ' on GitHub joins at their first sign-in'), el('span', { class: 'hint' }, 'Off: only the people listed under People can sign in.'))] : []),
       el('p', {}, act('Save settings', async () => {
@@ -406,11 +421,13 @@ async function load() {
       })));
   }
   // ---- sources, identities, rules, ledger ----
+  // (a hosted world reads its own board only: the card shows there when that has an error)
+  $('sourcescard').hidden = !!there && s.sources.every((x) => x.type === 'board' && !x.last_error);
   $('sources').replaceChildren(table(['Source', 'Type', 'Mode', 'Last sync', 'Last OK', 'Error', 'Events', 'Numbers', ''], s.sources.map((x) => [
     x.id, x.type, x.mode, when(x.last_sync), when(x.last_ok), el('span', { class: x.last_error ? 'bad' : 'ok' }, x.last_error || (x.running ? 'healthy' : 'not running')), x.events,
     Object.entries(x.stats || {}).map(([k, v]) => k + ' ' + v).join(', '),
     act('Sync now', async () => { await api('sync', { source: x.id }); msg('Synced ' + x.id); load(); })])));
-  const opts = () => el('select', {}, el('option', { value: '' }, 'map to…'), ...s.people.map((p) => el('option', { value: p.id }, p.name + ' (' + p.id + ')')));
+  const opts = () => el('select', {}, el('option', { value: '' }, 'map to…'), ...s.people.map((p) => el('option', { value: p.id }, inName(p.name) + ' (' + p.id + ')')));
   $('unmappedcard').hidden = !s.unmapped.length;
   $('unmapped').replaceChildren(s.unmapped.length ? table(['Identity', 'Source', 'Seen', 'Last seen', 'Map to'], s.unmapped.map((u) => { const sel = opts();
     return [el('code', {}, u.identity), u.source, u.count + 'x', when(u.last_seen), el('span', {}, sel, ' ', act('Save', async () => { if (!sel.value) return; await api('identity', { person: sel.value, identity: u.identity }); msg('Mapped ' + u.identity); load(); }))]; })) : el('p', { class: 'muted' }, 'Every identity seen maps to a person.'));
@@ -426,26 +443,33 @@ async function load() {
     if (d.auth.type === 'oidc' && !token) await signIn(d);
     try { await load(); }
     catch (e) {
-      // the sign-in ended (it lasts a while, then a new one is needed): sign in again once, by itself
-      if (e.status === 401 && d.auth.type === 'oidc' && !sessionStorage.getItem('office-admin-again')) {
-        sessionStorage.setItem('office-admin-again', '1');
-        sessionStorage.removeItem('office-admin-token');
-        token = null;
-        await signIn(d);
+      // the sign-in ended (it lasts a while, then a new one is needed): sign in again once, by itself; refused again,
+      // the page says why, and what signs in here (a reload: the page has no button for it)
+      if (e.status === 401 && d.auth.type === 'oidc') {
+        if (!sessionStorage.getItem('office-admin-again')) {
+          sessionStorage.setItem('office-admin-again', '1');
+          sessionStorage.removeItem('office-admin-token');
+          token = null;
+          await signIn(d);
+        }
+        e.message += ' Reload the page to try again.';
       }
       throw e;
     }
     sessionStorage.removeItem('office-admin-again');
-  } catch (e) { msg(e.message, true); if (e.status === 401 || /sign|valid/i.test(e.message)) { sessionStorage.removeItem('office-admin-token'); } }
+  } catch (e) { msg(e.message, true);
+    // (not an admin, 403: the sign-in is not kept either, so a reload takes a new one, which says so once they are)
+    if (e.status === 401 || e.status === 403 || /sign|valid/i.test(e.message)) sessionStorage.removeItem('office-admin-token'); }
 })();
 `;
 
 /** The admin page: the office's page frame (pages.ts: its style, light and dark, and a script with the response's
  *  nonce). The script fills the page from /admin/api/state and sends the edits. A sport world's page names the world,
- *  not the product, and is the world's admin, not an office's (brand.ts). */
-export function adminPage(nonce: string, world?: { office: { name: string }; world: { theme: string } }): string {
+ *  not the product, and is the world's admin, not an office's (brand.ts). `hosted`: the world's people are kept at its
+ *  hub (Runtime.peoplePage), and the page has the look of the hub's. */
+export function adminPage(nonce: string, world?: { office: { name: string }; world: { theme: string } }, hosted = false): string {
   const sport = !!world && isSportWorld(world.world.theme);
   // the world's name goes in as it is: a function's answer is never read for $& or $' (a string's would be)
-  const body = sport ? ADMIN_BODY.replace('<p class="brand">Agent Office</p>', () => brandLine(brandText(world))).replace('<h1>Office admin</h1>', '<h1>Admin</h1>') : ADMIN_BODY;
-  return shell({ title: sport ? `Admin · ${world.office.name}` : 'Office admin', nonce, css: ADMIN_CSS + WORLD_CSS, body, script: ADMIN_SCRIPT + WORLD_SCRIPT });
+  const body = sport ? ADMIN_BODY.replace('<p class="brand">Agent Office</p>', () => brandLine(brandText(world))).replace('<h1>Office admin</h1>', '<h1>Admin</h1>').replace('<h2>Invite your team</h2>', '<h2>Invite friends</h2>') : ADMIN_BODY;
+  return shell({ title: sport ? `Admin · ${nameIn(world.office.name)}` : 'Office admin', nonce, look: hosted ? 'site' : undefined, css: ADMIN_CSS + WORLD_CSS, body, script: ADMIN_SCRIPT + WORLD_SCRIPT });
 }

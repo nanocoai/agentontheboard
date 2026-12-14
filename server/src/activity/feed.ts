@@ -2,6 +2,7 @@
 // office.rules.sport, and the activity section with each player's numbers for the HUD.
 import type { Office } from '../office.ts';
 import type { OfficeConfig } from '../config.ts';
+import type { Viewer } from '../types.ts';
 import { activityOn } from './activity.ts';
 
 /** office.world: the theme, how full the world is, and its teams, bots and match calendar. */
@@ -31,7 +32,12 @@ export function sportDoc(cfg: OfficeConfig): Record<string, unknown> | undefined
   };
 }
 
-/** The activity section: each person's numbers, keyed by person id (only in worlds that count activity). */
-export function activityDoc(o: Office, now: number): Record<string, unknown> {
-  return Object.fromEntries(o.activity.summaries(now));
+/** The activity section: each person's numbers, keyed by person id (only in worlds that count activity). The viewer's
+ *  own entry also says which proofs wait for their Approve, and where their own stand (proofs.ts, forFeed). */
+export function activityDoc(o: Office, now: number, v: Viewer): Record<string, unknown> {
+  const doc: Record<string, unknown> = Object.fromEntries(o.activity.summaries(now));
+  const own = v.person ? o.activity.summaries(now).get(v.person) : undefined;
+  const proofs = own ? o.activity.proofs.forFeed(v, now) : null;
+  if (proofs) doc[v.person!] = { ...own, proofs };
+  return doc;
 }

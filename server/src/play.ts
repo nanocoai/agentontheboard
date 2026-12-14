@@ -38,7 +38,8 @@ import { pipeline, type Readable, type Transform } from 'node:stream';
 import { createGunzip, createBrotliDecompress } from 'node:zlib';
 import type { Office } from './office.ts';
 import type { LiveHub } from './live.ts';
-import { cookies, setCookie, hostCookie, random, sha256, safeEqual, sendHtml, sendJson, redirect, nonce, pageCsp, clientIp, rateKey, originOf, esc, isLoopbackHost, REFERRER_POLICY } from './web.ts';
+import { cookies, setCookie, hostCookie, random, sha256, safeEqual, sendHtml, sendJson, redirect, nonce, pageCsp, clientIp, rateKey, originOf, esc, nameHtml, isLoopbackHost, REFERRER_POLICY } from './web.ts';
+import { nameIn } from './one-line.ts';
 import { shell, messagePage } from './pages.ts';
 import { brandLine, brandText, isSportWorld } from './brand.ts';
 import { clientIdOf, WEB_PAGE } from './oauth.ts';
@@ -275,7 +276,7 @@ export async function playRoutes(d: PlayDeps, req: IncomingMessage, res: ServerR
   // an identity provider without the pages' client (auth.web_client_id): the apps only
   const appsOnly = auth === 'oidc' && !o.pages.on();
   // plain http elsewhere than this computer: browsers would not run the app (and no sign-in cookie over plain http)
-  if (!browserCanRun(base) && d.build && !appsOnly) { message(d, res, 404, 'Open the office in the app', NOT_SECURE, [['Invite page', '/join']]); return true; }
+  if (!browserCanRun(base) && d.build && !appsOnly) { message(d, res, 404, 'Open the office in the app', NOT_SECURE, [joinLink(d)]); return true; }
   if (path === '/play/signin') { await signIn(d, req, res, base, from, opts); return true; }
   if (path === '/play/callback') { await callback(d, req, res, url, base); return true; }
 
@@ -283,11 +284,11 @@ export async function playRoutes(d: PlayDeps, req: IncomingMessage, res: ServerR
   if (!b) {
     // a sport world: its players, not its admin, meet this page (a hosted world before its web build is live)
     message(d, res, 404, 'Not in your browser yet', isSportWorld(o.cfg.world.theme) ? 'This world does not open in a browser yet. Open it in the app.'
-      : 'This office\'s server has no web build of the app. Open the office in the app.', [['Invite page', '/join']]);
+      : 'This office\'s server has no web build of the app. Open the office in the app.', [joinLink(d)]);
     return true;
   }
   if (appsOnly) {
-    message(d, res, 404, 'Open the office in the app', 'This office signs people in through its identity provider, and the office in a browser cannot do that yet. Open the office in the app.', [['Invite page', '/join']]);
+    message(d, res, 404, 'Open the office in the app', 'This office signs people in through its identity provider, and the office in a browser cannot do that yet. Open the office in the app.', [joinLink(d)]);
     return true;
   }
   const m = /^\/play\/([A-Za-z0-9]{1,64})(\/(.*))?$/.exec(path);
@@ -339,12 +340,12 @@ async function start(d: PlayDeps, req: IncomingMessage, res: ServerResponse, bas
   if (had) { const c = sessionCookie(base); setCookie(res, c.name, '', { path: c.path, maxAge: 0, secure: c.secure }); }
   const n = nonce(), office = d.office.cfg.office.name, gh = d.office.cfg.auth.type === 'github';
   sendHtml(res, 200, shell({
-    nonce: n, title: `Open ${office} in your browser`, body: `${brandLine(brandText(d.office.cfg))}
-<h1>Open ${esc(office)} in your browser</h1>
+    nonce: n, title: `Open ${nameIn(office)} in your browser`, look: 'site', body: `${brandLine(brandText(d.office.cfg))}
+<h1>Open ${nameHtml(office)} in your browser</h1>
 ${had ? '<p class="note bad">Your sign-in has ended. Sign in again.</p>' : ''}
 <p class="lead">${gh ? 'Sign in with GitHub as yourself' : 'Sign in'}, and ${isSportWorld(d.office.cfg.world.theme) ? 'the world' : 'the office'} opens in this tab. Nothing to install.</p>
 <p><a class="button primary big" href="${esc(`/play/signin${opts}`)}">${gh ? 'Sign in with GitHub' : 'Sign in'}</a></p>
-<p class="muted center"><a href="/join">Invite page</a></p>`,
+<p class="muted center"><a href="/join">${joinLink(d)[0]}</a></p>`,
   }), pageCsp(n));
 }
 
@@ -404,7 +405,7 @@ async function signIn(d: PlayDeps, req: IncomingMessage, res: ServerResponse, ba
     try { to = await d.office.pages.authorizeUrl('play', base, state, verifier); }
     catch (e) {
       log.warn('the office in a browser: the identity provider did not answer', { error: errMsg(e) });
-      return message(d, res, 503, 'The sign-in did not start', 'The sign-in service did not answer. Try again in a minute.', [['Try again', `/play/signin${opts}`], ['Invite page', '/join']], { 'retry-after': '60' });
+      return message(d, res, 503, 'The sign-in did not start', 'The sign-in service did not answer. Try again in a minute.', [['Try again', `/play/signin${opts}`], joinLink(d)], { 'retry-after': '60' });
     }
   } else {
     to = `/oauth/authorize?${new URLSearchParams({
@@ -422,7 +423,7 @@ async function callback(d: PlayDeps, req: IncomingMessage, res: ServerResponse, 
   setCookie(res, c.name, '', { path: c.path, maxAge: 0, secure: c.secure });
   const [state, verifier, wanted = ''] = kept.split('.');
   const opts = playQuery(wanted), q = url.searchParams;
-  const again: Array<[string, string]> = [['Sign in again', `/play/signin${opts}`], ['Invite page', '/join']];
+  const again: Array<[string, string]> = [['Sign in again', `/play/signin${opts}`], joinLink(d)];
   const ours = !!state && !!verifier && safeEqual(state, q.get('state') || '');
   if (!ours) return message(d, res, 400, 'The sign-in did not go through', 'This sign-in was started in another browser, or it is too old.', again);
   // RFC 9207: the answer names its sign-in service (the office itself, or the identity provider)
@@ -448,7 +449,7 @@ async function callback(d: PlayDeps, req: IncomingMessage, res: ServerResponse, 
 }
 
 /** POST /play/token: an access token for the app, from this browser's page session (the answer is the only place it
- * appears). 401 when the browser is not signed in (any more): the app then offers to sign in. */
+ * appears), and the person it is for. 401 when the browser is not signed in (any more): the app then offers to sign in. */
 async function token(d: PlayDeps, req: IncomingMessage, res: ServerResponse, base: string, from: string): Promise<void> {
   if (!pagesSignIn(d.office)) { sendJson(res, 400, { error: 'no_sign_in', message: 'This office has no sign-in for the office in a browser.' }); return; }
   if (!browserCanRun(base)) { sendJson(res, 403, { error: 'not_secure', message: NOT_SECURE }); return; }
@@ -482,6 +483,10 @@ async function signOut(d: PlayDeps, req: IncomingMessage, res: ServerResponse, b
   if (v) log.info('the office in a browser: signed out', { sockets });
   sendJson(res, 200, { ok: true });
 }
+
+/** The way back to the office's own page (/join). A hosted world's is no invite: its people are kept at its hub, which
+ * has the invite link (pages.ts joinPage). */
+const joinLink = (d: PlayDeps): [string, string] => [d.office.runtime.peoplePage?.() ? 'Start page' : 'Invite page', '/join'];
 
 function message(d: PlayDeps, res: ServerResponse, status: number, title: string, text: string, links: Array<[string, string]> = [], headers: Record<string, string> = {}): void {
   const n = nonce();

@@ -6,6 +6,7 @@ import type { Store } from '../store.ts';
 import type { IdentityMap } from '../identity.ts';
 import type { LedgerEntry, StoredEvent, WaitRecord } from '../types.ts';
 import { DAY, HOUR, iso, ms, localDate, weeklyBoundaries, weekKey, clockMs, clockCrossing, type WaitClock } from '../time.ts';
+import { nameIn, wordsIn } from '../one-line.ts';
 
 export interface PenaltyStep { k: number; at: number; points: number }
 /** Why a rule does not pay an event, as a code (the words are in `why`). */
@@ -160,14 +161,18 @@ export class RulesEngine {
     };
   }
 
-  /** A rule's line for an event, from its text template ("Merged {ref}", "Answered {asker}'s ask in {minutes} min"). */
+  /** A rule's line for an event, from its text template ("Merged {ref}", "Answered {asker}'s ask in {minutes} min"). A
+   *  person's name in it is isolated (one-line.ts nameIn), and so is a right-to-left title or reference (wordsIn); a
+   *  line that is only one of those is it as written. */
   textOf(ruleId: string, rule: EarnRule, e: StoredEvent): string {
-    const asker = e.data?.asker ? this.ids.firstName(this.payeeOf(String(e.data.asker), e.source) || String(e.data.asker)) : 'someone';
-    const by = e.data?.by ? this.ids.firstName(this.payeeOf(String(e.data.by), e.source) || String(e.data.by)) : 'a teammate';
+    const line = rule.text || ruleId, alone = /^\{(?:ref|title)\}$/.test(line.trim());
+    const words = (s: string): string => (alone ? s : wordsIn(s, line));
+    const asker = e.data?.asker ? nameIn(this.ids.firstName(this.payeeOf(String(e.data.asker), e.source) || String(e.data.asker))) : 'someone';
+    const by = e.data?.by ? nameIn(this.ids.firstName(this.payeeOf(String(e.data.by), e.source) || String(e.data.by))) : 'a teammate';
     // functions: a title's $& or $' stays as it is (a string would be read for them)
-    return (rule.text || ruleId)
-      .replace('{ref}', () => String(e.subject?.ref ?? e.subject?.title ?? ''))
-      .replace('{title}', () => String(e.subject?.title ?? e.text ?? e.subject?.ref ?? ''))
+    return line
+      .replace('{ref}', () => words(String(e.subject?.ref ?? e.subject?.title ?? '')))
+      .replace('{title}', () => words(String(e.subject?.title ?? e.text ?? e.subject?.ref ?? '')))
       .replace('{asker}', () => asker).replace('{by}', () => by)
       .replace('{minutes}', () => String(e.data?.minutes ?? '<15')).trim();
   }

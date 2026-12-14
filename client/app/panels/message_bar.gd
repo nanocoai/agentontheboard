@@ -12,6 +12,7 @@ extends VBoxContainer
 ## that comes after that is dropped, so a text never shows in another office's box or another person's.
 ## A long name is cut with "…" on the button and a sent text shows on one line of 160 characters at most: the card
 ## never gets wider or taller than a phone's screen, whatever the name or the text.
+## A message to an agent is the agent's input, which its owner can read: the box says so ("Its owner can read it.").
 
 const MAX_CHARS := 1000   ## what the apps send at most (the spec allows 2000)
 const SHOWN_CHARS := 160  ## of a sent message, on the card (a long one would push a small phone's card off)
@@ -119,7 +120,7 @@ func _draw_state() -> void:
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
-	var who := Words.name_of(person)
+	var who := WorldWords.name_in(Words.name_of(person))   # in sentences only
 	match _draft.state:
 		"sent":
 			var said := one_line(_draft.sent)
@@ -144,6 +145,10 @@ func _draw_state() -> void:
 			t.add_theme_font_size_override("font_size", 13)
 			t.focus_exited.connect(func() -> void: typing_ended.emit())
 			add_child(t)
+			if String(Feed.person(person).get("kind", "")) == "agent":
+				var owner := Ui.label(WorldWords.of("Its owner can read it."), "Small", true)
+				owner.name = "MessageOwner"
+				add_child(owner)
 			var row := Ui.hbox(8)
 			var count := Ui.label("", "Small")
 			count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -176,7 +181,7 @@ func _draw_state() -> void:
 		_:
 			add_child(_open_button(WorldWords.of("✉️  Message %s", [who])))
 	if not _draft.error.is_empty():
-		var e := Ui.label(one_line(_draft.error), "RedLabel", true)
+		var e := Ui.label(WorldWords.sentence(one_line(_draft.error)), "RedLabel", true)
 		e.name = "MessageError"
 		add_child(e)
 	drawn.emit()
@@ -198,12 +203,7 @@ func _open_button(text: String) -> Button:
 
 ## Whether this bar is on the screen for the person: in the tree, not on its way out, and its card is not closing.
 func showing() -> bool:
-	if not is_inside_tree() or is_queued_for_deletion():
-		return false
-	var n: Node = get_parent()
-	while n != null and not (n is Sheet):
-		n = n.get_parent()
-	return n == null or not (n as Sheet).is_closing()
+	return Sheet.shows(self)
 
 
 ## Sends `text` to `id` (action message), from the person's draft in the HUD `h`. After the answer only the draft
@@ -247,4 +247,4 @@ static func send(h: Hud, id: String, text: String) -> void:
 	if shown:
 		Sfx.play("ok" if ok else "no")
 	elif h.is_inside_tree():
-		h.answer(res, WorldWords.of("Sent to %s.", [short_name(Words.name_of(id))]))
+		h.answer(res, WorldWords.of("Sent to %s.", [WorldWords.name_in(short_name(Words.name_of(id)))]))

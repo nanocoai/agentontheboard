@@ -98,9 +98,10 @@ test('the challenges: three a week from the theme\'s lists, in turn; goals fit t
   assert.deepEqual(weekChallenges('padel', '2026-12-28', r, true), weekChallenges('padel', '2026-12-07', r, true));
   // a goal is never more than five days at the daily cap
   assert.equal(weekChallenges('padel', '2026-12-14', { ...r, daily_cap_minutes: 30 }, true)[0].goal, 150);
-  assert.deepEqual([challengeText({ kind: 'active_minutes', goal: 120 }), challengeText({ kind: 'active_days', goal: 1 }), challengeText({ kind: 'proofs', goal: 2 }),
-    challengeText({ kind: 'matches_played', goal: 1 }), challengeText({ kind: 'matches_won', goal: 2 })],
-  ['120 active minutes', '1 active day', '2 approved proofs', 'play 1 match', 'win 2 matches']);
+  assert.deepEqual([challengeText({ kind: 'active_minutes', goal: 120 }, 'padel'), challengeText({ kind: 'active_days', goal: 1 }, 'padel'), challengeText({ kind: 'proofs', goal: 2 }, 'office'),
+    challengeText({ kind: 'proofs', goal: 2 }, 'padel'), challengeText({ kind: 'proofs', goal: 1 }, 'soccer'),
+    challengeText({ kind: 'matches_played', goal: 1 }, 'padel'), challengeText({ kind: 'matches_won', goal: 2 }, 'soccer')],
+  ['120 active minutes', '1 active day', '2 approved proofs', '2 approved activities', '1 approved activity', 'play 1 match', 'win 2 matches']);
   assert.equal(weekLabel('2026-12-07'), '7–13 Dec');
   assert.equal(weekLabel('2026-12-28'), '28 Dec – 3 Jan');
 });
@@ -113,7 +114,7 @@ test('the weekly thread: once a week, as the Game Master, across ticks, a config
   assert.equal(t.title, 'This week\'s challenges: 7–13 Dec', 'the first week has no summary: the Game Master started in it');
   assert.equal(t.body, [
     'I am the Game Master. Every Monday at 09:00 I post the summary of the week before and the new challenges.',
-    '**This week\'s challenges (7–13 Dec)**\n- Court time: 120 active minutes (+25 coins)\n- Steady game: 4 active days (+30 coins)\n- Photo finish: 1 approved proof (+15 coins)',
+    '**This week\'s challenges (7–13 Dec)**\n- Court time: 120 active minutes (+25 coins)\n- Steady game: 4 active days (+30 coins)\n- Photo finish: 1 approved activity (+15 coins)',
     'Each one pays once. I reply here when someone completes one.',
   ].join('\n\n'));
   assert.deepEqual(office.gm.weekRow('2026-12-07'), { week: '2026-12-07', thread: t.id, summary: 'none', posted_at: TUESDAY });
@@ -205,8 +206,8 @@ test('the summary without AI: the template and the facts list; the closing week\
   // Alice's 155 minutes passed Court time on Wednesday; Bob's approved proof is Photo finish
   assert.deepEqual(challengeLines(office), ['gm_challenge:2026-12-07:court_time:alice=25', 'gm_challenge:2026-12-07:photo_finish:bob=15']);
   assert.deepEqual(repliesOf(office, week.thread).map((r) => [r.author, r.body]), [
-    ['_game_master', 'Alice completed **Court time**: 120 active minutes. +25 coins.'],
-    ['_game_master', 'Bob completed **Photo finish**: 1 approved proof. +15 coins.'],
+    ['_game_master', '\u2068Alice\u2069 completed **Court time**: 120 active minutes. +25 coins.'],
+    ['_game_master', '\u2068Bob\u2069 completed **Photo finish**: 1 approved activity. +15 coins.'],
   ]);
   const f = office.gm.facts('2026-12-07');
   const match = f.matches[0];
@@ -224,26 +225,26 @@ test('the summary without AI: the template and the facts list; the closing week\
   assert.equal(t.title, 'Weekly summary: 7–13 Dec');
   assert.equal(office.gm.weekRow('2026-12-14')!.summary, 'template');
   const [text, last, next, end] = t.body.split('\n\n');
-  assert.equal(text, 'Alice is the player of the week, with 155 active minutes. 1 of 3 players had an active day, with 170 minutes in all. 1 match was played. A new week starts now: good luck with the challenges.');
+  assert.equal(text, '\u2068Alice\u2069 is the player of the week, with 155 active minutes. 1 of 3 players had an active day, with 170 minutes in all. 1 match was played. A new week starts now: good luck with the challenges.');
   const lines = last.split('\n');
   assert.equal(lines[0], '**Last week (7–13 Dec)**');
-  assert.equal(lines[1], '- Player of the week: Alice (155 active minutes)');
-  assert.equal(lines[2], '- Active minutes: Alice 155 (3 days), Bob 15, Carol 0');
-  assert.ok(lines.includes('- Proofs approved: Bob 1'));
+  assert.equal(lines[1], '- Player of the week: \u2068Alice\u2069 (155 active minutes)');
+  assert.equal(lines[2], '- Active minutes: \u2068Alice\u2069 155 (3 days), \u2068Bob\u2069 15, \u2068Carol\u2069 0');
+  assert.ok(lines.includes('- Activities approved: \u2068Bob\u2069 1'));
   assert.ok(lines.includes(`- Matches: Sat 12 Dec: ${match.result}`), 'a colon after the day');
   assert.match(match.result, /^\S+ beat \S+ \d+–\d+(, \d+–\d+)*$/, 'padel: the winner first, with each set\'s games');
-  assert.ok(lines.includes('- Challenges done: Alice 1, Bob 1'));
-  assert.match(lines.find((l) => l.startsWith('- Coins earned: '))!, /^- Coins earned: (Alice|Bob|Carol) \d+(, (Alice|Bob|Carol) \d+){2}$/);
+  assert.ok(lines.includes('- Challenges done: \u2068Alice\u2069 1, \u2068Bob\u2069 1'));
+  assert.match(lines.find((l) => l.startsWith('- Coins earned: '))!, /^- Coins earned: \u2068(Alice|Bob|Carol)\u2069 \d+(, \u2068(Alice|Bob|Carol)\u2069 \d+){2}$/);
   assert.equal(next, '**This week\'s challenges (14–20 Dec)**\n- Long rallies: 180 active minutes (+40 coins)\n- Five a week: 5 active days (+40 coins)\n- Match day: play 1 match (+15 coins)');
   assert.equal(end, 'Each one pays once. I reply here when someone completes one.');
   // a quiet week, and players level at the top
   const quiet: WeekFacts = { ...f, players: f.players.map((p) => ({ ...p, minutes: 0, active_days: 0 })), player_of_the_week: [], matches: [], totals: { ...f.totals, minutes: 0, active_players: 0, matches: 0 } };
   assert.equal(templateSummary(quiet), 'A quiet week: nobody had active minutes. A new week starts now: the challenges below are a good way back in.');
   const level: WeekFacts = { ...f, player_of_the_week: ['alice', 'bob'] };
-  assert.match(templateSummary(level), /^Alice and Bob are the players of the week, with 155 active minutes\./);
+  assert.match(templateSummary(level), /^\u2068Alice\u2069 and \u2068Bob\u2069 are the players of the week, with 155 active minutes\./);
   assert.match(templateSummary({ ...f, totals: { ...f.totals, active_players: 3 } }), / All 3 players had an active day, with 170 minutes in all\. /);
   const alone: WeekFacts = { ...f, players: f.players.slice(0, 1), totals: { ...f.totals, players: 1, minutes: 155 } };
-  assert.equal(templateSummary(alone), 'Alice is the player of the week, with 155 active minutes. 1 match was played. A new week starts now: good luck with the challenges.');
+  assert.equal(templateSummary(alone), '\u2068Alice\u2069 is the player of the week, with 155 active minutes. 1 match was played. A new week starts now: good luck with the challenges.');
 });
 
 test('the challenges pay each person once, with a reply on the week\'s thread; the feed carries the progress', async () => {
@@ -257,7 +258,7 @@ test('the challenges pay each person once, with a reply on the week\'s thread; t
   assert.deepEqual(f.game_master.challenges.map((c: any) => [c.id, c.kind, c.title, c.text, c.goal, c.coins, c.done]), [
     ['court_time', 'active_minutes', 'Court time', '120 active minutes', 120, 25, []],
     ['steady_game', 'active_days', 'Steady game', '4 active days', 4, 30, []],
-    ['photo_finish', 'proofs', 'Photo finish', '1 approved proof', 1, 15, []],
+    ['photo_finish', 'proofs', 'Photo finish', '1 approved activity', 1, 15, []],
   ]);
   assert.deepEqual(f.game_master.challenges[0].progress, { alice: 0, bob: 0, carol: 0 }, 'players only: not Alice\'s agent');
   const coins = (p: string): number => office.balances().get(p)!.coins;
@@ -275,7 +276,7 @@ test('the challenges pay each person once, with a reply on the week\'s thread; t
   office.tick();
   assert.deepEqual(challengeLines(office), ['gm_challenge:2026-12-07:court_time:alice=25']);
   assert.equal(coins('alice'), before + 35 + 25, 'the day\'s new minutes, and the challenge\'s coins');
-  assert.deepEqual(repliesOf(office, thread).map((r) => r.body), ['Alice completed **Court time**: 120 active minutes. +25 coins.']);
+  assert.deepEqual(repliesOf(office, thread).map((r) => r.body), ['\u2068Alice\u2069 completed **Court time**: 120 active minutes. +25 coins.']);
   f = feedOk(office);
   assert.deepEqual(f.game_master.challenges[0].done, ['alice']);
   // more minutes, ticks, a reload and a restart pay nothing again
@@ -295,7 +296,7 @@ test('the challenges pay each person once, with a reply on the week\'s thread; t
   again.activity.save('bob', 'health_connect', [hc('2026-12-07', 30), hc('2026-12-08', 40), hc('2026-12-09', 30), hc('2026-12-10', 30)]);
   again.tick();
   assert.deepEqual(challengeLines(again).slice(1), ['gm_challenge:2026-12-07:court_time:bob=25', 'gm_challenge:2026-12-07:steady_game:bob=30']);
-  assert.deepEqual(repliesOf(again, thread).map((r) => r.body).slice(1), ['Bob completed **Court time**: 120 active minutes. +25 coins.\nBob completed **Steady game**: 4 active days. +30 coins.']);
+  assert.deepEqual(repliesOf(again, thread).map((r) => r.body).slice(1), ['\u2068Bob\u2069 completed **Court time**: 120 active minutes. +25 coins.\n\u2068Bob\u2069 completed **Steady game**: 4 active days. +30 coins.']);
   assert.deepEqual(feedOk(again, 'bob').game_master.challenges.map((c: any) => c.done), [['alice', 'bob'], ['bob'], []]);
   again.close();
 });
@@ -326,7 +327,7 @@ test('the summary\'s text from the AI service: the facts go in with names only; 
   const t = gmThreads(office)[1];
   assert.equal(t.body.split('\n\n')[0], 'Alice is the player of the week with 155 active minutes. Bob, Carol and Alice played a match on Saturday.');
   assert.equal(office.gm.weekRow('2026-12-14')!.summary, 'ai');
-  assert.match(t.body, /\*\*Last week \(7–13 Dec\)\*\*\n- Player of the week: Alice/, 'the facts list follows the text');
+  assert.match(t.body, /\*\*Last week \(7–13 Dec\)\*\*\n- Player of the week: \u2068Alice\u2069/, 'the facts list follows the text');
   answer = () => ({ body: { text: 'Alice is the player of the week with 155 active minutes. Bob, Carol and Alice played a match on Saturday.' } });
 });
 
@@ -349,7 +350,7 @@ test('an AI text that fails a check, an error or another shape: the template wri
     const t = gmThreads(office)[1];
     assert.ok(t, name);
     assert.equal(office.gm.weekRow('2026-12-14')!.summary, 'template', name);
-    assert.match(t.body, /^Alice is the player of the week, with 155 active minutes\. 1 of 3 players/, name);
+    assert.match(t.body, /^\u2068Alice\u2069 is the player of the week, with 155 active minutes\. 1 of 3 players/, name);
     office.close();
   }
   answer = () => ({ body: { text: 'Alice is the player of the week with 155 active minutes.' } });
@@ -438,10 +439,10 @@ test('a big world\'s lists are cut; a full board takes no weekly thread and asks
   const f: WeekFacts = { world: { name: 'Big', theme: 'soccer' }, week: { start: '2026-12-07', end: '2026-12-13' }, players, player_of_the_week: ['p0'], matches,
     totals: { players: 40, active_players: 40, minutes: 3220, proofs: 40, matches: 25, coins: 400 } };
   const lines = factsList(f);
-  for (const k of ['Active minutes', 'Proofs approved', 'Challenges done', 'Coins earned']) assert.match(lines.find((l) => l.startsWith(`- ${k}: `))!, /, P29 \d+( \(1 day\))?, and 10 more players$/, k);
+  for (const k of ['Active minutes', 'Activities approved', 'Challenges done', 'Coins earned']) assert.match(lines.find((l) => l.startsWith(`- ${k}: `))!, /, \u2068P29\u2069 \d+( \(1 day\))?, and 10 more players$/, k);
   assert.match(lines.find((l) => l.startsWith('- Matches: '))!, /Reds 19–0 Blues; and 5 more matches$/);
   assert.deepEqual([summaryRequest(f).facts.players.length, summaryRequest(f).facts.matches.length], [30, 20]);
-  const reply = doneReply(Array.from({ length: 33 }, (_, i) => ({ name: `P${i}`, challenge: { id: 'show_the_proof', kind: 'proofs' as const, title: 'Show the proof', goal: 1, coins: 15 } })));
+  const reply = doneReply(Array.from({ length: 33 }, (_, i) => ({ name: `P${i}`, challenge: { id: 'show_the_proof', kind: 'proofs' as const, title: 'Show what you did', goal: 1, coins: 15 } })), 'soccer');
   assert.equal(reply.split('\n').length, 31);
   assert.match(reply, /\nAnd 3 more completed challenges\.$/);
   // a full board: no thread, no call; once there is room, the thread
@@ -532,7 +533,7 @@ test('names for the AI service and the posts: the first name, letters only and s
   const t = gmThreads(office)[1];
   assert.equal(t.body.split('\n\n')[0], 'Dana is the player of the week with 50 active minutes, and דני joined in.');
   for (const x of ['dana-gh', 'zz-9', 'Ignore', '🎾']) assert.ok(!t.body.includes(x), `${x} is not on the board`);
-  assert.match(t.body, /- Active minutes: Dana 50 \(1 day\), (\S+ (\S+ )?0, ){4}\S+ (\S+ )?0\n/);
+  assert.match(t.body, /- Active minutes: \u2068Dana\u2069 50 \(1 day\), (\u2068[^\u2069]+\u2069 0, ){4}\u2068[^\u2069]+\u2069 0\n/);
   // on its own: letters, hyphens and apostrophes; the same name twice is numbered (by id)
   assert.deepEqual(nameWords("  -D'Angelo-  O’Neil 3rd!! "), ["D'Angelo", 'O’Neil', 'rd']);
   assert.deepEqual([...shortNames([{ id: 'b', name: 'Ana Smith' }, { id: 'a', name: 'Ana  Smith' }, { id: 'c', name: 'Ana' }])].sort(),
@@ -591,9 +592,9 @@ test('"Delete all my activity" takes the person out of the Game Master\'s posts:
   office.activity.save('alice', 'health_connect', [hc('2026-12-14', 90), hc('2026-12-15', 90)]);
   office.activity.save('bob', 'health_connect', [hc('2026-12-14', 90), hc('2026-12-16', 90)]);
   office.tick();
-  assert.deepEqual(repliesOf(office, week.thread).map((r) => r.body.split('\n').map((l) => l.split(' ')[0])), [['Alice', 'Bob']]);
+  assert.deepEqual(repliesOf(office, week.thread).map((r) => r.body.split('\n').map((l) => l.split(' ')[0])), [['\u2068Alice\u2069', '\u2068Bob\u2069']]);
   await office.syncAll();
-  const src = boardOf(office), hers = repliesOf(office, first).find((r) => r.body.startsWith('Alice'))!;
+  const src = boardOf(office), hers = repliesOf(office, first).find((r) => r.body.startsWith('\u2068Alice'))!;
   assert.ok(office.store.event(`${src}:${hers.id}:reply`), 'the reply has its event');
   const srv = await startServer(office, { port: 0, host: '127.0.0.1' });
   try {
@@ -605,14 +606,14 @@ test('"Delete all my activity" takes the person out of the Game Master\'s posts:
   const t = gmThreads(office).find((x) => x.id === week.thread)!;
   assert.equal(office.gm.weekRow('2026-12-14')!.summary, 'template');
   const [text, last] = t.body.split('\n\n');
-  assert.equal(text, 'Bob is the player of the week, with 15 active minutes. 0 of 2 players had an active day, with 15 minutes in all. 1 match was played. A new week starts now: good luck with the challenges.');
-  assert.deepEqual(last.split('\n').slice(1, 3), ['- Player of the week: Bob (15 active minutes)', '- Active minutes: Bob 15, Carol 0']);
-  assert.ok(last.includes('\n- Challenges done: Bob 1'));
+  assert.equal(text, '\u2068Bob\u2069 is the player of the week, with 15 active minutes. 0 of 2 players had an active day, with 15 minutes in all. 1 match was played. A new week starts now: good luck with the challenges.');
+  assert.deepEqual(last.split('\n').slice(1, 3), ['- Player of the week: \u2068Bob\u2069 (15 active minutes)', '- Active minutes: \u2068Bob\u2069 15, \u2068Carol\u2069 0']);
+  assert.ok(last.includes('\n- Challenges done: \u2068Bob\u2069 1'));
   assert.doesNotMatch(t.body, /Alice|155/);
   // the replies: hers went (with its event), Bob's stay, and the reply for both keeps Bob's line
-  assert.deepEqual(repliesOf(office, first).map((r) => r.body), ['Bob completed **Photo finish**: 1 approved proof. +15 coins.']);
+  assert.deepEqual(repliesOf(office, first).map((r) => r.body), ['\u2068Bob\u2069 completed **Photo finish**: 1 approved activity. +15 coins.']);
   assert.equal(gmThreads(office).find((x) => x.id === first)!.replies, 1);
-  assert.deepEqual(repliesOf(office, week.thread).map((r) => r.body), ['Bob completed **Long rallies**: 180 active minutes. +40 coins.']);
+  assert.deepEqual(repliesOf(office, week.thread).map((r) => r.body), ['\u2068Bob\u2069 completed **Long rallies**: 180 active minutes. +40 coins.']);
   assert.equal(office.store.event(`${src}:${hers.id}:reply`), null);
   assert.ok(!office.store.allEvents().some((e) => e.source === src && /Alice/.test(e.text || '')), 'no event of the board names her');
   // the feed shows her as done nowhere; the ledger keeps what the challenges paid her
@@ -650,7 +651,7 @@ test('"Delete all my activity" takes the person out of the Game Master\'s posts:
   const [old, cur] = gmThreads(three.office);
   assert.equal(cur.body.split('\n\n')[0], 'Last week\'s summary was taken down.');
   assert.match(cur.body, /^Last week's summary was taken down\.\n\n\*\*This week's challenges \(14–20 Dec\)\*\*\n/);
-  assert.deepEqual(repliesOf(three.office, old.id).map((r) => r.body), ['Bob completed **Photo finish**: 1 approved proof. +15 coins.']);
+  assert.deepEqual(repliesOf(three.office, old.id).map((r) => r.body), ['\u2068Bob\u2069 completed **Photo finish**: 1 approved activity. +15 coins.']);
   assert.ok(!gmThreads(three.office).some((x) => x.body.includes('Alice')));
   three.office.close();
   answer = USUAL;
@@ -670,7 +671,7 @@ test('someone who deletes their activity while the summary waits for the AI\'s t
   await office.gm.settled();
   const t = gmThreads(office)[1];
   assert.equal(office.gm.weekRow('2026-12-14')!.summary, 'template');
-  assert.match(t.body, /^Bob is the player of the week, with 15 active minutes\./);
+  assert.match(t.body, /^\u2068Bob\u2069 is the player of the week, with 15 active minutes\./);
   assert.doesNotMatch(t.body, /Alice|155/);
   answer = USUAL;
   office.close();
@@ -692,7 +693,7 @@ test('a stored Game Master row that cannot be read does not stop "Delete all my 
   office.activity.save('bob', 'health_connect', [hc('2026-12-14', 90), hc('2026-12-16', 90)]);
   office.tick();
   // a fault left the week's facts cut short (no JSON) and her reply's list of another shape: both name her
-  const hers = repliesOf(office, first).find((r) => r.body.startsWith('Alice'))!;
+  const hers = repliesOf(office, first).find((r) => r.body.startsWith('\u2068Alice'))!;
   office.store.run('UPDATE gm_weeks SET facts = ? WHERE week = ?', '{"players":[{"id":"alice","name":"Alice","minutes":155', week.week);
   office.store.run('UPDATE gm_replies SET done = ? WHERE id = ?', '{"person":"alice","name":"Alice"}', hers.id);
   const before = { summary: gmThreads(office).find((x) => x.id === week.thread)!.body, reply: hers.body };
@@ -719,7 +720,7 @@ test('a stored Game Master row that cannot be read does not stop "Delete all my 
   // her activity went; the two rows stay as they were; the reply for both lost her line
   assert.equal(Number(office.store.get("SELECT COUNT(*) AS n FROM activity_days WHERE person = 'alice'")!.n), 0);
   assert.deepEqual({ summary: gmThreads(office).find((x) => x.id === week.thread)!.body, reply: repliesOf(office, first).find((r) => r.id === hers.id)?.body }, before);
-  assert.deepEqual(repliesOf(office, week.thread).map((r) => r.body), ['Bob completed **Long rallies**: 180 active minutes. +40 coins.']);
+  assert.deepEqual(repliesOf(office, week.thread).map((r) => r.body), ['\u2068Bob\u2069 completed **Long rallies**: 180 active minutes. +40 coins.']);
   office.close();
 });
 
@@ -766,11 +767,11 @@ test('padel results as padel players say them: the winner first, with each set\'
   const side = (team: string, name: string) => ({ team, name, players: [] });
   const m = (over: Record<string, unknown>): MatchRow => ({ sport: 'padel', home: side('aces', 'Aces'), away: side('volleys', 'Volleys'), score: [2, 1],
     sets: [[6, 4], [3, 6], [7, 5]], winner: 'aces', draw: false, ...over }) as unknown as MatchRow;
-  assert.equal(resultOf(m({})), 'Aces beat Volleys 6–4, 3–6, 7–5');
-  assert.equal(resultOf(m({ score: [1, 2], sets: [[4, 6], [6, 3], [5, 7]], winner: 'volleys' })), 'Volleys beat Aces 6–4, 3–6, 7–5');
-  assert.equal(resultOf(m({ score: [0, 1], sets: [[5, 7]], winner: 'volleys' })), 'Volleys beat Aces 7–5');
-  assert.equal(resultOf(m({ sets: null })), 'Aces beat Volleys 2–1 in sets');
-  assert.equal(resultOf(m({ sport: 'soccer', score: [3, 2], sets: null })), 'Aces 3–2 Volleys');
+  assert.equal(resultOf(m({})), '\u2068Aces\u2069 beat \u2068Volleys\u2069 6–4, 3–6, 7–5');
+  assert.equal(resultOf(m({ score: [1, 2], sets: [[4, 6], [6, 3], [5, 7]], winner: 'volleys' })), '\u2068Volleys\u2069 beat \u2068Aces\u2069 6–4, 3–6, 7–5');
+  assert.equal(resultOf(m({ score: [0, 1], sets: [[5, 7]], winner: 'volleys' })), '\u2068Volleys\u2069 beat \u2068Aces\u2069 7–5');
+  assert.equal(resultOf(m({ sets: null })), '\u2068Aces\u2069 beat \u2068Volleys\u2069 2–1 in sets');
+  assert.equal(resultOf(m({ sport: 'soccer', score: [3, 2], sets: null })), '\u2068Aces\u2069 3–2 \u2068Volleys\u2069');
 });
 
 test('a sport world\'s pages name the world, not "Agent Office"; an office\'s pages stay as they were', async () => {
@@ -781,9 +782,9 @@ test('a sport world\'s pages name the world, not "Agent Office"; an office\'s pa
     const board = await get(srv.url, '/board');
     assert.match(board, /<p class="brand">Riverside Padel<\/p>\n<div class="top"><h1>Board<\/h1>/);
     const join = await get(srv.url, '/join');
-    assert.match(join, /<p class="eyebrow">You are invited to<\/p>\n<h1>Riverside Padel<\/h1>/);
+    assert.match(join, /<p class="eyebrow">You are invited to<\/p>\n<h1><bdi>Riverside Padel<\/bdi><\/h1>/);
     const admin = await get(srv.url, '/admin');
-    assert.match(admin, /<title>Admin · Riverside Padel<\/title>/);
+    assert.match(admin, /<title>Admin · \u2068Riverside Padel\u2069<\/title>/);
     assert.match(admin, /<p class="brand">Riverside Padel<\/p>\n<div class="top"><h1>Admin<\/h1>/);
     const missing = await get(srv.url, '/board/nothing/here');
     assert.match(missing, /<p class="brand">Riverside Padel<\/p><h1>Not found<\/h1>/);
@@ -793,13 +794,13 @@ test('a sport world\'s pages name the world, not "Agent Office"; an office\'s pa
   const gh = await appOffice({ office: { theme: 'padel', name: 'Riverside Padel', layout: undefined } });
   try {
     const page = await (await fetch(`${gh.base}/oauth/device`)).text();
-    assert.match(page, /<p class="brand">Riverside Padel<\/p>\n<h1>Sign in to Riverside Padel<\/h1>/);
+    assert.match(page, /<p class="brand">Riverside Padel<\/p>\n<h1>Sign in to <bdi>Riverside Padel<\/bdi><\/h1>/);
     assert.match(page, /Type the code your Agent Office app shows/, 'the app keeps the product\'s name');
   } finally { await gh.close(); }
   const office = testOffice({ server: { port: 0 } }).office;
   const srv2 = await startServer(office, { port: 0, host: '127.0.0.1' });
   try {
-    assert.match(await get(srv2.url, '/board'), /<p class="brand">Agent Office · Test Office<\/p>/);
+    assert.match(await get(srv2.url, '/board'), /<p class="brand">Agent Office · \u2068Test Office\u2069<\/p>/);
     assert.match(await get(srv2.url, '/join'), /<p class="brand">Agent Office<\/p>\n<p class="eyebrow">You are invited to<\/p>/);
     assert.match(await get(srv2.url, '/admin'), /<p class="brand">Agent Office<\/p>\n<div class="top"><h1>Office admin<\/h1>/);
   } finally { await srv2.close(); }

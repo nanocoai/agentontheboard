@@ -11,6 +11,7 @@ import type { SoccerMoment } from '../matches/soccer.ts';
 import type { PadelMoment } from '../matches/padel.ts';
 import { BLOCKED, CASELESS, GENDERED, LINK, NUMBER_WORDS, PLAIN, STARTERS, SWEARING, own } from './texts.ts';
 import { NO_NAME, plain } from './names.ts';
+import { nameIn } from '../one-line.ts';
 
 /** Lines in a match, at most, and the least time between two lines that may be left out (seconds). */
 export const LINES_MAX = 20, LINE_GAP = 5;
@@ -457,7 +458,7 @@ export function commentaryLines(f: CommentaryFacts, pool: ColourPool | null): { 
   const lines = f.moments.map((mo): Line => {
     const text = templateLine(f, mo), slot = pool?.sport === f.sport ? slotOf(f.sport, mo) : null;
     const said = slot && pool && Array.isArray(pool.slots?.[slot]) ? pool.slots[slot] : [];
-    const openings = new Set(text.split(/(?<=[.!?])\s+/).map(firstWord));
+    const openings = new Set(text.split(/(?<=[.!?]\u2069?)\s+/).map(firstWord));
     const ok = said.filter((s) => typeof s === 'string' && !used.has(s) && !openings.has(firstWord(s)) && checkColour(s, f.sport, slot!, names).ok);
     if (!ok.length) return { moment: mo.moment, text };
     const s = ok[(hash32(`${f.match}:${mo.moment}`) >>> 0) % ok.length];
@@ -471,7 +472,7 @@ export function commentaryLines(f: CommentaryFacts, pool: ColourPool | null): { 
 // ---- the template: every line's facts ----
 /** "2–1 to Reds", "level at 1–1". */
 function scoreSaid(f: CommentaryFacts, [a, b]: Pair): string {
-  return a === b ? `level at ${a}–${b}` : a > b ? `${a}–${b} to ${f.home.name}` : `${b}–${a} to ${f.away.name}`;
+  return a === b ? `level at ${a}–${b}` : a > b ? `${a}–${b} to ${nameIn(f.home.name)}` : `${b}–${a} to ${nameIn(f.away.name)}`;
 }
 /** The score after a goal: "2–1" when the line has just named the scorer's team and it leads ("Goal! Ana scores for
  *  Reds: 2–1."), else as scoreSaid. */
@@ -480,7 +481,7 @@ function goalScore(f: CommentaryFacts, mo: MomentFacts, named: boolean): string 
   return named && lead === mo.team ? `${Math.max(a, b)}–${Math.min(a, b)}` : scoreSaid(f, [a, b]);
 }
 /** "Reds 3–2 Blues". */
-const scoreLine = (f: CommentaryFacts, [a, b]: Pair): string => `${f.home.name} ${a}–${b} ${f.away.name}`;
+const scoreLine = (f: CommentaryFacts, [a, b]: Pair): string => `${nameIn(f.home.name)} ${a}–${b} ${nameIn(f.away.name)}`;
 /** One of a few ways to say it: the same each time for a match's moment, and the next way for the next moment of
  *  the same kind. */
 function pick(f: CommentaryFacts, mo: MomentFacts, ways: string[]): string {
@@ -488,10 +489,11 @@ function pick(f: CommentaryFacts, mo: MomentFacts, ways: string[]): string {
   return ways[(hash32(`${f.match}:${mo.kind}`) + k) % ways.length];
 }
 
-/** The template's line for a key moment: from its facts alone, kind words, no he or she. A name that ends with a
- *  full stop ("Ana S.") ends the sentence too: never "..". */
+/** The template's line for a key moment: from its facts alone, kind words, no he or she. Each name is isolated
+ *  (one-line.ts nameIn), so a name in another direction keeps the line's order. A name that ends with a full stop
+ *  ("Ana S.") ends the sentence too: never "..", also with the end of the isolate between them. */
 export function templateLine(f: CommentaryFacts, mo: MomentFacts): string {
-  return templateText(f, mo).replace(/(?<!\.)\.\.(?!\.)/g, '.');
+  return templateText(f, mo).replace(/(?<!\.)\.(\u2069?)\.(?!\.)/g, '.$1');
 }
 function templateText(f: CommentaryFacts, mo: MomentFacts): string {
   const by = mo.by ?? NO_NAME, team = mo.team ?? mo.winner ?? '', score = mo.score ?? [0, 0];
@@ -499,42 +501,42 @@ function templateText(f: CommentaryFacts, mo: MomentFacts): string {
   switch (mo.kind) {
     case 'kickoff':
       return mo.half === 2
-        ? pick(f, mo, [`The second half is under way: ${by} kicks off for ${team}.`, `Back under way for the second half, ${scoreSaid(f, score)}.`])
-        : pick(f, mo, [`Kickoff! ${f.home.name} against ${f.away.name}, and ${by} gets us going.`, `We are under way: ${f.home.name} against ${f.away.name}.`, `And we are off! ${by} kicks off for ${team}.`]);
+        ? pick(f, mo, [`The second half is under way: ${nameIn(by)} kicks off for ${nameIn(team)}.`, `Back under way for the second half, ${scoreSaid(f, score)}.`])
+        : pick(f, mo, [`Kickoff! ${nameIn(f.home.name)} against ${nameIn(f.away.name)}, and ${nameIn(by)} gets us going.`, `We are under way: ${nameIn(f.home.name)} against ${nameIn(f.away.name)}.`, `And we are off! ${nameIn(by)} kicks off for ${nameIn(team)}.`]);
     case 'goal':
-      if ((mo.goals ?? 0) >= 2) return `${by} again! ${cap(scoreSaid(f, score))}.`;
+      if ((mo.goals ?? 0) >= 2) return `${nameIn(by)} again! ${cap(scoreSaid(f, score))}.`;
       return mo.assist
-        ? pick(f, mo, [`Goal! ${mo.assist} sets up ${by}: ${goalScore(f, mo, false)}.`, `Goal for ${team}! ${by} finishes the pass from ${mo.assist}: ${goalScore(f, mo, true)}.`])
-        : pick(f, mo, [`Goal! ${by} scores for ${team}: ${goalScore(f, mo, true)}.`, `${by} finds the net for ${team}! ${cap(goalScore(f, mo, true))}.`]);
+        ? pick(f, mo, [`Goal! ${nameIn(mo.assist)} sets up ${nameIn(by)}: ${goalScore(f, mo, false)}.`, `Goal for ${nameIn(team)}! ${nameIn(by)} finishes the pass from ${nameIn(mo.assist)}: ${goalScore(f, mo, true)}.`])
+        : pick(f, mo, [`Goal! ${nameIn(by)} scores for ${nameIn(team)}: ${goalScore(f, mo, true)}.`, `${nameIn(by)} finds the net for ${nameIn(team)}! ${cap(goalScore(f, mo, true))}.`]);
     case 'save':
-      return pick(f, mo, [`What a save from ${by}!`, mo.shot_by ? `${by} keeps out the shot from ${mo.shot_by}.` : `${by} keeps it out.`, `Great stop by ${by}.`]);
+      return pick(f, mo, [`What a save from ${nameIn(by)}!`, mo.shot_by ? `${nameIn(by)} keeps out the shot from ${nameIn(mo.shot_by)}.` : `${nameIn(by)} keeps it out.`, `Great stop by ${nameIn(by)}.`]);
     case 'wide':
-      return pick(f, mo, [`${by} shoots, just wide.`, `Close from ${by}, but it goes wide.`, `${by} tries a shot for ${team}. Wide this time.`]);
+      return pick(f, mo, [`${nameIn(by)} shoots, just wide.`, `Close from ${nameIn(by)}, but it goes wide.`, `${nameIn(by)} tries a shot for ${nameIn(team)}. Wide this time.`]);
     case 'half_time':
       return `Half time: ${scoreLine(f, score)}.`;
     case 'end':
       if (f.sport === 'padel') {
         const home = mo.winner === f.home.name;
         const games = (mo.set_games || []).map(([a, b]) => (home ? `${a}–${b}` : `${b}–${a}`)).join(', ');
-        return `Game, set and match: ${team} beat ${other}${games ? ` ${games}` : ''}!`;
+        return `Game, set and match: ${nameIn(team)} beat ${nameIn(other)}${games ? ` ${games}` : ''}!`;
       }
-      return mo.winner ? `Full time: ${team} beat ${other} ${Math.max(...score)}–${Math.min(...score)}!` : `Full time: ${f.home.name} and ${f.away.name} draw ${score[0]}–${score[1]}.`;
+      return mo.winner ? `Full time: ${nameIn(team)} beat ${nameIn(other)} ${Math.max(...score)}–${Math.min(...score)}!` : `Full time: ${nameIn(f.home.name)} and ${nameIn(f.away.name)} draw ${score[0]}–${score[1]}.`;
     case 'start': {
       const sets = mo.format?.sets ?? 1;
-      return `Play! ${f.home.name} against ${f.away.name}, ${sets > 1 ? `best of ${sets} sets` : `one set to ${mo.format?.games ?? 6} games`}.`;
+      return `Play! ${nameIn(f.home.name)} against ${nameIn(f.away.name)}, ${sets > 1 ? `best of ${sets} sets` : `one set to ${mo.format?.games ?? 6} games`}.`;
     }
     case 'point': {
       const rally = (mo.shots ?? 0) >= 10 ? `What a rally, ${mo.shots} shots! ` : '';
-      const how = mo.how === 'smash' ? `Smash from ${by}!` : mo.how === 'volley' ? `${by} with the volley!` : mo.how === 'winner' ? `A clean winner from ${by}!` : `The point goes to ${team}.`;
-      const won = mo.wins === 'match' ? ` Game, set and match to ${team}!` : mo.wins === 'set' ? ` Set ${mo.set} to ${team}!`
-        : mo.wins === 'game' ? ` Game to ${team}: ${scoreLine(f, mo.games ?? [0, 0])}.` : mo.points ? ` ${scoreLine(f, mo.points)}.` : '';
+      const how = mo.how === 'smash' ? `Smash from ${nameIn(by)}!` : mo.how === 'volley' ? `${nameIn(by)} with the volley!` : mo.how === 'winner' ? `A clean winner from ${nameIn(by)}!` : `The point goes to ${nameIn(team)}.`;
+      const won = mo.wins === 'match' ? ` Game, set and match to ${nameIn(team)}!` : mo.wins === 'set' ? ` Set ${mo.set} to ${nameIn(team)}!`
+        : mo.wins === 'game' ? ` Game to ${nameIn(team)}: ${scoreLine(f, mo.games ?? [0, 0])}.` : mo.points ? ` ${scoreLine(f, mo.points)}.` : '';
       return `${mo.golden ? 'Golden point! ' : ''}${rally}${how}${won}`;
     }
     case 'game':
-      return `${mo.break ? 'Break of serve! ' : ''}Game to ${team}: ${scoreLine(f, mo.games ?? [0, 0])}.`;
+      return `${mo.break ? 'Break of serve! ' : ''}Game to ${nameIn(team)}: ${scoreLine(f, mo.games ?? [0, 0])}.`;
     case 'set': {
       const [a, b] = mo.games ?? [0, 0];
-      return `Set ${mo.set} to ${team}, ${Math.max(a, b)}–${Math.min(a, b)}!`;
+      return `Set ${mo.set} to ${nameIn(team)}, ${Math.max(a, b)}–${Math.min(a, b)}!`;
     }
   }
 }

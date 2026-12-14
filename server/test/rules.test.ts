@@ -1,7 +1,8 @@
 // Rules engine and ledger: who gets paid, caps, idempotency, penalties on the work-hours clock, gifts, opening balances.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { testOffice } from './helpers.ts';
+import { specErrors, testOffice } from './helpers.ts';
+import { snapshot } from '../src/feed.ts';
 import type { NormalizedEvent } from '../src/types.ts';
 import { workMsBetween, workCrossing } from '../src/time.ts';
 import { answerWhy } from '../src/rules/why.ts';
@@ -253,5 +254,28 @@ test('a rule\'s line keeps a title\'s $& and $\' as they are', () => {
   const { office } = testOffice();
   const e = { id: 'hook:x', seq: 1, source: 'hook', kind: 'merged', at: '2026-12-02T08:00:00Z', subject: { kind: 'pull_request' as const, ref: 'web#9', title: 'Price is $& or $\' or $$' } };
   assert.equal(office.engine.textOf('merge', { text: 'Merged {title} ({ref})' } as never, e), 'Merged Price is $& or $\' or $$ (web#9)');
+  office.close();
+});
+
+test('a right-to-left title or reference in a line is isolated: a rule\'s text, the why answer, and what the feed and the spec take', () => {
+  const { office } = testOffice();
+  const FSI = '\u2068', PDI = '\u2069', title = '\u05ea\u05d9\u05e7\u05d5\u05df \u05d4\u05db\u05e0\u05d9\u05e1\u05d4 2.0';
+  const e = { id: 'hook:x', seq: 1, source: 'hook', kind: 'merged', at: '2026-12-02T08:00:00Z', subject: { kind: 'pull_request' as const, ref: 'web#9', title } };
+  const line = (text: string, x = e): string => office.engine.textOf('merge', { text } as never, x);
+  assert.equal(line('Merged {title} ({ref})'), `Merged ${FSI}${title}${PDI} (web#9)`, 'the number and the reference stay where the line has them');
+  assert.equal(line('{title}'), title, 'a line that is only the title is the title');
+  assert.equal(line('\u05de\u05d5\u05d6\u05d2 {ref}: {title}'), `\u05de\u05d5\u05d6\u05d2 ${FSI}web#9${PDI}: ${FSI}${title}${PDI}`, 'an office\'s own text, right to left');
+  assert.equal(line('Merged {title} ({ref})', { ...e, subject: { ...e.subject, title: 'Fix it' } }), 'Merged Fix it (web#9)', 'nothing around a left-to-right one');
+  // the same line in the ledger, the feed and the answer to a question about it
+  office.ingest('hook', { events: [
+    ev({ id: 't9', kind: 'task_done', at: '2026-12-02T09:00:00Z', actor: 'demo:bob', subject: { kind: 'task', ref: 'task-9', title }, data: { task: 'task-9', requester: 'demo:carol' } }),
+    ev({ id: 'm9', kind: 'merged', at: '2026-12-02T08:00:00Z', subject: { kind: 'pull_request', ref: 'web#9', title, author: 'demo:bob' } }),
+  ] });
+  const want = `Completed task: ${FSI}${title}${PDI}`;
+  assert.ok(office.store.ledger().some((l) => l.text === want));
+  const f = snapshot({ office, viewer: { person: 'bob', member: true, admin: false }, now: office.now(), base: '' });
+  assert.ok((f.scores as Record<string, { history: Array<{ text?: string }> }>).bob.history.some((h) => h.text === want));
+  assert.deepEqual(specErrors('feed', f), []);
+  assert.match(answerWhy(office, { person: 'bob', member: true, admin: false }, 'why did web#9 pay?', office.now()), new RegExp(`^web#9 \\(${FSI}${title}${PDI}\\), `));
   office.close();
 });

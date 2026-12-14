@@ -21,14 +21,25 @@ signal crowd_ready   ## WorldCrowd has everyone in place (after people_ready)
 const WORLD_CLICKS := ["shop", "board"]
 ## The most lines of the world's own chatter (the crowd's talk) on screen at once (take_chatter).
 const CHATTER_AT_ONCE := 6
+## The places a line's bubble tries in turn (free_spot), as moves on screen from its place over the speaker's name pill,
+## in bubbles (its own width and height, and BUBBLE_GAP): there, half a bubble left, half right, one bubble up, two up.
+## A moved bubble has a tail down to its speaker's pill, or down beside it when it moved only sideways (FloatText.say,
+## tip_for), so it still points at them; a sideways place whose tail would end on the next name is not taken.
+const SPOTS: Array[Vector2] = [Vector2.ZERO, Vector2(-0.5, 0.0), Vector2(0.5, 0.0), Vector2(0.0, -1.0), Vector2(0.0, -2.0)]
+## The room a bubble keeps from another person's name pill, and from another bubble (pixels)
+const NAME_ROOM := 2.0
+const BUBBLE_GAP := 6.0
 
 var crowd: WorldCrowd
 ## The world's kind (soccer, padel, ...), from the layout ("world"), or from the feed's theme.
 var world_kind := ""
+var world_hud: WorldHud   ## the world's HUD, when it shows (it says so itself): bubbles keep clear of its cards
 var _chatter_until: Dictionary = {}   ## a speaker's instance id -> when their line of chatter ends (ticks, ms)
+var _shifts := {}   ## a speaker's instance id -> where take_line put the bubble of the line they say next
 
 
 func _ready() -> void:
+	_begin_opening()
 	render_watch = RenderWatch.new()
 	render_watch.name = "RenderWatch"
 	add_child(render_watch)
@@ -40,27 +51,27 @@ func _ready() -> void:
 	await Packs.wait_for(PackedStringArray([ref.split(":")[0]]))
 	ref = WorldTheme.layout_ref(Feed.office())   # a downloaded pack is read now: its layout may not be this world's
 	world_kind = WorldTheme.kind_of(Feed.office())
-	await _check_warm(ref)
+	_check_warm(ref)
 	await _settle_shader_groups()
 	var floor_paths := _resolve_layout(ref)
 	for path in floor_paths:
 		_request(path)
 	Bench.milestone("floors_loading", {"count": floor_paths.size()})
 	await Packs.wait_for(_cast_packs())
-	var jobs := _character_jobs(world_people())
-	await _await_loaded(floor_paths)
+	var jobs := _viewer_first(_character_jobs(world_people()))
+	await _floors_loaded(floor_paths)
 	var primer := PipelineWarmer.prime(get_world_3d().scenario)
 	await _settle_shader_groups()
 	PipelineWarmer.unprime(primer)
-	var occlusion := get_viewport().use_occlusion_culling
 	if _warm_up:
 		floors_root.visible = false
-		get_viewport().use_occlusion_culling = false
 	_instance_floors(floor_paths)
 	var evening := $Evening as EveningCycle
 	evening.setup(layout, PackIndex.pack_dir(layout_pack), floors_root)
 	evening.changed.connect(_night_changed)
 	WorldSky.turn(evening)   # the sky's sun where the world's sun light comes from
+	if camera_rig is WorldCamera:
+		(camera_rig as WorldCamera).opens_in = _first_view()
 	camera_rig.setup(layout, floors_root)
 	var extras := _build_world()
 	if _warm_up:
@@ -73,7 +84,6 @@ func _ready() -> void:
 		floors_root.visible = true
 		if extras != null:
 			extras.visible = true
-		get_viewport().use_occlusion_culling = occlusion
 	await _settle_shader_groups()
 	await _before_shown()
 	for job: Dictionary in jobs:
@@ -86,12 +96,15 @@ func _ready() -> void:
 	pills = NamePills.new()
 	pills.name = "NamePills"
 	pills.office = self
+	pills.apart = true
 	hud.add_child(pills)
+	person_picked.connect(func(id: String) -> void:
+		if not id.is_empty():
+			pills.pressed = id)
 	pills.pill_clicked.connect(func(id: String) -> void:
 		var c: OfficeCharacter = characters.get(id)
 		if c != null and not camera_rig.tv:
-			camera_rig.follow(c)
-			person_picked.emit(id))
+			_pick(c))
 	float_text = FloatText.new()
 	float_text.name = "FloatText"
 	hud.add_child(float_text)
@@ -108,18 +121,22 @@ func _ready() -> void:
 	Feed.changed.connect(_on_feed_changed)
 	Bench.mark_office_ready({"layout": ref, "world": world_kind, "people_expected": jobs.size(), "floors_ms": t1 - t0})
 	on_screen.emit()
+	_ground_there(jobs.size())
 	for i in jobs.size():
 		var job: Dictionary = jobs[i]
 		await _await_loaded([job["path"]])
 		if _warm_up:
 			await _build_cast_pipelines(job)
 		_spawn(job, i)
+		_first_in()   # (the first of them is the viewer)
 	Bench.trace("all %d people in after %d ms" % [characters.size(), Time.get_ticks_msec() - t0])
 	Bench.mark_people_in(characters.size())
 	if _warm_up:
 		PipelineWarmer.mark_built(ref, _warm_key)
 	AppQuit.release_cold(self)
-	Bench.milestone("people_in", {"count": characters.size()})
+	_cull(true)
+	Bench.milestone("people_in", {"count": characters.size(), "first_start": _warm_up, "loads_at_once": AppQuit.most})
+	_warm_up = false   # (Office._ready)
 	Quality.watch(self)
 	_built = true
 	people_ready.emit()
@@ -147,6 +164,16 @@ func people_in() -> bool:
 	return is_crowd_ready()
 
 
+## The people to bring in, the viewer first: they see themselves come before the others. (Each has their seat already.)
+static func _viewer_first(jobs: Array[Dictionary]) -> Array[Dictionary]:
+	var me := OfficeActions.me()
+	for i in jobs.size():
+		if String((jobs[i]["person"] as Dictionary).get("id", "")) == me:
+			jobs.push_front(jobs.pop_at(i))
+			break
+	return jobs
+
+
 ## The world's people: the feed's people shown in the office, then the world's bots (matches.world.bots: they make
 ## up the teams in its matches), each as a person of kind "bot", named "🤖 <name>" on its name pill. A person's name
 ## pill says what the HUD says (named).
@@ -154,9 +181,7 @@ func world_people() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for p: Dictionary in Feed.shown_people():
 		out.append(named(p))
-	for b: Dictionary in WorldFeed.bots():
-		out.append({"id": b["id"], "kind": "bot", "name": b["name"],
-			"avatar": {"cast": b["cast"], "name": "🤖 " + String(b["name"]), "colour": "#9aa4b2"}})
+	out.append_array(WorldFeed.bot_people())
 	return out
 
 
@@ -202,8 +227,8 @@ func _night_changed(m: float) -> void:
 			Athletes.light_for_night(c as OfficeCharacter, m)
 
 
-## The crowd's lines for a place (warmup, clubhouse, stands) or a moment (laugh, doze): the athletes' own, in the
-## world's sport (Athletes.lines). Never an office's line or a pet's.
+## The crowd's lines for a place (warmup, clubhouse, stands) or a moment (laugh, doze, wake, leave): the athletes' own,
+## in the world's sport (Athletes.lines). Never an office's line or a pet's.
 func crowd_lines(place: String) -> Array:
 	return Athletes.lines(world_kind, place)
 
@@ -225,10 +250,29 @@ func _build_world() -> Node3D:
 	return null
 
 
+## The camera view the world opens in, when it is not the layout's own ("": it is).
+func _first_view() -> String:
+	return ""
+
+
 ## Who places the world's people and gives them their small beats (WorldCrowd); a world with a life of its own (the
 ## school's class) makes its own kind.
 func _new_crowd() -> WorldCrowd:
 	return WorldCrowd.new()
+
+
+## Where the person who looks at this world stands themselves (WorldCrowd, "front"): free ground in sight of a camera
+## view on every screen, with nothing before it, by the view's id; "default" (the overview) is for the views without one
+## of their own. A phone may have other ones (Layout.phone): the crowd asks again as the layout changes. {}: a world that
+## has none, and they are where their presence has them.
+func front_places() -> Dictionary:
+	return {}
+
+
+## The world's HUD is made, its cards are in (WorldHud._ready): the world adds its own to them (the padel club's Watch
+## button: WorldHud.add_match_action). The world itself may still be loading.
+func dress_hud(_hud: WorldHud) -> void:
+	pass
 
 
 ## The layout's rooms with this purpose (stands, bench, warmup, clubhouse, pitch, ...), in layout order.
@@ -290,10 +334,16 @@ func _spawn(job: Dictionary, i: int) -> OfficeCharacter:
 
 ## A line said in the world shows only while its speaker is in view. The office keeps a bubble by the screen's edge
 ## whole on screen, so the lines of people out of view (in the broadcast view: the warm-up and the clubhouse) would
-## stack up at the edge.
+## stack up at the edge. A line of the world's own chatter shows in the place take_line found for its bubble; any other
+## (from the feed, from a match) always shows: in a free place where there is one (free_spot), else over its speaker.
 func _say_seen(who: Node3D, text: String, secs: float, height: float) -> void:
-	if in_view(who, height):
-		float_text.say(who, text, secs, height)
+	var shift: Variant = _shifts.get(who.get_instance_id())
+	_shifts.erase(who.get_instance_id())
+	if not in_view(who, height):
+		return
+	if shift == null:
+		shift = free_spot(who, text, height)
+	float_text.say(who, text, secs, height, shift if shift != null else Vector2.ZERO)
 
 
 ## Whether the point `height` m over `who` is in the camera's view (with no camera yet: yes).
@@ -306,14 +356,98 @@ func in_view(who: Node3D, height: float) -> bool:
 ## so, its place is taken for `secs`. It shows while its speaker is in view and fewer than CHATTER_AT_ONCE of these
 ## lines show, so a full club stays readable. Lines from the feed and the match are not chatter: they always show.
 func take_chatter(who: Node3D, secs: float, height: float) -> bool:
+	if not _may_chatter(who, height):
+		return false
+	_chatter_until[who.get_instance_id()] = Time.get_ticks_msec() + int(secs * 1000.0)
+	return true
+
+
+## take_chatter's question alone: no place is taken.
+func _may_chatter(who: Node3D, height: float) -> bool:
 	var now := Time.get_ticks_msec()
 	for k: int in _chatter_until.keys():
 		if int(_chatter_until[k]) <= now:
 			_chatter_until.erase(k)
-	if _chatter_until.size() >= CHATTER_AT_ONCE or not in_view(who, height):
+	return _chatter_until.size() < CHATTER_AT_ONCE and in_view(who, height)
+
+
+## A line of the world's own chatter, before it is said (WorldCrowd): as take_chatter has it, and in the first free place
+## for its bubble (SPOTS, free_spot); not said when no place is free. Over its speaker's own name, a bubble covers the
+## names of the people next to them, another bubble, or part of itself under a card of the HUD; moved a little, most
+## lines still show.
+func take_line(who: Node3D, text: String, secs: float, height: float) -> bool:
+	if not _may_chatter(who, height):   # before the look for a place, which asks for every box on the screen
 		return false
-	_chatter_until[who.get_instance_id()] = now + int(secs * 1000.0)
+	var shift: Variant = free_spot(who, text, height)
+	if shift == null or not take_chatter(who, secs, height):
+		return false
+	_shifts[who.get_instance_id()] = shift
 	return true
+
+
+## The HUD's cards and buttons on screen now, as global boxes: the HUD draws over the bubbles, so they keep clear of them.
+func hud_boxes() -> Array[Rect2]:
+	var none: Array[Rect2] = []
+	return world_hud.boxes() if is_instance_valid(world_hud) else none
+
+
+## Where the bubble of `who` saying `text` may go (FloatText.say's shift, in pixels), or null when no place is free:
+## the first of SPOTS where the bubble is whole on screen, clear of the HUD's cards and buttons (hud_boxes) and of the
+## other bubbles and their tails, and touches no one else's name pill; and where its tail, when it is moved, runs under
+## no other bubble and no card (a tail passes under a name: the name stays whole), and, when it moved only sideways (its
+## tail ends beside its speaker's name, where the next name may be), does not end on another name.
+## The names that wait while the world's start shows count too: they come back where they are, under a bubble said now.
+func free_spot(who: Node3D, text: String, height: float) -> Variant:
+	if float_text == null or pills == null:
+		return Vector2.ZERO
+	var id := String(who.get("person_id")) if "person_id" in who else ""
+	var step := float_text.say_size(text) + Vector2(BUBBLE_GAP, BUBBLE_GAP)
+	var boxes: Array[Rect2] = []
+	var tails: Array[Rect2] = []
+	var tips: Array[Vector2] = []
+	for s: Vector2 in SPOTS:
+		var box := float_text.say_box(who, text, height, s * step)
+		var tip := float_text.say_tip(who, height, box) if s != Vector2.ZERO else Vector2.INF
+		boxes.append(box)
+		tails.append(FloatText.tail_box(box, tip) if s != Vector2.ZERO else Rect2())
+		tips.append(tip if s.y == 0.0 else Vector2.INF)   # moved only sideways: the tail ends beside the name
+	var screen := float_text.get_global_rect().grow(-2.0)
+	var others := float_text.say_rects(id)
+	others.append_array(float_text.tail_rects(id))
+	var i := first_free(boxes, tails, screen, pills.shown_rects(true), id, others, hud_boxes(), tips)   # names that wait too
+	return SPOTS[i] * step if i >= 0 else null
+
+
+## The first of `boxes` (a bubble's places on screen, in the order it tries them; `tails`: each one's tail, or an empty
+## box) that is whole on `screen`, touches none of the `names` (id -> box) but `own` (NAME_ROOM round each), none of
+## the `bubbles` (the other bubbles and their tails: BUBBLE_GAP round each) and none of the HUD's `cards`, whose tail
+## touches none of the bubbles and cards, and whose tail's end (`tips`: each one's, or Vector2.INF for one not to
+## check) is on none of the names but `own` (NAME_ROOM round each), so it points at its speaker; -1 when none is.
+static func first_free(boxes: Array[Rect2], tails: Array[Rect2], screen: Rect2, names: Dictionary, own: String,
+		bubbles: Array[Rect2], cards: Array[Rect2], tips: Array[Vector2] = []) -> int:
+	for i in boxes.size():
+		var box := boxes[i]
+		var tail := tails[i] if i < tails.size() else Rect2()
+		var tip := tips[i] if i < tips.size() else Vector2.INF
+		if box.has_area() and screen.encloses(box) and not _touches(box.grow(NAME_ROOM), names, own) \
+				and not _touches(box.grow(BUBBLE_GAP), bubbles) and not _touches(box, cards) \
+				and not (tail.has_area() and (_touches(tail, bubbles) or _touches(tail, cards))) \
+				and not (tip.is_finite() and _touches(Rect2(tip, Vector2.ZERO).grow(NAME_ROOM), names, own)):
+			return i
+	return -1
+
+
+## Whether `box` meets one of `others` (boxes, or id -> box but `own`'s).
+static func _touches(box: Rect2, others: Variant, own := "") -> bool:
+	if others is Dictionary:
+		for id: String in others:
+			if id != own and box.intersects((others as Dictionary)[id]):
+				return true
+		return false
+	for o: Rect2 in others:
+		if box.intersects(o):
+			return true
+	return false
 
 
 ## As the office's sync_people: people who left go, people who joined drop in, a new character changes. Seats here
@@ -370,6 +504,7 @@ func _remove_person(id: String, wave: bool) -> void:
 	if c == null:
 		return
 	Bench.milestone("person_left", {"person": id})
+	c.process_mode = Node.PROCESS_MODE_INHERIT   # a match that has them keeps them still: they go as anyone does
 	if not wave:
 		c.queue_free()
 		return
@@ -409,9 +544,14 @@ func _on_picked(at: Vector2) -> void:
 		if not r.is_empty():
 			room_picked.emit(String(r["id"]))
 			return
-	camera_rig.follow(best)
-	# a bot has no card: the camera follows it, and an open card closes
-	person_picked.emit(best.person_id if best and not best.person_id.begins_with("bot:") else "")
+	_pick(best)
+
+
+## A press on somebody, or on their name (null: on nobody): the camera follows them, and their card opens. A bot has no
+## card: the camera follows it, and an open card closes.
+func _pick(who: OfficeCharacter) -> void:
+	camera_rig.follow(who)
+	person_picked.emit(who.person_id if who != null and not who.person_id.begins_with("bot:") else "")
 
 
 ## The room a click opens under a screen point (clickable: at the clubhouse, the shop or the board), nearest first;

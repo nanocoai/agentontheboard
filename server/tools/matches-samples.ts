@@ -46,14 +46,15 @@ function sampleWorld(sport: 'soccer' | 'padel', people: number, world: Doc, run:
     run(o, clock);
     const f = snapshot({ office: o, viewer: { person: ids[0], member: true, admin: true }, base: 'https://club.example', now: o.now() }) as Doc;
     o.close();
-    // only what the matches add: the scores keep their numbers and stats (no history), the matches their world
+    // only what the matches add: the scores keep their numbers and stats (no history), the matches their world, and
+    // What's new its line for each match that ended
     const scores: Doc = {};
     for (const [p, s] of Object.entries(f.scores as Doc)) scores[p] = { xp: s.xp, coins: s.coins, level: s.level, stats: s.stats };
     return {
       spec: f.spec, generated_at: f.generated_at, cursor: f.cursor, viewer: f.viewer,
       office: { id: f.office.id, name: f.office.name, timezone: f.office.timezone, layout: f.office.layout },
       people: (f.people as Doc[]).map((p) => ({ id: p.id, kind: p.kind, name: p.name, avatar: p.avatar })),
-      scores, matches: { world: f.matches.world },
+      scores, matches: { world: f.matches.world }, whats_new: f.whats_new,
     };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -75,11 +76,14 @@ export function samples(): Record<string, Doc> {
   return { 'feed.soccer.sample.json': soccer, 'feed.padel.sample.json': padel };
 }
 
+/** JSON text with the invisible direction characters of its strings written as escapes (the isolate around a name
+ *  in a sentence, a direction mark: one-line.ts), so a reader of the file sees them. */
+export const visibleMarks = (json: string): string => json.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 /** JSON on one line, with a space after each comma and colon. */
 function line(v: unknown): string {
   if (Array.isArray(v)) return '[' + v.map(line).join(', ') + ']';
   if (v && typeof v === 'object') return '{' + Object.entries(v as Doc).map(([k, x]) => `${JSON.stringify(k)}: ${line(x)}`).join(', ') + '}';
-  return JSON.stringify(v);
+  return visibleMarks(JSON.stringify(v));
 }
 /** JSON with what fits on a line on one line (a timeline's moment, a player), the rest spread out. */
 export function pretty(v: unknown, pad = ''): string {

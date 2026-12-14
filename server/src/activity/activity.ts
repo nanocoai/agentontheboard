@@ -16,7 +16,7 @@ import type { Office } from '../office.ts';
 import type { Section } from '../store.ts';
 import { iso, localDate } from '../time.ts';
 import {
-  addDays, countedMinutes, dayName, dayXp, defaultSport, isActive, lastOfMonth, mondayOf, monthName, monthOf,
+  addDays, countedMinutes, countedWords, dayName, dayXp, defaultSport, isActive, lastOfMonth, mondayOf, monthName, monthOf,
   prevMonthFirst, rawMinutes, type ActivitySource, type DayMinutes, type SportRules,
 } from './sport.ts';
 import { Proofs } from './proofs.ts';
@@ -168,13 +168,13 @@ export class Activity {
     if (!this.on() || !this.o.ids.isPlayer(person)) return false;
     const join = this.joinDate(person, now);
     if (date > today || date < this.payFrom(today) || date < join) return false;
-    const counted = countedMinutes(this.minutesOf(person, date), r);
+    const minutes = this.minutesOf(person, date), counted = countedMinutes(minutes, r);
     this.o.store.run('INSERT INTO activity_best (person, date, counted) VALUES (?,?,?) ON CONFLICT(person, date) DO UPDATE SET counted = MAX(counted, excluded.counted)', person, date, counted);
     const group = dayGroup(date, person), xp = dayXp(counted, r), before = this.paid(person, date);
     let paid = false;
     if (xp > before) {
       paid = this.o.store.appendLedger({ id: `${group}:${this.o.store.countGroup(group) + 1}`, person, at: iso(now), rule: 'sport_day', kind: 'earn', xp: xp - before, coins: 0,
-        text: `Active ${counted} min, ${dayName(date)}`, group_key: group, meta: { date, counted } });
+        text: `Active ${countedWords(minutes, r)}, ${dayName(date)}`, group_key: group, meta: { date, counted } });
     }
     // the weekly bonus: the day the week (Monday to Sunday) reaches weekly.days active days, once
     const monday = mondayOf(date), wk = weekKey(monday, person);

@@ -9,7 +9,8 @@ extends Control
 ## The timeline (SoccerTimeline) becomes the choreography (SoccerPlan) once; SoccerMatchView draws its players and ball
 ## at the match clock, and SoccerCamera films it. Where: in the soccer club (a world with the stadium's pitch anchor,
 ## SoccerWorld: `pitch`, `area`, `crowd`, `characters`; club_of) on its own pitch, with its stands, light and crowd
-## (the players leave the crowd while the watch is open: crowd.hold and release); anywhere else on a stand-in ground
+## (the players leave the crowd while the watch is open: crowd.hold and release). A live match is on that pitch already
+## (SoccerLive): the watch takes it over as it is and gives it back when it closes. Anywhere else on a stand-in ground
 ## of the club's size in a world of its own (SoccerArena with its SoccerPitch). After each goal: the scorer up close (through their celebration), then the goal again in slow motion from two angles while the
 ## clock waits, then on to the kickoff (the walk back is skipped); a live match falls behind by the replay and wins it
 ## back a little faster than real time (never ahead of live). The score shown is always the timeline's at the clock.
@@ -52,8 +53,10 @@ var shown := 0.0                   ## the time the 3D shows (the clock, or the r
 var vp: SubViewport
 var world: Node3D
 var club: Node3D                   ## the soccer club the match is drawn in (its pitch, light and crowd), or null
+var lender: SoccerLive             ## who has the club's pitch while no watch is open, or null
 var _held: Array[String] = []      ## the club's people who play (taken from its crowd while the watch is open)
 var _board_score := PackedInt32Array([-1, -1])   ## what the club's scoreboard shows (_show_board)
+var _board_s := -1.0                              ## and of which second of the match (INF: it is over)
 var cam: Camera3D
 var arena: SoccerArena
 var pitch_node: SoccerPitch
@@ -68,6 +71,8 @@ var kick_heard := -INF             ## the plan's time of the last kick heard
 var reached := -INF                ## the furthest the clock got since it was set (a seek): the moments up to it have
                                    ## fired, so a live clock that steps back (a new snapshot resets the feed's clock)
                                    ## fires none of them twice, and the score keeps them
+var seen := -INF                   ## the furthest the picture has been at all: a seek back keeps it (bar_goals)
+var play_again := ""   ## "Play again" was pressed: the level of the next practice match (MatchSheet asks for it)
 var _closed := false
 var _last_shown := -INF
 var _dragging := false
@@ -75,6 +80,8 @@ var _replays_done := {}            ## goal t -> true (each goal's replay plays o
 var _built := false
 var _warm := -1                    ## frames drawn since the match was built, while the clock waits for them; -1: runs
 var _warm_fast := 0                ## fast frames in a row while warming
+var _said_you := false             ## the viewer read which player is theirs (lines_for_you)
+var _stats: SoccerStats = SoccerStats.new("watch") if Bench.args.has("soccer-stats") else null
 
 
 func _ready() -> void:
@@ -129,8 +136,8 @@ func _resize() -> void:
 	vp.size = px
 
 
-## Opens the match (see the class notes). The 3D is built a frame later, so the "getting ready" card shows first;
-## build_now() does it at once (tests).
+## Opens the match (see the class notes). The 3D is built once the "getting ready" card is drawn (_build_soon); a match
+## that is on the club's pitch already needs neither. build_now() does it at once (tests).
 func open(opts: Dictionary) -> void:
 	_opts = opts
 	speed = float(opts.get("speed", 1.0))
@@ -144,10 +151,28 @@ func open(opts: Dictionary) -> void:
 	# a match asked for by id that the feed no longer has (or has without its timeline) is not made up
 	var moments: Variant = match_dict.get("timeline")
 	missing = not (moments is Array) or (moments as Array).is_empty()
-	if bool(opts.get("defer", true)):
-		build_now.call_deferred()
+	if bool(opts.get("defer", true)) and not _on_the_pitch():
+		_build_soon()
 	else:
 		build_now()
+
+
+## Two frames, then the build: the "getting ready" card is on the screen by then, and the build, one long step, holds
+## that picture still. (A deferred call comes before the frame is drawn.)
+func _build_soon() -> void:
+	var opened_at := Engine.get_process_frames()   # (this frame's process_frame may be still to come)
+	while Engine.get_process_frames() < opened_at + 2:
+		await get_tree().process_frame
+		if not is_inside_tree() or _closed:
+			return
+	build_now()
+
+
+## Whether the club's pitch has this match already, with everyone in it (SoccerLive).
+func _on_the_pitch() -> bool:
+	club = club_of(office)
+	lender = club.get("live_match") as SoccerLive if club != null else null
+	return lender != null and lender.on and lender.plays(match_dict)
 
 
 ## main.gd's hook, one line when the office is shown: the HUD's soccer_requested opens the watch over it, and the
@@ -205,6 +230,8 @@ static func open_over(host: Node, office: Node, hud: Node, opts: Dictionary) -> 
 			hud.set("visible", true)
 			if hud.has_method("refresh"):
 				hud.call("refresh")
+			if not w.play_again.is_empty() and hud is Hud:
+				MatchSheet.play_again(hud as Hud, w.play_again)
 		Bench.milestone("soccer_closed", {}))
 	w.open(opts)
 	return w
@@ -292,15 +319,17 @@ func build_now() -> void:
 		if Bench.args.has("soccer"):
 			print("[soccer] open %s: not in the feed" % String(_opts.get("id", "")))
 		return
-	var people := {}
-	for p: Dictionary in Feed.snapshot.get("people", []):
-		people[String(p.get("id", ""))] = p
-	var shop: Variant = Feed.snapshot.get("shop", {})
-	tl = SoccerTimeline.from_dict(match_dict, people, shop if shop is Dictionary else {})
-	plan = SoccerPlan.new()
-	club = club_of(office)
-	plan.build(tl, club.get("area") if club != null else {})
-	live = tl.state == "live"
+	var drawn := _on_the_pitch()
+	var lent := lender.take_over(self, match_dict) if lender != null else {}
+	if lent.is_empty():
+		tl = read(match_dict)
+		plan = SoccerPlan.new()
+		plan.build(tl, club.get("area") if club != null else {})
+	else:
+		tl = lent["tl"]
+		plan = lent["plan"]
+		view = lent["view"]
+	live = tl.state == "live" and not over()   # from the final whistle on it is watched again, from its start
 	var origin: Node3D
 	if club != null:
 		# the club's own pitch: its world drawn by this watch's camera (the office view waits), its crowd cheering
@@ -326,11 +355,12 @@ func build_now() -> void:
 		pitch_node = SoccerPitch.new()
 		pitch_node.setup(plan, evening)
 		origin.add_child(pitch_node)
-	view = SoccerMatchView.new()
-	view.name = "SoccerMatch"
-	origin.add_child(view)
-	# in the club its people play at their own size (the same as in the stands); the stand-in ground's a little bigger
-	view.setup(plan, office, pitch_node, 1.0 if club != null else SoccerMatchView.CHAR_SCALE)
+	if view == null:
+		view = SoccerMatchView.new()
+		view.name = "SoccerMatch"
+		origin.add_child(view)
+		# in the club its people play at their own size (the same as in the stands); the stand-in ground's a little bigger
+		view.setup(plan, office, pitch_node, 1.0 if club != null else SoccerMatchView.CHAR_SCALE)
 	director = SoccerCamera.new(plan)
 	captions.set_lines(match_dict)
 	if live:
@@ -343,18 +373,29 @@ func build_now() -> void:
 		_skip_replays_before(t)
 	shown = t
 	reached = t
+	seen = t
 	paused = bool(_opts.get("pause", false))
-	if live:
+	if tl.state == "live":
 		Feed.changed.connect(_on_feed)
 	_frame(0.0, true)
 	# the first frames draw everything a first time (slow in a browser, which compiles the shaders then): the clock
-	# waits for them under the "getting ready" card (a headless run draws nothing, so nothing to wait for)
-	_warm = -1 if DisplayServer.get_name() == "headless" else 0
+	# waits for them under the "getting ready" card (not when the club has drawn the match already; and a headless run
+	# draws nothing, so nothing to wait for)
+	_warm = -1 if drawn or DisplayServer.get_name() == "headless" else 0
 	Bench.milestone("soccer_open", {"match": tl.id, "live": live, "size": tl.size, "stand_in": stand_in,
 		"build_ms": plan.build_ms, "in_club": club != null, "t": t})
 	if Bench.args.has("soccer"):
 		print("[soccer] open %s, %d a side, plan %d ms, %d players, %s" % [tl.id, tl.size, plan.build_ms,
 			plan.players.size(), "in the club" if club != null else "%d fans" % arena.fans])
+
+
+## A match of the feed as a timeline, with the names of its people and the shop's things they wear.
+static func read(m: Dictionary) -> SoccerTimeline:
+	var people := {}
+	for p: Dictionary in Feed.snapshot.get("people", []):
+		people[String(p.get("id", ""))] = p
+	var shop: Variant = Feed.snapshot.get("shop", {})
+	return SoccerTimeline.from_dict(m, people, shop if shop is Dictionary else {})
 
 
 ## The soccer club a host is, when it has the stadium's pitch anchor (SoccerWorld: the node `pitch` and the read
@@ -407,56 +448,21 @@ func _release_players() -> void:
 func _cheer(team: int) -> void:
 	if arena != null:
 		arena.cheer(team)
-	if club == null:
-		return
-	var chars: Dictionary = club.get("characters") if club.get("characters") is Dictionary else {}
-	for id: Variant in chars:
-		var c: Variant = chars[id]
-		if _held.has(String(id)) or not (c is OfficeCharacter) or not is_instance_valid(c):
-			continue
-		(c as OfficeCharacter).do_act("cheer", randf_range(2.2, 3.4))
+	if club != null:
+		SoccerLive.cheer(club, _held)
 
 
 func _exit_tree() -> void:
 	if Feed.changed.is_connected(_on_feed):
 		Feed.changed.disconnect(_on_feed)
+	if club != null and is_instance_valid(club) and club.has_method("show_on_board"):
+		club.call("show_on_board", {})
+	if is_instance_valid(lender) and lender.give_back(self, view):
+		return   # the match goes on in the club, with its view and its players
 	# in the club the match view is on the club's pitch, not under this watch
 	if club != null and view != null and is_instance_valid(view):
 		view.queue_free()
-	if club != null and is_instance_valid(club) and club.has_method("show_on_board"):
-		club.call("show_on_board", {})
 	_release_players()
-
-
-## --soccer-stats: every 2 s, what a frame costs (the fps table in docs/soccer-match.md): the watch's own work a
-## frame (the plan, the poses, the camera; average and slowest), the slowest process step of the whole app in the
-## last second (Godot's TIME_PROCESS), and what the frame drew.
-var _stat_t := 0.0
-var _stat_n := 0
-var _stat_us := 0
-var _stat_max_us := 0
-
-
-func _stats(delta: float, own_us: int) -> void:
-	if delta > 0.03:
-		print("[soccer] slow frame: %.0f ms at %.1f (%s%s)" % [delta * 1000.0, t, director.shot,
-			", replay" if in_replay() else ""])
-	_stat_t += delta
-	_stat_n += 1
-	_stat_us += own_us
-	_stat_max_us = maxi(_stat_max_us, own_us)
-	if _stat_t < 2.0:
-		return
-	print("[soccer] stats: %.1f fps, watch %.2f ms (slowest %.2f), process step at most %.2f ms, %d draw calls, %d primitives, %d objects" % [
-		float(_stat_n) / _stat_t, _stat_us / 1000.0 / float(_stat_n), _stat_max_us / 1000.0,
-		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
-	_stat_t = 0.0
-	_stat_n = 0
-	_stat_us = 0
-	_stat_max_us = 0
 
 
 ## Day or evening from the hour at the office when the match starts: floodlights from 5 pm to 7 am.
@@ -484,12 +490,30 @@ func bar_to() -> float:
 	return plan.t1
 
 
+## The goals the time bar marks: all of a match that is over, to choose from; of a live one those the picture has been at,
+## as the score. After a replay the picture is behind, and a mark before it would tell of the next goal.
+func bar_goals() -> Array[SoccerTimeline.Moment]:
+	return tl.goals(seen if live else bar_to())
+
+
 func bar_full() -> float:
 	return plan.t1 if plan != null else 1.0
 
 
+## Whether the final whistle has gone, by the server's clock: from then on nothing is live any more, also while the picture
+## is still behind.
+func over() -> bool:
+	return tl != null and tl.phase_at(Feed.now() - tl.starts_at) == "end"
+
+
+## Whether the picture is at the match's end.
+func at_end() -> bool:
+	return tl != null and tl.phase_at(t) == "end"
+
+
+## Whether the picture is live: with the match, and the match is on.
 func at_live() -> bool:
-	return live and behind < 1.5 and not paused
+	return live and behind < 1.5 and not paused and not at_end()
 
 
 func in_replay() -> bool:
@@ -531,8 +555,8 @@ func _process(delta: float) -> void:
 		# the club's pitch went (and the match view on it): nothing left to draw
 		close()
 		return
-	var stats := Bench.args.has("soccer-stats")
-	var t_us := Time.get_ticks_usec() if stats else 0
+	var t_us := Time.get_ticks_usec()
+	plan.work(SoccerLive.REST_MS)   # the rest of a live match's, taken over as it began
 	var dt := minf(delta, MAX_FRAME)
 	if arena != null:
 		arena.update(delta)
@@ -571,9 +595,15 @@ func _process(delta: float) -> void:
 		paused = true
 		_opts.erase("pause-at")
 	_frame(t - before, false)
+	if not _said_you and card().is_empty() and hud.lines.is_empty():   # (a goal's line at this moment goes first)
+		_said_you = true
+		for l in lines_for_you():
+			hud.say(l, NamePills.MINT)
 	captions.step(dt)
-	if stats:
-		_stats(delta, Time.get_ticks_usec() - t_us)
+	if _stats != null:
+		if delta > 0.03:
+			print("[soccer] slow frame: %.0f ms at %.1f (%s%s)" % [delta * 1000.0, t, director.shot, ", replay" if in_replay() else ""])
+		_stats.frame(delta, Time.get_ticks_usec() - t_us)
 
 
 ## Moves the 3D to the clock (or the replay), fires the moments crossed since the last frame, picks the shot.
@@ -610,19 +640,24 @@ func _frame(clock_dt: float, jumped: bool) -> void:
 	cam.transform = (view.get_parent() as Node3D).global_transform * (f.transform as Transform3D)
 	cam.fov = float(f.fov)
 	_last_shown = shown
+	seen = maxf(seen, t)
 	_show_board()
 
 
-## In the club, its scoreboard shows this match as the watch does: the teams and the score so far, never the result
-## of a match watched again before its end (SoccerWorld.show_on_board; the feed's again once the watch closes).
+## In the club, its scoreboard shows this match as the watch does: the teams, the score so far and the minute, never the
+## result of a match watched again before its end (SoccerWorld.show_on_board; the feed's again once the watch closes).
 func _show_board() -> void:
 	if club == null or not is_instance_valid(club) or not club.has_method("show_on_board"):
 		return
-	var sc := tl.score_at(score_time())
-	if sc == _board_score:
+	var at := score_time()
+	var sc := tl.score_at(at)
+	var s := floorf(at) if tl.phase_at(at) != "end" else INF
+	if sc == _board_score and s == _board_s:
 		return
 	_board_score = sc
-	club.call("show_on_board", {"home": tl.teams[0].name, "away": tl.teams[1].name, "score": [sc[0], sc[1]], "live": live})
+	_board_s = s
+	club.call("show_on_board", {"home": tl.teams[0].name, "away": tl.teams[1].name, "score": [sc[0], sc[1]],
+		"live": live and s != INF, "clock": LiveScore.minute(tl, at)})
 
 
 ## The camera for the clock at t, outside replays: [shot, player].
@@ -734,6 +769,30 @@ func _kick(at: float) -> void:
 	kick_heard = at
 
 
+## What the viewer whose own player is in this match reads once as it starts (over the controls, SoccerHud.say): that
+## nobody steers, and which player is theirs, by the number and the colour on their tag; empty for any other viewer.
+func lines_for_you() -> PackedStringArray:
+	var i := plan.index_of(OfficeActions.me()) if plan != null else -1
+	if i < 0:
+		return PackedStringArray()
+	var pp := plan.players[i]
+	var colour := colour_word(view.rigs[i].colour)
+	return PackedStringArray(["Your team plays by itself.",
+		("You are the keeper, number %d in %s." if pp.keeper else "You are number %d in %s.") % [pp.number, colour]])
+
+
+## A shirt's colour in a word.
+static func colour_word(c: Color) -> String:
+	if c.s < 0.16 or c.v < 0.16:
+		return "white" if c.v > 0.82 else ("black" if c.v < 0.3 else "grey")
+	var h := c.h * 360.0
+	for to: Array in [[14.0, "red"], [38.0, "orange" if c.v > 0.62 else "brown"], [68.0, "yellow"], [165.0, "green"], [196.0, "turquoise"],
+			[252.0, "blue"], [290.0, "purple"], [342.0, "pink"]]:
+		if h < float(to[0]):
+			return to[1]
+	return "red"
+
+
 ## A moment's line over the controls (SoccerHud.say), as [text, colour]: a goal's, a save's, a wide shot's, half
 ## time's, the end's and the second half's kickoff's; ["", colour] for other moments, and for a moment the Game
 ## Master has a line for (its caption says it: SoccerCaptions).
@@ -746,12 +805,12 @@ func line_for(m: SoccerTimeline.Moment) -> Array:
 	match m.kind:
 		"goal":
 			var sc := tl.score_at(m.t)
-			return ["Goal! %s  %d – %d" % [name, sc[0], sc[1]], SoccerHud.GOLD]
+			return [WorldWords.sentence("Goal! %s  %d – %d" % [WorldWords.name_in(name), sc[0], sc[1]]), SoccerHud.GOLD]
 		"save":
-			return ["Saved by %s" % name, SoccerHud.CREAM]
+			return [WorldWords.sentence("Saved by %s" % WorldWords.name_in(name)), SoccerHud.CREAM]
 		"shot":
 			if m.result == "wide":
-				return ["Wide from %s" % name, SoccerHud.CREAM]
+				return [WorldWords.sentence("Wide from %s" % WorldWords.name_in(name)), SoccerHud.CREAM]
 		"half_time":
 			return ["Half time", SoccerHud.CREAM]
 		"end":
@@ -868,8 +927,16 @@ func read_result() -> void:
 		tl.best = best
 
 
+## Whether the full-time card offers another practice match: after one that the viewer played in, where they may start one.
+func can_play_again() -> bool:
+	return tl != null and tl.kind == "practice" and tl.has_player(OfficeActions.me()) and MatchSheet.can_practise()
+
+
 func _on_button(id: String) -> void:
 	match id:
+		"play":
+			play_again = MatchSheet.level_of(find_match(tl.id))
+			close()
 		"pause":
 			toggle_pause()
 		"next":
@@ -934,7 +1001,7 @@ func _input(event: InputEvent) -> void:
 		KEY_LEFT:
 			seek(t - 10.0)
 		KEY_L:
-			if live:
+			if live and not over():
 				go_live()
 		KEY_ESCAPE:
 			close()

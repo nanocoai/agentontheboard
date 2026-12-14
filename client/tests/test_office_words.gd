@@ -10,8 +10,10 @@ extends Node
 ##   104 more, most of them in capitals), each word on one line and at most the spec's length (a wing's name too): no
 ##   direction control (taken out; a wing's name with a right-to-left mark too), the cut after a whole sign (an emoji
 ##   group, a flag, an accent), the same characters as the spec's oneLine refuses; a sentence (sentence_line: an
-##   event's speech, a beat's lines and topic) keeps the three direction marks and cleans the same characters as the
-##   spec's sentenceLine refuses; a word with "%" or "{seat}" in it, a theme with some of the words.
+##   event's text and speech, a beat's lines and topic) keeps the three direction marks and the isolate around a name
+##   (FSI ... PDI, balanced), and cleans the same characters as the spec's sentenceLine refuses
+##   (tests/test_names_in_sentences.gd: names in sentences); a word with "%" or "{seat}" in it, a theme with some of
+##   the words.
 ## - The office without words of its own (its demo feed, whose theme names none): every OFFICE_WORDS text is the
 ##   office's, byte for byte (`text % args`), and so is every place that shows one.
 ## - A themed office (the demo as a lab: place "lab", place_icon "🧪", seat "bench", upgrades_label "Lab upgrades",
@@ -50,6 +52,8 @@ const LONG_WING := "North wing by the materials research lab"
 const DIRECTION := [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0x200e, 0x200f, 0x061c]
 ## The direction marks a sentence keeps (sentence_line), as the spec's sentenceLine takes them: U+200E, U+200F, U+061C
 const MARKS := [0x200e, 0x200f, 0x061c]
+## The isolate a sentence keeps around a name, as the spec's sentenceLine takes it: FSI (U+2068) and PDI (U+2069)
+const ISOLATE := [0x2068, 0x2069]
 ## 165 words and the article each takes as it is said ("either" where both are said): initialisms, acronyms said as
 ## words, words with u, o and h, all capitals, numbers, accents
 const ART := {
@@ -265,16 +269,17 @@ func _words() -> void:
 			differ.append("U+%04X" % u)
 	_check(re.is_valid() and differ.is_empty(), "the app cleans what the spec's oneLine refuses, and only that (%s)"
 		% ", ".join(differ.slice(0, 12)))
-	# a sentence (an event's speech, a beat's lines and topic) keeps the three direction marks, which a Hebrew or Arabic
-	# sentence with a Latin word in it often needs, and loses the other direction controls; it cleans exactly what the
-	# spec's sentenceLine refuses
+	# a sentence (an event's text and speech, a beat's lines and topic) keeps the three direction marks, which a Hebrew
+	# or Arabic sentence with a Latin word in it often needs, and the isolate around a name (an FSI alone is closed at
+	# the end, a PDI alone goes), and loses the other direction controls; it cleans exactly what the spec's
+	# sentenceLine refuses
 	var sentence := PackedStringArray()
 	for u: int in DIRECTION:
 		var t := "lab" + char(u) + "B"
 		var w := WorldWords.sentence_line(t, 24)
-		if w != (t if u in MARKS else "labB"):
+		if w != (t if u in MARKS else t + char(0x2069) if u == 0x2068 else "labB"):
 			sentence.append("U+%04X: %s" % [u, w.to_utf8_buffer().hex_encode()])
-	_check(sentence.is_empty(), "a sentence keeps U+200E, U+200F and U+061C, and loses the other direction controls (%s)"
+	_check(sentence.is_empty(), "a sentence keeps U+200E, U+200F and U+061C and an isolate (FSI ... PDI), and loses the other direction controls (%s)"
 		% ", ".join(sentence))
 	var text_re := RegEx.create_from_string(RegEx.create_from_string("\\\\u([0-9a-fA-F]{4})").sub(
 		String(spec["$defs"]["sentenceLine"]["pattern"]), "\\x{$1}", true))
@@ -283,7 +288,9 @@ func _words() -> void:
 		if u >= 0xd800 and u < 0xe000:
 			continue
 		var t := "a" + char(u) + "b"
-		if (text_re.search(t) == null) != (WorldWords.sentence_line(t, 8) != t):
+		# FSI and PDI: the spec takes each, and the app keeps them in pairs (an FSI alone is closed, a PDI alone goes)
+		var balanced := WorldWords.sentence_line(t, 8) == (t + char(0x2069) if u == 0x2068 else "ab" if u == 0x2069 else t)
+		if (text_re.search(t) == null) == balanced or (u in ISOLATE and text_re.search(t) == null):
 			text_differ.append("U+%04X" % u)
 	_check(text_re.is_valid() and text_differ.is_empty(),
 		"the app cleans what the spec's sentenceLine refuses, and only that (%s)" % ", ".join(text_differ.slice(0, 12)))
@@ -582,7 +589,7 @@ func _plain(p: Dictionary) -> void:
 		"banner, other wings": "",
 		"banner": "✨  New version of the office · restart to update",
 		"ticker": "Gave to an office upgrade | Joined the office",
-		"notes": "🎉 Unlocked Coffee bar for the office! | 🏢 Office upgraded · level 3 Open space!",
+		"notes": "🎉 Unlocked %s for the office! | 🏢 Office upgraded · level 3 %s!" % [WorldWords.name_in("Coffee bar"), WorldWords.name_in("Open space")],
 		"gift": "🏢 The office / Thank you!",
 		"padel start": "Clean desk | Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge."
 			+ " | Rule: only agents with a clean desk (0 waits on their owner) can play."
@@ -618,7 +625,7 @@ func _lab(p: Dictionary) -> void:
 		"banner, other wings": "",
 		"banner": "✨  New version of the lab · restart to update",
 		"ticker": "Gave to a lab upgrade | Joined the lab",
-		"notes": "🎉 Unlocked Coffee bar for the lab! | 🧪 Lab upgraded · level 3 Open space!",
+		"notes": "🎉 Unlocked %s for the lab! | 🧪 Lab upgraded · level 3 %s!" % [WorldWords.name_in("Coffee bar"), WorldWords.name_in("Open space")],
 		"gift": "🧪 The lab / Thank you!",
 		"padel start": "Clean bench | Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the lab shop to keep the edge."
 			+ " | Rule: only agents with a clean bench (0 waits on their owner) can play."
@@ -641,7 +648,7 @@ func _lab(p: Dictionary) -> void:
 	_holds("the lab", p, has)
 	var under := [String(p.get("under the name bob", "")), String(p.get("under the name carol", "")),
 		String(p.get("under the name alice", ""))]
-	_check(under[0].begins_with("North wing · Lv "), "a person's card names their wing, before their level (%s)" % under[0])
+	_check(under[0].begins_with(WorldWords.name_in("North wing") + " · Lv "), "a person's card names their wing, before their level (%s)" % under[0])
 	_check(under[1].begins_with("Lv ") and under[2].begins_with("Lv "),
 		"no wing on a card for a wing the layout does not list (carol), nor for none (alice) (%s)" % [under])
 	var bad := PackedStringArray()

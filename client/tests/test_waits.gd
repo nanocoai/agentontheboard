@@ -4,7 +4,8 @@ extends Node
 ## opened ask shows what the asker added later ("Later · … ago", as markdown) and links its refs where the feed says
 ## they go; one the viewer cannot answer here opens its thread from the footer. A thread, a subject's page or a link
 ## that is no web address (javascript:, file:, a custom app's scheme) shows no link anywhere (WebLink). A board ask whose
-## words have a quote in a link's address shows every word (Markdown encodes the address).
+## words have a quote in a link's address shows every word (Markdown encodes the address). A name in the list's words is
+## only a name: one with a percent sign is no format, and a right-to-left one is isolated from the words around it.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_waits.tscn
 
@@ -62,6 +63,8 @@ func _ready() -> void:
 	other.queue_free()
 	await _quoted_links()
 	Feed.apply_snapshot(base.duplicate(true))
+	await _names()
+	Feed.apply_snapshot(base.duplicate(true))
 	await _not_web()
 	Feed.apply_snapshot(base.duplicate(true))
 	print("test_waits: %d checks, %d failed" % [_checks, _failed])
@@ -98,6 +101,35 @@ func _not_web() -> void:
 		_check(links.is_empty(), "%s: no link opens javascript:, file: or a custom scheme (got %s)"
 			% [id, ", ".join(links.map(func(b: Button) -> String: return b.text))])
 		sheet.queue_free()
+
+
+## Names in the list's words: someone's with a percent sign (the line under the title counted with a broken format:
+## "%d waiting on ..." showed as it is), and the viewer's own, right to left, before "(you)" in the "Viewing" menu.
+func _names() -> void:
+	var snap: Dictionary = Feed.snapshot.duplicate(true)
+	for p: Dictionary in snap["people"]:
+		if p["id"] == "bob":
+			p["name"] = "דנה%d לוי"
+		elif p["id"] == "alice":
+			p["name"] = "שרה כהן"
+	Feed.apply_snapshot(snap)
+	var list := WaitsPanel.new()
+	list.setup("bob")
+	add_child(list)
+	await get_tree().process_frame
+	var who := WorldWords.name_in("דנה%d")
+	_check(list.subtitle == WorldWords.sentence("%d waiting on %s · %s waits on %d" % [list_size("bob"), who, who, Feed.waits_by("bob").size()]),
+		"the counts of someone whose name has a percent sign (got %s)" % list.subtitle.c_escape())
+	var menu := list.body.find_children("*", "OptionButton", true, false)[0] as OptionButton
+	var items := range(menu.item_count).map(func(i: int) -> String: return menu.get_item_text(i))
+	_check(items.has(WorldWords.sentence(WorldWords.name_in("שרה כהן") + "  (you)")) and items.has("דנה%d לוי"),
+		"the menu: the viewer's name isolated before \"(you)\", another's as it is (got %s)" % [items.map(func(t: String) -> String: return t.c_escape())])
+	list.queue_free()
+
+
+## How many asks wait on someone in the feed.
+func list_size(id: String) -> int:
+	return Feed.snapshot["waits"].filter(func(w: Dictionary) -> bool: return id in w.get("to", [])).size()
 
 
 ## The demo's board ask with a quote in a link's address, in the thread's opening post (the ask's text) and in what

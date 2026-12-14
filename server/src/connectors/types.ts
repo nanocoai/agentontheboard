@@ -96,21 +96,26 @@ export interface ConnectorTraits {
   /** Identity namespaces of this connector where an agent's handle is "<owner>/<agent>": an unmapped agent then
    * counts as its owner (the owner's handle in the same namespace). */
   agentHandleNamespaces?: string[];
+  /** Its presence says when people were last seen (lastSeen), not only what they did: a chat, the tool a board is on.
+   * An office with such a source takes who is awake from it; in one without, an open app counts (here.ts). */
+  saysWhoWasSeen?: boolean;
 }
-const registry = new Map<string, ConnectorFactory>();
+const registry = new Map<string, { make: ConnectorFactory; traits: ConnectorTraits }>();
 const handleNamespaces = new Set<string>();
 /** Called by each connector module when it loads (built-in modules from office.ts, plugin folders from plugins.ts). */
 export function registerConnector(type: string, f: ConnectorFactory, traits: ConnectorTraits = {}): void {
-  registry.set(type, f);
+  registry.set(type, { make: f, traits });
   for (const ns of traits.agentHandleNamespaces || []) handleNamespaces.add(ns);
 }
 export function connectorTypes(): string[] { return [...registry.keys()]; }
 /** Namespaces where "<owner>/<agent>" handles fall back to the owner (see ConnectorTraits). */
 export function agentHandleNamespaces(): ReadonlySet<string> { return handleNamespaces; }
+/** Whether the sources of a type say who was seen (see ConnectorTraits); false for a type that is not here. */
+export function saysWhoWasSeen(type: string): boolean { return registry.get(type)?.traits.saysWhoWasSeen === true; }
 export function makeConnector(ctx: ConnectorContext): Connector {
-  const f = registry.get(ctx.source.type);
-  if (!f) throw new Error(`unknown connector type ${ctx.source.type} (known: ${connectorTypes().join(', ')})`);
-  return f(ctx);
+  const c = registry.get(ctx.source.type);
+  if (!c) throw new Error(`unknown connector type ${ctx.source.type} (known: ${connectorTypes().join(', ')})`);
+  return c.make(ctx);
 }
 
 /** A source option with a default. */

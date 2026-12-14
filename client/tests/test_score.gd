@@ -18,7 +18,7 @@ func _ready() -> void:
 	# the answers, in an office server's words
 	var a := DemoWhy.answer("alice", "Why did web#412 pay?")
 	_check(a.contains("web#412 (Faster search)") and a.contains("An approval: it paid you +4 XP"), "a named item that paid: %s" % a)
-	_check(a.contains("A merged pull request: it paid Bob, not you (the rule pays the work's author)"), "a named item that paid someone else: %s" % a)
+	_check(a.contains("A merged pull request: it paid " + WorldWords.name_in("Bob") + ", not you (the rule pays the work's author)"), "a named item that paid someone else: %s" % a)
 	a = DemoWhy.answer("alice", "How do waits cost me?")
 	_check(a.contains("costs 1 XP an hour after 4 free work hours") and a.contains("Right now 1 open wait costs you 6 XP"),
 		"the waits: %s" % a)
@@ -34,8 +34,8 @@ func _ready() -> void:
 	_check(_text(sp).contains("STILL OPEN") and _text(sp).contains("Helpdesk is waiting on an answer"), "Not paid shows the open wait that still costs")
 	sp.free()
 	sp = _panel("bob:ask")
-	_check(_text(sp).contains("Only Bob can ask about Bob's score"), "only the person asks about their own score")
-	_check(sp.title == "Bob's score", "another person's score has their name (got %s)" % sp.title)
+	_check(_text(sp).contains("Only " + WorldWords.name_in("Bob") + " can ask about " + WorldWords.name_in("Bob") + "'s score"), "only the person asks about their own score")
+	_check(sp.title == WorldWords.name_in("Bob") + "'s score", "another person's score has their name (got %s)" % sp.title)
 	sp.free()
 	sp = _panel("ask")
 	_check(sp.find_child("Question", true, false) is TextEdit, "Ask why has the question box")

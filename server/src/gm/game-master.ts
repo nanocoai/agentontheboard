@@ -30,6 +30,7 @@ import { challengeText, weekChallenges, type Challenge, type ChallengeKind } fro
 import { coinsEarned, midnight, progressOf, readWeek, weekPlayers, type Week } from './week.ts';
 import { askSummary, checkText, creditLine, doneReply, factsOf, summaryRequest, templateSummary, weeklyThread, type SummaryRequest, type WeekFacts } from './texts.ts';
 import { plain, shortNames } from './names.ts';
+import { nameIn, sentenceLineText, withoutIsolates } from '../one-line.ts';
 import { Commentary } from './commentary.ts';
 import { isSportWorld } from '../brand.ts';
 import type { ManagerRow } from '../manager/manager.ts';
@@ -101,6 +102,7 @@ export class GameMaster {
   /** It runs in a world that counts real activity and has a board. */
   on(): boolean { return activityOn(this.o) && !!this.board.source(); }
   private tz(): string { return this.o.cfg.office.timezone || 'UTC'; }
+  private theme(): string { return this.o.cfg.world.theme; }
   /** The AI service the texts may come from: none while an admin chose No AI (manager/manager.ts noAi). */
   private aiConfig(): CheckerConfig | null {
     if (this.o.manager?.noAi()) return null;
@@ -217,7 +219,7 @@ export class GameMaster {
     const S = this.o.store, at = iso(now);
     if (S.boardPostCount() >= LIMITS.total) return false;
     const sum = plan.facts && text !== null ? { facts: plan.facts, text, ...(agent ? { credit: this.credit(agent) } : {}) } : null;
-    const th = weeklyThread(plan.week, plan.challenges, sum);
+    const th = weeklyThread(plan.week, plan.challenges, sum, this.theme());
     const id = 't_' + random(9);
     const posted = S.tx(() => {
       if (this.weekRow(plan.week) || this.over(plan.week, now)) return false;
@@ -232,7 +234,7 @@ export class GameMaster {
   }
 
   /** The line under a text of the world's manager's: its name, in the world's words (creditLine). */
-  private credit(agent: string): string { return creditLine(agent, isSportWorld(this.o.cfg.world.theme)); }
+  private credit(agent: string): string { return creditLine(agent, isSportWorld(this.theme())); }
 
   // ---- the world's manager's summary (manager/tools.ts; spec/docs/board.md, Its texts) ----
   /** The summary's task now: the next weekly thread's week (this Monday), from AGENT_OPENS on its Monday to its post
@@ -319,7 +321,7 @@ export class GameMaster {
     let f: WeekFacts;
     try { f = JSON.parse(String(S.get('SELECT facts FROM gm_weeks WHERE week = ?', cur.week)?.facts ?? '')) as WeekFacts; } catch { return false; }
     if (!f || !Array.isArray(f.players)) return false;
-    const text = templateSummary(f), body = weeklyThread(cur.week, this.challengesOf(cur.week), { facts: f, text }).body.slice(0, LIMITS.thread);
+    const text = templateSummary(f), body = weeklyThread(cur.week, this.challengesOf(cur.week), { facts: f, text }, this.theme()).body.slice(0, LIMITS.thread);
     S.tx(() => {
       S.run('UPDATE board_threads SET body = ? WHERE id = ?', body, cur.thread);
       S.run("UPDATE gm_weeks SET text = ?, summary = 'template', agent = NULL WHERE week = ?", text, cur.week);
@@ -357,7 +359,7 @@ export class GameMaster {
       if (row && open && S.boardPostCount() < LIMITS.total) {
         const names = this.names([...w.players.keys()]), id = 'r_' + random(9);
         const list: Done[] = done.map((d) => ({ person: d.person, name: names.get(d.person)!, challenge: d.challenge }));
-        if (S.addBoardReply({ id, thread: row.thread, author: GAME_MASTER.id, body: doneReply(list), approve: false, created_at: iso(now) })) {
+        if (S.addBoardReply({ id, thread: row.thread, author: GAME_MASTER.id, body: doneReply(list, this.theme()), approve: false, created_at: iso(now) })) {
           S.run('INSERT INTO gm_replies (id, week, thread, done) VALUES (?,?,?,?)', id, week, row.thread, JSON.stringify(list));
         }
       }
@@ -442,7 +444,7 @@ export class GameMaster {
           const was = String(r.text ?? '');
           kept = (r.summary === 'ai' || !!agent) && !mentions(was, me.name) && checkText(was, summaryRequest(g)).ok;
           text = kept ? was : templateSummary(g);
-          body = weeklyThread(week, challenges, { facts: g, text, ...(kept && agent ? { credit: this.credit(agent) } : {}) }).body.slice(0, LIMITS.thread);
+          body = weeklyThread(week, challenges, { facts: g, text, ...(kept && agent ? { credit: this.credit(agent) } : {}) }, this.theme()).body.slice(0, LIMITS.thread);
         } catch (e) { unreadable('week', { week }, e); continue; }
         S.run('UPDATE board_threads SET body = ? WHERE id = ?', body, thread);
         S.run('UPDATE gm_weeks SET facts = ?, text = ?, summary = ?, agent = ? WHERE week = ?', JSON.stringify(g), text, kept ? (agent ? 'agent' : 'ai') : 'template', kept ? agent : null, week);
@@ -456,16 +458,17 @@ export class GameMaster {
           const list = JSON.parse(String(r.done)) as Done[];
           left = list.filter((d) => d.person !== person);
           if (left.length === list.length) continue;
-          body = left.length ? doneReply(left) : '';
+          body = left.length ? doneReply(left, this.theme()) : '';
         } catch (e) { unreadable('reply', { reply: String(r.id) }, e); continue; }
         setReply(String(r.id), String(r.thread), body);
         if (left.length) S.run('UPDATE gm_replies SET done = ? WHERE id = ?', JSON.stringify(left), String(r.id));
         else S.run('DELETE FROM gm_replies WHERE id = ?', String(r.id));
         changed = true;
       }
-      // replies from before the replies kept their lists: the lines that start with the person's name go
+      // replies from before the replies kept their lists: the lines that start with the person's name go (read
+      // without the isolate around the name and the direction mark in front, which lines of this version have)
       for (const r of S.all('SELECT b.id, b.thread, b.body FROM board_replies b JOIN gm_weeks w ON w.thread = b.thread WHERE b.author = ? AND b.id NOT IN (SELECT id FROM gm_replies)', GAME_MASTER.id)) {
-        const lines = String(r.body).split('\n'), left = lines.filter((l) => !legacy.some((n) => l.startsWith(`${n} completed **`)));
+        const lines = String(r.body).split('\n'), left = lines.filter((l) => !legacy.some((n) => withoutIsolates(l).startsWith(`${n} completed **`)));
         if (left.length === lines.length) continue;
         setReply(String(r.id), String(r.thread), left.join('\n'));
         changed = true;
@@ -513,7 +516,7 @@ export class GameMaster {
     return {
       week: { start: cur.week, end: addDays(cur.week, 6) }, thread: cur.thread, ...(summary ? { summary } : {}), next_post: next,
       challenges: this.challengesOf(cur.week).map((x) => ({
-        id: x.id, kind: x.kind, title: x.title, text: challengeText(x), goal: x.goal, coins: x.coins,
+        id: x.id, kind: x.kind, title: sentenceLineText(x.title), text: challengeText(x, this.theme()), goal: x.goal, coins: x.coins,
         progress: Object.fromEntries([...w.players.values()].map((p) => [p.id, progressOf(x.kind, p)])),
         done: paid.get(x.id) || [],
       })),
@@ -533,12 +536,13 @@ function mentions(text: string, name: string): boolean {
   return false;
 }
 /** A match's result as its players say it: "Reds 3–2 Blues"; in padel the winner first, with each set's games from
- *  the winner's side ("Volleys beat Aces 6–4, 3–6, 7–5"), or the sets won when the record has no games. */
+ *  the winner's side ("Volleys beat Aces 6–4, 3–6, 7–5"), or the sets won when the record has no games. Each team's
+ *  name plain and isolated (one-line.ts nameIn); the AI service gets it without the isolates (texts.ts summaryRequest). */
 export function resultOf(m: MatchRow): string {
-  if (m.sport !== 'padel' || !m.score || m.draw || !m.winner) return plain(titleOf(m));
+  if (m.sport !== 'padel' || !m.score || m.draw || !m.winner) return titleOf({ ...m, home: { ...m.home, name: plain(m.home.name) }, away: { ...m.away, name: plain(m.away.name) } });
   const home = m.winner === m.home.team, [w, l] = home ? [m.home, m.away] : [m.away, m.home];
   const side = ([a, b]: [number, number]): string => (home ? `${a}–${b}` : `${b}–${a}`);
-  return plain(`${w.name} beat ${l.name} ${m.sets?.length ? m.sets.map(side).join(', ') : `${side(m.score)} in sets`}`);
+  return `${nameIn(plain(w.name))} beat ${nameIn(plain(l.name))} ${m.sets?.length ? m.sets.map(side).join(', ') : `${side(m.score)} in sets`}`;
 }
 
 /** A time of day as "09:00". */

@@ -2,19 +2,22 @@ class_name InviteAsk
 extends CanvasLayer
 ## Over an open office, for an invite link clicked meanwhile: "Leave <this office> and connect to <office>?" with
 ## Connect and Stay. Nothing leaves the office until the person says Connect; Stay or Esc closes it. The office
-## underneath takes no clicks or keys while it is up.
+## underneath takes no clicks or keys while it is up. For a hub's page (InviteLink.hub_page) it says what the connect
+## screen's card says, with the page's address, and the yes opens that page in the browser: the office stays open.
 
 signal answered(connect: bool)
 
-var office := ""             ## the invite's office (its address)
+var office := ""             ## the invite's office (its address); "" for a hub's page
+var page := ""               ## the invite's page at a hub (its address); "" for an office
 var here := ""               ## the name of the office that is open
 var _yes: Button
 var _no: Button
 
 
-func _init(p_here := "", p_office := "") -> void:
+func _init(p_here := "", p_office := "", p_page := "") -> void:
 	here = p_here
 	office = p_office
+	page = p_page
 	layer = 11   # over the HUD, the padel game and the status line
 
 
@@ -39,11 +42,13 @@ func _ready() -> void:
 	sheet.custom_minimum_size.x = clampf(w - 32.0, 260.0, 520.0)
 	center.add_child(sheet)
 	box.add_child(Ui.label(title(), "Title", true))
-	box.add_child(Ui.label("An invite link asks to open another office. Connect only to an office you know.",
-		"Muted", true))
+	if not page.is_empty():
+		box.add_child(Ui.label(InviteLink.display(page), "", true))
+	box.add_child(Ui.label("An invite link asks to open another office. Connect only to an office you know." if page.is_empty()
+		else ConnectScreen.page_note(page) + " " + ConnectScreen.SAFE_PAGE, "Muted", true))
 	var row := Ui.hbox(10)
 	box.add_child(row)
-	_yes = Ui.button("Connect", "Mint", func() -> void: _answer(true))
+	_yes = Ui.button("Connect" if page.is_empty() else "Open in your browser", "Mint", func() -> void: _answer(true))
 	row.add_child(_yes)
 	_no = Ui.button("Stay", "Ghost", func() -> void: _answer(false))
 	row.add_child(_no)
@@ -51,7 +56,9 @@ func _ready() -> void:
 
 
 func title() -> String:
-	return "Leave %s and connect to %s?" % [here if not here.is_empty() else "this office", InviteLink.display(office)]
+	if not page.is_empty():
+		return ConnectScreen.page_title(page)
+	return WorldWords.sentence("Leave %s and connect to %s?" % [WorldWords.name_in(here) if not here.is_empty() else "this office", InviteLink.display(office)])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -60,6 +67,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_answer(false)
 	elif event is InputEventKey:
 		get_viewport().set_input_as_handled()   # the office's keys wait until this is answered
+
+
+## The question goes as with Stay: an office's link came for the hub's page that it is about (main.gd).
+func decline() -> void:
+	_answer(false)
 
 
 func _answer(yes: bool) -> void:

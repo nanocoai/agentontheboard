@@ -2,13 +2,13 @@
 // delta never reads the whole history. The change log is pruned.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE_CONFIG, testOffice, specErrors } from './helpers.ts';
+import { BASE_CONFIG, SPEC_V0, testOffice, specErrors } from './helpers.ts';
 import { delta, snapshot } from '../src/feed.ts';
 import type { Viewer } from '../src/types.ts';
 import { Store } from '../src/store.ts';
 import { openNodeSqlite } from '../src/db/node-sqlite.ts';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -151,10 +151,11 @@ test("the spec's beats and an event's speech: one line each, no words when redac
   assert.deepEqual(paths(more), ['/beats', '/beats/2']);
 });
 
-// A sentence (an event's speech, a beat's lines and its topic: sentenceLine) may hold the three direction marks a
-// Hebrew or Arabic sentence with a Latin word in it often needs; a name (oneLine: an office's own words, a wing's name)
-// holds none, as an app puts it inside its own sentences. Both refuse the embeddings, overrides and isolates.
-test("a sentence may hold a direction mark, a name none; neither an embedding, an override or an isolate", () => {
+// A sentence (an event's text and speech, a beat's lines and its topic...: sentenceLine) may hold the three direction
+// marks a Hebrew or Arabic sentence with a Latin word in it often needs, and the isolate around a name in it (FSI ...
+// PDI); a name (oneLine: an office's own words, a wing's name) holds none. Both refuse the embeddings, the overrides and
+// the other isolates (LRI, RLI).
+test("a sentence may hold a direction mark and a name's isolate, a name none; neither an embedding, an override or another isolate", () => {
   const { office } = testOffice();
   const doc = snapshot({ office, viewer: bob, base: 'http://localhost', now: office.now() }) as Record<string, any>;
   const at = '2026-12-02T12:00:00Z';
@@ -170,15 +171,20 @@ test("a sentence may hold a direction mark, a name none; neither an embedding, a
     turned.events[0].speech[0] = `Shipped ${c}the fix`;
     turned.beats[0].lines[1] = `${c}${hebrew}`;
     turned.beats[0].topic = `The plan${c}`;
-    assert.deepEqual(paths(turned), ['/beats/0/lines/1', '/beats/0/topic', '/events/0/speech/0'], `U+${u.toString(16)} in a sentence`);
+    const isolate = u === 0x2068 || u === 0x2069;
+    assert.deepEqual(paths(turned), isolate ? [] : ['/beats/0/lines/1', '/beats/0/topic', '/events/0/speech/0'], `U+${u.toString(16)} in a sentence`);
   }
+  // a name isolated in a sentence: the score after a right-to-left loser stays as it is
+  const isolated = structuredClone(doc);
+  isolated.events[0].speech[0] = 'Ana beat \u2068דנה\u2069 6–4';
+  assert.deepEqual(specErrors('feed', isolated), []);
   // a name with a right-to-left mark: a wing's name, the office's word for itself
   const named = structuredClone(doc);
   named.office.layout = { ref: 'default:studio', ...named.office.layout, wings: [{ id: 'south', name: '\u200fדרום' }] };
   named.office.theme = { ...named.office.theme, place: 'מעבדה\u200f' };
   assert.deepEqual(paths(named), ['/office/layout/wings/0/name', '/office/theme/place']);
-  // the two rules differ in the three marks only
-  const marks = [0x200e, 0x200f, 0x061c];
+  // the two rules differ in the three marks and the name's isolate (FSI, PDI) only
+  const marks = [0x200e, 0x200f, 0x061c, 0x2068, 0x2069];
   const differ: string[] = [];
   for (let u = 0; u < 0x3100; u++) {
     if (u >= 0xd800 && u < 0xe000) continue;
@@ -187,7 +193,41 @@ test("a sentence may hold a direction mark, a name none; neither an embedding, a
     const sentence = specErrors('feed', t, 'sentenceLine').length === 0;
     if (sentence !== (name || marks.includes(u)) || (name && marks.includes(u))) differ.push(`U+${u.toString(16)}`);
   }
-  assert.deepEqual(differ, [], 'sentenceLine takes what oneLine takes, and the three marks');
+  assert.deepEqual(differ, [], 'sentenceLine takes what oneLine takes, the three marks, FSI and PDI');
+});
+
+// The feed's one-line sentences (spec/docs/model.md, Names): each field a name can be in that an app shows on one line
+// follows the sentence rule; the texts on more lines (a wait's whole ask and summary, a news item's body, a challenge's
+// text) stay plain text. The server cleans each one-line sentence on its way out (one-line.ts sentenceLineText).
+test("the one-line sentences a name can be in follow sentenceLine; the texts on more lines stay plain", () => {
+  const schema = JSON.parse(readFileSync(join(SPEC_V0, 'feed.schema.json'), 'utf8'));
+  const d = schema.$defs, score = d.score.properties;
+  const sentences: Record<string, Record<string, unknown>> = {
+    'event text': d.event.properties.text, 'event speech': d.event.properties.speech.items, 'subject title': d.subject.properties.title,
+    'wait text': d.wait.properties.text, 'history text': score.history.items.properties.text, 'not paid text': score.not_paid.items.properties.text,
+    'not paid why': score.not_paid.items.properties.why, 'commentary line': d.worldMatch.properties.commentary.properties.lines.items.properties.text,
+    'news title': d.newsItem.properties.title, 'challenge title': d.challenge.properties.title, 'lock reason': d.shopItem.properties.lock_reason,
+    'beat line': d.beat.properties.lines.items, 'beat topic': d.beat.properties.topic,
+  };
+  for (const [what, s] of Object.entries(sentences)) assert.deepEqual([s.$ref, s.type], ['#/$defs/sentenceLine', 'string'], what);
+  const plain: Record<string, Record<string, unknown>> = { 'wait full_text': d.wait.properties.full_text, 'wait summary': d.wait.properties.summary,
+    'news body': d.newsItem.properties.body, 'challenge text': d.challenge.properties.text };
+  for (const [what, s] of Object.entries(plain)) assert.deepEqual([s.$ref, s.type], [undefined, 'string'], what);
+  // in a document: an isolated name and a mark pass; a new line, an override and LRI do not
+  const { office } = testOffice();
+  const doc = snapshot({ office, viewer: bob, base: 'http://localhost', now: office.now() }) as Record<string, any>;
+  const at = '2026-12-02T12:00:00Z';
+  const put = (text: string) => {
+    const x = structuredClone(doc);
+    x.events = [{ id: 'e-1', at, kind: 'merged', actor: 'alice', text, subject: { kind: 'pull_request', ref: 'web#1', title: text } }];
+    x.waits = [{ id: 'w-1', from: 'alice', to: ['bob'], since: at, text, full_text: `${text}\n\nMore`, summary: `${text}\nMore` }];
+    x.whats_new = [{ id: 'n-1', at, kind: 'new', title: text, body: `${text}\n\nMore` }];
+    return [...new Set(specErrors('feed', x).map((e) => e.split(' ')[0]))].sort();
+  };
+  assert.deepEqual(put('\u200eAna beat \u2068דנה\u2069 6–4'), []);
+  for (const bad of ['Merged\nthe fix', 'Merged \u202ethe fix', 'Merged \u2066the fix\u2069']) {
+    assert.deepEqual(put(bad), ['/events/0/subject/title', '/events/0/text', '/waits/0/text', '/whats_new/0/title'], JSON.stringify(bad));
+  }
 });
 
 test('presence follows the windows of the rules: working, around, away, offline', () => {

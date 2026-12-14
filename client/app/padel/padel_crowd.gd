@@ -74,9 +74,9 @@ func set_names(left: String, right: String) -> void:
 		if l == null:
 			continue
 		if i == 16:
-			l.text = "Go %s!" % left
+			l.text = WorldWords.sentence("Go %s!" % WorldWords.name_in(left))
 		elif i == 34:
-			l.text = "Go %s!" % right
+			l.text = WorldWords.sentence("Go %s!" % WorldWords.name_in(right))
 
 
 func _add_sign(i: int, text: String) -> void:

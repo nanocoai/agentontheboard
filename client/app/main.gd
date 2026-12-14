@@ -15,15 +15,18 @@ extends Node
 ##   -- --soccer[=live]       watch the world's soccer match once the office is shown (SoccerWatch.args)
 ## Keys in the office: E light (Auto, Day, Evening), T TV mode, F full screen, Cmd/Ctrl+Shift+O back to the
 ## connect screen (not in the office in a browser); the HUD has its own (hud.gd). Esc closes the open panel first,
-## then lets go of the person.
+## then lets go of the person. Android's Back does what Esc does (AppBack, _on_back).
 ## The office in a browser: on an office's own /play page (WebPage.play_office) the app opens that office by itself,
 ## signed in through the page; the menu's Sign out ends that sign-in, and the connect screen offers only the way back
-## in (Sign in, or Try again).
+## in (Sign in, or Try again). Until the office is drawn, or the app needs the person, the page's own loading screen
+## stays over the app.
 ## An invite link (InviteLink) the app was opened with asks on the connect screen instead of reopening the last
 ## office (unless it names that office); one clicked while the app runs comes from a second copy of the app
 ## (InstanceLink): the window comes to the front, and over an open office it asks before it leaves (InviteAsk). A
-## link that comes while a question is open waits, and asks once that question is answered. After a sign-in in the
-## browser the window comes to the front (on a computer): the person was in the browser.
+## link that comes while a question is open waits, and asks once that question is answered; an office's link answers a
+## question about a hub's page itself. After a sign-in in the browser the window comes to the front (on a computer): the
+## person was in the browser. A phone may have ended the app meanwhile: then the app goes on with that sign-in (SignInNote,
+## _goes_on).
 
 const OFFICE := preload("res://app/office/office.tscn")
 const DEMO_FEED := "res://demo/feed.json"
@@ -41,9 +44,16 @@ const WORLD_WAIT_SAYS := "The game opens once everyone is in"   ## the padel gam
 const WORLD_WAIT_DROPPED := "The game won't open now.\nTap the court to ask again."
 const WAIT_DROPPED_S := 3.0   ## how long the app shows WORLD_WAIT_DROPPED: long enough to read its two lines
 const SAY_S := 1.6            ## how long the app shows a line (_say) before it fades, unless the line asks for longer
+## What the app says before it makes the padel game: its arena and its players come in one step, which can hold a phone
+## still for seconds the first time (_padel_asked).
+const PADEL_SAYS := "Getting the court ready…"
+## What is said while the app makes a world (_show_office), in the world's own words (WorldWords): by the page in a
+## browser, by the app itself elsewhere (OpeningCard).
+const OPENING_SAYS := "Getting the office ready. The first time can take a minute."
 
 var _screen: ConnectScreen
 var _office: Office
+var _opening := false    ## in a browser: the page says which world comes, and the app makes it next (_show_office)
 var _status: Label
 var _local := false      ## the office comes from a file, not a server
 var _said: Label
@@ -56,27 +66,37 @@ var _padel_wait_opts := {}   ## its options: the last ask's ({}: the game's own 
 var _padel_note := false     ## the padel sheet says that it waits (_note_padel_wait); it must stay open (_still_waits)
 var _ask: InviteAsk      ## over the office: leave it for an invite link's office?
 var _kept := ""          ## the last link that came while a question was open: it asks once that one is answered
+var _kept_soon := false  ## that question is answered: in a moment (KEPT_PAUSE_S) the link that waited asks
 var autostart := true    ## tests: false, and the app shows the connect screen only (no start link, no last office)
 var _play := ""          ## the office in a browser: the office that serves the page ("" in the apps)
+var _back: AppBack       ## Android's Back
 
 
 func _ready() -> void:
+	ReportLog.start()   # for "Report a problem"
 	set_process(false)   # only while a padel game waits with its note (_process)
 	if Instance.deciding:
 		await Instance.decided   # a second copy of the app, started for a link: the running one may take it
 	if Instance.handed_off:
 		return   # the copy of the app that runs took this copy's link; this one quits now (InstanceLink)
-	Ui.share_emoji()   # before any text: one copy of the emoji font for the whole app
+	Ui.share_fallbacks()   # before any text: the app's signs, and one copy of the emoji font for the whole app
 	get_window().canvas_item_default_texture_filter = Ui.emoji_filter()   # a phone's emoji: smooth at text sizes
 	get_tree().set_auto_accept_quit(false)   # the close button and Cmd+Q go through AppQuit (_notification)
+	_back = AppBack.new(get_window())
 	_status = _status_pill()
 	Link.state_changed.connect(_on_link_state)
 	Link.back_from_browser.connect(_back_from_browser)
+	Link.person_changed.connect(_on_person_changed)
 	Instance.link_received.connect(on_link)
+	Instance.sign_in_back.connect(_on_sign_in_back)
 	if not autostart:
 		_show_connect()
 		return
 	start(Bench.parse_user_args(), OS.has_feature("web"))
+
+
+func _exit_tree() -> void:
+	ReportLog.stop()
 
 
 ## The app's start with its options `a` (Bench.parse_user_args). `web`: in a browser, where the options come from
@@ -93,7 +113,7 @@ func start(a: Dictionary, web: bool) -> void:
 	if not server.is_empty() and not web:
 		# through the connect screen, which shows the sign-in as it goes (a code to check, on phones)
 		_show_connect()
-		_screen.connect_to(server, true, {"as": String(a.get("as", ""))})
+		_screen.enter(server, {"as": String(a.get("as", ""))})
 		return
 	var page_server := server if web else ""
 	if page_server.is_empty() and (a.has("feed") or a.has("demo") or a.has("world") or (Bench.enabled and not a.has("connect"))):
@@ -102,6 +122,8 @@ func start(a: Dictionary, web: bool) -> void:
 	var last := Link.last_office()
 	var invite := InviteLink.parse(InviteLink.app_link(page_server) if not page_server.is_empty() else Instance.start_link)
 	_show_connect()
+	if not web and not a.has("connect") and Instance.start_link.is_empty() and _goes_on(Instance.take_sign_in(), last):
+		return
 	match InviteLink.start_step(invite, last, a.has("connect")):
 		"ask":
 			_screen.offer_invite(invite, "link")
@@ -109,63 +131,124 @@ func start(a: Dictionary, web: bool) -> void:
 			_screen.connect_to(String(last["url"]), false)
 
 
+## The phone ended the app while a person signed in, in the browser (SignInNote): the connect screen goes on with that
+## sign-in, or asks, or the office opens whose sign-in had ended well. `link`: the sign-in that came back ("" at a start by
+## hand); `last`: the office that the app opens by itself ({} when none). False when there is nothing to go on with.
+func _goes_on(link: String, last: Dictionary) -> bool:
+	var note := SignInNote.read()
+	var next := SignInNote.next(note, link, PhoneKit.kit().sign_in_return(),
+		not note.is_empty() and not Link.keychain.kept(note["office"]).is_empty(), not last.is_empty())
+	if not String(next["step"]).is_empty():
+		print("[connect] the app was closed during the sign-in to %s: %s" % [InviteLink.display(note["office"]), next["step"]])
+	match next["step"]:
+		"go on":
+			_screen.connect_to(note["office"], true, {"again": true})
+		"open":
+			_screen.connect_to(note["office"], false)
+		"ask":
+			_screen.offer_sign_in(note)
+		"refused":
+			SignInNote.clear()
+			_screen.offer_sign_in(note, next["why"])
+		_:
+			return false
+	return true
+
+
+## A sign-in came back to the app that runs, and none waits for it: the phone had ended the app behind the browser, and
+## the person opened it by hand since. On the connect screen it goes on; over an open office, or a question, the app asks
+## first, as for an invite link to that office.
+func _on_sign_in_back() -> void:
+	if _screen == null and _office == null:
+		return   # the app starts: start() takes it
+	var link := Instance.take_sign_in()
+	var note := SignInNote.read()
+	var step := String(SignInNote.next(note, link, PhoneKit.kit().sign_in_return(), false, true)["step"])
+	if step.is_empty():
+		return   # another sign-in, or none that the app knows of
+	if _screen != null and not _screen.busy() and _asked().is_empty():
+		_goes_on(link, {})
+	elif step == "refused":
+		SignInNote.clear()
+	else:
+		on_link(InviteLink.app_link(note["office"]))
+
+
 ## A link clicked while the app runs (InstanceLink). The window comes to the front; the connect screen asks about
 ## it, and over an open office InviteAsk asks first. A link to the office that is open only brings it to the front,
-## and a link while a question is open waits until that one is answered (InviteLink.link_step).
+## and a link while a question is open waits until that one is answered (InviteLink.link_step). A question about a hub's
+## page is answered by the office's link that the page sends: it goes as with No, and the link asks a moment later, as
+## one that waited does, so that nothing swaps under a click there either.
 func on_link(link: String) -> void:
 	var inv := InviteLink.parse(link)
 	_to_front()
-	match InviteLink.link_step(inv, _asked(), _office != null, "" if _local else Link.base):
+	var step := InviteLink.link_step(inv, _asked(), _office != null, "" if _local else Link.base)
+	if _kept_soon:   # a question has just gone: no other one comes up in its place before that moment is over
+		step = "wait"
+	match step:
 		"same":
 			print("[invite] the question that is open is about this link's office")
 			if _ask == null and _screen != null:
 				_screen.offer_invite(inv, "link")   # a clipboard's question about it becomes the link's own
 		"wait":
 			_kept = link
-			print("[invite] waits (link): a question about another link is open")
+			print("[invite] waits (link): the question before it comes first")
+		"done":
+			_kept = link
+			print("[invite] an office's link came: the question about a page goes")
+			if _ask != null:
+				_ask.decline()
+			else:
+				_screen.decline_invite()
 		"ask":
 			_show_connect()
 			_screen.offer_invite(inv, "link")
 		"say":
 			_say(String(inv["error"]))
 		"here":
-			_say("You are in %s" % Link.office_name())
+			_say(WorldWords.sentence("You are in %s" % WorldWords.name_in(Link.office_name())))
 		"ask_over":
-			_ask_over(String(inv["office"]))
+			_ask_over(String(inv["office"]), String(inv["page"]))
 
 
-## The office the open question is about (over the office, or on the connect screen); "" when none is open.
+## What the open question is about (InviteLink.target), over the office or on the connect screen; "" when none is open.
 func _asked() -> String:
 	if _ask != null:
-		return _ask.office
-	return _screen.invite_office() if _screen != null else ""
+		return _ask.office + _ask.page
+	return _screen.invite_target() if _screen != null else ""
 
 
 ## A question about a link was answered (or went with the office): the link that waited meanwhile asks
 ## KEPT_PAUSE_S later.
 func _ask_kept() -> void:
 	if not _kept.is_empty():
+		_kept_soon = true
 		get_tree().create_timer(KEPT_PAUSE_S).timeout.connect(_on_kept)
 
 
 func _on_kept() -> void:
 	var link := _kept
 	_kept = ""
+	_kept_soon = false
 	if not link.is_empty():
 		on_link(link)   # it waits again when another question is open by now
 
 
 ## Over the open office: "Leave <office> and connect to <other>?" (InviteAsk); Connect goes to the connect screen
-## and connects to the other office.
-func _ask_over(office: String) -> void:
+## and connects to the other office. For a hub's page instead (`page`), the yes opens it in the browser and the office
+## stays open.
+func _ask_over(office: String, page := "") -> void:
 	var here := String(Feed.office().get("name", "")) if not Feed.office().is_empty() else ""
-	_ask = InviteAsk.new(here, office)
+	_ask = InviteAsk.new(here, office, page)
 	_ask.name = "InviteAsk"
 	add_child(_ask)
 	_ask.answered.connect(func(yes: bool) -> void:
 		_ask = null
-		if yes and _office != null:
+		if yes and not page.is_empty():
+			ConnectScreen.browse(page)
+		elif yes and _office != null:
 			_leave_office()
+			_screen.clip_done()
 			_screen.connect_to(office, true)
 		_ask_kept())
 
@@ -193,6 +276,19 @@ func _back_from_browser() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		AppQuit.quit(get_tree())
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_on_back()
+
+
+## Android's Back closes one thing, as Esc does (AppBack), then ends TV mode (it hides every button, and a phone has no
+## T key to leave it), and with nothing open puts the app in the background: never a quit.
+func _on_back() -> void:
+	if _back != null and _back.close_one():
+		return
+	if _office != null and _office.camera_rig.tv:
+		_set_tv(false)
+	else:
+		PhoneKit.kit().put_away()
 
 
 func _open_file(path: String) -> void:
@@ -207,36 +303,65 @@ func _open_file(path: String) -> void:
 
 
 ## The connect screen, with an address and a message (after the office ended the connection). `problem` picks the
-## next step, as Link.open's: sign_in (the office ended this sign-in) offers Sign in, anything else Try again; the
-## office in a browser offers them on its own screen (ConnectScreen.play_stopped).
+## next step, as Link.open's: sign_in (the office ended this sign-in) offers Sign in, gone (Link.gone: it was deleted)
+## My worlds, anything else Try again; the office in a browser offers them on its own screen (ConnectScreen.play_stopped).
 func _show_connect(url := "", msg := "", problem := "") -> void:
 	if _screen == null:
 		_screen = ConnectScreen.new()
 		_screen.name = "Connect"
 		_screen.opened.connect(func() -> void:
 			# a link that came while this office was opening still gets its answer: asked again, over the office
-			var asked := _screen.invite_office()
+			var asked := _screen.invite_target()
 			_local = false
-			_show_office()
+			await _show_office()
 			if not asked.is_empty():
 				on_link(InviteLink.app_link(asked)))
-		_screen.demo_chosen.connect(func() -> void: _open_file(DEMO_FEED))
+		_screen.demo_chosen.connect(_demo_asked)
 		_screen.invite_answered.connect(func(_yes: bool) -> void: _ask_kept())
 		add_child(_screen)
 		if not _play.is_empty():
 			_screen.play_mode(_play)
 	if not _play.is_empty():
 		if not msg.is_empty():
-			_screen.play_stopped(msg, problem == "sign_in")
+			_screen.play_stopped(msg, problem == "sign_in", problem == "gone")
 	elif not url.is_empty() or not msg.is_empty():
 		_screen.prefill(url, msg, not msg.is_empty(), problem)
-	WebPage.shown("connect")
+	if _play.is_empty():   # the office in a browser opens by itself: its screen says when it needs the person
+		WebPage.shown("connect")
 
 
+## Two frames: what the app says now is on the screen by then, and a long step after it holds that picture still.
+func _drawn() -> void:
+	var said_at := Engine.get_process_frames()   # (this frame's process_frame may be still to come)
+	while Engine.get_process_frames() < said_at + 2:
+		await get_tree().process_frame
+
+
+## The demo office, asked for on the connect screen, which says that it comes (ConnectScreen): that is drawn first, as
+## making an office holds the app still.
+func _demo_asked() -> void:
+	var asked_on := _screen
+	await _drawn()
+	if _screen == asked_on and _screen != null and not _screen.busy():
+		_open_file(DEMO_FEED)
+
+
+## Shows the office that Feed holds (a world, by its theme). In a browser the page says first which one comes
+## (WebPage.opening): the frame that makes a world can hold the whole page still for half a minute on a first visit
+## (the browser builds the graphics), so the browser gets two frames to draw those words, and they stay until the
+## world's first frame is drawn (Bench.mark_office_ready).
 func _show_office() -> void:
 	if _screen != null:
 		_screen.queue_free()
 		_screen = null
+	var title := OfficePeek.clean_name(String(Feed.office().get("name", "")))
+	var page_says := WebPage.opening(title if not title.is_empty() else "Agent Office", WorldWords.of(OPENING_SAYS))
+	if page_says:
+		_opening = true
+		await _drawn()
+		if not _opening:
+			return   # the office ended the connection meanwhile, and the connect screen says so (_on_link_state)
+		_opening = false
 	Packs.ensure(Feed.office().get("packs", []))
 	_office = WorldTheme.instantiate(Feed.office(), OFFICE)   # the office, or a sport world (its theme and layout)
 	_office.name = "Office"
@@ -256,7 +381,7 @@ func _show_office() -> void:
 	_hud.tv_requested.connect(func() -> void: _set_tv(not _office.camera_rig.tv))
 	_hud.leave_requested.connect(func() -> void: _leave_office())
 	_hud.sign_out_requested.connect(func() -> void: Link.sign_out())   # its end comes back as signed_out
-	_hud.padel_requested.connect(open_padel)
+	_hud.padel_requested.connect(_padel_asked)
 	SoccerWatch.hook(self, _office, _hud)   # the soccer club's "Watch the match" button and the watch
 	move_child(_status.get_parent(), -1)
 	_office.person_picked.connect(func(id: String) -> void:
@@ -275,6 +400,8 @@ func _show_office() -> void:
 		_hud.root.move_child(po, 0)
 		_office.on_screen.connect(po.refresh)
 		_office.people_ready.connect(po.refresh)
+	if not page_says and not Bench.enabled:
+		OpeningCard.over(_hud, WorldWords.of(OPENING_SAYS))
 	_tv_mark(Bench.args.has("tv"))
 	_hud.set_tv(Bench.args.has("tv"))
 	if Bench.args.has("padel"):
@@ -314,6 +441,22 @@ func _on_room_picked(id: String) -> void:
 				rig.view_room(cam)
 
 
+## The person asked for the padel game (the padel sheet, an invite's Play live). With everybody in it opens now, and the
+## app says so first: without a word, who presses sees nothing happen. The sheet fades away meanwhile (Sheet.close), so
+## that the picture which stands still has no half of it. (While the people load, open_padel says it.)
+func _padel_asked(opts: Dictionary) -> void:
+	if _padel == null and _office != null and _office.people_in():
+		var hud := _hud
+		_say_comes(PADEL_SAYS)
+		while is_instance_valid(hud) and hud.root.get_children().any(func(n: Node) -> bool: return n is Sheet and (n as Sheet).is_closing()):
+			await get_tree().process_frame
+		await _drawn()
+		if not is_instance_valid(hud) or _hud != hud:   # the person left meanwhile
+			_unsay(PADEL_SAYS)
+			return
+	open_padel(opts)
+
+
 ## The padel game, full screen (opts: PadelGame.open). The office waits under it: hidden, paused and not drawn, so
 ## the game has the whole machine; it comes back as it was. While the people are not in yet (the office's, or a sport
 ## world's), it opens once they are (Office.when_in), as the soccer match view does: its arena and its players are made
@@ -333,6 +476,8 @@ func open_padel(opts: Dictionary) -> void:
 			_note_padel_wait()
 		return
 	_end_padel_wait()
+	_unsay(WORLD_WAIT_SAYS)
+	_unsay(PADEL_SAYS)
 	var layer := CanvasLayer.new()
 	layer.name = "PadelLayer"
 	layer.layer = 8
@@ -340,6 +485,7 @@ func open_padel(opts: Dictionary) -> void:
 	_padel = PadelGame.new()
 	_padel.name = "Padel"
 	_padel.office = _office
+	_padel.club = _hud.root.get_node_or_null(^"PadelOffice") as PadelOffice
 	layer.add_child(_padel)
 	_padel.finished.connect(_close_padel)
 	_hud.close_panel()
@@ -411,6 +557,7 @@ func _close_padel() -> void:
 	if _padel == null:
 		return
 	var layer := _padel.get_parent()
+	var last_word := _padel.last_word
 	_padel = null
 	layer.queue_free()
 	get_viewport().disable_3d = false
@@ -420,6 +567,8 @@ func _close_padel() -> void:
 	if _hud != null:
 		_hud.visible = true
 		_hud.refresh()
+		if not last_word.is_empty():
+			_hud.toast(last_word)
 	Bench.milestone("padel_closed", {})
 
 
@@ -453,6 +602,7 @@ func _leave_office(msg := "", problem := "") -> void:
 	_end_padel_wait()   # a padel game that waits for the people goes with the office or the club
 	_close_padel()
 	_tv_mark(false)
+	_opening = false
 	if _hud != null:
 		_hud.queue_free()
 		_hud = null
@@ -467,17 +617,24 @@ func _leave_office(msg := "", problem := "") -> void:
 
 
 func _on_link_state(state: String, msg: String) -> void:
-	if _office == null or _local:
+	if _local or (_office == null and not _opening):
 		_status.visible = false
 		return
 	match state:
 		"signed_out", "error":
-			_leave_office(msg, "sign_in" if state == "signed_out" else "")
+			_leave_office(msg, "sign_in" if state == "signed_out" else ("gone" if Link.gone else ""))
 		"reconnecting", "polling":
 			_status.text = "Reconnecting…" if state == "reconnecting" else "Offline: updates every 15 s"
 			_status.visible = true
 		_:
 			_status.visible = false
+
+
+## The office in a browser: someone else is signed in now (Link.person_changed). The last person's padel game ends, also
+## one that waits to open; the HUD sees to the rest (Hud._on_person_changed).
+func _on_person_changed() -> void:
+	_end_padel_wait()
+	_close_padel()
 
 
 func _status_pill() -> Label:
@@ -518,26 +675,20 @@ func _tv_mark(on: bool) -> void:
 	_mark.visible = on
 
 
-## A short line at the bottom of the screen that fades out (what a key just did): shown for `seconds` (SAY_S, unless
-## a line needs longer to read), then gone in 0.5 s.
+## A short line at the bottom of the screen that fades out (what a key just did), on a phone above the HUD's lower bar:
+## shown for `seconds` (SAY_S, unless a line needs longer to read), then gone in 0.5 s.
 func _say(text: String, seconds := SAY_S) -> void:
 	if _said == null:
 		_said = Label.new()
 		_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER   # two lines centred in the pill (one fills it)
 		_said.add_theme_font_size_override("font_size", 18)
 		_said.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.08, 0.1, 0.15, 0.82)
-		sb.set_corner_radius_all(14)
-		sb.content_margin_left = 16
-		sb.content_margin_right = 16
-		sb.content_margin_top = 7
-		sb.content_margin_bottom = 7
-		_said.add_theme_stylebox_override("normal", sb)
 		_status.get_parent().add_child(_said)
+	_said.add_theme_stylebox_override("normal", Ui.box(Color(0.08, 0.1, 0.15, 0.82), 14, Color.TRANSPARENT, 0, Vector4(16, 7, 16, 7)))
 	_said.text = text
 	_said.reset_size()
-	_said.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 28)
+	_said.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE,
+		ceili(Layout.bar()) + 8 if Layout.phone and _hud != null else 28)
 	_said.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_said.modulate.a = 1.0
 	_said.visible = true
@@ -546,6 +697,22 @@ func _say(text: String, seconds := SAY_S) -> void:
 	_said_tween = create_tween()
 	_said_tween.tween_interval(seconds)
 	_said_tween.tween_property(_said, "modulate:a", 0.0, 0.5)
+
+
+## What comes now, said in the middle of the screen, as the card of a world that comes in does (OpeningCard): a long step
+## follows, and this picture stands still until it is done (_drawn, then _unsay).
+func _say_comes(text: String) -> void:
+	_say(text, WAIT_DROPPED_S)
+	_said.add_theme_stylebox_override("normal", Ui.box(Color(Ui.GLASS, 0.96), 18, Color(Ui.MINT, 0.3), 1, Vector4(24, 18, 24, 18), 18))
+	_said.reset_size()
+	_said.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+
+
+## The app's line goes now, if it still says `text`: what it said would come is here.
+func _unsay(text: String) -> void:
+	if _said != null and _said.text == text:
+		_said_tween.kill()
+		_said.modulate.a = 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -573,6 +740,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _office.camera_rig.following != null or not _office.camera_rig.room_view.is_empty():
 				_office.camera_rig.follow(null)
 				_office.camera_rig.view_room("")
+				get_viewport().set_input_as_handled()   # AppBack: this was the one thing to close
 		KEY_F:
 			var w := get_window()
 			w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN

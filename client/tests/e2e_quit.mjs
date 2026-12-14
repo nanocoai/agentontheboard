@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Quitting in the middle of loading must be clean. The app quits (its own way, AppQuit) at the moment the floors
 // start loading on worker threads, then at the moment the characters do, a few times each, and every run must end
-// with exit code 0 and no engine crash. (Quitting the old way while the floors loaded crashed every time: the
+// with exit code 0 and no engine crash, or, when something still loads after 5 s, by the app's own hand (it ends its
+// process and says so: AppQuit._end_process). (Quitting the old way while the floors loaded crashed every time: the
 // loading threads ran on while the engine shut down.) Windowed, because headless runs load on the main thread: it
 // needs a display and a GPU, and opens a small window for a few seconds a run.
 //   node client/tests/e2e_quit.mjs [--godot <editor binary>] [--runs 3]
@@ -31,9 +32,10 @@ try {
       const out = `${r.stdout || ''}${r.stderr || ''}`;
       const reached = out.includes(`[bench] quit at ${moment}`);
       const crashed = CRASH.test(out);
-      const ok = r.status === 0 && reached && !crashed;
+      const byItself = r.signal === 'SIGKILL' && /quit: still running after/.test(out);   // (the time limit above sends SIGTERM)
+      const ok = (r.status === 0 || byItself) && reached && !crashed;
       if (!ok) failed++;
-      console.log(`${ok ? 'ok  ' : 'FAIL'} ${moment} run ${i}: exit ${r.status ?? r.signal}` +
+      console.log(`${ok ? 'ok  ' : 'FAIL'} ${moment} run ${i}: ${byItself ? 'ended its own process' : `exit ${r.status ?? r.signal}`}` +
         `${reached ? '' : ', never reached the moment'}${crashed ? ', engine crash' : ''}`);
       if (!ok) console.log(out.split('\n').filter((l) => /ERROR|crash|signal/i.test(l)).slice(0, 8).join('\n'));
     }

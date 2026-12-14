@@ -11,7 +11,8 @@ extends Node
 ##   play here" (which it says with no match on). The people who play leave the crowd while the match is on
 ##   (WorldCrowd.hold: they hide), and the crowd has them back when it is over (WorldCrowd.release: they walk to their
 ##   places), out through the court's side door.
-## - Marks near the screen's edge (the court's sign, the bubbles) move to stay whole on the screen.
+## - Marks near the screen's edge (the court's sign, the bubbles) move to stay whole on the screen, and two that would
+##   lie on each other make way (PadelOffice.keep_apart).
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_padel_club_view.tscn
 
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_the_end(base)
 	_way_home()
 	_marks()
+	_marks_apart()
 	print("test_padel_club_view: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed else 0)
 
@@ -97,8 +99,8 @@ func _names(base: Dictionary) -> void:
 	cm.free()
 
 
-## Each player's label on the court is their name (their character's on the court), and the board's pair for their
-## side has it.
+## Each player's label on the court is their name (their character's on the court), the viewer's own with "(you)" in the
+## mint of their name pill, and the board's pair for their side has it.
 func _labels(cm: ClubMatch, info: Dictionary) -> void:
 	for id: String in cm._players:
 		var d: Dictionary = cm._players[id]
@@ -106,7 +108,11 @@ func _labels(cm: ClubMatch, info: Dictionary) -> void:
 		_check(c != null, "%s has a character on the court" % id)
 		if c == null:
 			continue
-		_eq((d["label"] as Label3D).text, c.display_name, "%s's label is their character's name" % id)
+		var label: Label3D = d["label"]
+		var mine := id == OfficeActions.me()
+		_eq(label.text, WorldWords.sentence(WorldWords.name_in(c.display_name) + " (you)") if mine else c.display_name,
+			"%s's label is their character's name%s" % [id, ", and says that it is the viewer's" if mine else ""])
+		_check((label.modulate == NamePills.MINT) == mine, "%s's label is %s" % [id, "mint" if mine else "in their side's colour"])
 		var pair := String(info["names"][0 if String(d["side"]) == "home" else 1])
 		_check(c.display_name in pair.split(" & "), "the board's pair names %s (%s in %s)" % [id, c.display_name, pair])
 
@@ -184,7 +190,7 @@ func _the_end(base: Dictionary) -> void:
 	var info := cm.board_info()
 	_eq(info.get("info"), "GAME, SET AND MATCH", "the board says game, set and match")
 	_eq(info.get("sets"), sets, "at the end the board has the match's sets, no 0-0 set after them")
-	_eq(info.get("line"), "%s win!" % cm._pair_name(won), "and its line says who won the match")
+	_eq(info.get("line"), WorldWords.sentence("%s win!" % cm._pair_name(won, true)), "and its line says who won the match")
 	_eq(_sorted(crowd.released), players, "the crowd has the people who played back (they walk to their places)")
 	_check(players.all(func(id: String) -> bool: return office.characters[id].visible), "and show again")
 
@@ -266,3 +272,49 @@ func _marks() -> void:
 	_eq(PadelOffice.inside(Vector2(100, 900), Vector2(200, 30), screen), Vector2(100, 877), "past the bottom: moves up")
 	_eq(PadelOffice.inside(Vector2(100, 400), Vector2(200, 30), screen), Vector2(100, 400), "a mark on the screen stays")
 	_eq(PadelOffice.inside(Vector2(100, 400), Vector2(500, 30), screen), Vector2(8, 400), "wider than the screen: from its left")
+
+
+## Marks that would lie on each other: a small step up when that is enough; else side by side when their points leave
+## room for it, each point still on its own person; else one over the other, the one higher on the screen on top.
+func _marks_apart() -> void:
+	var screen := Rect2(8, 8, 1584, 884)   # a computer's, less the margins
+	# the champion's tag and "Bob challenged you" over two seats of the terrace, as the demo has them on a computer
+	_eq(_ways([[Vector2(397, 640), 164], [Vector2(478, 638), 196]], screen), [Vector2(-51.5, 0), Vector2(51.5, 0)],
+		"two with their points 81 px apart: each slides half of the way")
+	_eq(_ways([[Vector2(478, 638), 196], [Vector2(397, 640), 164]], screen), [Vector2(51.5, 0), Vector2(-51.5, 0)],
+		"the same in the other order")
+	_eq(_ways([[Vector2(397, 640), 164], [Vector2(540, 660), 196]], screen), [Vector2(-20.5, 0), Vector2(20.5, 0)],
+		"one a little lower: they still slide")
+	_eq(_ways([[Vector2(397, 640), 164], [Vector2(478, 664), 196]], screen), [Vector2(0, -12), Vector2.ZERO],
+		"almost one over the other: a small step up, by the one that is higher")
+	_eq(_ways([[Vector2(397, 640), 164], [Vector2(581, 640), 196]], screen), [Vector2.ZERO, Vector2.ZERO], "side by side: nothing moves")
+	_eq(_ways([[Vector2(397, 640), 164], [Vector2(478, 604), 196]], screen), [Vector2.ZERO, Vector2.ZERO], "one over the other: nothing moves")
+	# the champion's own bubble: over their tag
+	_eq(_ways([[Vector2(397, 640), 164], [Vector2(397, 640), 196]], screen), [Vector2.ZERO, Vector2(0, -36)], "the same person's: over it")
+	_eq(_ways([[Vector2(397, 640), 164], [Vector2(425, 650), 196]], screen), [Vector2(0, -26), Vector2.ZERO],
+		"points too close together: the one that is higher goes over the other")
+	_eq(_ways([[Vector2(60, 640), 164], [Vector2(200, 640), 196]], screen), [Vector2.ZERO, Vector2(74, 0)],
+		"one at the screen's edge: the other goes all the way")
+	for many: Array in [[[300, 164], [360, 196], [430, 196], [500, 150]], [[300, 196], [302, 196], [304, 196], [306, 196]],
+			[[1500, 196], [1560, 196], [1590, 196]]]:
+		_ways(many.map(func(m: Array) -> Array: return [Vector2(m[0], 640), m[1]]), screen)
+
+
+## The ways (PadelOffice.keep_apart) of marks given as [their point, their pill's width]. Whatever they are, no two lie
+## on each other afterwards, and each is on the screen with its point under it.
+func _ways(given: Array, screen: Rect2) -> Array:
+	var marks: Array[Dictionary] = []
+	for g: Array in given:
+		var at := g[0] as Vector2
+		var box := Rect2(at - Vector2(float(g[1]) * 0.5, 32), Vector2(float(g[1]), 26))
+		box.position = Vector2(PadelOffice.inside(box.position, box.size, screen).x, box.position.y)
+		marks.append({"at": at, "box": box, "way": Vector2.ZERO})
+	PadelOffice.keep_apart(marks, screen)
+	for i in marks.size():
+		var pill := PadelOffice._now(marks[i])
+		var x: float = marks[i]["at"].x
+		_check(pill.position.x >= screen.position.x and pill.end.x <= screen.end.x and (marks[i]["way"].x == 0.0
+			or (x > pill.position.x + 13.5 and x < pill.end.x - 13.5)), "%s: mark %d is on the screen, its point under it (%s)" % [given, i, pill])
+		for k in i:
+			_check(not pill.intersects(PadelOffice._now(marks[k])), "%s: marks %d and %d do not lie on each other" % [given, k, i])
+	return marks.map(func(m: Dictionary) -> Vector2: return m["way"])

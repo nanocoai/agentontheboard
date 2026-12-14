@@ -30,7 +30,7 @@ func _ready() -> void:
 	var building := states.filter(func(l: Label) -> bool: return l.text == "building")
 	_check(building.size() == 1 and (building[0] as Label).get_theme_color("font_color") == Color("3dd6ff"),
 		"an idea being built says so, in the web's blue")
-	_check(_has_label(panel.body, "from you") and _has_label(panel.body, "from Bob"), "the viewer's own idea is from you")
+	_check(_has_label(panel.body, "from you") and _has_label(panel.body, "from " + WorldWords.name_in("Bob")), "the viewer's own idea is from you")
 	var more := _button(panel.body, "Show everything (+0)")
 	_check(more == null, "nothing hidden: no button with +0")
 	panel.queue_free()

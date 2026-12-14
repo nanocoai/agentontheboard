@@ -40,32 +40,43 @@ var live := false
 var _built := false
 var _when_in: Dictionary = {}         ## what waits for the people (when_in): a name -> the call its last ask gave
 var _warm_up := false   ## this start builds render pipelines before what needs them appears (PipelineWarmer.needed)
-var _spread := true     ## this scene's threaded loads spread over the worker pool (AppQuit.spread_loads)
+var _one_by_one := false   ## this scene's loads come one at a time, as a first start's do (AppQuit.hold_cold)
+var _spread := false    ## to measure: its loads go past the gate, on all threads (--spread-loads=on, Bench)
 var _warm_key := ""     ## the warm note's key as this scene started (PipelineWarmer.cache_key, with its feed's packs)
 ## The feed's layout was one of a world only its own theme opens (the school): the office draws the studio, all of it
 var _own_layout := false
+## This world is still coming in: from its start until there is something to look at (opened). Who waits for that asks
+## here: the card that says it in the apps (OpeningCard), and the HUD's start, help line, first steps and hello button.
+var opening := false
+var opening_done := 0.0   ## how much of that is done (0 to 1), and
+var opening_next := 0.0   ## how much will be with the step it is at: FLOORS_IN, GROUND_IN, then everything
+const FLOORS_IN := 0.5         ## of the opening: the floors' models are loaded,
+const GROUND_IN := 0.85        ## and the ground is there to see (on a first start its pipelines are built before that)
+const FIRST_PERSON_S := 10.0   ## how long after the ground an opening waits for the first of the people
+const SAID_S := 1.0            ## how long at most the ground waits for `opening_said`
+## Who says on the screen that this world comes in (OpeningCard): true once it can be read. The ground waits for it: its
+## first picture can take seconds in one piece (OpenGL builds its programs in it), and nothing new is drawn meanwhile.
+var opening_said := Callable()
 
 
 func _ready() -> void:
+	_begin_opening()
 	render_watch = RenderWatch.new()
 	render_watch.name = "RenderWatch"
 	add_child(render_watch)
 	var office: Dictionary = Feed.office()
 	var ref := String(office.get("layout", {}).get("ref", "default:studio"))
 	var t0 := Time.get_ticks_msec()
-	# Load on worker threads, the floors first and then the characters. A loading thread waits for a rendered frame
-	# for each texture it uploads, so one thread per scene is slow (2.7 s for the ground floor at 120 Hz) and many
-	# scenes at once queue behind each other (58 s with 2 floors and 13 characters). Sub-threads spread a scene's
-	# textures over the worker pool: 0.4 s for the ground floor. On the Mobile renderer (phones) a cold start (no
-	# start of this scene has built its pipelines, so its shaders compile as it loads) takes one thread per scene
-	# instead: with sub-threads there the engine can deadlock (AppQuit.spread_loads).
+	# Load on a worker thread, one scene after the other, the floors first and then the characters: more at once can
+	# freeze the engine (AppQuit.request_load). In a cold start (no start of this scene has built its pipelines, so its
+	# shaders compile as it loads) each also has a frame before the next.
 	# Packs the feed lists may still be on their way (PackStore): the layout's first, then, while the floors load,
 	# the cast's.
 	await Packs.wait_for(PackedStringArray([ref.split(":")[0]]))
 	var own := WorldTheme.office_layout(office, ref)   # the studio for a world only its own theme opens (the school)
 	_own_layout = own != ref
 	ref = own
-	await _check_warm(ref)
+	_check_warm(ref)
 	await _settle_shader_groups()   # the empty office: TAA and SSR
 	var floor_paths := _resolve_layout(ref)
 	for path in floor_paths:
@@ -73,7 +84,7 @@ func _ready() -> void:
 	Bench.milestone("floors_loading", {"count": floor_paths.size()})
 	await Packs.wait_for(_cast_packs())
 	var jobs := _character_jobs()
-	await _await_loaded(floor_paths)
+	await _floors_loaded(floor_paths)
 	# The primer (lightmaps, reflection probes, lamp shadows), on every start: from here on the renderer knows every
 	# kind of drawing the office uses, so the pipelines built next (Godot's own as the floors come in, and the warm-up's)
 	# are the ones it draws with. So a start with the caches warm asks for the pipelines the first start built: without
@@ -85,21 +96,17 @@ func _ready() -> void:
 	PipelineWarmer.unprime(primer)
 	# The render pipelines are built before what needs them appears, on a start with nothing cached (decision 81;
 	# _check_warm).
-	var occlusion := get_viewport().use_occlusion_culling
 	if _warm_up:
 		# The floors and what the office adds to them come in hidden, with the materials they are drawn with; their
-		# pipelines are built on worker threads while the frames go on; then they appear together. Occlusion culling is
-		# off meanwhile: each frame it waits for its own work on the worker threads, behind the pipeline builds (a frame
-		# took 1.1 s), and nothing is in view to cull.
+		# pipelines are built on worker threads while the frames go on; then they appear together.
 		floors_root.visible = false
-		get_viewport().use_occlusion_culling = false
 	_instance_floors(floor_paths)
 	var evening := $Evening as EveningCycle
 	evening.setup(layout, PackIndex.pack_dir(layout_pack), floors_root)
 	dressing = OfficeDressing.new()
 	dressing.name = "Dressing"
 	add_child(dressing)
-	dressing.build(layout, _feed_for_floors())
+	dressing.build(layout, _feed_for_floors(), floors_shown)
 	evening.changed.connect(dressing.set_evening)
 	dressing.set_evening(evening.m)
 	ambient = OfficeAmbient.new()
@@ -111,12 +118,11 @@ func _ready() -> void:
 		await _pipelines_built(PipelineWarmer.start([floors_root, dressing]), "floors")
 		floors_root.visible = true
 		dressing.visible = true
-		get_viewport().use_occlusion_culling = occlusion
 	await _settle_shader_groups()   # the floors in view: lightmaps
 	for job: Dictionary in jobs:
 		_request(job["path"])
 		if not (job.get("pet", {}) as Dictionary).is_empty():
-			_request(job["pet"]["path"])
+			_request(job["pet"]["path"], true)
 	Bench.milestone("characters_loading", {"count": jobs.size()})
 	var t1 := Time.get_ticks_msec()
 	var hud := CanvasLayer.new()
@@ -161,18 +167,29 @@ func _ready() -> void:
 	# The office is on screen now; people drop in as their characters finish loading (in roster order).
 	Bench.mark_office_ready({"layout": ref, "people_expected": jobs.size(), "floors_ms": t1 - t0})
 	on_screen.emit()
+	_ground_there(jobs.size())
 	for i in jobs.size():
 		var job: Dictionary = jobs[i]
 		await _await_loaded([job["path"]])
 		if _warm_up:
 			await _build_cast_pipelines(job)
 		_spawn(job, i)
+		_first_in()
 	Bench.trace("all %d people in after %d ms" % [characters.size(), Time.get_ticks_msec() - t0])
 	Bench.mark_people_in(characters.size())
+	# A cold start: the pets' models come after everyone's. What follows makes models on the main thread
+	# (the items people own, a padel game that waits), which must not meet a load (decision 98); and the warm note is
+	# only true once the pets' shaders are built too.
+	if _one_by_one:
+		await AppQuit.wait_queue(get_tree())
 	if _warm_up:
 		PipelineWarmer.mark_built(ref, _warm_key)
 	AppQuit.release_cold(self)
-	Bench.milestone("people_in", {"count": characters.size()})
+	_cull(true)
+	Bench.milestone("people_in", {"count": characters.size(), "first_start": _warm_up, "loads_at_once": AppQuit.most})
+	# A pet that comes later builds nothing first, as at any other start: nothing would hold that build back while a load
+	# runs, and the two could fill a pool of two threads (decision 98).
+	_warm_up = false
 	Quality.watch(self)
 	_built = true
 	people_ready.emit()
@@ -183,8 +200,58 @@ func _ready() -> void:
 	_when_in.clear()
 
 
+# --- how it comes in -------------------------------------------------------------------------------------------------
+
+func _begin_opening() -> void:
+	opening = true
+	opening_next = FLOORS_IN
+
+
+## Waits for the floors' models, and counts them for the opening; then for who says that the world comes in.
+func _floors_loaded(paths: PackedStringArray) -> void:
+	for i in paths.size():
+		await _await_loaded([paths[i]])
+		opening_done = FLOORS_IN * float(i + 1) / paths.size()
+	opening_done = FLOORS_IN
+	opening_next = GROUND_IN
+	var by := Time.get_ticks_msec() + int(SAID_S * 1000.0)
+	while opening_said.is_valid() and not opening_said.call() and Time.get_ticks_msec() < by:
+		await get_tree().process_frame
+
+
+## The ground is drawn. The opening ends with the first person, who is in within seconds (_first_in): with nobody to come,
+## at once, and at the latest after FIRST_PERSON_S, by the clock (a timer counts less than that while frames are slow).
+func _ground_there(people: int) -> void:
+	opening_done = GROUND_IN
+	opening_next = 1.0
+	var by := Time.get_ticks_msec() + int(FIRST_PERSON_S * 1000.0)
+	while opening and people > 0 and Time.get_ticks_msec() < by:
+		await get_tree().process_frame
+	_end_opening()
+
+
+## One of the people is in (or could not be loaded). The opening ends with the first of them, once they are drawn: that
+## picture can take seconds too, and what comes when the opening ends (the start, the hello) is not in it yet.
+func _first_in() -> void:
+	if not opening:
+		return
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	elif opening_said.is_valid():
+		await get_tree().process_frame   # nothing is drawn there, but somebody says that the world comes in (a test)
+	_end_opening()
+
+
+func _end_opening() -> void:
+	if opening:
+		opening = false
+		opening_done = 1.0
+		opened.emit()
+
+
 signal people_ready
 signal on_screen                         ## the office is drawn and its director runs (people still dropping in)
+signal opened                            ## the ground is drawn, and the first of the people: `opening` is over
 signal told(who: String, text: String)   ## a line for the ticker that is no feed event (a meeting starts)
 
 
@@ -517,29 +584,43 @@ func _fill_order() -> Array:
 	return ids
 
 
-## Reads the scene's warm note once, as the scene starts (`ref`: its layout): whether this start builds its render
-## pipelines before what needs them appears (PipelineWarmer.needed: no start of the scene has built them yet with this
-## app build and the packs its feed lists, as this run mounts them), and whether its threaded loads spread over the
-## worker pool (AppQuit.spread_loads: not on the Mobile renderer then). A cold scene on one thread holds every load in
-## the app to one thread until its people are in (AppQuit.hold_cold), and first waits for loads that still spread: a
-## scene left while it loaded leaves them running.
+## Reads the scene's warm note once, as the scene starts (`ref`: its layout): whether this start is a cold one, which
+## builds its render pipelines before what needs them appears (PipelineWarmer.needed: no start of the scene has built
+## them yet with this app build and the packs its feed lists, as this run mounts them). A cold scene has every load in the
+## app wait for its turn, one at a time, until its people are in (AppQuit.hold_cold). A scene that leaves takes its
+## waiting loads out.
 func _check_warm(ref: String) -> void:
 	_warm_key = PipelineWarmer.cache_key(PipelineWarmer.packs_key(Feed.office().get("packs", []), Packs.status()))
 	_warm_up = PipelineWarmer.needed(ref, _warm_key)
-	_spread = AppQuit.spread_loads(_warm_up, String(Bench.args.get("spread-loads", "")))
-	if not _spread:
+	var way := String(Bench.args.get("spread-loads", ""))
+	_spread = way == "on"
+	_one_by_one = not _spread and (_warm_up or way == "off")
+	AppQuit.at_once = int(Bench.args.get("loads-at-once", 0))
+	AppQuit.most = 0
+	if _one_by_one:
 		AppQuit.hold_cold(self)
-		tree_exiting.connect(func() -> void: AppQuit.release_cold(self))
-		await AppQuit.wait_spread(get_tree())
+	_cull(false)
+	tree_exiting.connect(func() -> void:
+		AppQuit.leave(self)
+		_cull(true))
+
+
+## The occlusion culling is off until the people are in. In every frame it gives the worker threads work and waits for
+## it, behind the loads and the builds of render pipelines (a frame took 1.1 s so); were no thread left, Godot would
+## stand still (AppQuit.request_load keeps some free). And while a scene loads there is little in view to cull.
+func _cull(on: bool) -> void:
+	get_viewport().use_occlusion_culling = on and not Bench.fx_off("occlusion") and bool(
+		ProjectSettings.get_setting_with_override("rendering/occlusion_culling/use_occlusion_culling"))
 
 
 ## Starts loading a scene on worker threads. Headless (tests, CI, servers) loads it on the main thread when it is
 ## taken instead: Godot's headless renderer keeps its meshes in a table that is not safe across threads, so a
 ## loading thread that builds meshes while the main thread builds others (the effects, a ring) breaks the table
 ## ("Initializing already initialized RID", then missing meshes). The real renderers' tables are thread-safe.
-func _request(path: String) -> void:
+## `late`: while loads wait, this one comes after the others (a pet, after the people).
+func _request(path: String, late := false) -> void:
 	if DisplayServer.get_name() != "headless":
-		AppQuit.request_load(path, "PackedScene", _spread, not _spread)
+		AppQuit.request_load(path, "PackedScene", _one_by_one, self, late, _spread)
 
 
 ## The loaded scene (after _await_loaded), or null. Its vertex colours are on (ItemArt.use_vertex_colours: a shop
@@ -574,8 +655,7 @@ func _await_loaded(paths: PackedStringArray) -> void:
 	while true:
 		var pending := PackedStringArray()
 		for path in paths:
-			var st := ResourceLoader.load_threaded_get_status(path)
-			if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if AppQuit.loading(path):
 				pending.append(path)
 		if pending.is_empty():
 			return
@@ -587,7 +667,7 @@ func _await_loaded(paths: PackedStringArray) -> void:
 
 ## Waits until the pipelines of a PipelineWarmer task are built (the frames go on meanwhile).
 func _pipelines_built(task: int, what: String) -> void:
-	if task < 0:
+	if PipelineWarmer.done(task):
 		return
 	var t0 := Time.get_ticks_msec()
 	while not PipelineWarmer.done(task):
@@ -596,19 +676,16 @@ func _pipelines_built(task: int, what: String) -> void:
 
 
 ## The first time a character model comes, its pipelines are built on a worker thread before anyone with it appears
-## (decision 81), for the materials a character gives it (OfficeCharacter).
+## (decision 81), for the materials a character gives it (OfficeCharacter.drawn_materials).
 func _build_cast_pipelines(job: Dictionary) -> void:
-	var has_face := (job["def"] as Dictionary).has("face")
-	await _build_model_pipelines(job["path"], func(node: StringName, src: Material) -> Material:
-		if node == &"face":   # without a face def it keeps its baked material, built as the model loaded
-			return OfficeCharacter.face_material() if has_face else null
-		return OfficeCharacter.upgraded_material(src))
+	var bake := OfficeCharacter.bake_info(job["def"], job["dir"])
+	await _build_model_pipelines(job["path"], OfficeCharacter.drawn_materials.bind(bake))
 
 
 ## Builds a loaded model's pipelines on a worker thread (decision 81), read from its scene (no nodes made), for the
-## materials `material_for` gives its surfaces: (mesh node's name, the surface's own material) -> the material it is
-## drawn with, or null when it keeps its own (whose pipelines were built as the model loaded).
-func _build_model_pipelines(path: String, material_for: Callable) -> void:
+## materials `materials_for` gives its surfaces: (mesh node's name, the surface's own material) -> the materials it is
+## drawn with, none when it keeps its own (whose pipelines were built as the model loaded).
+func _build_model_pipelines(path: String, materials_for: Callable) -> void:
 	var scene := _take_peek(path)
 	if scene == null:
 		return
@@ -624,12 +701,10 @@ func _build_model_pipelines(path: String, material_for: Callable) -> void:
 		if mesh == null:
 			continue
 		for s in mesh.get_surface_count():
-			var m: Material = material_for.call(st.get_node_name(i), mesh.surface_get_material(s))
-			if m == null:
-				continue
-			var one := PipelineWarmer.pair(mesh, s, m)
-			if not one.is_empty():
-				pairs.append(one)
+			for m: Material in materials_for.call(st.get_node_name(i), mesh.surface_get_material(s)):
+				var one := PipelineWarmer.pair(mesh, s, m)
+				if not one.is_empty():
+					pairs.append(one)
 	await _pipelines_built(PipelineWarmer.start_pairs(pairs), path.get_file())
 
 
@@ -673,8 +748,8 @@ func _add_pet(c: OfficeCharacter, pj: Dictionary) -> void:
 	_pets_loading[id] = String(pj["ref"])
 	await _await_loaded([pj["path"]])
 	if _warm_up:
-		await _build_model_pipelines(pj["path"], func(_node: StringName, src: Material) -> Material:
-			return OfficePet.upgraded_material(src))
+		await _build_model_pipelines(pj["path"], func(_node: StringName, src: Material) -> Array:
+			return [OfficePet.upgraded_material(src)])
 	_pets_loading.erase(id)
 	if not is_instance_valid(c) or characters.get(id) != c or pets.has(id) or not is_inside_tree():
 		return
@@ -762,7 +837,7 @@ func _follow_pet(id: String, p: Dictionary) -> void:
 	var pj := _pet_job(p)
 	if pj.is_empty():
 		return
-	_request(pj["path"])
+	_request(pj["path"], true)
 	_add_pet(characters[id], pj)
 
 
@@ -784,7 +859,7 @@ func _join(job: Dictionary) -> void:
 	_joining[id] = job
 	_request(job["path"])
 	if not (job.get("pet", {}) as Dictionary).is_empty():
-		_request(job["pet"]["path"])
+		_request(job["pet"]["path"], true)
 	await _await_loaded([job["path"]])
 	if not _joining.has(id) or not is_inside_tree():
 		return   # left again while loading

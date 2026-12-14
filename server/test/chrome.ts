@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+/** Chrome's answer to a script whose page went away before the answer was sent. */
+const PAGE_GONE = /target navigated or closed|context was destroyed/i;
 
 /** Chrome's program: CHROME_PATH (or CHROME_BIN, which GitHub's runners set), else the usual places; null if none. */
 export function findChrome(): string | null {
@@ -27,16 +29,25 @@ export interface Tab {
   goto(url: string): Promise<void>;
   /** A script's value in the page (promises awaited). */
   eval<T = unknown>(expression: string): Promise<T>;
+  /** Runs a script that takes the page away (a button that sends a form, history.back()): the page may be gone before
+   *  its answer is sent, and that is no error here. What comes next is for `until`. */
+  leave(expression: string): Promise<void>;
   /** Waits until a script is true in the page, across page loads; `what` names it in the error. */
   until(expression: string, what: string, ms?: number): Promise<void>;
   /** Sets a field's value. */
   fill(selector: string, value: string): Promise<void>;
   /** Clicks an element (a button sends its form, as a person's click does). */
   click(selector: string): Promise<void>;
+  /** Chooses files in a file field, as a person does in the browser's chooser. */
+  choose(selector: string, files: string[]): Promise<void>;
   /** A DevTools command for this tab (a screenshot, the window's size). */
   cdp(method: string, params?: Record<string, unknown>): Promise<any>;
+  /** Waits for the tab's next DevTools event of this name (its domain must be enabled); the event's parameters. */
+  next(method: string, ms?: number): Promise<any>;
   /** What went wrong in the pages: console errors (a form or script refused by a policy, too), script exceptions. */
   problems: string[];
+  /** What Chrome itself only warned of, a line each: a file chooser that it did not open, for example. */
+  warnings: string[];
   /** What the pages' scripts wrote to the console (console.log and the rest), a line each. */
   logs: string[];
 }
@@ -57,6 +68,8 @@ export async function launch(program: string, o: { args?: string[] } = {}): Prom
     'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const kill = (): void => { try { proc.kill('SIGKILL'); } catch { /* gone */ } };
+  // what Chrome starts (its crash handler, its updater on a Mac) may live on and holds this pipe: the test would wait for it
+  proc.once('exit', () => proc.stderr!.destroy());
   const forget = (): void => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Chrome may hold a file a moment longer */ } };
   let ws: WebSocket;
   try {
@@ -94,15 +107,20 @@ export async function launch(program: string, o: { args?: string[] } = {}): Prom
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const cdp = (method: string, params: Record<string, unknown> = {}): Promise<any> => send(method, params, sessionId);
     const problems: string[] = [];
+    const warnings: string[] = [];
     const logs: string[] = [];
-    let loads = 0;
+    /** the pages this tab has shown (their loaders' ids), and whether the one it shows now has finished loading */
+    const pages = new Set<string>();
+    let loaded = false;
     listeners.add((e) => {
       if (e.sessionId !== sessionId) return;
-      if (e.method === 'Page.loadEventFired') loads++;
+      if (e.method === 'Page.frameNavigated' && !e.params.frame.parentId) { pages.add(e.params.frame.loaderId); loaded = false; }
+      if (e.method === 'Page.loadEventFired') loaded = true;
       if (e.method === 'Runtime.consoleAPICalled') logs.push((e.params.args || []).map((a: { value?: unknown; description?: string }) => String(a.value ?? a.description ?? '')).join(' '));
       if (e.method === 'Runtime.exceptionThrown') problems.push(`exception: ${e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text}`);
       // a missing /favicon.ico is no problem of the page's
       if (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/\/favicon\.ico$/.test(String(e.params.entry.url || ''))) problems.push(`${e.params.entry.source}: ${e.params.entry.text}`);
+      if (e.method === 'Log.entryAdded' && e.params.entry.level === 'warning') warnings.push(`${e.params.entry.source}: ${e.params.entry.text}`);
     });
     for (const d of ['Page', 'Runtime', 'Log']) await cdp(`${d}.enable`);
     const evaluate = async <T>(expression: string): Promise<T> => {
@@ -119,22 +137,37 @@ export async function launch(program: string, o: { args?: string[] } = {}): Prom
       const page = await evaluate<string>('location.pathname + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 240)').catch(() => '(none)');
       throw new Error(`waited ${ms / 1000} s for ${what}; the page: ${page}${problems.length ? `; problems: ${problems.join(' / ')}` : ''}`);
     };
-    const on = (selector: string, script: string): Promise<void> => evaluate(`(() => { const e = document.querySelector(${JSON.stringify(selector)});
-      if (!e) throw new Error(${JSON.stringify(`nothing matches ${selector}`)}); ${script} })()`);
+    const leave = async (expression: string): Promise<void> => {
+      try { await evaluate(expression); } catch (e) { if (!PAGE_GONE.test(String(e))) throw e; }
+    };
+    const on = (selector: string, script: string): string => `(() => { const e = document.querySelector(${JSON.stringify(selector)});
+      if (!e) throw new Error(${JSON.stringify(`nothing matches ${selector}`)}); ${script} })()`;
+    const next = (method: string, ms = 15_000): Promise<any> => new Promise((ok, no) => {
+      const hear = (e: { method: string; params: any; sessionId?: string }): void => { if (e.sessionId === sessionId && e.method === method) { stop(); ok(e.params); } };
+      const t = setTimeout(() => { stop(); no(new Error(`waited ${ms / 1000} s for ${method}`)); }, ms);
+      const stop = (): void => { clearTimeout(t); listeners.delete(hear); };
+      listeners.add(hear);
+    });
     return {
-      problems, logs, cdp, until, eval: evaluate,
+      problems, warnings, logs, cdp, until, next, leave, eval: evaluate,
       goto: async (url) => {
-        const before = loads;
         const r = await cdp('Page.navigate', { url });
         if (r.errorText) throw new Error(`${url}: ${r.errorText}`);
+        if (!r.loaderId) return; // another # part of the page that is there
         const end = Date.now() + 15_000;
-        while (loads === before) {
+        // (the page before may finish loading only now: that is not this one's load)
+        while (!loaded || !pages.has(r.loaderId)) {
           if (Date.now() > end) throw new Error(`${url} did not load`);
           await sleep(20);
         }
       },
-      fill: (selector, value) => on(selector, `e.value = ${JSON.stringify(value)};`),
-      click: (selector) => on(selector, 'e.click();'),
+      fill: (selector, value) => evaluate(on(selector, `e.value = ${JSON.stringify(value)};`)),
+      click: (selector) => leave(on(selector, 'e.click();')),
+      choose: async (selector, files) => {
+        const { result } = await cdp('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})` });
+        if (!result?.objectId) throw new Error(`nothing matches ${selector}`);
+        await cdp('DOM.setFileInputFiles', { files, objectId: result.objectId });
+      },
     };
   };
 

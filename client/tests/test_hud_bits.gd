@@ -46,7 +46,7 @@ func _ready() -> void:
 	_check(_text(t.get_child(0)).contains("you clapped") and _text(t.get_child(0)).contains("👏")
 		and not _text(t.get_child(0)).contains("demo"), "my clap: a line with no tag (got %s)" % _text(t.get_child(0)))
 	Link.clapped.emit("bob", "alice")
-	_check(_text(t.get_child(1)).contains("Bob clapped") and _text(t.get_child(1)).contains("demo"),
+	_check(_text(t.get_child(1)).contains(WorldWords.name_in("Bob") + " clapped") and _text(t.get_child(1)).contains("demo"),
 		"someone else's clap in the demo office: tagged demo (got %s)" % _text(t.get_child(1)))
 	OfficeActions.local = false
 	t.add_event({"kind": "merged", "actor": "bob", "at": "2030-01-07T09:00:00Z", "text": "Merged web#1"}, true)
@@ -69,6 +69,30 @@ func _ready() -> void:
 	var bob_line := t.get_child(t.get_child_count() - 1)
 	_check(bob_line.find_child("Mark", true, false) == null
 		and (bob_line.find_child("Who", true, false) as Label).get_theme_color("font_color") != Ui.GOLD, "a person's line has neither")
+	# a world match's result is the Game Master's news too, not the words of its actor, the player of the match
+	var drew := {"kind": "match_result", "actor": "bob", "targets": ["alice"], "at": "2030-01-07T09:00:00Z",
+		"subject": {"kind": "other", "ref": "wk_20300107T0900Z", "title": "Reds 2–2 Blues"}, "text": "Reds and Blues drew 2–2"}
+	t.add_event(drew, true)
+	var drew_line := t.get_child(t.get_child_count() - 1)
+	_check((drew_line.find_child("Who", true, false) as Label).text == "Game Master" and drew_line.find_child("Mark", true, false) != null
+		and _text(drew_line).contains("Reds and Blues drew 2–2") and not _text(drew_line).contains("Bob"),
+		"a world match's result: the Game Master says it (got %s)" % _text(drew_line))
+	t.add_event({"kind": "match_result", "actor": "bob", "targets": ["alice"], "at": "2030-01-07T09:00:00Z", "text": "Bob beat Alice 6–3"}, true)
+	_check((t.get_child(t.get_child_count() - 1).find_child("Who", true, false) as Label).text == "Bob",
+		"a challenge between two people: its winner's line, as before")
+	# the server's sentence starts with its person's name, which the line has already: it stands there once
+	t.add_event({"kind": "match_result", "actor": "bob", "targets": ["alice"], "at": "2030-01-07T09:00:00Z",
+		"text": "%s beat %s 6–3" % [WorldWords.name_in("Bob"), WorldWords.name_in("Alice")]}, true)
+	var beat := t.get_child(t.get_child_count() - 1)
+	_check((beat.find_child("Who", true, false) as Label).text == "Bob"
+		and (beat.find_child("What", true, false) as Label).text == "· Beat %s 6–3" % WorldWords.name_in("Alice"),
+		"a line says its person's name once (got %s)" % _text(beat))
+	t.add_event({"kind": "post", "actor": "bob", "at": "2030-01-07T09:00:00Z", "text": "Bob the builder is back"}, true)
+	_check((t.get_child(t.get_child_count() - 1).find_child("What", true, false) as Label).text == "· Bob the builder is back",
+		"a person's own words stay whole, also when they start with their name")
+	var dana := "דנה"   # a name from right to left: the sentence has a mark in front (WorldWords.sentence)
+	_check(Words.beside_name(WorldWords.sentence("%s bought a cap" % WorldWords.name_in(dana)), dana) == "Bought a cap",
+		"also a name in Hebrew (got %s)" % Words.beside_name(WorldWords.sentence("%s bought a cap" % WorldWords.name_in(dana)), dana))
 	_check(Words.name_of("_game_master") == "Game Master" and Words.name_of("") == "Someone", "Words: the Game Master's name")
 	# a side panel that closes on a click outside, and one that does not
 	var menu := _Side.new()

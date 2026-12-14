@@ -100,7 +100,7 @@ static func make(id: String, display: String, parent: Node3D, teacher := false, 
 	var dir := PackIndex.pack_dir(PACK)
 	if def.is_empty() or dir.is_empty():
 		return null
-	var scene := ResourceLoader.load(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
+	var scene := AppQuit.load_now(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
 	if scene == null:
 		return null
 	var c := OfficeCharacter.new()

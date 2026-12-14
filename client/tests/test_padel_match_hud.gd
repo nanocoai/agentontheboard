@@ -22,6 +22,8 @@ extends Node
 ##   ones the court was half that size and its near end was cut off;
 ## - the hello button and the challenge court's sign wait while the court is framed and come back with the overview
 ##   (the sign stood over the match court's near glass on an upright screen);
+## - with the whole club on the screen padel's marks do not lie on each other ("Bob challenged you" lay on the champion's
+##   tag on a desktop, so that only "Padel c" could be read);
 ## - the invite card (a challenge for you) waits while the world's start shows (its name and line, the first seconds)
 ##   and comes once the start is gone. It comes with the people, after the start has its place, and stood over the
 ##   club's name on a phone held sideways;
@@ -35,9 +37,10 @@ extends Node
 ##   showing: no part of the HUD over the notch, the cutout or the home bar. Before, on an upright notched phone the
 ##   connection pill and the banner stood under the notch, at their places in the office (which the office and the
 ##   overview keep);
-## - the office, the soccer club and a follow in the padel club keep the web office's places (parity MD-06): on a
-##   phone and an iPad held sideways the follow pill stands above the bottom bar, the hello button above it, and the
-##   ticker keeps its two lines.
+## - the office keeps the web office's places (parity MD-06): on a phone and an iPad held sideways the follow pill
+##   stands above the bottom bar, the hello button above it, and the ticker keeps its two lines. In a club (the soccer
+##   club, a follow in the padel club) both stand under the top edge there, the hello button first: above the bar they
+##   would lie on the people (Hud.pills_on_top); its ticker keeps two lines too.
 ## CameraFit with parts on its own: the points slide rather than give up a band of the screen; a smaller window (the
 ## last resort) gives up a part's side, and points that cannot fit keep to its top.
 ## A scene, not a --script run (the app's autoloads). After an import:
@@ -64,7 +67,7 @@ func _ready() -> void:
 	_fit_alone()
 	await _padel()
 	await _web_places(OFFICE_DEMO, "the office")
-	await _web_places(SOCCER_DEMO, "the soccer club")
+	await _web_places(SOCCER_DEMO, "the soccer club", true)
 	Layout.force(false)
 	print("test_padel_match_hud: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -273,6 +276,7 @@ func _padel() -> void:
 		["a laptop screen (1440 x 900)", Vector2i(1600, 1000), false, true],
 		["a square desktop screen (1280 x 1024)", Vector2i(1600, 1280), false, true],
 	]
+	var met := 0
 	for sc: Array in screens:
 		var what := String(sc[0])
 		var size := sc[1] as Vector2i
@@ -286,6 +290,7 @@ func _padel() -> void:
 		hud._show_hello()
 		await _settle(rig)
 		_check(hud._hello_btn.visible and sign.visible, "%s: the hello button and the court's sign over the club" % what)
+		met += _marks_apart(po, what)
 		world.club._view_match(true)
 		await _settle(rig)
 		for i in hud.ticker.max_lines:   # the ticker as full as it gets, with long lines
@@ -341,6 +346,7 @@ func _padel() -> void:
 			c.queue_free()
 		hud._hello_for = ""
 		hud._show_hello()
+	_check(met > 0, "the two marks would lie on each other on some of these screens (on %d of %d)" % [met, screens.size()])
 	await _safe_area(world, hud, vp, status, friend)
 	Layout.insets = Vector4.ZERO
 	var play := PadelClub.match_points(world.club.match_room.get("bounds"), true, world.club.board_top())
@@ -520,7 +526,8 @@ func _sweep(world: PadelWorld, hud: Hud, vp: SubViewport, status: Label, court: 
 	await _settle(rig)
 
 
-## A follow in the padel club is no framed room: its pill stands where the web has it, sideways too.
+## A follow in the padel club is no framed room: the ticker keeps its two lines; its pill stands at the top, as a club's
+## pills do on a phone held sideways.
 func _padel_follow(world: PadelWorld, hud: Hud, vp: SubViewport) -> void:
 	var rig := world.camera_rig
 	await _screen(vp, rig, Vector2i(844, 390), true, true)
@@ -532,11 +539,24 @@ func _padel_follow(world: PadelWorld, hud: Hud, vp: SubViewport) -> void:
 	await _settle(rig)
 	var pill := hud._fol.get_global_rect()
 	_check(not rig.frames_room() and hud._fol.visible and hud._fol.text.begins_with("🎥")
-		and absf(pill.end.y - (390.0 - Layout.bar() - 90.0)) < 1.0,
-		"the padel club, a phone held sideways, following someone: the pill above the bottom bar (%s)" % pill)
+		and absf(pill.position.y - (10.0 + Layout.insets.y)) < 1.0,
+		"the padel club, a phone held sideways, following someone: the pill under the top edge (%s)" % pill)
 	_check(hud.ticker.max_lines == 2, "the padel club, a phone held sideways, following someone: two ticker lines")
 	rig.follow(null)
 	await _settle(rig)
+
+
+## Padel's marks over the club (the champion's tag, the open challenge): none lies on another. Returns 1 when they would,
+## had none made way.
+func _marks_apart(po: PadelOffice, what: String) -> int:
+	var marks := po._marks()
+	_check(marks.size() == 2, "%s: the champion's tag and a challenge (%d marks)" % [what, marks.size()])
+	if marks.size() != 2:
+		return 0
+	var a := PadelOffice._now(marks[0])
+	var b := PadelOffice._now(marks[1])
+	_check(not a.intersects(b), "%s: \"%s\" and \"%s\" do not lie on each other (%s, %s)" % [what, marks[0]["text"], marks[1]["text"], a, b])
+	return 1 if (marks[0]["box"] as Rect2).intersects(marks[1]["box"]) else 0
 
 
 ## The invite card waits while the world's start shows (Hud.starting) and comes once it is gone (PadelOffice).
@@ -555,8 +575,8 @@ func _invite_waits(hud: Hud, po: PadelOffice) -> void:
 # --- the web office's places --------------------------------------------------------------------------------------
 
 ## On a phone and an iPad held sideways a follow's pill stands above the bottom bar (the web's bar + 90) and the hello
-## button above it (bar + 140), both shown.
-func _web_places(feed: String, what: String) -> void:
+## button above it (bar + 140), both shown; in a club (`top`) they stand under the top edge, the hello button first.
+func _web_places(feed: String, what: String, top := false) -> void:
 	var got := await _world(feed, what)
 	if got.is_empty():
 		return
@@ -578,10 +598,16 @@ func _web_places(feed: String, what: String) -> void:
 		var h := float((sc[1] as Vector2i).y)
 		var pill := hud._fol.get_global_rect()
 		var hello := hud._hello_btn.get_global_rect()
-		_check(hud._fol.visible and absf(pill.end.y - (h - Layout.bar() - 90.0)) < 1.0,
-			"%s, %s, following someone: the pill above the bottom bar, as the web office (%s)" % [what, sc[0], pill])
-		_check(hud._hello_btn.visible and hello.end.y <= pill.position.y + 0.5,
-			"%s, %s: the hello button shows, above the pill (%s)" % [what, sc[0], hello])
+		if top:
+			_check(hud._hello_btn.visible and absf(hello.position.y - (10.0 + Layout.insets.y)) < 1.0,
+				"%s, %s: the hello button under the top edge (%s)" % [what, sc[0], hello])
+			_check(hud._fol.visible and pill.position.y >= hello.end.y - 0.5 and pill.end.y < h * 0.4,
+				"%s, %s, following someone: the pill under the hello button, off the people (%s)" % [what, sc[0], pill])
+		else:
+			_check(hud._fol.visible and absf(pill.end.y - (h - Layout.bar() - 90.0)) < 1.0,
+				"%s, %s, following someone: the pill above the bottom bar, as the web office (%s)" % [what, sc[0], pill])
+			_check(hud._hello_btn.visible and hello.end.y <= pill.position.y + 0.5,
+				"%s, %s: the hello button shows, above the pill (%s)" % [what, sc[0], hello])
 		_check(hud.ticker.max_lines == 2, "%s, %s: the ticker keeps two lines (%d)" % [what, sc[0], hud.ticker.max_lines])
 		rig.follow(null)
 		hud._hello_for = ""

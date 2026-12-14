@@ -1,285 +1,462 @@
 [gd_resource type="Resource" script_class="ShaderCatalogue" format=3]
 
-[ext_resource type="Shader" path="res://app/cast/face.gdshader" id="1_0qyal"]
-[ext_resource type="Shader" path="res://app/office/ambient_glow.gdshader" id="2_ysqgv"]
-[ext_resource type="Shader" path="res://app/office/grade.gdshader" id="3_piu6a"]
-[ext_resource type="Shader" path="res://app/office/office_sky.gdshader" id="4_xg4rr"]
-[ext_resource type="Script" path="res://app/office/shader_catalogue.gd" id="5_8bxiw"]
+[ext_resource type="Shader" path="res://app/cast/face.gdshader" id="1_8bxiw"]
+[ext_resource type="Shader" path="res://app/office/ambient_glow.gdshader" id="2_ipxmy"]
+[ext_resource type="Shader" path="res://app/office/grade.gdshader" id="3_vqh3k"]
+[ext_resource type="Shader" path="res://app/office/office_sky.gdshader" id="4_p0cof"]
+[ext_resource type="Shader" path="res://app/soccer/match/soccer_ball.gdshader" id="5_e4voi"]
+[ext_resource type="Shader" path="res://app/soccer/turf/pitch_turf.gdshader" id="6_e5086"]
+[ext_resource type="Shader" path="res://app/soccer/turf/pitch_turf_blades.gdshader" id="7_pbn22"]
+[ext_resource type="Shader" path="res://app/soccer/turf/rough_grass.gdshader" id="8_uon12"]
+[ext_resource type="Script" path="res://app/office/shader_catalogue.gd" id="9_vgn3x"]
 
-[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_ipxmy"]
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_iaj0n"]
 
-[sub_resource type="ORMMaterial3D" id="ORMMaterial3D_vqh3k"]
+[sub_resource type="ORMMaterial3D" id="ORMMaterial3D_ed0vb"]
 resource_name = "painted_plaster_wall_tint_fff7ec"
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
-orm_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+orm_texture = SubResource("PlaceholderTexture2D_iaj0n")
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_filter = 5
 
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_p0cof"]
+[sub_resource type="ORMMaterial3D" id="ORMMaterial3D_02jyj"]
+resource_name = "wood_dark"
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+orm_texture = SubResource("PlaceholderTexture2D_iaj0n")
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
 
-[sub_resource type="Curve" id="Curve_e4voi"]
+[sub_resource type="ORMMaterial3D" id="ORMMaterial3D_ds84n"]
+resource_name = "bark"
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+orm_texture = SubResource("PlaceholderTexture2D_iaj0n")
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+distance_fade_mode = 2
+
+[sub_resource type="ORMMaterial3D" id="ORMMaterial3D_ujn2n"]
+resource_name = "house_roof"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+orm_texture = SubResource("PlaceholderTexture2D_iaj0n")
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_0if8q"]
+
+[sub_resource type="Curve" id="Curve_n5mra"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 2
 
-[sub_resource type="CurveTexture" id="CurveTexture_e5086"]
-curve = SubResource("Curve_e4voi")
+[sub_resource type="CurveTexture" id="CurveTexture_gmtid"]
+curve = SubResource("Curve_n5mra")
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_pbn22"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_dk4ml"]
 emission_shape = 1
 emission_sphere_radius = 1.0
-scale_curve = SubResource("CurveTexture_e5086")
-color_ramp = SubResource("GradientTexture1D_p0cof")
+scale_curve = SubResource("CurveTexture_gmtid")
+color_ramp = SubResource("GradientTexture1D_0if8q")
 
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_uon12"]
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_lap5g"]
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_vgn3x"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_7gvo5"]
 emission_shape = 3
 emission_box_extents = Vector3(1, 1, 1)
-color_ramp = SubResource("GradientTexture1D_uon12")
+color_ramp = SubResource("GradientTexture1D_lap5g")
 turbulence_enabled = true
 
-[sub_resource type="Curve" id="Curve_iaj0n"]
+[sub_resource type="Curve" id="Curve_rosmy"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 2
 
-[sub_resource type="CurveTexture" id="CurveTexture_ed0vb"]
-curve = SubResource("Curve_iaj0n")
+[sub_resource type="CurveTexture" id="CurveTexture_ekjkc"]
+curve = SubResource("Curve_rosmy")
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_02jyj"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_eyak7"]
 emission_shape = 3
 emission_box_extents = Vector3(1, 1, 1)
-scale_curve = SubResource("CurveTexture_ed0vb")
+scale_curve = SubResource("CurveTexture_ekjkc")
 
-[sub_resource type="GradientTexture1D" id="GradientTexture1D_ds84n"]
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_ccuss"]
 
-[sub_resource type="Curve" id="Curve_ujn2n"]
+[sub_resource type="Curve" id="Curve_odk7s"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
 point_count = 2
 
-[sub_resource type="CurveTexture" id="CurveTexture_0if8q"]
-curve = SubResource("Curve_ujn2n")
+[sub_resource type="CurveTexture" id="CurveTexture_bsg7y"]
+curve = SubResource("Curve_odk7s")
 
-[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_n5mra"]
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_1mw3i"]
 particle_flag_rotate_y = true
 emission_shape = 3
 emission_box_extents = Vector3(1, 1, 1)
-scale_curve = SubResource("CurveTexture_0if8q")
-color_initial_ramp = SubResource("GradientTexture1D_ds84n")
+scale_curve = SubResource("CurveTexture_bsg7y")
+color_initial_ramp = SubResource("GradientTexture1D_ccuss")
 collision_mode = 1
 collision_friction = 0.0
 collision_bounce = 0.0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gmtid"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kbqjg"]
 resource_name = "canvas_city_day"
 shading_mode = 0
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dk4ml"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1nneh"]
 shading_mode = 0
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lap5g"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ynwmi"]
 shading_mode = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7gvo5"]
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_opgud"]
+resource_name = "athlete_2"
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+metallic_texture = SubResource("PlaceholderTexture2D_iaj0n")
+metallic_texture_channel = 2
+roughness_texture = SubResource("PlaceholderTexture2D_iaj0n")
+roughness_texture_channel = 1
+emission_enabled = true
+emission_texture = SubResource("PlaceholderTexture2D_iaj0n")
+rim_enabled = true
+texture_filter = 5
+texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rosmy"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2x7vb"]
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sicn2"]
 resource_name = "canvas_wood_grain"
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_filter = 5
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ekjkc"]
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nn4kj"]
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eyak7"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_geb3v"]
 resource_name = "canvas_rug_2_tint_eee4da"
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_filter = 5
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ccuss"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_54y0i"]
+resource_name = "shirt"
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+rim_enabled = true
+texture_filter = 5
+texture_repeat = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7d5vd"]
 emission_enabled = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_odk7s"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ys3aw"]
 resource_name = "glow"
 emission_enabled = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bsg7y"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2c3kb"]
 resource_name = "paint_d8f03c_rough80_glow_9fbf10_e0p45"
 emission_enabled = true
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 uv1_triplanar = true
 uv1_world_triplanar = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1mw3i"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bim5q"]
 resource_name = "glow"
 emission_enabled = true
 rim_enabled = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kbqjg"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m1hfh"]
 resource_name = "screen_code"
 emission_enabled = true
 emission_operator = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1nneh"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r7n60"]
 emission_enabled = true
 emission_operator = 1
-emission_texture = SubResource("PlaceholderTexture2D_ipxmy")
+emission_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ynwmi"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_506is"]
 resource_name = "planter"
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_opgud"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jbsx0"]
 resource_name = "accent"
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2x7vb"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ggkfk"]
 resource_name = "paint_14161c_rough35_metal10"
 clearcoat_enabled = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sicn2"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5exii"]
 resource_name = "steel"
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nn4kj"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m6yxo"]
 resource_name = "paint_d79a3e_rough80"
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 uv1_triplanar = true
 uv1_world_triplanar = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_geb3v"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ck280"]
+resource_name = "shirt"
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+rim_enabled = true
+texture_filter = 5
+texture_repeat = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_slahg"]
 resource_name = "steel"
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 rim_enabled = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_54y0i"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_k4lqj"]
 resource_name = "fabric_f2efe6_rough80"
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 rim_enabled = true
 uv1_triplanar = true
 uv1_world_triplanar = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7d5vd"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_c4fuv"]
 resource_name = "screen"
 rim_enabled = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ys3aw"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kw8ct"]
 resource_name = "body"
 rim_enabled = true
 clearcoat_enabled = true
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2c3kb"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nsrv5"]
+resource_name = "window"
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+emission_enabled = true
+emission_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ue63n"]
+resource_name = "window_room"
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+emission_enabled = true
+emission_operator = 1
+emission_texture = SubResource("PlaceholderTexture2D_iaj0n")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lfahj"]
+resource_name = "rubber"
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1thfo"]
+resource_name = "bulb"
+vertex_color_use_as_albedo = true
+emission_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pkmlu"]
+resource_name = "led"
+vertex_color_use_as_albedo = true
+emission_enabled = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4b0c7"]
 vertex_color_use_as_albedo = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bim5q"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nueya"]
+resource_name = "note_white"
+vertex_color_use_as_albedo = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1lha1"]
+resource_name = "leaf_core"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4rt2e"]
+resource_name = "leaf_core"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+distance_fade_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0kpw5"]
+resource_name = "fabric"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gny4v"]
+resource_name = "hedge"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+distance_fade_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tuejo"]
+resource_name = "car_paint"
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_58o12"]
+resource_name = "led_boards"
+specular_mode = 2
+vertex_color_use_as_albedo = true
+emission_enabled = true
+emission_operator = 1
+emission_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_k6k5g"]
 cull_mode = 2
 shading_mode = 0
 vertex_color_use_as_albedo = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m1hfh"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y3cg4"]
 resource_name = "desk_lamp_arm_01_light"
 cull_mode = 2
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
-metallic_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+metallic_texture = SubResource("PlaceholderTexture2D_iaj0n")
 metallic_texture_channel = 2
-roughness_texture = SubResource("PlaceholderTexture2D_ipxmy")
+roughness_texture = SubResource("PlaceholderTexture2D_iaj0n")
 roughness_texture_channel = 1
 emission_enabled = true
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r7n60"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s60bh"]
 resource_name = "hanging_picture_frame_01_artwork"
 cull_mode = 2
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
-metallic_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+metallic_texture = SubResource("PlaceholderTexture2D_iaj0n")
 metallic_texture_channel = 2
-roughness_texture = SubResource("PlaceholderTexture2D_ipxmy")
+roughness_texture = SubResource("PlaceholderTexture2D_iaj0n")
 roughness_texture_channel = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_506is"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_prxib"]
 resource_name = "wooden_bookshelf_worn"
 cull_mode = 2
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
-metallic_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+metallic_texture = SubResource("PlaceholderTexture2D_iaj0n")
 metallic_texture_channel = 2
-roughness_texture = SubResource("PlaceholderTexture2D_ipxmy")
+roughness_texture = SubResource("PlaceholderTexture2D_iaj0n")
 roughness_texture_channel = 1
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jbsx0"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gxxqs"]
 cull_mode = 2
 emission_enabled = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ggkfk"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mohy6"]
 resource_name = "wings"
 cull_mode = 2
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5exii"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jsjl6"]
+resource_name = "flag"
+cull_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+normal_enabled = true
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_brfrj"]
 transparency = 1
 shading_mode = 0
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m6yxo"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_68k0m"]
 resource_name = "canvas_clouds"
 transparency = 1
 shading_mode = 0
 disable_fog = true
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ck280"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6dreq"]
 transparency = 1
 shading_mode = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_slahg"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_m7yph"]
 transparency = 1
 shading_mode = 0
 vertex_color_use_as_albedo = true
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 billboard_mode = 3
 billboard_keep_scale = true
 particles_anim_h_frames = 1
 particles_anim_v_frames = 1
 particles_anim_loop = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_k4lqj"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4jsgq"]
+resource_name = "led_mask"
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_reu5y"]
 transparency = 1
 shading_mode = 0
 vertex_color_use_as_albedo = true
 vertex_color_is_srgb = true
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_c4fuv"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_21vaj"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+texture_filter = 5
+texture_repeat = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5i6sv"]
 transparency = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kw8ct"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_613t5"]
 transparency = 1
 cull_mode = 2
 shading_mode = 0
@@ -289,65 +466,109 @@ texture_repeat = false
 billboard_mode = 1
 billboard_keep_scale = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nsrv5"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iyuvv"]
 resource_name = "glass_front_dfe9ff_op50"
 transparency = 1
 cull_mode = 2
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ue63n"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4dm28"]
 transparency = 1
 cull_mode = 2
 emission_enabled = true
 rim_enabled = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lfahj"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ax0ki"]
 resource_name = "glass_9ccaff_op12"
 transparency = 1
 cull_mode = 2
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1thfo"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cklq0"]
+resource_name = "net"
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fnph8"]
+resource_name = "glass"
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+rim_enabled = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_163iq"]
+resource_name = "perspex"
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l6nkl"]
+resource_name = "house_glass"
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+rim_enabled = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_00skd"]
 transparency = 1
 cull_mode = 2
 vertex_color_use_as_albedo = true
 vertex_color_is_srgb = true
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pkmlu"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_thxne"]
 transparency = 1
 blend_mode = 1
 shading_mode = 0
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 billboard_mode = 1
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4b0c7"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jfhlq"]
 transparency = 1
 blend_mode = 1
 shading_mode = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nueya"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i3ikn"]
 transparency = 1
 blend_mode = 1
 shading_mode = 0
 vertex_color_use_as_albedo = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1lha1"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_d2xew"]
+resource_name = "glow"
+transparency = 1
+blend_mode = 1
+disable_fog = true
+emission_enabled = true
+emission_operator = 1
+emission_texture = SubResource("PlaceholderTexture2D_iaj0n")
+disable_receive_shadows = true
+billboard_mode = 1
+billboard_keep_scale = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pitvt"]
 transparency = 1
 blend_mode = 1
 depth_draw_mode = 2
 shading_mode = 0
 disable_fog = true
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 disable_receive_shadows = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4rt2e"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uy2pq"]
 transparency = 1
 blend_mode = 1
 depth_draw_mode = 2
 shading_mode = 0
 disable_fog = true
 vertex_color_use_as_albedo = true
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 disable_receive_shadows = true
 billboard_mode = 3
 billboard_keep_scale = true
@@ -355,23 +576,23 @@ particles_anim_h_frames = 1
 particles_anim_v_frames = 1
 particles_anim_loop = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0kpw5"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_erdua"]
 transparency = 1
 blend_mode = 1
 cull_mode = 2
 shading_mode = 0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gny4v"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gv3ja"]
 transparency = 1
 blend_mode = 1
 cull_mode = 2
 depth_draw_mode = 2
 shading_mode = 0
 disable_fog = true
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 disable_receive_shadows = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tuejo"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_df5gu"]
 transparency = 2
 alpha_scissor_threshold = 0.5
 alpha_antialiasing_mode = 0
@@ -382,7 +603,7 @@ albedo_texture_msdf = true
 texture_filter = 5
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_58o12"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tw7d5"]
 transparency = 2
 alpha_scissor_threshold = 0.5
 alpha_antialiasing_mode = 0
@@ -392,80 +613,114 @@ vertex_color_is_srgb = true
 texture_filter = 5
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_k6k5g"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eb67a"]
 transparency = 2
 alpha_scissor_threshold = 0.5
 alpha_antialiasing_mode = 0
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_y3cg4"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1602h"]
+resource_name = "crest"
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 0
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lik5l"]
 resource_name = "potted_plant_02_leaves"
 transparency = 2
 alpha_scissor_threshold = 0.5
 alpha_antialiasing_mode = 0
 cull_mode = 2
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
-metallic_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+metallic_texture = SubResource("PlaceholderTexture2D_iaj0n")
 metallic_texture_channel = 2
-roughness_texture = SubResource("PlaceholderTexture2D_ipxmy")
+roughness_texture = SubResource("PlaceholderTexture2D_iaj0n")
 roughness_texture_channel = 1
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s60bh"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aji3c"]
+resource_name = "leaf_cards"
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 1
+alpha_antialiasing_edge = 0.3
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+backlight_enabled = true
+texture_filter = 5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g8hon"]
+resource_name = "leaf_cards"
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 1
+alpha_antialiasing_edge = 0.3
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+backlight_enabled = true
+texture_filter = 5
+distance_fade_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vlxyb"]
 resource_name = "canvas_rug_round_tint_eee4da"
 transparency = 4
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_filter = 5
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_prxib"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4nhyb"]
 resource_name = "liquid"
 transparency = 4
 emission_enabled = true
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gxxqs"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l4m1c"]
 resource_name = "standing_picture_frame_01_glass"
 transparency = 4
 cull_mode = 2
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
-metallic_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
+metallic_texture = SubResource("PlaceholderTexture2D_iaj0n")
 metallic_texture_channel = 2
-roughness_texture = SubResource("PlaceholderTexture2D_ipxmy")
+roughness_texture = SubResource("PlaceholderTexture2D_iaj0n")
 roughness_texture_channel = 1
 normal_enabled = true
-normal_texture = SubResource("PlaceholderTexture2D_ipxmy")
+normal_texture = SubResource("PlaceholderTexture2D_iaj0n")
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mohy6"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7d7y8"]
 resource_name = "canvas_net"
 transparency = 4
 cull_mode = 2
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_filter = 5
 texture_repeat = false
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jsjl6"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_s5758"]
 resource_name = "canvas_fence"
 transparency = 4
 cull_mode = 2
-albedo_texture = SubResource("PlaceholderTexture2D_ipxmy")
+albedo_texture = SubResource("PlaceholderTexture2D_iaj0n")
 texture_filter = 5
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_brfrj"]
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nfswx"]
 resource_name = "glass_d9b98a_op85"
 transparency = 4
 cull_mode = 2
 
-[sub_resource type="Shader" id="Shader_68k0m"]
+[sub_resource type="Shader" id="Shader_5lsql"]
 code = "shader_type canvas_item;
 void fragment(){ float d = length(UV - 0.5) * 2.0; COLOR.a *= 1.0 - smoothstep(0.82, 1.0, d); }"
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_6dreq"]
-shader = SubResource("Shader_68k0m")
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_wvwyu"]
+shader = SubResource("Shader_5lsql")
 
-[sub_resource type="Shader" id="Shader_m7yph"]
+[sub_resource type="Shader" id="Shader_jsble"]
 code = "
 shader_type spatial;
 render_mode cull_disabled;
@@ -478,11 +733,11 @@ void fragment() {
 }
 "
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_4jsgq"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hdrur"]
 render_priority = 0
-shader = SubResource("Shader_m7yph")
+shader = SubResource("Shader_jsble")
 
-[sub_resource type="Shader" id="Shader_reu5y"]
+[sub_resource type="Shader" id="Shader_8lp74"]
 code = "
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
@@ -514,11 +769,11 @@ void fragment() {
 }
 "
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_21vaj"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_f24of"]
 render_priority = 0
-shader = SubResource("Shader_reu5y")
+shader = SubResource("Shader_8lp74")
 
-[sub_resource type="Shader" id="Shader_5i6sv"]
+[sub_resource type="Shader" id="Shader_1j02o"]
 code = "
 shader_type spatial;
 render_mode cull_disabled;
@@ -534,12 +789,12 @@ void fragment() {
 }
 "
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_613t5"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_egehq"]
 render_priority = 0
-shader = SubResource("Shader_5i6sv")
+shader = SubResource("Shader_1j02o")
 shader_parameter/cells = null
 
-[sub_resource type="Shader" id="Shader_iyuvv"]
+[sub_resource type="Shader" id="Shader_dv3di"]
 code = "
 shader_type canvas_item;
 void fragment() {
@@ -551,10 +806,10 @@ void fragment() {
 }
 "
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_4dm28"]
-shader = SubResource("Shader_iyuvv")
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_p31ib"]
+shader = SubResource("Shader_dv3di")
 
-[sub_resource type="Shader" id="Shader_ax0ki"]
+[sub_resource type="Shader" id="Shader_k6awf"]
 code = "shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
 uniform vec4 colour : source_color = vec4(1.0, 0.78, 0.25, 1.0);
@@ -566,15 +821,22 @@ void fragment() {
 }
 "
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_cklq0"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_onvog"]
 render_priority = 0
-shader = SubResource("Shader_ax0ki")
+shader = SubResource("Shader_k6awf")
 shader_parameter/colour = null
 shader_parameter/strength = null
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_fnph8"]
+[sub_resource type="Shader" id="Shader_o2a44"]
+code = "shader_type canvas_item;
+void fragment(){ float d = length(UV - 0.5) * 2.0; COLOR.a *= 1.0 - smoothstep(0.8, 1.0, d); }"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_nmfe8"]
+shader = SubResource("Shader_o2a44")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_1teyp"]
 render_priority = 0
-shader = ExtResource("1_0qyal")
+shader = ExtResource("1_8bxiw")
 shader_parameter/grid = null
 shader_parameter/split_v = null
 shader_parameter/upper_from = null
@@ -586,9 +848,9 @@ shader_parameter/lower_mix = null
 shader_parameter/roughness = null
 shader_parameter/feather = null
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_163iq"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ijqv0"]
 render_priority = 0
-shader = ExtResource("2_ysqgv")
+shader = ExtResource("2_ipxmy")
 shader_parameter/albedo = null
 shader_parameter/emission = null
 shader_parameter/roughness = null
@@ -599,13 +861,13 @@ shader_parameter/wave = null
 shader_parameter/phase_xz = null
 shader_parameter/phase_around = null
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_l6nkl"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6ev23"]
 render_priority = 0
-shader = ExtResource("3_piu6a")
+shader = ExtResource("3_vqh3k")
 shader_parameter/vignette = null
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_00skd"]
-shader = ExtResource("4_xg4rr")
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ujwpn"]
+shader = ExtResource("4_p0cof")
 shader_parameter/hdri_energy = null
 shader_parameter/hdri_rotation = null
 shader_parameter/hemi_sky = null
@@ -617,6 +879,118 @@ shader_parameter/bg_bottom = null
 shader_parameter/bg_mid_at = null
 shader_parameter/bg_energy = null
 
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8fp4p"]
+render_priority = 0
+shader = ExtResource("5_e4voi")
+shader_parameter/white = null
+shader_parameter/dark = null
+shader_parameter/patch = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rpxbu"]
+render_priority = 0
+shader = ExtResource("6_e5086")
+shader_parameter/pitch_size = null
+shader_parameter/run_off = null
+shader_parameter/line_w = null
+shader_parameter/circle_r = null
+shader_parameter/penalty_area = null
+shader_parameter/goal_area = null
+shader_parameter/penalty_spot = null
+shader_parameter/corner_r = null
+shader_parameter/tile_m = null
+shader_parameter/tile_b = null
+shader_parameter/lite = null
+shader_parameter/grass_tint = null
+shader_parameter/grass_gain = null
+shader_parameter/patches = null
+shader_parameter/stripe_w = null
+shader_parameter/check_pattern = null
+shader_parameter/stripe_view = null
+shader_parameter/stripe_tone = null
+shader_parameter/stripe_rough = null
+shader_parameter/lean_tilt = null
+shader_parameter/wear = null
+shader_parameter/soil = null
+shader_parameter/chalk = null
+shader_parameter/chalk_soft = null
+shader_parameter/evening = null
+shader_parameter/evening_tint = null
+shader_parameter/pitch_centre = null
+shader_parameter/pitch_yaw = null
+shader_parameter/sink = null
+shader_parameter/detail = null
+shader_parameter/detail_far = null
+shader_parameter/normal_depth = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_y1gas"]
+render_priority = 0
+shader = ExtResource("7_pbn22")
+shader_parameter/pitch_size = null
+shader_parameter/run_off = null
+shader_parameter/line_w = null
+shader_parameter/circle_r = null
+shader_parameter/penalty_area = null
+shader_parameter/goal_area = null
+shader_parameter/penalty_spot = null
+shader_parameter/corner_r = null
+shader_parameter/tile_m = null
+shader_parameter/tile_b = null
+shader_parameter/lite = null
+shader_parameter/grass_tint = null
+shader_parameter/grass_gain = null
+shader_parameter/patches = null
+shader_parameter/stripe_w = null
+shader_parameter/check_pattern = null
+shader_parameter/stripe_view = null
+shader_parameter/stripe_tone = null
+shader_parameter/stripe_rough = null
+shader_parameter/lean_tilt = null
+shader_parameter/wear = null
+shader_parameter/soil = null
+shader_parameter/chalk = null
+shader_parameter/chalk_soft = null
+shader_parameter/evening = null
+shader_parameter/evening_tint = null
+shader_parameter/focus = null
+shader_parameter/patch_r = null
+shader_parameter/blade_h = null
+shader_parameter/tuft = null
+shader_parameter/lean_reach = null
+shader_parameter/min_px = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_yl7g3"]
+render_priority = 0
+shader = ExtResource("8_uon12")
+shader_parameter/wear_rect = null
+shader_parameter/lite = null
+shader_parameter/tile_m = null
+shader_parameter/tile_b = null
+shader_parameter/grain = null
+shader_parameter/desaturate = null
+shader_parameter/grey_tint = null
+shader_parameter/gain = null
+shader_parameter/shade = null
+shader_parameter/tussocks = null
+shader_parameter/clover = null
+shader_parameter/dry = null
+shader_parameter/straw = null
+shader_parameter/soil = null
+shader_parameter/wear = null
+shader_parameter/normal_depth = null
+shader_parameter/turf_frame = null
+shader_parameter/turf_half = null
+shader_parameter/turf_tint = null
+shader_parameter/turf_evening = null
+shader_parameter/edge_blend = null
+shader_parameter/edge_mix = null
+shader_parameter/evening = null
+shader_parameter/night_lift = null
+shader_parameter/night_grey = null
+shader_parameter/night_tint = null
+shader_parameter/pools = null
+shader_parameter/pool_colour = null
+shader_parameter/pool_grey = null
+
 [resource]
-script = ExtResource("5_8bxiw")
-materials = Array[Material]([SubResource("ORMMaterial3D_vqh3k"), SubResource("ParticleProcessMaterial_pbn22"), SubResource("ParticleProcessMaterial_vgn3x"), SubResource("ParticleProcessMaterial_02jyj"), SubResource("ParticleProcessMaterial_n5mra"), SubResource("StandardMaterial3D_gmtid"), SubResource("StandardMaterial3D_dk4ml"), SubResource("StandardMaterial3D_lap5g"), SubResource("StandardMaterial3D_7gvo5"), SubResource("StandardMaterial3D_rosmy"), SubResource("StandardMaterial3D_ekjkc"), SubResource("StandardMaterial3D_eyak7"), SubResource("StandardMaterial3D_ccuss"), SubResource("StandardMaterial3D_odk7s"), SubResource("StandardMaterial3D_bsg7y"), SubResource("StandardMaterial3D_1mw3i"), SubResource("StandardMaterial3D_kbqjg"), SubResource("StandardMaterial3D_1nneh"), SubResource("StandardMaterial3D_ynwmi"), SubResource("StandardMaterial3D_opgud"), SubResource("StandardMaterial3D_2x7vb"), SubResource("StandardMaterial3D_sicn2"), SubResource("StandardMaterial3D_nn4kj"), SubResource("StandardMaterial3D_geb3v"), SubResource("StandardMaterial3D_54y0i"), SubResource("StandardMaterial3D_7d5vd"), SubResource("StandardMaterial3D_ys3aw"), SubResource("StandardMaterial3D_2c3kb"), SubResource("StandardMaterial3D_bim5q"), SubResource("StandardMaterial3D_m1hfh"), SubResource("StandardMaterial3D_r7n60"), SubResource("StandardMaterial3D_506is"), SubResource("StandardMaterial3D_jbsx0"), SubResource("StandardMaterial3D_ggkfk"), SubResource("StandardMaterial3D_5exii"), SubResource("StandardMaterial3D_m6yxo"), SubResource("StandardMaterial3D_ck280"), SubResource("StandardMaterial3D_slahg"), SubResource("StandardMaterial3D_k4lqj"), SubResource("StandardMaterial3D_c4fuv"), SubResource("StandardMaterial3D_kw8ct"), SubResource("StandardMaterial3D_nsrv5"), SubResource("StandardMaterial3D_ue63n"), SubResource("StandardMaterial3D_lfahj"), SubResource("StandardMaterial3D_1thfo"), SubResource("StandardMaterial3D_pkmlu"), SubResource("StandardMaterial3D_4b0c7"), SubResource("StandardMaterial3D_nueya"), SubResource("StandardMaterial3D_1lha1"), SubResource("StandardMaterial3D_4rt2e"), SubResource("StandardMaterial3D_0kpw5"), SubResource("StandardMaterial3D_gny4v"), SubResource("StandardMaterial3D_tuejo"), SubResource("StandardMaterial3D_58o12"), SubResource("StandardMaterial3D_k6k5g"), SubResource("StandardMaterial3D_y3cg4"), SubResource("StandardMaterial3D_s60bh"), SubResource("StandardMaterial3D_prxib"), SubResource("StandardMaterial3D_gxxqs"), SubResource("StandardMaterial3D_mohy6"), SubResource("StandardMaterial3D_jsjl6"), SubResource("StandardMaterial3D_brfrj"), SubResource("ShaderMaterial_6dreq"), SubResource("ShaderMaterial_4jsgq"), SubResource("ShaderMaterial_21vaj"), SubResource("ShaderMaterial_613t5"), SubResource("ShaderMaterial_4dm28"), SubResource("ShaderMaterial_cklq0"), SubResource("ShaderMaterial_fnph8"), SubResource("ShaderMaterial_163iq"), SubResource("ShaderMaterial_l6nkl"), SubResource("ShaderMaterial_00skd")])
+script = ExtResource("9_vgn3x")
+materials = Array[Material]([SubResource("ORMMaterial3D_ed0vb"), SubResource("ORMMaterial3D_02jyj"), SubResource("ORMMaterial3D_ds84n"), SubResource("ORMMaterial3D_ujn2n"), SubResource("ParticleProcessMaterial_dk4ml"), SubResource("ParticleProcessMaterial_7gvo5"), SubResource("ParticleProcessMaterial_eyak7"), SubResource("ParticleProcessMaterial_1mw3i"), SubResource("StandardMaterial3D_kbqjg"), SubResource("StandardMaterial3D_1nneh"), SubResource("StandardMaterial3D_ynwmi"), SubResource("StandardMaterial3D_opgud"), SubResource("StandardMaterial3D_2x7vb"), SubResource("StandardMaterial3D_sicn2"), SubResource("StandardMaterial3D_nn4kj"), SubResource("StandardMaterial3D_geb3v"), SubResource("StandardMaterial3D_54y0i"), SubResource("StandardMaterial3D_7d5vd"), SubResource("StandardMaterial3D_ys3aw"), SubResource("StandardMaterial3D_2c3kb"), SubResource("StandardMaterial3D_bim5q"), SubResource("StandardMaterial3D_m1hfh"), SubResource("StandardMaterial3D_r7n60"), SubResource("StandardMaterial3D_506is"), SubResource("StandardMaterial3D_jbsx0"), SubResource("StandardMaterial3D_ggkfk"), SubResource("StandardMaterial3D_5exii"), SubResource("StandardMaterial3D_m6yxo"), SubResource("StandardMaterial3D_ck280"), SubResource("StandardMaterial3D_slahg"), SubResource("StandardMaterial3D_k4lqj"), SubResource("StandardMaterial3D_c4fuv"), SubResource("StandardMaterial3D_kw8ct"), SubResource("StandardMaterial3D_nsrv5"), SubResource("StandardMaterial3D_ue63n"), SubResource("StandardMaterial3D_lfahj"), SubResource("StandardMaterial3D_1thfo"), SubResource("StandardMaterial3D_pkmlu"), SubResource("StandardMaterial3D_4b0c7"), SubResource("StandardMaterial3D_nueya"), SubResource("StandardMaterial3D_1lha1"), SubResource("StandardMaterial3D_4rt2e"), SubResource("StandardMaterial3D_0kpw5"), SubResource("StandardMaterial3D_gny4v"), SubResource("StandardMaterial3D_tuejo"), SubResource("StandardMaterial3D_58o12"), SubResource("StandardMaterial3D_k6k5g"), SubResource("StandardMaterial3D_y3cg4"), SubResource("StandardMaterial3D_s60bh"), SubResource("StandardMaterial3D_prxib"), SubResource("StandardMaterial3D_gxxqs"), SubResource("StandardMaterial3D_mohy6"), SubResource("StandardMaterial3D_jsjl6"), SubResource("StandardMaterial3D_brfrj"), SubResource("StandardMaterial3D_68k0m"), SubResource("StandardMaterial3D_6dreq"), SubResource("StandardMaterial3D_m7yph"), SubResource("StandardMaterial3D_4jsgq"), SubResource("StandardMaterial3D_reu5y"), SubResource("StandardMaterial3D_21vaj"), SubResource("StandardMaterial3D_5i6sv"), SubResource("StandardMaterial3D_613t5"), SubResource("StandardMaterial3D_iyuvv"), SubResource("StandardMaterial3D_4dm28"), SubResource("StandardMaterial3D_ax0ki"), SubResource("StandardMaterial3D_cklq0"), SubResource("StandardMaterial3D_fnph8"), SubResource("StandardMaterial3D_163iq"), SubResource("StandardMaterial3D_l6nkl"), SubResource("StandardMaterial3D_00skd"), SubResource("StandardMaterial3D_thxne"), SubResource("StandardMaterial3D_jfhlq"), SubResource("StandardMaterial3D_i3ikn"), SubResource("StandardMaterial3D_d2xew"), SubResource("StandardMaterial3D_pitvt"), SubResource("StandardMaterial3D_uy2pq"), SubResource("StandardMaterial3D_erdua"), SubResource("StandardMaterial3D_gv3ja"), SubResource("StandardMaterial3D_df5gu"), SubResource("StandardMaterial3D_tw7d5"), SubResource("StandardMaterial3D_eb67a"), SubResource("StandardMaterial3D_1602h"), SubResource("StandardMaterial3D_lik5l"), SubResource("StandardMaterial3D_aji3c"), SubResource("StandardMaterial3D_g8hon"), SubResource("StandardMaterial3D_vlxyb"), SubResource("StandardMaterial3D_4nhyb"), SubResource("StandardMaterial3D_l4m1c"), SubResource("StandardMaterial3D_7d7y8"), SubResource("StandardMaterial3D_s5758"), SubResource("StandardMaterial3D_nfswx"), SubResource("ShaderMaterial_wvwyu"), SubResource("ShaderMaterial_hdrur"), SubResource("ShaderMaterial_f24of"), SubResource("ShaderMaterial_egehq"), SubResource("ShaderMaterial_p31ib"), SubResource("ShaderMaterial_onvog"), SubResource("ShaderMaterial_nmfe8"), SubResource("ShaderMaterial_1teyp"), SubResource("ShaderMaterial_ijqv0"), SubResource("ShaderMaterial_6ev23"), SubResource("ShaderMaterial_ujwpn"), SubResource("ShaderMaterial_8fp4p"), SubResource("ShaderMaterial_rpxbu"), SubResource("ShaderMaterial_y1gas"), SubResource("ShaderMaterial_yl7g3")])

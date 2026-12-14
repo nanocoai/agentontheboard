@@ -2096,20 +2096,23 @@ func _scene() -> Node3D:
 const LOOK := {
 	"exposure": 1.0,
 	"hdri": {"slug": "kloofendal_48d_partly_cloudy_puresky", "source": "Poly Haven (CC0)", "intensity": 0.36,
-		"evening_scale": {"objects": 0.25}},
+		"evening_scale": {"objects": 0.25, "live": 0.62}},
 	"bloom": {"day": [0.16, 0.4, 1.9], "evening": [0.62, 0.55, 0.9]},
-	"grade": {"vignette": 0.2, "vignette_evening_add": 0.14, "tint": [1.03, 1.0, 0.95]},
+	"grade": {"vignette": 0.2, "vignette_evening_add": 0.1, "tint": [1.03, 1.0, 0.95]},
 	"background": {"stops": [0, 0.55, 1], "day": ["#5d9bd8", "#a7cdee", "#e4eef3"], "evening": ["#0d1330", "#2a2752", "#6a3d58"]},
 	"fog": {"near": 110.0, "far": 280.0, "day": "#d9e5ec", "evening": "#1a1a34"},
 	"evening": {"ease_rate_per_s": 2.2},
 }
 ## The sun: a late afternoon's, low (32 degrees up) and warm, so the courts' frames and the trees cast long shadows
 const SUN := {"id": "sun", "type": "directional", "position": [-26, 23.5, 21], "target": [0, 0, -6],
-	"day": {"colour": "#ffe6c2", "intensity": 4.3}, "evening": {"colour": "#9fb4ff", "intensity": 0.5}}
+	"day": {"colour": "#ffe6c2", "intensity": 4.3}, "evening": {"colour": "#9fb4ff", "intensity": 0.5},
+	"evening_live": {"colour": "#bccaff", "intensity": 2.4}}
 const FILL := {"id": "window_fill", "type": "directional", "position": [24, 12, -14], "target": [0, 0, -6],
-	"day": {"colour": "#ffe2c0", "intensity": 0.5}, "evening": {"colour": "#5d6fb8", "intensity": 0.2}}
+	"day": {"colour": "#ffe2c0", "intensity": 0.5}, "evening": {"colour": "#5d6fb8", "intensity": 0.2},
+	"evening_live": {"colour": "#9aaae4", "intensity": 1.15}}
 const SKY := {"id": "sky", "type": "hemisphere", "day": {"colour": "#d8e8f6", "ground_colour": "#6f7d4a", "intensity": 0.55},
-	"evening": {"colour": "#4a5a96", "ground_colour": "#161c10", "intensity": 0.3}}
+	"evening": {"colour": "#4a5a96", "ground_colour": "#161c10", "intensity": 0.3},
+	"evening_live": {"colour": "#8898ce", "ground_colour": "#323c2c", "intensity": 0.9}}
 
 
 ## One bake per time of day: the sun's bounce, the sky's colour, and in the evening the lamps (direct and bounce).

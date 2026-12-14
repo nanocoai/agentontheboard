@@ -195,11 +195,13 @@ export class Store {
   }
   boardThread(id: string): BoardThreadRow | null { const r = this.get('SELECT * FROM board_threads WHERE id = ?', id); return r ? this.rowThread(r) : null; }
   /** Threads with activity at or after `since` (newest activity first), at most `limit`; `before`: after this one in
-   *  that order; `state`: only open or only resolved ones. */
-  boardThreads(since: string, limit: number, before?: { at: string; id: string } | null, state?: 'open' | 'resolved' | null): BoardThreadRow[] {
+   *  that order; `state`: only open or only resolved ones; `but`: none of these (a condition on board_threads of the
+   *  caller's own, with nothing to bind). */
+  boardThreads(since: string, limit: number, before?: { at: string; id: string } | null, state?: 'open' | 'resolved' | null, but = ''): BoardThreadRow[] {
     const where = ['updated_at >= ?'], p: SqlValue[] = [since];
     if (before) { where.push('(updated_at < ? OR (updated_at = ? AND id < ?))'); p.push(before.at, before.at, before.id); }
     if (state) { where.push('state = ?'); p.push(state); }
+    if (but) where.push(`NOT ${but}`);
     return this.all(`SELECT * FROM board_threads WHERE ${where.join(' AND ')} ORDER BY updated_at DESC, id DESC LIMIT ?`, ...p, limit).map((r) => this.rowThread(r));
   }
   /** These threads (any order; ids that are gone are left out), read 100 at a time (a world's SQL binds at most 100

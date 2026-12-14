@@ -9,12 +9,15 @@
 // export, and before an old build is served, index.pck must hold nothing the preset leaves out whole or by name, nor
 // a byte copy of it under another path (web_holds.mjs; Node 22.18 or later), and must hold the text server's break
 // data (holdsTextData), else it fails and the build is removed.
+// Each export also changes the loader in index.js, so that the page holds index.pck once, not two to three times
+// (web_loader.mjs); when the places to change are not there, it fails and the build is removed.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPck, withFile } from '../../server/src/pck.ts';
 import { heldBytes, heldCopies, heldFiles, webHolds } from './web_holds.mjs';
+import { packOnce } from './web_loader.mjs';
 import { serveDir } from './web_serve.mjs';
 
 const argv = process.argv.slice(2);
@@ -78,6 +81,12 @@ if (!has('no-export')) {
   if (r.error || r.status !== 0 || !existsSync(join(out, 'index.pck'))) {
     console.log(log.split('\n').slice(-40).join('\n'));
     console.error(`web: the export failed (${r.error ? r.error.message : `exit ${r.status}`})`);
+    process.exit(1);
+  }
+  const js = join(out, 'index.js');
+  try { writeFileSync(js, packOnce(readFileSync(js, 'utf8'))); } catch (e) {
+    rmSync(out, { recursive: true, force: true });
+    console.error(`web: ${e.message}. The build is removed`);
     process.exit(1);
   }
   const mb = (f) => (statSync(join(out, f)).size / 1e6).toFixed(1);

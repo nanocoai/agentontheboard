@@ -47,7 +47,7 @@ var thread_error := ""
 var _thread_seq := 0
 
 # writes and drafts
-var busy := ""                 ## the write under way: post, reply, approve, resolve or reopen; "" when none
+var busy := ""                 ## the write under way: post, reply, approve, resolve, reopen or reject; "" when none
 var write_error := ""
 var draft_title := ""
 var draft_body := ""
@@ -300,6 +300,22 @@ func can_approve() -> bool:
 	return can("approve")
 
 
+## A thread's proof (spec/docs/board.md, Proof: somebody's activity), {} on any other thread. In a list it is the state
+## with the minutes, the kind and the day; in the thread itself the rest too.
+static func proof_of(t: Dictionary) -> Dictionary:
+	return t.get("proof") if typeof(t.get("proof")) == TYPE_DICTIONARY else {}
+
+
+## The open thread's proof.
+func proof() -> Dictionary:
+	return proof_of(thread)
+
+
+## Whether a thread is a proof that is not decided yet: the check reads it, or it waits for approval.
+static func proof_waits(t: Dictionary) -> bool:
+	return text_of(proof_of(t).get("state")) in ["checking", "held"]
+
+
 ## The thread's replies, oldest first (the posts in its answer that are posts).
 func posts() -> Array:
 	var v: Variant = thread.get("posts")
@@ -326,6 +342,12 @@ func _update_row(t: Dictionary) -> void:
 			for k: String in ["title", "state", "author", "ask", "waiting_on", "replies", "updated_at", "resolved_at", "resolved_by", "url"]:
 				if t.has(k):
 					row[k] = t[k]
+			if not proof_of(t).is_empty():   # as a list has it: what a check said stays with the thread
+				var p := proof_of(t)
+				row["proof"] = {}
+				for k: String in ["state", "minutes", "kind", "date"]:
+					if p.has(k):
+						row["proof"][k] = p[k]
 			threads[i] = row
 
 
@@ -394,7 +416,7 @@ func send_reply(approve := false) -> bool:
 	var text := reply_draft().strip_edges()
 	var why := ""
 	if approve and not can_approve():
-		why = "Only the people this thread asks can approve it."
+		why = "Only the people this thread asks can approve it." if proof().is_empty() else WorldWords.of("Only an admin or a teammate can approve a proof.")
 	elif text.is_empty() and not approve:
 		why = "Write a reply first."
 	elif text.length() > limit("reply", 10000):
@@ -422,11 +444,21 @@ func send_reply(approve := false) -> bool:
 
 ## Resolves the open thread (resolve true) or opens it again.
 func set_resolved(resolve: bool) -> bool:
+	var what := "resolve" if resolve else "reopen"
+	return await _change(what, BoardApi.thread_path(thread_id, what))
+
+
+## An admin rejects the open thread's proof: it does not count, or counts no more, and nobody can approve it after.
+func reject() -> bool:
+	return await _change("reject", BoardApi.reject_path(thread_id))
+
+
+## A change of the open thread without words; its answer is the thread as it is now.
+func _change(kind: String, path: String) -> bool:
 	if not busy.is_empty() or thread_id.is_empty():
 		return false
 	var id := thread_id
-	var r: Dictionary = await _write("resolve" if resolve else "reopen", HTTPClient.METHOD_POST,
-		BoardApi.thread_path(id, "resolve" if resolve else "reopen"), null)
+	var r: Dictionary = await _write(kind, HTTPClient.METHOD_POST, path, null)
 	if not r["ok"]:
 		return false
 	if thread_id == id:
@@ -443,11 +475,14 @@ func _write(kind: String, method: int, path: String, body: Variant) -> Dictionar
 	busy = kind
 	write_error = ""
 	changed.emit("write")
+	var id := thread_id
 	var r: Dictionary = await send.call(method, path, body)
 	busy = ""
 	if not r["ok"]:
 		write_error = String(r["message"])
 	changed.emit("write")
+	if kind in ["approve", "reject"] and int(r.get("status", 0)) in [403, 409] and thread_id == id:
+		load_thread()   # somebody was faster, or the thread changed: it shows how it stands now, under the reason
 	return r
 
 

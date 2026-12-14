@@ -132,23 +132,37 @@ export function iccTags(p: Buffer): Array<{ sig: string; type: string; data: Buf
 }
 
 // ---- EXIF ----
-/** A TIFF block (big-endian) like a camera's: its maker, the orientation, the time, and a GPS IFD with a place. */
-function exifTiff(orientation: number): Buffer {
+/** A TIFF block like a camera's: its maker, the orientation, the time, and a GPS IFD with a place. Big-endian, as an
+ *  iPhone writes it, or `little`, as many Android phones do. */
+function exifTiff(orientation: number, little = false): Buffer {
   const b = Buffer.alloc(123);
-  const entry = (at: number, tag: number, type: number, n: number, value: number): void => { b.writeUInt16BE(tag, at); b.writeUInt16BE(type, at + 2); b.writeUInt32BE(n, at + 4); b.writeUInt32BE(value, at + 8); };
-  b.write('MM', 0, 'latin1'); b.writeUInt16BE(42, 2); b.writeUInt32BE(8, 4);
-  b.writeUInt16BE(4, 8);
+  const u16 = (v: number, at: number): void => { if (little) b.writeUInt16LE(v, at); else b.writeUInt16BE(v, at); };
+  const u32 = (v: number, at: number): void => { if (little) b.writeUInt32LE(v, at); else b.writeUInt32BE(v, at); };
+  const entry = (at: number, tag: number, type: number, n: number, value: number): void => { u16(tag, at); u16(type, at + 2); u32(n, at + 4); u32(value, at + 8); };
+  b.write(little ? 'II' : 'MM', 0, 'latin1'); u16(42, 2); u32(8, 4);
+  u16(4, 8);
   entry(10, 0x010f, 2, 12, 80);
-  entry(22, 0x0112, 3, 1, 0); b.writeUInt16BE(orientation, 30);
+  entry(22, 0x0112, 3, 1, 0); u16(orientation, 30);
   entry(34, 0x0132, 2, 20, 92);
   entry(46, 0x8825, 4, 1, 62);
-  b.writeUInt16BE(1, 62); entry(64, 0x0012, 2, 11, 112);
+  u16(1, 62); entry(64, 0x0012, 2, 11, 112);
   b.write('SECRET-MAKE\0', 80, 'latin1'); b.write('2026:12:08 09:30:00\0', 92, 'latin1'); b.write('SECRET-GPS\0', 112, 'latin1');
   return b;
 }
 
 // ---- JPEG ----
-const segment = (marker: number, data: Buffer): Buffer => { const h = Buffer.alloc(4); h[0] = 0xff; h[1] = marker; h.writeUInt16BE(data.length + 2, 2); return Buffer.concat([h, data]); };
+export const segment = (marker: number, data: Buffer): Buffer => { const h = Buffer.alloc(4); h[0] = 0xff; h[1] = marker; h.writeUInt16BE(data.length + 2, 2); return Buffer.concat([h, data]); };
+/** `jpeg` (one that starts with a JFIF segment) as a phone's camera leaves it: EXIF with how the phone was held
+ *  (`orientation`, 1 to 8), its maker, the time and the place, then XMP. */
+export function cameraJpeg(jpeg: Buffer, orientation: number, little = false): Buffer {
+  const app0End = 4 + jpeg.readUInt16BE(4);
+  return Buffer.concat([
+    jpeg.subarray(0, app0End),
+    segment(0xe1, Buffer.concat([latin1('Exif\0\0'), exifTiff(orientation, little)])),
+    segment(0xe1, latin1('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta><rdf:Description exif:GPSLatitude="SECRET-XMP"/></x:xmpmeta>')),
+    jpeg.subarray(app0End),
+  ]);
+}
 /** `jpeg` (one that starts with a JFIF segment) as a camera and an editing app leave it: its JFIF with a thumbnail,
  *  then a JFXX thumbnail, EXIF (orientation 6, GPS), XMP, the colour profile in two parts, IPTC, Adobe's segment with
  *  words after its 12 bytes, a maker's APP15, a comment, a JPGn segment (0xF0) and a reserved one (0x4F), its own
@@ -178,7 +192,7 @@ export function metadataJpeg(jpeg: Buffer, icc = iccProfile()): Buffer {
 }
 
 // ---- PNG ----
-function chunk(type: string, data: Buffer): Buffer {
+export function chunk(type: string, data: Buffer): Buffer {
   const head = Buffer.alloc(8); head.writeUInt32BE(data.length, 0); head.write(type, 4, 'latin1');
   const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])) >>> 0, 0);
   return Buffer.concat([head, data, crc]);

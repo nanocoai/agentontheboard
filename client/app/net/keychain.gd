@@ -19,6 +19,9 @@ extends RefCounted
 ## (client/native/apple_keychain/, built before an iOS export); without it iOS keeps nothing and people there sign
 ## in with a code at each start.
 
+## A secret of keep() was written, or could not be.
+signal written(ok: bool)
+
 const SERVICE := "agent-office"
 const SECURITY := "/usr/bin/security"
 const DPAPI_ENTROPY := "agent-office"
@@ -37,6 +40,77 @@ var keychain_path := ""
 ## The service the secrets are kept under (tests use one of their own, so they never touch a person's sign-in).
 var service := SERVICE
 
+## account -> [secret, ends]: the last word of keep() and forget() until it is done ("": none). `ends`: what is in the
+## store goes first (a forget() that a keep() came after, before it was done: a write that fails must not leave it there).
+var _asked := {}
+var _asked_lock := Mutex.new()   ## guards _asked, for a moment
+var _words := {}                 ## account -> how many words there were on it in this run (words())
+var _store_lock := Mutex.new()   ## one change of the store at a time
+
+
+# --- what the app calls ------------------------------------------------------------------------------------------
+# A change of the store takes some tens of milliseconds, on Windows up to seconds, so keep() makes it on a worker thread.
+# For each account the last word counts, also when the store does it late: after a sign-out nothing is kept, whatever
+# still waited or ran before it.
+
+## Keeps `secret` for `account`, soon. Urgent: once the provider has renewed a sign-in, the kept one no longer works, so
+## the new one must be kept before the app can be closed, not after the office's textures have loaded.
+func keep(account: String, secret: String) -> void:
+	_ask(account, secret)
+	AppQuit.run_task(_do_asked.bind(account), AppQuit.KEEPS, true)
+
+
+## Keeps nothing for `account` any more: the store has it out when this returns. While the store is busy with another
+## change, it has it out right after that one, and the app's quit waits for it.
+func forget(account: String) -> void:
+	_ask(account, "")
+	if _store_lock.try_lock():
+		_do_asked(account)
+		_store_lock.unlock()
+	else:
+		AppQuit.run_task(_do_asked.bind(account), AppQuit.KEEPS, true)
+
+
+## The secret kept for `account`, or "" when there is none, as it is once the last word is done.
+func kept(account: String) -> String:
+	_asked_lock.lock()
+	var word: Array = _asked.get(account, [])
+	_asked_lock.unlock()
+	return String(word[0]) if not word.is_empty() else self.load(account)
+
+
+## How many times keep() and forget() were asked for `account` in this run. The same number later says that nobody signed
+## in or out there meanwhile, without a read of the store (on Windows a read takes a second or two).
+func words(account: String) -> int:
+	return int(_words.get(account, 0))
+
+
+func _ask(account: String, secret: String) -> void:
+	_words[account] = words(account) + 1
+	_asked_lock.lock()
+	var before: Array = _asked.get(account, ["", false])
+	_asked[account] = [secret, secret.is_empty() or before[1]]
+	_asked_lock.unlock()
+
+
+func _do_asked(account: String) -> void:
+	_store_lock.lock()
+	_asked_lock.lock()
+	var word: Array = _asked.get(account, [])
+	_asked_lock.unlock()
+	if not word.is_empty():   # (empty: a change before this one did the last word already)
+		if word[1]:
+			erase(account)
+		if not String(word[0]).is_empty():
+			written.emit.call_deferred(save(account, word[0]))
+		_asked_lock.lock()
+		if is_same(_asked.get(account), word):
+			_asked.erase(account)
+		_asked_lock.unlock()
+	_store_lock.unlock()
+
+
+# --- the store ---------------------------------------------------------------------------------------------------
 
 func available() -> bool:
 	if apple_keychain:
@@ -53,7 +127,7 @@ func available() -> bool:
 	return false
 
 
-## Keeps `secret` for `account` (replacing what was there). False when it could not.
+## Writes `secret` for `account` (replacing what was there), here and now. False when it could not.
 func save(account: String, secret: String) -> bool:
 	if not available() or not _plain(account) or not _plain(service) or secret.is_empty():
 		return false
@@ -77,7 +151,7 @@ func save(account: String, secret: String) -> bool:
 	return _run_interactive(cmd + "\n") == 0
 
 
-## The secret kept for `account`, or "" when there is none.
+## Reads the secret for `account`, or "" when there is none.
 func load(account: String) -> String:
 	if not available() or not _plain(account) or not _plain(service):
 		return ""

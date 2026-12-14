@@ -118,7 +118,7 @@ func build() -> void:
 		flow.add_theme_constant_override("v_separation", 6)
 		for i in levels.size():
 			var l: Dictionary = levels[i]
-			flow.add_child(Ui.panel("Pill", Ui.label("Lv %d %s · %s XP" % [i + 1, String(l.get("name", "")), Ui.number(int(l.get("xp", 0)))], "")))
+			flow.add_child(Ui.panel("Pill", Ui.label(WorldWords.sentence("Lv %d %s · %s XP" % [i + 1, WorldWords.name_in(String(l.get("name", ""))), Ui.number(int(l.get("xp", 0)))]), "")))
 		body.add_child(flow)
 	var row := Ui.hbox(8)
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -147,7 +147,8 @@ static func sport_lines(s: Dictionary) -> Array:
 	var photo := int(pct.get("photo", 70))
 	var peer := int(pct.get("peer", 70))
 	var phone := int(pct.get("health_connect", 100))
-	var counts := ("Minutes on a proof photo or a teammate's word count %d %%" % photo) if photo == peer else ("Minutes on a proof photo count %d %%, a teammate's word %d %%" % [photo, peer])
+	var counts := WorldWords.of("Minutes on a proof photo or a teammate's word count %d %%", [photo]) if photo == peer \
+		else WorldWords.of("Minutes on a proof photo count %d %%, a teammate's word %d %%", [photo, peer])
 	counts += ". Your phone's minutes count %s. Only the last %d days can still earn XP." % ["in full" if phone >= 100 else "%d %%" % phone, int(s.get("pay_days", 7))]
 	out.append(["", counts])
 	return out
@@ -164,7 +165,7 @@ static func room_lines(has_room: Callable) -> Array:
 		out.append(["🗣️", "Meeting room: free for everyone. When someone has waited over a day, or two people wait on each "
 			+ "other, both go up and talk it through."])
 	if has_room.call("terrace"):
-		out.append(["☀️", "Roof terrace: %s. Others are stopped at the rope." % _from_level(levels, OfficeDirector.TERRACE_LEVEL)])
+		out.append(["☀️", WorldWords.sentence("Roof terrace: %s. Others are stopped at the rope." % _from_level(levels, OfficeDirector.TERRACE_LEVEL))])
 	var rooms: Array = Feed.snapshot.get("rooms", []) if typeof(Feed.snapshot.get("rooms")) == TYPE_ARRAY else []
 	if not bool(feats.get("focus_rooms", true)) or rooms.is_empty() or not has_room.call("focus"):
 		return out
@@ -174,19 +175,20 @@ static func room_lines(has_room: Callable) -> Array:
 	var col: Variant = Feed.snapshot.get("collectibles")
 	var need := int(((col as Dictionary).get("rules", {}) as Dictionary).get("room_for_cards", 0)) if typeof(col) == TYPE_DICTIONARY else 0
 	if bool(feats.get("collectibles", true)) and need > 0:
-		out.append([Words.cards_icon(), "Collect %d %s: a focus room of your own, for good, no rent. No level needed. If every "
-			% [need, Words.cards_name()] + "room is taken, the next one that frees up is yours."])
+		out.append([Words.cards_icon(), WorldWords.sentence("Collect %d %s: a focus room of your own, for good, no rent. No level needed. If every "
+			% [need, WorldWords.name_in(Words.cards_name())] + "room is taken, the next one that frees up is yours.")])
 	if bool(feats.get("smack", true)):
 		out.append(["🛡️", "Inside a focus room you are shielded: a smack turns into a knock on the glass. Knocks wait until "
 			+ "you come out. Coin penalties still count."])
 	return out
 
 
-## "Staff and up (Lv 5, 750 XP)", from the office's levels ("Lv 5 and up" when it has no such level).
+## "Staff and up (Lv 5, 750 XP)", from the office's levels ("Lv 5 and up" when it has no such level); the level's name
+## isolated (WorldWords.name_in), as it goes into a sentence.
 static func _from_level(levels: Array, n: int) -> String:
 	if n >= 1 and n <= levels.size() and levels[n - 1] is Dictionary:
 		var l: Dictionary = levels[n - 1]
-		return "%s and up (Lv %d, %s XP)" % [String(l.get("name", "")), n, Ui.number(int(l.get("xp", 0)))]
+		return "%s and up (Lv %d, %s XP)" % [WorldWords.name_in(String(l.get("name", ""))), n, Ui.number(int(l.get("xp", 0)))]
 	return "Lv %d and up" % n
 
 

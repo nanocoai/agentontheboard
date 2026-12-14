@@ -3,7 +3,7 @@
 // the server (server/src/main.ts), the test identity provider (server/tools/dev-issuer.ts, here signing in Alice or
 // Bob) and two headless apps (the editor binary: a debug build). After an import of the client project and
 // `pnpm install` in server/:
-//   node client/tests/e2e_padel.mjs [--godot path/to/Godot] [--keep]
+//   node client/tests/e2e_padel.mjs [--godot path/to/Godot] [--ttl seconds] [--keep]
 //
 // Bob challenges Alice for 10 coins and she accepts, through the office's actions as the apps send them. Then both
 // apps open that match live (--padel=live), the computer moving each player (--padel-bot). It checks, from the apps'
@@ -14,6 +14,10 @@
 //   4. only the host reports, and the office settles it once: the challenge played, one live result with that score,
 //      the pot moved (the winner +10, the loser -10), the winner is champion, the loser owes a review
 //   5. no token in any log or report
+//
+// --ttl is how long a sign-in lives (600 s). With --ttl 60 each app renews its own every 45 s, in the middle of the match,
+// and gets a new live connection each time, as in a hosted world every nine minutes. Then it checks too that each screen
+// went on with the other's next connection.
 //
 // macOS only, like e2e_connect.mjs: each app keeps its sign-in in a keychain file of the test's own and runs with
 // HOME in a temporary folder. --keep leaves that folder (logs, reports) in place.
@@ -27,7 +31,7 @@ import { parseArgs } from 'node:util';
 
 const CLIENT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVER = resolve(CLIENT, '..', 'server');
-const { values: opt } = parseArgs({ options: { godot: { type: 'string' }, keep: { type: 'boolean', default: false } } });
+const { values: opt } = parseArgs({ options: { godot: { type: 'string' }, ttl: { type: 'string', default: '600' }, keep: { type: 'boolean', default: false } } });
 const GODOT = opt.godot || process.env.GODOT || 'godot';
 const STAKE = 10;
 const START_COINS = 60;
@@ -86,7 +90,7 @@ function firstJson(stream, want, what, ms = 20_000) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function issuer() {
-  const p = start(process.execPath, ['tools/dev-issuer.ts', '--port', '0', '--ttl', '600', '--email', 'alice@example.com',
+  const p = start(process.execPath, ['tools/dev-issuer.ts', '--port', '0', '--ttl', opt.ttl, '--email', 'alice@example.com',
     '--also', 'bob@example.com'], { cwd: SERVER }, 'issuer.log');
   return (await firstJson(p.stdout, (x) => typeof x.issuer === 'string', 'identity provider')).issuer;
 }
@@ -218,6 +222,11 @@ async function main() {
   if (!ends[0] || !ends[1]) return;
   check(ends[0].score === ends[1].score && ends[0].winner === ends[1].winner && ['alice', 'bob'].includes(ends[0].winner),
     `the same score and winner on both (${ends[0].score}, ${ends[0].winner})`, JSON.stringify(ends));
+
+  if (Number(opt.ttl) <= 60) for (const a of [bob, alice]) {
+    const next = a.milestones().filter(named('padel_next_conn'));
+    check(next.length > 0, `${a.name}'s screen went on with the other's next connection (after ${next.map((m) => `${m.quiet_ms} ms`).join(', ')})`);
+  }
 
   // 4. one report, from the host, settled by the office
   const rep = await bob.waitFor(named('padel_result'), 30_000);

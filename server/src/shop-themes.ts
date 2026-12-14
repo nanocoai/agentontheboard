@@ -1,7 +1,8 @@
 // A world's shop (docs/worlds.md; spec/docs/packs.md "Themes"): what a world sells comes from its theme. An item, an
 // upgrade or a card may name the themes it is for (`themes`); without them it is for every world (outfits, pets).
 // A world's catalogue keeps what is for its theme, so the feed lists only that and the actions refuse the rest
-// (an item that is not for sale here is "not found"). Tabs that name the theme come first in that world.
+// (an item that is not for sale here is "not found"). Tabs that name the theme come first in that world. And two people
+// may play a match without a bet in every club (matches.friendly).
 import type { Catalog } from './config.ts';
 import { THEMES } from './world.ts';
 
@@ -12,7 +13,8 @@ export function forTheme(x: { themes?: string[] }, theme: string): boolean {
 
 /** The catalogue a world of this theme sells: its items, upgrades and cards, and its tabs with the theme's first
  * (in the catalogue's order otherwise). Focus rooms are the office's: a world of another theme has none (its feed
- * lists no rooms and rent_room answers not_found). Everything else stays as it is. */
+ * lists no rooms and rent_room answers not_found). Friendly games (a match without a bet) are a club's, whose
+ * newcomers have no coins yet, unless the catalogue says it. Everything else stays as it is. */
 export function catalogForTheme(cat: Catalog, theme: string): Catalog {
   const tabs = cat.tabs || [];
   const lead = tabs.filter((t) => Array.isArray(t.themes) && t.themes.includes(theme));
@@ -23,8 +25,13 @@ export function catalogForTheme(cat: Catalog, theme: string): Catalog {
     upgrades: (cat.upgrades || []).filter((u) => forTheme(u, theme)),
     collectibles: { ...cat.collectibles, cards: (cat.collectibles?.cards || []).filter((c) => forTheme(c, theme)) },
     rooms: theme === 'office' ? cat.rooms : { ...cat.rooms, list: [] },
+    matches: { ...cat.matches, friendly: cat.matches?.friendly ?? theme !== 'office' },
   };
 }
+
+/** Whether a match with this stake is a friendly game: no bet, in a world that has them. It has a result and nothing
+ *  else: nobody needs a coin for it, none moves, no review is owed and nobody becomes champion. */
+export const friendlyGame = (m: Catalog['matches'], stake: number): boolean => m.friendly === true && stake === 0;
 
 /** What is wrong with the catalogue's `themes` (loading the config refuses it): each must be a list of the known
  * worlds. A word alone would be sold in every world, and a misspelt world would hide the thing in all of them. */

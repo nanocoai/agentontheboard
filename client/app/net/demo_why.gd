@@ -55,7 +55,7 @@ static func answer(me: String, question: String) -> String:
 		elif _has(q, "level|xp\\b|next"):
 			var lv: Dictionary = s.get("level", {})
 			var xp := int(s.get("xp", 0))
-			var line := "You have %d XP: level %d, %s." % [xp, int(lv.get("n", 1)), String(lv.get("name", ""))]
+			var line := "You have %d XP: level %d, %s." % [xp, int(lv.get("n", 1)), WorldWords.name_in(String(lv.get("name", "")))]
 			if lv.get("next_xp") != null:
 				line += " The next level is at %d XP (%d to go)." % [int(lv["next_xp"]), int(lv["next_xp"]) - xp]
 			else:
@@ -143,7 +143,7 @@ static func _explain(me: String, e: Dictionary, rules: Array) -> String:
 	if who == me:
 		part = "it paid you +%d XP on %s." % [int(sc.get("xp", 0)), day]
 	elif not who.is_empty():
-		part = "it paid %s, not you (the rule pays %s)." % [Words.name_of(who),
+		part = "it paid %s, not you (the rule pays %s)." % [WorldWords.name_in(Words.name_of(who)),
 			"the work's author" if String(rule.get("to", "")) == "author" else "the person who did it"]
 	else:
 		part = "it did not pay. The demo office cannot check why; an office server answers from its rules."

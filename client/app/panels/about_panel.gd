@@ -1,8 +1,9 @@
 class_name AboutPanel
 extends Sheet
 ## About Agent Office: the app's version and licence (Apache-2.0, res://LICENSE), the content packs in use with their
-## licences (each pack's pack.json "license", and its notice file), the colour emoji font when the app draws its own
-## (phones: Noto Color Emoji, SIL Open Font License 1.1), on Android the libraries of the app's Android plugin
+## licences (each pack's pack.json "license", and its notice file), the app's own fonts (its signs, in every build, the
+## letters for names in the web build, and the colour emoji when the app draws its own: phones and the web; all SIL Open
+## Font License 1.1), on Android the libraries of the app's Android plugin
 ## (res://licenses/android.txt), and Godot Engine with its third-party parts and their licences
 ## (Engine.get_license_text, get_copyright_info, get_license_info). Each licence text opens in the panel,
 ## with the lines of a paragraph joined so it reads well on a narrow screen.
@@ -10,6 +11,8 @@ extends Sheet
 const PackIndex := preload("res://app/office/pack_index.gd")
 const APP_LICENCE := "res://LICENSE"
 const ANDROID_LICENCES := "res://licenses/android.txt"   ## the Android plugin's libraries (Android builds)
+const SIGNS_LICENCE := "res://fonts/signs/OFL.txt"
+const NAMES_LICENCE := "res://fonts/names/OFL.txt"
 const EMOJI_LICENCE := "res://fonts/emoji/OFL.txt"
 const EMOJI_COPYRIGHT := "© 2022 Google Inc."
 const GODOT := "Godot Engine"
@@ -59,11 +62,11 @@ func _build_list() -> void:
 		var name := String(p["name"]) + ("  %s" % p["version"] if not String(p["version"]).is_empty() else "")
 		_entry(name, "Licence: " + licence_words(p["license"]), "Read the notice" if not notice.is_empty() else "",
 			func() -> void: _open_text(String(p["name"]), _file_text(notice), notice.get_extension() == "md"))
-	var emoji := emoji_entry(Ui.emoji_source())
-	if not emoji.is_empty():
-		body.add_child(Sheet.caption("Emoji"))
-		_entry(String(emoji["name"]), String(emoji["words"]), "Read the licence",
-			func() -> void: _open_text(String(emoji["name"]), String(emoji["text"])))
+	body.add_child(Sheet.caption("Fonts"))
+	for f: Dictionary in [signs_entry(), names_entry(), emoji_entry(Ui.emoji_source())]:
+		if not f.is_empty():
+			_entry(String(f["name"]), String(f["words"]), "Read the licence",
+				func() -> void: _open_text(String(f["name"]), String(f["text"])))
 	if PhoneKit.kit().has_plugin():   # Android: the app's plugin and its libraries
 		body.add_child(Sheet.caption("Android"))
 		_entry("Android libraries", "AndroidX, Kotlin and others · Apache 2.0, BSD 3-Clause, MIT", "Read the licences",
@@ -244,6 +247,21 @@ static func licence_words(lic: Dictionary) -> String:
 		var list := ", ".join(globs.slice(0, globs.size() - 1)) + " and " + globs[-1] if globs.size() > 1 else globs[0]
 		more.append("%s for %s" % [id, list])
 	return main + (" (%s)" % "; ".join(more) if not more.is_empty() else "")
+
+
+## The entry of the app's signs font (fonts/signs, in every build): {name, words, text}.
+static func signs_entry() -> Dictionary:
+	return {"name": "App Signs", "words": "Signs from Inter, Noto Sans Symbols 2 and Noto Sans Hebrew · SIL Open Font License 1.1 · "
+		+ "© The Inter Project Authors, © The Noto Project Authors", "text": _file_text(SIGNS_LICENCE)}
+
+
+## The entry of the fonts for names in Arabic, Devanagari and Thai: {name, words, text}; {} in a build without them
+## (fonts/names: only the web build has them).
+static func names_entry() -> Dictionary:
+	if not ResourceLoader.exists(Ui.BUNDLED_NAMES[0]):
+		return {}
+	return {"name": "App Names", "words": "Letters from Noto Sans Arabic, Noto Sans Devanagari and Noto Sans Thai · "
+		+ "SIL Open Font License 1.1 · © The Noto Project Authors", "text": _file_text(NAMES_LICENCE)}
 
 
 ## The emoji font's entry when the app draws its own emoji (`source` "bundled", the font in this build): {name,

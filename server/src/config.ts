@@ -209,6 +209,11 @@ export interface Rules {
 /** The game's name in ledger lines ("padel" → "Padel"). */
 export const gameName = (g: string | undefined): string => { const s = String(g || 'match').trim() || 'match'; return s[0].toUpperCase() + s.slice(1); };
 
+/** Whether an office can have pull requests: not with its own board as its only source (a hosted office starts so).
+ *  There the words speak of someone's work. office.features.pull_requests says it another way. */
+export const hasPullRequests = (cfg: Pick<OfficeConfig, 'office' | 'sources'>): boolean =>
+  cfg.office.features?.pull_requests ?? cfg.sources.some((s) => s.type !== 'board' && s.enabled !== false);
+
 // ---- catalogue ----
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'unique';
 export interface CatalogItem {
@@ -239,6 +244,9 @@ export interface Catalog {
   matches: {
     game: string; stake_min: number; stake_max: number; clean_desk: boolean; challenge_expires_hours: number;
     ghost_after_minutes: number; away_minutes: number; champion_hours: number; review_owed_hours: number; review_reward_coins: number;
+    /** Two people may play without a bet (a challenge's stake 0: friendlyGame). Unset: in a club, not in an office
+     *  (shop-themes.ts). */
+    friendly?: boolean;
   };
   claps: { min_interval_seconds: number };
   requests: { max_open_per_person: number; per_day?: number; max_chars?: number };

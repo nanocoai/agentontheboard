@@ -87,7 +87,7 @@
         "t": { "const": "match" },
         "match": { "type": "string" },
         "person": { "type": "string", "description": "server to client: the sender" },
-        "conn": { "type": "string", "description": "server to client: the sender's socket (a player keeps to one socket of the other player)" },
+        "conn": { "type": "string", "description": "server to client: the sender's socket (a player listens to one socket of the other player at a time)" },
         "seq": { "type": "integer", "minimum": 0 },
         "state": { "type": "object", "description": "Game-specific payload; padel: see docs/model.md (Matches)." }
       }

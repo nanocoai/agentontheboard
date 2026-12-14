@@ -1233,7 +1233,8 @@
       "away_minutes": 30.0,
       "champion_hours": 24.0,
       "review_owed_hours": 2.0,
-      "review_reward_coins": 4.0
+      "review_reward_coins": 4.0,
+      "friendly": true
     },
     "world": {
       "sport": "padel",
@@ -1945,7 +1946,13 @@
       "at": "2030-01-06T12:00:00Z",
       "kind": "new",
       "title": "Court 2 takes challenges",
-      "body": "Tap court 2 and challenge a friend: 20 coins each, and the loser buys the coffee."
+      "body": "Tap court 2 and challenge a friend: a friendly game, or 20 coins each and the loser buys the coffee."
+    },
+    {
+      "id": "match:m_weekly_0105",
+      "at": "2030-01-05T10:05:39Z",
+      "kind": "match",
+      "title": "⁨Home⁩ beat ⁨Away⁩ 7–6. Player of the match: ⁨Bob⁩"
     },
     {
       "id": "n-2",

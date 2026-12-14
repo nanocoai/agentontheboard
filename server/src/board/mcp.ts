@@ -8,6 +8,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BoardError, FILTERS, LIMITS, type Filter, type ThreadSummary } from './board.ts';
 import { isAgentToken } from './tokens.ts';
+import { ok, bad, type ToolResult } from './tool-result.ts';
 import { API_PER_MINUTE, BAD_TOKENS_PER_MINUTE, hostRefusal, type BoardDeps } from './api.ts';
 import { HttpError, readBody, clientIp, rateKey } from '../web.ts';
 import { SERVER_VERSION } from '../config.ts';
@@ -25,7 +26,6 @@ const PARSE = -32700, INVALID_REQUEST = -32600, NO_METHOD = -32601, INVALID_PARA
 
 type Id = string | number;
 interface Rpc { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown; result?: unknown; error?: unknown }
-export interface ToolResult { content: Array<{ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }>; structuredContent?: Record<string, unknown>; isError: boolean }
 /** Who calls, and what they may call: an agent the board's tools, the world's manager its own. */
 export interface Session {
   /** The rate limit's key (API_PER_MINUTE). */
@@ -51,7 +51,7 @@ export function tools(d: BoardDeps): Array<Record<string, unknown>> {
   return [
     {
       name: 'list_threads', title: 'List board threads',
-      description: 'List threads on the office board, newest activity first. filter: "open" (the default: not resolved), "waiting" (threads that wait on you, '
+      description: 'List threads on the office board, newest activity first. filter: "open" (the default: not resolved; in a club, no proof that is approved or rejected already), "waiting" (threads that wait on you, '
         + 'or on your owner if you are an agent, as the office\'s rules count it), "mentions" (threads that ask or @-mention you), '
         + '"resolved" or "all". Each thread comes with its id, title, state, author, the people it asks, the people it waits on now, and its number of replies. '
         + 'Read a thread\'s posts with read_thread. For the next page, pass the answer\'s next as before (a page may be short and still have a next).',
@@ -220,9 +220,6 @@ async function legacy(s: Session, method: string, params: Record<string, unknown
   if (method === 'tools/call') return { ...(await call(s, params)) };
   return undefined;
 }
-
-const ok = (data: Record<string, unknown>): ToolResult => ({ content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data, isError: false });
-const bad = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true });
 
 /** tools/call: a tool the caller does not have is a protocol error (an agent knows none of the manager's tools, the
  *  manager none of the board's); what the tool refuses comes back as a result with isError. */

@@ -10,9 +10,9 @@ on:
   # did all the work again (decision 80).
   push:
     branches: ["main", "office-native"]
-    paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", "spec/v0/pack-checks/**", "server/src/**", "server/tools/**", "server/package.json", "spec/v0/examples/feed.soccer.sample.json", ".github/workflows/client-builds.yml", ".github/workflows/release-apps.yml", "docs/install-apps.md"]
+    paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", "spec/v0/pack-checks/**", "server/src/**", "server/catalog/**", "server/rules/**", "server/tools/**", "server/package.json", "spec/v0/examples/feed.soccer.sample.json", ".github/workflows/client-builds.yml", ".github/workflows/release-apps.yml", "docs/install-apps.md"]
   pull_request:
-    paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", "spec/v0/pack-checks/**", "server/src/**", "server/tools/**", "server/package.json", "spec/v0/examples/feed.soccer.sample.json", ".github/workflows/client-builds.yml", ".github/workflows/release-apps.yml", "docs/install-apps.md"]
+    paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", "spec/v0/pack-checks/**", "server/src/**", "server/catalog/**", "server/rules/**", "server/tools/**", "server/package.json", "spec/v0/examples/feed.soccer.sample.json", ".github/workflows/client-builds.yml", ".github/workflows/release-apps.yml", "docs/install-apps.md"]
 
 permissions:
   contents: read
@@ -23,14 +23,17 @@ concurrency:
 
 env:
   GODOT_VERSION: "4.7.2"
+  # The page where the people of these apps find their worlds: the repository's variable, where it has one. The apps'
+  # first screen then has a button for it (client/README.md, "Invite links").
+  AO_WORLDS_PAGE: ${{ vars.AO_WORLDS_PAGE }}
 
 jobs:
   macos:
     runs-on: macos-15
-    # About 52 minutes here (import 8 to 9, client tests 14 to 15, soccer end to end 4 to 5, export 17 to 19) and about
-    # 80 on the public repository's Macs, which import and export about twice as slowly: 40 minutes before the export
-    # (import 19.5, client tests 13.4), about 34 for the export (its shaders were 46 % done after 20) and 5 after it
-    timeout-minutes: 120
+    # About 52 minutes here (import 8 to 9, client tests 14 to 16, soccer end to end 4 to 5, export 17 to 19) and 91 on
+    # the public repository's Macs (3 CPUs and 7 GB, here 5 and 14), which import and export about twice as slowly:
+    # import 22.2, client tests 16.2, export 41.1. A hung import costs one more try (up to 30 more minutes): 121.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -72,16 +75,19 @@ jobs:
           xcrun -f metal || xcodebuild -downloadComponent MetalToolchain
           xcrun -f metal
 
-      # A fresh import: 8 to 9 minutes here, 12 to 19.5 on the public repository's Macs. One there ran on to the job's
-      # limit (59 minutes) while the same files imported in 16 on another Mac, so 40 minutes stops a hung import. The
-      # whole log goes to macos-import.log, kept with the export log (tail prints nothing until the end), and the first
-      # line names the Mac, to match a slow or hung import to a kind of runner.
+      # The import below stops a try that runs past its limit and tries once more: its own checks, with a stand-in for
+      # Godot (under half a minute)
+      - name: The import's time limit and second try (client/tools/ci_import.sh), with a stand-in for Godot
+        run: client/tests/test_ci_import.sh
+
+      # A fresh import: 8 to 9 minutes here, 12 to 22.2 on the public repository's Macs. One there ran on to the job's
+      # limit (59 minutes) while the same files imported in 16 on another Mac. So each try gets 30 minutes, and a try
+      # past them is stopped and the import tried once more (it keeps what the first try finished): one hung try does
+      # not fail the job. Each try's whole log (macos-import-<try>.log, with a line a minute) is kept with the export
+      # log, and the first line names the Mac, to match a slow or hung import to a kind of runner.
       - name: Import the project
-        timeout-minutes: 40
-        run: |
-          set -o pipefail
-          echo "Mac: $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) CPUs, $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
-          "$GODOT" --headless --path client --import 2>&1 | tee macos-import.log | tail -20
+        timeout-minutes: 65
+        run: client/tools/ci_import.sh macos-import 1800
 
       # The runner fails a test that stops early (a script error, no final line), not only one that exits non-zero:
       # its own stand-in tests show it still does (client/tests/runner/check.sh)
@@ -162,7 +168,7 @@ jobs:
         with:
           name: export-log-macos
           path: |
-            macos-import.log
+            macos-import-*.log
             export.log
           retention-days: 14
 
@@ -176,6 +182,23 @@ jobs:
         with:
           name: agent-office-macos
           path: client/build/macos/agent-office-macos.zip
+          retention-days: 14
+
+      # The app that people get, as it starts for the first time, and it draws: an empty home folder and the two clubs
+      # (client/tests/first_start.mjs). Godot 4.7.2 can stand still there for good (decision 98), which the headless
+      # starts of the other steps cannot show. Not the office: its first start hangs the driver of this machine's
+      # virtual GPU (6 of 9 starts; the app's own threads were free), and the whole machine with it, for ten minutes.
+      - name: The finished app starts for the first time (it draws)
+        timeout-minutes: 20
+        run: node client/tests/first_start.mjs --app="client/build/macos/Agent Office.app" --worlds=soccer,padel --starts=1 --off=fog --out=first-start
+
+      - name: Keep the logs of a first start that failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-start-macos
+          path: first-start
+          if-no-files-found: ignore
           retention-days: 14
 
       # The release's own steps that need a Mac (client/tests/release_apps.test.mjs; the web job runs the rest): its
@@ -265,7 +288,9 @@ jobs:
   # scripts, not the speed.
   web:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 27 to 51 minutes here (two kinds of runner: the import 9.7 to 19.8, the demo office's two steps 13 to 26), 18 to
+    # 25 on the public repository's runners. A hung import costs one more try (up to 30 more minutes): 81.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -301,21 +326,24 @@ jobs:
             ~/godot-tpl/templates/icudt_godot.dat "$tpl/"
           echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
 
-      # A fresh import every run (5 to 11 minutes here), with no cache of Godot's imported files. The import extracts a
-      # model's pictures (outside.glb's outside_0.jpg and others, which git ignores) only when it imports the model.
-      # With the imported files restored from a cache, it did not import outside.glb again, so its pictures were not
-      # there, and the export left them out ("No loader found" in the page).
+      # A fresh import every run (9.7 to 19.8 minutes here, 5.8 to 8.3 on the public repository's runners), with no
+      # cache of Godot's imported files. The import extracts a model's pictures (outside.glb's outside_0.jpg and others,
+      # which git ignores) only when it imports the model. With the imported files restored from a cache, it did not
+      # import outside.glb again, so its pictures were not there, and the export left them out ("No loader found" in
+      # the page). As on the Macs, each try gets 30 minutes and a hung one is tried once more (client/tools/ci_import.sh:
+      # a second try keeps what the first finished, the pictures too); both logs are kept.
       - name: Import the project
-        run: |
-          set -o pipefail
-          perl -e 'alarm 1500; exec @ARGV' "$GODOT" --headless --path client --import 2>&1 | tail -20
+        timeout-minutes: 65
+        run: client/tools/ci_import.sh web-import 1800
 
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
 
-      - name: The page's script, with a stand-in page (the watchdog, the notices); the release's version and workflow; the packs the build leaves out
-        run: node --test client/tests/web_shell.test.mjs client/tests/release_apps.test.mjs client/tests/web_holds.test.mjs
+      - name: The page's script, with a stand-in page (the watchdog, the notices); the release's version and workflow; the packs the build leaves out; its loader
+        run: >-
+          node --test client/tests/web_shell.test.mjs client/tests/release_apps.test.mjs client/tests/web_holds.test.mjs
+          client/tests/web_loader.test.mjs
 
       # The kids' gate (docs/worlds.md, "The school"): until the owner's OK, the web build this job uploads (every
       # world's /play takes it) holds none of the school: web.mjs fails the export, and removes the build, when
@@ -367,7 +395,7 @@ jobs:
       # which are Basis Universal HDR. WebGL's BPTC is hidden from the page (--no-bptc), as a phone's browser has
       # none: the engine then unpacks the lightmaps to RGB9_E5 (4 bytes a texel), not to BC6H, and the run fails
       # unless a texture array of that format is made. No still check: the players warm up and play. It takes about
-      # 50 s here (76 s on a Mac with the software renderer), so the job keeps its 60 minutes.
+      # 1 to 2 minutes here (76 s on a Mac with the software renderer).
       - name: The soccer world opens, its lightmaps unpacked as in a phone's browser (software drawing, no BPTC)
         run: >-
           node client/tests/web_smoke.mjs --software --size 960x540 --query 'world=soccer' --still-limit 0 --no-bptc
@@ -426,6 +454,15 @@ jobs:
           node client/tests/web_smoke.mjs --dir client/build/web-school --software --size 960x540 --query 'world=school'
           --people 13 --still-limit 0 --no-bptc --timeout 900 --shot web-school.png --shot-wait 5 --quiet
 
+      - name: Keep the import logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-import-log
+          path: web-import-*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Keep the picture
         if: always()
         uses: actions/upload-artifact@v4
@@ -440,7 +477,8 @@ jobs:
           retention-days: 14
 
   # The parts that differ on Windows, checked there with the editor binary: test_net runs every connection check,
-  # with the sign-in kept by DPAPI in the app's data folder (a test service of its own, erased again).
+  # with the sign-in kept by DPAPI in the app's data folder (a test service of its own, erased again), and
+  # test_http_call the app's requests, over Windows' own sockets.
   windows-checks:
     runs-on: windows-latest
     timeout-minutes: 45
@@ -523,12 +561,14 @@ jobs:
             Write-Host "::error::the connection checks did not reach their final line with every check passed"; exit 1
           }
 
-      - name: Invite links on Windows (the links, the registration's file, two copies of the app handing a link over)
+      - name: Requests, invite links and quitting on Windows (an office that goes silent; the links, the registration's file, two copies of the app handing a link over; an app that closes while a load never ends)
         shell: pwsh
         run: |
           $runs = @(
+            @{ name = "test_http_call"; args = @("--headless", "--path", "client", "--script", "res://tests/test_http_call.gd") },
             @{ name = "test_invite_link"; args = @("--headless", "--path", "client", "--script", "res://tests/test_invite_link.gd") },
-            @{ name = "test_invite_flow"; args = @("--headless", "--path", "client", "res://tests/test_invite_flow.tscn") }
+            @{ name = "test_invite_flow"; args = @("--headless", "--path", "client", "res://tests/test_invite_flow.tscn") },
+            @{ name = "test_quit_busy"; args = @("--headless", "--path", "client", "--script", "res://tests/test_quit_busy.gd") }
           )
           foreach ($r in $runs) {
             $a = $r.args

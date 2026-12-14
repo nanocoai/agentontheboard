@@ -12,8 +12,9 @@ extends Node
 ## gets its slow replay before the restart, the cards come at their times, and a live match never shows the future.
 ## A live clock that steps back fires no moment twice; the player of the match is the server's only; the players'
 ## tags read on a phone; a tap through the input system acts once (a touch and its emulated click); the HUD keeps
-## inside a phone's or an iPad's safe area, and where it always stood on a screen without one; a match gone from the
-## feed is said plainly; leaving the office closes the watch.
+## inside a phone's or an iPad's safe area, and where it always stood on a screen without one; the score sign names
+## the teams ("REDS", a longer name in short) and fits an upright phone; a match gone from the feed is said plainly;
+## leaving the office closes the watch.
 ## After an import:
 ##   Godot --headless --path client res://tests/test_soccer_match.tscn [-- --verbose]
 
@@ -65,7 +66,7 @@ const PLACES := {
 		"the close button": Rect2(1334.375, 847.969, 118.125, 39.375),
 		"the lineups card": Rect2(335.938, 239.062, 928.125, 365.625),
 		"the half card": Rect2(364.062, 232.031, 871.875, 351.562),
-		"the end card": Rect2(364.062, 196.875, 871.875, 421.875),
+		"the end card": Rect2(364.062, 168.75, 871.875, 478.125),
 	},
 	Vector2i(844, 390): {
 		"the score": Rect2(139.250, 9.750, 120.656, 40.219),
@@ -79,7 +80,7 @@ const PLACES := {
 		"the close button": Rect2(653.562, 367.453, 51.188, 17.062),
 		"the lineups card": Rect2(220.906, 103.594, 402.188, 158.438),
 		"the half card": Rect2(233.094, 100.547, 377.812, 152.344),
-		"the end card": Rect2(233.094, 85.312, 377.812, 182.812),
+		"the end card": Rect2(233.094, 73.125, 377.812, 207.188),
 	},
 	Vector2i(412, 915): {
 		"the score": Rect2(9.694, 9.694, 119.965, 39.988),
@@ -93,7 +94,7 @@ const PLACES := {
 		"the close button": Rect2(351.412, 891.977, 50.894, 16.965),
 		"the lineups card": Rect2(6.059, 355.106, 399.882, 157.529),
 		"the half card": Rect2(18.176, 352.076, 375.647, 151.471),
-		"the end card": Rect2(18.176, 336.929, 375.647, 181.765),
+		"the end card": Rect2(18.176, 324.812, 375.647, 206.0),
 	},
 }
 
@@ -101,6 +102,7 @@ const PLACES := {
 func _ready() -> void:
 	verbose = OS.get_cmdline_user_args().has("--verbose")
 	_contract_example()
+	_score_sign()
 	for size in [5, 7, 11]:
 		for seed in [1, 2, 3, 42, 977]:
 			_match(size, seed)
@@ -114,6 +116,7 @@ func _ready() -> void:
 	_no_athletes()
 	_live()
 	_step_back()
+	await _bar_tells_nothing()
 	_result(engine)
 	_club()
 	_button(engine)
@@ -168,6 +171,35 @@ func _contract_example() -> void:
 	plan.build(tl)
 	var res := _met(tl, plan)
 	_ok(float(res.worst) < 0.06, "the contract's example: every moment met (worst %.2f m at %s)" % [res.worst, res.what])
+
+
+## The score sign: a team's name of up to five letters stands there in full (the teams of a world that names none are
+## Home and Away), a longer one by its words' first letters, or its first three. With the widest names it fits an
+## upright phone 360 wide next to the clock and LIVE, and what the captions keep off (kept_clear) is as wide as the sign.
+func _score_sign() -> void:
+	for c: Array in [["Home", "HOME"], ["Away", "AWAY"], ["Reds", "REDS"], ["Blues", "BLUES"], [" Lions ", "LIONS"],
+			["Millbrook", "MIL"], ["North End", "NE"], ["Team 1", "T1"], ["The  Old Boys", "TOB"]]:
+		_eq(SoccerTimeline.sign_name(c[0]), c[1], "the score sign: %s" % c[0])
+	var tl := SoccerTimeline.from_dict({"id": "m1", "home": {}, "away": {"name": "North End"}, "timeline": []})
+	_eq([tl.teams[0].short, tl.teams[1].short], ["HOME", "NE"], "the score sign: the match's teams")
+	var w := SoccerWatch.new()
+	w.tl = tl
+	w.hud = SoccerHud.new()
+	w.hud.watch = w
+	_size(w.hud, Vector2(360, 800))
+	var widths: Array[float] = []
+	for n: String in ["AWAY", "BLUES", "WWWWW"]:
+		tl.teams[1].short = n
+		if n == "WWWWW":
+			tl.teams[0].short = n
+		var r: Rect2 = w.hud.kept_clear().score
+		var sign_w := w.hud.sign_width() * w.hud.canvas_scale()
+		widths.append(r.size.x)
+		_ok(r.position.x >= 0.0 and r.end.x <= 360.0 and r.size.x >= sign_w - 0.01,
+			"the score sign: %s on an upright phone 360 wide (%.0f wide, kept clear to %.0f)" % [n, sign_w, r.end.x])
+	_ok(widths[0] < widths[1] and widths[1] < widths[2], "the score sign: the captions keep off all of a longer name (%s)" % [widths])
+	w.hud.free()
+	w.free()
 
 
 func _match(size: int, seed: int) -> void:
@@ -609,6 +641,45 @@ func _step_back() -> void:
 	w.queue_free()
 
 
+## The time bar of a live match marks a goal once the picture has been there, as the score counts it: a replay puts the
+## picture behind live, and the bar must not tell of the next goal. A seek back keeps the marks, and a match that is over
+## has them all from its start.
+func _bar_tells_nothing() -> void:
+	var goals := []
+	var game := 0   # a stand-in match with two goals or more
+	while goals.size() < 2 and game < 40:
+		game += 1
+		goals = SoccerTimeline.from_dict(SoccerWatch.stand_in_match({"size": 5, "seed": game})).goals().map(
+			func(m: SoccerTimeline.Moment) -> float: return m.t)
+	var w := SoccerWatch.new()
+	add_child(w)
+	w.open({"size": 5, "seed": game, "defer": false, "pause": true})
+	w.seek(w.plan.t0)
+	_eq([goals.size() >= 2, await _marks(w)], [true, goals.size()], "a match that is over: the bar marks all its goals from the start")
+	w.queue_free()
+	w = SoccerWatch.new()
+	add_child(w)
+	w.open({"size": 5, "seed": game, "live": true, "at": float(goals[1]) + 10.0, "behind": -15.0, "defer": false})
+	_ok(w.t < float(goals[1]) and w.bar_to() > float(goals[1]), "live: the picture is before the second goal, the match after it (%.1f, %.1f)" % [w.t, w.bar_to()])
+	_eq([await _marks(w), w.hud.score_shown()], [1, w.tl.score_at(float(goals[0]))], "live: the bar says no more than the score")
+	w.behind = minf(w.behind, w.bar_to() - float(goals[1]) - 0.5)
+	w._process(0.016)
+	_eq([await _marks(w), w.hud.score_shown()], [2, w.tl.score_at(float(goals[1]))], "live: the goal is marked once the picture has been there")
+	w.seek(float(goals[0]) - 3.0)
+	w.paused = true
+	_eq([await _marks(w), w.hud.score_shown()], [2, PackedInt32Array([0, 0])], "live: a seek back keeps the marks, to find a goal again")
+	w.queue_free()
+
+
+## How many goals the time bar marks, as drawn.
+func _marks(w: SoccerWatch) -> int:
+	w.hud.record = true
+	for i in 2:
+		w.hud.queue_redraw()
+		await get_tree().process_frame
+	return w.hud.marked.size()
+
+
 ## The player of the match is the server's: a done match's `best` (the stand-in picks it as the server does); a live
 ## match shows none at its end until the feed's match, read again by its id, is done with its `best`; a match without
 ## one shows none (the app does not guess).
@@ -618,7 +689,7 @@ func _result(engine: Dictionary) -> void:
 	none.erase("best")
 	_eq(SoccerTimeline.from_dict(none).best, "", "no player of the match without the server's")
 	var keep: Variant = Feed.snapshot.get("matches")
-	var start := Feed.now() - float(engine.duration) - 30.0
+	var start := Feed.now() - float(engine.duration) + 10.0
 	var lv := none.duplicate()
 	lv["id"] = "m_result"
 	lv["state"] = "live"
@@ -628,14 +699,18 @@ func _result(engine: Dictionary) -> void:
 	var w := SoccerWatch.new()
 	add_child(w)
 	w.open({"id": "m_result", "defer": false})
+	Feed._server_unix += 40.0   # watched to its end, and some seconds more
+	w.go_live()
 	_ok(w.live and w.card() == "end" and w.tl.player(w.tl.best) == null,
 		"live: at the end, no player of the match before the server's (%s, %s)" % [w.card(), w.tl.best])
+	var card := w.hud.card_px("end")
 	var done := engine.duplicate()
 	done["id"] = "m_result"
 	done["at"] = lv["at"]
 	done["ends_at"] = lv["ends_at"]
 	Feed.apply_update({"replace": {"matches": {"world": {"played": [done]}}}})
 	_eq(w.tl.best, String(engine.best), "live: the server's player of the match once the feed has the match done")
+	_eq(w.hud.card_px("end"), card, "live: the card keeps its size and its buttons their place as that name comes")
 	w.queue_free()
 	if keep == null:
 		Feed.snapshot.erase("matches")
@@ -663,10 +738,16 @@ func _tags() -> void:
 		var fs := w.tags.text_size()
 		_ok(fs >= 12.0 * w.tags.units_per_point() - 0.001 and fs >= 10.5 * w.hud.canvas_scale() - 0.001,
 			"tags on %s: text of %.1f points at least (12 the least)" % [case[2], fs / w.tags.units_per_point()])
-		var numbers := not wide.is_empty()
+		var firsts := w.tags.says("first")
+		var names := 0
+		var right_first := true
 		for p: Dictionary in wide:
-			numbers = numbers and String(p.text).is_valid_int() and (p.rect as Rect2).size.y >= fs
-		_ok(w.tags.mode() == "numbers" and numbers, "tags on %s: the wide view at 11 a side shows %d numbers" % [case[2], wide.size()])
+			names += 1 if String(p.text) == firsts[int(p.i)] else 0
+			right_first = right_first and (p.rect as Rect2).size.y >= fs \
+				and String(p.text) in [firsts[int(p.i)], str(w.plan.players[int(p.i)].number)]
+		_ok(w.tags.mode() == "first" and right_first and names >= mini(6, wide.size()) and names > 0,
+			"tags on %s: the wide view at 11 a side names %d of the %d players in view, the others show their number" % [case[2], names, wide.size()])
+		_ok(_tags_apart(wide, firsts), "tags on %s: no two of these names lie on each other" % case[2])
 		var g: SoccerTimeline.Moment = null
 		for m in w.tl.moments:
 			if m.kind == "goal":
@@ -680,10 +761,12 @@ func _tags() -> void:
 			for p: Dictionary in close:
 				var pp: SoccerPlan.PlayerPlan = w.plan.players[int(p.i)]
 				var tp := w.tl.player(pp.id)
-				var full := "%d  %s" % [pp.number, SoccerTags.tag_name(pp.name, tp != null and tp.bot)]
+				# the number, then the name isolated (a right-to-left name does not move the number to its right)
+				var full := WorldWords.sentence("%d  %s" % [pp.number, WorldWords.name_in(SoccerTags.tag_name(pp.name, tp != null and tp.bot))]
+					+ (" (you)" if pp.id == OfficeActions.me() else ""))
 				right = right and (String(p.text) == full or String(p.text) == str(pp.number))
 				named += 1 if String(p.text) == full else 0
-			_ok(w.director.shot == "close" and w.tags.mode() == "names" and right and named > 0,
+			_ok(w.director.shot == "close" and w.tags.mode() == "full" and right and named > 0,
 				"tags on %s: up close, numbers and names (%d of %d named)" % [case[2], named, close.size()])
 			var apart := true
 			for k in close.size():
@@ -693,7 +776,7 @@ func _tags() -> void:
 	_eq([SoccerTags.tag_name("Pixel", true), SoccerTags.tag_name("Ana", false)], ["🤖 Pixel", "Ana"],
 		"tags: a bot's name with the robot, as its pill in the club (it looks like a person in a sport world)")
 	w.queue_free()
-	# 5 a side: the wide view names the players on a desktop window, and numbers them on an upright phone
+	# 5 a side: the wide view has room for the numbers and the names on a desktop window, for first names on an upright phone
 	var w5 := SoccerWatch.new()
 	add_child(w5)
 	w5.open({"size": 5, "seed": 7, "defer": false, "pause": true})
@@ -706,8 +789,68 @@ func _tags() -> void:
 			at += 1.0
 		w5.seek(at)
 		got.append(w5.tags.mode())
-	_eq(got, ["names", "numbers"], "tags at 5 a side: names in the wide view on a desktop window, numbers on a phone")
+		var pills := w5.tags.pills()
+		var bare := pills.filter(func(p: Dictionary) -> bool: return String(p.text).is_valid_int())
+		_ok(pills.size() >= 5 and bare.size() <= 1, "tags at 5 a side, %s: %d players in view, %d without room for their name" % [sz, pills.size(), bare.size()])
+	_eq(got, ["full", "first"], "tags at 5 a side: numbers and names in the wide view on a desktop window, first names on a phone")
+	_mine_in_the_watch(w5)
 	w5.queue_free()
+
+
+## Whether no two of the pills that show a name (`names`: each player's) lie on each other by more than a hair.
+func _tags_apart(pills: Array[Dictionary], names: PackedStringArray) -> bool:
+	for a in pills.size():
+		for b in a:
+			if String(pills[a].text) == names[int(pills[a].i)] and String(pills[b].text) == names[int(pills[b].i)]:
+				var both := (pills[a].rect as Rect2).intersection(pills[b].rect)
+				if minf(both.size.x, both.size.y) > 2.0:
+					return false
+	return true
+
+
+## The viewer's own player: "You" in a mint ring over their head, over all others, through the whole match, in play and in
+## the replays; which one it is, said once as the match starts; and nothing of this for a viewer who does not play.
+func _mine_in_the_watch(w: SoccerWatch) -> void:
+	var was: Variant = Feed.snapshot.get("viewer")
+	var me := ""
+	for pp in w.plan.players:
+		var tp := w.tl.player(pp.id)
+		if me.is_empty() and not pp.keeper and tp != null and not tp.bot:
+			me = pp.id
+	Feed.snapshot["viewer"] = {"person": me}
+	_eq(OfficeActions.me(), me, "the viewer plays in the match")
+	var i := w.plan.index_of(me)
+	var seen := 0
+	var wrong := ""
+	var at := w.plan.t0
+	while at < w.plan.t1:
+		at += 4.0
+		w.seek(at)
+		if not w.card().is_empty() or w.cam.is_position_behind(w.view.tag_point(w.view.rigs[i])):
+			continue
+		var p3 := w.cam.unproject_position(w.view.tag_point(w.view.rigs[i])) * (w.tags.size / Vector2(w.vp.size))
+		var text := "You" if w.tags.mode() == "first" else WorldWords.sentence("%d  %s (you)" % [w.plan.players[i].number,
+			WorldWords.name_in(SoccerTags.tag_name(w.plan.players[i].name, false))])
+		var want := w.tags.pill_rect(p3, text, w.tags.text_size())
+		if not want.intersects(Rect2(Vector2.ZERO, w.tags.size)):
+			continue
+		seen += 1
+		var pills := w.tags.pills()
+		var top: Dictionary = pills.back()
+		if int(top.i) != i or String(top.text) != text or not (top.rect as Rect2).is_equal_approx(want) or float(top.alpha) < 1.0:
+			wrong = "at %.0f: %s at %s, not %s at %s" % [at, top.text, top.rect, text, want]
+	_ok(seen > 10 and wrong.is_empty(), "the viewer's own player: \"You\", over their head and over all others, at %d moments of the match (%s)" % [seen, wrong])
+	_eq(w.lines_for_you(), PackedStringArray(["Your team plays by itself.", "You are number %d in %s." % [w.plan.players[i].number,
+		SoccerWatch.colour_word(w.view.rigs[i].colour)]]), "which one is theirs, in words")
+	Feed.snapshot["viewer"] = {"person": "nobody_here"}
+	_ok(w.lines_for_you().is_empty() and not w.tags.says("first").has("You") and not "".join(w.tags.says("full")).contains("(you)"),
+		"a viewer who does not play reads nothing of this")
+	Feed.snapshot["viewer"] = was
+	_eq([SoccerWatch.colour_word(Color("d64541")), SoccerWatch.colour_word(Color("2e6fd8")), SoccerWatch.colour_word(Color("3aa86b")),
+		SoccerWatch.colour_word(Color("f08a2c")), SoccerWatch.colour_word(Color("8d5cf6")), SoccerWatch.colour_word(Color("e7b13d")),
+		SoccerWatch.colour_word(Color("1d9bb2")), SoccerWatch.colour_word(Color("ff7ac6")), SoccerWatch.colour_word(Color("f4f4f2")),
+		SoccerWatch.colour_word(Color("1d1d20")), SoccerWatch.colour_word(Color("9aa0a6"))],
+		["red", "blue", "green", "orange", "purple", "yellow", "turquoise", "pink", "white", "black", "grey"], "the shirts' colours in a word")
 
 
 ## A tap at a point of a control as a touch screen sends it, through the input system: with the mouse emulated from

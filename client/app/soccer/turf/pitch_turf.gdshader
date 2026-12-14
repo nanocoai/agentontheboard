@@ -98,11 +98,12 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_w, 0.0)).xyz);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(rough * mix(1.0, 0.84, evening), 0.3, 1.0);
-	SPECULAR = mix(0.32, 0.45, evening);
+	// the evening's sheen, a soft one: the moonlight and four floodlights all shine in it, and more of it is a pale veil
+	ROUGHNESS = clamp(rough * mix(1.0, 0.92, evening), 0.3, 1.0);
+	SPECULAR = mix(0.32, 0.38, evening);
 	AO = mix(1.0, orh.r, 0.75);
 	AO_LIGHT_AFFECT = 0.2;
-	RIM = 0.1 * evening;
+	RIM = 0.05 * evening;
 	RIM_TINT = 0.55;
 	EMISSION = chalk * cover * evening * 0.05;
 }

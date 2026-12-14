@@ -1,17 +1,19 @@
 class_name NewsPanel
 extends Sheet
-## What's new in the office (feed whats_new): NEW, FIXES, ROADMAP (NEXT before LATER), IDEAS (with their state:
-## new, planned, building, shipped, not now) and NOTES, four a section until "Show everything (+N)". The menu counts
-## what is new since this panel was last open (the web's: new things, fixes and other people's ideas; on a first
-## visit, the last two days). Members can send an idea or a bug at its foot (IdeaBar, action request).
+## What's new in the office (feed whats_new): a club's MATCHES (a line for each that ended, the server's), NEW, FIXES,
+## ROADMAP (NEXT before LATER), IDEAS (with their state: new, planned, building, shipped, not now) and NOTES, four a
+## section until "Show everything (+N)". The menu counts what is new since this panel was last open (the web's: new
+## things, fixes and other people's ideas; and matches; on a first visit, the last two days). Members can send an idea or
+## a bug at its foot (IdeaBar, action request).
 
-const SECTIONS := [["new", "New"], ["fix", "Fixes"], ["roadmap", "Roadmap"], ["request", "Ideas from the office"], ["note", "Notes"]]
+const SECTIONS := [["match", "Matches"], ["new", "New"], ["fix", "Fixes"], ["roadmap", "Roadmap"],
+	["request", "Ideas from the office"], ["note", "Notes"]]
 const STATES := {"open": "new", "planned": "planned", "building": "building", "done": "shipped", "declined": "not now"}
 ## The web's colours for an idea's state and for the roadmap's NEXT and LATER.
 const STATE_COLOURS := {"open": Color("ffd166"), "planned": Color("b9acff"), "building": Color("3dd6ff"),
 	"done": Color("5ff5d2"), "declined": Color("7d8aa6")}
 const ROADMAP := Color("b9acff")
-const COUNTED := ["new", "fix", "request"]
+const COUNTED := ["match", "new", "fix", "request"]
 
 var _all := false
 
@@ -23,8 +25,13 @@ func _init() -> void:
 	watch = PackedStringArray(["whats_new"])
 
 
-## What is new since the last open on this device: new things, fixes and other people's ideas (on a first visit,
-## the last two days count).
+## What's new opens: the idea box's old refusal goes (IdeaBar.opened).
+func setup(_arg: String) -> void:
+	IdeaBar.opened(hud)
+
+
+## What is new since the last open on this device: matches, new things, fixes and other people's ideas (on a first
+## visit, the last two days count).
 static func unseen() -> int:
 	var seen := Feed.parse_time(String(AppSettings.get_value("hud", "news_seen", "")))
 	if seen <= 0.0:
@@ -75,7 +82,9 @@ func build() -> void:
 			_all = not _all
 			rebuild()))
 	if OfficeActions.can("request") and hud != null:   # the idea box (its draft and its answer are the HUD's)
-		footer.add_child(IdeaBar.make(hud))
+		var bar := IdeaBar.make(hud)
+		footer.add_child(bar)
+		bar.drawn.connect(func() -> void: _fit.call_deferred())   # after its first drawing: rebuild fits that one
 
 
 ## The roadmap: next first, then what has no horizon, then later; newest first within each.
@@ -92,7 +101,7 @@ static func roadmap_order(list: Array) -> Array:
 func _item(it: Dictionary) -> Control:
 	var v := Ui.vbox(3)
 	var top := Ui.hbox(8)
-	var t := Ui.label(String(it.get("title", "")), "Heading", true)
+	var t := Ui.label(WorldWords.sentence_line(String(it.get("title", ""))), "Heading", true)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(t)
 	var kind := String(it.get("kind", ""))
@@ -127,6 +136,6 @@ func _item(it: Dictionary) -> Control:
 	if bool(it.get("mine", false)):
 		v.add_child(Ui.label("from you", "Small"))
 	elif not by.is_empty():
-		v.add_child(Ui.label("from " + Words.name_of(by), "Small"))
+		v.add_child(Ui.label(WorldWords.sentence("from " + WorldWords.name_in(Words.name_of(by))), "Small"))
 	return Ui.panel("Row", v)
 

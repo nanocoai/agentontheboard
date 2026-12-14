@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import type { NormalizedEvent } from '../types.ts';
 import { iso } from '../time.ts';
+import { wordsIn } from '../one-line.ts';
 import type { JudgeSet, WaitVerdict } from '../connectors/judges.ts';
 import type { GhState, RefOut } from '../connectors/refs.ts';
 
@@ -449,7 +450,7 @@ export function threadRules<X = unknown>(S: ThreadInput, O: Rules) {
       const a = posts.find((p) => p !== m && human(p.author) !== human(m.author));
       if (a) {
         ev({ id: `${m.id}:answer`, kind: 'answer', at: iso(a.createdAt), actor: id(root(a.author)), targets: [id(human(m.author))], scope: scopeOf(m),
-          subject: { kind: 'thread', ref: threadRef(m), title: th, url: linkOf(m) }, text: `Answered ${th}`.slice(0, 120), data: { thread: threadRef(m), seconds: Math.round((a.createdAt - m.createdAt) / 1000) } });
+          subject: { kind: 'thread', ref: threadRef(m), title: th, url: linkOf(m) }, text: `Answered ${wordsIn(th)}`.slice(0, 120), data: { thread: threadRef(m), seconds: Math.round((a.createdAt - m.createdAt) / 1000) } });
         if (isAgent(a.author)) {
           const ansClean = clean(a.body || '');
           const asked = O.explicit ? explicitAsk && m.ask!.includes(human(a.author)) : ASK.test(m.body || '') && new RegExp('@' + esc(human(a.author)) + '\\b', 'i').test(m.body || '');

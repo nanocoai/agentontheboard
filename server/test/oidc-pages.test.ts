@@ -201,6 +201,28 @@ describe('the office in a browser through the identity provider', () => {
     } finally { k.idp.ttl = 600; k.idp.down = false; k.idp.as = ADA; }
   });
 
+  test('the token names its person, as that token\'s feed does: the kept one, a renewed one, and someone else\'s in the same browser', async () => {
+    const viewerOf = async (t: string): Promise<string> => ((await (await fetch(`${k.srv.url}/v0/feed`, { headers: bearer(t) })).json()) as any).viewer.person;
+    const b = new Browser();
+    b.hosts.set(PUBLIC, k.srv.url); b.hosts.set(LOGIN, k.idp.url);
+    const sub = 'u-names', other = k.office.addSignedIn('oidc', sub, 'Other Person');
+    try {
+      await signedIn(k, b);
+      const ada = (await tokenOf(b)).body, kept = (await tokenOf(b)).body;
+      assert.equal(kept.access_token, ada.access_token, 'no renewal');
+      assert.deepEqual([ada.person, kept.person, await viewerOf(ada.access_token)], ['ada', 'ada', 'ada']);
+      // in another tab Ada signs out and someone else signs in: this browser's page session is theirs now
+      assert.equal((await b.req(`${PUBLIC}/play/signout`, { method: 'POST', headers: { origin: PUBLIC, [PLAY_HEADER]: 'play' } })).status, 200);
+      k.idp.as = { sub, name: 'Other Person' };
+      k.idp.ttl = 90; // so short that the office renews it before it hands it out
+      const before = k.idp.refreshes;
+      await signedIn(k, b);
+      const renewed = (await tokenOf(b)).body;
+      assert.equal(k.idp.refreshes, before + 1, 'a renewal');
+      assert.deepEqual([renewed.person, await viewerOf(renewed.access_token)], [other, other]);
+    } finally { k.idp.as = ADA; k.idp.ttl = 600; }
+  });
+
   test('signing out ends the page\'s sign-in, revokes its refresh token and closes its live sockets at once', async () => {
     const idp = k.idp;
     const b = new Browser();
@@ -240,7 +262,7 @@ describe('the office in a browser through the identity provider', () => {
     const { res, trail } = await b.follow(`${PUBLIC}/board/signin`);
     assert.equal(res.status, 200, res.body.slice(0, 300));
     assert.ok(trail.some((t) => t.startsWith(`${LOGIN}/authorize?`) && t.includes(encodeURIComponent(`${PUBLIC}/board/callback`))));
-    assert.match(res.body, /Signed in as <b>Ada Park<\/b>/);
+    assert.match(res.body, /Signed in as <b><bdi>Ada Park<\/bdi><\/b>/);
     assert.match(res.body, /action="\/board\/signout"/);
     const board = b.cookie(PUBLIC, '__Host-ao_board')!;
     secrets.push(board);
@@ -325,7 +347,7 @@ test('someone new with a removed member\'s name gets a new id: the removed membe
     k.idp.as = { sub: 'u-4004', name: 'Dana Lee' };
     const { res } = await k.b.follow(`${PUBLIC}/board/signin`);
     assert.equal(res.status, 200, res.body.slice(0, 300));
-    assert.match(res.body, /Signed in as <b>Dana Lee<\/b>/);
+    assert.match(res.body, /Signed in as <b><bdi>Dana Lee<\/bdi><\/b>/);
     secrets.push(k.b.cookie(PUBLIC, '__Host-ao_board')!);
     assert.equal(k.office.cfg.people.find((p) => p.identities?.oidc === 'u-4004')?.id, 'dana-lee');
     // an admin removes her; her page's sign-in is nobody's now

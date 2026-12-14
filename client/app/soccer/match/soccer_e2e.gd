@@ -2,9 +2,9 @@ class_name SoccerE2E
 extends Node
 ## End-to-end tests only (debug builds with --e2e-soccer; client/tests/e2e_soccer.mjs runs a real Office Server and
 ## starts a match there). In the soccer club: reads the HUD's match card (the server's next match), then waits for
-## the match the server starts. It watches that match live on the club's pitch, from the card's Watch button (and says
-## what each player wears there: the shop's match kit), until the full-time card shows the server's player of the
-## match; closes it, and watches it again from the start, faster.
+## the match the server starts, and until it plays on the club's pitch by itself (SoccerLive). It watches that match
+## live there, from the card's Watch button (and says what each player wears: the shop's match kit), until the full-time
+## card shows the server's player of the match; closes it, and watches it again from the start, faster.
 ## Each step writes a milestone (Bench, --e2e-report), as do the watch's own soccer_open and soccer_moment;
 ## --quit-at=soccer_e2e_done ends the app after the last. A step that fails writes soccer_e2e_failed.
 
@@ -50,12 +50,19 @@ func _run() -> void:
 	if not await _until(func() -> bool: return button.visible and button.live, STEP_S):
 		return _fail("live_button", "no live match to watch (%s)" % button.text)
 	Bench.milestone("soccer_e2e_live_button", {"text": button.text, "id": button.match_id, "head": _text("_match_head"),
-		"in_card": card.is_ancestor_of(button)})
+		"when": _text("_match_when"), "in_card": card.is_ancestor_of(button)})
+	var live: SoccerLive = office.get("live_match")
+	if not await _until(func() -> bool: return live.on and live.view.visible, STEP_S):
+		return _fail("live_pitch", "the live match does not play on the club's pitch")
+	Bench.milestone("soccer_e2e_pitch", {"id": live.tl.id, "players": live.view.rigs.size(), "t": snappedf(live.now(), 0.1),
+		"held": live.plan.players.filter(func(p: SoccerPlan.PlayerPlan) -> bool: return office.crowd.is_held(p.id)).size()})
+	var playing := live.view
 	button.pressed.emit()
 	var w := await _watch()
 	if w == null:
 		return _fail("live_open", "the watch did not open")
 	var info := _info(w)
+	info["same_players"] = w.view == playing
 	info["kits"] = _kits(w)
 	Bench.milestone("soccer_e2e_open", info)
 	# live to the end: the full-time card, with the server's player of the match once the server has sent it
@@ -65,7 +72,8 @@ func _run() -> void:
 	w.close()
 	if not await _until(func() -> bool: return _open_watch() == null and button.visible and not button.live, STEP_S):
 		return _fail("again_button", "no played match to watch again (%s)" % button.text)
-	Bench.milestone("soccer_e2e_again_button", {"text": button.text, "id": button.match_id, "head": _text("_match_head")})
+	Bench.milestone("soccer_e2e_again_button", {"text": button.text, "id": button.match_id, "head": _text("_match_head"),
+		"when": _text("_match_when")})
 	button.pressed.emit()
 	w = await _watch()
 	if w == null:

@@ -30,6 +30,12 @@ static func me() -> String:
 	return String(viewer().get("person", ""))
 
 
+## Whether the viewer is an admin here (the server's word: viewer.roles); the server checks each action itself.
+static func is_admin() -> bool:
+	var roles: Variant = viewer().get("roles")
+	return typeof(roles) == TYPE_ARRAY and (roles as Array).has("admin")
+
+
 ## The feed's viewer ({} for an anonymous feed: the section is null or absent).
 static func viewer() -> Dictionary:
 	var v: Variant = Feed.snapshot.get("viewer")

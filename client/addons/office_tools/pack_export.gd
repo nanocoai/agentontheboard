@@ -11,7 +11,13 @@ extends EditorExportPlugin
 ## mounts a pack without replacing files it already has, so those never take the app's place.
 ## An export of the app itself (no AO_PACK_ONLY, no ao_pack feature) gets a new build id instead
 ## (PipelineWarmer.BUILD_ID): the warm notes of its scenes are keyed on it, so an update makes them cold again (on
-## Android the executable's path names no file, so nothing else tells two builds apart).
+## Android the executable's path names no file, so nothing else tells two builds apart). Made in a git checkout, the app
+## also gets its commit (COMMIT), which "Report a problem" names (ProblemReport). When the environment variable
+## AO_WORLDS_PAGE holds the https:// address of the page where the app's people find their worlds (a service that hosts
+## them has one), the app gets it too (WORLDS_PAGE), and its first screen has a button for it (ConnectScreen).
+
+const COMMIT := "res://build_commit.txt"
+const WORLDS_PAGE := "res://worlds_page.txt"
 
 var _keep := ""
 var _ignore: PackedStringArray = []
@@ -27,6 +33,13 @@ func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, 
 	if id.is_empty():
 		if not "ao_pack" in features:
 			add_file(PipelineWarmer.BUILD_ID, new_build_id().to_utf8_buffer(), false)
+			var from := commit()
+			if not from.is_empty():
+				add_file(COMMIT, from.to_utf8_buffer(), false)
+			var page := OS.get_environment("AO_WORLDS_PAGE").strip_edges()
+			if not page.is_empty():
+				add_file(WORLDS_PAGE, page.to_utf8_buffer(), false)
+				print("[export] the first screen's page: %s" % page)
 		return
 	for dir in ["res://packs/%s/" % id, "res://packs/private/%s/" % id]:
 		if FileAccess.file_exists(dir + "pack.json"):
@@ -48,6 +61,13 @@ func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, 
 ## A build id: the export's time in seconds and 6 random bytes in hex ("<seconds>-<12 hex digits>").
 static func new_build_id() -> String:
 	return "%d-%s" % [int(Time.get_unix_time_from_system()), Crypto.new().generate_random_bytes(6).hex_encode()]
+
+
+## The first letters of the commit that is checked out, or "" where git has none.
+static func commit() -> String:
+	var out := []
+	var code := OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-parse", "--short=12", "HEAD"], out, true)
+	return String(out[0]).strip_edges() if code == 0 and not out.is_empty() else ""
 
 
 func _export_file(path: String, _type: String, _features: PackedStringArray) -> void:

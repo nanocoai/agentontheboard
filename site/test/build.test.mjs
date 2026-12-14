@@ -219,6 +219,11 @@ function worldsSection(r) {
     ['Real minutes earn points', 'Matches on the pitch and the court', 'Bots fill in', 'A league every month']);
   assert.deepEqual([...worlds.matchAll(/<li><span class="world-step" aria-hidden="true">(\d)<\/span><p><b>([^<]+)<\/b>/g)].map((m) => `${m[1]} ${m[2]}`),
     ['1 Sign in', '2 Make a world.', '3 Send the link', '4 Open the app']);
+  // only what the hosted worlds have: the hub signs people in with Google, not by email; a hosted office has no GitHub,
+  // so no merge or review earns points there; and the League ranks clubs (an office counts no active minutes)
+  assert.match(worlds, /<b>Sign in<\/b> with your Google\s+account\./);
+  assert.doesNotMatch(worlds, /\be-?mail\b|\bmerges?\b|\breviews?\b|ranks worlds/i);
+  assert.match(worlds, /The League ranks clubs /);
   // each kind's picture says what it shows, waits until it is near the screen, and is in the source and in the build
   // (a picture in media/worlds/ is in the build only with the switch on)
   const imgs = worlds.match(/<img [^>]+>/g);
@@ -259,6 +264,8 @@ test('as committed: the "Start a world" section is on and says "Opening soon", w
   assert.ok(!worlds.includes('<a '), 'no link in the section');
   assert.equal(worlds.match(/Opening soon/g)?.length, 1);
   assert.match(worlds, /<p class="world-soon"><span class="tag tag-soon">[\s\S]*?Opening soon<\/span>\s*<span>[^<]+<\/span><\/p>/);
+  // until then the hub lets a new person in with an invite link only, and the page says so
+  assert.match(worlds, /Until then, you need an invite link\./);
 });
 
 test('worlds on and open: the same section, and its "Start a world" button leads to worlds_hub', () => {
@@ -269,6 +276,7 @@ test('worlds on and open: the same section, and its "Start a world" button leads
   assert.deepEqual(startButtons(open.html), [HUB]);
   assert.equal(worlds.match(/<a /g)?.length, 1, 'the button is the section\'s one link');
   assert.ok(!open.html.includes('Opening soon'));
+  assert.doesNotMatch(worlds, /need an invite/, 'open to everyone: no invite needed');
   // not open yet: the same section, with "Opening soon" at its end instead of the button
   const soon = build(SOON);
   const waiting = worldsSection(soon);

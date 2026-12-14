@@ -129,29 +129,29 @@ const F_NAMES = [F.world.name, F.home.name, F.away.name, ...F.home.players, ...F
 
 test('the template states each moment\'s facts: the score, the scorer\'s goals, the winner, the side that won a padel point; never ".."', () => {
   const tpl = F.moments.map((x) => templateLine(F, x));
-  assert.deepEqual(tpl.slice(3), ['Half time: Reds 1–0 Blues.', 'Ana S. again! 2–0 to Reds.', 'Full time: Reds beat Blues 2–0!']);
-  assert.equal(templateLine({ ...F, moments: [] }, { ...mo(5), score: [1, 1], winner: null }), 'Full time: Reds and Blues draw 1–1.');
+  assert.deepEqual(tpl.slice(3), ['Half time: \u2068Reds\u2069 1–0 \u2068Blues\u2069.', '\u2068Ana S.\u2069 again! 2–0 to \u2068Reds\u2069.', 'Full time: \u2068Reds\u2069 beat \u2068Blues\u2069 2–0!']);
+  assert.equal(templateLine({ ...F, moments: [] }, { ...mo(5), score: [1, 1], winner: null }), 'Full time: \u2068Reds\u2069 and \u2068Blues\u2069 draw 1–1.');
   // a goal's score: just the numbers when the line has named the team that leads; else whose lead it is, or level
   const goals = new Set<string>();
   for (let k = 0; k < 12; k++) {
     const G = { ...F, match: `g${k}` };
     for (const x of [{ ...mo(1), assist: undefined }, { ...mo(1), team: 'Blues', by: 'Seán', assist: undefined, score: [1, 1] as [number, number] }, { ...mo(1), team: 'Blues', by: 'Seán', score: [2, 1] as [number, number] }]) goals.add(templateLine(G, x));
   }
-  for (const t of ['Goal! Ana S. scores for Reds: 1–0.', 'Ana S. finds the net for Reds! 1–0.', 'Goal! Seán scores for Blues: level at 1–1.', 'Goal! Ben sets up Seán: 2–1 to Reds.']) assert.ok(goals.has(t), `${t} in ${[...goals].join(' | ')}`);
+  for (const t of ['Goal! \u2068Ana S.\u2069 scores for \u2068Reds\u2069: 1–0.', '\u2068Ana S.\u2069 finds the net for \u2068Reds\u2069! 1–0.', 'Goal! \u2068Seán\u2069 scores for \u2068Blues\u2069: level at 1–1.', 'Goal! \u2068Ben\u2069 sets up \u2068Seán\u2069: 2–1 to \u2068Reds\u2069.']) assert.ok(goals.has(t), `${t} in ${[...goals].join(' | ')}`);
   // a name or a team that ends with a full stop ends the sentence too: never ".."
   const said = new Set<string>();
   for (let k = 0; k < 12; k++) {
     const G = { ...F, match: `m${k}`, home: { ...F.home, name: 'Reds F.C.' } };
     for (const x of [{ ...mo(2), by: 'Ana T.', shot_by: 'Ana S.' }, { ...mo(0), team: 'Reds F.C.' }]) said.add(templateLine(G, x));
   }
-  assert.ok(said.has('Ana T. keeps out the shot from Ana S.') && said.has('Great stop by Ana T.') && said.has('And we are off! Ben kicks off for Reds F.C.'), [...said].join(' | '));
-  for (const t of said) assert.doesNotMatch(t, /\.\./);
+  assert.ok(said.has('\u2068Ana T.\u2069 keeps out the shot from \u2068Ana S.\u2069') && said.has('Great stop by \u2068Ana T.\u2069') && said.has('And we are off! \u2068Ben\u2069 kicks off for \u2068Reds F.C.\u2069'), [...said].join(' | '));
+  for (const t of said) assert.doesNotMatch(t, /\.\u2069?\./);
   // padel: a golden point, the rally's shots, the smash, the game and the games; a point lost by an error: who won it
   const P: CommentaryFacts = { ...F, sport: 'padel', world: { name: 'Riverside FC', theme: 'padel' }, moments: [] };
   assert.equal(templateLine(P, { moment: 7, kind: 'point', set: 1, game: 3, team: 'Reds', how: 'smash', by: 'Ana S.', shots: 12, golden: true, wins: 'game', games: [2, 1], sets: [0, 0] }),
-    'Golden point! What a rally, 12 shots! Smash from Ana S.! Game to Reds: Reds 2–1 Blues.');
+    'Golden point! What a rally, 12 shots! Smash from \u2068Ana S.\u2069! Game to \u2068Reds\u2069: \u2068Reds\u2069 2–1 \u2068Blues\u2069.');
   const error: MomentFacts = { moment: 9, kind: 'point', set: 1, game: 2, team: 'Reds', how: 'error', shots: 5, games: [1, 0], sets: [0, 0], points: [30, 15] };
-  assert.equal(templateLine(P, error), 'The point goes to Reds. Reds 30–15 Blues.');
+  assert.equal(templateLine(P, error), 'The point goes to \u2068Reds\u2069. \u2068Reds\u2069 30–15 \u2068Blues\u2069.');
   assert.equal(slotOf('padel', error), null);
 });
 

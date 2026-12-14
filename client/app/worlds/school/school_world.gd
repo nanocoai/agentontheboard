@@ -29,6 +29,8 @@ const LINES := {
 	"teacher": ["Well done, everyone! ⭐", "Lovely writing!", "Who can tell me?", "Gold star for you!",
 		"Nearly time to tidy up", "Good listening, class"],
 	"doze": ["Zzz…"],
+	"wake": ["Hello, everyone! 👋", "I'm here! 👋", "Hi! 👋"],
+	"leave": ["Bye, everyone! 👋", "See you soon! 👋"],
 }
 ## The stand-ins' school clothes (school_kit): a polo shirt in the child's own colour with white trims, soft navy
 ## shorts, white socks and dark shoes.
@@ -38,21 +40,11 @@ const CHILD_M := 1.0
 const TEACHER_M := 1.5
 ## Speech bubbles of the class's chatter: at most this many at once on a phone (or a narrow window).
 const PHONE_BUBBLES := 2
-## The places a line's bubble tries in turn (take_line), as moves on screen from its place over the speaker's name pill,
-## in bubbles (its own width and height, and BUBBLE_GAP): there, half a bubble left, half right, one bubble up, two up.
-## A moved bubble has a tail down to its speaker's pill, or down beside it when it moved only sideways (FloatText.say,
-## tip_for), so it still points at them; a sideways place whose tail would end on the next name is not taken.
-const SPOTS: Array[Vector2] = [Vector2.ZERO, Vector2(-0.5, 0.0), Vector2(0.5, 0.0), Vector2(0.0, -1.0), Vector2(0.0, -2.0)]
-## The room a bubble keeps from another person's name pill, and from another bubble (pixels)
-const NAME_ROOM := 2.0
-const BUBBLE_GAP := 6.0
 const SHORTS := Color("#46557d")
 const SHOES := Color("#3b3242")
 
 var board: SchoolBoard   ## the whiteboard's and the star chart's words, once the floors are in
-var school_hud: SchoolHud   ## the school's HUD, when it shows (it says so itself): a bubble keeps clear of its cards
 var _bubbles := {}       ## a speaker's instance id -> [the speaker, until (ms)]
-var _shifts := {}        ## a speaker's instance id -> where take_line put the bubble of the line they say next
 
 
 func _build_world() -> Node3D:
@@ -112,89 +104,7 @@ func _spawn(job: Dictionary, i: int) -> OfficeCharacter:
 	return c
 
 
-## A line of the class's own chatter (SchoolCrowd's lines): as every world's (take_chatter), in the first free spot for
-## its bubble (SPOTS, free_spot), and not said when no spot is free. In a small room full of names, a child's bubble
-## over their own name pill covered a classmate's name most of the time on a phone; moved a little, most lines still
-## show.
-func take_line(who: Node3D, text: String, secs: float, height: float) -> bool:
-	var shift: Variant = free_spot(who, text, height)
-	if shift == null or not take_chatter(who, secs, height):
-		return false
-	_shifts[who.get_instance_id()] = shift
-	return true
-
-
-## Where the bubble of `who` saying `text` may go (FloatText.say's shift, in pixels), or null when no spot is free:
-## the first of SPOTS where the bubble is whole on screen, clear of the HUD's cards and buttons and of the other
-## bubbles and their tails, and touches no one else's name pill; and where its tail, when it is moved, runs under no
-## other bubble and no card (a tail passes under a name: the name stays whole), and, when it moved only sideways (its
-## tail ends beside its speaker's name, where the next name may be), does not end on another name.
-func free_spot(who: Node3D, text: String, height: float) -> Variant:
-	if float_text == null or pills == null:
-		return Vector2.ZERO
-	var id := String(who.get("person_id")) if "person_id" in who else ""
-	var step := float_text.say_size(text) + Vector2(BUBBLE_GAP, BUBBLE_GAP)
-	var boxes: Array[Rect2] = []
-	var tails: Array[Rect2] = []
-	var tips: Array[Vector2] = []
-	for s: Vector2 in SPOTS:
-		var box := float_text.say_box(who, text, height, s * step)
-		var tip := float_text.say_tip(who, height, box) if s != Vector2.ZERO else Vector2.INF
-		boxes.append(box)
-		tails.append(FloatText.tail_box(box, tip) if s != Vector2.ZERO else Rect2())
-		tips.append(tip if s.y == 0.0 else Vector2.INF)   # moved only sideways: the tail ends beside the name
-	var screen := float_text.get_global_rect().grow(-2.0)
-	var others := float_text.say_rects(id)
-	others.append_array(float_text.tail_rects(id))
-	var cards: Array[Rect2] = []
-	if is_instance_valid(school_hud):
-		cards = school_hud.boxes()
-	var i := first_free(boxes, tails, screen, pills.shown_rects(), id, others, cards, tips)
-	return SPOTS[i] * step if i >= 0 else null
-
-
-## The first of `boxes` (a bubble's places on screen, in the order it tries them; `tails`: each one's tail, or an empty
-## box) that is whole on `screen`, touches none of the `names` (id -> box) but `own` (NAME_ROOM round each), none of
-## the `bubbles` (the other bubbles and their tails: BUBBLE_GAP round each) and none of the HUD's `cards`, whose tail
-## touches none of the bubbles and cards, and whose tail's end (`tips`: each one's, or Vector2.INF for one not to
-## check) is on none of the names but `own` (NAME_ROOM round each), so it points at its speaker; -1 when none is.
-static func first_free(boxes: Array[Rect2], tails: Array[Rect2], screen: Rect2, names: Dictionary, own: String,
-		bubbles: Array[Rect2], cards: Array[Rect2], tips: Array[Vector2] = []) -> int:
-	for i in boxes.size():
-		var box := boxes[i]
-		var tail := tails[i] if i < tails.size() else Rect2()
-		var tip := tips[i] if i < tips.size() else Vector2.INF
-		if box.has_area() and screen.encloses(box) and not _touches(box.grow(NAME_ROOM), names, own) \
-				and not _touches(box.grow(BUBBLE_GAP), bubbles) and not _touches(box, cards) \
-				and not (tail.has_area() and (_touches(tail, bubbles) or _touches(tail, cards))) \
-				and not (tip.is_finite() and _touches(Rect2(tip, Vector2.ZERO).grow(NAME_ROOM), names, own)):
-			return i
-	return -1
-
-
-## Whether `box` meets one of `others` (boxes, or id -> box but `own`'s).
-static func _touches(box: Rect2, others: Variant, own := "") -> bool:
-	if others is Dictionary:
-		for id: String in others:
-			if id != own and box.intersects((others as Dictionary)[id]):
-				return true
-		return false
-	for o: Rect2 in others:
-		if box.intersects(o):
-			return true
-	return false
-
-
-## As every world's: a line shows only while its speaker is in view; a line of the class's chatter in the spot
-## take_line found for its bubble.
-func _say_seen(who: Node3D, text: String, secs: float, height: float) -> void:
-	var shift: Vector2 = _shifts.get(who.get_instance_id(), Vector2.ZERO)
-	_shifts.erase(who.get_instance_id())
-	if in_view(who, height):
-		float_text.say(who, text, secs, height, shift)
-
-
-## As every world's, and on a phone a bubble or two at a time.
+## As every world's chatter, and on a phone a bubble or two at a time.
 func take_chatter(who: Node3D, secs: float, height: float) -> bool:
 	var now := Time.get_ticks_msec()
 	for k: int in _bubbles.keys():

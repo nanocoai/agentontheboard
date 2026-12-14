@@ -120,12 +120,12 @@ func _hello_lines() -> void:
 	t.add_event({"kind": "hello", "actor": "alice", "targets": ["bob"], "at": "2030-01-07T09:00:00Z",
 		"text": "Alice said hello to Bob", "score": {"person": "bob", "coins": 5, "rule": "hello"}}, true)
 	var line := _text(t.get_child(0))
-	_check(line.contains("Bob") and line.contains("👋 welcome gift from Alice") and line.contains("+5"),
+	_check(line.contains("Bob") and line.contains("👋 welcome gift from " + WorldWords.name_in("Alice")) and line.contains("+5"),
 		"a hello with a gift: the newcomer's line, with the coins (got %s)" % line)
 	t.add_event({"kind": "hello", "actor": "alice", "targets": ["bob"], "at": "2030-01-07T09:00:00Z",
 		"text": "Alice said hello to Bob", "score": {"person": "bob", "coins": 0, "rule": "hello"}}, true)
 	line = _text(t.get_child(1))
-	_check(line.contains("Bob") and line.contains("👋 Alice said hello") and not line.contains("+"),
+	_check(line.contains("Bob") and line.contains("👋 " + WorldWords.name_in("Alice") + " said hello") and not line.contains("+"),
 		"a hello with no gift: \"said hello\", no coins (got %s)" % line)
 	t.queue_free()
 

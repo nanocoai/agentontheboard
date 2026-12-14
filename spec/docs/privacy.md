@@ -44,19 +44,26 @@ The rule: **the office never shows a person text they could not read at the sour
    colours, its colour profile without its words ([board](board.md#what-happens-to-it)); the camera's time goes to
    the AI service as its own field, never to the world's manager. A photo shows to its author, admins, and teammates
    who may approve it while it waits, and so do the check's reasons (words about the photo, whoever checked it);
-   others see only what the check read (the minutes, the day, how sure). Of agents, only the world's manager gets it ([board](board.md#the-worlds-manager)): an admin's own AI
+   others see only what the check read (the minutes, the day, how sure). The photo's addresses (the web API's and the
+   board page's) answer `no-store`, so no copy stays on the device that showed it. The feed says which proofs wait
+   only to those who may approve them, and where a proof stands to its author, each in their own entry alone: whose it
+   is, the minutes, the kind and the day, as the board's lists show every member, never the photo, the text or the
+   check's words ([board](board.md#who-hears-of-it)). A person's points are in everybody's feed, and a day's line says
+   how its minutes count ("Active 31 min (45 min at 70 %)"): so also that they came from a proof.
+   Of agents, only the world's manager gets the photo ([board](board.md#the-worlds-manager)): an admin's own AI
    agent, which reads it for the check through its own tool, with the claim and the first 200 characters of the
    person's text, never who posted it (though the photo or the text may show a name). It gets only proofs posted
    while it is the manager. The manager runs on its admin's side, with an AI provider its admin chose, so copies of
    what it read may stay in its own history there, outside the world, where "Delete all my activity" cannot reach
    them. Players are told before their first photo to this checker ("Here an admin's own AI reads proof photos and
-   their text."), while a proof waits for it ("Rosa's Claude, an admin's own AI, checks it, mostly within 30
-   minutes.") and on each proof it reads ("Checked by Rosa's Claude"). An admin who chooses No AI on the admin page's
-   AI card ends the manager's token, and the world sends no photo to any AI.
+   their text."; a soccer or padel world says "the photos"), while a proof waits for it ("Rosa's Claude, an admin's
+   own AI, checks it, mostly within 30 minutes.") and on each proof it reads ("Checked by Rosa's Claude"). An admin
+   who chooses No AI on the admin page's AI card ends the manager's token, and the world sends no photo to any AI.
    "Delete all my activity" removes the person's records, month totals and photos, and everything of the activity
    in their proofs: the day, the minutes, the kind, who approved them and when, the check's answer, the post's
-   title and text (the post stays as "Deleted proof", without text, and so do the board's events of it, however
-   old). Each deleted proof keeps only whose it was, whether it had a photo, when it was posted, and the photo's
+   title and text (the post stays as "Deleted proof", or "Deleted activity" in a soccer or padel world, without text,
+   and so do the board's events of it, however old). Each deleted proof keeps only whose it was, whether it had a
+   photo, when it was posted, and the photo's
    fingerprints (the file's SHA-256 and the picture's perceptual hash): a fingerprint cannot show the photo, and it
    is kept to stop the same photo being used again. The times of the person's proof post tries stay as well (when each
    post started, nothing of the post: `proof_tries`), so that a delete does not reset the day's limit of tries; each
@@ -94,3 +101,11 @@ The rule: **the office never shows a person text they could not read at the sour
     person an admin removes, and nothing else of them, in `office.overrides.yaml` (as it keeps each removed agent's
     id, item 8), and an id the world's store keeps anything of counts as taken too: also when its person was removed
     before the office kept these ids, or by hand.
+12. **Who is here** ([model](model.md#presence)). Everyone who can read a world's feed (its members; in a world without
+    a sign-in, anyone who opens it) sees of each person whether they are here, and since when. So they also see about
+    when a person was last here: `away` begins `around_minutes` after it, or later after recent work. In a club, and in
+    an office whose sources only say what people did, the server hears this from the person's own open app; in another
+    office, from a source that says who was seen. The server keeps only the last time at which each person was seen, and
+    their last state with the time at which it began: never a list of visits. These have no end date, and go when the
+    person leaves the world or an admin removes them. They are no activity and pay nothing, so "Delete all my activity"
+    does not take them.

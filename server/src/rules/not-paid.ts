@@ -6,6 +6,7 @@ import type { Office } from '../office.ts';
 import type { EarnRule } from '../config.ts';
 import type { JudgeCode } from './engine.ts';
 import { DAY, iso } from '../time.ts';
+import { nameIn } from '../one-line.ts';
 
 export interface NotPaidLine {
   at?: string;
@@ -51,7 +52,7 @@ export function notPaidLines(o: Office, now: number): Map<string, NotPaidLine[]>
       if (r.to === 'author') {
         const actor = player(e.actor, e.source), author = j.entry?.person ?? j.payee ?? null;
         if (actor && actor !== author && !lines.has(actor)) {
-          lines.set(actor, { ...base, why: author ? `the rule pays the work's author (${o.ids.firstName(author)})` : "the rule pays the work's author, who is not linked to anyone in this office", why_private: "the rule pays the work's author" });
+          lines.set(actor, { ...base, why: author ? `the rule pays the work's author (${nameIn(o.ids.firstName(author))})` : "the rule pays the work's author, who is not linked to anyone in this office", why_private: "the rule pays the work's author" });
         }
       }
       if (j.entry) { paid.add(j.entry.person); continue; }   // it pays the next time the office scores

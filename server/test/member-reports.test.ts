@@ -321,6 +321,48 @@ test('the hub\'s rules on the page: the owner stays in and stays an admin, only 
   });
 });
 
+test('the page of the hub where its people are (Runtime.peoplePage): an admin\'s state names it for the invite card, and someone who is no admin reads that the owner makes admins; without one, the office\'s own words', async () => {
+  const office = hosted();
+  withHub(office);
+  const page = 'https://hub.example.com/w/padel-pals';
+  await serving(office, async (s) => {
+    const olga = await signIn('acc-olga', { name: 'Olga Example', admin: true, iat: old() });
+    const bob = await joined(s, office, 'acc-bob', 'Bob Example');
+    const words = async (): Promise<[unknown, unknown]> => {
+      const state = await call(s, '/admin/api/state', olga), no = await call(s, '/admin/api/state', bob.token);
+      assert.deepEqual([state.status, no.status], [200, 403]);
+      return [state.body.invite.page, no.body.error];
+    };
+    assert.deepEqual(await words(), [undefined, 'Only the office\'s admins can open this page. An admin can make you one here (People, Make admin).']);
+    office.runtime.peoplePage = () => page;
+    assert.deepEqual(await words(), [page, 'Only the world\'s owner and its admins can open this page. The owner can make you an admin.']);
+    // an edit of theirs says the same
+    assert.deepEqual(await call(s, '/admin/api/world', bob.token, { ai: 'off' }), { status: 403, body: { error: 'Only the world\'s owner and its admins can open this page. The owner can make you an admin.' } });
+  });
+});
+
+test('the pages of an office whose people are kept elsewhere (a hosted world): its own address welcomes and leads to the page that has the invite link, and its admin page has the look of it; an office with its own people keeps its invite and its look', async () => {
+  const office = hosted();
+  const page = 'https://hub.example.com/w/padel-pals';
+  await serving(office, async (s) => {
+    const read = async (path: string): Promise<string> => { const r = await fetch(s.url + path); assert.ok(r.status < 500, path); return r.text(); };
+    const light = (html: string): boolean => html.includes('--mint:#5ff5d2');
+    const pages = async (): Promise<Record<'join' | 'play' | 'admin', string>> => ({ join: await read('/join'), play: await read('/play'), admin: await read('/admin') });
+    const own = await pages();
+    assert.match(own.join, /You are invited to/);
+    assert.doesNotMatch(own.join, /Welcome to|hub\.example\.com/);
+    assert.match(own.play, /<a href="\/join">Invite page<\/a>/);
+    assert.equal(light(own.admin), false);
+    office.runtime.peoplePage = () => page;
+    const there = await pages();
+    assert.match(there.join, /Welcome to/);
+    assert.match(there.join, /<a class="button" href="https:\/\/hub\.example\.com\/w\/padel-pals">People and the invite link<\/a>/);
+    assert.doesNotMatch(there.join, /You are invited to/);
+    assert.match(there.play, /<a href="\/join">Start page<\/a>/);
+    assert.equal(light(there.admin), true);
+  });
+});
+
 test('the page\'s state lists the people the hub took out, or says it does not know now', async () => {
   const office = hosted(), hub = withHub(office, { removed: [{ subject: 'acc-eve', name: 'Eve Example', at: 1_700_000_000_000 }] });
   await serving(office, async (s) => {

@@ -5,6 +5,12 @@ extends Control
 ## "🛍️ Shopping", in gold). An asleep pill is dimmed. Hidden when behind the camera. Hovering a pill shows who it is,
 ## what their state means in the office's own time windows, and what they do; a click or a tap on it picks the person,
 ## like a click on the character. A finger on a pill still turns and zooms the camera, as a finger anywhere does.
+## In a sport world or the class the viewer's own pill has a mint edge and stands over the others, and in a sport world
+## it says "(you)": a person finds themselves at once.
+##
+## There the names keep off each other too (apart): the people stand close together, on a phone closer still. A name that
+## would lie on another makes way a little (NamePlaces), with a point down to its head when it went up; when there is no
+## room for it, only its dot shows. The office's names stay over their heads.
 
 signal pill_clicked(id: String)
 
@@ -13,6 +19,9 @@ const AMBER := Color("ffb547")
 const RED := Color("ff5c6c")
 const ASLEEP := Color("8a93a6")
 const TAG := Color("ffd166")      ## what they are up to, such as shopping (the web's shop gold)
+const PILL := Color(0.07, 0.09, 0.14, 0.86)
+const EDGE := Color(1, 1, 1, 0.08)
+const CARDS_S := 1.0              ## where the HUD's cards are is asked again after this long (s)
 ## What each presence state means, for an office that does not send its time windows (feed office.rules.presence).
 const STATE_WORDS := {
 	"working": "Working: a live task or recent work",
@@ -22,9 +31,19 @@ const STATE_WORDS := {
 }
 
 var office: Node
+var apart := false                ## the names keep off each other (a sport world)
+var pressed := ""                 ## who was pressed last ("": nobody yet),
+var at_ball := ""                 ## and who has the ball in the match on the pitch, or had it last (SoccerLive): their
+                                  ## names stay whatever the room, as mine does and the one of who is talking
 var _pills: Dictionary = {}       ## person id -> {root: PanelContainer, dot, name, wait, emoji}
 var _font: Font
 var _tags: Dictionary = {}        ## person id -> {text: what they are up to ("🛍️ Shopping"), title: its hover line}
+var _playing: Array = []          ## the ids of the people who play a match now (playing)
+var _places := NamePlaces.new()   ## where the names that are on the screen go (apart)
+var _talking: Dictionary = {}     ## who is saying something now -> their bubble's box (FloatText.speakers)
+var _cards: Array[Rect2] = []     ## the HUD's cards,
+var _cards_at := -INF             ## and when they were asked for (s)
+var _under := false               ## something is drawn under the names (_draw)
 
 
 func _ready() -> void:
@@ -45,6 +64,7 @@ static func _sizes() -> Dictionary:
 func _resize_all() -> void:
 	for id: String in _pills:
 		_resize(_pills[id])
+	refresh.call_deferred()   # (a label's own size follows its new text size a little later)
 
 
 func _resize(p: Dictionary) -> void:
@@ -73,40 +93,55 @@ func set_tag(id: String, text: String, title := "") -> void:
 	refresh()
 
 
+## The people who play a match now ([]: nobody any more): their names are at full strength and without 💤, also when they
+## are away and only their player is on the pitch (SoccerLive).
+func playing(ids: Array) -> void:
+	_playing = ids
+	refresh()
+
+
 func add(id: String) -> void:
 	if not _pills.has(id):
 		_pills[id] = _make_pill(id)
 	refresh()
 
 
-## The height on screen of a person's pill (0 when they have none or it is hidden), so a speech bubble can sit
-## above it.
+## How far over the point over their head a person's pill reaches on screen (0 when they have none or it is hidden), so
+## a speech bubble can sit above it: its height, and how far up it made way.
 func pill_height(id: String) -> float:
-	var p: Dictionary = _pills.get(id, {})
-	if p.is_empty():
-		return 0.0
-	var root := p["root"] as Control
-	return root.size.y if root.visible else 0.0
+	return maxf(0.0, pill_size(id).y - pill_shift(id).y)
 
 
-## The size on screen of a person's pill (zero when they have none or it is hidden), so a moved speech bubble's tail
-## can run down beside it (FloatText.tip_for).
+## The size on screen of a person's pill (zero when they have none or it is hidden), so a moved speech bubble's tail can
+## run down beside it (FloatText.tip_for). Where only their dot shows it is the pill's all the same: who starts to talk
+## has their name back (_talking), and a bubble's place is found before that.
 func pill_size(id: String) -> Vector2:
 	var p: Dictionary = _pills.get(id, {})
 	if p.is_empty():
 		return Vector2.ZERO
 	var root := p["root"] as Control
-	return root.size if root.visible else Vector2.ZERO
+	return root.size if root.visible or _places.names.has(id) else Vector2.ZERO
 
 
-## The pills that show now, each one's box on screen as the last frame placed it (id -> Rect2, global): a world that
-## keeps bubbles off the names can tell where they are (SchoolWorld.free_spot).
-func shown_rects() -> Dictionary:
+## How far from its place over the head a person's pill stands now, as it made way for another (zero in the office).
+func pill_shift(id: String) -> Vector2:
+	var n: NamePlaces.Name = _places.names.get(id)
+	return n.shift.round() if n != null and n.here > 0.0 else Vector2.ZERO
+
+
+## The pills that show now, each one's box on screen (id -> Rect2, global) as the last frame placed it, or where it is
+## going: a world that keeps bubbles off the names can tell where they are (SportWorld.free_spot). `waiting`: also the
+## pills that wait while all the names are hidden for a moment (WorldHud: the world's start), and come back where they
+## are: a bubble said meanwhile is still up then.
+func shown_rects(waiting := false) -> Dictionary:
 	var out := {}
 	for id: String in _pills:
 		var root := _pills[id]["root"] as Control
-		if root.is_visible_in_tree() and root.modulate.a > 0.5:
+		if (root.is_visible_in_tree() or waiting and root.visible and is_inside_tree()) and root.modulate.a > 0.5:
 			out[id] = root.get_global_rect()
+			var n: NamePlaces.Name = _places.names.get(id)
+			if n != null:
+				out[id].position += (n.off - n.shift).round()
 	return out
 
 
@@ -116,12 +151,13 @@ func remove(id: String) -> void:
 		return
 	(p["root"] as Control).queue_free()
 	_pills.erase(id)
+	_places.names.erase(id)
 
 
 func _make_pill(id: String) -> Dictionary:
 	var panel := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.09, 0.14, 0.86)
+	sb.bg_color = PILL
 	sb.set_corner_radius_all(999)
 	sb.content_margin_left = 10
 	sb.content_margin_right = 12
@@ -130,7 +166,7 @@ func _make_pill(id: String) -> Dictionary:
 	sb.shadow_color = Color(0, 0, 0, 0.25)
 	sb.shadow_size = 6
 	sb.shadow_offset = Vector2(0, 2)
-	sb.border_color = Color(1, 1, 1, 0.08)
+	sb.border_color = EDGE
 	sb.set_border_width_all(1)
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -162,7 +198,7 @@ func _make_pill(id: String) -> Dictionary:
 	var emoji_l := _label(14, Color.WHITE)
 	row.add_child(emoji_l)
 	add_child(panel)
-	var p := {"root": panel, "dot": dot, "name": name_l, "wait": wait_l, "emoji": emoji_l}
+	var p := {"root": panel, "dot": dot, "name": name_l, "wait": wait_l, "emoji": emoji_l, "alpha": 1.0, "bot": false}
 	_resize(p)
 	return p
 
@@ -199,12 +235,17 @@ func refresh() -> void:
 	for id: String in _pills:
 		var p: Dictionary = _pills[id]
 		var c: Node = office.characters.get(id) if office else null
-		(p["name"] as Label).text = String(c.display_name) if c else id
+		var you := WorldWords.is_club() and id == OfficeActions.me()
+		var shown := String(c.display_name) if c else id
+		(p["name"] as Label).text = WorldWords.sentence("%s (you)" % WorldWords.name_in(shown)) if you and not WorldWords.is_school() else shown
+		((p["root"] as Control).get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(MINT, 0.9) if you else EDGE
+		if you:
+			move_child(p["root"], -1)
 		var longest := 0.0
 		for w: Dictionary in Feed.waits_by(id):
 			longest = maxf(longest, now - Feed.parse_time(String(w.get("since", ""))))
 		var tag: Dictionary = _tags.get(id, {})
-		var asleep := tag.is_empty() and String(Feed.presence(id).get("state", "around")) in ["away", "offline"]
+		var asleep := tag.is_empty() and not _playing.has(id) and String(Feed.presence(id).get("state", "around")) in ["away", "offline"]
 		var col := MINT
 		if longest > 48 * 3600:
 			col = RED
@@ -225,7 +266,10 @@ func refresh() -> void:
 		if not tag.is_empty():
 			el.text = String(tag["text"])
 		el.visible = not el.text.is_empty()
-		(p["root"] as Control).modulate.a = 0.62 if asleep else 1.0   # the web's asleep pill
+		p["alpha"] = 0.62 if asleep else 1.0   # the web's asleep pill
+		p["bot"] = id.begins_with("bot:") or String(Feed.person(id).get("kind", "")) == "agent"
+		var n: NamePlaces.Name = _places.names.get(id)
+		(p["root"] as Control).modulate.a = float(p["alpha"]) * (n.here if n != null and n.here > 0.0 else 1.0)
 		(p["root"] as Control).tooltip_text = _title(id, longest)
 		(p["root"] as Control).reset_size()
 
@@ -237,7 +281,9 @@ func _title(id: String, longest: float) -> String:
 	var lines := PackedStringArray([String(person.get("name", id))])
 	var owner := String(person.get("owner", ""))
 	if String(person.get("kind", "")) == "agent":
-		lines[0] += "  ·  " + (WorldWords.of("%s's agent", [String(Feed.person(owner).get("name", owner))]) if not owner.is_empty() else WorldWords.of("agent"))
+		# the agent's name and its owner's, each isolated: a line of two names (WorldWords.name_in)
+		var whose := WorldWords.of("%s's agent", [WorldWords.name_in(String(Feed.person(owner).get("name", owner)))]) if not owner.is_empty() else WorldWords.of("agent")
+		lines[0] = WorldWords.sentence(WorldWords.name_in(lines[0]) + "  ·  " + whose)
 	var pr := Feed.presence(id)
 	var doing := String(pr.get("activity", ""))
 	var state := String(pr.get("state", ""))
@@ -290,12 +336,16 @@ static func _ago(s: float) -> String:
 	return "%dm" % int(s / 60.0)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if office == null:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
+	var screen := Rect2(Vector2.ZERO, size)
+	var talk: Node = office.get("float_text") if apart else null
+	_talking = (talk as FloatText).speakers() if talk is FloatText else {}
+	var me := OfficeActions.me()
 	for id: String in _pills:
 		var p: Dictionary = _pills[id]
 		var root := p["root"] as Control
@@ -308,6 +358,93 @@ func _process(_delta: float) -> void:
 		if cam.is_position_behind(head):
 			root.visible = false
 			continue
-		root.visible = true
 		var sp := cam.unproject_position(head)
-		root.position = (sp - Vector2(root.size.x * 0.5, root.size.y)).round()
+		var at := (sp - Vector2(root.size.x * 0.5, root.size.y)).round()
+		if apart and screen.intersects(Rect2(at, root.size)):
+			var n := _places.of(id)
+			n.box = Rect2(at, root.size)
+			n.far = cam.global_position.distance_to(head)
+			n.bot = p["bot"]
+			n.must = 2 if id == me else int(id == pressed or id == at_ball or _talking.has(id))
+			continue   # _keep_apart shows it
+		root.visible = true
+		root.position = at
+		root.modulate.a = p["alpha"]
+	if apart:
+		_keep_apart(delta)
+
+
+# --- names that make way -----------------------------------------------------------------------------------------------
+
+## The names on the screen, each at its own place or on its way to one clear of the others (NamePlaces).
+func _keep_apart(delta: float) -> void:
+	var top := maxf(2.0, Layout.insets.y)
+	_places.step(delta, Rect2(2.0, top, size.x - 4.0, size.y - top - 2.0), _in_the_way)
+	var under := false
+	for id: String in _places.names:
+		var n: NamePlaces.Name = _places.names[id]
+		var p: Dictionary = _pills[id]
+		var root := p["root"] as Control
+		root.visible = n.here > 0.0
+		root.position = n.now().position
+		root.modulate.a = float(p["alpha"]) * (n.here if n.here > 0.0 else 1.0)
+		under = under or n.here < 1.0 or n.shift != Vector2.ZERO
+	if under or _under:
+		queue_redraw()
+	_under = under
+
+
+## What a name that makes way does not go under when it can go elsewhere: the speech bubbles (each as [who says it, its
+## box]) and the HUD's cards.
+func _in_the_way() -> Array[Array]:
+	var from := get_global_rect().position
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _cards_at > CARDS_S and office.has_method("hud_boxes"):
+		_cards_at = now
+		_cards = office.hud_boxes()
+	var out: Array[Array] = []
+	for id: String in _talking:
+		out.append([id, Rect2((_talking[id] as Rect2).position - from, (_talking[id] as Rect2).size)])
+	for box in _cards:
+		out.append(["", Rect2(box.position - from, box.size)])
+	return out
+
+
+## How wide the dot is that shows in place of a name, with the dark ring round it.
+static func _dot_size() -> float:
+	return 11.0 if Layout.phone else 14.0
+
+
+## Under the names: the points of those that went up, and the dot of who has no room for a name.
+func _draw() -> void:
+	var up := []
+	for id: String in _places.names:
+		var n: NamePlaces.Name = _places.names[id]
+		var p: Dictionary = _pills.get(id, {})
+		if p.is_empty():
+			continue
+		var head := n.box.position + Vector2(n.box.size.x * 0.5, n.box.size.y)
+		var a := float(p["alpha"])
+		if n.is_up():
+			up.append([n.now(), head, Color(PILL, PILL.a * a * n.here)])
+		if n.here < 1.0:
+			var dot := Rect2(head, Vector2.ZERO).grow(_dot_size() * 0.5)
+			dot.position.y -= _dot_size() * 0.5 + 1.0
+			draw_texture_rect(_round(), dot, false, Color(PILL, PILL.a * a * (1.0 - n.here)))
+			draw_texture_rect(_round(), dot.grow(_dot_size() * -0.23), false, Color((p["dot"] as ColorRect).color, a * (1.0 - n.here)))
+	NamePlaces.draw_points(self, up)
+
+
+static var _round_tex: GradientTexture2D
+static func _round() -> GradientTexture2D:
+	if _round_tex == null:
+		_round_tex = GradientTexture2D.new()
+		_round_tex.width = 32
+		_round_tex.height = 32
+		_round_tex.fill = GradientTexture2D.FILL_RADIAL
+		_round_tex.fill_from = Vector2(0.5, 0.5)
+		_round_tex.fill_to = Vector2(1.0, 0.5)
+		_round_tex.gradient = Gradient.new()
+		_round_tex.gradient.offsets = PackedFloat32Array([0.0, 0.84, 1.0])
+		_round_tex.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	return _round_tex

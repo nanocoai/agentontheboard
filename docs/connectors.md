@@ -131,4 +131,7 @@ time (see the `github` connector): tests and demos then replay the same input.
 - **Agents.** If agents in the tool are named `<owner>/<agent>`, register the namespace as an agent-handle
   namespace: `registerConnector('wiki', factory, { agentHandleNamespaces: ['wiki'] })`. An agent nobody mapped then
   counts as its owner.
+- **Who was seen.** If the tool knows when people were last there, report it in `analyze` (`presence`, with
+  `lastSeen`) and declare it: `registerConnector('wiki', factory, { saysWhoWasSeen: true })`. An office with such a
+  source takes who is awake from it. In an office without one, a person whose app is open is awake.
 - **A README** in the folder: what the plugin reads, its options and an example source.

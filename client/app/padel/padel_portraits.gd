@@ -52,8 +52,9 @@ func _process(_delta: float) -> void:
 
 
 func _start(key: String) -> bool:
-	var id := key.get_slice(":", 0)
-	var face := key.get_slice(":", 1)
+	var cut := key.rfind(":")   # a bot's id has a ":" too
+	var id := key.left(cut)
+	var face := key.substr(cut + 1)
 	if _vp == null:
 		_build()
 	var c := PadelView.make_character(id, _office, _vp.get_child(0) as Node3D)

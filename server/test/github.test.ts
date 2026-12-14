@@ -49,6 +49,22 @@ test('repos mode: merges, approvals, review requests and private repos', async (
   assert.ok(!JSON.stringify(f).includes('Secret core change'));
 });
 
+test('a review request\'s text with a right-to-left title: the title is isolated, also one the text cuts', async () => {
+  const title = '\u05ea\u05d9\u05e7\u05d5\u05df \u05d4\u05db\u05e0\u05d9\u05e1\u05d4 2.0', long = `${'\u05de\u05d9\u05dc\u05d4 '.repeat(40)}2.0`;
+  const open = (n: number, t: string) => pull(n, 'bob-gh', t, { state: 'open', requested_reviewers: [{ login: 'alice-gh' }] });
+  const fx = file({ repos: { web: { private: false, pulls: [open(13, title), open(14, long), open(15, 'Search box 2.0')],
+    requests: Object.fromEntries([13, 14, 15].map((n) => [n, [{ login: 'alice-gh', at: at(-5) }]])) } } });
+  const { office } = testOffice({ sources: [{ id: 'gh', type: 'github', mode: 'recorded', fixture: fx, repos: ['web'], options: { org: 'example-org' } }] });
+  await office.syncAll();
+  const f = feedFor(office, { person: 'alice', member: true, admin: false });
+  const text = (ref: string): string => f.waits.find((w: any) => w.subject.ref === ref).text;
+  assert.equal(text('web#13'), `Review web#13: \u2068${title}\u2069`, 'the number stays at the title\'s end');
+  assert.equal(text('web#15'), 'Review web#15: Search box 2.0');
+  const cut = text('web#14');
+  assert.ok(cut.startsWith('Review web#14: \u2068\u05de') && cut.endsWith('\u2069') && cut.length <= 141 && cut.split('\u2068').length === cut.split('\u2069').length, JSON.stringify(cut));
+  assert.deepEqual(specErrors('feed', f), []);
+});
+
 test('referenced mode: checks the PRs a board source stored (refs.ts) and pays each merge to its author once', async () => {
   const gh = file({ state: { 'web#12': { merged: true, login: 'bob-gh', mt: T - 1 * H, st: 'merged', r: 'web', at: T } } });
   const { office } = testOffice({

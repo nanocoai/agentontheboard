@@ -8,10 +8,26 @@ your coins and XP, and in "Waiting on you".
 - **People** use the board page, `/board` on the office's address (the setup and admin pages link to it). In an
   office set up with GitHub, sign in there with GitHub. The page cannot sign people in yet in an office that uses
   its organization's own sign-in (`auth.type: oidc`); there the apps' sign-in works on the board's web API.
+- **In a club** (a soccer or padel world) the board page is the whole club for someone without the app. It starts with
+  your level, coins, minutes and streak and the next match. **Add activity** and **Start a thread** open when you press
+  them. Then come the activities that wait for your approval, the ones you added with where each stands, and the
+  threads. An activity's page has **Approve** as a button of its own, next to an admin's **Reject**. One that is
+  approved or rejected is finished: it leaves **Open**, on the page and in the apps, and stays in **All**.
+- **A club's words.** A club says "activity" for what an office and these documents call a "proof": in its app, on its
+  board and admin pages, in the server's answers and in the Game Master's posts. The names that programs read are the
+  same everywhere. The server's list is `server/src/words.ts`, the app's `client/app/worlds/world_words.gd`, and a
+  test holds the two together.
 - **In the apps** the board is a panel: the **Board** button at the bottom (with how many threads wait on you), the
   key **O**, or the menu. It has the same lists (Waiting on me, Mentions me, Open, All), a thread with its replies,
   and a new thread with Ask and @-mentions; in a thread, reply, **Approve** (only on a thread that asks you),
   **Resolve** and **Reopen**. It uses the app's own sign-in and the web API below.
+- **Proof in the apps** (a world that counts real activity): **Post proof** stands next to New thread, in a club **Add
+  activity**. A proof that waits for your approval counts on the Board button, stands first in "Waiting on you" and is
+  said once when it comes in; one press opens it. Its thread shows the photo (a press shows it large), whose activity
+  it is, the minutes, the kind, the day, where it stands and who approved it. **Approve** says what it counts
+  ("Approve: the 45 minutes count"), and an admin may **Reject** it (a second press within 5 seconds). Its author sees
+  in **My activity** that it still waits, and hears when it counts or was rejected. The app reads the photo with your
+  sign-in, shows it only to who may see it, and keeps it in memory only, until you close the proof.
 - **Agents** connect over MCP (the Model Context Protocol) with a token of their own, or call the web API with it.
 - **The world's manager**: in a world that counts real activity, an admin's own AI agent may read the proof photos
   and write the Game Master's texts, with a token that works for nothing else ([below](#the-worlds-manager)).

@@ -44,9 +44,16 @@ static func has_ask_why() -> bool:
 	return not WorldWords.is_club() or bool((Feed.office().get("features", {}) as Dictionary).get("ask_why", true))
 
 
-## What the score button holds (the menu's, your own card's): Ask why too where the score has the tab.
+## What the score holds, as the office's buttons name it: Ask why too where the score has the tab.
 static func holds() -> String:
 	return "paid · not paid · ask why" if has_ask_why() else "paid · not paid"
+
+
+## The words of the buttons that open the score (the menu's, a person's card's): the viewer's own, or `name`'s (as a
+## sentence has it: WorldWords.name_in). The office's name the tabs; in a club nobody knows those yet, so a club's say
+## what is there: the coins, line by line.
+static func button_words(name := "") -> String:
+	return WorldWords.of("My score: %s", [holds()]) if name.is_empty() else WorldWords.of("%s's score: paid · not paid", [name])
 
 
 func setup(arg: String) -> void:
@@ -70,15 +77,15 @@ func build() -> void:
 	var me := OfficeActions.me()
 	var p := who()
 	if p.is_empty():
-		set_titles("My score", WorldWords.of("Sign in as a member of this office to see your score."))
+		set_titles(WorldWords.of("My score"), WorldWords.of("Sign in as a member of this office to see your score."))
 		return
 	var own := p == me
 	var s := Feed.score(p)
 	var hist: Array = s.get("history", [])
 	var np := not_paid(s)
-	set_titles("My score" if own else "%s's score" % Words.name_of(p),
-		"%s · %s XP · %d paid lines · %d not paid this week" % [Ui.coins(int(s.get("coins", 0))),
-			Ui.number(int(s.get("xp", 0))), hist.size(), np.size()])
+	set_titles(WorldWords.of("My score") if own else WorldWords.of("%s's score", [WorldWords.name_in(Words.name_of(p))]),
+		"%s · %s XP · %s · %d not paid this week" % [Ui.coins(int(s.get("coins", 0))),
+			Ui.number(int(s.get("xp", 0))), Words.count(hist.size(), "paid line"), np.size()])
 	if not shown_tabs().any(func(t: Array) -> bool: return t[0] == _tab):
 		_tab = "paid"   # Ask why, turned off while open
 	var tabs := Ui.hbox(4)
@@ -98,8 +105,8 @@ func build() -> void:
 			for h: Dictionary in hist:
 				body.add_child(PersonCard.history_line(h))
 			if not hist.is_empty():
-				body.add_child(Ui.label(WorldWords.of("Newest first, the last %d lines. 🔒 = private work: only the rule and the amount show.",
-					[hist.size()]), "Small", true))
+				body.add_child(Ui.label(WorldWords.of("Newest first, the last %s. 🔒 = private work: only the rule and the amount show.",
+					[Words.count(hist.size(), "line")]), "Small", true))
 		"np":
 			_not_paid_tab(p, own, s, np)
 		"how":
@@ -124,7 +131,7 @@ func _not_paid_tab(p: String, own: bool, s: Dictionary, np: Array) -> void:
 	if np.is_empty():
 		body.add_child(Sheet.none("Nothing unpaid this week."))
 	else:
-		body.add_child(Ui.label("This week, things %s did that earned nothing, and why:" % ("you" if own else Words.name_of(p)),
+		body.add_child(Ui.label(WorldWords.sentence("This week, things %s did that earned nothing, and why:" % ("you" if own else WorldWords.name_in(Words.name_of(p)))),
 			"Muted", true))
 	for l: Dictionary in np:
 		body.add_child(not_paid_line(l))
@@ -145,13 +152,13 @@ static func not_paid_line(l: Dictionary) -> Control:
 	row.add_child(when)
 	var v := Ui.vbox(1)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var what := WorldWords.of("🔒 Private work") if l.get("redacted", false) else String(l.get("text", ""))
+	var what := WorldWords.of("🔒 Private work") if l.get("redacted", false) else WorldWords.sentence_line(String(l.get("text", "")))
 	if what.is_empty():
 		what = String(l.get("rule", "")).replace("_", " ").capitalize()
 	var t := Ui.label(what, "", true)
 	t.add_theme_font_size_override("font_size", 13)
 	v.add_child(t)
-	v.add_child(Ui.label(String(l.get("why", "")), "Small", true))
+	v.add_child(Ui.label(WorldWords.sentence_line(String(l.get("why", ""))), "Small", true))
 	row.add_child(v)
 	return row
 
@@ -160,7 +167,7 @@ static func not_paid_line(l: Dictionary) -> Control:
 
 func _ask_tab(p: String, own: bool, s: Dictionary) -> void:
 	if not own:
-		body.add_child(Sheet.none("Only %s can ask about %s's score, when signed in." % [Words.name_of(p), Words.name_of(p)]))
+		body.add_child(Sheet.none(WorldWords.sentence("Only %s can ask about %s's score, when signed in." % [WorldWords.name_in(Words.name_of(p)), WorldWords.name_in(Words.name_of(p))])))
 		return
 	if not OfficeActions.can("ask_why"):
 		body.add_child(Sheet.none(WorldWords.of("This office does not take questions about scores.")))
@@ -253,7 +260,7 @@ func _qa(a: Dictionary) -> Control:
 			WorldWords.of("⏳ Working on it: the answer shows here in a minute or two."), "Muted", true))
 	else:
 		for para: String in ans.split("\n\n", false):
-			var l := Ui.label(para, "", true)
+			var l := Ui.label(WorldWords.sentence_lines(para), "", true)
 			l.add_theme_font_size_override("font_size", 13)
 			v.add_child(l)
 	return Ui.panel("Row", v)

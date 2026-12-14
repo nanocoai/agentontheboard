@@ -37,10 +37,12 @@ uniform float normal_depth = 0.85;
 // where the turf ends (the run-off's outer edge): the pitch's centre (x, z) and its turn about +Y (cos, sin) in
 // `turf_frame`, half the turf's length and width (the lines and the run-off) in `turf_half` (0: no turf, no blend).
 // Within `edge_blend` metres of it the grass turns toward the turf's grade of the same picture (`turf_tint`: the
-// turf's grass_tint times its grass_gain, pitch_turf.gdshaderinc), most at the edge.
+// turf's grass_tint times its grass_gain, pitch_turf.gdshaderinc; in the evening times `turf_evening`, its
+// evening_tint), most at the edge.
 uniform vec4 turf_frame = vec4(0.0, 0.0, 1.0, 0.0);
 uniform vec2 turf_half = vec2(0.0);
 uniform vec3 turf_tint = vec3(0.58, 0.8, 1.12);
+uniform vec3 turf_evening = vec3(1.0, 1.0, 0.71);
 uniform float edge_blend = 1.25;
 uniform float edge_mix = 0.85;
 // the evening (EveningCycle's m: 0 day, 1 evening): the grass's own colour, greyer and cooler as by moonlight
@@ -147,7 +149,8 @@ void fragment() {
 		vec2 dq = p - turf_frame.xy;
 		vec2 q = vec2(turf_frame.z * dq.x - turf_frame.w * dq.y, turf_frame.w * dq.x + turf_frame.z * dq.y);
 		float out_m = length(max(abs(q) - turf_half, vec2(0.0))) + (nb.a - 0.5) * 0.35;
-		col = mix(col, g * turf_tint, (1.0 - smoothstep(0.0, edge_blend, out_m)) * edge_mix);
+		vec3 own = g * turf_tint * mix(vec3(1.0), turf_evening, evening);
+		col = mix(col, own, (1.0 - smoothstep(0.0, edge_blend, out_m)) * edge_mix);
 	}
 
 	// worn where people walk: the grass flattened (lighter, yellower), the soil showing in the middle of a path;

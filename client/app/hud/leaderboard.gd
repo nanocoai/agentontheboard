@@ -13,6 +13,7 @@ const MAX_ROWS := 12
 
 var width := WIDTH       ## the box's width (the phone layout's leaderboard panel is wider)
 var max_rows := MAX_ROWS ## rows shown before the list scrolls
+var in_panel := false    ## in a panel of its own (LeaderboardSheet), which has the title and no padding
 var _rows := {}          ## person id -> {root, rank, coins, lv, shown}
 var _list: Control
 var _scroll: ScrollContainer
@@ -25,13 +26,14 @@ func _ready() -> void:
 	var v := Ui.vbox(6)
 	add_child(v)
 	var head := Ui.hbox(6)
-	head.add_child(Ui.label("LEADERBOARD", "Caption"))
+	if not in_panel:
+		head.add_child(Ui.label("LEADERBOARD", "Caption"))
 	head.add_child(Ui.spacer())
 	var how := Ui.button("❓ How to earn", "Link", func() -> void: rules_clicked.emit())
 	how.add_theme_font_size_override("font_size", 12)
 	head.add_child(how)
 	v.add_child(head)
-	_scroll = ScrollContainer.new()
+	_scroll = SwipeList.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_scroll)
 	_list = Control.new()
@@ -75,9 +77,10 @@ func refresh() -> void:
 		var r: Dictionary = _rows[id]
 		var root := r["root"] as Button
 		var s := Feed.score(id)
-		(r["rank"] as Label).text = "👑" if i == 0 else str(i + 1)
-		(r["lv"] as Label).text = "Lv %d" % int((s.get("level", {}) as Dictionary).get("n", 1))
 		var coins := int(s.get("coins", 0))
+		# a new club, where nobody has a coin yet, has no champion
+		(r["rank"] as Label).text = "👑" if i == 0 and (coins > 0 or not WorldWords.is_club()) else str(i + 1)
+		(r["lv"] as Label).text = "Lv %d" % int((s.get("level", {}) as Dictionary).get("n", 1))
 		if coins != int(r["target"]):
 			if coins > int(r["target"]) and int(r["target"]) >= 0:
 				_flash(root)
@@ -115,7 +118,7 @@ func _make_row(id: String) -> Dictionary:
 	b.flat = false
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.size = Vector2(width - 24.0, ROW_H - 4.0)
+	b.size = Vector2(width - (10.0 if in_panel else 24.0), ROW_H - 4.0)
 	b.custom_minimum_size = b.size
 	for state: String in ["hover", "pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(state, Ui.box(Color(Ui.MINT, 0.1), 10))

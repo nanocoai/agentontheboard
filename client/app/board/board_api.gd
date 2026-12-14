@@ -18,6 +18,25 @@ static func thread_path(id: String, action := "") -> String:
 	return "/threads/" + id.uri_encode() + ("/" + action if not action.is_empty() else "")
 
 
+## A proof's photo, for who may see it (spec/docs/board.md, Proof), and an admin's Reject of a proof.
+static func photo_path(id: String) -> String:
+	return "/proofs/" + id.uri_encode() + "/image"
+
+
+static func reject_path(id: String) -> String:
+	return "/proofs/" + id.uri_encode() + "/reject"
+
+
+## A file's answer (HttpJson with `file`) as result(), with its `bytes`; an empty file is none.
+static func file_result(r: Dictionary) -> Dictionary:
+	var bytes: PackedByteArray = r["bytes"] if typeof(r.get("bytes")) == TYPE_PACKED_BYTE_ARRAY else PackedByteArray()
+	if bool(r.get("ok", false)) and not bytes.is_empty():
+		return {"ok": true, "status": int(r.get("status", 0)), "data": null, "bytes": bytes, "code": "", "message": "", "retry_s": 0}
+	var out := result(r)
+	out["bytes"] = PackedByteArray()
+	return out
+
+
 ## An HttpJson answer as {ok, status, data, code, message, retry_s}: ok for a 2xx answer with a JSON object. code is
 ## the board's error code (unauthorized, forbidden, not_found, invalid, too_large, rate_limited, full) or "offline"
 ## when no answer came; message says what happened in plain words; retry_s is the office's Retry-After (0: none).
@@ -39,11 +58,12 @@ static func result(r: Dictionary) -> Dictionary:
 		"retry_s": maxi(0, retry)}
 
 
-## The answer when the app cannot ask at all: no board here, or no connection to the office.
-static func refusal(code: String) -> Dictionary:
+## The answer when the app does not ask at all: no board here, no connection to the office, or, with `why`, another
+## reason in plain words.
+static func refusal(code: String, why := "") -> Dictionary:
 	var words := {"no_board": WorldWords.of("This office has no board."), "offline": plain(0, "")}
-	return {"ok": false, "status": 0, "data": null, "code": code, "message": String(words.get(code, plain(0, ""))),
-		"retry_s": 0}
+	return {"ok": false, "status": 0, "data": null, "code": code,
+		"message": why if not why.is_empty() else String(words.get(code, plain(0, ""))), "retry_s": 0}
 
 
 static func code_of(status: int) -> String:

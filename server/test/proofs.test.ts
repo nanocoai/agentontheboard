@@ -22,7 +22,7 @@ import { photoInfo, phash, hashBits, hashDistance, stripMetadata } from '../src/
 import { photoWork, photoWorkLoad, PHOTO_WORK } from '../src/activity/photo-work.ts';
 import { askChecker, checkerConfig, parseAnswer, sureMinutes, CHECK_TIMEOUT_MS } from '../src/activity/checker.ts';
 import { REUSED_BITS, INFORMATIVE_BITS, uploadsAtOnce, UPLOAD_TRIES_PER_DAY, RECHECK_MS, RETRY_MAX_MS, CHECKING, HELD } from '../src/activity/proofs.ts';
-import { base64Photo, readUpload } from '../src/activity/api.ts';
+import { base64Photo, DROP_BODY, readStart, readUpload } from '../src/activity/api.ts';
 import { iccEvery, iccProfile, iccTags, ICC_DEVICE, metadataIn, metadataJpeg, metadataPng, profileOf } from './photo-fixtures.ts';
 import { hollowJpeg, manySegmentsJpeg, manyChunksPng, picturePng, zeroPng } from './fixtures/proofs/crafted.ts';
 
@@ -676,10 +676,11 @@ test('held for a person: not sure, no answer, no checker, no photo, a photo used
     const again = await proofDone(s, office, 'erin', { minutes: 30 }, photo('a-q40.jpg'));
     assert.equal(again.body.proof.state, 'held');
     assert.deepEqual(again.body.proof.reused, { thread: unsure.body.id, date: DAY });
-    assert.match(again.body.proof.held_reason, /looks like the one of an earlier proof/);
+    assert.equal(again.body.proof.held_reason, 'The photo looks like one posted on Tue 8 Dec: it counts when an admin or a teammate approves it.');
+    assert.equal(office.store.get('SELECT held_reason FROM proofs WHERE thread = ?', again.body.id)!.held_reason, HELD.reused, 'the store has the words of every world');
     const againPage = (await call(s, `/board/t/${again.body.id}`, { as: 'bob' })).body;
-    assert.equal(againPage.match(/looks like the one of/g)?.length, 1, 'said once, with the link');
-    assert.match(againPage, new RegExp(`<a href="/board/t/${unsure.body.id}">an earlier proof</a> \\(Tue 8 Dec\\): it counts when an admin or a teammate approves it\\.`));
+    assert.equal(againPage.match(/looks like/g)?.length, 1, 'said once, with the link');
+    assert.match(againPage, new RegExp(`The photo looks like <a href="/board/t/${unsure.body.id}">one posted on Tue 8 Dec</a>: it counts when an admin or a teammate approves it\\.`));
     // a picture this server cannot compare (an interlaced PNG; the review's: the same one again with another text
     // chunk paid twice): held, whatever the check would say
     const laced = await proofDone(s, office, 'erin', { minutes: 20, date: '2026-12-07' }, picturePng(true, 'first'));
@@ -710,7 +711,7 @@ test('held for a person: not sure, no answer, no checker, no photo, a photo used
     office.activity.proofs.checker = null;
     const none = await proofDone(s, office, 'dave', { minutes: 25, date: '2026-12-07' }, phonePng(1));
     assert.equal(none.body.proof.state, 'held');
-    assert.match(none.body.proof.held_reason, /no photo check/);
+    assert.match(none.body.proof.held_reason, /^It counts when an admin or a teammate approves it\.$/, 'no word of a check that this world does not have');
     // who may press Approve: an admin or a teammate, never the author or an agent
     assert.equal((await call(s, `/v0/board/threads/${claim.body.id}`, { as: 'bob' })).body.can.approve, true);
     assert.equal((await call(s, `/v0/board/threads/${claim.body.id}`, { as: 'erin' })).body.can.approve, false);
@@ -769,7 +770,7 @@ test('what a proof post may be, who may send one before it is read, and "Delete 
     await bad('bob', { minutes: 0 }, null, 400, /from 1 to 300/);
     await bad('bob', { minutes: 30, kind: 'Padel!' }, null, 400, /kind/);
     await bad('bob', { minutes: 30, date: '2026-12-09' }, null, 400, /after today/);
-    await bad('bob', { minutes: 30, date: '2026-12-01' }, null, 400, /today or the 6 days before/);
+    await bad('bob', { minutes: 30, date: '2026-12-01' }, null, 400, /You can add activity for today and the 6 days before\./);
     await bad('bob', { minutes: 30 }, Buffer.from('GIF89a not a photo'), 400, /JPEG or a PNG/);
     await bad('bob', { minutes: 30, text: 'x'.repeat(2001) }, null, 400, /2000/);
     await bad('alice-bot', { minutes: 30 }, null, 403, /Only people/);
@@ -812,10 +813,10 @@ test('what a proof post may be, who may send one before it is read, and "Delete 
     let end = P.startUpload('bob');
     const busy = await proofPost(s, 'bob', { minutes: 30 });
     assert.equal(busy.status, 429);
-    assert.match(busy.body.error.message, /Another proof of yours is on its way/);
+    assert.match(busy.body.error.message, /Another activity of yours is on its way/);
     end();
     const ends = Array.from({ length: uploadsAtOnce(office.players()) }, (_, i) => P.startUpload(`p${i}`));
-    assert.match((await proofPost(s, 'bob', { minutes: 30 })).body.error.message, /Many proofs are on their way/);
+    assert.match((await proofPost(s, 'bob', { minutes: 30 })).body.error.message, /Many activities are on their way/);
     for (const e of ends) e();
     end = () => {};
     assert.equal((await proofPost(s, 'bob', { minutes: 30 })).status, 201);
@@ -825,14 +826,14 @@ test('what a proof post may be, who may send one before it is read, and "Delete 
     P.startUpload('erin')(); // one that never arrived (the route's end, as after a 408)
     const tired = await proofPost(s, 'erin', { minutes: 30 }, photo('c.jpg'));
     assert.equal(tired.status, 429);
-    assert.match(tired.body.error.message, /At most 20 tries a day to post a proof/);
+    assert.match(tired.body.error.message, /At most 20 tries a day to add activity/);
     assert.ok(Number(tired.headers.get('retry-after')) > 86_000);
     assert.equal(Number(office.store.get("SELECT COUNT(*) AS n FROM proofs WHERE person = 'erin'")?.n), 0, 'none of them made a proof');
     clock.set('2026-12-09T10:00:01Z');
     assert.equal((await proofPost(s, 'erin', { minutes: 30 })).status, 201, 'a day later, again');
     // ten a day
     for (let i = 0; i < 10; i++) assert.equal((await proofPost(s, 'dave', { minutes: 5 + i })).status, 201);
-    await bad('dave', { minutes: 30 }, null, 429, /At most 10 proofs a day/);
+    await bad('dave', { minutes: 30 }, null, 429, /At most 10 activities a day/);
     // a multipart form, as a browser sends it
     const form = new FormData();
     form.set('date', DAY); form.set('minutes', '40'); form.set('kind', 'padel'); form.set('text', 'From the club machine');
@@ -859,7 +860,7 @@ test('what a proof post may be, who may send one before it is read, and "Delete 
     const copied = await call(s, `/v0/board/threads/${copy.body.id}`, { as: 'erin' });
     validThread(copied.body);
     assert.equal(copied.body.proof.reused, undefined);
-    assert.equal(copied.body.proof.held_reason, 'The photo looks like the one of an earlier proof: it counts when an admin or a teammate approves it.');
+    assert.equal(copied.body.proof.held_reason, 'The photo looks like one posted before: it counts when an admin or a teammate approves it.');
     assert.equal((await call(s, `/v0/board/proofs/${mp.id}/image`, { as: 'carol' })).status, 404);
     // the deleted proof keeps only the photo's fingerprints (they cannot show it): the same photo is still used before,
     // and the new proof says so without the deleted one's day or thread
@@ -869,7 +870,7 @@ test('what a proof post may be, who may send one before it is read, and "Delete 
     const again = await proofDone(s, office, 'carol', { minutes: 40, date: '2026-12-07' }, phoneJpeg(photo('b.jpg')));
     assert.equal(again.body.proof.state, 'held');
     assert.equal(again.body.proof.reused, undefined);
-    assert.equal(again.body.proof.held_reason, 'The photo looks like the one of an earlier proof: it counts when an admin or a teammate approves it.');
+    assert.equal(again.body.proof.held_reason, 'The photo looks like one posted before: it counts when an admin or a teammate approves it.');
   });
   // an office world has no proofs
   const plain = testOffice({ server: { port: 0 } }, TUESDAY).office;
@@ -882,7 +883,7 @@ test('what a proof post may be, who may send one before it is read, and "Delete 
 test('the day\'s proof post tries are kept in the store: a restart (a hosted world\'s wake) does not forget them, and a day later the person may post again', () => {
   const t = world();
   for (let i = 0; i < UPLOAD_TRIES_PER_DAY; i++) t.office.activity.proofs.startUpload('erin')();
-  assert.throws(() => t.office.activity.proofs.startUpload('erin'), /At most 20 tries a day to post a proof/);
+  assert.throws(() => t.office.activity.proofs.startUpload('erin'), /At most 20 tries a day to add activity/);
   const dataDir = join(dirname(t.file), 'data');
   t.office.close();
   const again = Office.fromFile(t.file, { clock: t.clock, dataDir });
@@ -990,9 +991,9 @@ test('the board page: the proof with its photo, Approve for a teammate, Reject f
     answer = (x) => ({ body: { minutes: x.claim.minutes, date: x.claim.date, confidence: 0.95, kind: x.claim.kind, reasons: ['The watch shows the minutes.'] } });
     const page = await call(s, `/board/t/${r.body.id}`, { as: 'bob' });
     assert.equal(page.status, 200);
-    assert.match(page.body, /45 min of padel · Tue 8 Dec/);
+    assert.match(page.body, /<h1>45 min of padel, Tue 8 Dec <span class="tag ok">counts<\/span><\/h1>/);
     assert.match(page.body, new RegExp(`<img src="/board/t/${r.body.id}/image"`));
-    assert.match(page.body, /Counts 45 min from the photo, approved by the photo check\./);
+    assert.match(page.body, /Counts 45 min at 70 % from the photo, approved by the photo check\./);
     const img = await call(s, `/board/t/${r.body.id}/image`, { as: 'bob' });
     assert.equal(img.status, 200);
     assert.equal(img.headers.get('content-type'), 'image/jpeg');
@@ -1000,27 +1001,35 @@ test('the board page: the proof with its photo, Approve for a teammate, Reject f
     // a teammate does not see the photo of a proof that counts already
     const other = await call(s, `/board/t/${r.body.id}`, { as: 'carol' });
     assert.doesNotMatch(other.body, /<img src=/);
-    assert.match(other.body, /The photo shows to its author, admins, and teammates while it waits for Approve\./);
+    assert.match(other.body, /The photo shows to its author, admins, and teammates while it waits for approval\./);
     assert.equal((await call(s, `/board/t/${r.body.id}/image`, { as: 'carol' })).status, 404);
     const hp = await call(s, `/board/t/${held.body.id}`, { as: 'bob' });
     assert.match(hp.body, new RegExp(`<img src="/board/t/${held.body.id}/image"`), 'one bob may approve');
-    assert.match(hp.body, /waits for Approve/);
-    assert.match(hp.body, /Approve this proof: its minutes count/);
+    assert.match(hp.body, /waits for your approval/);
+    assert.match(hp.body, /<b>Does the photo show 35 min of padel on Tue 8 Dec\?<\/b> Then approve it: the minutes count at 70 %\./);
+    assert.match(hp.body, /<button class="primary">Approve: the 35 minutes count<\/button>/);
     assert.match(hp.body, /Only part of the screen shows\./);
-    assert.doesNotMatch(hp.body, /<button>Reject<\/button>/, 'bob is not an admin');
-    assert.match((await call(s, `/board/t/${held.body.id}`, { as: 'alice' })).body, /<button>Reject<\/button><span class="muted">It will not count\.<\/span>/);
-    assert.match((await call(s, `/board/t/${r.body.id}`, { as: 'alice' })).body, /<button>Reject<\/button><span class="muted">The minutes count no more\. Points already paid stay\.<\/span>/);
+    assert.doesNotMatch(hp.body, /Reject/, 'bob is not an admin');
+    assert.match((await call(s, `/board/t/${held.body.id}`, { as: 'alice' })).body, /<summary class="button">Reject<\/summary>.*<p>It will not count\. Nobody can take that back\.<\/p><button>Reject it<\/button>/);
+    assert.match((await call(s, `/board/t/${r.body.id}`, { as: 'alice' })).body, /<summary class="button">Reject<\/summary>.*<p>The minutes count no more\. Points already paid stay\. Nobody can take that back\.<\/p><button>Reject it<\/button>/);
+    // its own author reads only that it waits, and gets no button
+    const own = (await call(s, `/board/t/${held.body.id}`, { as: 'carol' })).body;
+    assert.match(own, /<span class="tag wait">waits for approval<\/span>/);
+    assert.doesNotMatch(own, /Approve: the 35|Does the photo show/);
     // the list: tags and the form
     const list = await call(s, '/board', { as: 'bob' });
-    assert.match(list.body, /proof · counts/);
-    assert.match(list.body, /proof · waits for Approve/);
-    assert.match(list.body, /<details class="card prooff"><summary><h2>Post a proof<\/h2>/, 'folded, so the threads stay in view');
+    assert.doesNotMatch(list.body, /activity · counts/, 'one that counts is finished: it is in All, and under its author\'s numbers');
+    assert.match((await call(s, '/board?filter=all', { as: 'bob' })).body, /activity · counts/);
+    assert.match(list.body, new RegExp(`<h2>Activity you added</h2><ul><li><a href="/board/t/${r.body.id}">45 min of padel, Tue 8 Dec</a><span class="tag ok">counts</span></li></ul>`));
+    assert.match(list.body, /activity · waits for your approval/, 'the list says which ones wait for the person who looks');
+    assert.match((await call(s, '/board', { as: 'carol' })).body, /activity · waits for approval/, 'and which one waits for somebody else');
+    assert.match(list.body, /<details class="card prooff"><summary><h2>Add activity<\/h2>/, 'folded, so the threads stay in view');
     const action = /<form method="post" action="(\/board\/proof\?t=[A-Za-z0-9_-]{43})" enctype="multipart\/form-data" id="proof">/.exec(list.body)?.[1];
     assert.ok(action, 'a link to #proof opens it; the form token is in its address');
     assert.match(list.body, /<option value="2026-12-08">Today<\/option>/);
     assert.match(list.body, /<option value="2026-12-02">Wed 2 Dec<\/option>/);
     assert.doesNotMatch(list.body, /value="2026-12-01"/, 'only the pay window');
-    assert.doesNotMatch((await call(s, '/board', { as: 'alice-bot' })).body, /Post a proof/, 'not for agents');
+    assert.doesNotMatch((await call(s, '/board', { as: 'alice-bot' })).body, /Add activity/, 'not for agents');
     // the form's post (multipart, with this browser's form token in its address)
     const token = /name="csrf" value="([^"]+)"/.exec(list.body)![1];
     const cookie = (list.headers.get('set-cookie') || '').split(';')[0];
@@ -1031,7 +1040,7 @@ test('the board page: the proof with its photo, Approve for a teammate, Reject f
     assert.equal(posted.status, 303);
     const where = posted.headers.get('location')!;
     assert.match(where, /^\/board\/t\//);
-    assert.match((await call(s, where, { as: 'bob' })).body, /25 min of running · Mon 7 Dec/);
+    assert.match((await call(s, where, { as: 'bob' })).body, /25 min of running, Mon 7 Dec/);
     // refused before the body is read: another page's token, none, no sign-in, an agent
     for (const [path, as, status, words] of [['/board/proof?t=not-the-token', 'bob', 403, /too old/], ['/board/proof', 'bob', 403, /too old/], [action!, undefined, 401, /Sign in/], [action!, 'alice-bot', 403, /Only people/]] as const) {
       const refused = await unfinishedPost(s, path, { ...(as ? { 'x-office-as': as } : {}), cookie, 'content-type': 'multipart/form-data; boundary=x' });
@@ -1052,6 +1061,126 @@ test('the board page: the proof with its photo, Approve for a teammate, Reject f
   // a post that does not arrive in time ends
   const slow = Object.assign(new PassThrough(), { headers: {} }) as unknown as IncomingMessage;
   await assert.rejects(readUpload(slow, 50), (e: { status?: number }) => e.status === 408);
+});
+
+test('a form that is too large is read to its end before its answer, so no sender loses it; one that never ends is cut off', async () => {
+  const { office } = world(), MB = 1024 * 1024;
+  await serving(office, async (s) => {
+    const page = await call(s, '/board', { as: 'bob' }), u = new URL(s.url);
+    const cookie = (page.headers.get('set-cookie') || '').split(';')[0], path = /action="(\/board\/proof\?t=[^"]+)"/.exec(page.body)![1];
+    const start = '--b1\r\nContent-Disposition: form-data; name="minutes"\r\n\r\n45\r\n--b1\r\nContent-Disposition: form-data; name="image"; filename="a.jpg"\r\n\r\n';
+    /** A post that says it has `length` bytes: its first megabyte is sent. `answer`: its status and page, or null when the connection ended. */
+    const post = (length: number): { rq: ReturnType<typeof request>; answer: Promise<{ status: number; text: string } | null> } => {
+      const rq = request({ host: u.hostname, port: u.port, path, method: 'POST', headers: { 'x-office-as': 'bob', cookie, 'content-type': 'multipart/form-data; boundary=b1', 'content-length': String(length) } });
+      const answer = new Promise<{ status: number; text: string } | null>((resolve) => {
+        rq.on('response', (res) => { let text = ''; res.on('data', (c) => { text += c; }); res.on('end', () => resolve({ status: res.statusCode || 0, text })); });
+        rq.on('error', () => resolve(null)); rq.on('close', () => resolve(null));
+      });
+      rq.write(Buffer.concat([Buffer.from(start), Buffer.alloc(MB - start.length, 7)]));
+      return { rq, answer };
+    };
+    // no answer while some of it is on its way (a hosted world's connection closes with the answer)
+    const large = post(8 * MB);
+    assert.equal(await Promise.race([large.answer, new Promise((r) => setTimeout(r, 250, 'none yet'))]), 'none yet');
+    large.rq.end(Buffer.alloc(7 * MB, 7));
+    const got = await large.answer;
+    assert.equal(got?.status, 413);
+    assert.match(got!.text, /name="minutes"[^>]* value="45"/);
+    assert.match(got!.text, /Choose the photo again/);
+    // a post without an end: the world reads no more than DROP_BODY of it, and the person can post again
+    const endless = post(1024 * 1024 * MB), more = Buffer.alloc(MB, 7);
+    let sent = 1, over = false;
+    void endless.answer.then(() => { over = true; });
+    while (!over && sent < 1024) { sent++; if (!endless.rq.write(more)) await Promise.race([endless.answer, new Promise((r) => endless.rq.once('drain', r))]); }
+    assert.ok(over && sent * MB > DROP_BODY && sent * MB < 2 * DROP_BODY, `it took ${sent} MB of it`);
+    endless.rq.destroy();
+    assert.equal((await formPost(s, path, 'bob', cookie, { minutes: '45', kind: 'padel', date: DAY, text: '' }, photo('a.jpg'))).status, 303);
+  });
+  // one that stops on its way is answered, with what came of it, once its time is up
+  const stuck = Object.assign(new PassThrough(), { headers: {} });
+  stuck.write('minutes=45');
+  assert.equal((await readStart(stuck as unknown as IncomingMessage, 1024, 50)).toString(), 'minutes=45');
+});
+
+/** A post of the board page's proof form as a browser sends it: the fields in the form's order, the photo last. */
+async function formPost(s: OfficeServer, action: string, as: string, cookie: string, fields: Record<string, string>, image?: Buffer, name = 'photo.jpg'): Promise<{ status: number; text: string; location: string | null }> {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.set(k, v);
+  form.set('image', image ? new Blob([new Uint8Array(image)], { type: 'image/jpeg' }) : new Blob([]), image ? name : '');
+  const r = await fetch(s.url + action, { method: 'POST', headers: { 'x-office-as': as, cookie }, body: form, redirect: 'manual' });
+  return { status: r.status, text: await r.text(), location: r.headers.get('location') };
+}
+/** What the proof form on a page holds: whether it is open, the reason, the fields and the words at the photo. */
+function proofFields(html: string): Record<string, string | boolean | null> {
+  const at = html.indexOf('<details class="card prooff"'), f = html.slice(at, html.indexOf('</details>', at));
+  const one = (re: RegExp): string | null => re.exec(f)?.[1] ?? null;
+  return {
+    open: /^<details class="card prooff" open>/.test(f), error: one(/<p class="note bad" role="alert">([^<]*)<\/p>/),
+    minutes: one(/name="minutes"[^>]* value="([^"]*)"/), kind: one(/<select name="kind">.*?<option value="([^"]*)" selected>/), date: one(/<select name="date">.*?<option value="([^"]*)" selected>/),
+    text: one(/<textarea id="ptext"[^>]*>([^<]*)<\/textarea>/), photo: one(/id="photo-state" role="status">([^<]*)<\/p>/),
+  };
+}
+
+test('a refused proof form comes back with what was typed, also when its photo is too large to read; its photo must be chosen again', async () => {
+  const { office: first, clock, file } = world();
+  first.close();
+  const dataDir = join(dirname(file), 'data'), limits = { imageBytes: 3 * 1024 * 1024, side: 2048, pixels: 2048 * 2048 };   // a hosted world's
+  const runtime: Runtime = { ...nodeRuntime({ dataDir, get cfg() { return office.cfg; } }), photoWork: (p, l) => photoWork(p, l, limits), proofLimits: limits };
+  const office = new Office(loadConfig(file), { clock, dataDir, runtime });
+  try {
+    await serving(office, async (s) => {
+      const page = await call(s, '/board', { as: 'bob' });
+      assert.deepEqual(proofFields(page.body), { open: false, error: null, minutes: '', kind: null, date: null, text: '', photo: '' });
+      assert.match(page.body, /A JPEG or PNG, at most 3 MB and 2,048 pixels a side\. The world keeps it without its location and camera details\./, 'both limits, for a browser without the script');
+      assert.match(page.body, /accept="image\/jpeg,image\/png" data-bytes="3145728" data-side="2048" data-pixels="4194304"/, 'and for the script');
+      const cookie = (page.headers.get('set-cookie') || '').split(';')[0], action = /action="(\/board\/proof\?t=[^"]+)"/.exec(page.body)![1];
+      // the photo is the form's last field, so what was typed is at the start of every post
+      assert.ok(page.body.indexOf('name="image"') > Math.max(...['minutes', 'kind', 'date', 'text'].map((n) => page.body.indexOf(`name="${n}"`))));
+      const typed = { minutes: '45', kind: 'running', date: '2026-12-06', text: 'Two sets with <b>Sam</b> & "Ana"\nafter work' };
+      const kept = { open: true, minutes: '45', kind: 'running', date: '2026-12-06', text: 'Two sets with &lt;b&gt;Sam&lt;/b&gt; &amp; &quot;Ana&quot;\nafter work' };
+      const again = 'Choose the photo again: the page could not keep it.';
+      const fields = (html: string): unknown => { const f = proofFields(html); return { ...f, text: String(f.text).replace(/\r/g, '') }; };
+      const is = (r: { status: number; text: string }, status: number, error: string, photo: string, what: string): void => {
+        assert.equal(r.status, status, what);
+        assert.deepEqual(fields(r.text), { ...kept, error, photo }, what);
+        assert.ok(r.text.includes(`action="${action}"`), `${what}: the form can be sent again`);
+        assert.match(r.text, /<form method="post" action="\/board\/post"/, `${what}: the whole page`);
+      };
+      is(await formPost(s, action, 'bob', cookie, typed, phonePng(0, 2049, 8)), 400, 'The photo is wider or taller than 2,048 pixels.', again, 'a photo wider than the world takes');
+      is(await formPost(s, action, 'bob', cookie, typed, Buffer.from('a text, not a photo')), 400, 'The photo is a JPEG or a PNG.', again, 'a text named .jpg');
+      const large = Buffer.concat([photo('a.jpg').subarray(0, 2), ...Array.from({ length: 60 }, () => segment(0xfe, Buffer.alloc(60_000))), photo('a.jpg').subarray(2)]);
+      is(await formPost(s, action, 'bob', cookie, typed, large), 413, 'The photo is larger than 3 MB.', again, 'a photo of more bytes than the world takes');
+      is(await formPost(s, action, 'bob', cookie, typed, Buffer.alloc(12 * 1024 * 1024, 7)), 413, 'The photo is too large: at most 3 MB.', again, 'a post too large to be read (the browser sends it all, then gets the page)');
+      // without a photo nothing asks for one; a claim needs its minutes
+      const none = await formPost(s, action, 'bob', cookie, { ...typed, minutes: '0' });
+      assert.deepEqual([none.status, fields(none.text)], [400, { ...kept, minutes: '0', error: 'minutes is a whole number from 1 to 300.', photo: '' }]);
+      // a photo part with a name and no bytes (Reload sends it like that, after a lost connection): no proof without its photo
+      is(await formPost(s, action, 'bob', cookie, typed, Buffer.alloc(0)), 400, 'The photo did not arrive. Choose it again.', '', 'a photo that did not arrive');
+      // what comes back has a limit: a text of a megabyte would make a page of many
+      const long = await formPost(s, action, 'bob', cookie, { ...typed, minutes: '9'.repeat(5000), text: '"\r\n'.repeat(350_000) });
+      assert.deepEqual([long.status, fields(long.text)], [400, { ...kept, minutes: '9'.repeat(10), text: '&quot;\n'.repeat(1000), error: 'minutes is a whole number from 1 to 300.', photo: '' }]);
+      // a field that tries to leave its place stays text
+      const odd = await formPost(s, action, 'bob', cookie, { minutes: '"><script>x', kind: '"><script>x', date: 'x', text: '</textarea><script>x' });
+      assert.equal(odd.status, 400);
+      assert.doesNotMatch(odd.text, /<script>x/);
+      // a post that breaks off: what arrived whole is there
+      const b = 'x1', part = (n: string, v: string): string => `--${b}\r\nContent-Disposition: form-data; name="${n}"\r\n\r\n${v}\r\n`;
+      const cut = await call(s, action, { as: 'bob', raw: part('minutes', '45') + part('kind', 'running') + `--${b}\r\nContent-Disposition: form-data; name="date"\r\n\r\n2026-`, headers: { cookie, 'content-type': `multipart/form-data; boundary=${b}` } });
+      assert.deepEqual([cut.status, fields(cut.body)], [400, { ...kept, date: null, text: '', error: 'Send the form again.', photo: '' }]);
+      // while another proof of theirs is on its way, and past the day's limits, only the start of a post is read
+      const end = office.activity.proofs.startUpload('bob');
+      is(await formPost(s, action, 'bob', cookie, typed, phoneJpeg(photo('a.jpg'))), 429, 'Another activity of yours is on its way. Wait for it.', again, 'a second post at once');
+      end();
+      for (let i = 0; i < 10; i++) assert.equal((await formPost(s, action, 'bob', cookie, { ...typed, minutes: String(10 + i) })).status, 303);
+      is(await formPost(s, action, 'bob', cookie, typed, large), 429, 'At most 10 activities a day.', again, 'past the day\'s limit');
+      is(await formPost(s, action, 'bob', cookie, typed), 429, 'At most 10 activities a day.', '', 'past the day\'s limit, without a photo');
+      // a page that is too old keeps nothing: its post is not known to be this person's
+      const old = await formPost(s, '/board/proof?t=not-the-token', 'bob', cookie, typed, phoneJpeg(photo('a.jpg')));
+      assert.equal(old.status, 403);
+      assert.match(old.text, /too old/);
+      assert.doesNotMatch(old.text, /after work/);
+    });
+  } finally { office.close(); }
 });
 
 test('a runtime of its own (runtime.ts): its photo work and limits, its photo store; the checker is not called through its fetchHub', async () => {
@@ -1093,7 +1222,7 @@ test('a runtime of its own (runtime.ts): its photo work and limits, its photo st
       const wide = await proofPost(s, 'carol', { minutes: 30 }, phonePng(0, 400, 300));
       assert.equal(wide.status, 400);
       assert.equal(wide.body.error.message, 'The photo has more than 0.1 megapixels.');
-      assert.match((await call(s, '/board', { as: 'bob' })).body, /A JPEG or PNG, at most 0\.5 MB\./);
+      assert.match((await call(s, '/board', { as: 'bob' })).body, /A JPEG or PNG, at most 0\.5 MB and 0\.1 megapixels\./);
       // "Delete all my activity" takes the photo from the runtime's store
       assert.equal((await call(s, '/v0/activity', { as: 'bob', method: 'DELETE' })).status, 200);
       assert.equal(kept.size, 0);
@@ -1220,7 +1349,7 @@ test('a runtime that asks for more than the most gets the most: 5 MB a photo, 30
       const r = await proofPost(s, 'bob', { minutes: 30 }, big);
       assert.equal(r.status, 413, JSON.stringify(r.body).slice(0, 200));
       assert.equal(r.body.error.message, 'The photo is larger than 5 MB.');
-      assert.match((await call(s, '/board', { as: 'bob' })).body, /A JPEG or PNG, at most 5 MB\./);
+      assert.match((await call(s, '/board', { as: 'bob' })).body, /A JPEG or PNG, at most 5 MB and 40 megapixels\./);
     });
   } finally { office.close(); }
 });

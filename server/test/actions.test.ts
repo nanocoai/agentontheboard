@@ -75,7 +75,7 @@ test('donations stop at the goal', async () => {
   assert.equal(r.ok, true);
   assert.equal(office.balances().get('alice')!.spent, 180, 'only what the goal still needed');
   const ev = office.store.event('office:donate:donate-goal-0001');
-  assert.match(String(ev?.text), /unlocked Living wall for the office!$/, 'the gift that reaches the goal says so');
+  assert.match(String(ev?.text), /unlocked \u2068Living wall\u2069 for the office!$/, 'the gift that reaches the goal says so');
   assert.equal(ev?.subject?.ref, 'living-wall');
   assert.equal((await go('bob', { type: 'donate', upgrade: 'living-wall', coins: 5 })).error?.code, 'invalid');
 });
@@ -125,6 +125,16 @@ test('matches: clean desk, stakes, ghost matches, pot, review debt', async () =>
   // the loser reviews the winner's PR within 2 hours: +4 coins
   office.ingest('hook', { events: [{ id: 'rv', kind: 'approved', at: new Date(clock.now() + 60_000).toISOString(), actor: 'demo:bob', scope: 'open-room', subject: { kind: 'pull_request', ref: 'web#7', author: 'demo:alice' } }] });
   assert.equal(office.balances().get('bob')!.gifts, 54);
+});
+
+test('matches: in an office whose only source is its own board, the debt is a review of the winner\'s work', async () => {
+  const { go, office, clock } = setup({ sources: [] });
+  assert.equal((await go('alice', { type: 'challenge', person: 'bob', stake: 50 })).ok, true);
+  const id = String(office.store.get('SELECT id FROM challenges')!.id);
+  clock.add(4 * 60_000);
+  assert.equal((await go('alice', { type: 'match_result', match: id, winner: 'alice', score: '3-1' })).ok, true);
+  office.ingest('board', { events: [{ id: 'ap', kind: 'approved', at: new Date(clock.now() + 60_000).toISOString(), actor: 'bob', scope: 'board', subject: { kind: 'thread', ref: 't1', author: 'alice' } }] } as never);
+  assert.equal(office.store.get("SELECT text FROM ledger WHERE rule = 'review_owed_paid'")?.text, "\u2068Padel\u2069 debt paid: reviewed \u2068Alice\u2069's work");
 });
 
 test('collectibles: one owner, seasons open in order, three cards give a room for good', async () => {
@@ -273,7 +283,7 @@ test('matches: a busy opponent is refused, as in the reference game (both player
   assert.equal((await go('alice', { type: 'challenge', person: 'bob', stake: 20 })).ok, true);
   const r = await go('carol', { type: 'challenge', person: 'bob', stake: 20 });
   assert.equal(r.error?.code, 'invalid');
-  assert.equal(r.error?.message, 'Bob is already in a match.');
+  assert.equal(r.error?.message, '\u2068Bob\u2069 is already in a match.');
   assert.equal((await go('bob', { type: 'challenge', person: 'carol', stake: 20 })).error?.message, 'You are already in a match.');
 });
 
@@ -308,10 +318,10 @@ test("matches: the feed's rules, stakes and pot, the champion's end, the debt wi
   assert.deepEqual(owe.pr, { kind: 'pull_request', redacted: true });
   assert.equal(feedOf(office, 'alice').matches.owes[0].pr.ref, 'core#2');
   const texts = office.store.all("SELECT rule, text FROM ledger WHERE rule IN ('match_won','match_lost') ORDER BY rule DESC").map((x) => String(x.text));
-  assert.deepEqual(texts, ['Padel: beat Bob 7–3', 'Padel: lost to Alice']);
+  assert.deepEqual(texts, ['\u2068Padel\u2069: beat \u2068Bob\u2069 7–3', '\u2068Padel\u2069: lost to \u2068Alice\u2069']);
   // bob reviews one of alice's pull requests in time: the debt is paid, in the game's words
   office.ingest('hook', { events: [{ id: 'rv9', kind: 'approved', at: new Date(clock.now() + 60_000).toISOString(), actor: 'demo:bob', scope: 'open-room', subject: { kind: 'pull_request', ref: 'web#9', author: 'demo:alice' } }] });
-  assert.equal(office.store.get("SELECT text FROM ledger WHERE rule = 'review_owed_paid'")?.text, "Padel debt paid: reviewed Alice's PR");
+  assert.equal(office.store.get("SELECT text FROM ledger WHERE rule = 'review_owed_paid'")?.text, "\u2068Padel\u2069 debt paid: reviewed \u2068Alice\u2069's PR");
   assert.equal(feedOf(office, 'carol').matches.owes[0].state, 'paid');
 });
 
@@ -337,10 +347,76 @@ test('matches: a report against the computer never disputes; the first report se
   const gid = String(c.office.store.get('SELECT id FROM challenges')!.id);
   c.clock.add(4 * 60_000);
   assert.equal((await c.go('alice', { type: 'match_result', match: gid, winner: 'alice', score: '7–4', mode: 'ghost' })).ok, true);
-  assert.equal(c.office.store.get("SELECT text FROM ledger WHERE rule = 'match_won'")?.text, 'Padel: beat Bob 7–4 (ghost match)');
+  assert.equal(c.office.store.get("SELECT text FROM ledger WHERE rule = 'match_won'")?.text, '\u2068Padel\u2069: beat \u2068Bob\u2069 7–4 (ghost match)');
   const g = feedOf(c.office, 'carol').matches.results[0];
   assert.equal(g.ghost, true);
   assert.equal(g.live, undefined);
+});
+
+// ---- a friendly game: two people without a coin play (every club, unless its catalogue says no) ----
+
+/** A club whose people have no coins yet: Carol has 60, the others none. */
+const club = (over: Record<string, unknown> = {}) => setup({ office: { theme: 'padel' }, opening: { at: '2026-12-01T00:00:00Z', balances: { carol: { gifts: 60 } } }, ...over });
+const lastMatch = (t: ReturnType<typeof setup>): string => String(t.office.store.get('SELECT id FROM challenges ORDER BY at DESC, rowid DESC LIMIT 1')!.id);
+
+test('a friendly game: two people without coins play in a club; it has a result, and nothing is paid, owed or crowned', async () => {
+  const t = club(), { go, office } = t;
+  const coins = () => ['alice', 'bob'].map((p) => office.balances().get(p)?.coins ?? 0);
+  assert.deepEqual(coins(), [0, 0]);
+  assert.equal(feedOf(office, 'alice').matches.rules.friendly, true, 'the apps hear that a bet is not needed');
+  assert.equal((await go('alice', { type: 'challenge', person: 'bob', stake: 5 })).error?.code, 'not_enough_coins', 'a bet needs coins, as before');
+  assert.equal((await go('alice', { type: 'challenge', person: 'bob' })).error?.code, 'not_enough_coins', 'no stake is the smallest bet, as before');
+  assert.equal((await go('alice', { type: 'challenge', person: 'bob', stake: 0 })).ok, true);
+  const id = lastMatch(t);
+  assert.equal((await go('carol', { type: 'challenge', person: 'bob', stake: 0 })).error?.message, '\u2068Bob\u2069 is already in a match.', 'one match at a time');
+  assert.equal((await go('bob', { type: 'accept', challenge: id })).ok, true);
+  assert.equal((await go('alice', { type: 'match_result', match: id, winner: 'bob', score: '7–3', mode: 'live' })).ok, true);
+  const m = feedOf(office, 'carol');
+  assert.deepEqual(specErrors('feed', m), []);
+  const [res] = m.matches.results;
+  assert.deepEqual([res.winner, res.loser, res.score, res.stake, res.pot, res.live], ['bob', 'alice', '7–3', 0, 0, true]);
+  assert.deepEqual([m.matches.champion, m.matches.owes], [undefined, []], 'no crown, no debt');
+  assert.deepEqual(coins(), [0, 0]);
+  assert.equal(office.store.get("SELECT 1 FROM ledger WHERE rule LIKE 'match%'"), undefined, 'no line in anybody\'s score');
+  assert.equal(m.events.some((e: any) => e.kind === 'match_result' && e.actor === 'bob'), true, 'and everyone reads who won');
+  // the other player may still say that it ended the other way: no result then
+  assert.equal((await go('bob', { type: 'match_result', match: id, winner: 'alice' })).ok, true);
+  assert.equal(feedOf(office, 'carol').matches.results.length, 0);
+});
+
+test('a friendly game keeps the crown where it is, and the other rules of a challenge hold for it', async () => {
+  const t = club({ opening: { at: '2026-12-01T00:00:00Z', balances: { alice: { gifts: 40 }, bob: { gifts: 40 } } } }), { go, office, clock } = t;
+  const play = async (a: string, b: string, stake: number, winner: string) => {
+    assert.equal((await go(a, { type: 'challenge', person: b, stake })).ok, true);
+    const id = lastMatch(t);
+    assert.equal((await go(b, { type: 'accept', challenge: id })).ok, true);
+    assert.equal((await go(a, { type: 'match_result', match: id, winner })).ok, true);
+    clock.add(60_000);
+  };
+  await play('alice', 'bob', 10, 'alice');
+  const crown = feedOf(office, 'carol').matches;
+  assert.equal(crown.champion, 'alice');
+  // more friendly games than the feed lists results: the crown stays Alice's, for as long as it was
+  for (let i = 0; i < 21; i++) await play('bob', 'carol', 0, 'carol');
+  const after = feedOf(office, 'carol').matches;
+  assert.deepEqual([after.champion, after.champion_until], ['alice', crown.champion_until]);
+  assert.equal(after.results.every((r: any) => r.stake === 0), true);
+  // nobody may challenge, or be challenged, while someone waits on them; an agent does not play
+  office.ingest('hook', { events: [], open: [{ id: 'w', from: 'demo:carol', to: ['demo:bob'], since: clock.now() }] } as never);
+  assert.equal((await go('alice', { type: 'challenge', person: 'bob', stake: 0 })).error?.code, 'locked');
+  assert.equal((await go('bob', { type: 'challenge', person: 'alice', stake: 0 })).error?.code, 'locked');
+  assert.equal((await go('carol', { type: 'challenge', person: 'alice-bot', stake: 0 })).ok, false);
+});
+
+test('friendly games are a club\'s: an office has none, unless its catalogue says yes; a catalogue may say no to a club too', async () => {
+  const office = setup();
+  assert.equal((await office.go('alice', { type: 'challenge', person: 'bob', stake: 0 })).error?.message, 'Bet 1 to 500 coins.', 'an office is as it was');
+  assert.equal('friendly' in feedOf(office.office, 'alice').matches.rules, false);
+  const yes = setup({ shop: { matches: { friendly: true } } });
+  assert.equal((await yes.go('alice', { type: 'challenge', person: 'bob', stake: 0 })).ok, true);
+  const no = club({ shop: { matches: { friendly: false } } });
+  assert.equal((await no.go('alice', { type: 'challenge', person: 'bob', stake: 0 })).error?.code, 'invalid');
+  assert.equal('friendly' in feedOf(no.office, 'alice').matches.rules, false);
 });
 
 // ---- Ask why: a question about one's own score, answered from one's own lines and the rules ----
@@ -401,7 +477,7 @@ test('not paid: this week\'s work that earned nothing, and why; a private line k
   ] });
   const f = feedOf(office, 'alice');
   const alice = f.scores.alice.not_paid as Array<Record<string, unknown>>, bob = f.scores.bob.not_paid as Array<Record<string, unknown>>;
-  assert.ok(alice.some((l) => l.text === 'Merged web#7' && /pays the work's author \(Bob\)/.test(String(l.why))), 'merging someone else\'s work pays its author');
+  assert.ok(alice.some((l) => l.text === 'Merged web#7' && /pays the work's author \(\u2068Bob\u2069\)/.test(String(l.why))), 'merging someone else\'s work pays its author');
   assert.ok(alice.some((l) => l.text === 'Approved core#9' && /your own work/.test(String(l.why))));
   assert.ok(bob.some((l) => l.text === 'Approved web#8' && /your own work/.test(String(l.why))));
   assert.equal(bob.some((l) => String(l.text).startsWith('Merged')), false, 'the merge paid bob');

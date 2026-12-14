@@ -22,10 +22,12 @@ func _ready() -> void:
 	_tabs(shop)
 	_owner(shop)
 	_description()
+	_kind_lines(shop)
 	_dock(shop)
 	_upgrades(shop)
 	_cards_and_rooms()
 	_sport_rules()
+	_trying_on(shop)
 	shop.queue_free()
 	print("test_shop: %d checks, %d failed" % [_checks, _failed])
 	get_tree().quit(1 if _failed else 0)
@@ -88,7 +90,7 @@ func _owner(shop: ShopPanel) -> void:
 	_check(shop._owner_lbl.text == "✓ You · buy and wear", "trying on yourself (got %s)" % shop._owner_lbl.text)
 	shop._who = "bob"
 	shop._owner_line()
-	_check(shop._owner_lbl.text == "👀 Trying on Bob · what you buy is yours",
+	_check(shop._owner_lbl.text == "👀 Trying on " + WorldWords.name_in("Bob") + " · what you buy is yours",
 		"trying on someone else (got %s)" % shop._owner_lbl.text)
 	Feed.snapshot["viewer"] = null
 	shop._owner_line()
@@ -105,6 +107,24 @@ func _description() -> void:
 		"an item's description comes from its pack (got %s)" % ShopPanel.description({"item": "default:cap"}))
 	_check(ShopPanel.description({"item": "default:cap", "description": "Ours."}) == "Ours.", "the catalogue's own words first")
 	_check(ShopPanel.description({"item": "default:nope"}).is_empty(), "no words: nothing")
+
+
+## A card's small line: the rarity, and after the dot what the thing is, for every item of the demo office and the demo
+## club (a racket has no slot in the feed: its line once ended with the dot, "Common ·").
+func _kind_lines(shop: ShopPanel) -> void:
+	_check(ShopPanel.kind_line({"tab": "racket", "rarity": "common"}) == "Common · racket", "a racket says so")
+	_check(ShopPanel.kind_line({"tab": "wear", "slot": "hat", "rarity": "rare"}) == "Rare · headgear", "a hat, by its slot")
+	_check(ShopPanel.kind_line({"rarity": "epic"}) == "Epic", "a thing of no known kind: no dot with nothing after it")
+	for file: String in ["res://demo/feed.json", "res://demo/padel_feed.json"]:
+		var feed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+		var items: Array = feed["shop"]["catalog"]
+		var bare := items.filter(func(it: Dictionary) -> bool: return not RegEx.create_from_string("^[A-Z][a-z]+ · \\S").search(ShopPanel.kind_line(it)))
+		_check(not items.is_empty() and bare.is_empty(), "%s: every item says what it is (not: %s)" % [file.get_file(), bare.map(func(it: Dictionary) -> String: return String(it["id"]))])
+	_reset()
+	shop._sel = "rk-basic"
+	shop._build_dock()
+	var words := shop._dock.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	_check(words.has("Common · What you play padel with"), "a racket in the dock (got %s)" % [words])
 
 
 func _button_texts(list: Array[Button]) -> Array:
@@ -162,16 +182,16 @@ func _cards_and_rooms() -> void:
 	Feed.snapshot["collectibles"]["name"] = "Trading Cards"
 	Feed.snapshot["collectibles"]["icon"] = "🎴"
 	var p := PersonCard.card_progress("alice", 2, true)
-	_check(p == "🎴 2 of 3 Trading Cards · 1 more for a focus room of your own", "card progress in the office's words (got %s)" % p)
+	_check(p == "🎴 2 of 3 " + WorldWords.name_in("Trading Cards") + " · 1 more for a focus room of your own", "card progress in the office's words (got %s)" % p)
 	var every := func(_purpose: String) -> bool: return true
 	var lines := RulesPanel.room_lines(every)
 	var signs := lines.map(func(l: Array) -> String: return String(l[0]))
 	_check(signs == ["🗣️", "☀️", "🔑", "🎴", "🛡️"], "the rooms: meeting, terrace, focus rooms, cards, shield (got %s)" % [signs])
-	_check(String(lines[1][1]) == "Roof terrace: Staff and up (Lv 5, 750 XP). Others are stopped at the rope.",
+	_check(String(lines[1][1]) == "Roof terrace: " + WorldWords.name_in("Staff") + " and up (Lv 5, 750 XP). Others are stopped at the rope.",
 		"the terrace's level, by the office's level names (got %s)" % lines[1][1])
-	_check(String(lines[2][1]).begins_with("Focus rooms: Principal and up (Lv 6, 1,200 XP) rent one for 40 🪙 a day")
+	_check(String(lines[2][1]).begins_with("Focus rooms: " + WorldWords.name_in("Principal") + " and up (Lv 6, 1,200 XP) rent one for 40 🪙 a day")
 		and String(lines[2][1]).ends_with("3 rooms, one renter each."), "the focus rooms' level, rent and number (got %s)" % lines[2][1])
-	_check(String(lines[3][1]).begins_with("Collect 3 Trading Cards: a focus room of your own, for good"), "cards for a room (got %s)" % lines[3][1])
+	_check(String(lines[3][1]).begins_with("Collect 3 " + WorldWords.name_in("Trading Cards") + ": a focus room of your own, for good"), "cards for a room (got %s)" % lines[3][1])
 	_check(RulesPanel.room_lines(func(purpose: String) -> bool: return purpose != "focus").size() == 2,
 		"a layout with no focus rooms: no rent, cards or shield")
 	_check(RulesPanel.room_lines(func(_purpose: String) -> bool: return false).is_empty(), "a layout with no rooms: no section")
@@ -187,6 +207,40 @@ func _check(ok: bool, what: String) -> void:
 		printerr("FAIL: " + what)
 	elif OS.get_environment("TEST_VERBOSE") == "1":
 		print("ok: " + what)
+
+
+## The "Trying on" list: ★ on the viewer and their agents, "(you)" after the viewer. A right-to-left name there is
+## isolated from the words around it (they showed on the name's other side); a name alone is as it is.
+func _trying_on(shop: ShopPanel) -> void:
+	_reset()
+	var snap := _base.duplicate(true)
+	var me := OfficeActions.me()
+	var agent := ""
+	for p: Dictionary in snap["people"]:
+		if p["id"] == me:
+			p["name"] = "שרה כהן"
+		elif String(p.get("owner", "")) == me and p.get("shown", true):
+			p["name"] = "רובי"
+			agent = String(p["id"])
+		elif p["id"] == "bob":
+			p["name"] = "דנה לוי"
+	Feed.apply_snapshot(snap)
+	var hud := Hud.new()
+	hud.office = Office.new()
+	for p: Dictionary in Feed.shown_people():
+		hud.office.characters[String(p["id"])] = null
+	shop.hud = hud
+	shop._fill_people()
+	var items := {}
+	for i in shop._people_ids.size():
+		items[shop._people_ids[i]] = shop._people.get_item_text(i)
+	_check(items.get(me) == WorldWords.sentence("★ " + WorldWords.name_in("שרה כהן") + "  (you)") and items.get("bob") == "דנה לוי"
+		and (agent.is_empty() or not items.has(agent) or items[agent] == WorldWords.sentence("★ " + WorldWords.name_in("רובי"))),
+		"the names in the list, isolated beside its words (got %s)" % [items.values().map(func(t: String) -> String: return t.c_escape())])
+	shop.hud = null
+	hud.office.free()
+	hud.free()
+	_reset()
 
 
 func _sport_rules() -> void:

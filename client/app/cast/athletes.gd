@@ -608,12 +608,39 @@ static func _paint(c: OfficeCharacter) -> void:
 		glow = glow_texture(pal, cell, cells[cell] if cells.get(cell) is Color else own)
 	for m in materials(c, String(pal.get("material", "athlete"))):
 		m.albedo_texture = tex
-		if glow != null:   # the glow picture adds its light (the bake's emission is black: the picture is the light)
-			m.emission_enabled = true
-			m.emission = Color.BLACK
-			m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
-			m.emission_energy_multiplier = float(acc.get("energy", 2.4))
-			m.emission_texture = glow
+		if glow != null:
+			_light(m, acc, glow)
+
+
+## Lights a robot's palette with its glow picture: the picture adds its light (the bake's emission is black: the picture
+## is the light).
+static func _light(m: StandardMaterial3D, acc: Dictionary, glow: Texture2D) -> void:
+	m.emission_enabled = true
+	m.emission = Color.BLACK
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_ADD
+	m.emission_energy_multiplier = float(acc.get("energy", 2.4))
+	m.emission_texture = glow
+
+
+## The kinds of material an athlete's surface is drawn with: `m`, OfficeCharacter's upgraded copy of one of the bake's
+## materials, with what dress and wear_kit change but its colours and pictures. A robot's palette has its lights; a
+## shirt is there twice, first in one colour (the club's: everybody comes in it), then with a picture (a match's, or one
+## from the shop). `m` as it is for any other surface, and for anyone but an athlete. `looks`: the bake's (face.json), if
+## it has them.
+static func worn_materials(m: Material, looks: Variant) -> Array[Material]:
+	var l: Dictionary = looks if looks is Dictionary else {}
+	if l.is_empty() or bool(l.get("school", false)):
+		return [m]
+	var pal: Dictionary = l.get("palette", {})
+	var acc: Dictionary = l["accent"] if l.get("accent") is Dictionary else {}
+	if is_copy_of(m.resource_name, String(pal.get("material", "athlete"))):
+		if not String(acc.get("cell", "")).is_empty():
+			_light(m, acc, glow_texture(pal, String(acc["cell"]), Color(WHITE)))
+	elif is_copy_of(m.resource_name, String((l.get("shirt", {}) as Dictionary).get("material", "shirt"))):
+		var plain := m.duplicate() as StandardMaterial3D
+		plain.albedo_texture = null
+		return [plain, m]
+	return [m]
 
 
 ## A robot's glow picture: the palette's size (`pal`: looks.palette), black but for one cell (its lights') in `col`.
@@ -672,7 +699,7 @@ static func is_copy_of(material_name: String, name: String) -> bool:
 
 
 ## The athletes' lines for a place in a sport (warmup, clubhouse, stands; soccer or padel) or for a moment (laugh,
-## doze): the pack's own (its characters' `lines`: "<sport>_<place>", else "<place>"); [] when the pack is not here.
+## doze, wake, leave): the pack's own (its characters' `lines`: "<sport>_<place>", else "<place>"); [] when the pack is not here.
 ## A sport world's people and bots say only these: never an office's line or a pet's.
 static func lines(sport: String, place: String) -> Array:
 	var out := []
@@ -695,7 +722,7 @@ static func make(id: String, display: String, parent: Node3D) -> OfficeCharacter
 	var dir := PackIndex.pack_dir(PACK)
 	if def.is_empty() or dir.is_empty():
 		return null
-	var scene := ResourceLoader.load(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
+	var scene := AppQuit.load_now(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
 	if scene == null:
 		return null
 	var c := OfficeCharacter.new()

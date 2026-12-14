@@ -3,8 +3,9 @@ extends Node
 ## materials which differ only in colours and amounts count as one (they share a shader), that a label gets a pair for
 ## each kind of font it can draw with (its emoji come from a font without sharp text, MSDF, which is a second shader),
 ## that a primitive mesh's stand-in has the format Godot gives the primitive, and that nothing is built without a
-## renderer. The building itself needs a GPU: the office's start-up runs (--trace-spikes) show it. And the warm
-## notes (decision 98): a new build id or a new version of a pack the scene's feed lists makes a scene cold again.
+## renderer, nor once the app quits. The building itself needs a GPU: the office's start-up runs (--trace-spikes) show
+## it. And the warm notes (decision 98): a new build id or a new version of a pack the scene's feed lists makes a scene
+## cold again.
 ## A scene, not a --script run (PipelineWarmer uses the AppQuit autoload). After an import:
 ##   Godot --headless --path client res://tests/test_pipelines.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -24,6 +25,7 @@ func check(ok: bool, what: String) -> void:
 
 func _ready() -> void:
 	_headless()
+	_quitting()
 	_signatures()
 	_fonts()
 	_labels()
@@ -37,6 +39,19 @@ func _headless() -> void:
 	check(PipelineWarmer.prime(get_viewport().world_3d.scenario).is_empty(), "headless: no primer")
 	check(PipelineWarmer.start([self]) == -1, "headless: nothing is built")
 	check(PipelineWarmer.done(-1), "headless: a task that never started is done")
+
+
+## Once the app quits nothing is built any more, and what waits for pipelines waits on: it never appears.
+func _quitting() -> void:
+	var box := MeshInstance3D.new()
+	box.mesh = BoxMesh.new()
+	box.material_override = StandardMaterial3D.new()
+	AppQuit.quitting = true
+	var task := PipelineWarmer.start_pairs(PipelineWarmer.pairs_of([box]))
+	check(task == PipelineWarmer.NEVER and not PipelineWarmer.done(task), "an app that quits: no build starts")
+	check(PipelineWarmer.start_pairs([]) == -1, "an app that quits: nothing to build is done at once")
+	AppQuit.quitting = false
+	box.free()
 
 
 ## A scene's warm note and its key: what a start with the same app build and packs finds, and what a new build or a

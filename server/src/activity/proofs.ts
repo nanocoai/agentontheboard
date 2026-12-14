@@ -10,18 +10,20 @@ import { createHash } from 'node:crypto';
 import type { Office } from '../office.ts';
 import type { Viewer } from '../types.ts';
 import type { Activity } from './activity.ts';
-import { BoardError, SCOPE, threadId, type Board, type Ctx, type PersonRef, type ThreadView } from '../board/board.ts';
+import { BoardError, readsBoard, SCOPE, threadId, type Board, type Ctx, type PersonRef, type ThreadView } from '../board/board.ts';
 import { iso, ms } from '../time.ts';
 import { agentsOf } from '../board/agent-ids.ts';
 import { chunks, marks, WORLD_LIMITS, type SqlValue } from '../db/driver.ts';
 import { log, errMsg } from '../log.ts';
-import { dayName, isDate, isKind, kindOf, kindWords, KIND_WORD } from './sport.ts';
+import { addDays, dayName, isDate, isKind, kindOf, kindWords, KIND_WORD } from './sport.ts';
 import { hashBits, hashDistance, sniff } from './image.ts';
 import { PHOTO_WORK, type PhotoWork, type PhotoWorkLimits } from './photo-work.ts';
 import { aiService, megabytes, photoBytes, PhotosFull } from '../runtime.ts';
 import { askChecker, sureMinutes, type CheckAnswer, type CheckerConfig, type CheckReply, type CheckRequest } from './checker.ts';
 import { MANAGER_WAIT_MS, type ManagerRow } from '../manager/manager.ts';
 import { peopleWords, shownReasons, type ManagerAnswer, type ReasonFacts } from '../manager/answer.ts';
+import { nameIn } from '../one-line.ts';
+import { say, type Shared } from '../words.ts';
 
 export type ProofState = 'checking' | 'held' | 'approved' | 'rejected' | 'deleted';
 export interface ProofRow {
@@ -37,6 +39,11 @@ export interface ProofRow {
   checker: string | null; checker_name: string | null; until: string | null; reads: number;
 }
 export interface ProofInput { date?: unknown; minutes?: unknown; kind?: unknown; text?: unknown; image?: Buffer | null }
+/** A proof that waits for a person's Approve, as that person's feed names it (feed.schema.json#/$defs/activity,
+ *  proofs.approve): never its text or its photo. */
+export interface ProofToApprove { thread: string; person: string; minutes: number; kind: string; date: string; source: 'photo' | 'peer'; at: string }
+/** One of the viewer's own proofs, in their own feed (proofs.mine). */
+export interface OwnProof { thread: string; state: Exclude<ProofState, 'deleted'>; minutes: number; kind: string; date: string; source: 'photo' | 'peer'; at: string; counted_minutes?: number; approved_by?: string }
 
 /** A proof's limits. Its photo's (the file's bytes, the picture's pixels) are the runtime's: runtime.ts, proofLimits. */
 export const PROOF_LIMITS = { minutes: 300, text: 2000, perDay: 10, checksPerDay: 200 } as const;
@@ -93,6 +100,18 @@ CREATE INDEX IF NOT EXISTS proof_tries_person ON proof_tries(person, at);
 const WAITS = "('checking', 'held')";
 /** The proofs still with the checker, oldest first (resume): read through the proofs_checking index. */
 export const CHECKING = "SELECT thread, created_at, checker FROM proofs WHERE state = 'checking' ORDER BY created_at";
+/** What a person's feed says of proofs (forFeed), of the days that still pay: those held for their Approve, the first
+ *  posted first, and their own, the last posted first. Each reads the last days' proofs only (the indexes proofs_date
+ *  and proofs_person), never the whole table. A proof is posted on its day or later, so a person's own start the day
+ *  before the first day that pays (a world's day may start before the same day in UTC). */
+export const FEED_SQL = {
+  approve: `SELECT thread, person, minutes, kind, date, source, created_at FROM proofs
+    WHERE date >= ? AND state = 'held' AND person != ? ORDER BY created_at, rowid LIMIT ?`,
+  mine: `SELECT thread, state, minutes, counted, kind, date, source, approved_by, created_at FROM proofs
+    WHERE person = ? AND created_at >= ? AND date >= ? AND state != 'deleted' ORDER BY created_at DESC, rowid DESC LIMIT ?`,
+} as const;
+/** The most proofs a person's feed names: those that wait for their Approve, and their own. */
+export const FEED_PROOFS = { approve: 50, mine: 10 } as const;
 /** The world's manager's proofs, through the same index: those that wait for it (its list, oldest first), those whose
  *  time ended (expire), and when the next one's ends (nextDue). `clear`: a deleted proof keeps nothing of a manager
  *  (through proofs_deleted_checker). */
@@ -104,25 +123,26 @@ export const MANAGER_SQL = {
 } as const;
 export const HELD = {
   noPhoto: 'No photo: it counts when a teammate approves it.',
-  noChecker: 'This world has no photo check: it counts when an admin or a teammate approves it.',
+  noChecker: 'It counts when an admin or a teammate approves it.',
   noAnswer: 'The check did not answer: it counts when an admin or a teammate approves it.',
   unsure: 'The check was not sure: it counts when an admin or a teammate approves it.',
   tooMany: 'Too many photos to check today: it counts when an admin or a teammate approves it.',
   noHash: 'This photo cannot be compared with the ones posted before: it counts when an admin or a teammate approves it.',
   unreadable: 'The photo could not be read in time, so the world did not keep it: it counts as a claim without a photo when a teammate approves it.',
   photosFull: 'This world\'s photos are full, so the photo was not kept. Ask a teammate to approve it: it then counts as a claim without a photo.',
-  reused: 'The photo looks like the one of an earlier proof: it counts when an admin or a teammate approves it.',
+  // (with its day, and in a club's words, when it is read: Proofs.row)
+  reused: 'The photo looks like the one of an earlier proof: it counts when an admin or a teammate approves it.' as const,
   changed: 'The photo check changed before it read this photo: it counts when an admin or a teammate approves it.',
   noSend: 'The photo could not be sent to the check: it counts when an admin or a teammate approves it.',
   // the AI service's answer with `instructions` (checker.ts, CheckReply)
   foundInstructions: 'The check found instructions in the photo or its text: it counts when an admin or a teammate approves it.',
-  // the world's manager, by the name its admin gave it
-  own: (name: string): string => `${name} is its author's own AI, so a person checks it: it counts when an admin or a teammate approves it.`,
-  asleep: (name: string): string => `${name} is not checking photos now: it counts when an admin or a teammate approves it.`,
-  late: (name: string): string => `${name} did not check it in 30 minutes: it counts when an admin or a teammate approves it.`,
-  instructions: (name: string): string => `${name} found instructions in the photo or its text: it counts when an admin or a teammate approves it.`,
-  gaveBack: (name: string): string => `${name} could not check it: it counts when an admin or a teammate approves it.`,
-  ended: (name: string): string => `${name} stopped checking photos before it checked this one: it counts when an admin or a teammate approves it.`,
+  // the world's manager, by the name its admin gave it (isolated: one-line.ts nameIn)
+  own: (name: string): string => `${nameIn(name)} is its author's own AI, so a person checks it: it counts when an admin or a teammate approves it.`,
+  asleep: (name: string): string => `${nameIn(name)} is not checking photos now: it counts when an admin or a teammate approves it.`,
+  late: (name: string): string => `${nameIn(name)} did not check it in 30 minutes: it counts when an admin or a teammate approves it.`,
+  instructions: (name: string): string => `${nameIn(name)} found instructions in the photo or its text: it counts when an admin or a teammate approves it.`,
+  gaveBack: (name: string): string => `${nameIn(name)} could not check it: it counts when an admin or a teammate approves it.`,
+  ended: (name: string): string => `${nameIn(name)} stopped checking photos before it checked this one: it counts when an admin or a teammate approves it.`,
 };
 /** The manager's answer to an id that it may not read or answer: one for every case (unknown, decided, deleted,
  *  another's, its own admin's, given back, late), so the answer tells nothing of the proof. */
@@ -137,8 +157,6 @@ type From = undefined | 'ai' | { manager: string; now: number };
 const waitsFrom = (from: From): { sql: string; args: SqlValue[] } => from === undefined ? { sql: `state IN ${WAITS}`, args: [] }
   : from === 'ai' ? { sql: "state = 'checking' AND checker IS NULL", args: [] }
   : { sql: "state = 'checking' AND checker = ? AND until > ?", args: [from.manager, iso(from.now)] };
-/** A deleted proof's thread title (its body is empty): "Delete all my activity" leaves nothing of the activity. */
-export const DELETED_PROOF = 'Deleted proof';
 
 export class Proofs {
   /** The checker's address and token; undefined: the runtime's AI service (runtime.ts aiService: on Node from the
@@ -146,6 +164,9 @@ export class Proofs {
   checker: CheckerConfig | null | undefined = undefined;
   /** The photo work's limits (photo-work.ts). Tests set them. */
   photoLimits: PhotoWorkLimits = PHOTO_WORK;
+  /** The board's threads that are a proof with nothing left to decide (approved, rejected or deleted), as a condition on
+   *  board_threads: a club's Open list leaves them out (board.ts, list). It finds each by the proof's own key. */
+  readonly decided = `EXISTS (SELECT 1 FROM proofs WHERE proofs.thread = board_threads.id AND proofs.state NOT IN ${WAITS})`;
   private o: Office;
   private a: Activity;
   private queue: string[] = [];
@@ -177,23 +198,31 @@ export class Proofs {
     if (this.o.manager?.noAi()) return null;
     return this.checker === undefined ? aiService(this.o.runtime) : this.checker;
   }
+  /** A text in the world's words (words.ts). */
+  private say(text: Shared, ...values: Array<string | number>): string { return say(this.o.cfg.world.theme, text, ...values); }
   row(thread: string): ProofRow | null {
     const r = this.o.store.get('SELECT * FROM proofs WHERE thread = ?', thread);
     if (!r) return null;
+    const reused = parse<{ thread: string; date: string } | null>(r.reused, null);
+    // (a proof that older code held has the older words of HELD.noChecker in the store)
+    const held = (r.held_reason as string | null)?.replace(/^This world has no photo check: i/, 'I') ?? null;
     return {
       thread: String(r.thread), person: String(r.person), date: String(r.date), minutes: Number(r.minutes), kind: String(r.kind), source: r.source === 'peer' ? 'peer' : 'photo',
       state: String(r.state) as ProofState, counted: r.counted == null ? null : Number(r.counted), image: (r.image as string) ?? null, mime: (r.mime as string) ?? null,
       sha256: (r.sha256 as string) ?? null, phash: (r.phash as string) ?? null,
       width: r.width == null ? null : Number(r.width), height: r.height == null ? null : Number(r.height), taken_at: (r.taken_at as string) ?? null,
-      check: parse<CheckAnswer | null>(r.check_json, null), held_reason: (r.held_reason as string) ?? null,
-      reused: parse<{ thread: string; date: string } | null>(r.reused, null), approved_by: (r.approved_by as string) ?? null, decided_at: (r.decided_at as string) ?? null, created_at: String(r.created_at),
+      check: parse<CheckAnswer | null>(r.check_json, null), reused,
+      // a photo used before: the day it was posted for comes from `reused`, and the words are the world's
+      held_reason: held && reused ? `${this.say('The photo looks like the one of {0}an earlier proof{1} ({2})', '', '', dayName(reused.date))}: it counts when an admin or a teammate approves it.`
+        : held === HELD.reused ? this.say(HELD.reused) : held,
+      approved_by: (r.approved_by as string) ?? null, decided_at: (r.decided_at as string) ?? null, created_at: String(r.created_at),
       checker: (r.checker as string) ?? null, checker_name: (r.checker_name as string) ?? null, until: (r.until as string) ?? null, reads: Number(r.reads || 0),
     };
   }
 
   // ---- what the board shows ----
   /** Who may press Approve on a proof: an admin or a teammate (any other person, not an agent), while it waits. */
-  mayApprove(v: Viewer, p: ProofRow): boolean {
+  mayApprove(v: Viewer, p: Pick<ProofRow, 'person' | 'state'>): boolean {
     if (!v.person || !v.member || v.person === p.person || (p.state !== 'held' && p.state !== 'checking')) return false;
     return this.o.ids.people.get(v.person)?.kind === 'human';
   }
@@ -229,16 +258,45 @@ export class Proofs {
   /** The short form on a thread list's summaries (a deleted proof: its state only). */
   short(p: ProofRow): Record<string, unknown> { return p.state === 'deleted' ? { state: p.state } : { state: p.state, minutes: p.minutes, kind: p.kind, date: p.date }; }
 
+  // ---- what each person's feed says ----
+  /** The proofs held for this person's Approve (mayApprove), the first posted first, at most FEED_PROOFS.approve. Their
+   *  people are still in the world, and their days still pay (Activity.payFrom): a proof that nobody approves leaves the
+   *  list by itself then, as a teammate cannot refuse one. It stays on the board, and Approve still works there. (Its
+   *  thread's Resolve changes nothing of the proof: it waits until somebody approves or refuses it.) None for an agent, a
+   *  guest, or who may not read the board. */
+  toApprove(v: Viewer, now = this.o.now()): ProofToApprove[] {
+    // (a held proof of somebody else's: whether this person approves proofs at all)
+    if (!this.a.on() || !this.mayApprove(v, { person: '', state: 'held' }) || !readsBoard(this.o, v)) return [];
+    return this.o.store.all(FEED_SQL.approve, this.a.payFrom(this.a.today(now)), v.person, FEED_PROOFS.approve)
+      .filter((r) => this.o.ids.people.has(String(r.person)))
+      .map((r) => ({ thread: String(r.thread), person: String(r.person), minutes: Number(r.minutes), kind: String(r.kind), date: String(r.date), source: r.source === 'peer' ? 'peer' : 'photo', at: String(r.created_at) }));
+  }
+  /** This person's own proofs of the days that still pay, the last posted first, at most FEED_PROOFS.mine: where each
+   *  stands, so the app can say that one still waits, and that one counts or was refused. */
+  mine(v: Viewer, now = this.o.now()): OwnProof[] {
+    if (!this.a.on() || !v.person || !v.member || !readsBoard(this.o, v)) return [];
+    const from = this.a.payFrom(this.a.today(now));
+    return this.o.store.all(FEED_SQL.mine, v.person, addDays(from, -1), from, FEED_PROOFS.mine).map((r) => ({
+      thread: String(r.thread), state: String(r.state) as OwnProof['state'], minutes: Number(r.minutes), kind: String(r.kind), date: String(r.date), source: r.source === 'peer' ? 'peer' : 'photo', at: String(r.created_at),
+      ...(r.state === 'approved' && r.counted != null ? { counted_minutes: Number(r.counted) } : {}), ...(r.approved_by ? { approved_by: String(r.approved_by) } : {}),
+    }));
+  }
+  /** The `proofs` of a person's own entry in the feed's activity section; null when there is nothing to say. */
+  forFeed(v: Viewer, now = this.o.now()): { approve: ProofToApprove[]; mine: OwnProof[] } | null {
+    const approve = this.toApprove(v, now), mine = this.mine(v, now);
+    return approve.length || mine.length ? { approve, mine } : null;
+  }
+
   // ---- posting ----
   /** Throws unless `v` may post a proof now: a world that counts activity, a person (not an agent), under the day's
    *  limit. The routes ask before they read a post's body. */
   mayPost(v: Viewer): void {
     if (!this.a.on()) throw new BoardError(404, 'not_found', 'This world does not count activity.');
     const me = v.person;
-    if (!me || !v.member) throw new BoardError(401, 'unauthorized', 'Sign in to post a proof.');
-    if (this.o.ids.people.get(me)?.kind !== 'human') throw new BoardError(403, 'forbidden', 'Only people post proofs.');
+    if (!me || !v.member) throw new BoardError(401, 'unauthorized', this.say('Sign in to post a proof.'));
+    if (this.o.ids.people.get(me)?.kind !== 'human') throw new BoardError(403, 'forbidden', this.say('Only people post proofs.'));
     const day = Number(this.o.store.get('SELECT COUNT(*) AS n FROM proofs WHERE person = ? AND created_at >= ?', me, iso(this.o.now() - 86_400_000))?.n || 0);
-    if (day >= PROOF_LIMITS.perDay) throw new BoardError(429, 'rate_limited', `At most ${PROOF_LIMITS.perDay} proofs a day.`, 3600);
+    if (day >= PROOF_LIMITS.perDay) throw new BoardError(429, 'rate_limited', this.say('At most {0} proofs a day.', PROOF_LIMITS.perDay), 3600);
   }
   /** Starts reading a person's proof post (after mayPost), or throws while another of theirs, or as many as the world
    *  reads at once (uploadsAtOnce), are being read, or when they started UPLOAD_TRIES_PER_DAY posts in the last day.
@@ -246,9 +304,9 @@ export class Proofs {
   startUpload(person: string): () => void {
     const S = this.o.store, now = this.o.now(), since = iso(now - 86_400_000);
     const tried = S.get('SELECT COUNT(*) AS n, MIN(at) AS first FROM proof_tries WHERE person = ? AND at > ?', person, since);
-    if (Number(tried?.n || 0) >= UPLOAD_TRIES_PER_DAY) throw new BoardError(429, 'rate_limited', `At most ${UPLOAD_TRIES_PER_DAY} tries a day to post a proof. Try again later.`, Math.max(1, Math.ceil((ms(String(tried!.first)) + 86_400_000 - now) / 1000)));
-    if (this.uploading.has(person)) throw new BoardError(429, 'rate_limited', 'Another proof of yours is on its way. Wait for it.', 10);
-    if (this.uploading.size >= uploadsAtOnce(this.o.players())) throw new BoardError(429, 'rate_limited', 'Many proofs are on their way. Try again in a moment.', 10);
+    if (Number(tried?.n || 0) >= UPLOAD_TRIES_PER_DAY) throw new BoardError(429, 'rate_limited', this.say('At most {0} tries a day to post a proof. Try again later.', UPLOAD_TRIES_PER_DAY), Math.max(1, Math.ceil((ms(String(tried!.first)) + 86_400_000 - now) / 1000)));
+    if (this.uploading.has(person)) throw new BoardError(429, 'rate_limited', this.say('Another proof of yours is on its way. Wait for it.'), 10);
+    if (this.uploading.size >= uploadsAtOnce(this.o.players())) throw new BoardError(429, 'rate_limited', this.say('Many proofs are on their way. Try again in a moment.'), 10);
     S.run('INSERT INTO proof_tries (person, at) VALUES (?, ?)', person, iso(now));
     this.uploading.add(person);
     let open = true;
@@ -265,14 +323,14 @@ export class Proofs {
     const date = input.date;
     if (!isDate(date)) throw new BoardError(400, 'invalid', 'date is a day, as YYYY-MM-DD.');
     if (date > today) throw new BoardError(400, 'invalid', 'The date is after today.');
-    if (date < from) throw new BoardError(400, 'invalid', `A proof is for today or the ${this.a.rules.pay_days - 1} days before.`);
+    if (date < from) throw new BoardError(400, 'invalid', this.say('A proof is for today or the {0} days before.', this.a.rules.pay_days - 1));
     const minutes = typeof input.minutes === 'string' && /^\d{1,4}$/.test(input.minutes) ? Number(input.minutes) : input.minutes;
     if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 1 || minutes > PROOF_LIMITS.minutes) throw new BoardError(400, 'invalid', `minutes is a whole number from 1 to ${PROOF_LIMITS.minutes}.`);
     if (typeof input.kind !== 'string' || !KIND_WORD.test(input.kind)) throw new BoardError(400, 'invalid', 'kind is a word such as padel, soccer or running.');
     const kind = kindOf(input.kind);
     if (input.text !== undefined && input.text !== null && typeof input.text !== 'string') throw new BoardError(400, 'invalid', 'text is a text.');
     const text = typeof input.text === 'string' ? input.text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim() : '';
-    if (text.length > PROOF_LIMITS.text) throw new BoardError(400, 'invalid', `A proof's text has at most ${PROOF_LIMITS.text} characters.`);
+    if (text.length > PROOF_LIMITS.text) throw new BoardError(400, 'invalid', this.say('A proof\'s text has at most {0} characters.', PROOF_LIMITS.text));
     const image = input.image && input.image.length ? input.image : null;
     let work: PhotoWork | null = null;
     if (image) {
@@ -310,8 +368,7 @@ export class Proofs {
     else if (!file) this.hold(t.id, full ? HELD.photosFull : HELD.unreadable);
     else if (reused) {
       // a deleted proof's day is gone with it: the reason says no day, and points to no thread
-      if (reused.deleted) this.hold(t.id, HELD.reused);
-      else this.hold(t.id, `The photo looks like the one of an earlier proof (${dayName(reused.date)}): it counts when an admin or a teammate approves it.`, { reused: { thread: reused.thread, date: reused.date } });
+      this.hold(t.id, HELD.reused, reused.deleted ? {} : { reused: { thread: reused.thread, date: reused.date } });
     }
     else if (!ph || hashBits(ph) < INFORMATIVE_BITS) this.hold(t.id, HELD.noHash);
     else {
@@ -324,6 +381,8 @@ export class Proofs {
       else if (!cfg) this.hold(t.id, HELD.noChecker);
       else this.enqueue(t.id);
     }
+    // its author's feed says that it is being checked (a held one said so already: hold)
+    if (this.row(t.id)?.state === 'checking') this.o.changed(['activity']);
     return board.thread(c, t.id);
   }
   /** The earliest other proof in this world with the same photo, or one whose hash is near (deleted proofs too: their
@@ -500,9 +559,9 @@ export class Proofs {
   /** An admin refuses a proof (POST <board>/proofs/<id>/reject): it counts no more (what it paid stays). */
   reject(board: Board, c: Ctx, thread: string): ThreadView {
     const p = this.row(thread);
-    if (!this.a.on() || !p) throw new BoardError(404, 'not_found', 'No such proof.');
-    if (!c.viewer.admin) throw new BoardError(403, 'forbidden', 'Only an admin can reject a proof.');
-    if (p.state === 'deleted' || p.state === 'rejected') throw new BoardError(409, 'invalid', p.state === 'rejected' ? 'This proof was rejected already.' : 'This proof was deleted.');
+    if (!this.a.on() || !p) throw new BoardError(404, 'not_found', this.say('No such proof.'));
+    if (!c.viewer.admin) throw new BoardError(403, 'forbidden', this.say('Only an admin can reject a proof.'));
+    if (p.state === 'deleted' || p.state === 'rejected') throw new BoardError(409, 'invalid', this.say(p.state === 'rejected' ? 'This proof was rejected already.' : 'This proof was deleted.'));
     const now = this.o.now();
     this.o.store.tx(() => {
       this.o.store.run("UPDATE proofs SET state = 'rejected', held_reason = NULL, approved_by = NULL, decided_at = ? WHERE thread = ?", iso(now), thread);
@@ -555,7 +614,7 @@ export class Proofs {
     const now = this.o.now(), p = this.row(a.id);
     if (!this.waitsFor(p, m.id, now)) return { error: NOT_YOURS };
     const shown = shownReasons(a.answer.reasons, this.reasonFacts(p, a.answer));
-    const check: CheckAnswer = { minutes: a.answer.minutes, date: a.answer.date, confidence: a.answer.confidence, reasons: shown.length ? shown : [`Read by ${m.name}.`], manager: m.id };
+    const check: CheckAnswer = { minutes: a.answer.minutes, date: a.answer.date, confidence: a.answer.confidence, reasons: shown.length ? shown : [`Read by ${nameIn(m.name)}.`], manager: m.id };
     const from: From = { manager: m.id, now };
     if (a.instructions) {
       if (!this.setHeld(p.thread, HELD.instructions(m.name), { check }, from)) return { error: NOT_YOURS };
@@ -633,18 +692,18 @@ export class Proofs {
     return names.length;
   }
   /** "Delete all my activity": the person's proofs are marked deleted and lose their photos and everything of the
-   *  activity (the posts stay, as "Deleted proof" with no text). Each keeps only whose it was, whether it had a photo,
-   *  when it was posted (the day's proof limit) and the photo's fingerprints (sha256 and the perceptual hash), which
-   *  cannot show the photo, so the same photo posted again is still seen as used before. Its columns that cannot be
-   *  empty get the day of the delete, 0 minutes and no kind. The person's own replies under these posts (theirs and
-   *  their agents', also agents an admin removed: the board's side of them) lose their text too; other people's
-   *  replies stay. The board's stored events of these threads (their title in each, and as the text of the post, of
-   *  its first answer and of those replies) change too, however old: the board's sync reads only its last week again.
+   *  activity (the posts stay, with no text and the title "Deleted proof", in the world's words). Each keeps only whose
+   *  it was, whether it had a photo, when it was posted (the day's proof limit) and the photo's fingerprints (sha256 and
+   *  the perceptual hash), which cannot show the photo, so the same photo posted again is still seen as used before. Its
+   *  columns that cannot be empty get the day of the delete, 0 minutes and no kind. The person's own replies under these
+   *  posts (theirs and their agents', also agents an admin removed: the board's side of them) lose their text too; other
+   *  people's replies stay. The board's stored events of these threads (their title in each, and as the text of the post,
+   *  of its first answer and of those replies) change too, however old: the board's sync reads only its last week again.
    *  Another person's proof whose photo looked like one of these points to it no more. The photos' files stay until
    *  the caller's transaction is kept (a removed file cannot come back): it removes them then (removePhotos). Returns
    *  their names. */
   deleteAll(person: string): string[] {
-    const S = this.o.store;
+    const S = this.o.store, title = this.say('Deleted proof');
     const files = S.all("SELECT image FROM proofs WHERE person = ? AND state != 'deleted' AND image IS NOT NULL", person).map((r) => String(r.image));
     const threads = S.all('SELECT thread FROM proofs WHERE person = ?', person).map((r) => String(r.thread));
     const boards = this.o.cfg.sources.filter((x) => x.type === 'board').map((x) => x.id);
@@ -658,7 +717,7 @@ export class Proofs {
       S.run(`UPDATE proofs SET reused = NULL, held_reason = CASE WHEN state = 'held' THEN ? ELSE held_reason END
         WHERE person != ? AND reused IS NOT NULL AND json_extract(reused, '$.thread') IN (SELECT thread FROM proofs WHERE person = ?)`, HELD.reused, person, person);
       for (const id of threads) {
-        S.run("UPDATE board_threads SET title = ?, body = '' WHERE id = ?", DELETED_PROOF, id);
+        S.run("UPDATE board_threads SET title = ?, body = '' WHERE id = ?", title, id);
         // at most 100 values a statement (a world's SQL): the side in parts of 99 next to the thread, the replies in 100s
         const own = new Set(chunks(side, WORLD_LIMITS.variableNumber - 1).flatMap((part) => S.all(`SELECT id FROM board_replies WHERE thread = ? AND author IN (${marks(part)})`, id, ...part)).map((r) => String(r.id)));
         for (const part of chunks([...own])) replies += Number(S.run(`UPDATE board_replies SET body = '' WHERE id IN (${marks(part)})`, ...part).changes);
@@ -666,9 +725,9 @@ export class Proofs {
         // "Answered <title>", a reply's its first line (none now for the person's own); with no hash, a sync that reads
         // them again puts them again
         for (const e of S.all(`SELECT id, kind, subject, data FROM events WHERE source IN (${boards.map(() => '?').join(',') || "''"}) AND json_extract(subject, '$.ref') = ?`, ...boards, `${SCOPE}:${id}`)) {
-          const subject = { ...parse<Record<string, unknown>>(e.subject, {}), title: DELETED_PROOF };
+          const subject = { ...parse<Record<string, unknown>>(e.subject, {}), title };
           const post = String(parse<Record<string, unknown>>(e.data, {}).post ?? '');
-          const text = e.kind === 'post' || e.kind === 'ask' ? DELETED_PROOF : e.kind === 'answer' ? `Answered ${DELETED_PROOF}` : own.has(post) ? '' : null;
+          const text = e.kind === 'post' || e.kind === 'ask' ? title : e.kind === 'answer' ? `Answered ${title}` : own.has(post) ? '' : null;
           S.run("UPDATE events SET subject = ?, text = COALESCE(?, text), hash = '' WHERE id = ?", JSON.stringify(subject), text, String(e.id));
           events++;
         }

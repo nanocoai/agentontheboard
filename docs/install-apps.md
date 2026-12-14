@@ -81,5 +81,16 @@ so the person opens the link once more.
 3. When something is wrong (the office is offline, the person is not a member yet, the app is too old), the app
    says so in plain words with the next step: Try again, Sign in again, or Get the new version.
 
+A world on a hosted service (`auth.type: oidc`, [auth.md](../spec/docs/auth.md)) signs in through that service's
+hub, not GitHub: the app shows **Sign in**, and the browser opens the hub's sign-in page, with the ways that hub
+offers. The rest is the same: when the page says the person is signed in, they go back to the app, and the world
+opens. The app's menu then has **My worlds**, which opens the hub's page with all the worlds of the person. The app
+offers the same when the world was deleted while it was open: "This world is gone." **Invite friends**, in the menu too,
+opens the world's own page at the hub, where the link for friends is.
+
+An invite to such a world is a page of the hub. The person opens it in the browser, joins there, and then chooses
+**Open in the app**. Someone who pastes the invite into the app first is not lost: the app says that it opens in the
+browser and has a button for it.
+
 The Windows installer registers invite links when it installs, so a link works even before the app's first start.
 The zip registers them at the app's first start.

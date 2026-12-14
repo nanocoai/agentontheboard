@@ -12,6 +12,7 @@ import { registerConnector, opt, type Connector, type ConnectorContext, type Fet
 import type { NormalizedEvent } from '../types.ts';
 import type { GhState, RefOut } from './refs.ts';
 import { iso } from '../time.ts';
+import { wordsIn } from '../one-line.ts';
 import { log, errMsg } from '../log.ts';
 
 const DAY = 86_400_000, WEEK = 7 * DAY, MIN = 60_000;
@@ -217,7 +218,7 @@ class GithubConnector implements Connector {
         const id = `${ref}@${q.login}`;
         if (waits.some((w) => w.id === id)) continue;
         waits.push({ id, from: 'github:' + p.user.login, to: ['github:' + q.login], since: Date.parse(q.at), kind: 'review', scope: it.repo,
-          subject: { kind: 'pull_request', ref, title: p.title, url: p.html_url }, text: `Review ${ref}: ${p.title}`.slice(0, 140), refs: [ref], reply_to: null });
+          subject: { kind: 'pull_request', ref, title: p.title, url: p.html_url }, text: `Review ${ref}: ${wordsIn(p.title)}`.slice(0, 140), refs: [ref], reply_to: null });
       }
     }
     const scopes: ScopeInfo[] = [...this.repoPrivate].map(([id, priv]) => ({ id, privacy: priv ? 'private' : 'members' }));

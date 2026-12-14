@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's face (app/icon.svg) for the start page: Android's own one (the export's settings name this file) and the
+     plugin's, which takes its place until the app runs. Android shows a circle of two thirds of this picture, and all of
+     the face lies in it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="176"
+    android:viewportHeight="176">
+    <group
+        android:translateX="24"
+        android:translateY="24">
+        <path
+            android:fillColor="#5ff5d2"
+            android:pathData="M64 14 L107 39 L107 89 L64 114 L21 89 L21 39 Z"
+            android:strokeWidth="6"
+            android:strokeColor="#06221d" />
+        <path
+            android:fillColor="#06221d"
+            android:pathData="M43 62 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z" />
+        <path
+            android:fillColor="#06221d"
+            android:pathData="M71 62 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0 Z" />
+        <path
+            android:pathData="M48 80 Q64 92 80 80"
+            android:strokeWidth="6"
+            android:strokeColor="#06221d"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

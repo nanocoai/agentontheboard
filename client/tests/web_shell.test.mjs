@@ -1,6 +1,7 @@
-// The web page's own script (client/web/shell.html) with a stand-in page, engine and clock: the loading screen, the
-// watchdog that says when a start has stalled, and which notices go away again. Runs in Node, no browser and no
-// build: node --test client/tests/web_shell.test.mjs (the web smoke test opens the real page in Chrome).
+// The web page's own script (client/web/shell.html) with a stand-in page, engine and clock: the loading screen (also
+// while the app makes a world: its name and what the person waits for), the watchdog that says when a start has stalled,
+// and which notices go away again. Runs in Node, no browser and no build: node --test client/tests/web_shell.test.mjs
+// (the web smoke test opens the real page in Chrome).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -16,10 +17,11 @@ class ClassList {
   add(n) { this.names.add(n); }
   remove(n) { this.names.delete(n); }
   contains(n) { return this.names.has(n); }
+  toggle(n, on) { if (on) this.add(n); else this.remove(n); }
 }
 
 class El {
-  constructor(id, webgl) { this.id = id; this.webgl = webgl; this.classList = new ClassList(); this.style = {}; this.kids = []; this.text = ''; }
+  constructor(id, webgl) { this.id = id; this.webgl = webgl; this.classList = new ClassList(); this.style = {}; this.kids = []; this.text = ''; this.hidden = false; }
   get textContent() { return [this.text, ...this.kids.map((k) => k.textContent)].filter(Boolean).join(' '); }
   set textContent(t) { this.text = String(t); this.kids = []; }
   append(...kids) { this.kids.push(...kids); }
@@ -34,8 +36,9 @@ function page({ webgl = true } = {}) {
   let nextTimer = 1;
   const timers = new Map();
   const later = (fn, ms, every) => { const id = nextTimer++; timers.set(id, { at: now + ms, fn, every }); return id; };
-  const els = Object.fromEntries(['loading', 'status', 'bar', 'fill', 'hint', 'notice'].map((id) => [id, new El(id)]));
+  const els = Object.fromEntries(['loading', 'name', 'status', 'bar', 'fill', 'hint', 'notice'].map((id) => [id, new El(id)]));
   els.bar.classList.add('busy');
+  els.name.textContent = 'Agent Office';
   els.status.textContent = 'Loading…';
   const on = { visibilitychange: [], unhandledrejection: [] };
   const document = {
@@ -72,6 +75,9 @@ function page({ webgl = true } = {}) {
     get state() { return document.documentElement.dataset.agentOffice; },
     get notice() { return els.notice.textContent; },
     get failed() { return els.loading.classList.contains('failed'); },
+    // the loading screen is over the app: not fading, not gone
+    get covered() { return !els.loading.classList.contains('gone') && !els.loading.hidden; },
+    get says() { return [els.name, els.status, els.hint].map((e) => e.textContent).filter(Boolean).join(' | '); },
     // moves the clock by `s` seconds, running the timers that come due on the way in order. With `run: false` none
     // runs (a browser that wakes a hidden page's timers only now and then): each due one runs once, at the next wait.
     wait(s, { run = true } = {}) {
@@ -93,8 +99,11 @@ function page({ webgl = true } = {}) {
     async broken(why) { engine.fail(new PageError(why)); await settle(); },
     rejection(why) { for (const fn of on.unhandledrejection) fn({ reason: new PageError(why) }); },
     shown(what) { sandbox.agentOffice.shown(what); },
+    opening(world, line) { sandbox.agentOffice.opening(world, line); },
   };
 }
+const READY = 'Getting the club ready. The first time can take a minute.';
+const SLOW = 'This takes longer than usual. The connection may be slow.';
 
 test('the page starts the engine and keeps "Loading…" until the app shows something', async () => {
   const p = page();
@@ -102,11 +111,133 @@ test('the page starts the engine and keeps "Loading…" until the app shows some
   assert.equal(p.state, 'loading');
   p.progress(30e6);
   assert.match(p.els.status.textContent, /Loading · 30 of 150 MB/);
+  assert.deepEqual([p.els.fill.style.width, p.els.bar.classList.contains('busy')], ['20.0%', false]);
+  p.progress(150e6);   // the engine starts, and holds the page still: its words are there before
+  assert.equal(p.says, 'Agent Office | Opening…');
+  assert.deepEqual([p.els.fill.style.width, p.els.bar.classList.contains('busy')], ['', true]);
   await p.done();
   assert.equal(p.state, 'starting');
+  assert.equal(p.says, 'Agent Office | Opening…', 'the page does not know what opens: an office, a club or a class');
+  assert.equal(p.els.fill.style.width, '', 'the bar is no longer the download\'s');
+  assert.equal(p.covered, true);
   p.shown('office');
   assert.equal(p.state, 'office');
-  assert.equal(p.els.loading.classList.contains('gone'), true);
+  assert.equal(p.covered, false);
+  assert.equal(p.els.loading.hidden, false, 'it fades first');
+  p.wait(1);
+  assert.equal(p.els.loading.hidden, true);
+});
+
+test('the app makes a world: its name and what the person waits for, until the world is drawn', async () => {
+  const p = page();
+  p.progress(150e6);
+  await p.done();
+  p.wait(2);
+  p.opening('Sunday FC', READY);
+  assert.equal(p.state, 'opening');
+  assert.equal(p.says, `Sunday FC | ${READY}`);
+  assert.equal(p.els.bar.classList.contains('busy'), true, 'the bar moves');
+  p.wait(60);
+  assert.equal(p.says, `Sunday FC | ${READY}`);
+  assert.equal(p.covered, true, 'still there');
+  p.shown('people');   // they can be in before the first frame is drawn
+  assert.equal(p.covered, true, 'still there, for that frame');
+  p.shown('office');
+  assert.equal(p.state, 'people');
+  assert.equal(p.covered, false);
+});
+
+test('the office does not answer soon: the page says so after a while, and never under a world\'s own words', async () => {
+  const p = page();
+  p.progress(150e6);
+  await p.done();
+  p.wait(14);
+  assert.equal(p.says, 'Agent Office | Opening…');
+  p.wait(2);
+  assert.equal(p.says, `Agent Office | Opening… | ${SLOW}`);
+  p.opening('Sunday FC', READY);
+  assert.equal(p.says, `Sunday FC | ${READY}`, 'one line about the wait, not two');
+
+  const q = page();   // the answer comes before that line
+  await q.done();
+  q.wait(10);
+  q.opening('Sunday FC', READY);
+  q.wait(60);
+  assert.equal(q.says, `Sunday FC | ${READY}`, 'it does not come later either');
+});
+
+test('the app says which world comes before its start has ended (the demo): the page keeps those words', async () => {
+  const p = page();
+  p.progress(150e6);
+  p.opening('Riverside FC', READY);
+  await p.done();
+  assert.equal(p.state, 'opening');
+  p.wait(30);
+  assert.equal(p.says, `Riverside FC | ${READY}`);
+  assert.equal(p.covered, true);
+});
+
+test('a world that comes after the app\'s own screen: the loading screen is back, also in the middle of its fading', async () => {
+  for (const fading of [false, true]) {
+    const p = page();
+    await p.done();
+    p.shown('connect');
+    assert.equal(p.covered, false);
+    p.wait(fading ? 0.3 : 30);
+    assert.equal(p.els.loading.hidden, !fading);
+    p.opening('Sunday FC', READY);
+    assert.equal(p.covered, true);
+    p.wait(5);
+    assert.equal(p.covered, true, 'and stays');
+    p.shown('office');
+    p.wait(1);
+    assert.equal(p.els.loading.hidden, true);
+  }
+});
+
+test('an app that never says what it shows: the loading screen goes after two minutes, counted from its last words', async () => {
+  const p = page();
+  await p.done();
+  p.wait(100);
+  p.opening('Sunday FC', READY);
+  p.wait(119);
+  assert.equal(p.covered, true);
+  p.wait(2);
+  assert.equal(p.covered, false);
+});
+
+test('a page hidden while the app starts or makes a world: its time away counts for nothing', async () => {
+  for (const run of [true, false]) {   // also in a browser that does not run a hidden page's timers
+    for (const makes of [true, false]) {   // the app makes a world, or it still asks its office
+      const p = page();
+      await p.done();
+      if (makes) p.opening('Sunday FC', READY);
+      p.wait(makes ? 100 : 10);
+      p.hide();   // no frame is drawn from here, so the app stands still
+      p.wait(10 * 60, { run });
+      p.show();
+      p.wait(5);
+      assert.equal(p.covered, true, 'the person comes back to the loading screen');
+      assert.equal(p.says, makes ? `Sunday FC | ${READY}` : 'Agent Office | Opening…', 'and to its words');
+      p.wait(114);
+      assert.equal(p.covered, true, 'two minutes from here');
+      p.wait(2);
+      assert.equal(p.covered, false);
+    }
+  }
+  const q = page();   // the world comes while the page is hidden
+  q.hide();
+  await q.done();
+  q.opening('Sunday FC', READY);
+  q.wait(10 * 60);
+  q.show();
+  q.wait(60);
+  assert.equal(q.covered, true);
+  q.shown('office');
+  q.hide();   // away and back again: the loading screen does not come back
+  q.show();
+  q.wait(1);
+  assert.equal(q.els.loading.hidden, true);
 });
 
 test('no progress for a minute while the page is shown: the start has stalled', () => {
@@ -129,7 +260,11 @@ test('a page hidden while it loads never stalls, however long (the engine report
   p.show();
   p.wait(STALL_S - 2);   // shown again: the minute counts from here
   assert.equal(p.state, 'loading');
-  p.progress(80e6);
+  for (let mb = 10; mb <= 80; mb += 10) {   // a slow connection: the download takes as long as it takes
+    p.progress(mb * 1e6);
+    p.wait(30);
+  }
+  assert.equal(p.covered, true);
   await p.done();
   p.shown('people');
   assert.equal(p.state, 'people');
@@ -203,6 +338,10 @@ test('real errors stay: a failed download, a rejection nobody handled, a stall t
   p.progress(10e6);
   assert.equal(p.state, 'error');
   assert.match(p.notice, /index\.wasm: 404/);
+  p.hide();
+  p.show();
+  p.wait(10 * 60);
+  assert.equal(p.covered, true, 'it waits for the person, also when they come back to it later');
 
   const q = page();
   q.rejection('the main pack did not load');
@@ -217,6 +356,7 @@ test('real errors stay: a failed download, a rejection nobody handled, a stall t
   await r.broken('the download failed');
   assert.equal(r.state, 'error');
   r.shown('office');
+  r.opening('Sunday FC', READY);
   assert.equal(r.state, 'error');
   assert.match(r.notice, /the download failed/);
 });

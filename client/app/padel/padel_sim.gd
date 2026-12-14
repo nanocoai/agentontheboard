@@ -46,6 +46,7 @@ const LINES := {
 	"mug_got": ["{W} drinks the mystery coffee. Whose mug WAS that??"],
 	"mug_gone": ["The mug escaped. Nobody saw anything."],
 	"mp": ["MATCH POINT! Someone's PR review is on the line."],
+	"mp_friendly": ["MATCH POINT!"],
 	"golden": ["Time's up and it's tied. GOLDEN POINT!"],
 }
 const HIT_WORDS := ["BONK!", "PLOK!", "THWACK!", "POK!", "BOINK!", "TOK!"]
@@ -71,12 +72,13 @@ class Ball:
 	var ps := false       ## a power shot is flying
 	var netted := false
 	var kind := ""        ## the last shot's kind
+	var volley := false   ## the last shot took it out of the air (no bounce since the shot before, or the serve)
 	var idle := 0.0       ## seconds since the last hit (a ball nobody can reach ends the point)
 
 	func copy() -> Ball:
 		var b := Ball.new()
 		b.x = x; b.y = y; b.z = z; b.vx = vx; b.vy = vy; b.vz = vz; b.live = live; b.fire = fire
-		b.bounces = bounces; b.glass = glass; b.last = last; b.hits = hits; b.ps = ps; b.netted = netted; b.kind = kind
+		b.bounces = bounces; b.glass = glass; b.last = last; b.hits = hits; b.ps = ps; b.netted = netted; b.kind = kind; b.volley = volley
 		return b
 
 
@@ -152,7 +154,9 @@ var bet := 20
 var ghost := false
 var loaners := true
 var lines: Dictionary = LINES       ## the commentary, by moment: the office's (LINES), or a club's (the game sets them)
-var text_of := Callable()           ## a club's text for an office text and its values (the game's); none: the office's
+var text_of := Callable()           ## the world's text for an office text and its values (the game's); none: as it is
+var name_in := Callable()           ## a name in a line, isolated (the game's: WorldWords.name_in); none: as it is
+var sentence_of := Callable()       ## a line with names in it, as the app shows it (the game's: WorldWords.sentence); none: as it is
 var players: Array[Player] = []
 var ball := Ball.new()
 var fx: Array = []                ## effects since the last drain: [code, ...args]
@@ -264,7 +268,8 @@ func new_match(mode_in: String, a: Dictionary, b: Dictionary, ga: Dictionary, gb
 	ball.y = MIDY
 	fx.clear()
 	fx.append(["clear"])
-	_say(("Ghost match! " if ghost else "") + _w("Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review.", [bet * 2]))
+	_say(("Ghost match! " if ghost else "") + (_w("Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review.", [bet * 2]) if bet > 0 else
+		"Welcome! A friendly game: no coins, all fun."))
 
 
 func me() -> Player:
@@ -405,7 +410,7 @@ func _start_rally() -> void:
 	fx.append(["trail"])
 	match_point = golden or players[0].score == WIN_SCORE - 1 or players[1].score == WIN_SCORE - 1
 	if match_point and not golden:
-		_line("mp")
+		_line("mp" if bet > 0 else "mp_friendly")   # one draw either way: a seed plays the same points with and without a bet
 		_bubble("MATCH POINT", NX, MIDY, MIDY - 240.0, {"size": 1.15, "life": 1.4, "bg": "#ffd1c2", "col": "#b3261e"})
 	elif not (stats.points as Array).is_empty() and rand() < 0.35:
 		_line("serve", {"S": player_of(server).name})
@@ -619,7 +624,9 @@ func _try_hits() -> void:
 
 ## When `p` hits the ball next, if within `steps` steps of the match from now: {steps (1: in the next step), kind (as
 ## _hit takes it: serve, drive, lob, power, smash, ps), the ball's bounces before it, the ball's place x, y at the end
-## of that step (as it leaves: where the view sees it at the hit), and p's place px, py then}; empty if not. Played on
+## of that step (as it leaves: where the view sees it at the hit), its place hx, hy, hz as it is hit (before that
+## step's flight) and its speed hvx, hvy, hvz as it came (a serve's none: tossed), and p's place px, py then}; empty if
+## not. Played on
 ## ahead on a copy of the match (copy(): its dice with it), so nothing of the match changes and the same seed still
 ## plays the same match; a computer's choice of a smash, a lob or a power shot is known as the dice will make it. A
 ## person's keys or touch are taken to stay as they are now (a press of the smash button after now is not known), and
@@ -635,13 +642,19 @@ func next_hit(p: Player, steps: int) -> Dictionary:
 	for n in range(1, steps + 1):
 		var bounces := s.ball.bounces
 		var h := s.ball.hits
+		var at := Vector3(s.ball.x, s.ball.y, s.ball.z)   # a step hits the ball where the one before left it (_try_hits)
+		var av := Vector3(s.ball.vx, s.ball.vy, s.ball.vz)   # and as fast as it came
 		if q.remote:   # a live guest's player: the host moves it from its inputs (PadelLive); here it runs on
 			var bx := s._bounds(q)
 			q.x = clampf(q.x + q.vx * DT * s.slow, bx.position.x, bx.end.x)
 			q.y = clampf(q.y + q.vy * DT * s.slow, bx.position.y, bx.end.y)
 		s.step()
 		if s.ball.hits > h and s.ball.last == q.side:
-			return {"steps": n, "kind": s.ball.kind, "bounces": bounces, "x": s.ball.x, "y": s.ball.y, "px": q.x, "py": q.y}
+			if s.ball.kind == "serve":
+				at = Vector3(s.ball.x, s.ball.y, s.ball.z)   # the serve's step tosses the ball, hits it and stays there
+				av = Vector3.ZERO
+			return {"steps": n, "kind": s.ball.kind, "bounces": bounces, "x": s.ball.x, "y": s.ball.y, "px": q.x, "py": q.y,
+				"hx": at.x, "hy": at.y, "hz": at.z, "hvx": av.x, "hvy": av.y, "hvz": av.z}
 		if not s.state in ["serve", "play"]:
 			return {}
 	return {}
@@ -809,6 +822,7 @@ func _hit(p: Player, kind: String) -> void:
 			T *= 1.06
 			_aim(b, tx, ty, T)
 	b.last = p.side
+	b.volley = b.bounces == 0 and b.hits > 0
 	b.bounces = 0
 	b.glass = 0
 	b.netted = false
@@ -1002,12 +1016,12 @@ func _point_to(side: int, why: String) -> void:
 		_line("smash")
 	elif not w.said and not String(w.agent.get("line", "")).is_empty():
 		w.said = true
-		_say("%s: \"%s\"" % [w.name, String(w.agent.get("line", ""))])
+		_say(_sentence("%s: \"%s\"" % [_name(w.name), _name(String(w.agent.get("line", "")))]))
 	elif rand() < 0.45:
 		_line("lose", names)
 	else:
 		_line("win", names)
-	_bubble("+1 " + w.name, w.x, w.y, 118.0, {"bg": "#dcefd6", "col": "#2f6b3a", "size": 0.8, "life": 1.1})
+	_bubble(_sentence("+1 " + _name(w.name)), w.x, w.y, 118.0, {"bg": "#dcefd6", "col": "#2f6b3a", "size": 0.8, "life": 1.1})
 	var ended := golden or w.score >= WIN_SCORE or (clock <= 0.0 and players[0].score != players[1].score)
 	if ended:
 		var a := players[0].score
@@ -1037,7 +1051,8 @@ func _end_match(side: int) -> void:
 	_bubble("YESSS!", w.x, w.y, 120.0, {"size": 1.2, "life": 1.5})
 	var wo := String(w.agent.get("owner", w.name))
 	var lo := String(l.agent.get("owner", l.name))
-	_say(_w("%s wins! %s owes %s 1 PR review. Clock starts now: 2 hours.", [w.name, lo, wo]))
+	_say(_w("%s wins! %s owes %s 1 PR review. Clock starts now: 2 hours.", [_name(w.name), _name(lo), _name(wo)]) if bet > 0 else
+		_sentence("%s wins! Well played, %s." % [_name(w.name), _name(lo)]))
 	events.append({"f": frame, "type": "end", "score": [players[0].score, players[1].score]})
 	_sfx("win")
 
@@ -1140,9 +1155,23 @@ func _say(text: String) -> void:
 	fx.append(["s", text])
 
 
-## The match's words for a text: the office's (with its values), or a club's (text_of).
+## The match's words for a text: the world's (text_of: the office's or a club's), or the text with its values in a sim
+## on its own; a sentence, its names isolated (_name, _sentence).
 func _w(text: String, args: Array) -> String:
-	return text % args if not text_of.is_valid() else String(text_of.call(text, args))
+	return _sentence(text % args) if not text_of.is_valid() else String(text_of.call(text, args))
+
+
+## A name in a line: isolated (name_in), so that a right-to-left name does not turn the words and the score around it;
+## as it is in a sim on its own (tests/test_padel_stats runs one without the app's autoloads, where WorldWords
+## cannot load: the sim does not name it).
+func _name(n: String) -> String:
+	return String(name_in.call(n)) if name_in.is_valid() else n
+
+
+## A line with names in it, as the app shows it (sentence_of: its isolates balanced and a direction mark in front
+## where it needs one); as it is in a sim on its own.
+func _sentence(text: String) -> String:
+	return String(sentence_of.call(text)) if sentence_of.is_valid() else text
 
 
 func _sfx(name: String) -> void:
@@ -1154,9 +1183,11 @@ func _line(kind: String, names: Dictionary = {}) -> void:
 	if list.is_empty():
 		return
 	var s := String(pick(list))
-	for k: String in names:
-		s = s.replace("{" + k + "}", String(names[k]))
-	_say(s)
+	if text_of.is_valid():
+		s = String(text_of.call(s, []))
+	for k: String in names:   # a player's or a racket's name, isolated: the line keeps its own direction
+		s = s.replace("{" + k + "}", _name(String(names[k])))
+	_say(_sentence(s))
 
 
 static func _hex(c: Variant) -> String:

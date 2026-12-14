@@ -48,7 +48,7 @@ static func _reply(me: String, f: Dictionary) -> Dictionary:
 		var w: Dictionary = waits[i]
 		if String(w.get("id", "")) == String(f.get("wait", "")):
 			waits.remove_at(i)
-			var ev := _event("wait_closed", me, "Answered %s" % Words.name_of(String(w.get("from", ""))), [String(w.get("from", ""))])
+			var ev := _event("wait_closed", me, "Answered %s" % WorldWords.name_in(Words.name_of(String(w.get("from", "")))), [String(w.get("from", ""))])
 			Feed.apply_update({"replace": {"waits": waits}, "events": [ev]})
 			return _ok(me)
 	return _no("not_found", "This ask is closed or unknown.")
@@ -78,18 +78,18 @@ static func _hello(me: String, f: Dictionary) -> Dictionary:
 	if to == me:
 		return _no("invalid", "Say hello to someone else.")
 	if not HelloSheet.is_new(p):
-		return _no("invalid", "%s is not new any more." % Ui.first_name(p))
+		return _no("invalid", "%s is not new any more." % WorldWords.name_in(Ui.first_name(p)))
 	if HelloSheet.greeted_in_history(me, p):
-		return _no("invalid", "You already said hello to %s." % Ui.first_name(p))
+		return _no("invalid", "You already said hello to %s." % WorldWords.name_in(Ui.first_name(p)))
 	var amt := int(f.get("coins", 0))
 	if amt < 0 or amt > HelloSheet.max_coins():
 		return _no("invalid", "Give 0 to %d coins." % HelloSheet.max_coins())
 	var scores: Dictionary = Feed.snapshot.get("scores", {}).duplicate(true)
 	if amt > int((scores.get(me, {}) as Dictionary).get("coins", 0)):
 		return _no("not_enough_coins", "You do not have enough coins.")
-	_pay(scores, me, -amt, "hello_given", "Said hello to %s" % Ui.first_name(p), "spent")
-	_pay(scores, to, amt, "hello", "%s said hello" % Words.name_of(me), "gifts")
-	var ev := _event("hello", me, "Said hello to %s" % Ui.first_name(p), [to])
+	_pay(scores, me, -amt, "hello_given", "Said hello to %s" % WorldWords.name_in(Ui.first_name(p)), "spent")
+	_pay(scores, to, amt, "hello", "%s said hello" % WorldWords.name_in(Words.name_of(me)), "gifts")
+	var ev := _event("hello", me, "Said hello to %s" % WorldWords.name_in(Ui.first_name(p)), [to])
 	ev["score"] = {"person": to, "coins": amt, "rule": "hello"}
 	Feed.apply_update({"replace": {"scores": scores}, "events": [ev]})
 	return _ok(me)
@@ -146,8 +146,8 @@ static func _shop(me: String, type: String, f: Dictionary) -> Dictionary:
 			owned.append(id)
 			if not slot.is_empty() and not worn.has(slot):
 				worn[slot] = id
-			_pay(scores, me, -price, "buy", "Bought %s" % String(it.get("name", id)), "spent")
-			var ev := _event("purchase", me, "%s bought %s" % [Words.name_of(me), String(it.get("name", id))], [])
+			_pay(scores, me, -price, "buy", "Bought %s" % WorldWords.name_in(String(it.get("name", id))), "spent")
+			var ev := _event("purchase", me, "%s bought %s" % [WorldWords.name_in(Words.name_of(me)), WorldWords.name_in(String(it.get("name", id)))], [])
 			ev["subject"] = {"kind": "other", "ref": id, "title": String(it.get("name", id))}
 			events.append(ev)
 		"wear":
@@ -207,10 +207,10 @@ static func _donate(me: String, f: Dictionary) -> Dictionary:
 		var donors: Dictionary = u.get_or_add("donors", {})
 		donors[me] = int(donors.get(me, 0)) + amt
 		u["done"] = int(u["funded"]) >= int(u.get("goal", 0))
-		_pay(scores, me, -amt, "donate", "Gave %d to %s" % [amt, String(u.get("name", u["id"]))], "spent")
+		_pay(scores, me, -amt, "donate", "Gave %d to %s" % [amt, WorldWords.name_in(String(u.get("name", u["id"])))], "spent")
 		var uname := String(u.get("name", u["id"]))
 		var ev := _event("donation", me, WorldWords.of("%s gave %d coins and unlocked %s for the office!" if u["done"] else "%s gave %d coins to %s",
-			[Words.name_of(me), amt, uname]), [])
+			[WorldWords.name_in(Words.name_of(me)), amt, WorldWords.name_in(uname)]), [])
 		ev["subject"] = {"kind": "other", "ref": String(u["id"]), "title": uname}
 		Feed.apply_update({"replace": {"shop": shop, "scores": scores}, "events": [ev]})
 		return _ok(me)
@@ -242,7 +242,7 @@ static func _rent(me: String, f: Dictionary) -> Dictionary:
 		r["holder"] = me
 		r["until"] = _iso(start + days * 86400.0)
 		_pay(scores, me, -price, "rent_room", "Focus room for %d day%s" % [days, "" if days == 1 else "s"], "spent")
-		var ev := _event("room_rented", me, "%s booked a focus room" % Words.name_of(me), [])
+		var ev := _event("room_rented", me, "%s booked a focus room" % WorldWords.name_in(Words.name_of(me)), [])
 		ev["subject"] = {"kind": "other", "ref": String(r.get("id", ""))}
 		Feed.apply_update({"replace": {"rooms": rooms, "scores": scores}, "events": [ev]})
 		return _ok(me)
@@ -265,8 +265,8 @@ static func _card(me: String, f: Dictionary) -> Dictionary:
 			return _no("not_enough_coins", "You need %d more coins." % (price - int((scores.get(me, {}) as Dictionary).get("coins", 0))))
 		c["owner"] = me
 		c["paid"] = price
-		_pay(scores, me, -price, "buy_collectible", "Collected %s" % String(c.get("name", c["id"])), "spent")
-		var ev := _event("collectible_bought", me, "%s collected %s" % [Words.name_of(me), String(c.get("name", c["id"]))], [])
+		_pay(scores, me, -price, "buy_collectible", "Collected %s" % WorldWords.name_in(String(c.get("name", c["id"]))), "spent")
+		var ev := _event("collectible_bought", me, "%s collected %s" % [WorldWords.name_in(Words.name_of(me)), WorldWords.name_in(String(c.get("name", c["id"])))], [])
 		ev["subject"] = {"kind": "other", "ref": String(c["id"]), "title": String(c.get("name", c["id"]))}
 		Feed.apply_update({"replace": {"collectibles": col, "scores": scores}, "events": [ev]})
 		return _ok(me)
@@ -325,31 +325,32 @@ static func _challenge(me: String, f: Dictionary) -> Dictionary:
 	if to == me:
 		return _no("invalid", "Pick someone else.")
 	if String(p.get("kind", "human")) == "agent":
-		return _no("invalid", WorldWords.of("%s is an agent; agents do not bet coins.", [Words.name_of(to)]))
+		return _no("invalid", WorldWords.of("%s is an agent; agents do not bet coins.", [WorldWords.name_in(Words.name_of(to))]))
 	var r := match_rules()
 	var stake := int(f.get("stake", r.stake_min))
-	if stake < int(r.stake_min) or stake > int(r.stake_max):
+	var friendly := bool(r.friendly) and stake == 0
+	if not friendly and (stake < int(r.stake_min) or stake > int(r.stake_max)):
 		return _no("invalid", "Bet %d to %d coins." % [int(r.stake_min), int(r.stake_max)])
 	if bool(r.clean_desk):
 		var mine := Hud.waits_on(me).size()
 		if mine > 0:
 			return _no("locked", "Answer %d wait%s to unlock matches." % [mine, "s" if mine > 1 else ""])
 		if not Hud.waits_on(to).is_empty():
-			return _no("locked", "%s has open waits." % Words.name_of(to))
+			return _no("locked", "%s has open waits." % WorldWords.name_in(Words.name_of(to)))
 	var have := int(Feed.score(me).get("coins", 0))
-	if have < stake:
+	if not friendly and have < stake:
 		return _no("not_enough_coins", "You need %d more coins." % (stake - have))
-	if int(Feed.score(to).get("coins", 0)) < stake:
-		return _no("not_enough_coins", "%s does not have %d coins." % [Words.name_of(to), stake])
+	if not friendly and int(Feed.score(to).get("coins", 0)) < stake:
+		return _no("not_enough_coins", "%s does not have %d coins." % [WorldWords.name_in(Words.name_of(to)), stake])
 	var m := _matches()
 	if _busy(m, me):
 		return _no("invalid", "You are already in a match.")
 	if _busy(m, to):
-		return _no("invalid", "%s is already in a match." % Words.name_of(to))
+		return _no("invalid", "%s is already in a match." % WorldWords.name_in(Words.name_of(to)))
 	_seq += 1
 	var id := "m_demo%d" % _seq
 	(m.challenges as Array).insert(0, {"id": id, "from": me, "to": to, "at": _now_iso(), "stake": stake, "state": "open"})
-	var ev := _event("match_challenge", me, "%s challenged %s" % [Words.name_of(me), Words.name_of(to)], [to])
+	var ev := _event("match_challenge", me, "%s challenged %s" % [WorldWords.name_in(Words.name_of(me)), WorldWords.name_in(Words.name_of(to))], [to])
 	Feed.apply_update({"replace": {"matches": m}, "events": [ev]})
 	# the demo's people answer at once: a moment later the challenge is accepted, unless they are away (then the
 	# challenger may play their ghost at once)
@@ -423,9 +424,9 @@ static func _match_result(me: String, f: Dictionary) -> Dictionary:
 	var game := String(m.get("game", "match"))
 	game = game.left(1).to_upper() + game.substr(1)
 	if pot > 0:
-		_pay(scores, winner, pot, "match_won", "%s: beat %s%s%s" % [game, Words.name_of(loser), " " + score if not score.is_empty() else "",
+		_pay(scores, winner, pot, "match_won", "%s: beat %s%s%s" % [WorldWords.name_in(game), WorldWords.name_in(Words.name_of(loser)), " " + score if not score.is_empty() else "",
 			" (ghost match)" if ghost else ""], "gifts")
-		_pay(scores, loser, -pot, "match_lost", "%s: lost to %s" % [game, Words.name_of(winner)], "gifts")
+		_pay(scores, loser, -pot, "match_lost", "%s: lost to %s" % [WorldWords.name_in(game), WorldWords.name_in(Words.name_of(winner))], "gifts")
 	c["state"] = "played"
 	var r := match_rules()
 	var now := Feed.now()
@@ -439,11 +440,12 @@ static func _match_result(me: String, f: Dictionary) -> Dictionary:
 	if ghost:
 		res["ghost"] = true
 	(m.results as Array).insert(0, res)
-	m["champion"] = winner
-	m["champion_until"] = _iso(now + float(r.champion_hours) * 3600.0)
-	(m.owes as Array).insert(0, {"id": "o_" + String(c.id), "match": String(c.id), "person": loser, "to": winner, "at": _now_iso(),
-		"until": _iso(now + float(r.review_owed_hours) * 3600.0), "state": "open"})
-	var ev := _event("match_result", winner, "%s beat %s%s" % [Words.name_of(winner), Words.name_of(loser), " " + score if not score.is_empty() else ""], [loser])
+	if int(c.get("stake", 0)) > 0:   # a friendly game crowns nobody, and nobody owes anything
+		m["champion"] = winner
+		m["champion_until"] = _iso(now + float(r.champion_hours) * 3600.0)
+		(m.owes as Array).insert(0, {"id": "o_" + String(c.id), "match": String(c.id), "person": loser, "to": winner, "at": _now_iso(),
+			"until": _iso(now + float(r.review_owed_hours) * 3600.0), "state": "open"})
+	var ev := _event("match_result", winner, "%s beat %s%s" % [WorldWords.name_in(Words.name_of(winner)), WorldWords.name_in(Words.name_of(loser)), " " + score if not score.is_empty() else ""], [loser])
 	Feed.apply_update({"replace": {"matches": m, "scores": scores}, "events": [ev]})
 	return _ok(me)
 
@@ -462,12 +464,12 @@ static func _pay(scores: Dictionary, who: String, coins: int, rule: String, text
 	if coins != 0:
 		s[field] = int(s.get(field, 0)) + absi(coins)
 	var hist: Array = s.get_or_add("history", [])
-	hist.insert(0, {"at": _now_iso(), "rule": rule, "xp": 0, "coins": coins, "text": text})
+	hist.insert(0, {"at": _now_iso(), "rule": rule, "xp": 0, "coins": coins, "text": WorldWords.sentence(text)})   # as the server sends it
 
 
 static func _event(kind: String, actor: String, text: String, targets: Array) -> Dictionary:
 	_seq += 1
-	var ev := {"id": "demo-local-%d" % _seq, "at": _now_iso(), "kind": kind, "actor": actor, "text": text,
+	var ev := {"id": "demo-local-%d" % _seq, "at": _now_iso(), "kind": kind, "actor": actor, "text": WorldWords.sentence(text),
 		"source": "demo", "visibility": "public"}
 	if not targets.is_empty():
 		ev["targets"] = targets
@@ -479,7 +481,7 @@ static func _ok(me: String) -> Dictionary:
 
 
 static func _no(code: String, message: String) -> Dictionary:
-	return {"ok": false, "error": code, "message": message, "duplicate": false}
+	return {"ok": false, "error": code, "message": WorldWords.sentence(message), "duplicate": false}
 
 
 static func _now_iso() -> String:

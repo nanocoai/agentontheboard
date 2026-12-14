@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Writes the matches of the app's soccer club demo (client/demo/soccer.json) from the server's own engine, so the
 // demo shows the timelines and numbers a real server sends: matches.world (the teams, their bots, the calendar, the
-// next match and the played ones with their timelines) and each player's stats in scores.<id>.stats. The engine
-// plays for the demo's own world: its id (the bots' names come from it), its people (their activity is a demo
-// server's, from the world's id), its two teams as the demo has them (fixed by an admin) and its calendar, up to the
-// demo's clock (generated_at). The rest of the demo stays as it is. The same engine writes the same file (a test
-// checks that it is current).
+// next match and the played ones with their timelines), the played ones' lines in whats_new, and each player's stats
+// in scores.<id>.stats. The engine plays for the demo's own world: its id (the bots' names come from it), its people
+// (their activity is a demo server's, from the world's id), its two teams as the demo has them (fixed by an admin) and
+// its calendar, up to the demo's clock (generated_at). The rest of the demo stays as it is. The same engine writes the
+// same file (a test checks that it is current).
 //
 //   node tools/soccer-demo.ts        (rewrites client/demo/soccer.json)
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -18,6 +18,7 @@ import { Office } from '../src/office.ts';
 import { snapshot } from '../src/feed.ts';
 import { log } from '../src/log.ts';
 import { setActivityReader, demoActivity } from '../src/matches/activity.ts';
+import { visibleMarks } from './matches-samples.ts';
 
 type Doc = Record<string, any>;
 export const DEMO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'client', 'demo', 'soccer.json');
@@ -58,13 +59,15 @@ export function soccerDemo(demo: Doc): Doc {
     const f = snapshot({ office: o, viewer: { person: demo.viewer.person, member: true, admin: false }, base: 'https://club.example', now }) as Doc;
     o.close();
     out.matches = { ...out.matches, world: f.matches.world };
+    const own = (demo.whats_new as Doc[]).filter((n) => n.kind !== 'match');
+    out.whats_new = [...(f.whats_new as Doc[]), ...own].sort((a, b) => String(b.at).localeCompare(String(a.at)));
     for (const [p, s] of Object.entries(f.scores as Doc)) if (out.scores[p] && s.stats) out.scores[p].stats = s.stats;
     return out;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
 /** The demo as the file has it: two-space JSON. */
-export const demoText = (doc: Doc): string => JSON.stringify(doc, null, 2) + '\n';
+export const demoText = (doc: Doc): string => visibleMarks(JSON.stringify(doc, null, 2)) + '\n';
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(DEMO, demoText(soccerDemo(JSON.parse(readFileSync(DEMO, 'utf8')))));

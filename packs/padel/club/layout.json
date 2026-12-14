@@ -43,6 +43,10 @@
       "evening": {
         "colour": "#9fb4ff",
         "intensity": 0.5
+      },
+      "evening_live": {
+        "colour": "#bccaff",
+        "intensity": 2.4
       }
     },
     {
@@ -65,6 +69,10 @@
       "evening": {
         "colour": "#5d6fb8",
         "intensity": 0.2
+      },
+      "evening_live": {
+        "colour": "#9aaae4",
+        "intensity": 1.15
       }
     },
     {
@@ -79,6 +87,11 @@
         "colour": "#4a5a96",
         "ground_colour": "#161c10",
         "intensity": 0.3
+      },
+      "evening_live": {
+        "colour": "#8898ce",
+        "ground_colour": "#323c2c",
+        "intensity": 0.9
       }
     }
   ],
@@ -89,7 +102,8 @@
       "source": "Poly Haven (CC0)",
       "intensity": 0.36,
       "evening_scale": {
-        "objects": 0.25
+        "objects": 0.25,
+        "live": 0.62
       },
       "sun": [
         0.595,
@@ -110,7 +124,7 @@
     },
     "grade": {
       "vignette": 0.2,
-      "vignette_evening_add": 0.14,
+      "vignette_evening_add": 0.1,
       "tint": [
         1.03,
         1.0,

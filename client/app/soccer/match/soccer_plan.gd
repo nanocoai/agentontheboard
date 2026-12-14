@@ -12,6 +12,10 @@ extends RefCounted
 ## nearest one pressing, the keeper on the line), simulated at RATE samples a second; a smooth correction makes each
 ## player meet the ball exactly where the plan needs them (pins), and a player on the ball follows the carry's curve.
 ##
+## The simulation goes in the match's own time, so a plan can be read before all of it is made: a place that is not
+## made yet is made when it is asked for (pos, ball), and it stays as it is. So a match can begin while its end is still
+## being planned (begin, work; SoccerLive).
+##
 ## Metres, the centre spot at 0: x along the pitch (the contract's x 0 to 1 is -L to L; home attacks +x in the first
 ## half), y across it (the contract's y 0, the far touchline, is -W; +W is the near side, where the main camera
 ## stands). pos(i, t) and ball(t) give them; t is the timeline's t.
@@ -24,7 +28,8 @@ const G := 9.81
 const ROLL := 1.2                 ## rolling friction on grass (m/s²)
 const PRE := 6.0                  ## seconds drawn before the first kickoff
 const POST := 16.0                ## and after the final whistle
-const RAMP := 1.0                 ## how long a pin's correction takes to fade in and out (s)
+const RAMP := 1.0                 ## how long a pin's correction takes to fade in and out (s), at least
+const RAMP_MOST := 3.0            ## and at most (a big one's)
 const WALK := 1.7
 const JOG := 4.6
 const SPRINT := 7.2
@@ -123,6 +128,9 @@ class PlayerPlan:
 	var ys := PackedFloat32Array()
 	var pins: Array[Pin] = []
 	var segs: Array[Seg] = []
+	var marks: Array[Pin] = []     ## where the simulated track is put right (_settle), in time order: the pins, and the
+	var marked := 0                ## end of each stretch on the ball; so many of them are by now,
+	var started := 0               ## and so many stretches have their start speed
 	var pos := Vector2.ZERO        ## while simulating
 	var vel := Vector2.ZERO
 	var pin_i := 0
@@ -192,8 +200,14 @@ var headers: Array[Dictionary] = []   ## the shots that are headers: {t, p, by (
 ## for the camera: each scorer's celebration, {p, goal (its time), t0, t1 (the act), style ("" for the plain cheer),
 ## from and dir (where it starts, facing), centre and span (the ground it covers, m)}
 var celebrations: Array[Dictionary] = []
-var build_ms := 0
+var build_ms := 0                 ## what making it took, all its pieces together
+var made := false                 ## the whole plan is here (begin, work)
+var made_to := -INF               ## and until then this is how far it is made (INF once all of it is)
 
+var _step := -1                   ## the next step of the players' run to work out (-1: the story comes first)
+var _steps := 0
+var _making := false              ## in work(): a place is the track's own there, without corrections
+var _work_us := 0
 var _seed := 1
 var _by_id: Dictionary = {}
 var _ball_t := -PRE               ## the ball's path is known up to here
@@ -213,7 +227,17 @@ var _header_t := 0.0
 ## Makes the plan on a match area (the stadium layout's `match_area`, as SoccerPitch.read_area reads it; {} is the
 ## soccer club's own pitch, 30 x 20 m).
 func build(timeline: SoccerTimeline, area := {}) -> void:
-	var start := Time.get_ticks_msec()
+	begin(timeline, area)
+	work()
+
+
+## The same plan a little at a time, for a place that goes on meanwhile (SoccerLive): begin once, then work in each
+## frame until it answers true.
+func begin(timeline: SoccerTimeline, area := {}) -> void:
+	made = false
+	made_to = -INF
+	_step = -1
+	_work_us = 0
 	tl = timeline
 	n = clampi(tl.size, 1, 11)
 	var a := SoccerPitch.read_area(area)
@@ -235,11 +259,39 @@ func build(timeline: SoccerTimeline, area := {}) -> void:
 	_seed = (tl.seed_value & 0x7FFFFFFF) | 1
 	t0 = (tl.moments[0].t if not tl.moments.is_empty() else 0.0) - PRE
 	t1 = tl.duration + POST
-	_setup_players()
-	_story()
-	_simulate()
-	_settle()
-	build_ms = Time.get_ticks_msec() - start
+
+
+## Goes on with the plan for about `budget_ms` (all of it without one): first the story of the ball, with the players at
+## their kickoff spots, a piece of its own; then their run, as many steps as fit (one at least). True once it is made.
+func work(budget_ms := INF) -> bool:
+	if made:
+		return true
+	var start := Time.get_ticks_usec()
+	var whole := is_inf(budget_ms)
+	_making = true
+	if _step < 0:
+		_setup_players()
+		_story()
+		_start_run()
+		_step = 0
+	if whole or Time.get_ticks_usec() - start < budget_ms * 1000.0:
+		while _step < _steps:
+			_run(_step)
+			_step += 1
+			if not whole and Time.get_ticks_usec() - start >= budget_ms * 1000.0:
+				break
+		_settle()
+		made = _step >= _steps
+	_making = false
+	_work_us += Time.get_ticks_usec() - start
+	build_ms = roundi(_work_us / 1000.0)
+	return made
+
+
+## Makes what is still missing up to plan time t, now.
+func need(t: float) -> void:
+	while made_to < t and not _making:
+		work(1.0)
 
 
 ## Kickoff spots for a side of `size`, keeper first: [role, x, y] on the 0 to 1 pitch, attacking toward x = 1.
@@ -1276,65 +1328,72 @@ func _speed_cap(i: int, ph: Dictionary, dist: float, t: float) -> float:
 	return JOG if dist < 10.0 else SPRINT * 0.85
 
 
-func _simulate() -> void:
+## The players' run, simulated from their kickoff spots: what it starts from, then one step of it at a time (_run).
+func _start_run() -> void:
 	touches.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.t) < float(b.t))
-	var steps := int(ceil((t1 - t0) * RATE)) + 2
+	_steps = int(ceil((t1 - t0) * RATE)) + 2
 	for p in players:
 		p.pins.sort_custom(func(a: Pin, b: Pin) -> bool: return a.t < b.t)
 		p.segs.sort_custom(func(a: Seg, b: Seg) -> bool: return a.t0 < b.t0)
+		p.marks = p.pins.duplicate()
+		for sg in p.segs:
+			p.marks.append(Pin.new(sg.t1 + 0.0001, sg.b))
+		p.marks.sort_custom(func(a: Pin, b: Pin) -> bool: return a.t < b.t)
 		p.pin_i = 0
 		p.seg_i = 0
 		p.pos = _kickoff_spot(p, t0 + PRE)
 		p.vel = Vector2.ZERO
-		p.xs.resize(steps)
-		p.ys.resize(steps)
+		p.xs.resize(_steps)
+		p.ys.resize(_steps)
 	_press = [-1, -1]
-	for k in steps:
-		var t := t0 + float(k) * DT
-		var b3 := ball(t)
-		var b2 := Vector2(b3.x, b3.z)
-		var ph := _phase(t)
-		if k % 3 == 0:
-			_update_press(b2)
-		for i in players.size():
-			var p := players[i]
-			while p.seg_i < p.segs.size() and p.segs[p.seg_i].t1 < t:
-				p.seg_i += 1
-			while p.pin_i < p.pins.size() and p.pins[p.pin_i].t < t:
-				p.pin_i += 1
-			var want := Vector2.ZERO
-			var cap := JOG
-			var pin: Pin = p.pins[p.pin_i] if p.pin_i < p.pins.size() else null
-			var chase := false
-			if p.seg_i < p.segs.size() and p.segs[p.seg_i].t0 <= t:
-				# on the ball: the free run keeps close to the carry's curve (pos() draws the curve itself), without a
-				# jump, so the corrections before and after it stay small and smooth
-				var sg := p.segs[p.seg_i]
-				want = (sg.at(minf(t + 0.3, sg.t1)) - p.pos) / 0.3
+
+
+func _run(k: int) -> void:
+	var t := t0 + float(k) * DT
+	var b3 := ball(t)
+	var b2 := Vector2(b3.x, b3.z)
+	var ph := _phase(t)
+	if k % 3 == 0:
+		_update_press(b2)
+	for i in players.size():
+		var p := players[i]
+		while p.seg_i < p.segs.size() and p.segs[p.seg_i].t1 < t:
+			p.seg_i += 1
+		while p.pin_i < p.pins.size() and p.pins[p.pin_i].t < t:
+			p.pin_i += 1
+		var want := Vector2.ZERO
+		var cap := JOG
+		var pin: Pin = p.pins[p.pin_i] if p.pin_i < p.pins.size() else null
+		var chase := false
+		if p.seg_i < p.segs.size() and p.segs[p.seg_i].t0 <= t:
+			# on the ball: the free run keeps close to the carry's curve (pos() draws the curve itself), without a
+			# jump, so the corrections before and after it stay small and smooth
+			var sg := p.segs[p.seg_i]
+			want = (sg.at(minf(t + 0.3, sg.t1)) - p.pos) / 0.3
+			cap = SPRINT
+			chase = true
+		elif pin != null:
+			var to_pin := pin.pos - p.pos
+			var left := maxf(pin.t - t, DT)
+			var need := to_pin.length() / left
+			if left < 1.2 or (left < 7.0 and need > JOG * 0.45):
+				want = to_pin / left * (1.15 if left > 0.5 else 1.0)
 				cap = SPRINT
 				chase = true
-			elif pin != null:
-				var to_pin := pin.pos - p.pos
-				var left := maxf(pin.t - t, DT)
-				var need := to_pin.length() / left
-				if left < 1.2 or (left < 7.0 and need > JOG * 0.45):
-					want = to_pin / left * (1.15 if left > 0.5 else 1.0)
-					cap = SPRINT
-					chase = true
-			if not chase:
-				var d := _target(i, t, b2, ph) - p.pos
-				want = d * 1.4
-				cap = _speed_cap(i, ph, d.length(), t)
-			if want.length() > cap:
-				want = want.normalized() * cap
-			var dv := want - p.vel
-			var acc := ACCEL * DT * (1.6 if chase else 1.0)
-			if dv.length() > acc:
-				dv = dv.normalized() * acc
-			p.vel += dv
-			p.pos += p.vel * DT
-			p.xs[k] = p.pos.x
-			p.ys[k] = p.pos.y
+		if not chase:
+			var d := _target(i, t, b2, ph) - p.pos
+			want = d * 1.4
+			cap = _speed_cap(i, ph, d.length(), t)
+		if want.length() > cap:
+			want = want.normalized() * cap
+		var dv := want - p.vel
+		var acc := ACCEL * DT * (1.6 if chase else 1.0)
+		if dv.length() > acc:
+			dv = dv.normalized() * acc
+		p.vel += dv
+		p.pos += p.vel * DT
+		p.xs[k] = p.pos.x
+		p.ys[k] = p.pos.y
 
 
 ## Who presses the ball on each side: the outfield player nearest to it (kept until another is clearly nearer).
@@ -1356,18 +1415,31 @@ func _update_press(b2: Vector2) -> void:
 		_press[team] = best
 
 
-## After the run: the dribbles' start speeds (the speed the player came in with), and the corrections that make each
-## player meet the plan's pins exactly.
+## Puts the track right as far as the run has come: the dribbles' start speeds (the speed the player came in with), and
+## the corrections that make each player meet the plan's pins exactly; and says how far that holds (made_to).
 func _settle() -> void:
+	# a place between two samples needs the two after it (_free_at)
+	var run_to := t0 + float(_step - 4) * DT if _step < _steps else INF
+	var to := run_to
 	for p in players:
-		for sg in p.segs:
+		while p.started < p.segs.size() and p.segs[p.started].t1 < run_to:
+			var sg := p.segs[p.started]
 			var v := (_free_at(p, sg.t0 - 0.05) - _free_at(p, sg.t0 - 0.15)) / 0.1
 			sg.va = v.limit_length(maxf(1.2, 2.0 * sg.a.distance_to(sg.b) / maxf(0.2, sg.t1 - sg.t0)))
-			p.pins.append(Pin.new(sg.t1 + 0.0001, sg.b))
-		p.pins.sort_custom(func(a: Pin, b: Pin) -> bool: return a.t < b.t)
-		for pin in p.pins:
-			pin.r = pin.pos - _free_at(p, pin.t)
-			pin.ramp = clampf(pin.r.length() / 2.2, RAMP, 3.0)
+			p.started += 1
+		if p.started < p.segs.size():
+			to = minf(to, p.segs[p.started].t0)
+		while p.marked < p.marks.size() and p.marks[p.marked].t < run_to:
+			var m := p.marks[p.marked]
+			m.r = m.pos - _free_at(p, m.t)
+			m.ramp = clampf(m.r.length() / 2.2, RAMP, RAMP_MOST)
+			p.marked += 1
+		if p.marked < p.marks.size():
+			# the next one's correction may begin RAMP_MOST before it, or right after the last one (_correction)
+			var next := p.marks[p.marked].t
+			var last: Pin = p.marks[p.marked - 1] if p.marked > 0 else null
+			to = minf(to, next - RAMP_MOST if last == null or next - last.t > last.ramp + RAMP_MOST else last.t)
+	made_to = maxf(made_to, to)
 
 
 ## The simulated (uncorrected) track at time t: Catmull-Rom between the samples.
@@ -1393,6 +1465,8 @@ func _free_at(p: PlayerPlan, t: float) -> Vector2:
 func pos(i: int, t: float) -> Vector2:
 	var p := players[i]
 	t = clampf(t, t0, t1)
+	if t > made_to:
+		need(t)
 	var lo := 0
 	var hi := p.segs.size() - 1
 	while lo <= hi:
@@ -1408,11 +1482,11 @@ func pos(i: int, t: float) -> Vector2:
 
 
 func _correction(p: PlayerPlan, t: float) -> Vector2:
-	var pins := p.pins
-	if pins.is_empty():
+	var pins := p.marks
+	if p.marked == 0 or _making:
 		return Vector2.ZERO
 	var lo := 0
-	var hi := pins.size() - 1
+	var hi := p.marked - 1
 	var k := -1
 	while lo <= hi:
 		var mid := (lo + hi) >> 1
@@ -1422,7 +1496,7 @@ func _correction(p: PlayerPlan, t: float) -> Vector2:
 		else:
 			hi = mid - 1
 	var a: Pin = pins[k] if k >= 0 else null
-	var b: Pin = pins[k + 1] if k + 1 < pins.size() else null
+	var b: Pin = pins[k + 1] if k + 1 < p.marked else null
 	if a == null:
 		return b.r * _ss(b.t - b.ramp, b.t, t)
 	if b == null:
@@ -1461,6 +1535,8 @@ func leg_at(t: float) -> Leg:
 
 ## Where the ball is at time t (metres, y up: x, height, across).
 func ball(t: float) -> Vector3:
+	if t > made_to:
+		need(t)
 	var lg := leg_at(t)
 	if lg == null:
 		return Vector3(0, BALL_R, 0)

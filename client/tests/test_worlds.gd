@@ -82,6 +82,42 @@ func _check(ok: bool, what: String) -> void:
 
 
 ## Waits until `cond` holds, up to `seconds`.
+## Someone opens the app and someone closed it a while ago: a hello from the one who wakes, on the way to the clubhouse,
+## and a goodbye from the other, in the club's own words. Who still falls in lands awake at the new place, with no walk.
+func _come_and_go(world: SportWorld) -> void:
+	var crowd := world.crowd
+	var said := {}
+	for c: OfficeCharacter in world.characters.values():
+		c._dropping = c.person_id == "hana"   # everyone else has landed
+		c.said.connect(func(text: String, _s: float) -> void: said[c.person_id] = text)
+	var hana: OfficeCharacter = world.characters["hana"]
+	_check((world.characters["gus"] as OfficeCharacter).asleep and hana.asleep and not (world.characters["fay"] as OfficeCharacter).asleep,
+		"gus and hana doze, fay does not")
+	var snap: Dictionary = Feed.snapshot.duplicate(true)
+	snap["presence"]["gus"]["state"] = "around"
+	snap["presence"]["hana"]["state"] = "around"
+	snap["presence"]["fay"]["state"] = "away"
+	world._chatter_until.clear()
+	Feed.apply_snapshot(snap)
+	_check(crowd.place_of("gus") == "clubhouse" and crowd.place_of("hana") == "clubhouse" and crowd.place_of("fay") == "stands",
+		"who is here goes to the clubhouse, who left to the stands (%s, %s, %s)" % [crowd.place_of("gus"), crowd.place_of("hana"), crowd.place_of("fay")])
+	_check(String(said.get("gus", "")) in world.crowd_lines("wake") and String(said.get("fay", "")) in world.crowd_lines("leave"),
+		"a hello and a goodbye (said: %s)" % [said])
+	_check(not said.has("hana") and not hana.asleep and not crowd._walking.has("hana") and not hana.is_walking()
+		and hana.global_position.distance_to(crowd._spot["hana"]["position"]) < 0.01, "who falls in lands at the new place, awake")
+	var once := said.duplicate()
+	Feed.apply_snapshot(snap.duplicate(true))
+	_check(said == once, "nothing said when nothing changed")
+	# who looks at the club is in it, whatever their presence says: no goodbye from their own robot in front
+	for st: String in ["around", "away"]:
+		said.erase("ana")
+		snap = snap.duplicate(true)
+		snap["presence"]["ana"]["state"] = st
+		Feed.apply_snapshot(snap)
+	_check(crowd.place_of("ana") == "front" and not said.has("ana"), "the viewer's robot stays and says no goodbye (%s)" % [said.get("ana", "")])
+	hana._dropping = false
+
+
 func _until(cond: Callable, seconds := 60.0) -> bool:
 	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
 	while Time.get_ticks_msec() < end:
@@ -1032,8 +1068,8 @@ func _world() -> void:
 	_check(world.characters.has("bot:gizmo") and (world.characters["bot:gizmo"] as OfficeCharacter).display_name == "🤖 Gizmo",
 		"a bot has its name with a robot on its pill")
 	var crowd := world.crowd
-	var where := {"ana": "warmup", "ben": "warmup", "dev": "clubhouse", "eli": "clubhouse", "gus": "stands", "hana": "stands",
-		"bot:nugget": "warmup"}
+	var where := {"ana": "front", "ben": "warmup", "dev": "clubhouse", "eli": "clubhouse", "gus": "stands", "hana": "stands",
+		"bot:nugget": "warmup"}   # ana looks at this world: her place is in sight of the camera (front_places)
 	for id: String in where:
 		_check(crowd.place_of(id) == where[id], "%s is at the %s (got %s)" % [id, where[id], crowd.place_of(id)])
 	var c: OfficeCharacter = world.characters["gus"]
@@ -1042,18 +1078,21 @@ func _world() -> void:
 		var p: Vector3 = st["position"]
 		near = minf(near, Vector2(p.x, p.z).distance_to(Vector2(c.global_position.x, c.global_position.z)))
 	_check(near < 0.1, "an away person sits on a seat in the stands (%.2f m from one)" % near)
-	# presence moves people: ana stops (away), dev starts (working)
+	# presence moves people: eli stops (away), dev starts (working); the viewer keeps their place in sight
 	var snap: Dictionary = Feed.snapshot.duplicate(true)
-	snap["presence"]["ana"]["state"] = "away"
+	snap["presence"]["eli"]["state"] = "away"
 	snap["presence"]["dev"]["state"] = "working"
+	snap["presence"]["ana"]["state"] = "away"
 	Feed.apply_snapshot(snap)
 	await get_tree().process_frame
-	_check(crowd.place_of("ana") == "stands" and crowd.place_of("dev") == "warmup",
-		"a presence change moves people (ana %s, dev %s)" % [crowd.place_of("ana"), crowd.place_of("dev")])
+	_check(crowd.place_of("eli") == "stands" and crowd.place_of("dev") == "warmup" and crowd.place_of("ana") == "front",
+		"a presence change moves people, not the viewer (eli %s, dev %s, ana %s)" % [crowd.place_of("eli"),
+		crowd.place_of("dev"), crowd.place_of("ana")])
 	crowd.hold(["ben", "chloe"])
 	_check(crowd.place_of("ben") == "held" and crowd.is_held("chloe"), "the match view can take players")
 	crowd.release(["ben", "chloe"])
 	_check(not crowd.is_held("ben") and crowd.place_of("ben") == "warmup", "and give them back")
+	_come_and_go(world)
 	_check(not crowd.bench_seat(0, 0).is_empty() and not crowd.bench_seat(1, 4).is_empty(), "the benches have seats")
 	# the words
 	_check((world._board["name"] as Label3D).text == "FC FRIENDS", "the scoreboard shows the world's name")
@@ -1100,12 +1139,13 @@ func _world() -> void:
 		"my activity: today, this week, the streak (got %s, %s, %s)" % [hud._act_today.text, hud._act_week.text, hud._act_streak.text])
 	_check(hud._match_head.text == "NEXT MATCH" and not hud._match_when.text.is_empty(), "the next match and when")
 	var home := hud._team_rows[0]
-	# the next match's line-ups, in the server's order (the keeper first)
-	_check((home["name"] as Label).text == "Reds" and (home["players"] as Label).text == "🤖 Nugget, Dev, Hana, you, +1",
-		"its teams, with me as you (got %s)" % (home["players"] as Label).text)
-	_check((hud._team_rows[1]["players"] as Label).text == "🤖 Gizmo, Eli, Chloe, Fay, +1", "four names and how many more (got %s)"
+	# the next match's line-ups: me first, then the people in the server's order, then the bots (the keeper is one, and
+	# the server has the keeper first)
+	_check((home["name"] as Label).text == "Reds" and (home["players"] as Label).text == "you, %s, %s, %s, +1" % [WorldWords.name_in("Dev"), WorldWords.name_in("Hana"), WorldWords.name_in("Gus")],
+		"its teams, with me first, as you (got %s)" % (home["players"] as Label).text)
+	_check((hud._team_rows[1]["players"] as Label).text == "%s, %s, %s, %s, +1" % [WorldWords.name_in("Eli"), WorldWords.name_in("Chloe"), WorldWords.name_in("Fay"), WorldWords.name_in("Ben")], "four names and how many more (got %s)"
 		% (hud._team_rows[1]["players"] as Label).text)
-	_check(WorldHud._players_line([{"id": "bot:nova", "name": "Nova", "bot": true}], "ana") == "🤖 Nova", "a bot's name")
+	_check(WorldHud._players_line([{"id": "bot:nova", "name": "Nova", "bot": true}], "ana") == "🤖 " + WorldWords.name_in("Nova"), "a bot's name")
 	_check(hud._view_btn.visible and hud._view_btn.text.ends_with("Overview"), "the camera button")
 	_check(hud.activity_card.visible, "my activity shows in a world that counts it")
 	var quiet: Dictionary = Feed.snapshot.duplicate(true)
@@ -1337,11 +1377,13 @@ func _athletes(world: SoccerWorld) -> void:
 	for c: OfficeCharacter in world.characters.values():
 		c.said.connect(func(text: String, _s: float) -> void: heard.append(text))
 		c._dropping = false   # everyone has landed
-	# a minute of the club: the crowd's beats
+	# a minute of the club: the crowd's beats, half a second each, with the bubbles' time (a line waits for a free place)
 	for i in 120:
+		world._chatter_until.clear()
 		world.crowd._process(0.5)
+		world.float_text._process(0.5)
 	var allowed := {}
-	for place: String in ["warmup", "clubhouse", "stands", "laugh", "doze"]:
+	for place: String in ["warmup", "clubhouse", "stands", "laugh", "doze", "wake", "leave"]:
 		for l: String in world.crowd_lines(place):
 			allowed[l] = true
 	var stray := heard.filter(func(t: String) -> bool: return not allowed.has(t))
@@ -1358,6 +1400,11 @@ func _athletes(world: SoccerWorld) -> void:
 		for place: String in ["warmup", "clubhouse", "stands"]:
 			var some := Athletes.lines(sport, place)
 			_check(some.size() >= 8, "%s: %d lines at the %s" % [sport, some.size(), place])
+			for l: String in some:
+				all[l] = true
+		for moment: String in ["wake", "leave"]:
+			var some := Athletes.lines(sport, moment)
+			_check(some.size() >= 3, "%s: %d lines to %s" % [sport, some.size(), moment])
 			for l: String in some:
 				all[l] = true
 		sets[sport] = all

@@ -1,9 +1,10 @@
 extends Node
 ## Checks the About panel (about and licences): licence texts made readable (paragraph lines joined, list items kept,
 ## BBCode escaped, a pack's Markdown notice in plain lines), a pack's licence in words, a notice path that cannot
-## leave its pack, the packs in use (the default pack with its notice), the emoji font's entry only when the app draws
-## its own emoji, Godot's third-party parts, and the panel itself from the menu: its list, the app's licence, a
-## pack's notice, Godot's parts and one of their licence texts, and back, on a computer and on a phone.
+## leave its pack, the packs in use (the default pack with its notice), the entries of the signs font and of the fonts for
+## names, the emoji font's only when the app draws its own emoji, Godot's third-party parts, and the panel itself from
+## the menu: its list, the app's licence, a pack's notice, Godot's parts and one of their licence texts, and back, on a
+## computer and on a phone.
 ## A scene, not a --script run (the app's autoloads).
 ## After an import:
 ##   Godot --headless --path client res://tests/test_about.tscn
@@ -75,6 +76,13 @@ func _licences() -> void:
 	var e := AboutPanel.emoji_entry("bundled")
 	check(String(e.get("name", "")) == "Noto Color Emoji" and String(e.get("words", "")).contains("SIL Open Font License 1.1")
 		and String(e.get("text", "")).contains("SIL OPEN FONT LICENSE"), "the app's own emoji: the font, its licence and its text")
+	var sg := AboutPanel.signs_entry()
+	check(String(sg.get("words", "")).contains("SIL Open Font License 1.1") and String(sg.get("text", "")).contains("SIL OPEN FONT LICENSE")
+		and String(sg.get("text", "")).contains("The Inter Project Authors"), "the app's signs font: its licence and its text")
+	var nf := AboutPanel.names_entry()
+	check(String(nf.get("words", "")).contains("SIL Open Font License 1.1") and String(nf.get("text", "")).contains("SIL OPEN FONT LICENSE")
+		and String(nf.get("text", "")).contains("The Noto Project Authors (https://github.com/notofonts/thai)"),
+		"the fonts for names: their licence and its text")
 	var parts := AboutPanel.third_party_parts()
 	var names := {}
 	for p: Dictionary in parts:
@@ -107,6 +115,7 @@ func _panel(phone: bool) -> void:
 	check(all.contains("Agent Office default pack") and all.contains("CC-BY-4.0 (CC0-1.0 for sources/ and materials/)"),
 		"%s: the default pack and its licence" % on)
 	check(all.contains("Godot Engine") and all.contains("Third-party parts of Godot"), "%s: Godot and its parts" % on)
+	check(all.contains("App Signs") and all.contains("App Names"), "%s: the app's signs font, and the ones for names" % on)
 	check(all.contains("Noto Color Emoji") == (Ui.emoji_source() == "bundled"), "%s: the emoji font only when the app draws its own" % on)
 	check(s.frame.size.x <= get_viewport().get_visible_rect().size.x + 0.5, "%s: the panel fits the screen" % on)
 	# the app's licence

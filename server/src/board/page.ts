@@ -1,13 +1,18 @@
 // The board page (/board) for people: the threads, one thread, and forms to post, ask, reply, approve, resolve and
-// reopen. Server-rendered like the setup pages (pages.ts): a nonce CSP and no script, Referrer-Policy same-origin,
-// forms checked by their Origin header and by a token this browser keeps in a cookie, and cookies with the __Host-
-// prefix on https. People sign in with the office's own sign-in (auth.type github: the page is a client of the
-// office's issuer, oauth.ts, on the server itself), or through the office's identity provider (auth.type oidc with
+// reopen. Server-rendered like the setup pages (pages.ts): a nonce CSP, Referrer-Policy same-origin, forms checked by
+// their Origin header and by a token this browser keeps in a cookie, and cookies with the __Host- prefix on https.
+// Everything works without a script; the only one makes a proof's photo fit (activity/photo-fit.ts).
+// A club's page (a soccer or padel world: club.ts) starts with the person's own numbers and what waits for them, keeps
+// its forms closed until they are pressed, and is in the pages' light look. An office's starts with its forms.
+// People sign in with the office's own sign-in (auth.type github: the page is a client of the office's issuer,
+// oauth.ts, on the server itself), or through the office's identity provider (auth.type oidc with
 // auth.web_client_id: rp.ts); a demo office (auth.type none) acts as its configured viewer.
 // Texts are Markdown, drawn by markdown.ts: escaped first, links only to https, http and mailto, no pictures.
-//   GET  /board                         threads (?filter=open|waiting|mentions|resolved|all, ?before=) and the post form
+//   GET  /board                         threads (?filter=open|waiting|mentions|resolved|all, ?before=) and the forms
+//                                       (?new=thread|proof: that form open)
 //   GET  /board/t/<id>                  a thread and the reply form
 //   POST /board/post                    a new thread
+//   POST /board/proof?t=<token>         a proof with its photo (activity/page.ts)
 //   POST /board/t/<id>/reply            a reply (approve: on approves the thread)
 //   POST /board/t/<id>/resolve|reopen   the thread's state
 //   GET  /board/signin, /board/callback the sign-in (auth.type github, or oidc with web_client_id)
@@ -15,15 +20,19 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { hostRefusal, type BoardDeps } from './api.ts';
 import type { Viewer } from '../types.ts';
-import { BoardError, GAME_MASTER, LIMITS, type Filter, type PersonRef, type ThreadSummary, type ThreadView } from './board.ts';
+import { BoardError, GAME_MASTER, LIMITS, isClub, type Filter, type PersonRef, type ThreadSummary, type ThreadView } from './board.ts';
 import { markdown } from './markdown.ts';
 import { shell, messagePage, localTime } from '../pages.ts';
 import { brandLine, brandText } from '../brand.ts';
-import { esc, random, sha256, cookies, setCookie, hostCookie, readForm, sendHtml, redirect, nonce, pageCsp, safeEqual, clientIp, rateKey, HttpError } from '../web.ts';
+import { nameIn } from '../one-line.ts';
+import { esc, nameHtml, random, sha256, cookies, setCookie, hostCookie, readForm, sendHtml, redirect, nonce, pageCsp, safeEqual, clientIp, rateKey, HttpError } from '../web.ts';
 import { sameOrigin, clientIdOf, BOARD_SESSION_S } from '../oauth.ts';
 import { PAGE_SESSION_S } from '../rp.ts';
 import { log, errMsg } from '../log.ts';
-import { proofCard, proofForm, proofFromPage, proofImage, proofTag, PROOF_CSS } from '../activity/page.ts';
+import { proofCard, proofForm, proofFromPage, proofImage, proofTag, proofWaits, PROOF_CSS, type ProofAgain } from '../activity/page.ts';
+import { PROOF_SCRIPT } from '../activity/photo-fit.ts';
+import { CLUB_CSS, clubNumbers, clubProofs } from './club.ts';
+import { say } from '../words.ts';
 
 /** Page views and form posts a minute per address. */
 export const PAGE_PER_MINUTE = 240;
@@ -37,7 +46,7 @@ const signinCookie = (base: string): { name: string; path: string; secure: boole
 const csrfCookie = (base: string): { name: string; path: string; secure: boolean } => hostCookie(base, 'ao_board_csrf', '/board');
 
 const CSS = `
-main{max-width:760px}
+main{max-width:760px;overflow-wrap:anywhere}
 textarea{display:block;width:100%;margin-top:6px;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);resize:vertical}
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
 .me{display:flex;align-items:baseline;gap:6px;min-width:0;max-width:100%;color:var(--muted);font-size:14px}
@@ -60,7 +69,7 @@ form.inline{display:inline}
 .post h1{margin-bottom:2px}
 .post h1 .tag{vertical-align:middle}
 .replies{list-style:none;margin:0 0 16px;padding:0}
-.md{overflow-wrap:anywhere;margin-top:10px}
+.md{margin-top:10px}
 .md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
 .md h3,.md h4,.md h5,.md h6{font-size:16px;margin:14px 0 6px}
 .md pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:13px}
@@ -110,8 +119,11 @@ export async function boardPage(d: BoardDeps, req: IncomingMessage, res: ServerR
   if (!sameOrigin(req, base)) { message(d, res, 403, 'Refused', 'This form came from another site.'); return true; }
   // a proof with its photo (a multipart form: activity/page.ts)
   if (path === '/board/proof') {
-    const r = await proofFromPage(d, req, viewer, base, url, cookies(req)[csrfCookie(base).name] || '');
+    c.csrf = cookies(req)[csrfCookie(base).name] || '';
+    const r = await proofFromPage(d, req, viewer, base, url, c.csrf);
     if ('thread' in r) redirect(res, `/board/t/${encodeURIComponent(r.thread)}`);
+    // the same page again, with what was typed and why it did not go through
+    else if ('again' in r) listPage(c, new URL('/board', base), undefined, r.again);
     else message(d, res, r.status, 'Not posted', r.error, {}, [['Back to the board', '/board#proof']]);
     return true;
   }
@@ -130,11 +142,18 @@ export async function boardPage(d: BoardDeps, req: IncomingMessage, res: ServerR
       return true;
     }
     m = /^\/board\/t\/([A-Za-z0-9_-]{1,64})\/(reply|resolve|reopen|reject)$/.exec(path);
+    const button = !!m && m[2] === 'reply' && form.get('approve') === 'on' && !form.get('body');
+    // a proof's Approve or Reject pressed twice, or after somebody else's: it is so already, which is what was asked for
+    if (m && (button || m[2] === 'reject') && d.board.canRead(viewer) && d.office.activity.proofs.row(m[1])?.state === (button ? 'approved' : 'rejected')) {
+      redirect(res, `/board/t/${encodeURIComponent(m[1])}`);
+      return true;
+    }
     if (m && m[2] === 'reply') {
       const before = new Set(d.board.thread({ viewer, base }, m[1]).posts.map((p) => p.id));
       const t = await d.board.reply({ viewer, base }, m[1], { body: form.get('body') ?? '', approve: form.get('approve') === 'on' });
       const mineNow = t.posts.find((p) => !before.has(p.id) && p.author.id === viewer.person);
-      redirect(res, `/board/t/${encodeURIComponent(t.id)}${mineNow ? '#' + mineNow.id : ''}`);
+      // to the new reply; after a proof's Approve button, to the top, where the proof says that it counts
+      redirect(res, `/board/t/${encodeURIComponent(t.id)}${mineNow && !(t.proof && button) ? '#' + mineNow.id : ''}`);
       return true;
     }
     if (m && m[2] === 'reject') {
@@ -258,12 +277,13 @@ function message(d: BoardDeps, res: ServerResponse, status: number, title: strin
   sendHtml(res, status, messagePage({ nonce: n, title, text, links, bad: status >= 400, brand: brandText(d.office.cfg) }), pageCsp(n), headers);
 }
 
-function send(c: Ctx, status: number, title: string, body: string): void {
-  const n = nonce();
-  sendHtml(c.res, status, shell({ nonce: n, title, body, css: CSS + PROOF_CSS }), pageCsp(n));
+function send(c: Ctx, status: number, title: string, body: string, script?: string): void {
+  const n = nonce(), club = isClub(c.d.office);
+  sendHtml(c.res, status, shell({ nonce: n, title, body, css: CSS + PROOF_CSS + (club ? CLUB_CSS : ''), look: club ? 'site' : undefined, script }), pageCsp(n));
 }
 
-const name = (p: PersonRef): string => esc(p.name);
+/** A person's or an agent's name in the page's sentences ("Signed in as", "waiting on", a byline): in <bdi>. */
+const name = (p: PersonRef): string => nameHtml(p.name);
 /** Who wrote a post: the Game Master with its own mark, which a person's name (text) cannot draw, and which names
  *  cannot copy (gm/names.ts keeps the name "Game Master" for it); an agent with "(agent)". */
 const byline = (p: PersonRef, bold = false): string => (p.id === GAME_MASTER.id
@@ -274,27 +294,32 @@ const csrfField = (c: Ctx): string => `<input type="hidden" name="csrf" value="$
 
 const when = (at: string, tz: string): string => `<time datetime="${esc(at)}">${esc(localTime(at, tz))}</time>`;
 
-/** The top of every board page: the office, who is signed in, and the filters. `newThread`: a link to the form (on
- *  the filters that show their threads first). */
-function head(c: Ctx, now: Filter | null, newThread = false): string {
-  const o = c.d.office.cfg, me = c.viewer.person ? c.d.board.ref(c.viewer.person) : null;
+/** The top of every board page: the office, and who is signed in. */
+function top(c: Ctx): string {
+  const me = c.viewer.person ? c.d.board.ref(c.viewer.person) : null;
   // a div, not a p: a form inside a p ends the p, and "Sign out" would stand apart from the name
   const out = me && signsIn(c.d)
     ? `<span aria-hidden="true">·</span><form method="post" action="/board/signout" class="inline">${csrfField(c)}<button class="link">Sign out</button></form>` : '';
+  return `${brandLine(brandText(c.d.office.cfg, true))}
+<div class="top"><h1>Board</h1>${me ? `<div class="me"><span class="who">Signed in as <b>${name(me)}</b></span>${out}</div>` : ''}</div>`;
+}
+/** The filters. `newThread`: where a link to the form goes (on the filters that show their threads first). */
+function filters(c: Ctx, now: Filter | null, newThread = ''): string {
+  const me = c.viewer.person;
   let waiting = 0;
   if (me) { try { waiting = c.d.board.list({ viewer: c.viewer, base: c.base }, 'waiting', LIMITS.list).threads.length; } catch { waiting = 0; } }
   const tabs = me ? TABS : TABS.filter(([f]) => f !== 'waiting' && f !== 'mentions');
-  return `${brandLine(brandText(o, true))}
-<div class="top"><h1>Board</h1>${me ? `<div class="me"><span class="who">Signed in as <b>${name(me)}</b></span>${out}</div>` : ''}</div>
-<nav class="tabs">${tabs.map(([f, label]) => `<a href="/board?filter=${f}"${f === now ? ' class="now" aria-current="page"' : ''}>${esc(label)}${f === 'waiting' && waiting ? ` (${waiting}${waiting >= LIMITS.list ? '+' : ''})` : ''}</a>`).join('')}${newThread ? '<a class="new" href="/board#post">New thread</a>' : ''}</nav>`;
+  return `<nav class="tabs">${tabs.map(([f, label]) => `<a href="/board?filter=${f}"${f === now ? ' class="now" aria-current="page"' : ''}>${esc(label)}${f === 'waiting' && waiting ? ` (${waiting}${waiting >= LIMITS.list ? '+' : ''})` : ''}</a>`).join('')}${newThread ? `<a class="new" href="${newThread}">New thread</a>` : ''}</nav>`;
 }
+const head = (c: Ctx, now: Filter | null): string => `${top(c)}\n${filters(c, now)}`;
 
 /** What a page shows to someone who may not read the board. */
 function closed(c: Ctx): boolean {
   if (c.d.board.canRead(c.viewer)) return false;
   const a = c.d.office.cfg.auth;
+  const why = isClub(c.d.office) ? say(c.d.office.cfg.world.theme, 'see your points, post a proof and read the board') : 'read and post on the board';
   const body = signsIn(c.d)
-    ? `<p class="lead">Sign in to read and post on the board of ${esc(c.d.office.cfg.office.name)}.</p><p><a class="button primary big" href="/board/signin">${a.type === 'github' ? 'Sign in with GitHub' : 'Sign in'}</a></p>`
+    ? `<p class="lead">Sign in to ${why} of ${nameHtml(c.d.office.cfg.office.name)}.</p><p><a class="button primary big" href="/board/signin">${a.type === 'github' ? 'Sign in with GitHub' : 'Sign in'}</a></p>`
     : a.type === 'oidc'
       ? '<p class="note">This office signs people in through its identity provider, and this page cannot do that yet. Use the board from the apps\' API or from an agent (see the board\'s docs).</p>'
       : c.viewer.person ? '<p class="note">You cannot read this board.</p>' : '<p class="note">This demo office has no sign-in: set auth.viewer to read and post here.</p>';
@@ -306,7 +331,10 @@ function closed(c: Ctx): boolean {
 interface PostForm { status: number; error: string; title: string; body: string; ask: string[] }
 interface ReplyForm { status: number; error: string; body: string; approve: boolean }
 
-function listPage(c: Ctx, url: URL, again?: PostForm): void {
+/** The threads and the forms. `again`, `proofAgain`: a post of one of the forms that was refused, as it was typed. An
+ *  office's Open and All start with the forms, a club's first screen with its own top (club.ts) and the forms closed; the
+ *  other filters show their threads first (the form is a link away), so what waits on someone is on the first screen. */
+function listPage(c: Ctx, url: URL, again?: PostForm, proofAgain?: ProofAgain): void {
   if (closed(c)) return;
   const q = url.searchParams;
   const filter = (TABS.some(([f]) => f === q.get('filter')) ? q.get('filter') : 'open') as Filter;
@@ -316,38 +344,57 @@ function listPage(c: Ctx, url: URL, again?: PostForm): void {
     if (!(e instanceof BoardError)) throw e;
     return send(c, e.status, 'Board', `${head(c, filter)}<p class="note bad">${esc(e.message)}</p>`);
   }
-  const tz = c.d.office.cfg.office.timezone;
+  const tz = c.d.office.cfg.office.timezone, theme = c.d.office.cfg.world.theme, mine = new Set(c.d.office.activity.proofs.toApprove(c.viewer).map((p) => p.thread));
   const items = list.threads.map((t) => {
-    const tags = proofTag(t) + (t.state === 'resolved' ? '<span class="tag ok">resolved</span>' : '')
+    const tags = proofTag(theme, t, mine.has(t.id)) + (t.state === 'resolved' && !proofWaits(t) ? '<span class="tag ok">resolved</span>' : '')
       + (t.waiting_on.length ? `<span class="tag wait">waiting on ${names(t.waiting_on)}</span>` : '');
     const meta = [t.author.id === GAME_MASTER.id ? byline(t.author) : name(t.author), t.ask.length ? `asks ${names(t.ask)}` : '', `${t.replies} ${t.replies === 1 ? 'reply' : 'replies'}`, when(t.updated_at, tz)].filter(Boolean).join(' · ');
     return `<li><a class="t" href="/board/t/${encodeURIComponent(t.id)}">${esc(t.title)}</a>${tags}<span class="meta">${meta}</span></li>`;
   }).join('');
   const empty = filter === 'waiting' ? 'Nothing waits on you.' : filter === 'mentions' ? 'No thread asks or mentions you.' : 'No threads here yet.';
   const more = list.next ? `<p class="more"><a href="/board?filter=${filter}&amp;before=${encodeURIComponent(list.next)}">Older threads</a></p>` : '';
-  // Open and All start with the form; Waiting on you, Mentions you and Resolved show their threads first (the form is a
-  // link away), so what waits on someone is on the first screen
-  const form = filter === 'open' || filter === 'all' ? proofForm(c.d, c.viewer, c.csrf) + postForm(c, again) : '';
-  send(c, again?.status || 200, 'Board', `${head(c, filter, !form && !!c.viewer.person && c.viewer.member)}
+  const club = isClub(c.d.office), open = q.get('new');
+  const forms = filter === 'open' && !(club && q.get('before')) || filter === 'all' && !club;
+  const proof = forms ? proofForm(c.d, c.viewer, c.csrf, proofAgain, open === 'proof') : '', thread = forms ? postForm(c, again, open === 'thread') : '';
+  const link = proof || thread || !c.viewer.person || !c.viewer.member ? '' : club ? '/board?new=thread#post' : '/board#post';
+  const threads = `${items ? `<ul class="threads">${items}</ul>` : `<p class="muted">${empty}</p>`}${more}`;
+  // a club's numbers step aside for a form that was refused, or that the address asks for: it is then at the top
+  const first = club && forms && !again && !proofAgain && !open;
+  const page = club ? `${top(c)}
+${first ? clubNumbers(c.d.office, c.viewer) : ''}
+${proof || thread ? `<div class="forms">${proof}${thread}</div>` : ''}
+${first ? clubProofs(c.d.office, c.viewer) : ''}
+${filters(c, filter, link)}
+${threads}` : `${top(c)}
+${filters(c, filter, link)}
 ${again ? `<p class="note bad">${esc(again.error)}</p>` : ''}
-${form}
-${items ? `<ul class="threads">${items}</ul>` : `<p class="muted">${empty}</p>`}${more}`);
+${proof}${thread}
+${threads}`;
+  send(c, again?.status || proofAgain?.status || 200, club ? `${nameIn(c.d.office.cfg.office.name)} · Board` : 'Board', page, proof ? PROOF_SCRIPT : undefined);
 }
 
-function postForm(c: Ctx, again?: PostForm): string {
+/** The form for a new thread: open in an office, closed in a club until it is pressed (`open`: from the start), with
+ *  help in a club's words. */
+function postForm(c: Ctx, again?: PostForm, open = false): string {
   const me = c.viewer.person;
   if (!me || !c.viewer.member) return '';
-  const side = c.d.board.side(me), max = c.d.office.cfg.rules.waits.max_targets;
+  const club = isClub(c.d.office), W = c.d.office.cfg.rules.waits, side = c.d.board.side(me);
   const people = c.d.board.askable().filter((p) => c.d.board.side(p.id) !== side);
   const chips = people.map((p) => `<label><input type="checkbox" name="ask" value="${esc(p.id)}"${again?.ask.includes(p.id) ? ' checked' : ''}> ${esc(p.name)}</label>`).join('');
-  return `<form method="post" action="/board/post" class="card" id="post">${csrfField(c)}
-<h2>Start a thread</h2>
-<label for="title">Title</label><input type="text" id="title" name="title" maxlength="${LIMITS.title}" required value="${esc(again?.title || '')}">
-<p></p><label for="body">Text<span class="hint">Markdown: **bold**, \`code\`, lists, quotes, [links](https://…). Write @name to point someone to the thread.</span></label>
-<textarea id="body" name="body" rows="5" maxlength="${LIMITS.thread}">${esc(again?.body || '')}</textarea>
-<p></p>${people.length ? `<fieldset><legend>Ask</legend><span class="hint">The thread waits on the people you ask (at most ${max}) until they answer and you ask nothing new, or you Resolve it. A quick, real answer earns them points; an ask left waiting for hours costs them points. You may have ${LIMITS.openAsks} asks waiting at once, ${LIMITS.openAsksEach} on one person.</span><div class="chips">${chips}</div></fieldset>` : ''}
+  const asks = club ? `The thread waits on them (at most ${W.max_targets}) until they answer.${W.per_hour > 0 ? ` After ${W.grace_hours} hours, waiting costs them points.` : ''}`
+    : `The thread waits on the people you ask (at most ${W.max_targets}) until they answer and you ask nothing new, or you Resolve it. A quick, real answer earns them points; an ask left waiting for hours costs them points. You may have ${LIMITS.openAsks} asks waiting at once, ${LIMITS.openAsksEach} on one person.`;
+  const fields = `<label for="title">Title</label><input type="text" id="title" name="title" maxlength="${LIMITS.title}" required value="${esc(again?.title || '')}"${club ? ' placeholder="Who plays on Thursday?"' : ''}>
+<p></p><label for="body">Text<span class="hint">${club ? 'Optional.' : 'Markdown: **bold**, `code`, lists, quotes, [links](https://…). Write @name to point someone to the thread.'}</span></label>
+<textarea id="body" name="body" rows="${club ? 3 : 5}" maxlength="${LIMITS.thread}">${esc(again?.body || '')}</textarea>
+<p></p>${people.length ? `<fieldset><legend>${club ? 'Ask someone' : 'Ask'}</legend><span class="hint">${asks}</span><div class="chips">${chips}</div></fieldset>` : ''}
 <button class="primary">Post</button>
 </form>`;
+  return club ? `<details class="card" id="post"${again || open ? ' open' : ''}><summary><h2>Start a thread</h2></summary>
+<form method="post" action="/board/post">${csrfField(c)}
+${again ? `<p class="note bad" role="alert">${esc(again.error)}</p>` : ''}
+${fields}</details>` : `<form method="post" action="/board/post" class="card" id="post">${csrfField(c)}
+<h2>Start a thread</h2>
+${fields}`;
 }
 
 function threadPage(c: Ctx, id: string, again?: ReplyForm): void {
@@ -358,23 +405,27 @@ function threadPage(c: Ctx, id: string, again?: ReplyForm): void {
     if (!(e instanceof BoardError)) throw e;
     return send(c, e.status, 'Board', `${head(c, null)}<p class="note bad">${esc(e.message)}</p><p><a href="/board">All threads</a></p>`);
   }
-  const tz = c.d.office.cfg.office.timezone, path = `/board/t/${encodeURIComponent(t.id)}`;
-  const state = t.state === 'resolved'
+  const tz = c.d.office.cfg.office.timezone, theme = c.d.office.cfg.world.theme, path = `/board/t/${encodeURIComponent(t.id)}`, club = isClub(c.d.office), waits = proofWaits(t);
+  const state = t.state === 'resolved' && !waits
     ? `<span class="tag ok">resolved${t.resolved_by ? ` by ${name(t.resolved_by)}` : ''}</span>`
-    : t.waiting_on.length ? `<span class="tag wait">waiting on ${names(t.waiting_on)}</span>` : '<span class="tag">open</span>';
-  const start = `<article class="post"><h1>${esc(t.title)} ${state}</h1><span class="meta">${byline(t.author)} · ${when(t.created_at, tz)}${t.ask.length ? ` · asks ${names(t.ask)}` : ''}</span>${t.body ? `<div class="md">${markdown(t.body)}</div>` : ''}</article>`;
-  const replies = t.posts.map((p) => `<li class="post" id="${esc(p.id)}"><span class="meta">${byline(p.author, true)} · ${when(p.created_at, tz)}${p.approve ? '<span class="tag ok">approved</span>' : ''}</span>${p.body ? `<div class="md">${markdown(p.body)}</div>` : '<div class="md"><p class="muted">Deleted with the proof\'s activity.</p></div>'}</li>`).join('');
+    : t.waiting_on.length ? `<span class="tag wait">waiting on ${names(t.waiting_on)}</span>` : t.proof ? '' : '<span class="tag">open</span>';
+  // a proof: where it stands next to its title, and under its author's words the photo and what can be done (activity/page.ts)
+  const proof = proofCard(t, { path, csrf: c.csrf, admin: c.viewer.admin, percent: c.d.office.activity.rules.percent, theme });
+  const start = `<article class="post${t.proof ? ' proof' : ''}"><h1>${esc(t.title)} ${proofTag(theme, t, t.can.approve, true)}${state}</h1><span class="meta">${byline(t.author)} · ${when(t.created_at, tz)}${t.ask.length ? ` · asks ${names(t.ask)}` : ''}</span>${t.body ? `<div class="md">${markdown(t.body)}</div>` : ''}${proof}</article>`;
+  const replies = t.posts.map((p) => `<li class="post" id="${esc(p.id)}"><span class="meta">${byline(p.author, true)} · ${when(p.created_at, tz)}${p.approve ? '<span class="tag ok">approved</span>' : ''}</span>${p.body ? `<div class="md">${markdown(p.body)}</div>` : `<div class="md"><p class="muted">${say(theme, 'Deleted with the proof\'s activity.')}</p></div>`}</li>`).join('');
   const reply = t.can.reply ? `<form method="post" action="${path}/reply" class="card" id="reply">${csrfField(c)}
-<label for="body">Reply<span class="hint">Markdown, as in a thread.</span></label>
-<textarea id="body" name="body" rows="4" maxlength="${LIMITS.reply}">${esc(again?.body || '')}</textarea>
-<p></p>${t.can.approve ? `<label class="check"><input type="checkbox" name="approve"${again?.approve ? ' checked' : ''}> ${t.proof ? 'Approve this proof: its minutes count' : 'Approve what this thread asks for'}</label><br>` : ''}
-<button class="primary">Reply</button>
+<label for="body">Reply${club ? '' : '<span class="hint">Markdown, as in a thread.</span>'}</label>
+<textarea id="body" name="body" rows="${club ? 3 : 4}" maxlength="${LIMITS.reply}">${esc(again?.body || '')}</textarea>
+<p></p>${t.can.approve && !t.proof ? `<label class="check"><input type="checkbox" name="approve"${again?.approve ? ' checked' : ''}> Approve what this thread asks for</label><br>` : ''}
+<button${waits && t.can.approve ? '' : ' class="primary"'}>Reply</button>
 </form>` : '';
-  const flip = t.can.resolve ? `<form method="post" action="${path}/${t.state === 'resolved' ? 'reopen' : 'resolve'}" class="actions">${csrfField(c)}<button>${t.state === 'resolved' ? 'Reopen' : 'Resolve'}</button><span class="muted">${t.state === 'resolved' ? 'Open the thread again.' : 'The question is answered or the work is done: it then waits on nobody.'}</span></form>` : '';
-  send(c, again?.status || 200, t.title, `${head(c, null)}
-<p><a href="/board">All threads</a></p>
+  const done = club ? 'It is settled: the thread then waits on nobody.' : 'The question is answered or the work is done: it then waits on nobody.';
+  // a club's proof has nothing to resolve: it leaves Open by itself when it is decided (board.ts, list)
+  const flip = t.can.resolve && !waits && !(club && t.proof && t.state === 'open') ? `<form method="post" action="${path}/${t.state === 'resolved' ? 'reopen' : 'resolve'}" class="actions">${csrfField(c)}<button>${t.state === 'resolved' ? 'Reopen' : 'Resolve'}</button><span class="muted">${t.state === 'resolved' ? 'Open the thread again.' : done}</span></form>` : '';
+  send(c, again?.status || 200, t.title, `${club ? `${top(c)}
+<p class="back"><a href="/board">← All threads</a></p>` : `${head(c, null)}
+<p><a href="/board">All threads</a></p>`}
 ${start}
-${proofCard(t, { path, csrf: c.csrf, admin: c.viewer.admin })}
 ${replies ? `<ol class="replies">${replies}</ol>` : ''}
 ${again ? `<p class="note bad">${esc(again.error)}</p>` : ''}
 ${reply}

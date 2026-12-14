@@ -115,6 +115,23 @@ test('office.world in the feed: the theme, how full, and the sport world\'s sett
   assert.equal(doc.office.theme, undefined, 'no look in the config: no office.theme object');
 });
 
+test('an office whose only source is its own board has no pull requests, and its feed says so, unless office.yaml does', () => {
+  const hook = { id: 'hook', type: 'webhook', secret_env: 'TEST_HOOK_SECRET' };
+  for (const [what, over, want] of [
+    ['with another source', {}, undefined],
+    ['the board alone (a hosted office)', { sources: [] }, false],
+    ['the other source is off', { sources: [{ ...hook, enabled: false }] }, false],
+    ['office.yaml says it has some', { sources: [], office: { features: { pull_requests: true } } }, true],
+    ['a club never speaks of them', { sources: [], office: { theme: 'soccer' } }, undefined],
+  ] as const) {
+    const { office } = testOffice(over);
+    const doc = feed(office);
+    assert.equal(doc.office.features.pull_requests, want, what);
+    assert.deepEqual(specErrors('feed', doc), [], what);
+    office.close();
+  }
+});
+
 test('a sport world has Ask why off (its answers speak of work), unless its office.yaml turns it on', async () => {
   const ask = (office: Office) => new Actions(office).apply({ person: 'alice', member: true, admin: false },
     { spec: 'agent-office-feed/0.1', id: 'action-000001', type: 'ask_why', text: 'Why did Sunday not count?' } as never);
@@ -200,7 +217,7 @@ test('/join says a world is full above its buttons, and a sport world in its own
   try {
     const html = await (await fetch(srv.url + '/join')).text();
     assert.match(html, /This world is full: 3 of 3 players\. Ask an admin to make room\./);
-    assert.match(html, /Your soccer world/);
+    assert.match(html, /Your soccer club/);
     assert.ok(html.indexOf('This world is full') < html.indexOf('Open in Agent Office'), 'above the buttons');
   } finally { await srv.close(); }
   const { office: open } = testOffice();

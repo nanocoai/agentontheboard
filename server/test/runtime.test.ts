@@ -68,6 +68,10 @@ test('Node\'s runtime is the server as it always ran: intervals, 5 MB photos as 
     assert.equal(nodeRuntime(office, {}).hearsRemovals, undefined);
     assert.equal(nodeRuntime(office, { OFFICE_HEARS_REMOVALS: '0' }).hearsRemovals?.(), false);
     assert.equal(nodeRuntime(office, { OFFICE_HEARS_REMOVALS: '1' }).hearsRemovals, undefined);
+    // it keeps its own people, unless its host names the page where it keeps them: a web address
+    assert.equal(nodeRuntime(office, {}).peoplePage, undefined);
+    assert.equal(nodeRuntime(office, { OFFICE_PEOPLE_PAGE: 'https://hub.example.com/w/test' }).peoplePage?.(), 'https://hub.example.com/w/test');
+    for (const bad of ['', 'hub.example.com/w/test', 'javascript:alert(1)']) assert.equal(nodeRuntime(office, { OFFICE_PEOPLE_PAGE: bad }).peoplePage, undefined, bad);
   } finally { office.close(); }
 });
 

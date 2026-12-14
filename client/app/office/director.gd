@@ -197,7 +197,7 @@ func _play_from_args() -> void:
 				_reward(p, 5, 5, "Merged")
 			await _wait(0.4)
 	elif what == "smack_show" and c and office.characters.has(other):
-		smack.show_hit(who, other, "⏰ 3h wait", "Review: a PR", "%s waited 3h on you!" % first_name(other))
+		smack.show_hit(who, other, "⏰ 3h wait", "Review: a PR", WorldWords.sentence("%s waited 3h on you!" % WorldWords.name_in(first_name(other))))
 	elif what == "meeting" and (_meeting_seat(0).is_empty() or _meeting_seat(1).is_empty()):
 		push_warning("director: --play=meeting, but no meeting room on the floors this office shows")
 	elif what == "meeting" and c and office.characters.has(other):
@@ -326,7 +326,7 @@ func _on_live_shop(person: String, on: bool, item: String) -> void:
 	if on and not item.is_empty() and c != null:
 		for it: Variant in (Feed.snapshot.get("shop", {}) as Dictionary).get("catalog", []):
 			if it is Dictionary and String((it as Dictionary).get("id", "")) == item:
-				c.say("Trying %s %s" % [ItemArt.emoji(it), String((it as Dictionary).get("name", item))], 2.5)
+				c.say(WorldWords.sentence("Trying %s %s" % [ItemArt.emoji(it), WorldWords.name_in(String((it as Dictionary).get("name", item)))]), 2.5)
 				break
 
 
@@ -378,12 +378,12 @@ func brag(id: String) -> String:
 	if mine.is_empty():
 		return ""
 	var card: Dictionary = mine.pick_random()
-	var name := String(card.get("name", "this card"))
+	var name := WorldWords.name_in(String(card.get("name", ""))) if not String(card.get("name", "")).is_empty() else "this card"
 	var line: String = BRAGS.pick_random()
 	if line.count("%s") == 2:
 		var no := String(card.get("number", ""))
-		return line % [name, no] if not no.is_empty() else "%s. One of one." % name
-	return line % name
+		return WorldWords.sentence(line % [name, no] if not no.is_empty() else "%s. One of one." % name)
+	return WorldWords.sentence(line % name)
 
 
 func _shoppers_when_landed() -> void:
@@ -634,7 +634,7 @@ func act_event(ev: Dictionary) -> void:
 			elif _banter():
 				c.say(MERGE_LINES.pick_random(), SAY_S)
 			elif not what.is_empty():
-				c.say(what.left(72), SAY_S)
+				c.say(WorldWords.sentence_line(what, 72), SAY_S)
 			await _wait(0.5)
 			if not _ok(c):
 				return
@@ -764,7 +764,8 @@ func act_event(ev: Dictionary) -> void:
 			c.do_act("cheer", 1.3)
 			c.set_expression("excited", false, 2.2)
 			office.fx.confetti(c.global_position, 60)
-			office.fx.pop(c, "%s %s!" % [ItemArt.emoji(it) if not it.is_empty() else "🛍️", String(sub.get("title", it.get("name", "New stuff")))], "", "gift", juicy())
+			var bought := String(sub.get("title", it.get("name", "")))
+			office.fx.pop(c, WorldWords.sentence("%s %s!" % [ItemArt.emoji(it) if not it.is_empty() else "🛍️", WorldWords.name_in(bought) if not bought.is_empty() else "New stuff"]), "", "gift", juicy())
 			Sfx.play("ok")
 			await _wait(1.8)
 			_done(actor)
@@ -774,7 +775,8 @@ func act_event(ev: Dictionary) -> void:
 			_begin(c)
 			c.do_act("cheer", 1.2)
 			office.fx.coin_burst(c.global_position + Vector3(0, 1.0, 0), 16)
-			office.fx.pop(c, WorldWords.of("🏢 %s", [String(sub.get("title", WorldWords.of("The office")))]), "Thank you!", "gift", juicy())
+			var title := String(sub.get("title", ""))
+			office.fx.pop(c, WorldWords.of("🏢 %s", [WorldWords.name_in(title) if not title.is_empty() else WorldWords.of("The office")]), "Thank you!", "gift", juicy())
 			Sfx.play("coin")
 			await _wait(1.6)
 			_done(actor)
@@ -790,7 +792,8 @@ func act_event(ev: Dictionary) -> void:
 			c.do_act("dance", 2.0)
 			c.set_expression("excited", false, 2.4)
 			office.fx.confetti(c.global_position, 90, 1.8)
-			office.fx.pop(c, "🃏 " + String(sub.get("title", "A card")), "collected!", "gift", true)
+			var card := String(sub.get("title", ""))
+			office.fx.pop(c, WorldWords.sentence("🃏 " + WorldWords.name_in(card)) if not card.is_empty() else "🃏 A card", "collected!", "gift", true)
 			await _wait(2.2)
 			_done(actor)
 		_:
@@ -804,7 +807,7 @@ func unlocked(up: Dictionary, at: Vector3) -> void:
 	office.fx.confetti(at + Vector3(0, 0.6, 0), 140, 2.2)
 	Sfx.play("level_up")
 	Feed.noted.emit({"kind": "unlocked", "at": Time.get_datetime_string_from_unix_time(int(Feed.now())) + "Z",
-		"text": WorldWords.of("🎉 Unlocked %s for the office!", [String(up.get("name", up.get("id", "")))])})
+		"text": WorldWords.of("🎉 Unlocked %s for the office!", [WorldWords.name_in(String(up.get("name", up.get("id", ""))))])})
 	if FEELS[feel]["cine"] or _juice() < 2:
 		office.camera_rig.shot(at, 3.0, 14.0, bool(FEELS[feel]["cine"]))
 	_everyone_dances()
@@ -822,7 +825,7 @@ func _check_office_level() -> void:
 		return
 	office.fx.flash(0.3)
 	Feed.noted.emit({"kind": "office_level", "at": Time.get_datetime_string_from_unix_time(int(Feed.now())) + "Z",
-		"text": WorldWords.of("🏢 Office upgraded · level %d %s!", [n, String(lvl.get("name", ""))])})
+		"text": WorldWords.of("🏢 Office upgraded · level %d %s!", [n, WorldWords.name_in(String(lvl.get("name", "")))])})
 	_everyone_dances()
 
 
@@ -1072,7 +1075,7 @@ func _high_five(a: OfficeCharacter, b: OfficeCharacter) -> void:
 func _level_up(c: OfficeCharacter, level: Dictionary) -> void:
 	_begin(c)
 	var n := int(level.get("n", 0))
-	var sub := ("Lv%d %s" % [n, String(level.get("name", ""))]).strip_edges() if n > 0 else ""
+	var sub := (WorldWords.sentence("Lv%d %s" % [n, WorldWords.name_in(String(level.get("name", "")))]) if not String(level.get("name", "")).strip_edges().is_empty() else "Lv%d" % n) if n > 0 else ""
 	if office.float_text:
 		office.float_text.banner(c, "LEVEL UP!", sub, 3.0, float(c.def.get("height_m", 1.4)))
 	c.do_act("dance", 2.4)
@@ -1096,7 +1099,7 @@ func _level_up(c: OfficeCharacter, level: Dictionary) -> void:
 ## waves, the greeter goes back.
 func _hello(c: OfficeCharacter, o: OfficeCharacter, gift: int) -> void:
 	if _banter():
-		c.say(HELLO_LINES.pick_random() % first_name(o.person_id), SAY_S)
+		c.say(WorldWords.sentence(HELLO_LINES.pick_random() % WorldWords.name_in(first_name(o.person_id))), SAY_S)
 	var to := _home(o) + Vector3(-0.75, 0, -0.1)   # at their desk: beside the chair, like a desk visit (the web's)
 	if not at_desk(o.person_id):
 		var side := c.global_position - o.global_position
@@ -1127,7 +1130,7 @@ func _hello(c: OfficeCharacter, o: OfficeCharacter, gift: int) -> void:
 	if gift > 0 and _ok(o):
 		office.fx.coin_burst(c.global_position + Vector3(0, 0.9, 0), mini(24, gift), o, 0.9)
 		office.fx.pop(c, "👋 −%d %s" % [gift, Ui.coin_symbol()], "welcome gift", "gift", juicy())
-		_pop_later(o, "+%d %s" % [gift, Ui.coin_symbol()], "👋 welcome from %s" % first_name(c.person_id), 0.6)
+		_pop_later(o, "+%d %s" % [gift, Ui.coin_symbol()], WorldWords.sentence("👋 welcome from %s" % WorldWords.name_in(first_name(c.person_id))), 0.6)
 	await _wait(1.4)
 	if _ok(o):
 		o.do_act("wave", 1.2)
@@ -1492,13 +1495,13 @@ func _meet_live(m: Dictionary) -> void:
 	var a: OfficeCharacter = office.characters.get(m["a"])
 	var b: OfficeCharacter = office.characters.get(m["b"])
 	if m.get("staged", false):
-		_set_meeting_screen(String(m["topic"]).left(90), "%s & %s" % [_name(m["a"]), _name(m["b"])], true)
+		_set_meeting_screen(WorldWords.sentence_line(String(m["topic"]), 90), WorldWords.sentence("%s & %s" % [WorldWords.name_in(_name(m["a"])), WorldWords.name_in(_name(m["b"]))]), true)
 	else:
 		_set_meeting_screen("%s · %s" % [String(w.get("kind", "review")), wait_title(w)],
-			"%s has waited %s on %s" % [_name(m["a"]), age_text(Feed.now() - Feed.parse_time(String(w.get("since", "")))), _name(m["b"])], true)
+			WorldWords.sentence("%s has waited %s on %s" % [WorldWords.name_in(_name(m["a"])), age_text(Feed.now() - Feed.parse_time(String(w.get("since", "")))), WorldWords.name_in(_name(m["b"]))]), true)
 	if a:
-		office.fx.pop(a, "🗣️ Meeting", "with %s" % _name(m["b"]), "up", juicy())
-	office.told.emit(String(m["a"]), "🗣️ took it to the meeting room with %s" % _name(m["b"]))
+		office.fx.pop(a, "🗣️ Meeting", WorldWords.sentence("with %s" % WorldWords.name_in(_name(m["b"]))), "up", juicy())
+	office.told.emit(String(m["a"]), WorldWords.sentence("🗣️ took it to the meeting room with %s" % WorldWords.name_in(_name(m["b"]))))
 	# the talk: the meeting's own lines (said 3.2 s each, 2.4 s apart, a talk of 1.8 s), else the office's six
 	# (1.7 s apart, a talk of 1.4 s, said 1.6 s each), or with ambient_banter off four turns without words
 	var lines: PackedStringArray = m.get("lines", PackedStringArray())
@@ -1522,7 +1525,7 @@ func _meet_end() -> void:
 	_meet = {}
 	meeting_changed.emit()
 	if m["live"]:
-		_set_meeting_screen("Free for PR huddles", "Last: %s & %s" % [_name(m["a"]), _name(m["b"])], false)
+		_set_meeting_screen("Free for PR huddles", WorldWords.sentence("Last: %s & %s" % [WorldWords.name_in(_name(m["a"])), WorldWords.name_in(_name(m["b"]))]), false)
 	else:
 		_set_meeting_screen("Free for PR huddles", "Stuck on a review? Talk it through here.", false)
 	for id: String in [m["a"], m["b"]]:
@@ -1563,7 +1566,7 @@ func wait_title(w: Dictionary) -> String:
 	if title.is_empty() or w.get("redacted", false):
 		return {"review": "a review", "question": "a question", "request": "a request", "problem": "a problem",
 			"task": "a task", "update": "an update"}.get(String(w.get("kind", "")), "a PR")
-	return title.left(90)
+	return WorldWords.sentence_line(title, 90)
 
 
 # ---- penalties: the smack ----
@@ -1695,7 +1698,7 @@ func _what(ev: Dictionary) -> String:
 	if ev.get("redacted", false):
 		return ""
 	var t := String(ev.get("text", ev.get("subject", {}).get("title", ""))).strip_edges()
-	return t.left(60)
+	return WorldWords.sentence_line(t, 60)
 
 
 # ---- scores and waits: level-ups, penalties, "Unblocked 🙌" ----
@@ -1956,7 +1959,7 @@ func _play_whiteboard_scene(c: OfficeCharacter, tc: OfficeCharacter, lines: Pack
 	c.rotation.y = board["facing"]
 	c.do_act("talk", 2.2)
 	if not topic.is_empty() and coins == 0 and xp == 0:
-		office.fx.pop(c, "📝 Whiteboard", topic.left(60), "up", false)
+		office.fx.pop(c, "📝 Whiteboard", WorldWords.sentence_line(topic, 60), "up", false)
 	if not lines.is_empty():
 		await _play_exchange(c, partner, lines)
 	else:

@@ -1,8 +1,9 @@
 extends Node
 ## Checks that in the padel game a person plays in the padel club (main.gd's open_padel, as the club opens it; demo
-## mode: the club's robots on both sides) no player's racket goes through their own body. A whole game for each of
-## GAMES, each on its own screen (where the camera is: the racket's turn to the camera reads it), stepped as the game
-## steps itself (60 steps a second: the game's sim and view, then each player's clips), each step drawn (the skeletons'
+## mode: the club's robots on both sides) no player's racket goes through their own body. A whole game, here on a
+## computer's window, in test_padel_game_strokes_phone on a phone held sideways (`games`; the camera stands elsewhere
+## there, and the racket's turn to the camera reads it; a file a game, as both took 141 s on CI's Mac), stepped as the
+## game steps itself (60 steps a second: the game's sim and view, then each player's clips), each step drawn (the skeletons'
 ## own update, which the racket's turn to the camera reads), and on past the match point through the winner's dance. At
 ## every step, for both players: their racket as the game holds it (RACKET_SIZE times the club's: its rim, lines across
 ## its face, its throat and its grip, as test_padel_contacts models them) crosses none of their own parts (the robot's
@@ -17,8 +18,14 @@ extends Node
 ## leaves as the racket meets it: the step that draws the stroke's clip at its contact is the step the ball leaves at
 ## (the game starts a stroke ahead of its hit where the match foresees it: PadelView._sync_player), and started ahead
 ## it is the forehand or the backhand the ball's side picks at the hit, as one started then; a smash's and a power
-## shot's hold keeps the ball for their stroke. And the match is the one its seed plays with no view: what the view
-## foresees changes nothing of it (PadelSim.next_hit). All are checked as the game plays them. The body is its
+## shot's hold keeps the ball for their stroke. The view draws the ball at the racket around a hit (PadelView.BALL_LET_GO:
+## the clips meet it 0.6 to 0.8 m from where the match hits it): at the contact of every stroke that meets the ball (on
+## time, or a ball the game holds) the drawn ball's centre is at the racket head as drawn, and the drawn ball never jumps
+## (no step much longer than the ball's own at its speed then; its longest about the match's own longest). And the match
+## is the one its seed plays with no view: what the view foresees and draws changes nothing of it (PadelSim.next_hit).
+## A smash a person presses after the look cuts the stroke started ahead (PadelView.SMASH_CUT): the demo's robots never do,
+## so before the first game each player's forehand, backhand and volley is cut by one at its hit (_late_smash).
+## All are checked as the game plays them. The body is its
 ## clip's pose: each player's LifeModifier (the breath and the head turn on the body bone) is off, as
 ## test_padel_contacts' body model leaves it out. It runs on its own clock, the real time between two frames, and the
 ## racket's turn to the camera reads the hand as drawn: with it on, the result would depend on how fast the machine runs
@@ -30,8 +37,6 @@ const PADEL_DEMO := "res://demo/padel_feed.json"
 const MainScript := preload("res://app/main.gd")
 ## The club's racket test: its body parts and racket lines (static functions)
 const Contacts := preload("res://tests/test_padel_contacts.gd")
-## [demo seed, window, what the window is]: a computer's, and a phone's held sideways (the camera nearest the court)
-const GAMES := [[3, Vector2i(1600, 900), "a computer's window"], [7, Vector2i(844, 390), "a phone held sideways"]]
 const STEP := 1.0 / 60.0
 const STROKES := ["forehand", "backhand", "volley", "smash"]
 ## At a smash's hit its racket head is at least this far in front of the player (along their facing; m): paced to its
@@ -47,7 +52,22 @@ const SIDE_TOSS := 0.05
 ## After the match point: the end's cheers and the winner's dance (from 0.6 s, for 2.6 s) to its end and the racket's
 ## way back, then the next game
 const END_S := 4.0
+## At a stroke's contact the drawn ball's centre is at most this far from the racket head (m): the frame nearest the
+## contact draws it there (PadelView._posed)
+const BALL_AT := 0.03
+## A step of the drawn ball at most this much longer than the ball's own at its speed then (at a hit, the speed it comes
+## at or leaves at; m): a longer one is a jump. Its bend into the racket and its way back to its path after add at most
+## about 0.2 m (a ball pulled 1.3 m in 0.12 s)
+const BALL_JUMP := 0.25
+## In a smash that cuts a stroke, the racket head moves at most this far in a step (m): a flick out of a backhand moved
+## it 1.01 m, cut at the hit (the smash's own swing: about 0.75 m, at the pace of one started at the hit)
+const SMASH_STEP := 0.88
+## The drawn ball's longest step at most this many times the match's own longest (the drawn ball on trunk): a smash let
+## go from the racket head catches up with its path over 0.3 s, at most 15 % quicker
+const BALL_MOST := 1.25
 
+## [demo seed, window, what the window is, whether _late_smash runs before it]
+var games := [[3, Vector2i(1600, 900), "a computer's window", true]]
 var _checks := 0
 var _failed := 0
 var _verbose := OS.get_environment("TEST_VERBOSE") == "1"
@@ -62,14 +82,15 @@ func _ready() -> void:
 	var club := m._office as PadelWorld
 	_check(club != null, "the padel demo opens the padel club")
 	if club != null and await _until(func() -> bool: return club.is_crowd_ready(), 90.0):
-		for gm: Array in GAMES:
+		for gm: Array in games:
 			get_tree().root.size = gm[1]
-			await _game(m, int(gm[0]), String(gm[2]))
+			await _game(m, int(gm[0]), String(gm[2]), bool(gm[3]))
 	else:
 		_check(false, "the club loads with its people")
 	m.queue_free()
 	await get_tree().process_frame
-	print("test_padel_game_strokes: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
+	var test := (get_script() as Script).resource_path.get_file().get_basename()
+	print("%s: %d checks, %s" % [test, _checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
@@ -91,8 +112,9 @@ func _until(cond: Callable, seconds := 60.0) -> bool:
 	return cond.call()
 
 
-## One demo game on `screen`, from its start to END_S after its match point, every player step checked.
-func _game(m: Node, seed: int, screen: String) -> void:
+## One demo game on `screen`, from its start to END_S after its match point, every player step checked; `late`: first
+## _late_smash.
+func _game(m: Node, seed: int, screen: String, late: bool) -> void:
 	m.open_padel({"mode": "demo", "seed": seed})
 	var open := await _until(func() -> bool: return m._padel != null and (m._padel as PadelGame).screen == "match", 30.0)
 	_check(open, "seed %d: the game opens over the club, a demo match on %s" % [seed, screen])
@@ -121,6 +143,8 @@ func _game(m: Node, seed: int, screen: String) -> void:
 	for p: Dictionary in players:
 		p["parts"] = Contacts._parts(p["char"], p["racket"])
 	var lines := Contacts._racket_lines()
+	if late:
+		await _late_smash(g, players, lines)
 	var steps := 0
 	var held := 0
 	var bad := 0
@@ -153,6 +177,17 @@ func _game(m: Node, seed: int, screen: String) -> void:
 	var turn_most := 0.0 # the most it changed in a step (radians)
 	var danced := 0      # the winner's dance's steps once it has faded in
 	var dance_holds := 0 # of them, with the racket held as a stroke holds it
+	var balls := 0       # strokes that meet the ball at their contact (on time, or a ball the game holds)
+	var at_head := 0     # of them, the drawn ball's centre at the racket head then
+	var off_head := PackedStringArray()   # the others: "id act (kind): m"
+	var gap_most := 0.0  # the furthest the drawn ball was from the racket head at such a contact (m)
+	var prev_drawn := Vector3.INF
+	var prev_mb := Vector3.INF
+	var prev_speed := 0.0   # the ball's step at its speed in the step before (m)
+	var drawn_most := 0.0   # the drawn ball's longest step (m)
+	var mb_most := 0.0      # the match's ball's longest step (m: the drawn ball on trunk)
+	var jumps := 0          # steps of the drawn ball BALL_JUMP longer than the ball's own at its speed then
+	var jump_most := -INF   # the most a step was longer than that (m)
 	var end_t := 0.0
 	for guard in 60 * 300:
 		await _step(g, players)
@@ -161,6 +196,23 @@ func _game(m: Node, seed: int, screen: String) -> void:
 		if g.sim.ball.hits > hits:
 			hitter = 0 if g.sim.ball.last == g.sim.players[0].side else 1
 		hits = g.sim.ball.hits
+		# the ball as drawn against the match's ball (a new rally's ball comes from elsewhere: not a step)
+		var b := g.sim.ball
+		var drawn: Vector3 = g.view._ball.global_position
+		var mb := PadelView.at(b.x, b.y, b.z) + Vector3(0, PadelView.BALL_R, 0)
+		var speed := Vector3(b.vx * PadelView.KX, b.vz * PadelView.KY, b.vy * PadelView.KZ).length() * PadelSim.DT * g.sim.slow
+		if g.view._ball.visible and prev_drawn != Vector3.INF and mb.distance_to(prev_mb) < 1.0:
+			var ds := drawn.distance_to(prev_drawn)
+			var ms := mb.distance_to(prev_mb)
+			var own := maxf(ms, maxf(speed, prev_speed))   # at a hit, as it comes or leaves; held, as it leaves
+			drawn_most = maxf(drawn_most, ds)
+			mb_most = maxf(mb_most, ms)
+			jump_most = maxf(jump_most, ds - own)
+			if ds - own > BALL_JUMP:
+				jumps += 1
+		prev_drawn = drawn if g.view._ball.visible else Vector3.INF
+		prev_mb = mb
+		prev_speed = speed
 		for pi in players.size():
 			var p: Dictionary = players[pi]
 			var c: OfficeCharacter = p["char"]
@@ -230,18 +282,27 @@ func _game(m: Node, seed: int, screen: String) -> void:
 				var clip_t := float(c.anim_tree.get("parameters/b_%s/current_position" % c.act))
 				if int(mt["contact"]) < 0 and clip_t >= float(Athletes.PADEL_STROKES[c.act][1]) - float(mt["pace"]) * STEP * 0.5:
 					mt["contact"] = steps
+					mt["gap"] = drawn.distance_to(rk.global_transform * PadelRacket.HEAD) if g.view._ball.visible else INF
 				if hitter == pi and int(mt["leave"]) < 0 and steps - int(mt["start"]) <= HIT_AFTER:
 					mt["leave"] = steps
 					mt["kind"] = g.sim.ball.kind
 					mt["held"] = g.sim.hitstop > 0
 				if int(mt["contact"]) >= 0 and int(mt["leave"]) >= 0:
+					var gap := int(mt["contact"]) - int(mt["leave"])
 					if c.act != "smash" and not bool(mt["held"]):
 						meets += 1
-						var gap := int(mt["contact"]) - int(mt["leave"])
 						if absi(gap) <= 1:
 							met += 1
 						elif off_met.size() < 4:
 							off_met.append("%s's %s (%s): %+d" % [c.person_id, c.act, String(mt["kind"]), gap])
+					if bool(mt["held"]) or absi(gap) <= 1:
+						# it meets the ball: the drawn ball at the racket head
+						balls += 1
+						gap_most = maxf(gap_most, float(mt["gap"]))
+						if float(mt["gap"]) <= BALL_AT:
+							at_head += 1
+						elif off_head.size() < 4:
+							off_head.append("%s's %s (%s): %.3f m" % [c.person_id, c.act, String(mt["kind"]), float(mt["gap"])])
 					p.erase("meet")
 			if hitter == pi and c.act in ["forehand", "backhand"]:
 				# the ball's side of the player as a stroke started at this step picks it (PadelView._sync_player)
@@ -302,6 +363,12 @@ func _game(m: Node, seed: int, screen: String) -> void:
 	_check(meets > 0 and met == meets,
 		"seed %d: in a forehand, a backhand and a volley the ball leaves as the racket meets it: the step that draws the stroke's clip at its contact (its lead at its pace: Athletes.PADEL_STROKES) is the step the ball leaves at, or one from it (%d of %d strokes%s)"
 		% [seed, met, meets, "" if off_met.is_empty() else "; off, the contact's step less the ball's: %s" % ", ".join(off_met)])
+	_check(balls > 0 and at_head == balls,
+		"seed %d: at the contact of every forehand, backhand, volley and smash that meets the ball (on time, or a ball the game holds), the drawn ball's centre is at the racket head, within %.2f m (%d of %d strokes; the furthest %.3f m%s)"
+		% [seed, BALL_AT, at_head, balls, gap_most, "" if off_head.is_empty() else "; off: " + ", ".join(off_head)])
+	_check(drawn_most > 0.0 and jumps == 0 and drawn_most <= BALL_MOST * mb_most,
+		"seed %d: the drawn ball never jumps: no step more than %.2f m longer than the ball's own at its speed then (the most %.3f m longer; %d steps more), and its longest step %.3f m, the match's own longest %.3f m (the drawn ball on trunk; at most %.2f times)"
+		% [seed, BALL_JUMP, jump_most, jumps, drawn_most, mb_most, BALL_MOST])
 	_check(sided > 0 and picked + tossed == sided,
 		"seed %d: a forehand or a backhand is the one the ball's side of the player picks at the hit (Athletes.padel_stroke), as one started then, also when started ahead of its hit, but where the ball is within %.2f m of the player's middle (%d of %d strokes, %d near the middle%s)"
 		% [seed, SIDE_TOSS, picked, sided, tossed, "" if off_side.is_empty() else "; off: " + ", ".join(off_side)])
@@ -337,6 +404,63 @@ func _game(m: Node, seed: int, screen: String) -> void:
 		if c.life != null:
 			c.life.active = true
 	m._close_padel()
+	await get_tree().process_frame
+
+
+## Each player's forehand, backhand and volley, started ahead of its hit and cut by a smash at the hit (a press after the
+## look: PadelView._sync_player), a smash's hold and a power shot's: through no part of their body, the racket head at
+## most SMASH_STEP a step, the smash's clip at its contact as the match lets the ball go. The match stands still under it.
+func _late_smash(g: PadelGame, players: Array[Dictionary], lines: Array) -> void:
+	var v := g.view
+	var ahead := PadelView.FORESEE_MIN + 1
+	var cut := 0
+	var through := PackedStringArray()
+	var most := 0.0
+	var off := PackedStringArray()   # cuts whose clip met the ball at another step than the hold's last
+	for p: Dictionary in players:
+		var c: OfficeCharacter = p["char"]
+		var d: Dictionary = p["view"]
+		for hold: int in [6, 7]:
+			for act: String in ["forehand", "backhand", "volley"]:
+				c.stop_act()
+				for i in 20:
+					await _stand(g, players)
+				var side := Athletes.racket_side(c) * (-1.0 if act == "backhand" else 1.0)
+				v._stroke(d, c, "volley" if act == "volley" else "drive", side, ahead, STEP)
+				for i in ahead:
+					await _stand(g, players)
+				var was := v._head(d)
+				v._stroke(d, c, "smash", side, 0, STEP, hold)
+				cut += 1
+				var met := -1
+				for i in 30:
+					await _stand(g, players)
+					var head := v._head(d)
+					most = maxf(most, head.distance_to(was))
+					was = head
+					if met < 0 and float(c.anim_tree.get("parameters/b_smash/current_position")) >= float(Athletes.PADEL_STROKES["smash"][1]) - 0.5 * STEP * PadelView._clip_pace(c, "smash"):
+						met = i
+					var part := _through(c, p["racket"], p["parts"], lines)
+					if not part.is_empty():
+						through.append("%s's %s (hold %d, step %d): %s" % ["near" if d.i == 0 else "far", act, hold, i, part])
+				if met != hold:
+					off.append("%s at step %d of %d" % [act, met, hold])
+	_check(through.is_empty(), "%d smashes that cut a stroke at its hit: no racket goes through a body [%s]" % [cut, ", ".join(through)])
+	_check(most <= SMASH_STEP, "and the racket head moves at most %.2f m a step (%.3f)" % [SMASH_STEP, most])
+	_check(off.is_empty(), "and the smash meets the ball as the match lets it go [%s]" % ", ".join(off))
+	for p: Dictionary in players:
+		(p["char"] as OfficeCharacter).stop_act()
+	for i in 20:
+		await _stand(g, players)
+
+
+## One frame with the match standing still: the view and each player's clips.
+func _stand(g: PadelGame, players: Array[Dictionary]) -> void:
+	g.view.sync(g.sim, STEP, false)
+	for p: Dictionary in players:
+		var c: OfficeCharacter = p["char"]
+		c._process(STEP)
+		c.anim_tree.advance(STEP)
 	await get_tree().process_frame
 
 

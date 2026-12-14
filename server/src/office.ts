@@ -3,7 +3,7 @@
 // list of open waits and presence, and tells listeners (the live socket) which feed sections changed.
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import { loadConfig, scopesOf, configFiles, gameName, type ConfigSource, type OfficeConfig, type Overrides, type SourceConfig } from './config.ts';
+import { loadConfig, scopesOf, configFiles, gameName, hasPullRequests, type ConfigSource, type OfficeConfig, type Overrides, type SourceConfig } from './config.ts';
 import { Store, type Section } from './store.ts';
 import { openNodeSqlite } from './db/node-sqlite.ts';
 import { IdentityMap } from './identity.ts';
@@ -24,8 +24,9 @@ import { Activity } from './activity/activity.ts';
 import { GameMaster } from './gm/game-master.ts';
 import { Manager } from './manager/manager.ts';
 import { MemberChanges } from './member-changes.ts';
+import { Here } from './here.ts';
 import { allowedName } from './gm/names.ts';
-import { oneLineName } from './one-line.ts';
+import { nameIn, oneLineName } from './one-line.ts';
 import { PageSignIn } from './rp.ts';
 import './connectors/github.ts';
 import './connectors/webhook.ts';
@@ -64,6 +65,8 @@ export class Office {
   readonly manager: Manager;
   /** What the identity provider told the office of its people: removals and admin roles that ended (member-changes.ts). */
   readonly memberChanges: MemberChanges;
+  /** Who is here, in a world where an open app counts as being seen (here.ts). */
+  readonly here: Here;
   /** What the office runs on: its timers, proof photos, calls to its hub (runtime.ts). */
   readonly runtime: Runtime;
   /** start()'s timed jobs: each one's stop. */
@@ -97,6 +100,7 @@ export class Office {
     this.memberChanges = new MemberChanges(this.store);
     this.worldMatches = new WorldMatches(this);
     this.ids = new IdentityMap(cfg, this.store);
+    this.here = new Here(this);
     this.engine = new RulesEngine(cfg, this.store, this.ids);
     this.activity = new Activity(this);
     this.gm = new GameMaster(this);
@@ -450,7 +454,8 @@ export class Office {
     if (diff) this.store.setKv(`presence:${sourceId}`, next);
     return diff;
   }
-  /** When a person was last seen or active, by any source or work event (ms; 0 = never). The padel "away" rule. */
+  /** When a person was last seen or active, by any source or work event, or by their open app where that counts
+   *  (here.ts) (ms; 0 = never). The padel "away" rule. */
   seenAt(person: string, now = this.now()): number {
     const o = this.mergedPresence(now).get(person);
     return o ? Math.max(o.lastSeen, o.lastActive) : 0;
@@ -466,7 +471,8 @@ export class Office {
     return null;
   }
 
-  /** Presence of every shown person now. */
+  /** Presence of every shown person now. It keeps nothing: keepStates() does, so a state that moved is told to
+   *  everyone, also when a feed was read just before. */
   presence(now = this.now()): Map<string, PresenceState> {
     const P = this.cfg.rules.presence;
     const merged = this.mergedPresence(now);
@@ -479,19 +485,38 @@ export class Office {
       const state: PresenceState['state'] = (o.lastActive && now - o.lastActive < P.working_minutes * MINUTE) || o.task ? 'working'
         : seen && now - seen < P.around_minutes * MINUTE ? 'around' : seen && now - seen < P.away_hours * HOUR ? 'away' : 'offline';
       const prev = saved[person.id];
-      const since = prev && prev.state === state ? prev.since : iso(now);
-      saved[person.id] = { state, since };
       out.set(person.id, {
-        state, since,
+        state, since: prev && prev.state === state ? prev.since : iso(now),
         last_active_at: o.lastActive ? iso(o.lastActive) : undefined,
         task: o.task ? { title: o.task.title, until: o.task.until ? iso(o.task.until) : undefined, scope: o.task.scope, source: o.task.source } : undefined,
       });
     }
-    this.store.setKv('presence:states', saved);
     return out;
   }
+  /** Keeps each shown person's state and since when it is so: written when a state moved, or when someone left the world
+   *  (who goes from it: spec/docs/privacy.md). True when a state moved: the caller then tells everyone (the presence
+   *  section). */
+  private keepStates(now: number): boolean {
+    const saved = this.store.kv<Record<string, { state: string; since: string }>>('presence:states', {});
+    let moved = false;
+    for (const [person, s] of this.presence(now)) {
+      if (saved[person]?.state === s.state) continue;
+      saved[person] = { state: s.state, since: s.since };
+      moved = true;
+    }
+    const stay = Object.entries(saved).filter(([p]) => this.ids.people.has(p));
+    if (moved || stay.length < Object.keys(saved).length) this.store.setKv('presence:states', Object.fromEntries(stay));
+    return moved;
+  }
+  /** Someone's app opened (the live hub, after a hello): in a world where that counts as being seen, everyone hears
+   *  at once that they are awake. */
+  cameHere(now = this.now()): void {
+    if (!this.here.on) return;
+    this.here.moved();
+    if (this.keepStates(now)) this.changed(['presence']);
+  }
 
-  /** Presence of every person merged over the sources, with work events as activity. */
+  /** Presence of every person merged over the sources, with work events as activity, and who is here (here.ts). */
   private mergedPresence(now: number): Map<string, { lastSeen: number; lastActive: number; task?: PresenceInput['task'] & { source?: string } }> {
     const merged = new Map<string, { lastSeen: number; lastActive: number; task?: PresenceInput['task'] & { source?: string } }>();
     for (const s of this.cfg.sources) {
@@ -503,6 +528,12 @@ export class Office {
         if (v.task && (!v.task.until || v.task.until > now)) o.task = { ...v.task, source: s.id };
         merged.set(p, o);
       }
+    }
+    // an open app, where it counts, is being seen (here.ts): never activity
+    for (const [p, at] of this.here.seen()) {
+      const o = merged.get(p) || { lastSeen: 0, lastActive: 0 };
+      o.lastSeen = Math.max(o.lastSeen, at);
+      merged.set(p, o);
     }
     // work events count as activity too (a world match's result does not: the server played it, spec/docs/matches.md)
     for (const r of this.store.all("SELECT source, actor, MAX(at) AS at FROM events WHERE at >= ? AND actor IS NOT NULL AND kind NOT IN ('wait_opened','wait_closed','penalty','gift') AND id NOT LIKE 'office:wresult:%' GROUP BY source, actor", iso(now - DAY))) {
@@ -542,10 +573,9 @@ export class Office {
   tick(now = this.now()): void {
     const sections = new Set<Section>();
     this.tickInner(now, sections);
-    // presence states move with time
-    const before = JSON.stringify(this.store.kv('presence:states', {}));
-    this.presence(now);
-    if (JSON.stringify(this.store.kv('presence:states', {})) !== before) sections.add('presence');
+    // presence states move with time, and by who is here
+    this.here.tick();
+    if (this.keepStates(now)) sections.add('presence');
     // the open penalty amounts grow with time
     const waitKey = this.openWaits().map((w) => `${w.id}:${this.engine.waitStatus(w, w.toIdentities.slice(0, this.cfg.rules.waits.max_targets).length, now).now}`).join('|');
     if (waitKey !== this.store.kv('tick:waits', '')) { this.store.setKv('tick:waits', waitKey); sections.add('waits'); }
@@ -595,7 +625,7 @@ export class Office {
         const author = this.ids.payee(this.ids.resolve(e.subject?.author, e.source));
         if (actor !== o.person || author !== o.to_p) continue;
         this.store.run("UPDATE owes SET state = 'paid' WHERE id = ?", String(o.id));
-        const text = `${gameName(this.cfg.shop.matches.game)} debt paid: reviewed ${this.ids.firstName(String(o.to_p))}'s PR`;
+        const text = `${nameIn(gameName(this.cfg.shop.matches.game))} debt paid: reviewed ${nameIn(this.ids.firstName(String(o.to_p)))}'s ${hasPullRequests(this.cfg) ? 'PR' : 'work'}`;
         if (this.store.appendLedger({ id: `gift:owe:${o.id}`, person: String(o.person), at: e.at, rule: 'review_owed_paid', kind: 'gift', xp: 0, coins: this.cfg.shop.matches.review_reward_coins, text, group_key: null })) paid.push(String(o.person));
         break;
       }

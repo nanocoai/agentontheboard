@@ -210,7 +210,7 @@ test('a deleted proof keeps nothing of the activity: not its thread, its author\
       for (const viewer of ['carol', 'bob', 'alice']) {
         const t = await call(`/v0/board/threads/${id}`, viewer);
         assert.deepEqual(specErrors('board', t.body, 'thread'), []);
-        assert.equal(t.body.title, 'Deleted proof', viewer);
+        assert.equal(t.body.title, 'Deleted activity', viewer);
         assert.equal(t.body.body, '', viewer);
         assert.deepEqual(t.body.proof, { person: 'bob', source: 'peer', state: 'deleted' }, viewer);
         assert.doesNotMatch(t.text, SAID, `${viewer}: the thread`);
@@ -223,7 +223,7 @@ test('a deleted proof keeps nothing of the activity: not its thread, its author\
           ? [['carol', 'I saw it', true], ['bob', '', false]]
           : [['carol', 'Nice one', true], [t.body.posts[1].author.id, '', false]], viewer);
         assert.match(page.text, /I saw it|Nice one/);
-        assert.match(page.text, /Deleted with the proof's activity/);
+        assert.match(page.text, /Deleted with the activity\./);
       }
     }
     assert.equal(office.ids.people.get((await call(`/v0/board/threads/${recent.body.id}`, 'alice')).body.posts[1].author.id)?.owner, 'bob');
@@ -231,7 +231,7 @@ test('a deleted proof keeps nothing of the activity: not its thread, its author\
       const list = await call('/v0/board/threads?filter=all', viewer);
       assert.deepEqual(specErrors('board', list.body, 'list'), []);
       const mine = list.body.threads.filter((x: any) => ids.includes(x.id));
-      assert.deepEqual(mine.map((x: any) => [x.title, x.proof]), [['Deleted proof', { state: 'deleted' }], ['Deleted proof', { state: 'deleted' }]], viewer);
+      assert.deepEqual(mine.map((x: any) => [x.title, x.proof]), [['Deleted activity', { state: 'deleted' }], ['Deleted activity', { state: 'deleted' }]], viewer);
       assert.doesNotMatch(list.text, SAID, `${viewer}: the list`);
       assert.doesNotMatch((await call('/board?filter=all', viewer)).text, SAID, `${viewer}: the list page`);
       assert.doesNotMatch(JSON.stringify(feed(office, viewer)), SAID, `${viewer}: the feed`);
@@ -241,18 +241,18 @@ test('a deleted proof keeps nothing of the activity: not its thread, its author\
     const sorted = (x: unknown[]): string[] => x.map((e) => JSON.stringify(e)).sort();
     assert.deepEqual(sorted(stored()), sorted([
       ...[old, recent].flatMap(() => [
-        { kind: 'answer', title: 'Deleted proof', text: 'Answered Deleted proof' },
-        { kind: 'post', title: 'Deleted proof', text: 'Deleted proof' },
-        { kind: 'reply', title: 'Deleted proof', text: '' },
+        { kind: 'answer', title: 'Deleted activity', text: 'Answered Deleted activity' },
+        { kind: 'post', title: 'Deleted activity', text: 'Deleted activity' },
+        { kind: 'reply', title: 'Deleted activity', text: '' },
       ]),
-      { kind: 'reply', title: 'Deleted proof', text: 'I saw it' },
-      { kind: 'reply', title: 'Deleted proof', text: 'Nice one' },
+      { kind: 'reply', title: 'Deleted activity', text: 'I saw it' },
+      { kind: 'reply', title: 'Deleted activity', text: 'Nice one' },
     ]));
     // the board's tools: an agent of Carol's reads the thread and the list
     const scout = await agent('Scout', 'carol');
     for (const id of ids) {
       const read = await tool(scout, 'read_thread', { thread_id: id });
-      assert.match(read, /Deleted proof/);
+      assert.match(read, /Deleted activity/);
       assert.doesNotMatch(read, SAID, 'read_thread');
     }
     assert.doesNotMatch(await tool(scout, 'list_threads', { filter: 'all' }), SAID, 'list_threads');
@@ -479,8 +479,9 @@ test('the summary of a week a player deleted leaves them out entirely, the AI\'s
   assert.equal(row.summary, 'ai');
   const [text, list] = body.split('\n\n'), facts = list.split('\n');
   assert.equal(text, 'Bob had 40 active minutes this week, a fine start.');
-  assert.deepEqual(facts.slice(0, 3), ['**Last week (7–13 Dec)**', '- Player of the week: Bob (40 active minutes)', '- Active minutes: Bob 40 (1 day), Carol 30 (1 day)']);
-  assert.match(facts[facts.length - 1], /^- Coins earned: Bob \d+, Carol \d+$/);
+  assert.deepEqual(facts.slice(0, 3), ['**Last week (7–13 Dec)**', '- Player of the week: \u2068Bob\u2069 (40 active minutes)', '- Active minutes: \u2068Bob\u2069 40 (1 day), \u2068Carol\u2069 30 (1 day)']);
+  // the two others, and nobody else (who of them is first hangs on Saturday's match)
+  assert.match(facts[facts.length - 1], /^- Coins earned: \u2068(Bob|Carol)\u2069 \d+, \u2068(?!\1)(Bob|Carol)\u2069 \d+$/);
   assert.doesNotMatch(body, /Alice|155|190/);
   office.close();
 });
@@ -496,16 +497,16 @@ test('a completion reply older than the board\'s week loses the person\'s line i
   await office.syncAll();
   const src = office.cfg.sources.find((x) => x.type === 'board')!.id;
   const reply = office.store.all('SELECT id, body FROM board_replies WHERE author = ?', GAME_MASTER.id).map((r) => ({ id: String(r.id), body: String(r.body) }))[0];
-  assert.deepEqual(reply.body.split('\n').map((l) => l.split(' ')[0]), ['Alice', 'Bob']);
+  assert.deepEqual(reply.body.split('\n').map((l) => l.split(' ')[0]), ['\u2068Alice\u2069', '\u2068Bob\u2069']);
   const event = () => office.store.event(`${src}:${reply.id}:reply`);
-  assert.match(event()!.text!, /^Alice completed Court time/);
+  assert.match(event()!.text!, /^\u2068Alice\u2069 completed Court time/);
   // nine days on, past the week the board's sync reads again
   clock.set('2026-12-18T21:00:00Z');
   office.tick();
   await office.syncAll();
   await deleteAll(office, 'alice');
   await office.syncAll();
-  assert.equal(event()!.text, 'Bob completed Court time: 120 active minutes. +25 coins.');
+  assert.equal(event()!.text, '\u2068Bob\u2069 completed Court time: 120 active minutes. +25 coins.');
   assert.ok(!office.store.allEvents().some((e) => e.source === src && /Alice/.test(e.text || '')), 'no event of the board names her');
   office.close();
 });
@@ -524,9 +525,9 @@ test('an id of 60 bytes deletes its activity under a world\'s SQL limits too: it
   office.activity.save(long, 'health_connect', [hc('2026-12-07', 60), hc('2026-12-08', 45), hc('2026-12-09', 50)]);
   office.activity.save('bob', 'health_connect', [hc('2026-12-08', 70), hc('2026-12-09', 60)]);
   office.tick();
-  assert.deepEqual(gmLines(office), [['Bob', 'Dana']]);
+  assert.deepEqual(gmLines(office), [['\u2068Bob\u2069', '\u2068Dana\u2069']]);
   await deleteAll(office, long);
-  assert.deepEqual(gmLines(office), [['Bob']]);
+  assert.deepEqual(gmLines(office), [['\u2068Bob\u2069']]);
   assert.equal(Number(office.store.get("SELECT COUNT(*) AS n FROM gm_replies WHERE instr(done, ?) > 0", JSON.stringify(long))!.n), 0);
   assert.equal(Number(office.store.get('SELECT COUNT(*) AS n FROM activity_days WHERE person = ?', long)!.n), 0);
   office.close();
@@ -559,7 +560,7 @@ test('"Delete all my activity" is all or nothing: when a part fails (the Game Ma
       gm: gmLines(office),
     });
     const before = state();
-    assert.deepEqual({ ...before, proof: before.proof.image }, { days: 2, proof: file, photo: true, gm: [['Alice', 'Bob']] });
+    assert.deepEqual({ ...before, proof: before.proof.image }, { days: 2, proof: file, photo: true, gm: [['\u2068Alice\u2069', '\u2068Bob\u2069']] });
     // the Game Master's part fails after it took Bob's line out
     const forget = office.gm.forget.bind(office.gm);
     office.gm.forget = (person: string) => { forget(person); throw new Error('the Game Master failed'); };
@@ -573,7 +574,7 @@ test('"Delete all my activity" is all or nothing: when a part fails (the Game Ma
     const done = await send('DELETE', '/v0/activity');
     assert.equal(done.status, 200);
     assert.deepEqual(done.body, { deleted: { days: 2, photos: 1 } });
-    assert.deepEqual(state(), { days: 0, proof: { state: 'deleted', image: null }, photo: false, gm: [['Alice']] });
+    assert.deepEqual(state(), { days: 0, proof: { state: 'deleted', image: null }, photo: false, gm: [['\u2068Alice\u2069']] });
   } finally { await srv.close(); }
   office.close();
 });
@@ -623,7 +624,7 @@ test('a delete that fails leaves nothing behind in memory either: a summary that
     assert.equal(Number(one.office.store.get("SELECT COUNT(*) AS n FROM activity_days WHERE person = 'alice'")!.n), 3);
     const kept = await summary(one);
     assert.deepEqual([kept.summary, kept.players], ['ai', ['alice', 'bob', 'carol']]);
-    assert.match(kept.body, /^Bob had 40 active minutes this week, a fine start\.\n\n\*\*Last week \(7–13 Dec\)\*\*\n- Player of the week: Alice \(155 active minutes\)/);
+    assert.match(kept.body, /^Bob had 40 active minutes this week, a fine start\.\n\n\*\*Last week \(7–13 Dec\)\*\*\n- Player of the week: \u2068Alice\u2069 \(155 active minutes\)/);
     one.office.close();
     // the delete is kept: the summary leaves her out, the lines say what went, the delete counts
     const two = await week();

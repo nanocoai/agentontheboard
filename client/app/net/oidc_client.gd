@@ -26,8 +26,9 @@ var open_browser: Callable = func(url: String) -> void: WebLink.open(url)
 
 var _meta: Dictionary = {}       ## the provider's metadata (.well-known/openid-configuration)
 var _meta_for := ""
-var _server: TCPServer
-var _cancelled := false
+## The sign-in that goes on, by its number: a new one and cancel() each end the one before, wherever it waits (for the
+## provider's answer too): it shows no code and no page any more.
+var _flow := 0
 ## The page of the sign-in with a code that is going on, with the code filled in ("" when none is): to open it again.
 var code_page := ""
 ## The sign-in page of the sign-in in the browser that is waiting ("" when none is): to open it again. Not a secret:
@@ -63,23 +64,23 @@ func metadata(issuer: String) -> Dictionary:
 ## Signs in in the browser. `auth` is the office's discovery "auth" section (issuer, client_id, scopes, audience);
 ## `office` names the office (its address: Link.office_where) on the page the browser shows at the end.
 func sign_in(auth: Dictionary, office := "") -> Dictionary:
-	_cancelled = false
+	var mine := _begin()
 	_office = office
 	var issuer := String(auth.get("issuer", ""))
 	var client_id := String(auth.get("client_id", ""))
 	if issuer.is_empty() or client_id.is_empty():
 		return _fail("The office does not say how to sign in (no issuer or client id).")
 	var md: Dictionary = await metadata(issuer)
-	if not md["ok"]:
-		return md
+	if not md["ok"] or mine != _flow:
+		return md if mine == _flow else _cancelled()
 	var meta: Dictionary = md["meta"]
 	var verifier := _random_b64url(64)
 	var state := _random_b64url(24)
 	var nonce := _random_b64url(24)
-	_server = TCPServer.new()
-	if _server.listen(0, "127.0.0.1") != OK:
+	var server := TCPServer.new()
+	if server.listen(0, "127.0.0.1") != OK:
 		return _fail("Cannot open a local address for the sign-in to come back to.")
-	var redirect := "http://127.0.0.1:%d%s" % [_server.get_local_port(), CALLBACK_PATH]
+	var redirect := "http://127.0.0.1:%d%s" % [server.get_local_port(), CALLBACK_PATH]
 	var scopes: Array = auth.get("scopes", DEFAULT_SCOPES)
 	var q := {"response_type": "code", "client_id": client_id, "redirect_uri": redirect,
 		"scope": " ".join(PackedStringArray(scopes)), "state": state, "nonce": nonce,
@@ -90,10 +91,10 @@ func sign_in(auth: Dictionary, office := "") -> Dictionary:
 	browser_page = endpoint + ("&" if endpoint.contains("?") else "?") + HttpJson.form_body(q)
 	open_browser.call(browser_page)
 	browser_ready.emit()
-	var back: Dictionary = await _wait_for_callback(state, issuer)
-	browser_page = ""
-	_server.stop()
-	_server = null
+	var back: Dictionary = await _wait_for_callback(server, state, issuer, mine)
+	if mine == _flow:
+		browser_page = ""
+	server.stop()
 	if not back["ok"]:
 		return back
 	var r: Dictionary = await _post(String(meta["token_endpoint"]), {"grant_type": "authorization_code",
@@ -107,7 +108,7 @@ func sign_in(auth: Dictionary, office := "") -> Dictionary:
 ## provider takes that address for the apps' client: discovery says so with auth.app_redirect (spec/docs/auth.md).
 ## Answers as sign_in().
 func sign_in_app(auth: Dictionary, kit: PhoneKit) -> Dictionary:
-	_cancelled = false
+	var mine := _begin()
 	var issuer := String(auth.get("issuer", ""))
 	var client_id := String(auth.get("client_id", ""))
 	var redirect := kit.sign_in_return()
@@ -116,8 +117,8 @@ func sign_in_app(auth: Dictionary, kit: PhoneKit) -> Dictionary:
 	if redirect.is_empty():
 		return _fail("This app cannot take the sign-in back from the browser.")
 	var md: Dictionary = await metadata(issuer)
-	if not md["ok"]:
-		return md
+	if not md["ok"] or mine != _flow:
+		return md if mine == _flow else _cancelled()
 	var meta: Dictionary = md["meta"]
 	var verifier := _random_b64url(64)
 	var state := _random_b64url(24)
@@ -138,8 +139,8 @@ func sign_in_app(auth: Dictionary, kit: PhoneKit) -> Dictionary:
 	var waited := 0.0
 	var last := Time.get_ticks_msec()
 	while back.is_empty():
-		if _cancelled:
-			back = _fail("Sign-in cancelled.")
+		if mine != _flow:
+			back = _cancelled()
 		elif waited > WAIT_FOR_BROWSER_S:
 			back = _fail("The sign-in did not come back from the browser in %d minutes. Try again." % int(WAIT_FOR_BROWSER_S / 60.0))
 		elif not links.is_empty():
@@ -153,7 +154,8 @@ func sign_in_app(auth: Dictionary, kit: PhoneKit) -> Dictionary:
 			waited += minf(float(now - last) / 1000.0, 0.25)   # only the time the app is in front counts
 			last = now
 	kit.sign_in_link.disconnect(take)
-	browser_page = ""
+	if mine == _flow:
+		browser_page = ""
 	if not back["ok"]:
 		return back
 	var r: Dictionary = await _post(String(meta["token_endpoint"]), {"grant_type": "authorization_code",
@@ -178,6 +180,22 @@ static func app_return(link: String, redirect: String, state: String, issuer: St
 	return {"ok": true, "error": "", "code": String(q["code"])}
 
 
+## The sign-in that `link` brings back to an app that waits for it no more (SignInNote): {state, error}. `error` says why
+## it did not go through ("" when it did). Its code is worth nothing any more: the verifier went with the app that waited.
+## Both "" for a link that is no sign-in coming back to `redirect`.
+static func came_back(link: String, redirect: String) -> Dictionary:
+	if redirect.is_empty() or not link.begins_with(redirect + "?"):
+		return {"state": "", "error": ""}
+	var q := _query(link.substr(redirect.length() + 1))
+	var state := String(q.get("state", ""))
+	return {"state": state, "error": app_return(link, redirect, state, String(q.get("iss", "")))["error"]}
+
+
+## The `state` of the sign-in in the browser that waits (it is in its page's address), "" when none does.
+func state_out() -> String:
+	return String(_query(browser_page.substr(browser_page.find("?") + 1)).get("state", ""))
+
+
 ## True when the provider's metadata offers sign-in with a code.
 static func offers_code(meta: Dictionary) -> bool:
 	return _secure(String(meta.get("device_authorization_endpoint", "")))
@@ -189,15 +207,14 @@ static func offers_code(meta: Dictionary) -> bool:
 ## {ok, error, tokens}; refused is true when the provider does not let this app sign in with a code (the caller
 ## signs in in the browser instead).
 func sign_in_with_code(auth: Dictionary) -> Dictionary:
-	_cancelled = false
-	code_page = ""
+	var mine := _begin()
 	var issuer := String(auth.get("issuer", ""))
 	var client_id := String(auth.get("client_id", ""))
 	if issuer.is_empty() or client_id.is_empty():
 		return _fail("The office does not say how to sign in (no issuer or client id).")
 	var md: Dictionary = await metadata(issuer)
-	if not md["ok"]:
-		return md
+	if not md["ok"] or mine != _flow:
+		return md if mine == _flow else _cancelled()
 	var meta: Dictionary = md["meta"]
 	if not offers_code(meta):
 		var no := _fail("The sign-in provider does not offer sign-in with a code.")
@@ -207,8 +224,8 @@ func sign_in_with_code(auth: Dictionary) -> Dictionary:
 	if auth.has("audience"):
 		q["audience"] = String(auth["audience"])
 	var start := _code_start(await _post(String(meta["device_authorization_endpoint"]), q))
-	if not start["ok"] or _cancelled:
-		return start if not _cancelled else _fail("Sign-in cancelled.")
+	if not start["ok"] or mine != _flow:
+		return start if mine == _flow else _cancelled()
 	code_page = start["page"]
 	code_ready.emit(start["code"], start["short_page"])
 	open_browser.call(code_page)
@@ -217,18 +234,16 @@ func sign_in_with_code(auth: Dictionary) -> Dictionary:
 	while true:
 		var next := Time.get_ticks_msec() + interval * 1000.0
 		while Time.get_ticks_msec() < next:
-			if _cancelled:
-				code_page = ""
-				return _fail("Sign-in cancelled.")
+			if mine != _flow:
+				return _cancelled()
 			await get_tree().process_frame
 		if Time.get_ticks_msec() > until:
 			code_page = ""
 			return _fail(CODE_RAN_OUT)
 		var r: Dictionary = await _post(String(meta["token_endpoint"]), {"grant_type": DEVICE_GRANT,
 			"device_code": start["device_code"], "client_id": client_id})
-		if _cancelled:
-			code_page = ""
-			return _fail("Sign-in cancelled.")
+		if mine != _flow:
+			return _cancelled()
 		var step := _code_step(r, interval)
 		if step["next"] == "wait":
 			interval = step["interval"]
@@ -259,8 +274,18 @@ func refresh(auth: Dictionary, refresh_token: String) -> Dictionary:
 
 ## Stops waiting for the browser (or for a sign-in with a code).
 func cancel() -> void:
-	_cancelled = true
+	_begin()
+
+
+func _begin() -> int:
+	_flow += 1
 	browser_page = ""
+	code_page = ""
+	return _flow
+
+
+static func _cancelled() -> Dictionary:
+	return _fail("Sign-in cancelled.")
 
 
 func _post(url: String, fields: Dictionary) -> Dictionary:
@@ -336,16 +361,16 @@ static func _plain(code: String) -> bool:
 	return true
 
 
-func _wait_for_callback(state: String, issuer: String) -> Dictionary:
+func _wait_for_callback(server: TCPServer, state: String, issuer: String, mine: int) -> Dictionary:
 	var t0 := Time.get_ticks_msec()
 	var conns: Array = []   # [StreamPeerTCP, PackedByteArray, started ms]
 	while true:
-		if _cancelled:
-			return _fail("Sign-in cancelled.")
+		if mine != _flow:
+			return _cancelled()
 		if Time.get_ticks_msec() - t0 > WAIT_FOR_BROWSER_S * 1000.0:
 			return _fail("The sign-in did not come back from the browser in %d minutes. Try again." % int(WAIT_FOR_BROWSER_S / 60.0))
-		while _server.is_connection_available():
-			conns.append([_server.take_connection(), PackedByteArray(), Time.get_ticks_msec()])
+		while server.is_connection_available():
+			conns.append([server.take_connection(), PackedByteArray(), Time.get_ticks_msec()])
 		for c: Array in conns.duplicate():
 			var peer: StreamPeerTCP = c[0]
 			peer.poll()

@@ -24,14 +24,13 @@ var _board: Node3D                   ## the whiteboard: its "Week" child is draw
 var _board_sig := ""
 
 
-func build(layout: Dictionary, office: Dictionary) -> void:
+## `shown`: the layout's floors that the office really shows (office.gd, floors_shown: a build can lack a floor that the
+## feed asks for); without it, the ones the feed names.
+func build(layout: Dictionary, office: Dictionary, shown := PackedStringArray()) -> void:
 	var theme: Dictionary = office.get("theme") if office.get("theme") is Dictionary else {}   # a world names its theme (a string): no look
 	if theme.has("accent"):
 		accent = Color.html(String(theme["accent"]))
-	_font = SystemFont.new()
-	_font.font_names = PackedStringArray(FONTS)
-	_font.font_weight = 700
-	_font.fallbacks = [Ui.emoji_font()]   # the app's one emoji font (a font without it loads the system's again)
+	_font = Ui.named(FONTS, 700)
 	_font.multichannel_signed_distance_field = true
 	_font.msdf_pixel_range = 12
 	_glow_tex = _radial([[0.0, 1.0], [0.35, 0.55], [1.0, 0.0]])
@@ -40,10 +39,11 @@ func build(layout: Dictionary, office: Dictionary) -> void:
 		for k in ["sign", "screen"]:
 			if r.has(k):
 				by_sign[String(r[k])] = r
-	var floors := _floor_levels(layout, office)
+	var want: Array = Array(shown) if not shown.is_empty() else office.get("layout", {}).get("floors", [])
+	var floors := _floor_levels(layout, want)
 	var poster_i := 0
 	for s: Dictionary in layout.get("signs", []):
-		if not _on_shown_floor(s, floors):
+		if not _on_shown_floor(s, floors) or (String(s.get("kind", "")) == "wayfinding" and not _focus_rooms_show(layout, want)):
 			continue
 		var n := _sign(s, by_sign.get(String(s.get("id", "")), {}), office, poster_i)
 		if String(s.get("kind", "")) == "poster":
@@ -67,15 +67,20 @@ func build(layout: Dictionary, office: Dictionary) -> void:
 				_steam(f)
 
 
-## The layout's floors by height, each as [level_y, shown]: an office can show only some floors (the feed's
-## office.layout.floors; empty means all), and their signs and effects must not float in the air.
-func _floor_levels(layout: Dictionary, office: Dictionary) -> Array:
-	var want: Array = office.get("layout", {}).get("floors", [])
+## The layout's floors by height, each as [level_y, shown]: an office can show only some floors (`want`, their ids;
+## empty means all), and the other floors' signs and effects must not float in the air.
+func _floor_levels(layout: Dictionary, want: Array) -> Array:
 	var out := []
 	for fl: Dictionary in layout.get("floors", []):
 		out.append([float(fl.get("level_y", 0.0)), want.is_empty() or want.has(fl.get("id"))])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	return out
+
+
+## Whether a focus room is on a shown floor: the sign at the stairs leads to them.
+func _focus_rooms_show(layout: Dictionary, want: Array) -> bool:
+	return want.is_empty() or (layout.get("rooms", []) as Array).any(func(r: Dictionary) -> bool:
+		return String(r.get("purpose", "")) == "focus" and want.has(r.get("floor")))
 
 
 ## Whether a sign or effect stands on a shown floor: the highest floor at or below its height (its position, its

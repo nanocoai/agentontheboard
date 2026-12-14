@@ -105,6 +105,17 @@
       ],
       "doze": [
         "Zzz…"
+      ],
+      "wake": [
+        "Hi all! 👋",
+        "I'm here 👋",
+        "Good to see you! 👋",
+        "Ready for a game 💪"
+      ],
+      "leave": [
+        "See you! 👋",
+        "Bye for now 👋",
+        "Time for a rest 💤"
       ]
     }
   }

@@ -22,7 +22,7 @@ import { TOKEN_ENDED, TOKEN_REFUSED } from '../src/board/tokens.ts';
 
 const TUESDAY = '2026-12-08T10:00:00Z', DAY = '2026-12-08';
 const ENDED_SIGN_IN = 'Your sign-in has ended. Sign in again.';
-const held = (name: string): string => `${name} stopped checking photos before it checked this one: it counts when an admin or a teammate approves it.`;
+const held = (name: string): string => `\u2068${name}\u2069 stopped checking photos before it checked this one: it counts when an admin or a teammate approves it.`;
 
 // ---- the provider: its keys, and its access tokens ----
 let idp: Server, issuer = '', key: CryptoKey;

@@ -13,6 +13,7 @@
 // the server, or the browser's storage. The steps shown later have TOKEN_SHOWN in its place.
 import type { Office } from '../office.ts';
 import { activityOn } from '../activity/activity.ts';
+import { say } from '../words.ts';
 import { CODEX_TOKEN_ENV, managerPrompt, setupLines, TOKEN_SHOWN } from './setup.ts';
 import { MANAGER_NAME_MAX } from './manager.ts';
 
@@ -23,7 +24,7 @@ export const OPEN_PAGE = 'An open admin page (auth none with admin_open) gives o
  *  world's address as the browser uses it. */
 export function aiAdminState(o: Office, base: string, now = o.now()): Record<string, unknown> | null {
   if (!activityOn(o)) return null;
-  const M = o.manager, cur = o.gm.current(), mcp = `${base}/mcp`;
+  const M = o.manager, cur = o.gm.current(), mcp = `${base}/mcp`, theme = o.cfg.world.theme;
   const refused = M.refusal() ?? (o.cfg.auth.type === 'none' && o.cfg.auth.admin_open ? OPEN_PAGE : null);
   return {
     choice: M.choice(), checker: M.checkerDoc(), service: M.hasService(), key_url: o.cfg.server.ai_key_url ?? null, refused,
@@ -31,6 +32,8 @@ export function aiAdminState(o: Office, base: string, now = o.now()): Record<str
     // the latest weekly summary, when the AI service or the manager wrote it (an admin may put the template back)
     summary: cur && (cur.summary === 'ai' || cur.summary === 'agent') ? { week: cur.week, by: cur.summary, agent: cur.agent ?? null } : null,
     colour: o.gm.commentary.colourState(now),
+    // what the card calls the photos that AI reads, in the world's words (words.ts)
+    photos: say(theme, 'proof photos'), news: say(theme, 'New proofs'),
     setup: { mcp, prompt: managerPrompt(o.cfg.office.name), token: TOKEN_SHOWN, token_env: CODEX_TOKEN_ENV, ...setupLines(mcp) },
   };
 }
@@ -55,12 +58,12 @@ export const AI_CSS = `
 .aisteps .token{font-size:14px}
 `;
 
-export const AI_CARD = `<section class="card" id="aicard" hidden><h2>AI</h2><p class="muted">AI reads proof photos and writes the Game Master's weekly summary; some ways also add colour to match lines (the card says which). Without AI, people approve photos and the Game Master uses templates.</p><div id="ai"></div></section>`;
+export const AI_CARD = `<section class="card" id="aicard" hidden><h2>AI</h2><p class="muted" id="aiwhat"></p><div id="ai"></div></section>`;
 
 export const AI_SCRIPT = `
 // the steps with the token, from the answer that made it, and its manager's id: in this page's memory only, until
 // hidden, and while the state's manager is that one
-let aiShown = null, aiNaming = false, aiSteps = false, aiLast = null;
+let aiShown = null, aiNaming = false, aiName = null, aiSteps = false, aiLast = null;
 const aiCopy = (text) => { const b = el('button', { type: 'button', on: { click: async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select and copy it'; } setTimeout(() => { b.textContent = 'Copy'; }, 1500); } } }, 'Copy'); return b; };
 const aiPre = (text) => el('div', {}, el('pre', {}, text), aiCopy(text));
 const aiMinutes = (iso) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m + (m === 1 ? ' minute' : ' minutes'); };
@@ -98,9 +101,12 @@ function aiCard(s) {
   const ai = s.ai, card = $('aicard');
   card.hidden = !ai;
   if (!ai) return;
+  $('aiwhat').textContent = 'AI reads ' + ai.photos + " and writes the Game Master's weekly summary; some ways also add colour to match lines (the card says which). Without AI, people approve photos and the Game Master uses templates.";
   // at the top of the page until an admin chooses
   if (!ai.choice) $('msg').after(card); else $('worldcard').after(card);
   const m = s.manager, c = ai.colour, out = [];
+  if (m || !aiNaming) aiName = null;
+  const typing = aiName && document.activeElement === aiName;
   // a token shows only while it is the manager's: another admin's New token, or a cancel, ended it
   if (aiShown && (!m || m.id !== aiShown.id)) aiShown = null;
   const make = async (name) => {
@@ -116,8 +122,8 @@ function aiCard(s) {
     const waits = m.waiting ? ' ' + m.waiting + (m.waiting === 1 ? ' photo waits' : ' photos wait') + ' (' + aiMinutes(m.oldest_at) + ').' : '';
     // match lines: its colour only where the server's owner turned it on for the sport
     const lines = !c || !c.matches ? '' : c.agents ? ' It adds colour to match lines too.' : " Match lines use the templates: the server's owner has not turned on colour from agents.";
-    out.push(el('p', { class: 'now' }, el('b', {}, m.name), " reads proof photos and writes the Game Master's weekly summary: " + m.admin_name + "'s own AI agent, connected with " + m.admin_name + "'s token." + lines));
-    out.push(m.asleep ? el('p', { class: 'note bad' }, 'No call from ' + m.name + ' since ', when(m.last_call_at || m.created_at), (m.last_call_at ? '' : ', when its token was made') + '. New proofs wait for people until it calls.' + waits)
+    out.push(el('p', { class: 'now' }, el('b', {}, m.name), ' reads ' + ai.photos + " and writes the Game Master's weekly summary: " + m.admin_name + "'s own AI agent, connected with " + m.admin_name + "'s token." + lines));
+    out.push(m.asleep ? el('p', { class: 'note bad' }, 'No call from ' + m.name + ' since ', when(m.last_call_at || m.created_at), (m.last_call_at ? '' : ', when its token was made') + '. ' + ai.news + ' wait for people until it calls.' + waits)
       : el('p', { class: 'now' }, (m.last_call_at ? m.name + ' called ' + aiAgo(m.last_call_at) + '.' : m.name + ' has not called yet.') + (waits || ' No photo waits.')));
     const texts = [];
     if (m.summary_until) texts.push("The week's summary waits for it until ", when(m.summary_until), '. ');
@@ -131,15 +137,17 @@ function aiCard(s) {
   } else {
     const who = ai.choice === 'none' ? null : ai.checker ? (ai.choice === 'key' ? "the world's own AI key" : "the server's AI service") : null;
     const lines = c && c.matches && c.by === 'ai' ? ', and adds colour to match lines.' : '.';
-    out.push(el('p', { class: 'now' }, who ? 'Now ' + who + " reads proof photos and writes the Game Master's weekly summary" + lines : 'Now no AI: people approve the photos, and the Game Master uses its templates.' + (ai.choice === 'key' ? ' The world has no AI key of its own yet.' : '')));
+    out.push(el('p', { class: 'now' }, who ? 'Now ' + who + ' reads ' + ai.photos + " and writes the Game Master's weekly summary" + lines : 'Now no AI: people approve the photos, and the Game Master uses its templates.' + (ai.choice === 'key' ? ' The world has no AI key of its own yet.' : '')));
   }
   // the choices: Use my agent, Use my key (a hosting service's page), the server's AI service, No AI
   const choice = (on, title, text, button) => el('div', { class: 'choice' + (on ? ' on' : '') }, el('b', {}, title), el('p', {}, text), button);
   const cards = [];
   if (!m) {
-    const name = el('input', { placeholder: "Dana's Claude", maxlength: ai.name_max, autocomplete: 'off', spellcheck: 'false', 'aria-label': "Your agent's name" });
+    // the field for its name is the same one until the token is made: the page draws this card again whenever its state
+    // comes in (an answer that was on its way), and what the admin typed stays, with the cursor in it (typing)
+    if (aiNaming && !aiName) aiName = el('input', { placeholder: "Dana's Claude", maxlength: ai.name_max, autocomplete: 'off', spellcheck: 'false', dir: 'auto', 'aria-label': "Your agent's name" });
     const go = ai.refused ? el('p', { class: 'bad' }, ai.refused)
-      : aiNaming ? el('div', { class: 'namef' }, name, act('Make its token', async () => { await make(name.value.trim()); }))
+      : aiNaming ? el('div', { class: 'namef' }, aiName, act('Make its token', async () => { await make(aiName.value.trim()); }))
       : act('Use my agent', async () => { aiNaming = true; aiCard(aiLast); });
     const noColour = c && c.matches && !c.agents ? " Match lines then use the templates: the server's owner has not turned on colour from agents." : '';
     cards.push(choice(false, 'Use my agent', 'Your own AI agent, such as Claude Code or Codex, does the work. You run it and pay for it. Name it, and this page shows its token once, with the steps to connect it.' + noColour, go));
@@ -160,6 +168,7 @@ function aiCard(s) {
     act('Clear the colour', async () => { if (!confirm('Clear the colour sentences? They go from the lines of every match, also the ones running now, and until tomorrow matches get the template lines only.')) return; await api('ai', { colour: 'clear' }); msg('The colour is cleared: template lines only, until tomorrow.'); load(); })));
   if (undo.length) out.push(el('div', { class: 'undo' }, ...undo));
   $('ai').replaceChildren(...out);
+  if (typing) aiName.focus();
 }
 // a tab that shows a token reads the state again when it comes back into view: another admin's New token or a cancel
 // may have ended that token, and then the card no longer offers it. Only the AI card is drawn again (it has no field

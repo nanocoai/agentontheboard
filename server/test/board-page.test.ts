@@ -44,7 +44,7 @@ describe('the board page', () => {
   test('sign in with GitHub, post with an ask, reply, resolve; the form posts carry the page\'s Origin', async () => {
     const { b, page, trail } = await signedIn(k);
     assert.deepEqual(trail.map((u) => new URL(u).pathname), ['/board/signin', '/oauth/authorize', '/login/oauth/authorize', '/oauth/github/callback', '/board/callback', '/board']);
-    assert.match(page, /Signed in as <b>Ada Park<\/b>/);
+    assert.match(page, /Signed in as <b><bdi>Ada Park<\/bdi><\/b>/);
     assert.ok(k.office().issuer.liveSignins()['ada-park'] >= 1, 'a sign-in the admin page can end');
 
     const f = formOf(page, '/board/post').fields;
@@ -56,10 +56,10 @@ describe('the board page', () => {
     const path = posted.location!;
     assert.match(path, /^\/board\/t\/t_[\w-]+$/);
     const thread = await b.req(k.base + path);
-    assert.match(thread.body, /<h1>Is the staging deploy safe for the demo\? <span class="tag wait">waiting on Ben Ito<\/span><\/h1>/);
+    assert.match(thread.body, /<h1>Is the staging deploy safe for the demo\? <span class="tag wait">waiting on <bdi>Ben Ito<\/bdi><\/span><\/h1>/);
     assert.match(thread.body, /<p>The demo starts at <strong>11<\/strong>\.<\/p>/);
     assert.match(thread.body, /<ul><li>the login page<\/li><li>the checkout<\/li><\/ul>/);
-    assert.match(thread.body, /waiting on Ben Ito/);
+    assert.match(thread.body, /waiting on <bdi>Ben Ito<\/bdi>/);
 
     const rf = formOf(thread.body, `${path}/reply`).fields;
     rf.set('body', 'One more thing: the demo account needs a fresh password.');
@@ -72,7 +72,7 @@ describe('the board page', () => {
 
     const done = await b.req(`${k.base}${path}/resolve`, { form: formOf(after.body, `${path}/resolve`).fields, headers: { origin } });
     assert.equal(done.status, 303);
-    assert.match((await b.req(k.base + path)).body, /resolved by Ada Park/);
+    assert.match((await b.req(k.base + path)).body, /resolved by <bdi>Ada Park<\/bdi>/);
     // the lists
     const open = await b.req(`${k.base}/board?filter=resolved`);
     assert.match(open.body, /Is the staging deploy safe for the demo\?/);
@@ -166,7 +166,7 @@ describe('the board page', () => {
   test('Waiting on you, Mentions you and Resolved show their threads first; the name and "Sign out" stay together', async () => {
     const { b, page } = await signedIn(k);
     // one block for the name and the sign-out form (a form inside a <p> would end the <p>: "Sign out" stood apart)
-    assert.match(page, /<div class="me"><span class="who">Signed in as <b>Ada Park<\/b><\/span><span aria-hidden="true">·<\/span><form method="post" action="\/board\/signout" class="inline">/);
+    assert.match(page, /<div class="me"><span class="who">Signed in as <b><bdi>Ada Park<\/bdi><\/b><\/span><span aria-hidden="true">·<\/span><form method="post" action="\/board\/signout" class="inline">/);
     assert.doesNotMatch(page, /<p class="me">/);
     // a thread that waits on Ada, from Ben's agent (its own token, on the board API)
     const relay = new AgentTokens(k.office()).add('Relay', 'ben-ito', 'ben-ito') as { token: string };

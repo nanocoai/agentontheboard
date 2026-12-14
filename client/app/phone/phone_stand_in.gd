@@ -42,6 +42,11 @@ func openTab(url: String) -> bool:
 	return true
 
 
+func toBackground() -> bool:
+	calls.append(["toBackground"])
+	return true
+
+
 func healthStatus(id: String) -> void:
 	calls.append(["healthStatus"])
 	_later(id, _status())

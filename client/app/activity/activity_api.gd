@@ -33,6 +33,40 @@ static func theme(office: Dictionary) -> String:
 	return String((w as Dictionary).get("theme", "office")) if typeof(w) == TYPE_DICTIONARY else "office"
 
 
+## What a minute of this source counts for in points, in percent (the feed's office.rules.sport.percent: photo, peer,
+## health_connect): 100 when the world does not say.
+static func percent(source: String) -> int:
+	var rules: Variant = Feed.office().get("rules")
+	var sport: Variant = (rules as Dictionary).get("sport") if typeof(rules) == TYPE_DICTIONARY else null
+	var pct: Variant = (sport as Dictionary).get("percent") if typeof(sport) == TYPE_DICTIONARY else null
+	var v: Variant = (pct as Dictionary).get(source) if typeof(pct) == TYPE_DICTIONARY else null
+	return clampi(int(v), 0, 100) if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT else 100
+
+
+## A proof's minutes as they count: "45 min", or "45 min at 70 %" where a minute of its source counts for less (a
+## photo's, a teammate's word). The points say what is left of them ("Active 31 min (45 min at 70 %)", the server's
+## line): the percent is said wherever a proof's minutes count, so that the two numbers meet.
+static func counted(minutes: int, source: String) -> String:
+	var pct := percent(source)
+	return "%d min" % minutes if pct == 100 else "%d min at %d %%" % [minutes, pct]
+
+
+## Why they count for less: "A photo's minutes count at 70 %."; "" where they count in full.
+static func why_percent(source: String) -> String:
+	var pct := percent(source)
+	return "" if pct == 100 else "%s count at %d %%." % ["A photo's minutes" if source == "photo" else "Minutes on a teammate's word", pct]
+
+
+## A day as people say it: "Tue 8 Jan" (the text itself when it is no date).
+static func day_name(date: String) -> String:
+	var d := Time.get_datetime_dict_from_datetime_string(date + "T12:00:00", true) if _is_date(date) else {}
+	if not d.has("weekday"):
+		return date
+	var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+	return "%s %d %s" % [["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][int(d["weekday"])], int(d["day"]),
+		months[clampi(int(d["month"]) - 1, 0, 11)]]
+
+
 ## The world's date now ("YYYY-MM-DD"): UTC plus the world's offset (office.utc_offset_minutes and its next change,
 ## as OfficeClock), or this device's date when the feed gives no offset.
 static func world_today(office: Dictionary, now: float) -> String:
@@ -126,69 +160,80 @@ static func proof_body(date: String, minutes: int, kind: String, text: String, p
 static func checker_words(checker: Variant, has_photo: bool) -> String:
 	var by := String((checker as Dictionary).get("by", "")) if typeof(checker) == TYPE_DICTIONARY else ""
 	if by == "agent":
-		return "Here an admin's own AI reads proof photos and their text. It checks a photo mostly within 30 minutes." \
+		return WorldWords.of("Here an admin's own AI reads proof photos and their text. It checks a photo mostly within 30 minutes.") \
 			+ ("" if has_photo else " Without a photo, a teammate confirms it.")
 	if by == "ai":
 		return "The check reads the minutes on the photo. The place it was taken is removed." if has_photo \
 			else "A photo is checked in seconds. Without one, a teammate confirms it."
 	if checker == null:
 		return "A teammate or an admin approves it. The place the photo was taken is removed." if has_photo \
-			else "A teammate or an admin approves each proof here."
+			else WorldWords.of("A teammate or an admin approves each proof here.")
 	return "The place the photo was taken is removed." if has_photo else "Without a photo, a teammate confirms it."
 
 
 ## Who read or reads a proof's photo, when it is the world's manager: the name its admin gave it ("" otherwise).
 static func _agent_of(v: Variant) -> String:
-	if typeof(v) != TYPE_DICTIONARY or String((v as Dictionary).get("by", "")) != "agent":
+	if typeof(v) != TYPE_DICTIONARY or BoardState.text_of((v as Dictionary).get("by")) != "agent":
 		return ""
-	return String((v as Dictionary).get("agent", "")).strip_edges().left(60)
+	return BoardState.text_of((v as Dictionary).get("agent")).strip_edges().left(60)
 
 
-## What a proof thread's `proof` says, for people: {state, title, text, colour}. state: checking, approved, held,
-## rejected, deleted (spec/docs/board.md, What happens to it). A proof with the world's manager says so: while it waits
-## ("Rosa's Claude, an admin's own AI, checks it, mostly within 30 minutes.") and once it read it ("Checked by …").
-static func proof_state(proof: Dictionary) -> Dictionary:
-	var state := String(proof.get("state", "checking"))
-	var minutes := int(proof.get("minutes", 0))
-	var counted := int(proof.get("counted_minutes", minutes))
+## What a proof thread's `proof` says, for people: {state, title, said, why, text, colour}. state: checking, approved,
+## held, rejected, deleted (spec/docs/board.md, What happens to it); said: who decided, or what it waits for; why: what
+## the check said about the photo, a line each; text: both. `yours`: the one who reads it posted it. A proof with the
+## world's manager says so: while it waits ("Rosa's Claude, an admin's own AI, checks it, mostly within 30 minutes.") and
+## once it read it ("Checked by …").
+static func proof_state(proof: Dictionary, yours := true) -> Dictionary:
 	var check: Dictionary = proof.get("check", {}) if typeof(proof.get("check")) == TYPE_DICTIONARY else {}
 	var reasons := PackedStringArray()
-	if typeof(check.get("reasons")) == TYPE_ARRAY:
-		for r: Variant in check["reasons"]:
-			if typeof(r) == TYPE_STRING and not String(r).strip_edges().is_empty():
-				reasons.append(String(r).strip_edges().left(300))
-	var why := "\n".join(reasons)
-	match state:
+	for r: Variant in check["reasons"] if typeof(check.get("reasons")) == TYPE_ARRAY else []:
+		if not BoardState.text_of(r).strip_edges().is_empty():
+			reasons.append(WorldWords.sentence_line(BoardState.text_of(r), 300))
+	match BoardState.text_of(proof.get("state"), "checking"):
 		"approved":
-			var by: Variant = proof.get("approved_by")
-			var who := ""
-			if typeof(by) == TYPE_DICTIONARY:
-				who = String((by as Dictionary).get("name", (by as Dictionary).get("id", "")))
-			elif typeof(by) == TYPE_STRING:
-				who = String(by)
-			var head := "Counted: %d min" % counted
-			var reader := _agent_of(proof.get("checked_by"))
-			var read := ("Checked by %s." % reader) if not reader.is_empty() else "The check read it."
-			var said := ("%s approved it." % who) if not who.is_empty() else (read if not check.is_empty() else "")
-			return {"state": state, "title": head, "text": _join([said, why]), "colour": Ui.UP}
+			var minutes := BoardState.number_of(proof.get("counted_minutes"), BoardState.number_of(proof.get("minutes")))
+			var source := BoardState.text_of(proof.get("source"))
+			return _said("approved", "Counts: " + counted(minutes, source), ("%s %s" % [_decided(proof, check), why_percent(source)]).strip_edges(), reasons, Ui.UP)
 		"held":
-			var held := String(proof.get("held_reason", "")).strip_edges().left(300)
-			if held.is_empty():
-				held = "It waits for a teammate or an admin to press Approve."
+			var held := WorldWords.sentence_line(BoardState.text_of(proof.get("held_reason")), 300)
 			var reused: Variant = proof.get("reused")
-			if typeof(reused) == TYPE_DICTIONARY:
-				held += " The photo looks like one posted on %s." % String((reused as Dictionary).get("date", "another day"))
-			return {"state": state, "title": "Waiting for an Approve", "text": _join([held, why]), "colour": Ui.AMBER}
+			if held.is_empty():
+				held = "It counts when a teammate or an admin approves it."
+				if typeof(reused) == TYPE_DICTIONARY:
+					held += " The photo looks like one posted on %s." % day_name(BoardState.text_of((reused as Dictionary).get("date"), "another day"))
+			return _said("held", "Waiting for approval", held, reasons, Ui.AMBER)
 		"rejected":
-			return {"state": state, "title": "Not counted", "text": _join(["An admin refused it.", why]), "colour": Ui.RED}
+			return _said("rejected", "Rejected: it does not count", "An admin rejected it.", reasons, Ui.RED)
 		"deleted":
-			return {"state": state, "title": "Deleted", "text": "You deleted your activity, so it counts no more.",
-				"colour": Ui.MUTED}
+			return _said("deleted", "Deleted", "You deleted your activity, so it counts no more." if yours
+				else "Its author deleted their activity.", PackedStringArray(), Ui.MUTED)
 	var agent := _agent_of(proof.get("waits_for"))
-	if not agent.is_empty():
-		return {"state": "checking", "title": "Checking the photo…",
-			"text": "%s, an admin's own AI, checks it, mostly within 30 minutes." % agent, "colour": Ui.CYAN}
-	return {"state": "checking", "title": "Checking the photo…", "text": "This takes a few seconds.", "colour": Ui.CYAN}
+	return _said("checking", "Checking the photo…", "This takes a few seconds." if agent.is_empty()
+		else WorldWords.sentence("%s, an admin's own AI, checks it, mostly within 30 minutes." % WorldWords.name_in(agent)), PackedStringArray(), Ui.CYAN)
+
+
+static func _said(state: String, title: String, said: String, reasons: PackedStringArray, colour: Color) -> Dictionary:
+	var why := "\n".join(reasons)
+	return {"state": state, "title": title, "said": said, "why": why, "text": _join([said, why]), "colour": colour}
+
+
+## Who decided that a proof counts: "Carol approved it.", "Checked by Rosa's Claude.", "The check read it."; "" when the
+## answer does not say.
+static func _decided(proof: Dictionary, check: Dictionary) -> String:
+	var by: Variant = proof.get("approved_by")
+	var who := BoardState.text_of(by)
+	if typeof(by) == TYPE_DICTIONARY:
+		var id := BoardState.text_of((by as Dictionary).get("id"))
+		if not id.is_empty() and id == OfficeActions.me():
+			return "You approved it."
+		who = BoardState.text_of((by as Dictionary).get("name"), id)
+	who = who.strip_edges().get_slice(" ", 0)   # a first name, as everywhere in the app
+	if not who.is_empty():
+		return WorldWords.sentence("%s approved it." % WorldWords.name_in(who))
+	var reader := _agent_of(proof.get("checked_by"))
+	if not reader.is_empty():
+		return WorldWords.sentence("Checked by %s." % WorldWords.name_in(reader))
+	return "The check read it." if not check.is_empty() else ""
 
 
 ## What an answer to POST /v0/activity says, for people ("Sent 7 days."), from BoardApi.result.

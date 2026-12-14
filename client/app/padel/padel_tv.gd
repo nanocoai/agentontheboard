@@ -73,11 +73,16 @@ func _process(_delta: float) -> void:
 		texture_changed.emit(texture)
 
 
+## The champion's line on the board: "👑 <name> · champion", the name isolated (WorldWords.name_in).
+static func champ_line(id: String) -> String:
+	return WorldWords.sentence("👑 %s · champion" % WorldWords.name_in(PadelOffice.who(id)))
+
+
 ## The board's text, for tests: the title, the champion and the lines.
 func text() -> String:
 	var out := PackedStringArray([WorldWords.of("🎾 PADEL · OFFICE LEAGUE")])
 	if not _board.champ.is_empty():
-		out.append("👑 %s · champion" % PadelOffice.who(_board.champ))
+		out.append(champ_line(_board.champ))
 	if _board.lines.is_empty():
 		out.append("No matches yet. Tap the court to challenge.")
 	for l: Dictionary in _board.lines:
@@ -97,7 +102,7 @@ class _Board extends Control:
 		draw_rect(Rect2(0, 0, w, 78), PadelOffice.LIME)
 		var cw := 0.0
 		if not champ.is_empty():
-			var ct := "👑 %s · champion" % PadelOffice.who(champ)
+			var ct := PadelTv.champ_line(champ)
 			var f := Ui.font(800, true)
 			cw = minf(f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x, w / 2.0)
 			_text(ct, w - 26.0 - cw, 41.0, f, 30, PadelOffice.NAVY, w / 2.0)

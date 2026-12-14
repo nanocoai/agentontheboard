@@ -2,9 +2,10 @@ class_name MenuPanel
 extends Sheet
 ## The ☰ menu: waits (red when someone waits on the viewer), the office board (with how many threads wait on the viewer),
 ## what's new (with how many are new), the leaderboard,
-## velocity, rules, the viewer's score, the office's level, light, sound, graphics (Auto, High, Medium, Low), TV mode,
-## another office (in the office in a browser: Sign out), about and licences, and a footer that says whether the office
-## is live.
+## velocity, rules, the viewer's score, the office's level, report a problem, Invite friends (in a hosted world: its page
+## with the link for them, in the browser), light, sound, graphics (Auto, High, Medium, Low), TV mode, the person's other
+## worlds (in a hosted one), another office (in the office in a browser: Sign out),
+## about and licences, and a footer that says whether the office is live.
 
 
 var _foot: Label
@@ -17,13 +18,13 @@ func _init() -> void:
 	width = 330.0
 	title = "Menu"
 	close_outside = true
-	watch = PackedStringArray(["waits", "whats_new", "team", "scores", "viewer"])
+	watch = PackedStringArray(["waits", "whats_new", "team", "scores", "viewer", "activity"])
 
 
 func build() -> void:
 	var me := OfficeActions.me()
-	var on_me := Hud.waits_on(me).size()
-	var mine := Feed.waits_by(me).size() if not me.is_empty() else 0
+	var on_me := Hud.waits_on(me).size() + ProofWaits.to_approve().size()
+	var mine := Feed.waits_by(me).size() + ProofWaits.mine_held().size() if not me.is_empty() else 0
 	var waits := "⏳  Waiting" + ("  ·  %d on you" % on_me if on_me > 0 else "") + ("  ·  you wait on %d" % mine if mine > 0 else "")
 	_row(waits, "W", func() -> void: hud.open_panel("waits"), on_me > 0)
 	if hud.board != null:
@@ -41,16 +42,21 @@ func build() -> void:
 			rebuild())
 	if ActivityApi.counts(Feed.office()):   # a sport world
 		_row("🏃  My activity", "", func() -> void: hud.open_panel("activity"))
-		_row("📸  Post proof", "", func() -> void: hud.open_panel("proof"))
+		_row(WorldWords.of("📸  Post proof"), "", func() -> void: hud.open_panel("proof"))
 	if not WorldWords.is_club():   # a club has no work to count (WorldHud.OFFICE_PANELS)
 		_row("📊  Velocity · last 7 days", "V", func() -> void: hud.open_panel("velocity"))
 	_row("📜  How coins work", "R", func() -> void: hud.open_panel("rules"))
 	if not me.is_empty():
-		_row("📜  My score: " + ScorePanel.holds(), "", func() -> void: hud.open_panel("score"))
+		_row("📜  " + ScorePanel.button_words(), "", func() -> void: hud.open_panel("score"))
 	var lvl: Dictionary = (Feed.snapshot.get("team", {}) as Dictionary).get("office_level", {})
 	if not lvl.is_empty() and not WorldWords.is_club():
-		_row("🏢  Office level %d · %s" % [int(lvl.get("n", 1)), String(lvl.get("name", ""))], "", func() -> void: hud.open_panel("velocity"))
+		_row(WorldWords.sentence("🏢  Office level %d · %s" % [int(lvl.get("n", 1)), WorldWords.name_in(String(lvl.get("name", "")))]), "", func() -> void: hud.open_panel("velocity"))
 	body.add_child(HSeparator.new())
+	_row("🐞  Report a problem", "", func() -> void: hud.open_panel("report"))   # in sight with no scrolling (a phone)
+	if hud.invites():
+		_row("💌  Invite friends", "", func() -> void:
+			close()
+			hud.invite_friends())
 	var ev := hud.office.get_node_or_null("Evening") as EveningCycle if hud.office != null else null
 	if ev != null:
 		var says := {EveningCycle.Mode.AUTO: WorldWords.of("the office's own time"), EveningCycle.Mode.DAY: "day", EveningCycle.Mode.EVENING: "evening"}
@@ -66,6 +72,10 @@ func build() -> void:
 	_row("📺  TV mode", "T", func() -> void:
 		close()
 		hud.tv_requested.emit())
+	if hud.live and not Link.hub().is_empty():   # a hosted world: the person's others are at its hub, in the browser
+		_row("🌍  My worlds", "", func() -> void:
+			close()
+			WebLink.open(Link.hub()))
 	if hud.live and Link.play:
 		if Link.signs_in():   # the office in a browser: its own office only, so the way out is to sign out
 			_row("🚪  Sign out", "", func() -> void:
@@ -117,7 +127,7 @@ func _status() -> String:
 	if age >= 0.0:
 		last = " · last change %s ago" % ("%d s" % roundi(age) if age < 60.0 else "%d min" % roundi(age / 60.0)
 			if age < 7200.0 else "%d h" % roundi(age / 3600.0))
-	return "%s%s · %s" % [String(says.get(Link.state, "OFFLINE")), last, String(Feed.office().get("name", ""))]
+	return WorldWords.sentence("%s%s · %s" % [String(says.get(Link.state, "OFFLINE")), last, WorldWords.name_in(String(Feed.office().get("name", "")))])
 
 
 func _feature(f: String) -> bool:

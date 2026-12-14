@@ -144,7 +144,7 @@ test('an office that removed people before it kept their ids: an id the store ke
   });
   // the values that keep people by id: presence, the room queue, the world matches' teams
   const kept: Array<[string, unknown]> = [['presence:board', { kv0: { lastSeen: 1 } }], ['presence:states', { kv1: { state: 'away', since: '2026-12-01T10:00:00Z' } }],
-    ['rooms:queue', ['kv2']], ['wm:teams', { kv3: 'reds' }], ['wm:split', { kv4: 'blues' }]];
+    ['rooms:queue', ['kv2']], ['wm:teams', { kv3: 'reds' }], ['wm:split', { kv4: 'blues' }], ['presence:here:seen', { kv5: 1 }]];
   kept.forEach(([key, value], i) => { office.store.setKv(key, value); assert.equal(hasHistory(office, `kv${i}`), true, key); });
   // and no other one: a source's scopes may hold a name like someone's id
   office.store.setKv('scopes:hook', { kv9: { id: 'kv9' } });

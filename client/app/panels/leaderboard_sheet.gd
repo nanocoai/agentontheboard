@@ -13,6 +13,7 @@ func _init() -> void:
 
 func build() -> void:
 	var lb := Leaderboard.new()
+	lb.in_panel = true
 	var ins := Layout.insets if Layout.phone else Vector4.ZERO
 	lb.width = (get_viewport_rect().size.x - 28.0 - ins.x - ins.z) if Layout.phone else width - 44.0
 	lb.max_rows = 99

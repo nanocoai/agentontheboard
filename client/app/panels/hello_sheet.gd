@@ -31,10 +31,12 @@ static func is_new(p: Dictionary) -> bool:
 	return joined > 0.0 and now - joined < NEW_DAYS * 86400.0
 
 
-## The viewer's history already has a hello to this person (the server writes "Said hello to <first name>").
+## The viewer's history already has a hello to this person (the server writes "Said hello to <first name>", the
+## name isolated as in every sentence, WorldWords.name_in; a line from before that, without).
 static func greeted_in_history(me: String, p: Dictionary) -> bool:
+	var said := ["Said hello to " + Ui.first_name(p), "Said hello to " + WorldWords.name_in(Ui.first_name(p))]
 	for h: Dictionary in Feed.score(me).get("history", []):
-		if String(h.get("rule", "")) == "hello_given" and String(h.get("text", "")) == "Said hello to " + Ui.first_name(p):
+		if String(h.get("rule", "")) == "hello_given" and String(h.get("text", "")) in said:
 			return true
 	return false
 
@@ -42,10 +44,10 @@ static func greeted_in_history(me: String, p: Dictionary) -> bool:
 func build() -> void:
 	var p := Feed.person(person)
 	var name := Ui.first_name(p)
-	set_titles("👋  Welcome %s" % name, "")
+	set_titles(WorldWords.sentence("👋  Welcome %s" % WorldWords.name_in(name)), "")
 	var joined := Feed.parse_time(String(p.get("joined_at", "")))
-	var when := ("%s joined %s ago." % [name, Ui.ago(Feed.now() - joined)]) if joined > 0.0 else "%s is new here." % name
-	body.add_child(Ui.label(when + " Say hello, and give some of your coins if you like.", "", true))
+	var when := ("%s joined %s." % [WorldWords.name_in(name), Ui.ago_text(Feed.now() - joined)]) if joined > 0.0 else "%s is new here." % WorldWords.name_in(name)
+	body.add_child(Ui.label(WorldWords.sentence(when + " Say hello, and give some of your coins if you like."), "", true))
 	var mine := int(Feed.score(OfficeActions.me()).get("coins", 0))
 	var hug := Ui.button("🤗  Just a hello", "Pink", func() -> void: _send(0))
 	hug.custom_minimum_size.y = 46
@@ -95,7 +97,8 @@ func _send(coins: int) -> void:
 		if person not in greeted:
 			greeted.append(person)
 			AppSettings.set_value("hud", "greeted", greeted)
-	hud.answer(res, ("You said hello to %s" % name) + (" with %s." % Ui.coins(coins) if coins > 0 else "."))
+		FirstSteps.did("hello")
+	hud.answer(res, WorldWords.sentence(("You said hello to %s" % WorldWords.name_in(name)) + (" with %s." % Ui.coins(coins) if coins > 0 else ".")))
 	if res.get("ok", false):
 		close()
 	hud.refresh()

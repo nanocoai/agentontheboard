@@ -26,6 +26,7 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, ran
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose';
 import type { Office } from './office.ts';
 import { AuthError, type Session } from './auth.ts';
+import type { TokenAnswer } from './rp.ts';
 import { fullText } from './world.ts';
 import { WindowLimiter } from './limits.ts';
 import type { GhUser } from './github-app.ts';
@@ -568,14 +569,15 @@ export class Issuer {
 
   /** An access token for the office in a browser (play.ts), from its page session: the apps' kind of token (audience
    * agent-office, at most 10 minutes and never past the page session), with the web page's client id and the page
-   * session's family as its sid, so ending that session ends the token too. No refresh token: the page asks again. */
-  async webToken(base: string, s: { person: string; family: string; login: string; ghid: number; until: number }): Promise<{ access_token: string; token_type: 'Bearer'; expires_in: number }> {
+   * session's family as its sid, so ending that session ends the token too. No refresh token: the page asks again. The
+   * answer names the person the token is for. */
+  async webToken(base: string, s: { person: string; family: string; login: string; ghid: number; until: number }): Promise<TokenAnswer> {
     const k = this.keys(), now = Math.floor(Date.now() / 1000);
     const exp = Math.min(now + ACCESS_TTL_S, Math.floor(s.until / 1000));
     const access = await new SignJWT({ scope: WEB_SCOPE, client_id: WEB_PAGE.id, login: s.login, ghid: s.ghid, gen: this.generation(s.person), sid: s.family })
       .setProtectedHeader({ alg: 'ES256', kid: k.kid, typ: 'at+jwt' }).setIssuer(base).setSubject(s.person).setAudience(ACCESS_AUDIENCE)
       .setIssuedAt(now).setExpirationTime(exp).setJti(random(12)).sign(k.priv);
-    return { access_token: access, token_type: 'Bearer', expires_in: Math.max(0, exp - now) };
+    return { access_token: access, token_type: 'Bearer', expires_in: Math.max(0, exp - now), person: s.person };
   }
 
   // ---- sign-in with a code (RFC 8628) ----

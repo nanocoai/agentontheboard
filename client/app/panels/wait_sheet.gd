@@ -27,26 +27,26 @@ func build() -> void:
 	var from := String(w.get("from", ""))
 	var to := PackedStringArray()
 	for t in w.get("to", []):
-		to.append(Words.name_of(String(t)))
+		to.append(WorldWords.name_in(Words.name_of(String(t))))   # in sentences only
 	var sub: Dictionary = w.get("subject", {}) if typeof(w.get("subject")) == TYPE_DICTIONARY else {}
 	var where := String(sub.get("ref", "")) if not w.get("redacted", false) else ""
-	set_titles("%s asks: %s" % [Words.name_of(from), Words.wait_title(w)],
-		"%s → %s%s · waiting %s" % [Words.name_of(from), ", ".join(to), (" · " + where) if not where.is_empty() else "",
-			Words.since(String(w.get("since", "")))])
+	set_titles(WorldWords.sentence("%s asks: %s" % [WorldWords.name_in(Words.name_of(from)), Words.wait_title(w)]),
+		WorldWords.sentence("%s → %s%s · waiting %s" % [WorldWords.name_in(Words.name_of(from)), ", ".join(to), (" · " + WorldWords.word_in(where)) if not where.is_empty() else "",
+			Words.since(String(w.get("since", "")))]))
 	if w.get("redacted", false):
 		body.add_child(Sheet.none("This ask is private: only the people in it can read it at its source."))
 	else:
 		var text := String(w.get("full_text", w.get("text", ""))).strip_edges()
 		if text.is_empty():
 			text = String(sub.get("title", ""))
-		if not text.is_empty() and text != Words.wait_title(w).strip_edges():   # the title says it all already
+		if not text.is_empty() and WorldWords.sentence_line(text) != Words.wait_title(w):   # the title says it all already
 			body.add_child(Ui.panel("Card", _markdown(text, 16)))
 		for f in (w.get("follow_ups", []) if typeof(w.get("follow_ups")) == TYPE_ARRAY else []):
 			if not (f is Dictionary) or String(f.get("text", "")).strip_edges().is_empty():
 				continue
 			var later := Ui.vbox(4)
 			later.name = "FollowUp"
-			var when := Ui.label("Later · %s ago" % Words.since(String(f.get("at", ""))), "Muted")
+			var when := Ui.label("Later · " + Words.since_text(String(f.get("at", ""))), "Muted")
 			when.add_theme_font_size_override("font_size", 12)
 			later.add_child(when)
 			later.add_child(_markdown(String(f.get("text", "")).strip_edges(), 15))
@@ -75,9 +75,11 @@ func build() -> void:
 		if int(pen.get("cap", 0)) > 0:
 			line += ", at most %d XP" % int(pen.get("cap", 0))
 		line += ". So far: %s." % ("nothing" if int(pen.get("now", 0)) == 0 else "−%d XP" % int(pen.get("now", 0)))
-		body.add_child(Ui.label(line, "Muted", true))
+		body.add_child(Ui.label(WorldWords.sentence(line), "Muted", true))
 	if ReplyBar.can_reply(w) and _is_on_viewer(w):
-		footer.add_child(ReplyBar.make(hud, w, true))
+		var bar := ReplyBar.make(hud, w, true)
+		footer.add_child(bar)
+		bar.drawn.connect(func() -> void: _fit.call_deferred())   # after its first drawing: rebuild fits that one
 	else:
 		var u := Words.wait_url(w)
 		if not u.is_empty():

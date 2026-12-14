@@ -7,16 +7,17 @@ class_name HudRoom
 ##   they show, and the room's pill waits (gives_way), so the court keeps its place as they come and go. Everywhere
 ##   else (other screens around a framed room, the office, a club's overview) they keep their own places under the
 ##   safe area's top (a notch on an upright phone, an iPad's status bar); with no safe area, exactly their own places.
-##   Everywhere else, and on that phone outside a framed room (the office, the soccer club, a follow), the middle's
-##   pills stand where the web office has them (parity MD-06): above the bottom bar on the phone layout, under the top
-##   row on a desktop.
+##   Everywhere else, and on that phone outside a framed room (the office, a follow), the middle's pills stand where the
+##   web office has them (parity MD-06): above the bottom bar on the phone layout, under the top row on a desktop. In a
+##   club on a phone held sideways they stand under the top edge too (Hud.pills_on_top): above the bar they would lie on
+##   the club's people.
 ##   The hello button ("👋 Say hello to …") waits while a room is framed: it comes back with the overview (as the
 ##   padel court's sign does, PadelOffice).
 ##   On a phone held sideways (the phone layout at most SHORT points tall) the ticker shows one line while a room is
 ##   framed, so the court comes closer on the short screen; the overview shows two again. Lines come and go as ever.
 ##   While a room is framed the ticker's lines keep to its width (Ticker.fit): a long name or text is cut, so a new
 ##   line never reaches further than the room the court leaves it. On an upright phone they always do: the ticker runs
-##   across the screen there, and a long line ends inside it.
+##   across the screen there, and a long line ends inside it. In a club they do everywhere (Hud.news_fits).
 ##   On a desktop the ticker keeps to the bottom left while a room is framed, beside the court, as on the phone layout.
 ##   The camera gets the screen inside its safe area (free_area) and the HUD's parts over it (parts): the court comes
 ##   as close as it can without running under one of them (CameraFit.frame). The parts are where things may show, not
@@ -38,7 +39,7 @@ static func framed(hud: Hud) -> bool:
 
 ## Places the middle's pills (the hello button and the follow or room pill), the connection pill and the banner for
 ## the layout and a framed room, and on a desktop the ticker beside a framed court; the ticker's lines keep to its
-## width around a framed room and on an upright phone (Hud._apply_layout, and when a room is framed or let go, or the
+## width around a framed room and where Hud.news_fits (Hud._apply_layout, and when a room is framed or let go, or the
 ## connection pill or the banner comes or goes).
 static func place(hud: Hud) -> void:
 	var on := framed(hud)
@@ -46,13 +47,14 @@ static func place(hud: Hud) -> void:
 	var side := on and phone and Layout.landscape
 	var mid := hud._mid
 	_slot(hud, side, 10.0 + Layout.insets.y)
-	if phone and not side:
+	if phone and not side and not (Layout.landscape and hud.pills_on_top()):
 		mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		mid.offset_bottom = -(Layout.bar() + 90.0)
+		mid.offset_bottom = -(Layout.bar() + hud.pills_over_bar())
+		mid.offset_top = mid.offset_bottom   # as high as the pills that show: it grows up from there
 		mid.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	else:
 		var top := (10.0 + Layout.insets.y) if phone else 58.0
-		if not side:   # a desktop: under the connection pill and the banner
+		if not side:   # under the connection pill and the banner
 			for c: Control in [hud.status_pill, hud._newv]:
 				if c != null and c.is_visible_in_tree():
 					top = maxf(top, c.get_global_rect().end.y + 6.0)
@@ -71,7 +73,7 @@ static func place(hud: Hud) -> void:
 		t.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		t.custom_minimum_size.x = DESK_TICKER
 		t.lines(Ticker.MAX, DESK_TICKER - 170.0, true)
-	hud.ticker.fit = on or (phone and not Layout.landscape)   # an upright phone: its lines end inside the screen
+	hud.ticker.fit = on or hud.news_fits()
 	if hud.ticker.fit:
 		hud.ticker.refit()
 
@@ -127,7 +129,7 @@ static func free_area(hud: Hud) -> Rect2:
 static func parts(hud: Hud) -> Array:
 	var out: Array = [top_band(hud)]
 	var boxes: Array = [hud._top_left, hud._top_right]
-	if not (Layout.phone and Layout.landscape):
+	if not (framed(hud) and Layout.phone and Layout.landscape):
 		boxes.append(hud._mid)
 	for box: Control in boxes:
 		if box.is_visible_in_tree():
@@ -140,6 +142,109 @@ static func parts(hud: Hud) -> Array:
 	if hud.ticker.is_visible_in_tree():
 		out.append(hud.ticker.reserved_rect())
 	return out
+
+
+## Where the short messages (Toasts) stand, in the middle of the screen: on a computer under the top row; on a phone off
+## the cards, as these come and go. An upright one has them under the HUD's upper cards, and over a card that is open at
+## the bottom; one held sideways beside the upper cards and before a card that is open at the right, or under the upper
+## cards where that leaves too little room. Where an open panel covers that place (the shop, any full panel on a phone),
+## they stand over the panel (_over_panel); on a phone the newest alone, as there is little room. Hud calls this while
+## one shows.
+static func place_toasts(hud: Hud) -> void:
+	var t := hud.toasts
+	var top := 58.0 + Layout.insets.y if Layout.phone else 104.0
+	var aside := 0.0
+	var need := t.get_combined_minimum_size()
+	var size := hud.root.get_viewport_rect().size
+	if Layout.phone:
+		var cards := Vector2.ZERO   # how far the upper cards reach, to the right and down
+		for c in hud._top_left.get_children():
+			if c is Control and (c as Control).is_visible_in_tree():
+				cards = cards.max((c as Control).get_global_rect().end)
+		var open := _open_card(hud)
+		var below := maxf(top, cards.y + 8.0)
+		if Layout.landscape:
+			if hud.pills_on_top() and hud._mid.is_visible_in_tree():   # under the pills at the top edge
+				for c in hud._mid.get_children():
+					if c is Control and (c as Control).visible:
+						top = maxf(top, (c as Control).get_global_rect().end.y + 8.0)
+				below = maxf(top, below)
+			var left := cards.x + 8.0
+			var right := (size.x - Layout.insets.z if open == null or open.position == Vector2.ZERO else open.position.x) - 8.0
+			if right - left < need.x:
+				left = 8.0 + Layout.insets.x
+				top = below
+			aside = clampf(size.x * 0.5, left + need.x * 0.5, maxf(left, right - need.x) + need.x * 0.5) - size.x * 0.5
+		elif open == null or open.position == Vector2.ZERO:
+			top = below
+		else:
+			top = clampf(below, top, maxf(top, open.position.y - 8.0 - need.y))
+		top = minf(top, size.y - Layout.keyboard - 8.0 - need.y)   # a phone held sideways: not under its keyboard
+	var panel := hud._panel
+	if panel != null and not panel.is_closing():
+		var ins := Layout.insets
+		var screen := Rect2(ins.x, ins.y, size.x - ins.x - ins.z, size.y - ins.y - maxf(ins.w, Layout.keyboard))
+		var shown := panel.frame.get_global_rect().intersection(screen)
+		if shown.intersects(Rect2(size.x * 0.5 + aside - need.x * 0.5, top, need.x, need.y)):
+			if Layout.phone:
+				t.keep_newest()
+				need = t.get_combined_minimum_size()
+			var at := _over_panel(panel, shown, screen, need)
+			top = at.y
+			aside = at.x + need.x * 0.5 - size.x * 0.5
+	t.offset_top = top
+	t.offset_left = aside
+	t.offset_right = aside
+
+
+## Where a message of this size stands over a panel, of which `shown` is in sight: in its middle and right over its foot,
+## near the button that it answers. The button pressed last and the field in use stay in sight: where one of them is
+## there, the message goes over it, under it or beside it. Where there is no room for all of them (a phone held sideways
+## with its keyboard open), the button gives way, not the field.
+static func _over_panel(panel: Sheet, shown: Rect2, screen: Rect2, need: Vector2) -> Vector2:
+	var foot := panel.foot()
+	var end := minf(shown.end.y, foot.get_global_rect().position.y) if foot != null else shown.end.y
+	var first := Vector2(clampf(shown.get_center().x - need.x * 0.5, screen.position.x, maxf(screen.position.x, screen.end.x - need.x)),
+		maxf(end - 8.0 - need.y, shown.position.y))
+	var used := panel.in_use()
+	while not used.is_empty():
+		var places: Array[Vector2] = [first]
+		for r in used:
+			var beside := r.get_center().y - need.y * 0.5
+			places.append_array([Vector2(first.x, r.position.y - 8.0 - need.y), Vector2(first.x, r.end.y + 8.0),
+				Vector2(r.position.x - 8.0 - need.x, beside), Vector2(r.end.x + 8.0, beside)])
+		for at in places:
+			var here := Rect2(at, need)
+			if screen.encloses(here) and at.y >= shown.position.y and here.end.y <= shown.end.y \
+					and not used.any(func(r: Rect2) -> bool: return r.intersects(here)):
+				return at
+		used.pop_front()
+	return first
+
+
+## Tells a world's camera what a followed person keeps off on a phone (WorldCamera): the HUD's parts, and the card that
+## is open over the world. Until that has its place, the camera keeps what it knows.
+static func around_person(hud: Hud) -> void:
+	var taken := parts(hud)
+	var card := _open_card(hud)
+	if card != null:
+		if card.position == Vector2.ZERO or Layout.keyboard > 0.0:   # a card over the keyboard goes back down soon
+			return
+		var at := Rect2(card.position, card.size)
+		if not Layout.landscape:
+			at.end.y = hud.root.get_viewport_rect().size.y   # it stands at the bottom: nothing under it is free
+		taken.append(at)
+	hud.office.camera_rig.hud_free = free_area(hud)
+	hud.office.camera_rig.hud_parts = taken
+
+
+## The frame of the card that is open over the world on a phone (a sheet at the bottom of an upright one, at the right of
+## one held sideways), else null. It has its place two frames after it opens (Sheet._fit).
+static func _open_card(hud: Hud) -> Control:
+	var card := hud._panel
+	if card == null or card.is_closing() or card.phone_style != Sheet.PhoneStyle.BOTTOM:
+		return null
+	return card.frame
 
 
 ## The top of the screen, across, down to where the connection pill and the banner reach whether they show or not (on

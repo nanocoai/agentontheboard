@@ -50,6 +50,45 @@ const FORESEE_MIN := 4
 ## A hit up to this many steps after the one foreseen keeps the stroke started for it (a person's keys changed on the
 ## way to the ball); a later one, or a smash's or a power shot's (their hold keeps the ball), gets its own at the hit.
 const HIT_SLACK := 3
+## A person's player, and a live guest's on the host, is looked at again each step while its early stroke runs toward its
+## contact (_look_again): the look takes their keys, touch or run to stay as they are, so the hit it foresees moves when
+## they change (on the host a guest's player also runs to where the guest's own screen has it: PadelLive). The stroke is
+## paced again to meet the ball at the hit foreseen now: at least this share of its pace at the hit (x), at most this (y,
+## FORESEE_MIN's). The computer's hits come as foreseen (the look copies its dice): its players are looked at once.
+const REPACE := Vector2(0.6, 1.8)
+## A smash pressed after the look (a person's, or a live guest's) cuts the stroke started ahead of the hit, with the racket
+## about where that stroke meets the ball: in front of the player or beside them. A smash's clip starts in front, goes up on
+## the racket's side and behind the head, then over it to the ball. So by the stroke cut: the smash goes on from this far
+## into its clip (x, s: past the part in front, which that stroke already has) and fades in over this long (y, s): over
+## before its racket goes behind the head, where a longer fade drew it through the headphones. It meets the ball as the
+## match lets it go (its hold: 6 steps, a power shot's 7), so it swings slower than one started at the hit (GAME_SMASH_LEAD).
+## At the hit's pace, from its clip's start, the racket flicked from a drive up behind the head in two frames.
+const SMASH_CUT := {"forehand": Vector2(0.1, 0.03), "backhand": Vector2(0.0, 0.06), "volley": Vector2(0.1, 0.045)}
+## The ball is drawn at the racket around a hit (the view only: the match's ball is where the sim has it, so the same seed
+## plays the same match). The clips meet the ball beside the hip and the match hits it in front of the player, 0.6 to 1.1
+## m apart: drawn where the match has it, the ball left from empty air beside the player. While a stroke started ahead of
+## its hit runs, the drawn ball's path bends toward where its racket head will be at the clip's contact (_reach), and it
+## comes in at its own speed; the frame that draws the clip nearest its contact draws the ball's centre at the racket head
+## as drawn (_posed). While the match holds the ball (a smash's or a power shot's hold) it goes from where it was drawn to
+## the racket head by the clip's contact and flies on from there at the speed the hit gives it. Once the match lets it
+## go it goes back to its own path over BALL_LET_GO of the match's time (the offset eases out). A stroke started at its
+## hit with no hold (a drive not foreseen) meets the ball after it has gone: that ball stays on its path. The hit's
+## sparks come from the racket head.
+const BALL_LET_GO := 0.3
+## How quickly a player turns to face the way they play (a share of the rest each second: _sync_player)
+const TURN_TO_BALL := 10.0
+## The most a step of the drawn ball in a pull is longer than the ball's own at its speed then (m a step of the match):
+## a ball it would have to throw farther (a hit foreseen wrong for a person, or a live guest's player far from where the
+## look had them) passes the racket by
+const BALL_PULL := 0.25
+## A spark or a ring of a step this near the ball is the ball's (a hit's: PadelSim._try_hits, _hit; the side glass'):
+## drawn where the ball is drawn, a hit's where its racket meets the ball
+const SPARK_NEAR := 1.2
+## Where the racket head is at a stroke's contact in the player's own frame (m: to their left, up, forward) as the game
+## holds its racket (RACKET_SIZE, STROKE_DROP), an athlete's (the club's robot), from the contacts of a demo game: where
+## the drawn ball goes before a player's first contact of that stroke (_reach). Each contact then teaches the player's own.
+const GAME_REACH := {"forehand": Vector3(-0.60, 0.71, 0.24), "backhand": Vector3(0.48, 0.14, -0.08),
+	"volley": Vector3(-0.41, 0.71, 0.50), "smash": Vector3(-0.53, 1.08, 0.23)}
 ## In a backhand, a volley and a smash, the held racket's face turns toward the camera (_turn_racket) by at most this
 ## much (radians): held as the stroke holds it, its face is often edge-on to the camera, a thin line. A backhand's swing
 ## passes close in front of the body: in frames of uneven length (8 to 50 ms), turned 15 to 20 degrees its rim came
@@ -74,7 +113,10 @@ const TURN_KEEP := 0.4
 ## degree turn swapped sides in one: 50 degrees in the hand). The same in time at any frame rate: at 30 frames a second
 ## a backhand's 20 degree swap still fits in one frame. While it rolls over the face shows less than a swap in one frame
 ## would: at 60 frames a second the face at the hit shows about as much as with no limit (at 8 degrees a frame a smash's
-## showed less), but at 120 a frame often falls as a smash's face passes edge-on at its hit, and there it is thinner.
+## showed less), but at 120 a frame often falls as the face passes edge-on at the hit, and there it is thinner: a smash's
+## and a volley's show less of it on average (about 0.45 of the face against 0.54 with no limit), and a backhand's hit
+## comes while its face rolls over (turned about 4 degrees, not 10): about half of them a little thinner than with no
+## turn, as much on average.
 const TURN_RATE := 750.0 * PI / 180.0
 const BULBS := ["#ffd66b", "#f4b9a0", "#a9cde6", "#9cc39a"]
 const PackIndex := preload("res://app/office/pack_index.gd")
@@ -104,7 +146,13 @@ var _t := 0.0
 var _end_t := -1.0
 var _zoom := 0.0
 var _last_state := ""
-var _bounced := 0   ## the ball's bounces on the receiver's side as last drawn (a hit out of the air: a volley)
+var _ball_sim := Vector3.ZERO     ## the match's ball (its centre) in this frame
+var _ball_off := Vector3.ZERO     ## the drawn ball's offset from the match's as it left a racket (BALL_LET_GO)
+var _ball_off_t := BALL_LET_GO    ## the match's seconds since then (BALL_LET_GO and more: no offset)
+var _ball_met := -1               ## the player whose stroke's clip meets the ball in this frame (_posed)
+var _ball_free := true            ## the match lets the ball fly in this frame (it holds it for a smash, a power shot)
+var _sim_t := 0.0                 ## the match's time (PadelSim.t) at the last frame
+var _fx_wait: Array[Array] = []   ## the steps' sparks and rings since the last frame (play_fx), drawn with the ball
 
 
 func _ready() -> void:
@@ -816,7 +864,7 @@ func setup_players(sim: PadelSim, office: Node = null) -> void:
 		rig.add_child(tilt)
 		var c := make_character(String(sp.agent.get("id", "")), office, tilt)
 		var d := {"rig": rig, "tilt": tilt, "char": c, "racket": null, "swing": 0.0, "mood": "", "move": "",
-			"steam_t": 0.0, "side": sp.side, "pos": at(sp.x, sp.y)}
+			"steam_t": 0.0, "side": sp.side, "pos": at(sp.x, sp.y), "i": players.size()}
 		if c != null:
 			c.position = Vector3.ZERO
 			c.rotation = Vector3.ZERO
@@ -829,18 +877,20 @@ func setup_players(sim: PadelSim, office: Node = null) -> void:
 			String(g.get("item", "")))
 		d["in_hand"] = _hold(rk, c, tilt)
 		d["racket"] = rk
-		if bool(d["in_hand"]) and Athletes.is_athlete(c):
-			c.skeleton.skeleton_updated.connect(_turn_racket.bind(d))
+		if bool(d["in_hand"]):
+			c.skeleton.skeleton_updated.connect(_posed.bind(d))
 		rig.position = d.pos
 		players.append(d)
 	_end_t = -1.0
+	_let_go_from(Vector3.ZERO, Vector3.ZERO, BALL_LET_GO)
+	_fx_wait.clear()
 	crowd.set_names(sim.players[0].name, sim.players[1].name)
 
 
-## A person's character, as the office shows it (its cast, or the office's stand-in; in a sport world an athlete),
-## under `parent`; null when there is none.
+## A person's character, as the office shows it (its cast, or the office's stand-in; in a sport world an athlete, one
+## of its bots too), under `parent`; null when there is none.
 static func make_character(id: String, office: Node, parent: Node3D) -> OfficeCharacter:
-	var p := Feed.person(id)
+	var p := WorldFeed.person(id)
 	if p.is_empty():
 		return null
 	var tree := Engine.get_main_loop() as SceneTree
@@ -879,7 +929,7 @@ static func make_character(id: String, office: Node, parent: Node3D) -> OfficeCh
 		pack = cp[0]
 	if def.is_empty() or dir.is_empty():
 		return null
-	var scene := ResourceLoader.load(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
+	var scene := AppQuit.load_now(dir.path_join(String(def["model"])), "PackedScene") as PackedScene
 	if scene == null:
 		return null
 	var c := OfficeCharacter.new()
@@ -1065,6 +1115,49 @@ func _turn_racket(d: Dictionary) -> void:
 	rk.quaternion = q * Quaternion(Vector3.UP, turn)
 
 
+## A held racket's player once the skeleton has the frame's pose (skeleton_updated): an athlete's racket turns toward the
+## camera (_turn_racket); then, in the frame that draws the player's stroke's clip nearest its contact (_ball_met: the
+## ball's pull, _pulled), the ball's centre goes to the racket head as drawn, the hit's sparks come from there, and the
+## player's reach for that stroke is learnt from it (_reach). The ball stays there till the match lets it go.
+func _posed(d: Dictionary) -> void:
+	if Athletes.is_athlete(d.char):
+		_turn_racket(d)
+	var pull: Dictionary = d.get("pull", {})
+	if _ball_met != int(d.i) or pull.is_empty() or not _ball.visible:
+		return
+	_ball_met = -1   # once a frame, however often the skeleton updates in it
+	var head := _head(d)
+	head.y = maxf(head.y, BALL_R)   # a backhand's racket head may be lower than the ball's radius: the ball on the court
+	# the head as drawn may be a little off the one the pull aimed at (a guest's player on the host goes where the guest
+	# says): at most BALL_PULL from where the ball would be
+	var near: Array = pull.near
+	var met := (near[0] as Vector3) + (head - (near[0] as Vector3)).limit_length(float(near[1]))
+	pull["met"] = true
+	pull["contact"] = met
+	_place_ball(met, true)
+	for e: Array in pull.get("fx", []):
+		_spark(e, met)
+	pull["fx"] = []
+	var rig: Node3D = d.rig
+	var own: Dictionary = d.get("reach", {})
+	var act := String(pull.act)
+	var here := Transform3D(Basis(Vector3.UP, rig.rotation.y), rig.position).affine_inverse() * head
+	own[act] = (own[act] as Vector3).lerp(here, 0.5) if own.has(act) else here
+	d["reach"] = own
+	if bool(pull.get("hit", false)) and _ball_free:
+		_let_go_from(met, _ball_sim)   # the match has let the ball go: it leaves from here
+		d.erase("pull")
+
+
+## Where the player's racket head is as drawn (the skeleton's pose, the racket as turned in the hand).
+func _head(d: Dictionary) -> Vector3:
+	var rk: PadelRacket = d.racket
+	var c: OfficeCharacter = d.char
+	var att := rk.get_parent() as BoneAttachment3D
+	var hand := c.skeleton.global_transform * c.skeleton.get_bone_global_pose(att.bone_idx)
+	return hand * Transform3D(Basis(rk.quaternion).scaled(rk.scale), rk.position) * PadelRacket.HEAD
+
+
 ## The racket's turn in the hand in a stroke (_hold_racket): the hand's hold (_hold), its head dropped STROKE_DROP.
 static func stroke_hold() -> Quaternion:
 	return _held(0.0, 1.0)
@@ -1099,16 +1192,19 @@ func sync(sim: PadelSim, real_dt: float, foresee := true) -> void:
 	if _end_t >= 0.0:
 		_end_t += real_dt * sim.slow
 	var b := sim.ball
+	var dts := maxf(0.0, sim.t - _sim_t)   # the match's time in this frame: none while it holds the ball or stands still
+	_sim_t = sim.t
+	_ball_sim = at(b.x, b.y, b.z) + Vector3(0, BALL_R, 0)
+	_ball_free = sim.hitstop == 0
 	for i in mini(players.size(), sim.players.size()):
 		_sync_player(sim, sim.players[i], players[i], real_dt, foresee)
-	_bounced = b.bounces   # how often the ball had bounced before a hit next frame (a volley's is none)
 	# the ball (hidden before the serve) and its shadow
 	var show_ball := sim.state in ["serve", "play", "point", "end"]
 	_ball.visible = show_ball
 	_shadow.visible = show_ball
 	if show_ball:
-		var bp := at(b.x, b.y, b.z) + Vector3(0, BALL_R, 0)
-		_ball.position = bp
+		var bp := _drawn_ball(sim, dts, real_dt)
+		_place_ball(bp)
 		var hot := b.fire or b.ps
 		_ball_mat.albedo_color = Color("ffb347") if b.fire else Color("e8f04a")
 		_ball_mat.emission = Color("ff5a1a") if b.fire else (Color("ffd23f") if b.ps else Color("9fbf10"))
@@ -1116,14 +1212,15 @@ func sync(sim: PadelSim, real_dt: float, foresee := true) -> void:
 		_ball_glow.visible = hot
 		if hot:
 			(_ball_glow.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.3, 0.45) if b.ps else Color(1.0, 0.5, 0.12, 0.35)
-		var s := maxf(0.35, 1.0 - b.z / 220.0)
-		_shadow.position = Vector3(bp.x, 0.066, bp.z)
-		_shadow.scale = Vector3(s * 1.2, 1, s * 0.9)
-		(_shadow.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, s)
 		_trail_step(bp, b, sim)
 	else:
+		for d: Dictionary in players:
+			_drop_pull(d)
+		_let_go_from(Vector3.ZERO, Vector3.ZERO, BALL_LET_GO)
 		_trail_pts.clear()
+		_trail_fire.clear()
 		_trail.visible_instance_count = 0
+	_sparks(sim, show_ball)
 	# the coffee mug
 	_mug.visible = not sim.mug.is_empty()
 	if _mug.visible:
@@ -1163,6 +1260,253 @@ func _trail_step(bp: Vector3, b: PadelSim.Ball, sim: PadelSim) -> void:
 		particles.flames(bp, Vector3(b.vx, b.vy, b.vz))
 
 
+# --- the ball at the racket (BALL_LET_GO) ------------------------------------------------------------------------------
+
+## Where the ball is drawn in this frame: the match's ball with its offset as it leaves a racket, or as a player's pull
+## draws it around their hit (_pulled); never under the court. `dts`: the match's time in this frame, `dt` the frame's.
+func _drawn_ball(sim: PadelSim, dts: float, dt: float) -> Vector3:
+	_ball_off_t += dts
+	var drawn := _ball_sim + _ball_off * (1.0 - smoothstep(0.0, BALL_LET_GO, _ball_off_t))
+	_ball_met = -1
+	# one racket at a time: the one whose hit came last or comes first (a player at the net may foresee a hit that comes
+	# after the other's): the other's pull starts once that one's is done
+	var d := _pulling()
+	if not d.is_empty():
+		drawn = _pulled(sim, d, drawn, dt)
+	drawn.y = maxf(drawn.y, BALL_R)
+	return drawn
+
+
+## The player whose pull draws the ball now ({}: none): of those with one, the one whose hit comes first (the step the
+## match hit it at, or will: a pull's `hit_f`).
+func _pulling() -> Dictionary:
+	var first := {}
+	for d: Dictionary in players:
+		if d.has("pull") and (first.is_empty() or int(d.pull.hit_f) < int(first.pull.hit_f)):
+			first = d
+	return first
+
+
+## The ball as `d`'s pull draws it (`drawn`: where it is drawn without it). Before the player's stroke meets it, its path
+## bends toward where the racket head will be at the clip's contact (_reach_at) over the time left to it on the clip's
+## clock: as the match's ball comes in (at its own speed and as much more as the bend needs, the same in each frame: a
+## straight bend), or, once the match has hit it or holds it, from where it was drawn then. In the frame that draws the
+## clip nearest its contact, at the racket head (_posed). Met before the match hits it (a hit a step or two later than
+## foreseen), it waits there. Hit, it flies on from there on the match's way out at the match's speed (`dt`: the frame's
+## time) while the match still holds it (a smash's hold: the clip meets the ball before the hold ends), and the match
+## lets it go from where it is then.
+func _pulled(sim: PadelSim, d: Dictionary, drawn: Vector3, dt: float) -> Vector3:
+	var pull: Dictionary = d.pull
+	var c: OfficeCharacter = d.char
+	if bool(pull.get("met", false)):
+		var at_head: Vector3 = pull.contact
+		if bool(pull.get("hit", false)):
+			# (met long before the match lets it go, a power shot's drive started ahead of it: it stays there till then)
+			if sim.hitstop <= 2:
+				at_head += Vector3(sim.ball.vx * KX, sim.ball.vz * KY, sim.ball.vy * KZ) * dt * sim.slow
+				pull["contact"] = at_head
+			if _ball_free:
+				_let_go_from(at_head, _ball_sim)   # the match lets it go: it goes back to its path from here
+				d.erase("pull")
+		return at_head
+	var lead := _lead_of(String(pull.act))
+	var clip_t := float(d.get("clip_t", 0.0))
+	var adv := float(d.get("clip_adv", 0.0))   # the clip's time this frame
+	if c == null or c.act != String(pull.act) or (bool(pull.get("fresh", false)) and clip_t > lead + adv):
+		_drop_pull(d)   # its stroke ended, another took its place, or it met the ball's way while it waited for another's
+		return _ball_sim + _ball_off
+	var contact := clip_t >= lead - 0.5 * adv   # the frame nearest the clip's contact
+	# the time left to the frame that will draw the contact, frames as long as this one: at 30 frames a second it may come
+	# a step before the contact itself, and the ball is at the racket head then
+	var gone := float(d.get("clip_step", 0.0))
+	var left := maxf(0.0, lead - clip_t) / maxf(0.001, float(d.get("clip_k", 1.0)))
+	if adv > 0.0 and not contact:
+		left = ceilf((lead - 0.5 * adv - clip_t) / adv - 0.01) * gone
+	var p := float(pull.get("p", 0.0))
+	var fresh := bool(pull.get("fresh", false))
+	if contact:
+		p = 1.0
+	elif fresh:
+		pull.erase("fresh")   # its first frame draws the ball where it is
+	else:
+		p += (1.0 - p) * (gone / (gone + left) if gone + left > 0.0 else 1.0)   # this frame's share of the way left
+	pull["p"] = p
+	var come := String(pull.mode) == "come"
+	var step_in: Vector3 = pull.get("step", Vector3.ZERO)   # as it comes in to the hit (the look's)
+	# where it would be now on its way to the hit (come): its place as it is hit and its last steps there (a bounce on the
+	# way changes the match's own); else where the match has it
+	var on_way := _ball_sim
+	if come:
+		on_way = (pull.hit_at as Vector3) - step_in * float(int(pull.hit_f) - sim.frame - 1)
+	var to := _reach_at(sim, d, pull, 0.0 if contact else left, on_way, step_in if come else Vector3.ZERO)
+	# at most BALL_PULL a step more than its own way (its speed now, or as it came in) from where the last frame drew it
+	var b := sim.ball
+	var way := maxf(step_in.length(), Vector3(b.vx * KX, b.vz * KY, b.vy * KZ).length() * PadelSim.DT * sim.slow)
+	var most := (BALL_PULL + way) * gone / PadelSim.DT
+	if contact:
+		_ball_met = int(d.i)
+		pull["near"] = [_ball.position, INF if fresh else most]
+		return to
+	if come:
+		# its offset from its path grows to the one from its way to the hit to where a ball flying into the racket head at
+		# that speed would be, as many steps before the head as the time left holds. So its last step into the head is as
+		# long as its own, a contact a step before the hit too
+		var at := drawn + (to - step_in * (left / PadelSim.DT) - on_way) * p
+		return at if fresh else _ball.position + (at - _ball.position).limit_length(most)
+	return (pull.from as Vector3).lerp(to, smoothstep(0.0, 1.0, p))
+
+
+## Where `d`'s racket head will be at its stroke's contact (a pull's target), `left` s from now: its reach (_reach) from
+## the player's place then (the look's, PadelSim.next_hit; else where it is: the match holds the ball), as they will face
+## then: toward the ball step by step as they turn (_sync_player), which goes on from `ball` by `by` a step.
+func _reach_at(sim: PadelSim, d: Dictionary, pull: Dictionary, left: float, ball: Vector3, by: Vector3) -> Vector3:
+	var rig: Node3D = d.rig
+	var place: Vector3 = rig.position
+	if pull.has("place"):
+		place = Vector3((pull.place as Vector3).x, rig.position.y, (pull.place as Vector3).z)
+	var yaw := rig.rotation.y
+	if sim.state in ["play", "serve"]:
+		var n := maxi(0, roundi(left / PadelSim.DT))
+		for i in range(1, n + 1):
+			var to_ball := ball + by * float(i) - rig.position.lerp(place, float(i) / n)
+			to_ball.y = 0.0
+			yaw = lerp_angle(yaw, _play_yaw(float(d.side), to_ball), PadelSim.DT * TURN_TO_BALL)
+	return Transform3D(Basis(Vector3.UP, yaw), place) * _reach(d, String(pull.act))
+
+
+## Where `d`'s racket head is at the contact of their stroke `act`, in their own frame: as at their last contacts
+## (_posed), else as at an athlete's (GAME_REACH), else the club's (Athletes.racket_reach: the office's pong).
+func _reach(d: Dictionary, act: String) -> Vector3:
+	var own: Dictionary = d.get("reach", {})
+	if own.has(act):
+		return own[act]
+	if Athletes.is_athlete(d.char) and GAME_REACH.has(act):
+		return GAME_REACH[act]
+	var club: Variant = Athletes.racket_reach(d.char, act)
+	return club if club is Vector3 else Vector3(0.0, 0.9, 0.4)
+
+
+## The ball's centre drawn at `p`, its shadow under it; `trail`: the trail's newest place too (moved after the trail's
+## step: _posed).
+func _place_ball(p: Vector3, trail := false) -> void:
+	_ball.position = p
+	var s := maxf(0.35, 1.0 - (p.y - BALL_R) / KY / 220.0)
+	_shadow.position = Vector3(p.x, 0.066, p.z)
+	_shadow.scale = Vector3(s * 1.2, 1, s * 0.9)
+	(_shadow.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, s)
+	if trail and not _trail_pts.is_empty():
+		_trail_pts[0] = p
+		_trail.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * 0.9), p))
+
+
+## The ball leaves `from` (drawn there in this frame) for the match's ball at `sim_pos`, back on its path over
+## BALL_LET_GO of the match's time; `t` of it gone already.
+func _let_go_from(from: Vector3, sim_pos: Vector3, t := 0.0) -> void:
+	_ball_off = from - sim_pos
+	_ball_off_t = t
+
+
+## `d` hit the ball: the other player's pull (a hit foreseen that this one came before) ends.
+func _drop_others(d: Dictionary) -> void:
+	for o: Dictionary in players:
+		if int(o.i) != int(d.i) and o.has("pull"):
+			_drop_pull(o)
+
+
+## Ends `d`'s pull: the ball goes back to its own path from where it was last drawn (the racket head, once met), and
+## sparks waiting for the contact come from there.
+func _drop_pull(d: Dictionary) -> void:
+	var pull: Dictionary = d.get("pull", {})
+	if pull.is_empty():
+		return
+	var from: Vector3 = pull.contact if bool(pull.get("met", false)) else _ball.position
+	for e: Array in pull.get("fx", []):
+		_spark(e, from)
+	_let_go_from(from, _ball_sim)
+	d.erase("pull")
+
+
+## Starts `d`'s pull for the stroke just started: "come" (ahead of its hit: the ball comes in on the match's path; `nh`:
+## the look's hit, seen in `sim` now) or "from" (the match holds the ball or has hit it: from where it is drawn).
+func _start_pull(d: Dictionary, mode: String, nh := {}, sim: PadelSim = null) -> void:
+	_drop_pull(d)
+	var c: OfficeCharacter = d.char
+	if c == null or not bool(d.get("in_hand", false)):
+		return
+	var pull := {"mode": mode, "act": c.act, "p": 0.0, "fresh": true, "fx": []}
+	if mode == "come":
+		_aim_pull(pull, nh, sim)
+	else:
+		pull["from"] = _ball.position
+		pull["hit"] = true
+	d["pull"] = pull
+
+
+## A "come" pull's aim from the look's hit `nh` (seen in `sim` now): its step, the ball's place as it is hit and its
+## last step there, the player's place then.
+static func _aim_pull(pull: Dictionary, nh: Dictionary, sim: PadelSim) -> void:
+	pull["hit_f"] = sim.frame + int(nh.steps)
+	pull["hit_at"] = at(float(nh.hx), float(nh.hy), float(nh.hz)) + Vector3(0, BALL_R, 0)
+	pull["step"] = Vector3(float(nh.hvx) * KX, float(nh.hvz) * KY, float(nh.hvy) * KZ) * PadelSim.DT * sim.slow
+	pull["place"] = at(float(nh.px), float(nh.py))
+
+
+## The match hit the ball for `d`'s stroke started ahead of it (_sync_player): its pull lets the ball go once it has met
+## it and the match no longer holds it; not met yet (the hit came before the clip's contact), the ball goes on to the
+## racket head from where it is drawn.
+func _pull_hit(d: Dictionary) -> void:
+	var pull: Dictionary = d.get("pull", {})
+	if pull.is_empty():
+		return
+	pull["hit"] = true
+	if not bool(pull.get("met", false)) and String(pull.mode) == "come":
+		pull["mode"] = "from"
+		pull["from"] = _ball.position
+		pull["p"] = 0.0
+		pull.erase("place")
+
+
+## The steps' sparks and rings (play_fx) drawn in this frame: one near the ball where the ball is drawn, a hit's where
+## its racket meets the ball (at the contact: _posed), any other where the match has it.
+func _sparks(sim: PadelSim, show_ball: bool) -> void:
+	for e: Array in _fx_wait:
+		var p := at(float(e[1]), float(e[2]), float(e[3]))
+		if not show_ball or p.distance_to(_ball_sim) > SPARK_NEAR:
+			_spark(e, p)
+			continue
+		var pull := {}
+		for d: Dictionary in players:
+			if int((d.get("pull", {}) as Dictionary).get("hit_f", -1)) == sim.frame:
+				pull = d.pull
+		if pull.is_empty():
+			_spark(e, p + _ball.position - _ball_sim)
+		elif bool(pull.get("met", false)):
+			_spark(e, pull.contact)
+		else:
+			(pull.fx as Array).append(e)
+	_fx_wait.clear()
+
+
+## One spark burst ("k") or ring ("r") of the match's (PadelSim.FX_CODES) at `p`.
+func _spark(e: Array, p: Vector3) -> void:
+	if String(e[0]) == "k":
+		particles.sparks(p, Color(String(e[4])), int(e[5]), float(e[6]))
+	else:
+		particles.ring(p, Color(String(e[4])), float(e[5]))
+
+
+## When the stroke `act`'s clip meets the ball, seconds into it (Athletes.PADEL_STROKES, the office's pong).
+static func _lead_of(act: String) -> float:
+	var t: Array = Athletes.PADEL_STROKES.get(act, Athletes.OFFICE_STROKES.get(act, Athletes.OFFICE_STROKES["pong"]))
+	return float(t[1])
+
+
+## The pace `c`'s clip `act` plays at now: its seconds a second (the tree's time scale; 1 for a clip with none).
+static func _clip_pace(c: OfficeCharacter, act: String) -> float:
+	var v: Variant = c.anim_tree.get("parameters/ts_%s/scale" % act) if c.anim_tree != null else null
+	return float(v) if v != null else 1.0
+
+
 ## A swing for a hit of the match: the character's stroke for it (Athletes.padel_stroke: an athlete's smash for a smash
 ## or a high power shot, a volley for a ball taken before it bounced, else a forehand or a backhand by the ball's
 ## `side` of the player; the office's casts: pong, as on every hit before). `steps`: the hit is that many of the
@@ -1172,8 +1516,10 @@ func _trail_step(bp: Vector3, b: PadelSim.Ball, sim: PadelSim) -> void:
 ## GAME_SMASH_LEAD; its act as long). It fades in over the club's fade at its pace (Athletes.quickest_lead: the same
 ## share of its clip), so its clip is the pose alone by the time it meets the ball, as the club plays it. Keeps that
 ## fade in `d` (-1: the character's own, for the office's casts) and starts the clock the racket's turn reads
-## (_hold_racket): the clip's time over the pace it plays at when started at the hit.
-func _stroke(d: Dictionary, c: OfficeCharacter, hit: String, side: float, steps: int, step: float) -> void:
+## (_hold_racket): the clip's time over the pace it plays at when started at the hit; and the clip's own clock (the
+## ball's pull reads it: _clip_clock, _pulled). `hold`: the steps the match still holds the ball, for a smash that cuts a
+## stroke (0: none cut): it plays as SMASH_CUT says.
+func _stroke(d: Dictionary, c: OfficeCharacter, hit: String, side: float, steps: int, step: float, hold := 0) -> void:
 	var sw := Athletes.padel_stroke(c, hit, side)
 	var act := String(sw["act"])
 	var lead := float(sw["lead"])
@@ -1184,12 +1530,94 @@ func _stroke(d: Dictionary, c: OfficeCharacter, hit: String, side: float, steps:
 		k = lead / (steps * PadelSim.DT)
 	elif act == "smash":
 		k = maxf(1.0, GAME_SMASH_LEAD / pong)
+	var cut: Vector2 = SMASH_CUT.get(c.act, Vector2.ZERO) if hold > 0 and act == "smash" else Vector2.ZERO
+	if cut.y > 0.0:
+		k = (lead - cut.x) / (hold * PadelSim.DT)
 	c.pace(act, k)
 	var fade := Athletes.quickest_lead(c) / k if Athletes.is_athlete(c) else -1.0
+	if cut.y > 0.0 and fade >= 0.0:
+		fade = cut.y
+	var again := c.move == act   # the same clip still plays (do_act does not start it again): its clock goes on
 	c.do_act(act, float(sw["secs"]) / (k if steps > 0 else own), -1.0, fade)
 	d["stroke_fade"] = fade
+	d["stroke_own"] = own
 	d["stroke_k"] = k / own if steps > 0 else 1.0
 	d["stroke_t"] = -step * float(d["stroke_k"])   # its clip starts at the tree's next step: this frame draws its start
+	d["clip_k"] = _clip_pace(c, act)
+	if not again:
+		d["clip_t"] = -step * float(d["clip_k"])   # its own time, as this frame draws it (_clip_clock): 0
+	d["clip_on"] = {"act": act, "k": k, "from": cut.x} if cut.x > 0.0 else {}
+
+
+## `d`'s clip goes on by this frame's time at the pace it plays at now (its clock starts with its stroke: _stroke; as this
+## frame draws it). A smash that cut a stroke goes on from part way into its clip (SMASH_CUT): the frame after its first
+## (which still draws the stroke cut alone: the fade starts there) plays up to there, and the one after puts the clip's
+## own pace back.
+func _clip_clock(d: Dictionary, c: OfficeCharacter, step: float) -> void:
+	var adv := step * float(d.get("clip_k", 1.0))
+	var on: Dictionary = d.get("clip_on", {})
+	if not on.is_empty() and adv > 0.0:
+		if float(on.from) <= 0.0:
+			c.pace(String(on.act), float(on.k))
+			d["clip_on"] = {}
+		elif float(d.clip_t) > -0.5 * adv:
+			c.pace(String(on.act), float(on.k) * (adv + float(on.from)) / adv)
+			d["clip_t"] = float(d.clip_t) + float(on.from)
+			on["from"] = 0.0
+	d["clip_t"] = float(d.get("clip_t", 0.0)) + adv
+	d["clip_adv"] = adv
+	d["clip_step"] = step
+
+
+## A person's player's hit (or a live guest's on the host: REPACE) foreseen again while its early stroke runs to its
+## contact: the stroke is paced again to meet the ball at the hit foreseen now (within REPACE), its act as long as its
+## clip then, and the ball's pull goes to the player's place then. No hit foreseen now, or a smash or a power shot
+## (pressed after the look: their stroke starts at the hit), keeps the stroke as it is.
+func _look_again(sim: PadelSim, d: Dictionary, c: OfficeCharacter, nh: Dictionary, step: float) -> void:
+	if nh.is_empty() or String(nh.kind) in ["smash", "ps"]:
+		return
+	var n := int(nh.steps)
+	var own := float(d.get("stroke_own", 1.0))
+	var was := float(d.get("stroke_k", 1.0)) * own
+	var ts := float(d.get("clip_k", was)) / maxf(0.001, was)   # the clip's own time scale (1 for the strokes)
+	var clip_t := float(d.get("clip_t", 0.0))   # as the last frame drew it: this frame's step and n more to the contact
+	var lead := _lead_of(c.act)
+	var k := clampf((lead - clip_t) / (step + n * PadelSim.DT) / ts, REPACE.x * own, REPACE.y * own)
+	if absf(k - was) > 0.001:
+		c.pace(c.act, k)
+		d["stroke_k"] = k / own
+		d["clip_k"] = _clip_pace(c, c.act)
+		var secs := float((Athletes.PADEL_STROKES.get(c.act, Athletes.OFFICE_STROKES["pong"]) as Array)[0])
+		c.act_at_least((secs - clip_t) / maxf(0.001, float(d.clip_k)))
+	# the hit it meets now: the one foreseen, or where its pace is bound, the step its clip's contact comes at (HIT_SLACK
+	# from there: a hit much later gets its own stroke)
+	(d.early as Dictionary)["f"] = sim.frame + maxi(0, roundi(((lead - clip_t) / (ts * k) - step) / PadelSim.DT))
+	var pull: Dictionary = d.get("pull", {})
+	if not pull.is_empty() and String(pull.mode) == "come":
+		_aim_pull(pull, nh, sim)
+
+
+## The leave dialog opens (PadelGame): the match stops under it, so a stroke started ahead of its hit would swing at a
+## ball that hangs still, and after the dialog the hit would get a second one. Such a stroke not yet at its contact is
+## taken back: the player goes back to the stance as an act ends, and the ball to its own path. The look after the dialog
+## foresees the hit again (as one foreseen then: ahead of it, or at it).
+func take_back() -> void:
+	for d: Dictionary in players:
+		var early: Dictionary = d.get("early", {})
+		var c: OfficeCharacter = d.char
+		if early.is_empty() or c == null or String(early.act).is_empty() or c.act != String(early.act) \
+				or float(d.get("clip_t", 0.0)) >= _lead_of(c.act):
+			continue
+		c.stop_act()
+		d.erase("early")
+		d.erase("looked")
+		_drop_pull(d)
+
+
+## The screen is narrow (CAM_NARROW: an upright phone): the camera fits the court's width and stands still, and the
+## HUD draws its upright layout (PadelHud.UP_W).
+func narrow() -> bool:
+	return _narrow
 
 
 func _sync_player(sim: PadelSim, sp: PadelSim.Player, d: Dictionary, dt: float, foresee := true) -> void:
@@ -1211,7 +1639,7 @@ func _sync_player(sim: PadelSim, sp: PadelSim.Player, d: Dictionary, dt: float, 
 		yaw = _play_yaw(sp.side, at(sim.ball.x, sim.ball.y) - want)
 	elif sim.state == "end":
 		yaw = base + to_cam * 1.7
-	rig.rotation.y = lerp_angle(rig.rotation.y, yaw, minf(1.0, dt * 10.0))
+	rig.rotation.y = lerp_angle(rig.rotation.y, yaw, minf(1.0, dt * TURN_TO_BALL))
 	# the loser faints at the end (falls back), squash on a hit
 	var faint := PadelSim.ease_back(sp.faint) * PI / 2.0 * 0.92
 	tilt.rotation = Vector3(-faint, 0, 0)
@@ -1234,7 +1662,7 @@ func _sync_player(sim: PadelSim, sp: PadelSim.Player, d: Dictionary, dt: float, 
 	# racket's hold goes with them, over the frame's own time
 	var step := dt if dt > 0.0 else get_process_delta_time()
 	# a stroke for each hit: started ahead where the match foresees the hit (its clip meets the ball as the ball leaves),
-	# else at the hit
+	# else at the hit; the ball drawn at its racket around it (_pulled)
 	var early: Dictionary = d.get("early", {})   # the hit foreseen: {f: its step (the sim's frame), act: its stroke}
 	if sp.swing > float(d.swing) + 0.3 or (sp.swing >= 0.99 and float(d.swing) < 0.99):
 		var kind := String(sp.swing_kind)
@@ -1243,18 +1671,37 @@ func _sync_player(sim: PadelSim, sp: PadelSim.Player, d: Dictionary, dt: float, 
 			var hit := "drive"
 			if kind == "smash" or (kind == "ps" and sim.ball.z > 30.0):
 				hit = "smash"
-			elif _bounced == 0 and sim.ball.hits >= 2:
-				hit = "volley"   # out of the air (a serve's return always bounces first)
-			_stroke(d, c, hit, (at(sim.ball.x, sim.ball.y) - rig.position).dot(rig.transform.basis.x), 0, step)
+			elif sim.ball.volley:
+				hit = "volley"
+			# a stroke running (started ahead) and cut by a smash: SMASH_CUT
+			var cut := kind in ["smash", "ps"] and c.act in Athletes.PADEL_STROKES
+			_stroke(d, c, hit, (at(sim.ball.x, sim.ball.y) - rig.position).dot(rig.transform.basis.x), 0, step,
+				sim.hitstop if cut else 0)
+			_drop_others(d)
+			if sim.hitstop > 0:
+				_start_pull(d, "from")   # the match holds the ball for it: its clip meets the ball then
+			else:
+				_drop_pull(d)   # it meets the ball after it has gone: the ball keeps to its path
+		else:
+			_drop_others(d)
+			_pull_hit(d)
+		if d.has("pull"):
+			(d.pull as Dictionary)["hit_f"] = sim.frame
 		d.erase("early")
 	else:
 		if not early.is_empty() and sim.frame > int(early.f) + HIT_SLACK:
 			d.erase("early")   # the hit foreseen did not come
-		# one look a step: the match stays as it is till its next step, so a fast screen's other frames find the same
-		if foresee and not d.has("early") and int(d.get("looked", -1)) != sim.frame:
+			_drop_pull(d)
+		# one look a step: the match stays as it is till its next step, so a fast screen's other frames find the same;
+		# a person's player (or a live guest's) again while its stroke started ahead runs to its contact (REPACE)
+		var again := d.has("early") and sp.ai.is_empty() and not String(early.act).is_empty() \
+				and c.act == String(early.act) and float(d.get("clip_t", 0.0)) < _lead_of(c.act)
+		if foresee and (not d.has("early") or again) and int(d.get("looked", -1)) != sim.frame:
 			d["looked"] = sim.frame
 			var nh := sim.next_hit(sp, FORESEE)
-			if not nh.is_empty():
+			if again:
+				_look_again(sim, d, c, nh, step)
+			elif not nh.is_empty():
 				var n := int(nh.steps)
 				var act := ""
 				if n >= FORESEE_MIN and not String(nh.kind) in ["smash", "ps"]:
@@ -1264,7 +1711,9 @@ func _sync_player(sim: PadelSim, sp: PadelSim.Player, d: Dictionary, dt: float, 
 					var dir := at(float(nh.x), float(nh.y)) - at(float(nh.px), float(nh.py))
 					_stroke(d, c, hit, dir.dot(Basis(Vector3.UP, _play_yaw(sp.side, dir)).x), n, step)
 					act = c.act
+					_start_pull(d, "come", nh, sim)
 				d["early"] = {"f": sim.frame + n, "act": act}   # none: its stroke starts at the hit
+	_clip_clock(d, c, step)
 	d.swing = sp.swing
 	_hold_racket(d, c, step)
 	if c.act.is_empty():
@@ -1336,15 +1785,14 @@ func _camera(sim: PadelSim, dt: float) -> void:
 
 # --- effects ---------------------------------------------------------------------------------------------------------
 
-## Plays one effect from the match (the codes in PadelSim.FX_CODES; the HUD plays bubbles and lines).
+## Plays one effect from the match (the codes in PadelSim.FX_CODES; the HUD plays bubbles and lines). Sparks and rings
+## wait for the frame's ball (_sparks): a hit's come from where its racket meets the ball.
 func play_fx(e: Array) -> void:
 	if e.is_empty():
 		return
 	match String(e[0]):
-		"k":
-			particles.sparks(at(float(e[1]), float(e[2]), float(e[3])), Color(String(e[4])), int(e[5]), float(e[6]))
-		"r":
-			particles.ring(at(float(e[1]), float(e[2]), float(e[3])), Color(String(e[4])), float(e[5]))
+		"k", "r":
+			_fx_wait.append(e)
 		"c":
 			particles.confetti(at(float(e[1]), float(e[2]), float(e[3])), int(e[4]), float(e[5]))
 		"d":
@@ -1356,10 +1804,14 @@ func play_fx(e: Array) -> void:
 			var x := PadelSim.CX0 + 6.0 if wall < 0 else PadelSim.CX1 - 6.0
 			particles.sparks(at(x, float(e[2]), float(e[3])), Color("e6f8ff"), 10, 260.0)
 			particles.ring(at(x, float(e[2]), float(e[3])), Color("dff6ff"), 40.0)
-		"clear":
-			particles.clear()
-			_trail_pts.clear()
-		"trail":
+		"clear", "trail":
+			# a new rally's ball (PadelSim._start_rally), or the match's end: no hit to draw it at a racket
+			if String(e[0]) == "clear":
+				particles.clear()
+				_fx_wait.clear()
+			for d: Dictionary in players:
+				d.erase("pull")
+			_let_go_from(Vector3.ZERO, Vector3.ZERO, BALL_LET_GO)
 			_trail_pts.clear()
 			_trail_fire.clear()
 

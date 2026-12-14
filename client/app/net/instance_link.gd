@@ -23,6 +23,7 @@ extends Node
 
 signal link_received(link: String)   ## a link from a second copy of the app (InviteLink.parse reads it)
 signal decided                       ## a second copy knows: it handed its link over (and quits), or it runs
+signal sign_in_back                  ## Android: a sign-in came back from the browser, and none waits for it (take_sign_in)
 
 const FILE := "user://instance.json"
 const WAIT_MS := 3000                ## how long a second copy waits for the running one's answer
@@ -47,6 +48,7 @@ var _probe: Handoff                  ## claim(): does the copy that the file nam
 var _standby := false                ## another copy takes the links; this one takes them when that one quits
 var _standby_left := 0.0
 var _register: Thread                ## Windows: the scheme's registration (LinkScheme), waited for at the end
+var _sign_in := ""                   ## Android: the link of a sign-in that came back, until main.gd takes it
 var _token := ""
 var _peers: Array = []               ## [StreamPeerTCP, PackedByteArray (what arrived), started ms]
 var _poll_left := 0.0
@@ -77,16 +79,29 @@ func _notification(what: int) -> void:
 
 
 ## The link the phone opened the app with, once: "" for none, and for the sign-in coming back (PhoneKit hands that
-## to the sign-in, never to the invite code).
+## to the sign-in, never to the invite code). Where no sign-in waits, the phone had ended the app behind the browser:
+## main.gd takes the link, at the start or when sign_in_back says so.
 func _phone_link() -> String:
 	var kit := PhoneKit.kit()
 	var link := kit.take_link()
 	if link.is_empty():
 		return ""
 	if kit.is_sign_in_link(link):
-		kit.sign_in_link.emit(link)
+		if not kit.sign_in_link.get_connections().is_empty():
+			kit.sign_in_link.emit(link)
+		else:
+			_sign_in = link
+			sign_in_back.emit()
 		return ""
 	return InviteLink.cut(link)
+
+
+## The link of a sign-in that came back while none waited for it, once ("" when there is none). What it is worth says
+## SignInNote.
+func take_sign_in() -> String:
+	var link := _sign_in
+	_sign_in = ""
+	return link
 
 
 ## True where this runs: a computer with a window, started by a person (for_person).
@@ -221,7 +236,7 @@ func _process(delta: float) -> void:
 			print("[instance] gave the link to the app that runs")
 			decided.emit()
 			if quit_on_handoff:
-				get_tree().quit()
+				AppQuit.quit(get_tree())
 			return
 		print("[instance] no app answered: this copy runs")
 		_run_as_app()

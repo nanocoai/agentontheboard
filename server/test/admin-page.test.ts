@@ -52,7 +52,7 @@ const all = (n: unknown): FakeEl[] => n instanceof FakeEl ? [n, ...n.kids.flatMa
 
 /** Opens /admin<search> with the tab's sessionStorage (a Map) at time `now`. `state`: the admin API's answer (a number:
  *  that HTTP status, with an error). `wait`: the edits' answers come once it is done. `replies`: an edit's answer by
- *  its path (else { ok: true }). */
+ *  its path (else { ok: true }; a number: that HTTP status, with an error), and the token endpoint's. */
 async function open(search: string, store: Map<string, string>, now: number, state?: Record<string, unknown> | number, wait?: Promise<void>, replies: Record<string, unknown> = {}) {
   const calls: string[] = [], posts: Array<[string, unknown]> = [];
   const els = new Map<string, FakeEl>();
@@ -72,13 +72,13 @@ async function open(search: string, store: Map<string, string>, now: number, sta
     setItem: (k: string, v: string) => { store.set(k, String(v)); },
     removeItem: (k: string) => { store.delete(k); },
   };
-  const answer = (v: unknown) => Promise.resolve({ ok: true, status: 200, json: async () => v });
+  const answer = (v: unknown) => Promise.resolve(typeof v === 'number' ? { ok: false, status: v, json: async () => ({ error: 'Your sign-in is not valid or has expired.' }) } : { ok: true, status: 200, json: async () => v });
   const fetch = (url: string, init?: { method?: string; body?: string }) => {
     calls.push(String(url));
     if (init?.method === 'POST' && String(url).startsWith('/admin/api/')) { posts.push([String(url), JSON.parse(init.body || '{}')]); return (wait || Promise.resolve()).then(() => answer(replies[String(url)] ?? { ok: true })); }
     if (url === '/.well-known/agent-office') return answer({ auth: { type: 'oidc', issuer: ISSUER, client_id: 'office-admin', scopes: ['openid', 'email'] } });
     if (url === ISSUER + '/.well-known/openid-configuration') return answer({ authorization_endpoint: ISSUER + '/authorize', token_endpoint: ISSUER + '/token' });
-    if (url === ISSUER + '/token') return answer({ access_token: 'made-up-access-token' });
+    if (url === ISSUER + '/token') return answer(replies[url] ?? { access_token: 'made-up-access-token' });
     if (url === '/admin/api/state' && typeof state === 'number') return Promise.resolve({ ok: false, status: state, json: async () => ({ error: state === 401 ? 'Sign in to open the admin page.' : 'Only the office\'s admins can open this page.' }) });
     if (url === '/admin/api/state') return answer(state || { server: { office: 'Test', version: '0', config: 'office.yaml', overrides: 'office.overrides.yaml' }, sources: [], unmapped: [], people: [], rules: {}, ledger: [] });
     return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
@@ -186,11 +186,11 @@ test('people get "End sign-ins", agents get "Revoke token" (they never sign in);
   assert.deepEqual([text(ada[0]), text(ada[1])], ['Ada Parkadmin@ada-park', localTime(MADE, TZ) + 'on 2 apps']);
   assert.deepEqual(buttons(ada).map(text), ['End sign-ins'], 'the only admin: no Remove admin');
   assert.deepEqual(buttons(scout).map(text), ['Revoke token'], 'an agent: its live token, not sign-ins');
-  assert.deepEqual([text(scout[0]), text(scout[1])], ['Scoutscout · agent of Ada Park', '-'], 'an agent has no sign-ins');
+  assert.deepEqual([text(scout[0]), text(scout[1])], ['Scoutscout · agent of \u2068Ada Park\u2069', '-'], 'an agent has no sign-ins');
   assert.deepEqual(buttons(relay).map(text), [], 'an agent whose tokens are all revoked: nothing to end');
   // Revoke there ends the agent's live token (not the revoked one), after a question
   await buttons(scout)[0].on.click();
-  assert.match(page.asked[0], /Revoke the token of Scout\?/);
+  assert.match(page.asked[0], /Revoke the token of \u2068Scout\u2069\?/);
   assert.deepEqual(page.posts, [['/admin/api/revoke', { id: 'k_live' }]]);
 
   // "Made" and the other times: the office's local time, as the board shows it, with the exact time kept
@@ -231,7 +231,7 @@ test('the main tasks come first: the invite link, who can join, add a person, se
   assert.equal(text(ben[1]), 'not yet');
   assert.deepEqual(buttons(ben).map(text), ['Make admin']);
   await buttons(ben)[0].on.click();
-  assert.match(page.asked.at(-1)!, /Make Ben Ito an admin\?/);
+  assert.match(page.asked.at(-1)!, /Make \u2068Ben Ito\u2069 an admin\?/);
   assert.deepEqual(page.posts.at(-1), ['/admin/api/admin', { person: 'ben-ito', admin: true }]);
   // add a person by their GitHub login
   const add = page.els.get('addperson')!;
@@ -248,6 +248,67 @@ test('the main tasks come first: the invite link, who can join, add a person, se
   assert.deepEqual(page.posts.at(-1), ['/admin/api/settings', { name: 'Northwind Studio', timezone: 'Europe/Lisbon', days: ['mon', 'tue', 'wed', 'fri'], start: '09:00', end: '17:30', add_members: true }]);
 });
 
+test('where the office\'s people are kept elsewhere (a hosted world): the invite card and the Invite page link open the page there, never the office\'s own /join, which lets nobody new in', async () => {
+  const there = 'https://hub.example.com/w/padel-pals';
+  const state = (page?: string): Record<string, unknown> => ({
+    server: { office: 'Padel Pals', version: '0', timezone: 'UTC', config: 'office.yaml', overrides: 'office.overrides.yaml' },
+    invite: { url: 'https://padel-pals.example.com/join', https: true, ...(page ? { page } : {}) }, join: { auth: 'oidc' }, sources: [], unmapped: [], people: [], rules: {}, ledger: [],
+  });
+  const signedIn = (): Map<string, string> => new Map([['office-admin-token', 'made-up-access-token']]);
+  const page = await open('', signedIn(), T0, state(there)), invite = page.els.get('invite')!;
+  assert.deepEqual(all(invite).filter((e) => e.tag === 'a').map((a) => [text(a), a.attrs.href]), [['Get the invite link', there]]);
+  assert.match(text(invite), /The invite link is on this world's page at the hub\. Copy it there and send it to your people: anyone with that link can join, until the world is full\./);
+  assert.equal(all(invite).some((e) => Object.values(e.attrs).some((v) => v.includes('/join'))), false);
+  assert.doesNotMatch(text(invite), /Send this link|identity provider/);
+  assert.equal(page.els.get('invitepage')!.attrs.href, there);
+  // an office that keeps its own people: its own invite page, as before
+  const own = await open('', signedIn(), T0, state());
+  assert.equal(all(own.els.get('invite')!).find((e) => e.tag === 'input')!.value, 'https://padel-pals.example.com/join');
+  assert.equal(own.els.get('invitepage')!.attrs.href, '/join');
+});
+
+test('the words of a club, and of a hosted world: no office in a club, and no GitHub and no files in a world that has neither; an office that keeps its own people reads as before', async () => {
+  const state = (o: { theme: string; page?: string; error?: string }): Record<string, unknown> => ({
+    server: { office: 'Padel Pals', version: '0.1.0', timezone: 'UTC', config: 'office.yaml', overrides: 'office.overrides.yaml' },
+    invite: { url: 'https://padel-pals.example.com/join', https: true, ...(o.page ? { page: o.page } : {}) }, join: { auth: 'oidc' }, unmapped: [], rules: {}, ledger: [],
+    world: { theme: o.theme, club: o.theme !== 'office', players: 1, full: false, max_players: 12, ceiling: 12, has_ceiling: true, min: 2, activity: false, sport: null },
+    settings: { name: 'Padel Pals', timezone: 'UTC', days: ['mon'], start: '09:00', end: '17:30' },
+    sources: [{ id: 'board', type: 'board', mode: 'live', last_sync: null, last_ok: null, last_error: o.error ?? null, running: true, events: 1, stats: {} }],
+    people: [{ id: 'ben-ito', name: 'Ben Ito', kind: 'human', owner: null, player: true, identities: [], signins: 0, admin: false, login: null, last_signin: null }],
+  });
+  const read = async (o: Parameters<typeof state>[0]): Promise<unknown[]> => {
+    const page = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, state(o)), el = (id: string): FakeEl => page.els.get(id)!;
+    assert.equal(page.message, '');
+    await buttons(el('people')).find((b) => text(b) === 'Make admin')!.on.click();
+    return [/(Club|Office) name/.exec(text(el('settings')))![0], /Time zone(.*?) follow it;/.exec(text(el('settings')))![1], /change the (\w+)\./.exec(page.asked.at(-1)!)![1],
+      /\d+ of \d+ players?/.exec(text(el('world')))![0], el('sourcescard').hidden, el('files').textContent];
+  };
+  const there = 'https://hub.example.com/w/padel-pals', files = 'Server 0.1.0 · config office.yaml · the edits on this page go to office.overrides.yaml';
+  assert.deepEqual(await read({ theme: 'padel', page: there }), ['Club name', 'Match times, days and work hours', 'club', '1 of 12 players', true, 'Server 0.1.0']);
+  assert.deepEqual(await read({ theme: 'office', page: there }), ['Office name', 'Work hours and office days', 'office', '1 of 12 players', true, 'Server 0.1.0']);
+  // its board has an error: the card shows
+  assert.equal((await read({ theme: 'padel', page: there, error: 'the disk is full' }))[4], false);
+  assert.deepEqual(await read({ theme: 'padel' }), ['Club name', 'Match times, days and work hours', 'club', '1 of 12 players', false, files]);
+  assert.deepEqual(await read({ theme: 'office' }), ['Office name', 'Work hours and office days', 'office', '1 of 12 players', false, files]);
+  // the titles that the server writes
+  const titles = (theme: string): string[] => [...adminPage('n', { office: { name: 'Padel Pals' }, world: { theme } }).matchAll(/<h[12]>(Admin|Office admin|Invite [^<]*)<\/h[12]>/g)].map((m) => m[1]);
+  assert.deepEqual([titles('padel'), titles('office')], [['Admin', 'Invite friends'], ['Office admin', 'Invite your team']]);
+});
+
+test('the cards show only once the page has the office\'s state: someone who may not open it reads why, with no empty cards under it', async () => {
+  assert.match(PAGE, /<div id="msg" role="status"><\/div>\n<div id="cards" hidden>/);
+  // every card is in there
+  assert.equal(PAGE.slice(0, PAGE.indexOf('<div id="cards" hidden>')).includes('class="card"'), false);
+  const admin = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0);
+  assert.equal(admin.els.get('cards')!.hidden, false);
+  const tab = new Map([['office-admin-token', 'made-up-access-token']]), other = await open('', tab, T0, 403);
+  assert.match(other.message, /Only the office's admins can open this page/);
+  assert.equal(other.els.has('cards'), false, 'the cards stay as the page came: hidden');
+  // the refused sign-in is not kept: a reload takes a new one, which says so once they are an admin
+  assert.equal(tab.get('office-admin-token'), undefined);
+  assert.equal(new URL((await open('', tab, T0 + 60_000)).location.href).pathname, '/authorize');
+});
+
 test('an ended sign-in: the page signs in again by itself, once; not an admin: it says so', async () => {
   const tab = new Map([['office-admin-token', 'an-old-token']]);
   const first = await open('', tab, T0, 401);
@@ -257,9 +318,27 @@ test('an ended sign-in: the page signs in again by itself, once; not an admin: i
   tab.set('office-admin-token', 'another-token');
   const again = await open('', tab, T0 + 60_000, 401);
   assert.equal(again.location.href, 'https://office.example.com/admin');
-  assert.match(again.message, /Sign in to open the admin page/);
+  assert.equal(again.message, 'Sign in to open the admin page. Reload the page to try again.');
   const no = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, 403);
   assert.match(no.message, /Only the office's admins can open this page/);
+});
+
+test('a sign-in that ends while the page is open: the button that finds out says how to go on, and nothing on the page is lost', async () => {
+  const state = { server: { office: 'Test', version: '0', timezone: 'UTC', config: 'office.yaml', overrides: 'office.overrides.yaml' }, join: { account: 'northwind-studio', account_type: 'org', add_members: false, can_add: true }, sources: [], unmapped: [], rules: {}, ledger: [], people: [] };
+  const page = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, state, undefined, { '/admin/api/person': 401 });
+  const add = page.els.get('addperson')!, login = all(add).find((e) => e.tag === 'input')!;
+  login.value = 'dee-rao';
+  await buttons(add)[0].on.click();
+  assert.equal(text(page.els.get('msg')!), 'Your sign-in has ended. Reload the page, then press the button again.');
+  assert.deepEqual([login.value, page.location.href], ['dee-rao', 'https://office.example.com/admin']);
+});
+
+test('a sign-in whose code is not traded for a token: the page says why, in the sign-in service\'s words, and stops', async () => {
+  const tab = new Map<string, string>();
+  const state = new URL((await open('', tab, T0)).location.href).searchParams.get('state') || '';
+  const back = await open(`?code=c1&state=${state}`, tab, T0 + 60_000, undefined, undefined, { [ISSUER + '/token']: { error: 'invalid_grant', error_description: 'You are not in this world.' } });
+  assert.equal(back.message, 'The sign-in did not go through: You are not in this world. Reload the page to try again.');
+  assert.deepEqual([back.location.href, tab.get('office-admin-token')], ['https://office.example.com/admin', undefined]);
 });
 
 const JOIN = { account: 'northwind-studio', account_type: 'org', add_members: false, can_add: true };
@@ -301,12 +380,12 @@ test('Remove: any person or agent the page added, after a question; not the only
   assert.deepEqual([text(dee[0]), text(dee2[0])], ['dee-rao@dee-rao · dee-rao', 'dee-rao@dee-rao · dee-rao-2']);
   assert.equal(text(ben[0]), 'Ben Ito@ben-ito', 'one entry for a login: no id');
   await buttons(dee2).find((b) => text(b) === 'Remove')!.on.click();
-  assert.equal(page.asked.at(-1), 'Remove dee-rao from the office? Their sign-ins end now. If they join again, they come in as someone new: a new id, and none of their points, items or posts.');
+  assert.equal(page.asked.at(-1), 'Remove \u2068dee-rao\u2069 from the office? Their sign-ins end now. If they join again, they come in as someone new: a new id, and none of their points, items or posts.');
   assert.deepEqual(page.posts.at(-1), ['/admin/api/remove', { person: 'dee-rao-2' }]);
-  assert.equal(text(page.els.get('msg')!), 'Removed dee-rao');
+  assert.equal(text(page.els.get('msg')!), 'Removed \u2068dee-rao\u2069');
   assert.deepEqual(buttons(scout).map(text), ['Remove']);
   await buttons(scout)[0].on.click();
-  assert.equal(page.asked.at(-1), 'Remove the agent Scout? Its tokens stop working.');
+  assert.equal(page.asked.at(-1), 'Remove the agent \u2068Scout\u2069? Its tokens stop working.');
   assert.deepEqual(page.posts.at(-1), ['/admin/api/remove', { person: 'scout' }]);
 });
 
@@ -318,7 +397,7 @@ test('Remove, where every member joins at their first sign-in: the question says
   const page = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, state);
   const [, , dee] = rows(page.els.get('people')!);
   await buttons(dee).find((b) => text(b) === 'Remove')!.on.click();
-  assert.equal(page.asked.at(-1), 'Remove Dee Rao from the office? Their sign-ins end now. As a member of northwind-studio, they can join again at their next sign-in, but as someone new: a new id, and none of their points, items or posts.');
+  assert.equal(page.asked.at(-1), 'Remove \u2068Dee Rao\u2069 from the office? Their sign-ins end now. As a member of northwind-studio, they can join again at their next sign-in, but as someone new: a new id, and none of their points, items or posts.');
   assert.deepEqual(page.posts.at(-1), ['/admin/api/remove', { person: 'dee-rao' }]);
 });
 
@@ -337,7 +416,7 @@ test('a world whose hub keeps its people: the owner changes roles and takes anyo
   const [, ada, kim, dee] = rows(owner.els.get('people')!);
   assert.deepEqual([buttons(ada).map(text), buttons(kim).map(text), buttons(dee).map(text)], [[], ['Remove admin', 'Remove'], ['Make admin', 'Remove']]);
   await buttons(dee).find((b) => text(b) === 'Remove')!.on.click();
-  assert.equal(owner.asked.at(-1), 'Take Dee Rao out of the world? Their sign-ins end now, and the invite link no longer lets them in until an admin lets them back in. If they come back, they come in as someone new: a new id, and none of their points, items or posts.');
+  assert.equal(owner.asked.at(-1), 'Take \u2068Dee Rao\u2069 out of the world? Their sign-ins end now, and the invite link no longer lets them in until an admin lets them back in. If they come back, they come in as someone new: a new id, and none of their points, items or posts.');
   assert.deepEqual(owner.posts.at(-1), ['/admin/api/remove', { person: 'dee-rao' }]);
   // the people taken out at the hub, each with Let back in
   const out = owner.els.get('takenout')!;
@@ -347,9 +426,9 @@ test('a world whose hub keeps its people: the owner changes roles and takes anyo
   const [, eve] = rows(list);
   assert.equal(text(eve[0]), 'Eve Moss');
   await buttons(eve).find((b) => text(b) === 'Let back in')!.on.click();
-  assert.equal(owner.asked.at(-1), 'Let Eve Moss back in? They can join again with the invite link, as someone new.');
+  assert.equal(owner.asked.at(-1), 'Let \u2068Eve Moss\u2069 back in? They can join again with the invite link, as someone new.');
   assert.deepEqual(owner.posts.at(-1), ['/admin/api/back', { subject: 'acc-eve', name: 'Eve Moss' }]);
-  assert.match(text(owner.els.get('msg')!), /Let back in: Eve Moss can join again with the invite link/);
+  assert.match(text(owner.els.get('msg')!), /Let back in: \u2068Eve Moss\u2069 can join again with the invite link/);
 
   // another admin: no role changes, and players only
   const other = await open('', store, T0, state(hub(false)));
@@ -363,8 +442,8 @@ test('a world whose hub keeps its people: the owner changes roles and takes anyo
   ] })));
   const said = text(waits.els.get('takenout')!);
   assert.match(said, /The hub does not hear this page's changes yet\. They wait here, and reach it by themselves when it does; until then, someone taken out here cannot sign in\./);
-  assert.match(said, /Dee Rao \(not at the hub yet\)/);
-  assert.match(said, /Not at the hub yet: Kim Lee no longer an admin\. The hub hears it by itself\./);
+  assert.match(said, /\u2068Dee Rao\u2069 \(not at the hub yet\)/);
+  assert.match(said, /Not at the hub yet: \u2068Kim Lee\u2069 no longer an admin\. The hub hears it by itself\./);
   // it hears them, but did not answer now: the list is not known, and the page says to look again
   const silent = await open('', store, T0, state(hub(true, { removed: null })));
   assert.match(text(silent.els.get('takenout')!), /The hub did not answer: the people taken out there are not listed now\. Open the page again in a moment\./);
@@ -373,23 +452,56 @@ test('a world whose hub keeps its people: the owner changes roles and takes anyo
     refused: [{ name: 'Dee Rao', change: 'removed', why: 'Only the world\'s owner takes out an admin.', at: T0 - 60_000 }], list_only: ['kim-lee'],
   })));
   const notes = text(told.els.get('takenout')!);
-  assert.match(notes, /The hub did not take these changes of this page, and keeps these people as they were there: Dee Rao taken out \([^)]*\): Only the world's owner takes out an admin\./);
-  assert.match(notes, /Admins of this page only: Kim Lee\. At the hub they are players, so they cannot take people out or let them back in\. The owner can make them admins on the hub's page, or end their admin role here\./);
+  assert.match(notes, /The hub did not take these changes of this page, and keeps these people as they were there: \u2068Dee Rao\u2069 taken out \([^)]*\): Only the world's owner takes out an admin\./);
+  assert.match(notes, /Admins of this page only: \u2068Kim Lee\u2069\. At the hub they are players, so they cannot take people out or let them back in\. The owner can make them admins on the hub's page, or end their admin role here\./);
   // a world whose people are its own: no such card
   const own = await open('', store, T0, { ...state(hub(true)), members: undefined });
   assert.deepEqual(own.els.get('takenout')!.kids, []);
 });
 
+test('the AI card: the name that an admin types for their agent stays, with the cursor in it, when the page draws the card again', async () => {
+  const state = {
+    server: { office: 'Court Club', version: '0', timezone: 'UTC', config: 'office.yaml', overrides: 'office.overrides.yaml' }, unmapped: [], rules: {}, ledger: [], people: [], manager: null,
+    sources: [{ id: 'board', type: 'board', mode: 'live', running: true, last_sync: null, last_ok: null, events: 0, stats: {} }],
+    ai: { choice: null, checker: null, service: false, key_url: null, refused: null, name_max: 60, summary: null, colour: null, setup: { token: TOKEN_SHOWN } },
+  };
+  const page = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, state, undefined, { '/admin/api/manager': 409 });
+  const box = page.els.get('ai')!, field = (): FakeEl | undefined => all(box).find((e) => e.tag === 'input');
+  await buttons(box).find((b) => text(b) === 'Use my agent')!.on.click();
+  const typed = field()!;
+  let focused = 0;
+  Object.assign(typed, { value: 'Rosa', focus: () => { focused++; } });
+  Object.assign(page.document, { activeElement: typed });
+  // an action elsewhere on the page ends now, and its new state draws every card again
+  await buttons(page.els.get('sources')!).find((b) => text(b) === 'Sync now')!.on.click();
+  await tick();
+  assert.equal(page.calls.filter((u) => u === '/admin/api/state').length, 2, 'the state came in again');
+  assert.equal(field(), typed, 'the same field');
+  assert.equal(typed.value, 'Rosa');
+  assert.equal(focused, 1, 'and the cursor is in it again');
+  // somebody who types elsewhere keeps their cursor
+  Object.assign(page.document, { activeElement: null });
+  await buttons(page.els.get('sources')!).find((b) => text(b) === 'Sync now')!.on.click();
+  await tick();
+  assert.equal(focused, 1);
+  // the server refuses the name: it is still there to mend
+  await buttons(box).find((b) => text(b) === 'Make its token')!.on.click();
+  await tick();
+  assert.deepEqual(page.posts.at(-1), ['/admin/api/manager', { name: 'Rosa' }]);
+  assert.equal(field(), typed);
+});
+
 test('the AI card: at the top until an admin chooses; Use my agent names it, then shows its token once with the steps; its state, Cancel the token, New token, No AI and the undo buttons', async () => {
   const MCP = 'https://club.example.com/mcp', TOKEN = 'aot_madeUpManagerToken0123456789abcdef', NAME = 'Rosa\'s Claude';
   const setup = { mcp: MCP, prompt: managerPrompt('Court Club'), token: TOKEN_SHOWN, token_env: 'OFFICE_WORLD_TOKEN', ...setupLines(MCP) };
-  const ai: Record<string, unknown> = { choice: null, checker: null, service: false, key_url: null, refused: null, name_max: 60, summary: null, colour: { on: false, has: false, cleared: false, lines: 0, matches: true, by: null, agents: false }, setup };
+  const ai: Record<string, unknown> = { choice: null, checker: null, service: false, key_url: null, refused: null, name_max: 60, photos: 'the photos', news: 'New photos', summary: null, colour: { on: false, has: false, cleared: false, lines: 0, matches: true, by: null, agents: false }, setup };
   const state: Record<string, any> = { server: { office: 'Court Club', version: '0', timezone: 'UTC', config: 'office.yaml', overrides: 'office.overrides.yaml' }, sources: [], unmapped: [], rules: {}, ledger: [], people: [], ai, manager: null };
   const tab = new Map([['office-admin-token', 'made-up-access-token']]);
   const page = await open('', tab, T0, state, undefined, { '/admin/api/manager': { ok: true, id: 'm_1', name: NAME, token: TOKEN, prefix: TOKEN.slice(0, 10), mcp: MCP } });
   const card = page.els.get('aicard')!, box = page.els.get('ai')!;
   assert.equal(card.hidden, false);
   assert.equal(page.els.get('msg')!.placed, card, 'nobody chose: at the top of the page');
+  assert.equal(page.els.get('aiwhat')!.textContent, "AI reads the photos and writes the Game Master's weekly summary; some ways also add colour to match lines (the card says which). Without AI, people approve photos and the Game Master uses templates.");
   assert.match(text(box), /^Now no AI: people approve the photos, and the Game Master uses its templates\./);
   assert.deepEqual(buttons(box).map(text), ['Use my agent', 'No AI'], 'no key page and no AI service here');
   // an agent's colour is off here: the choice says that match lines then use the templates
@@ -408,7 +520,7 @@ test('the AI card: at the top until an admin chooses; Use my agent names it, the
   assert.equal(page.els.get('worldcard')!.placed, card, 'chosen: after the World card');
   // the steps, once: the token, the settings with it, the prompt without it, the loops
   const shown = text(box);
-  assert.match(shown, new RegExp(`^${NAME} reads proof photos and writes the Game Master's weekly summary: Ada Park's own AI agent, connected with Ada Park's token\\. Match lines use the templates: the server's owner has not turned on colour from agents\\.${NAME} has not called yet\\. No photo waits\\.`));
+  assert.match(shown, new RegExp(`^${NAME} reads the photos and writes the Game Master's weekly summary: Ada Park's own AI agent, connected with Ada Park's token\\. Match lines use the templates: the server's owner has not turned on colour from agents\\.${NAME} has not called yet\\. No photo waits\\.`));
   assert.ok(shown.includes('1. Connect it') && shown.includes('2. The prompt') && shown.includes('3. Let it run every 5 minutes'));
   // each round fresh, and what a loop that keeps its conversation keeps; Codex asks for the token, unshown
   assert.ok(shown.includes("Do not use a loop that keeps one conversation going, such as Claude Code's /loop in an open session: it keeps every photo and note it has read, and they can reach its next summary or colour."));
@@ -443,7 +555,7 @@ test('the AI card: at the top until an admin chooses; Use my agent names it, the
   assert.equal(page.asked.at(-1), `Make a new token for ${NAME}? The one it has now ends at once: put the new one in its settings.`);
   assert.deepEqual(page.posts.at(-1), ['/admin/api/manager', { name: NAME }]);
   await tick();
-  assert.ok(text(box).includes(`No call from ${NAME} since ${localTime('2026-12-02T10:02:00Z', 'UTC')}. New proofs wait for people until it calls. 1 photo waits (6 minutes).`), text(box).slice(0, 300));
+  assert.ok(text(box).includes(`No call from ${NAME} since ${localTime('2026-12-02T10:02:00Z', 'UTC')}. New photos wait for people until it calls. 1 photo waits (6 minutes).`), text(box).slice(0, 300));
   await buttons(box).find((b) => text(b) === 'I saved it: hide the token')!.on.click();
   // No AI ends the token, after a question
   await buttons(box).find((b) => text(b) === 'No AI')!.on.click();
@@ -455,7 +567,7 @@ test('the AI card: at the top until an admin chooses; Use my agent names it, the
   await tick();
   await buttons(box).find((b) => text(b) === 'No AI')!.on.click();
   await tick();
-  assert.match(text(box), /^Now the server's AI service reads proof photos and writes the Game Master's weekly summary, and adds colour to match lines\./);
+  assert.match(text(box), /^Now the server's AI service reads the photos and writes the Game Master's weekly summary, and adds colour to match lines\./);
   assert.deepEqual(buttons(box).map(text), ['Use my agent', 'Use my Anthropic key', 'No AI', 'Put the template back', 'Clear the colour']);
   // the undo says plainly what it reaches: the latest summary only; the colour of every match, running ones too
   assert.ok(text(box).includes(`The latest weekly summary was written by ${NAME}. Only the latest one can be put back: older summaries keep their text.`));
@@ -473,7 +585,7 @@ test('the AI card: at the top until an admin chooses; Use my agent names it, the
 test('the AI card shows a token only while it is the manager\'s: after another admin\'s New token, this page\'s next state hides it for good', async () => {
   const MCP = 'https://club.example.com/mcp', TOKEN = 'aot_madeUpManagerToken0123456789abcdef', NAME = 'Rosa\'s Claude';
   const setup = { mcp: MCP, prompt: managerPrompt('Court Club'), token: TOKEN_SHOWN, token_env: 'OFFICE_WORLD_TOKEN', ...setupLines(MCP) };
-  const ai: Record<string, unknown> = { choice: null, checker: null, service: false, key_url: null, refused: null, name_max: 60, summary: null, colour: null, setup };
+  const ai: Record<string, unknown> = { choice: null, checker: null, service: false, key_url: null, refused: null, name_max: 60, photos: 'the photos', news: 'New photos', summary: null, colour: null, setup };
   const state: Record<string, any> = { server: { office: 'Court Club', version: '0', timezone: 'UTC', config: 'office.yaml', overrides: 'office.overrides.yaml' }, sources: [], unmapped: [], rules: {}, ledger: [], people: [], ai, manager: null };
   const page = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, state, undefined, { '/admin/api/manager': { ok: true, id: 'm_1', name: NAME, token: TOKEN, prefix: TOKEN.slice(0, 10), mcp: MCP } });
   const box = page.els.get('ai')!;
@@ -498,7 +610,7 @@ test('the AI card shows a token only while it is the manager\'s: after another a
 test('a tab left open that shows a token reads the state again when it comes back into view: a token another admin ended goes without an action', async () => {
   const MCP = 'https://club.example.com/mcp', TOKEN = 'aot_madeUpManagerToken0123456789abcdef', NAME = 'Rosa\'s Claude';
   const setup = { mcp: MCP, prompt: managerPrompt('Court Club'), token: TOKEN_SHOWN, token_env: 'OFFICE_WORLD_TOKEN', ...setupLines(MCP) };
-  const ai: Record<string, unknown> = { choice: null, checker: null, service: false, key_url: null, refused: null, name_max: 60, summary: null, colour: null, setup };
+  const ai: Record<string, unknown> = { choice: null, checker: null, service: false, key_url: null, refused: null, name_max: 60, photos: 'the photos', news: 'New photos', summary: null, colour: null, setup };
   const state: Record<string, any> = { server: { office: 'Court Club', version: '0', timezone: 'UTC', config: 'office.yaml', overrides: 'office.overrides.yaml' }, sources: [], unmapped: [], rules: {}, ledger: [], people: [], ai, manager: null };
   const page = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, state, undefined, { '/admin/api/manager': { ok: true, id: 'm_1', name: NAME, token: TOKEN, prefix: TOKEN.slice(0, 10), mcp: MCP } });
   const box = page.els.get('ai')!, reads = () => page.calls.filter((u) => u === '/admin/api/state').length;
@@ -535,7 +647,7 @@ test('the AI card says why a world can have no manager, and is not there where t
   const none = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, { ...base, ai: null });
   assert.equal(none.els.get('aicard')!.hidden, true);
   const why = 'This world has no board, so it has no manager.';
-  const page = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, { ...base, manager: null, ai: { choice: 'none', checker: null, service: false, key_url: null, refused: why, name_max: 60, summary: null, colour: null, setup: {} } });
+  const page = await open('', new Map([['office-admin-token', 'made-up-access-token']]), T0, { ...base, manager: null, ai: { choice: 'none', checker: null, service: false, key_url: null, refused: why, name_max: 60, photos: 'the photos', news: 'New photos', summary: null, colour: null, setup: {} } });
   const box = page.els.get('ai')!;
   assert.ok(text(box).includes(why));
   assert.deepEqual(buttons(box).map(text), [], 'no Use my agent; No AI is chosen');

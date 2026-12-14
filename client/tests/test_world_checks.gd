@@ -3,15 +3,15 @@ extends Node
 ## pass through each of its views, then watch the match on its pitch and stop on the wide camera, the scorer up close
 ## and the replay's two angles, and close it; then the padel club: the padel game asked for as it starts (headless, its
 ## people are in at once, so it opens at once), its overview and the live match in the match view, by day and in the
-## evening; then the school's classroom, by day and in the evening. A headless run draws nothing, so there are no
-## pictures, and every frame rate is a number to show only. The error log (tests/error_log.gd) sorts the engine's
+## evening; then the school's classroom, by day and in the evening; then the office with a whole team in it, by day and
+## in the evening. A headless run draws nothing, so there are no pictures, and every frame rate is a number to show only. The error log (tests/error_log.gd) sorts the engine's
 ## errors: a shader's and a script's fail the on-device run, the others are listed. So a change to a world or the match
-## view that the device checks depend on fails here first, without a phone. Then the checks once more from the padel
-## club, as after a freeze in it (run_android.sh's one more try, decision 98): the soccer club is left out. The padel
-## club alone, and the classroom alone (run_android.sh's WORLDS: CI checks each world on its own emulator). A second
-## start of the soccer club alone (run_android.sh's WARM_START): its load and first view (headless, every start is
-## warm: nothing is built). And a check that waits says so while it waits (a line a minute on a device; here a line
-## every 0.1 s, on a clock that moves a fixed step a frame, and once on the real clock).
+## view that the device checks depend on fails here first, without a phone. Then the padel club alone, and the classroom
+## alone (run_android.sh's WORLDS: CI checks each world on its own emulator). A second start of the soccer club alone
+## (run_android.sh's WARM_START): its load and first view (headless, every start is warm: nothing is built). The check of
+## a first start's loads (one at a time, decision 98) notices loads that go past the queue. And a check that waits says
+## so while it waits (a line a minute on a device; here a line every 0.1 s, on a clock that moves a fixed step a frame,
+## and once on the real clock).
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_world_checks.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -20,7 +20,8 @@ const ErrorLog := preload("res://tests/error_log.gd")
 const PackIndex := preload("res://app/office/pack_index.gd")
 const VIEWS := ["club_overview_day", "club_broadcast_day", "club_bench_day", "club_broadcast_evening", "match_wide",
 	"match_close", "match_replay_side", "match_replay_goal", "padel_game", "padel_overview_day", "padel_match_day",
-	"padel_match_evening", "padel_overview_evening", "school_overview_day", "school_overview_evening"]
+	"padel_match_evening", "padel_overview_evening", "school_overview_day", "school_overview_evening",
+	"office_overview_day", "office_overview_evening"]
 ## The classroom's views and time, which a build without the school's pack (the open mirror) does not have
 var _school_here := PackIndex.has_pack("school")
 
@@ -40,19 +41,9 @@ func _ready() -> void:
 	_check(_views().all(func(v: String) -> bool: return wc.fps.has(v)),
 		"each view is held and its frames counted (%s)" % [wc.fps.keys()])
 	_check(wc.shots.is_empty(), "a headless run keeps no pictures")
-	_check(["club", "match", "padel", "all"].all(func(k: String) -> bool: return wc.timings.has(k))
+	_check(["club", "match", "padel", "office", "all"].all(func(k: String) -> bool: return wc.timings.has(k))
 		and wc.timings.has("school") == _school_here, "the times are kept (%s)" % [wc.timings])
 	_check(get_child_count() == 0, "the worlds are gone after the checks (%d nodes left)" % get_child_count())
-	var padel := WorldChecks.new()
-	padel.from = "padel"
-	await padel.run(self)
-	_check(padel.checks > 5 and padel.failed == 0, "from the padel club, they pass (%d checks, %d failed)" % [
-		padel.checks, padel.failed])
-	_check(padel.fps.keys() == _views().filter(func(v: String) -> bool: return v.begins_with("padel_") or v.begins_with("school_")),
-		"from the padel club: its views and the classroom's only (%s)" % [padel.fps.keys()])
-	_check(padel.timings.has("padel") and padel.timings.has("school") == _school_here and not padel.timings.has("club")
-		and not padel.timings.has("match"), "and their times only (%s)" % [padel.timings])
-	_check(get_child_count() == 0, "the padel club is gone after them (%d nodes left)" % get_child_count())
 	var only := WorldChecks.new()
 	only.worlds = ["padel"]
 	await only.run(self)
@@ -74,14 +65,14 @@ func _ready() -> void:
 			"without the school's pack (the open mirror), the classroom alone checks nothing and fails nothing")
 	_check(get_child_count() == 0, "the classroom is gone after them (%d nodes left)" % get_child_count())
 	var again := WorldChecks.new()
-	again.from = "soccer"
-	again.warm = true
+	again.warm = "soccer"
 	await again.run(self)
 	_check(again.checks >= 3 and again.failed == 0, "a warm second start of the soccer club: %d checks, %d failed"
 		% [again.checks, again.failed])
 	_check(again.fps.keys() == ["club_overview_warm"] and again.timings.has("soccer_warm")
 		and not again.timings.has("club"), "its load and first view only (%s, %s)" % [again.fps.keys(), again.timings])
 	_check(get_child_count() == 0, "the club is gone after it (%d nodes left)" % get_child_count())
+	await _first_start()
 	# A check that waits in vain gives up in time, and says it still waits as it waits, but never more often than
 	# say_every_ms. It reads its clock once a frame, and a busy machine's frames can be long (with frames of 200 ms, two
 	# lines fit in 0.45 s, not three), so these waits keep a clock that moves a fixed step a frame (the engine's frame
@@ -114,6 +105,58 @@ func _ready() -> void:
 		"no shader or script error while they ran (%s)" % [errs])
 	print("test_world_checks: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The check of a first start's loads (_until_in), on a computer: an office told to load as a phone's first start does.
+## Headless it loads on the main thread, not in the queue, so the check must fail, though nothing froze.
+func _first_start() -> void:
+	Feed.load_file(WorldChecks.OFFICE_DEMO)
+	Feed.apply_snapshot(WorldChecks._team(Feed.snapshot))
+	Bench.args["spread-loads"] = "off"
+	var world := WorldTheme.instantiate(Feed.office())
+	add_child(world)
+	var wc := WorldChecks.new()
+	wc._host = self
+	print("test_world_checks: the next two FAIL lines belong to a check that must fail")
+	var loaded: bool = await wc._until_in(world, "an office beside the queue")
+	_check(loaded and wc.checks == 3 and wc.failed == 2, "a first start whose loads do not go through the queue is noticed "
+		+ "(%d checks, %d failed)" % [wc.checks, wc.failed])
+	var names := func(of: Office) -> Array:
+		return Array(WorldChecks._loads_of(of)).map(func(path: String) -> String: return path.get_file().get_basename())
+	var want: Array = names.call(world)
+	var pets := WorldChecks._of_kind("pet").map(func(ref: String) -> String: return ref.get_slice(":", 1))
+	var people := WorldChecks._of_kind("person").map(func(ref: String) -> String: return ref.get_slice(":", 1))
+	var rest := want.slice(world.floors_shown.size())
+	_check(want.size() > rest.size() and rest.size() == people.size() + pets.size()
+		and rest.slice(0, people.size()).all(func(n: String) -> bool: return n in people)
+		and rest.slice(people.size()).all(func(n: String) -> bool: return n in pets),
+		"it wants the floors, then each character once, then each pet once (%s)" % [want])
+	AppQuit._loads = {"a": {}, "b": {}, "c": {}}
+	AppQuit.status_of = func(path: String) -> int:
+		return ResourceLoader.THREAD_LOAD_LOADED if path == "c" else ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	AppQuit._turn = "a"
+	wc._count_loads()
+	AppQuit._loads.clear()
+	AppQuit._turn = ""
+	wc._count_loads()
+	AppQuit.status_of = Callable(ResourceLoader, "load_threaded_get_status")
+	_check(wc._most == 2 and wc._turns == PackedStringArray(["a"]),
+		"it counts the loads that run at once (%d), and the turns (%s)" % [wc._most, wc._turns])
+	Bench.args.erase("spread-loads")
+	world.free()
+	# a club: its ground and the one model all its people share; the classroom: the room, and a model for each child and
+	# the teacher
+	for of: Array in [[WorldChecks.SOCCER_DEMO, "ground", 2], [WorldChecks.PADEL_DEMO, "club", 2],
+			[WorldChecks.SCHOOL_DEMO, "classroom", 10]]:
+		if of[1] == "classroom" and not _school_here:
+			continue
+		Feed.load_file(of[0])
+		var club := WorldTheme.instantiate(Feed.office())
+		add_child(club)
+		await wc._until(club.people_in, 30.0)
+		want = names.call(club)
+		_check(want.size() == of[2] and want[0] == of[1], "what a first start of %s loads: %s" % [of[1], want])
+		club.free()
 
 
 ## The views a run holds: the classroom's only where the school's pack is.

@@ -9,16 +9,17 @@
 // milestones and the office's feed:
 //   1. the app signs in as Alice, goes live and opens the soccer club; the HUD's match card shows the server's next
 //      match (the calendar's slot) with its teams, and the card holds the Watch button
-//   2. Alice plays now (the admin action): the button turns live and opens the match live on the club's pitch (the
-//      stadium's pitch node), its people taken from the crowd, in the shop's match kit: their side's shirt with their
-//      number (Alice's own shirt's 7), the keepers in colours of their own, the people's own soccer gear from the
-//      feed's shop (Alice's golden boots and headband, Bob's boots and wristbands; keeper's gloves in goal only), the
-//      rest off (Bob's cap), the bots in the shirt only
+//   2. Alice plays now (the admin action): the card has the live score, and the match plays on the club's pitch (the
+//      stadium's pitch node) by itself, its people taken from the crowd; the button turns live and opens the watch on
+//      it, with the same players, in the shop's match kit: their side's shirt with their number (Alice's own shirt's 7),
+//      the keepers in colours of their own, the people's own soccer gear from the feed's shop (Alice's golden boots and
+//      headband, Bob's boots and wristbands; keeper's gloves in goal only), the rest off (Bob's cap), the bots in the
+//      shirt only
 //   3. live, each moment shows in order and never before its time, each goal with the server's score; at full time
 //      the score is the server's, and so is the player of the match; the Game Master's lines (the match's
 //      `commentary`) show as captions, in order, never before their moment
-//   4. the match card's button watches it again from the start, faster: the same moments, score and player of the
-//      match, and the captions again
+//   4. the match card has the result, and its button watches the match again from the start, faster: the same moments,
+//      score and player of the match, and the captions again
 //   5. no token in any log or report
 //
 // A match plays in about 3 to 4 minutes, in real time: the test takes about 6. macOS only, like e2e_connect.mjs: the
@@ -290,14 +291,19 @@ async function main() {
   if (!check(live?.state === 'live' && live.kind === 'now' && live.timeline?.length > 20, 'the server plays the match live',
     JSON.stringify(live)?.slice(0, 300))) return;
   const button = await alice.waitFor(named('soccer_e2e_live_button'), 60_000);
-  check(button?.id === live.id && button.head === 'LIVE NOW' && button.in_card === true && button.text.includes('live'),
-    'the card says LIVE NOW and its button watches it live', JSON.stringify(button) + failed());
+  check(button?.id === live.id && button.head === 'LIVE NOW' && /^0 – 0( · \d+')?$/.test(button.when) && button.in_card === true
+    && button.text.includes('live'), 'the card says LIVE NOW, with the score so far, and its button watches it live',
+  JSON.stringify(button) + failed());
+  const lineUp = live.home.players.length + live.away.players.length;
+  const pitch = await alice.waitFor(named('soccer_e2e_pitch'), 100_000);
+  check(pitch?.id === live.id && pitch.players === lineUp && pitch.held === lineUp,
+    `it plays on the club's pitch with nothing to press, its ${lineUp} players taken from the crowd (from ${pitch?.t} s on)`,
+    JSON.stringify(pitch) + failed());
   const open = await alice.waitFor(named('soccer_e2e_open'), 60_000);
   const opened = alice.milestones().find(named('soccer_open', (m) => m.match === live.id && m.live));
-  const lineUp = live.home.players.length + live.away.players.length;
   check(open?.id === live.id && open.live === true && open.in_club === true && open.on_pitch === true && open.held === lineUp
-    && open.teams.join() === [live.home.name, live.away.name].join() && opened?.in_club === true,
-  `it opens live on the stadium's pitch, its ${lineUp} players (the people and the club's bots) taken from the crowd`,
+    && open.same_players === true && open.teams.join() === [live.home.name, live.away.name].join() && opened?.in_club === true,
+  `its watch opens live on the stadium's pitch, with the same ${lineUp} players (the people and the club's bots)`,
   JSON.stringify(open) + failed());
   const kitsWrong = kitsDiffer(open?.kits || {}, live);
   check(!kitsWrong, "the players in the shop's match kit: shirts, numbers, keepers, each person's own soccer gear", kitsWrong);
@@ -323,8 +329,8 @@ async function main() {
 
   // 4. again, from the card's button
   const again = await alice.waitFor(named('soccer_e2e_again_button'), 60_000);
-  check(again?.id === live.id && again.head === 'NEXT MATCH' && !again.text.includes('live'),
-    'after it, the card shows the next match again and its button watches the last one', JSON.stringify(again) + failed());
+  check(again?.id === live.id && again.head === 'FULL TIME' && again.when === done.score.join(' – ') && !again.text.includes('live'),
+    'after it, the card shows its result and its button watches it again', JSON.stringify(again) + failed());
   const reopen = await alice.waitFor(named('soccer_e2e_again_open'), 60_000);
   check(reopen?.id === live.id && reopen.live === false && reopen.in_club === true && reopen.on_pitch === true && reopen.t <= 0
     && reopen.best === done.best, 'it opens again on the pitch, from the start', JSON.stringify(reopen) + failed());

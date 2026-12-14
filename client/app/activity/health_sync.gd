@@ -206,9 +206,8 @@ func delete_all() -> void:
 	if consent() == "yes":
 		await stop()
 	# what stays (spec/docs/privacy.md, item 8): the coins and XP, and the proof posts without the activity
-	_said(true, ("Deleted: %d day%s and %d photo%s. What stays: your coins and XP, and your proof posts as \"Deleted proof\", "
-		+ "with the time you posted them, any \"approved\" mark and other people's replies.") % [n, "" if n == 1 else "s", p,
-		"" if p == 1 else "s"])
+	_said(true, "Deleted: %d day%s and %d photo%s. What stays: " % [n, "" if n == 1 else "s", p, "" if p == 1 else "s"]
+		+ WorldWords.of("your coins and XP, and your proof posts as \"Deleted proof\", with the time you posted them, any \"approved\" mark and other people's replies."))
 
 
 ## Health Connect's own page for this app (or its store page, to install or update it).

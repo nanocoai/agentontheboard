@@ -8,6 +8,7 @@ extends Node3D
 ## close-ups; and shake on impacts. TV mode takes no input and never zooms in or shakes.
 
 signal picked(screen_pos: Vector2)   ## a click or tap that did not drag (under 5 px)
+signal used(how: String)             ## the person moved the camera: "drag" (it turned) or "zoom" (the wheel, a pinch)
 
 const INTRO_S := 3.4
 const INTRO_DIST := 110.0
@@ -281,9 +282,7 @@ func _place(dt: float) -> void:
 	var now := _t
 	var tgt := _tgt + _user_pan
 	var dist := _dist * _user_zoom * _mob_z
-	var yaw := _user_yaw
-	if not _hold:
-		yaw += sin(now * float(SWAY["speed"])) * (float(FIT_DRIFT["sway"]) if tv else float(SWAY["amp"]))
+	var yaw := _user_yaw + _sway()
 	if tv and now > _intro and not _hold:
 		var k := minf(1.0, (now - _intro) / 8.0)
 		var m := 0.5 if OS.has_feature("mobile") else 1.0
@@ -293,8 +292,9 @@ func _place(dt: float) -> void:
 		following = null
 	if following != null and not tv:
 		var rule: Dictionary = _rules.get("follow", {})
-		tgt = following.global_position + _v3(rule.get("target_offset", [0, 0.9, 0]))
-		dist = float(rule.get("dist", 15.0)) * _user_zoom
+		var at := _person_frame(_v3(rule.get("target_offset", [0, 0.9, 0])), float(rule.get("dist", 15.0)))
+		tgt = following.global_position + at["target"]
+		dist = float(at["dist"])
 	if now < _intro:
 		var k := _ease_io(now / _intro)
 		dist = lerpf(INTRO_DIST, dist, k)
@@ -341,6 +341,11 @@ func _place(dt: float) -> void:
 		_attrs.dof_blur_near_transition = 4.0
 
 
+## The idle sway's turn now; none while the picture is held still.
+func _sway() -> float:
+	return 0.0 if _hold else sin(_t * float(SWAY["speed"])) * (float(FIT_DRIFT["sway"]) if tv else float(SWAY["amp"]))
+
+
 ## The room view's framing of its points for this screen, lens, direction (the person's turn too) and HUD (CameraFit),
 ## worked out again when one of them changes (a turn of the phone, a resize, a pill that comes or goes).
 func _room_frame(tgt: Vector3, dist: float) -> Dictionary:
@@ -364,6 +369,18 @@ func _room_frame(tgt: Vector3, dist: float) -> Dictionary:
 ## True while a room view frames its points (view_room with `fit`): the HUD makes room for them (HudRoom).
 func frames_room() -> bool:
 	return not tv and following == null and not room_view.is_empty() and not _room_fit.is_empty()
+
+
+## Where the camera looks while it follows a person (from their feet) and from how far, the viewer's zoom in it: here
+## the layout's own offset and distance, so they stand in the middle of the screen.
+func _person_frame(offset: Vector3, dist: float) -> Dictionary:
+	return {"target": offset, "dist": dist * _user_zoom}
+
+
+## True while a followed person keeps off the HUD and an open card (WorldCamera, on a phone): the HUD says where these
+## are (HudRoom.around_person).
+func frames_person() -> bool:
+	return false
 
 
 ## A framed room on a portrait screen is seen along the room camera's own heading (its layout `position` to `target`;
@@ -403,19 +420,22 @@ func _unhandled_input(event: InputEvent) -> void:
 				if mb.pressed:
 					var down := mb.button_index == MOUSE_BUTTON_WHEEL_DOWN
 					_user_zoom = clampf(_user_zoom * (1.08 if down else 0.92), WHEEL_ZOOM.x, WHEEL_ZOOM.y)
+					used.emit("zoom")
 	elif event is InputEventMouseMotion and not _drag.is_empty() and _touches.is_empty():
 		var mm := event as InputEventMouseMotion
 		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			_drag["moved"] = float(_drag["moved"]) + absf(mm.relative.x) + absf(mm.relative.y)
+			_dragged(absf(mm.relative.x) + absf(mm.relative.y))
 			_user_yaw = clampf(_user_yaw - mm.relative.x * DRAG_YAW, -YAW_LIMIT, YAW_LIMIT)
 	elif event is InputEventMagnifyGesture:
 		var g := event as InputEventMagnifyGesture
 		_user_zoom = clampf(_user_zoom / maxf(g.factor, 0.01), PINCH_ZOOM.x, PINCH_ZOOM.y)
+		used.emit("zoom")
 	elif event is InputEventPanGesture:
 		# a trackpad's two-finger scroll: up and down zoom, sideways turns
 		var pg := event as InputEventPanGesture
 		_user_zoom = clampf(_user_zoom * (1.0 + pg.delta.y * 0.02), WHEEL_ZOOM.x, WHEEL_ZOOM.y)
 		_user_yaw = clampf(_user_yaw - pg.delta.x * DRAG_YAW * 6.0, -YAW_LIMIT, YAW_LIMIT)
+		used.emit("zoom")
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
@@ -447,6 +467,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var n := _pinch_of()
 			var s := 32.0 * _user_zoom * _mob_z / maxf(200.0, get_viewport().get_visible_rect().size.y)
 			_user_zoom = clampf(_user_zoom * float(_pinch["d"]) / float(n["d"]), PINCH_ZOOM.x, PINCH_ZOOM.y)
+			used.emit("zoom")
 			var fw := -_dir.rotated(Vector3.UP, _cam_yaw)
 			fw.y = 0.0
 			fw = fw.normalized()
@@ -457,8 +478,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			_user_pan.z = clampf(_user_pan.z, PAN_Z.x, PAN_Z.y)
 			_pinch = n
 		elif not _drag.is_empty():
-			_drag["moved"] = float(_drag["moved"]) + absf(sd.relative.x) + absf(sd.relative.y)
+			_dragged(absf(sd.relative.x) + absf(sd.relative.y))
 			_user_yaw = clampf(_user_yaw - sd.relative.x * DRAG_YAW, -YAW_LIMIT, YAW_LIMIT)
+
+
+## A drag moved by `px` more. One of less than TAP_PX is a click; from there on it turns the camera (used).
+func _dragged(px: float) -> void:
+	var was := float(_drag["moved"])
+	_drag["moved"] = was + px
+	if was < TAP_PX and was + px >= TAP_PX:
+		used.emit("drag")
 
 
 func _pinch_of() -> Dictionary:

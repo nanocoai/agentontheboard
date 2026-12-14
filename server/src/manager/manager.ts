@@ -24,8 +24,9 @@ export const MANAGER_WAIT_MS = 30 * 60_000;
 export const MANAGER_NAME_MAX = 60;
 /** A call's time is written at most this often (a call every few seconds writes once a minute). */
 const CALL_NOTE_MS = 60_000;
-/** The characters of a manager's name: letters, digits, spaces and plain punctuation (it shows in the proofs' words). */
-const NAME_CHARS = /^[\p{L}\p{M}0-9 .,'’&–-]+$/u;
+/** The characters of a manager's name: letters, digits, spaces and plain punctuation (it shows in the proofs' words),
+ *  and the joiners every other name keeps (ZWNJ U+200C in Persian names, ZWJ U+200D). */
+const NAME_CHARS = /^[\p{L}\p{M}0-9 .,'’&–\u200c\u200d-]+$/u;
 /** make()'s refusal in a world that does not hear when a person is removed where its people are kept (runtime.ts,
  *  hearsRemovals): the token could not end when its admin leaves. */
 export const NO_REMOVALS = 'This world cannot have a manager yet. Its people are kept on its hub, and the world does not hear yet when someone is removed there, so it could not stop that person\'s manager.';

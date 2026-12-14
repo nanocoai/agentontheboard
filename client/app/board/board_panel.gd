@@ -4,6 +4,11 @@ extends Sheet
 ## their pages, a thread with its replies, and a new thread (with Ask and @-mentions). In a thread: reply, Approve
 ## (only on a thread that asks the viewer: the board's can.approve), Resolve and Reopen.
 ##
+## A proof (somebody's activity with a photo, in a world that counts activity) says so in the list with where it stands,
+## and its thread starts with its card (ProofCard): the photo, the facts, and what Approve does; Approve says what it
+## counts, and an admin may Reject it. The photo is read with the viewer's sign-in only while its thread is open here, for
+## who may see it, and is let go with the thread or the panel (ProofPhoto): nothing of it is kept on the device.
+##
 ## Posts are the board's Markdown, drawn safe (BoardMarkdown): the first POST_CHARS characters of a post, more when
 ## asked; a thread's newest REPLIES_SHOWN replies, earlier ones when asked (added above the ones drawn, which stay);
 ## and the posts' text a few at a time across frames, each label laid out once at its width, so no thread holds the
@@ -24,13 +29,20 @@ const REPLIES_SHOWN := 20     ## the newest replies drawn at first; "Show earlie
 const FRAME_US := 6000        ## time for drawing posts' text in one frame
 const LIVE_WAIT_S := 1.0      ## a burst of board events loads once, this long after the first
 const POLL_S := 30.0
-const SHORT := {"waiting": "Waiting", "mentions": "Mentions", "open": "Open", "all": "All"}   ## the filters on a phone
+const REJECT_S := 5.0         ## Reject asks for a second press within this long: it cannot be undone
+const NEVER := -1.0e6
+const SHORT := {"waiting": "Waiting", "mentions": "Mentions", "open": "Open", "all": "All"}   ## the filters, short (_short)
 const EMPTY := {"waiting": "✅  Nothing on the board waits on you.", "mentions": "Nobody asked or @-mentioned you here yet.",
 	"open": "No open threads. Start one with ✏️ New thread.", "all": "The board is empty. Start the first thread."}
+
+## A proof in the list, by its state: the board page's tag and its colour.
+const PROOF_TAGS := {"checking": ["checking the photo", Ui.CYAN], "held": ["waits for approval", Ui.GOLD], "approved": ["counts", Ui.UP],
+	"rejected": ["rejected", Ui.RED], "deleted": ["deleted", Ui.DIM]}
 
 static var _fonts := {}
 
 var state: BoardState
+var photo: ProofPhoto         ## the open proof's photo
 var view := "list"            ## list, thread or new
 
 var _arg := ""
@@ -48,6 +60,10 @@ var _replies_box: VBoxContainer
 var _earlier_btn: Button
 var _reply_edit: TextEdit
 var _approve_btn: Button
+var _reject_btn: Button
+var _reject_at := NEVER       ## when Reject was pressed: a second press within REJECT_S rejects
+var _proof_card: ProofCard
+var _proofs_sig := ""         ## the viewer's proofs in the feed (ProofWaits), as the board was last read
 var _send_btn: Button
 var _write_err: Label
 var _count_l: Label
@@ -71,10 +87,16 @@ func setup(arg: String) -> void:
 func _ready() -> void:
 	if state == null:
 		state = hud.board if hud != null and hud.board != null else BoardState.new(Link.board)
+	if photo == null:
+		photo = ProofPhoto.new(Link.board_file)
+	photo.changed.connect(_sync_proof)
 	state.changed.connect(_on_state)
 	Feed.event_arrived.connect(_on_event)
+	_proofs_sig = ProofWaits.signature()
 	Feed.changed.connect(func(sections: PackedStringArray) -> void:
-		if "waits" in sections:
+		var sig := ProofWaits.signature()
+		if "waits" in sections or sig != _proofs_sig:   # a proof that is rejected makes no board event
+			_proofs_sig = sig
 			_live("*"))
 	Layout.changed.connect(_on_layout)
 	super._ready()
@@ -102,7 +124,14 @@ func _first_filter() -> String:
 	return kept if kept is String and kept in BoardState.FILTERS else "open"
 
 
+## The panel goes, and the photo with it.
+func _exit_tree() -> void:
+	photo.drop()
+
+
 func build() -> void:
+	if view != "thread" or photo.thread != state.thread_id:
+		photo.drop()
 	_queue.clear()
 	_drawn_id = ""
 	_drawn_posts.clear()
@@ -111,6 +140,9 @@ func build() -> void:
 	_earlier_btn = null
 	_reply_edit = null
 	_approve_btn = null
+	_reject_btn = null
+	_reject_at = NEVER   # a press on one proof never counts for the next
+	_proof_card = null
 	_send_btn = null
 	_write_err = null
 	_count_l = null
@@ -188,10 +220,10 @@ func _build_list() -> void:
 			rebuild()
 			state.load_list())
 		return
-	var bar := HFlowContainer.new()
+	var bar: Container = HFlowContainer.new() if Layout.phone else HBoxContainer.new()
 	bar.name = "Filters"
-	bar.add_theme_constant_override("h_separation", 6)
-	bar.add_theme_constant_override("v_separation", 6)
+	for gap: String in ["separation", "h_separation", "v_separation"]:
+		bar.add_theme_constant_override(gap, 6)
 	for f: String in BoardState.FILTERS:
 		if f in ["waiting", "mentions"] and state.me().is_empty():
 			continue   # a guest: nothing waits on them
@@ -199,24 +231,41 @@ func _build_list() -> void:
 		b.name = "Filter_" + f
 		b.toggle_mode = true
 		b.button_pressed = f == state.filter
+		if _short() and not Layout.phone:
+			b.tooltip_text = String(BoardState.LABELS[f])
 		bar.add_child(b)
-	var nb: Button = null
+	var add: Array[Button] = []
 	if state.can_write():
+		if _posts_proof():
+			var pb := Ui.button(WorldWords.of("📸  Post proof"), "Button", func() -> void: hud.open_panel("proof"))
+			pb.name = "PostProof"
+			pb.tooltip_text = "Activity your phone did not record: a photo of a watch, a machine or a match sheet"
+			add.append(pb)
 		var draft := not state.draft_title.strip_edges().is_empty() or not state.draft_body.strip_edges().is_empty()
-		nb = Ui.button("✏️  New thread" + ("  (draft)" if draft else ""), "Mint", compose)
+		var nb := Ui.button("✏️  New thread" + ("  (draft)" if draft else ""), "Mint", compose)
 		nb.name = "NewThread"
 		nb.tooltip_text = WorldWords.of("Start a thread: everyone in the office can read it")
-	if Layout.phone:   # across the bottom, in reach of a thumb: New thread, then the filters as a tab bar
-		bar.alignment = FlowContainer.ALIGNMENT_CENTER
-		if nb != null:
-			footer.add_child(nb)
+		add.append(nb)
+	var both: HBoxContainer = null   # Post proof and New thread
+	if not add.is_empty():
+		both = Ui.hbox(8)
+		for b in add:
+			if Layout.phone:
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			both.add_child(b)
+	if Layout.phone:   # across the bottom, in reach of a thumb: the two buttons, then the filters as a tab bar
+		(bar as HFlowContainer).alignment = FlowContainer.ALIGNMENT_CENTER
+		if both != null:
+			footer.add_child(both)
 		footer.add_child(bar)
-	elif nb != null:   # the filters and the button on one line, under the title
-		var line := Ui.hbox(8)
+	elif both != null:   # the filters and the buttons on one line under the title; the buttons go under the filters,
+		var line := HFlowContainer.new()   # together, when they do not fit
+		line.add_theme_constant_override("h_separation", 8)
+		line.add_theme_constant_override("v_separation", 6)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(bar)
-		line.add_child(nb)
+		line.add_child(both)
 		head.add_child(line)
 	else:
 		head.add_child(bar)
@@ -230,9 +279,8 @@ func _build_list() -> void:
 			# the mentions filter reads a few hundred threads a page: a page may be empty and still have a next
 			body.add_child(Sheet.none(String(EMPTY.get(state.filter, "")) if state.next.is_empty()
 				else "Nothing here in the newest threads."))
-	var side := state.my_side()
 	for t: Dictionary in state.threads:
-		body.add_child(_row(t, side))
+		body.add_child(_row(t))
 	if not state.next.is_empty():
 		var more := Ui.button("Show more" if not state.threads.is_empty() else "Look further back", "Ghost")
 		more.name = "ShowMore"
@@ -246,12 +294,23 @@ func _build_list() -> void:
 
 func _list_subtitle() -> String:
 	var office := BoardState.text_of(state.info.get("office"))
-	return ("%s · " % office if not office.is_empty() else "") + WorldWords.of("people and their agents ask, answer and decide here")
+	return WorldWords.sentence(("%s · " % WorldWords.name_in(office) if not office.is_empty() else "") + WorldWords.of("people and their agents ask, answer and decide here"))
 
 
-## A filter's button: its name (short on a phone, so the four fit on one line), Waiting on me with its count.
+## Whether the list offers "Post proof": a person of a world that counts real activity, with the app around the panel.
+func _posts_proof() -> bool:
+	return hud != null and state.can_write() and ActivityApi.counts(Feed.office()) \
+		and BoardState.text_of(state.me().get("kind")) != "agent"
+
+
+## Short names for the filters, so that they fit on one line: on a phone, and beside Post proof and New thread.
+func _short() -> bool:
+	return Layout.phone or _posts_proof()
+
+
+## A filter's button: its name, Waiting on me with its count.
 func _filter_text(f: String) -> String:
-	var t := String((SHORT if Layout.phone else BoardState.LABELS)[f])
+	var t := String((SHORT if _short() else BoardState.LABELS)[f])
 	var gap := " " if Layout.phone else "  "
 	if f == "waiting":
 		var c := state.count_text()
@@ -270,16 +329,25 @@ func _list_signature() -> String:
 	for t: Dictionary in state.threads:
 		parts.append("%s|%s|%s|%s|%s|%s" % [t.get("id", ""), t.get("updated_at", ""), t.get("state", ""), t.get("replies", 0),
 			t.get("title", ""), ",".join(_ids(t.get("waiting_on")))])
+		if not BoardState.proof_of(t).is_empty():
+			parts.append("%s|%s" % [BoardState.proof_of(t).get("state"), _waits_on_me(t)])
 	return "\n".join(parts)
 
 
-func _row(t: Dictionary, side: String) -> Control:
-	var mine := BoardState.waits_on(t, side)
-	var resolved := BoardState.text_of(t.get("state")) == "resolved"
+## Whether a thread waits on the viewer: it asks them, or it is a proof held for their Approve (a list has no can.approve:
+## the viewer's feed says which).
+func _waits_on_me(t: Dictionary) -> bool:
+	return BoardState.waits_on(t, state.my_side()) \
+		or (BoardState.text_of(BoardState.proof_of(t).get("state")) == "held" and ProofWaits.waits_on_me(BoardState.text_of(t.get("id"))))
+
+
+func _row(t: Dictionary) -> Control:
+	var mine := _waits_on_me(t)
+	var resolved := BoardState.text_of(t.get("state")) == "resolved" and not BoardState.proof_waits(t)
 	var id := BoardState.text_of(t.get("id"))
 	var v := Ui.vbox(3)
 	var top := Ui.hbox(8)
-	var tl := Ui.label(BoardState.text_of(t.get("title")), "Heading", true)
+	var tl := Ui.label(WorldWords.sentence_line(BoardState.text_of(t.get("title"))), "Heading", true)
 	tl.add_theme_font_size_override("font_size", 15)
 	tl.max_lines_visible = 2
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -293,7 +361,7 @@ func _row(t: Dictionary, side: String) -> Control:
 		chip = "⏳  Waiting on you"
 		colour = Ui.GOLD
 	elif not _people(t.get("waiting_on")).is_empty():
-		chip = "⏳  Waiting on " + ", ".join(_names(t.get("waiting_on")))
+		chip = WorldWords.sentence("⏳  Waiting on " + ", ".join(_names(t.get("waiting_on"))))
 	if not chip.is_empty():
 		var c := Ui.label(chip, "Small")
 		c.name = "Chip"
@@ -303,24 +371,36 @@ func _row(t: Dictionary, side: String) -> Control:
 	v.add_child(top)
 	var meta := Ui.label(_meta(t), "Small", true)
 	meta.add_theme_color_override("font_color", Ui.MUTED)
-	v.add_child(meta)
+	var tag: Array = PROOF_TAGS.get(BoardState.text_of(BoardState.proof_of(t).get("state")), [])
+	if tag.is_empty():
+		v.add_child(meta)
+	else:
+		var line := Ui.hbox(8)
+		var says := Ui.label(WorldWords.of("proof · %s", [String(tag[0])]), "Small")
+		says.name = "ProofTag"
+		says.add_theme_color_override("font_color", tag[1])
+		says.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		line.add_child(says)
+		meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(meta)
+		v.add_child(line)
 	var box := Ui.panel("RowHot" if mine else "Row", v)
 	box.name = "Thread_" + id
 	box.tooltip_text = "Open the thread"
-	_clickable(box, open_thread.bind(id))
+	Sheet.on_tap(box, open_thread.bind(id))
 	return box
 
 
 ## "Alice asks Bob, Carol · 3 replies · 2 h ago".
 func _meta(t: Dictionary) -> String:
 	var asks := _names(t.get("ask"))
-	var parts := PackedStringArray([_name(t.get("author")) + (" asks " + ", ".join(asks) if not asks.is_empty() else "")])
+	var parts := PackedStringArray([WorldWords.name_in(_name(t.get("author"))) + (" asks " + ", ".join(asks) if not asks.is_empty() else "")])
 	var n := BoardState.number_of(t.get("replies"))
 	parts.append("no replies" if n == 0 else "1 reply" if n == 1 else "%d replies" % n)
 	var ago := _ago(BoardState.text_of(t.get("updated_at")))
 	if not ago.is_empty():
 		parts.append(ago)
-	return " · ".join(parts)
+	return WorldWords.sentence(" · ".join(parts))
 
 
 # --- a thread ----------------------------------------------------------------------------------------------------
@@ -348,12 +428,12 @@ func _thread_titles() -> void:
 		return
 	var parts := PackedStringArray()
 	var asks := _names(t.get("ask"))
-	parts.append(_name(t.get("author")) + (" asks " + ", ".join(asks) if not asks.is_empty() else ""))
+	parts.append(WorldWords.name_in(_name(t.get("author"))) + (" asks " + ", ".join(asks) if not asks.is_empty() else ""))
 	if BoardState.text_of(t.get("state")) == "resolved":
-		parts.append("resolved" + (" by " + _name(t.get("resolved_by")) if typeof(t.get("resolved_by")) == TYPE_DICTIONARY else ""))
+		parts.append("resolved" + (" by " + WorldWords.name_in(_name(t.get("resolved_by"))) if typeof(t.get("resolved_by")) == TYPE_DICTIONARY else ""))
 	var n := state.posts().size()
 	parts.append("no replies" if n == 0 else "1 reply" if n == 1 else "%d replies" % n)
-	set_titles(BoardState.text_of(t.get("title")), " · ".join(parts))
+	set_titles(WorldWords.sentence_line(BoardState.text_of(t.get("title"))), WorldWords.sentence(" · ".join(parts)))
 
 
 ## The thread's bar: back to the list, whom it waits on, Resolve or Reopen, the thread on the web, and a reload's
@@ -374,15 +454,16 @@ func _thread_head() -> void:
 	bar.add_child(back)
 	if not t.is_empty():
 		var waiting := _names(t.get("waiting_on"))
-		if BoardState.waits_on(t, state.my_side()):
+		var undecided := BoardState.proof_waits(t)
+		if BoardState.waits_on(t, state.my_side()) or (state.can_approve() and BoardState.text_of(state.proof().get("state")) == "held"):
 			bar.add_child(_tag("⏳  Waiting on you", Ui.GOLD))
 		elif not waiting.is_empty():
-			bar.add_child(_tag("⏳  Waiting on " + ", ".join(waiting), Ui.MUTED))
-		elif BoardState.text_of(t.get("state")) == "resolved":
+			bar.add_child(_tag(WorldWords.sentence("⏳  Waiting on " + ", ".join(waiting)), Ui.MUTED))
+		elif BoardState.text_of(t.get("state")) == "resolved" and not undecided:
 			bar.add_child(_tag("✅  Resolved", Ui.MINT))
 		if not Layout.phone:
 			bar.add_child(Ui.spacer())
-		if state.can("resolve"):
+		if state.can("resolve") and not undecided:   # Resolve decides nothing about a proof: next to Approve it would look so
 			var open := BoardState.text_of(t.get("state")) == "open"
 			var rb := Ui.button(("Resolving…" if state.busy == "resolve" else "✅  Resolve") if open
 				else ("Reopening…" if state.busy == "reopen" else "🔄  Reopen"), "Ghost", _resolve.bind(open))
@@ -405,8 +486,8 @@ func _thread_head() -> void:
 	_refit()
 
 
-## The opening post and the newest REPLIES_SHOWN replies, with "Show earlier" above them when there are more; their
-## text is drawn a few posts a frame (_process).
+## The opening post (a proof's card in its place) and the newest REPLIES_SHOWN replies, with "Show earlier" above them
+## when there are more; their text is drawn a few posts a frame (_process).
 func _draw_posts() -> void:
 	var t := state.thread
 	var posts := state.posts()
@@ -417,8 +498,19 @@ func _draw_posts() -> void:
 	for c in _posts_box.get_children():
 		_posts_box.remove_child(c)
 		c.queue_free()
-	_posts_box.add_child(_post_card({"id": "opening", "author": t.get("author"), "body": t.get("body"),
-		"created_at": t.get("created_at")}, true))
+	var opening := {"id": "opening", "author": t.get("author"), "body": t.get("body"), "created_at": t.get("created_at")}
+	_proof_card = null
+	if state.proof().is_empty():
+		_posts_box.add_child(_post_card(opening, true))
+	else:
+		_proof_card = ProofCard.new()
+		_proof_card.look.connect(look_closer)
+		_proof_card.again.connect(func() -> void: photo.want(state.thread_id))
+		_proof_card.open_earlier.connect(open_thread)
+		_posts_box.add_child(_proof_card)
+		_sync_proof()
+		if _proof_card.words.visible:
+			_queue.append([_proof_card.words, BoardState.text_of(opening["body"])])
 	_earlier_btn = Ui.button("", "Ghost", show_earlier)
 	_earlier_btn.name = "ShowEarlier"
 	_earlier_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -466,9 +558,32 @@ func _sync_earlier() -> void:
 	_earlier_btn = null
 
 
-## A post: who wrote it and when, "Approved" when it approves, and its text (drawn in a later frame).
-func _post_card(p: Dictionary, opening: bool) -> Control:
-	var v := Ui.vbox(6)
+## The proof's card as the thread and its photo are now. The photo is read when the board's answer offers it (to who may
+## see it), and let go as soon as it does not: a teammate sees it only while the proof waits.
+func _sync_proof() -> void:
+	if _proof_card == null or not is_instance_valid(_proof_card) or is_closing():
+		return
+	var t := state.thread
+	if BoardState.text_of(state.proof().get("image")).is_empty():
+		photo.drop()
+	elif photo.thread != _drawn_id:
+		photo.want(_drawn_id)   # says "changed" at once: this runs again with the photo on its way
+	_proof_card.sync(t, state.can_approve(), photo, func() -> Control:
+		return _byline({"author": t.get("author"), "created_at": t.get("created_at")}))
+	_proof_card.words.visible = not BoardState.text_of(t.get("body")).strip_edges().is_empty()   # gone with a deleted activity
+	var large := get_node_or_null("PhotoView") as PhotoView
+	if large != null and photo.texture == null:
+		large.close()
+
+
+## The open proof's photo over the whole screen.
+func look_closer() -> void:
+	if photo.texture != null and get_node_or_null("PhotoView") == null:
+		add_child(PhotoView.make(photo.texture))
+
+
+## Who wrote a post and when, "Approved" when it approves.
+func _byline(p: Dictionary) -> Control:
 	var top := Ui.hbox(8)
 	var who: Dictionary = p.get("author") if typeof(p.get("author")) == TYPE_DICTIONARY else {}
 	var id := BoardState.text_of(who.get("id"))
@@ -486,12 +601,18 @@ func _post_card(p: Dictionary, opening: bool) -> Control:
 		name.add_theme_color_override("font_color", Ui.GOLD)
 	top.add_child(name)
 	if agent and not owner.is_empty():
-		top.add_child(Ui.label("for " + state.name_of(owner).get_slice(" ", 0), "Small"))
+		top.add_child(Ui.label(WorldWords.sentence("for " + WorldWords.name_in(state.name_of(owner).get_slice(" ", 0))), "Small"))
 	if BoardState.yes(p.get("approve")):
 		top.add_child(_tag("👍  Approved", Ui.MINT))
 	top.add_child(Ui.spacer())
 	top.add_child(Ui.label(_ago(BoardState.text_of(p.get("created_at"))), "Small"))
-	v.add_child(top)
+	return top
+
+
+## A post: who wrote it and when, and its text (drawn in a later frame).
+func _post_card(p: Dictionary, opening: bool) -> Control:
+	var v := Ui.vbox(6)
+	v.add_child(_byline(p))
 	var text := BoardState.text_of(p.get("body"))
 	if not text.strip_edges().is_empty():
 		var holder := Ui.vbox(4)
@@ -502,7 +623,7 @@ func _post_card(p: Dictionary, opening: bool) -> Control:
 	elif not opening:
 		# a reply is never empty: this one lost its text with a proof's activity (its author's or their agent's), and
 		# says so as the board's web page does
-		var gone := Ui.label(Words.DELETED_REPLY, "Small", true)
+		var gone := Ui.label(WorldWords.of(Words.DELETED_REPLY), "Small", true)
 		gone.name = "Deleted"
 		v.add_child(gone)
 	var card := Ui.panel("Card" if opening else "Row", v)
@@ -519,6 +640,9 @@ func _process(_delta: float) -> void:
 		_reload_at = 0.0
 		_reload(_reload_thread)
 		_reload_thread = false
+	if _reject_at != NEVER and now - _reject_at > REJECT_S:
+		_reject_at = NEVER
+		_sync_write()
 	if now >= _poll_at:
 		_poll_at = now + POLL_S
 		if state.busy.is_empty() and not state.list_loading and not state.thread_loading:
@@ -590,9 +714,7 @@ func _post_fonts(rt: RichTextLabel) -> void:
 		var bit := FontVariation.new()
 		bit.base_font = bold
 		bit.variation_transform = slant
-		var mono := SystemFont.new()
-		mono.font_names = PackedStringArray(["Menlo", "SF Mono", "Consolas", "Cascadia Mono", "DejaVu Sans Mono", "Noto Sans Mono", "monospace"])
-		mono.fallbacks = [Ui.emoji_font()]
+		var mono := Ui.named(["Menlo", "SF Mono", "Consolas", "Cascadia Mono", "DejaVu Sans Mono", "Noto Sans Mono", "monospace"])
 		_fonts = {"normal_font": Ui.font(500), "bold_font": bold, "italics_font": it, "bold_italics_font": bit, "mono_font": mono}
 	for k: String in _fonts:
 		rt.add_theme_font_override(k, _fonts[k])
@@ -631,6 +753,7 @@ func _thread_changed() -> void:
 			_drawn_posts.append(BoardState.text_of((posts[i] as Dictionary).get("id")))
 		if added > 0 and bottom:
 			_to_bottom()
+	_sync_proof()
 	if _reply_edit == null:
 		_build_reply_box()
 	_sync_write()
@@ -644,9 +767,16 @@ func _build_reply_box() -> void:
 		footer.visible = true
 		_refit()
 		return
+	_approve_btn = Ui.button("👍  Approve", "Ok", reply.bind(true))
+	_approve_btn.name = "Approve"
+	_approve_btn.tooltip_text = "Approve what this thread asks you for; your words go with it (none: \"Approved.\")"
+	var proof := not state.proof().is_empty()
+	if proof:
+		_build_proof_actions()
 	_reply_edit = TextEdit.new()
 	_reply_edit.name = "Reply"
-	_reply_edit.placeholder_text = WorldWords.of("Write a reply (Markdown works; @name points someone here)")
+	_reply_edit.placeholder_text = WorldWords.of("Write a reply (Markdown works; @name points someone here)") if not (proof and state.can_approve()) \
+		else "Write a reply, or a word to go with your approval"
 	_reply_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_reply_edit.custom_minimum_size.y = 84 if Layout.phone else 72
 	_reply_edit.text = state.reply_draft()
@@ -666,10 +796,8 @@ func _build_reply_box() -> void:
 	_count_l = Ui.label("", "Small")
 	_count_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_count_l)
-	_approve_btn = Ui.button("👍  Approve", "Ok", reply.bind(true))
-	_approve_btn.name = "Approve"
-	_approve_btn.tooltip_text = "Approve what this thread asks you for; your words go with it (none: \"Approved.\")"
-	row.add_child(_approve_btn)
+	if not proof:
+		row.add_child(_approve_btn)
 	_send_btn = Ui.button("Send", "Mint", reply.bind(false))
 	_send_btn.name = "Send"
 	_send_btn.tooltip_text = "Send the reply (%s+Enter)" % ("Cmd" if OS.get_name() in ["macOS", "iOS"] else "Ctrl")
@@ -678,6 +806,36 @@ func _build_reply_box() -> void:
 	footer.visible = true
 	_sync_write()
 	_refit()
+
+
+## A proof's buttons, on a line of their own over the reply: Approve says what it counts, Reject is an admin's. Pressed
+## once, Reject says above them what a second press does: the buttons stay where they are, under the finger.
+func _build_proof_actions() -> void:
+	_approve_btn.tooltip_text = "The minutes count for their points; what you write below goes with it"
+	var note := Ui.label("", "RedLabel", true)
+	note.name = "RejectNote"
+	note.visible = false
+	footer.add_child(note)
+	var acts := Ui.hbox(8)
+	acts.name = "ProofActions"
+	if Layout.phone:
+		_approve_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	acts.add_child(_approve_btn)
+	_reject_btn = Ui.button("Reject", "Ghost", reject)
+	_reject_btn.name = "Reject"
+	_reject_btn.tooltip_text = WorldWords.of("Reject this proof: it does not count (admins only)")
+	acts.add_child(_reject_btn)
+	footer.add_child(acts)
+
+
+## An admin's Reject: the first press asks, a second one within REJECT_S rejects.
+func reject() -> void:
+	if _now() - _reject_at > REJECT_S:
+		_reject_at = _now()
+		_sync_write()
+		return
+	_reject_at = NEVER
+	_sound(await state.reject())
 
 
 ## Sends the reply being written (approve: with Approve). Its box is emptied only when its thread is still the one
@@ -691,7 +849,10 @@ func reply(approve: bool) -> void:
 	if ok and view == "thread" and state.thread_id == id and _reply_edit != null and is_instance_valid(_reply_edit):
 		_reply_edit.text = ""
 		_sync_write()
-		_to_bottom()
+		if approve and _proof_card != null:
+			_keep_scroll(0)   # the card says that the minutes count now
+		else:
+			_to_bottom()
 	_sound(ok)
 
 
@@ -850,6 +1011,7 @@ func post() -> void:
 	var ok: bool = await state.post_thread()
 	_sound(ok)
 	if ok:
+		FirstSteps.did("hello")
 		view = "thread"
 		_first_reply = 0
 		rebuild()
@@ -871,8 +1033,9 @@ func _sync_write() -> void:
 		_send_btn.text = "Sending…" if busy == "reply" else "Send"
 		_send_btn.disabled = not busy.is_empty() or text.is_empty() or text.length() > most
 		_approve_btn.visible = state.can_approve()
-		_approve_btn.text = "Approving…" if busy == "approve" else "👍  Approve"
+		_approve_btn.text = "Approving…" if busy == "approve" else _approve_words()
 		_approve_btn.disabled = not busy.is_empty() or text.length() > most
+		_sync_reject()
 		_count_l.text = "%s / %s" % [Ui.number(text.length()), Ui.number(most)] if not text.is_empty() else ""
 		_reply_edit.editable = busy.is_empty()   # nothing typed while a reply goes is lost when it lands
 	if view == "new" and _post_btn != null and is_instance_valid(_post_btn):
@@ -881,6 +1044,31 @@ func _sync_write() -> void:
 		_title_edit.editable = busy.is_empty()
 		_body_edit.editable = busy.is_empty()
 		_count_l.text = "%s / %s characters" % [Ui.number(state.draft_body.strip_edges().length()), Ui.number(state.limit("thread", 20000))]
+
+
+## "Approve: the 45 minutes count" on a proof: what the press does.
+func _approve_words() -> String:
+	var n := BoardState.number_of(state.proof().get("minutes"))
+	return "👍  Approve" + ("" if n < 1 else ": the minute counts" if n == 1 else ": the %d minutes count" % n)
+
+
+func _sync_reject() -> void:
+	if _reject_btn == null or not is_instance_valid(_reject_btn):
+		return
+	var s := BoardState.text_of(state.proof().get("state"))
+	var sure := _now() - _reject_at <= REJECT_S
+	_reject_btn.visible = OfficeActions.is_admin() and s in ["checking", "held", "approved"]
+	_reject_btn.text = "Rejecting…" if state.busy == "reject" else "Reject"
+	_reject_btn.theme_type_variation = "Bad" if sure else "Ghost"
+	_reject_btn.disabled = not state.busy.is_empty()
+	_reject_btn.get_parent().visible = _reject_btn.visible or _approve_btn.visible
+	var note := footer.get_node_or_null("RejectNote") as Label
+	var ask := sure and _reject_btn.visible
+	if note != null and (note.visible != ask or ask):
+		note.text = "Press Reject again and its minutes count no more. Points already paid stay." if s == "approved" \
+			else "Press Reject again and it does not count. Nobody can approve it after that."
+		note.visible = ask
+		_refit()
 
 
 # --- keeping up --------------------------------------------------------------------------------------------------
@@ -977,24 +1165,6 @@ func _tag(text: String, colour: Color) -> Control:
 	return p
 
 
-## A box that acts as a button: a click, or a tap that did not move (a drag scrolls the list), calls `click`.
-func _clickable(box: Control, click: Callable) -> void:
-	box.mouse_filter = Control.MOUSE_FILTER_PASS
-	box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var down := [Vector2.INF]
-	box.gui_input.connect(func(e: InputEvent) -> void:
-		var mb := e as InputEventMouseButton
-		if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
-			return
-		if mb.pressed:
-			down[0] = mb.global_position
-		elif down[0] != Vector2.INF and mb.global_position.distance_to(down[0]) < 12.0:
-			down[0] = Vector2.INF
-			click.call()
-		else:
-			down[0] = Vector2.INF)
-
-
 func _sound(ok: bool) -> void:
 	if hud != null:
 		Sfx.play("ok" if ok else "no")
@@ -1014,7 +1184,7 @@ static func _ids(v: Variant) -> PackedStringArray:
 static func _names(v: Variant) -> PackedStringArray:
 	var out := PackedStringArray()
 	for p: Dictionary in _people(v):
-		out.append(_name(p))
+		out.append(WorldWords.name_in(_name(p)))   # for a sentence's list ("Waiting on A, B", "asks A, B")
 	return out
 
 

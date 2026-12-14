@@ -6,8 +6,12 @@ extends RefCounted
 ## (the project stretches canvas items), so they look the same in any window.
 ##
 ## Fonts: the system's own (San Francisco on Apple systems, read from the system's font files, never shipped; the
-## platform's UI font elsewhere), with colour emoji as a fallback: the system's on a computer, the app's own on a
-## phone (fonts/emoji: Noto Color Emoji, SIL Open Font License).
+## platform's UI font elsewhere; on a web page, which reaches no system font, Godot's own), then the app's:
+## the signs that the app draws in its text's colour (fonts/signs, in every build: ☰ ● ★ ✓ ↺ and the arrows are in few
+## systems' fonts and not in Godot's), on a page the letters of Arabic, Devanagari and Thai for people's names
+## (fonts/names), and colour emoji (the system's on a computer, the app's own on a phone and on a page: fonts/emoji,
+## Noto Color Emoji). All are under the SIL Open Font License. Every font that the app makes by name is made by
+## named(), which gives it all of them: a font without them draws boxes on a page (test_signs).
 
 const INK := Color("0a0f1e")
 const MINT := Color("5ff5d2")
@@ -37,11 +41,14 @@ const _FAMILIES := [".AppleSystemUIFont", "Segoe UI", "Roboto", "Noto Sans", "He
 const _EMOJI := ["Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"]
 const _APPLE_EMOJI := "/System/Library/Fonts/Apple Color Emoji.ttc"
 const BUNDLED_EMOJI := "res://fonts/emoji/NotoColorEmoji.ttf"   ## phones and web (the desktop exports leave it out)
+const BUNDLED_SIGNS := "res://fonts/signs/AppSigns.ttf"         ## every build
+const BUNDLED_NAMES := ["res://fonts/names/Arabic.ttf", "res://fonts/names/Devanagari.ttf", "res://fonts/names/Thai.ttf"]   ## the web
 
 static var _fonts := {}
 static var _bases := {}
 static var _theme: Theme
 static var phone := false   ## the phone layout's sizes are on (Layout)
+static var system_fonts := true   ## false: no font of the system's, as on a web page (tests; the fonts made before stay)
 
 
 # --- fonts -------------------------------------------------------------------------------------------------------
@@ -59,14 +66,22 @@ static func font(weight := 500, rounded := false) -> Font:
 		v.variation_opentype = {_wght(): weight}
 		f = v
 	else:
-		var s := SystemFont.new()
-		s.font_names = PackedStringArray(_FAMILIES)
-		s.font_weight = weight
+		var s := named(_FAMILIES, weight)
 		s.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-		s.fallbacks = [emoji_font()]
 		f = s
 	_fonts[key] = f
 	return f
+
+
+## A font of the system's: the first of these names that it has, at this weight (Godot's own font when it has none, as
+## on a web page), with the app's fonts after it.
+static func named(names: Array, weight := 400) -> SystemFont:
+	var s := SystemFont.new()
+	if system_fonts:
+		s.font_names = PackedStringArray(names)
+	s.font_weight = weight
+	s.fallbacks = fallbacks()
+	return s
 
 
 ## A font with extra space between letters (small capitals-like captions).
@@ -88,26 +103,51 @@ static func _base_font(rounded: bool) -> Font:
 		return _bases[rounded]
 	var out: Font = null
 	var path: String = _APPLE_FONTS[rounded]
-	if OS.get_name() in ["macOS", "iOS"] and FileAccess.file_exists(path):
+	if system_fonts and OS.get_name() in ["macOS", "iOS"] and FileAccess.file_exists(path):
 		var ff := FontFile.new()
 		if ff.load_dynamic_font(path) == OK:
 			ff.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 			ff.hinting = TextServer.HINTING_LIGHT
-			ff.fallbacks = [emoji_font()]
+			ff.fallbacks = fallbacks()
 			out = ff
 	if out == null:
-		var s := SystemFont.new()
-		s.font_names = PackedStringArray(_FAMILIES)
-		out = s
+		out = named(_FAMILIES)
 	_bases[rounded] = out
+	return out
+
+
+## What each of the app's fonts asks when it has not got a character: the signs first, so that a sign that is also an
+## emoji (▶ ↗ ↩ ♥) shows in its text's colour, as the system's fonts draw it; a picture's own mark (U+FE0F, "✏️") still
+## makes it one.
+static func fallbacks() -> Array[Font]:
+	var out: Array[Font] = [signs_font()]
+	out.append_array(names_fonts())
+	out.append(emoji_font())
+	return out
+
+
+## The app's text signs (fonts/signs/README.md): one for the whole app.
+static func signs_font() -> Font:
+	if not _bases.has("signs"):
+		_bases["signs"] = load(BUNDLED_SIGNS) as Font
+	return _bases["signs"]
+
+
+## The letters of Arabic, Devanagari and Thai (fonts/names/README.md), for people's names on a web page. Phones and
+## computers have their systems' fonts for these, and their builds leave the app's out.
+static func names_fonts() -> Array[Font]:
+	var out: Array[Font] = []
+	if OS.has_feature("web") or not system_fonts:
+		for path: String in BUNDLED_NAMES:
+			out.append(load(path) as Font)   # loaded once: the fonts that ask them hold them
 	return out
 
 
 ## Colour emoji: on a computer the system's (on Apple systems its emoji file, which sits on the text's line; looked
 ## up by name it sits too high; elsewhere the platform's emoji font by name); on a phone the app's own (emoji_source).
-## One for the whole app: every font that may draw emoji takes this one as its fallback (share_emoji() gives it to
-## Godot's default font too). Godot reads a font file whole into memory, and Apple's emoji file is about 190 MB: a
-## font without it falls back to the system, which reads the file again.
+## One for the whole app: every font takes this one among its fallbacks (share_fallbacks() gives it to Godot's default
+## font too). Godot reads a font file whole into memory, and Apple's emoji file is about 190 MB: a font without it
+## falls back to the system, which reads the file again.
 static func emoji_font() -> Font:
 	if not _bases.has("emoji"):
 		_bases["emoji"] = load_emoji(emoji_source())
@@ -155,15 +195,34 @@ static func _wght() -> int:
 	return TextServerManager.get_primary_interface().name_to_tag("wght")
 
 
-## Gives Godot's default font (the one a Label3D or a control without a theme uses) the shared emoji font as its
-## fallback, so its emoji do not load the system's emoji file a second time. Call once, at start.
-static func share_emoji() -> void:
+## Gives Godot's default font (the one a Label3D or a control without a theme uses) the app's fonts as its fallbacks,
+## so it has the signs and its emoji do not load the system's emoji file a second time.
+## Call once, at start.
+static func share_fallbacks() -> void:
 	var df := ThemeDB.fallback_font
-	var emoji := emoji_font()
-	if df != null and emoji != null and not df.fallbacks.has(emoji):
-		var list := df.fallbacks.duplicate()
-		list.append(emoji)
-		df.fallbacks = list
+	if df == null:
+		return
+	var list := df.fallbacks.duplicate()
+	for f in fallbacks():
+		if f != null and not list.has(f):
+			list.append(f)
+	df.fallbacks = list
+
+
+## For a text drawn by hand (draw_string): the longest start of it that fits in `max_w` px with an ellipsis after it, cut
+## after a whole character (an emoji with its joiners, a letter with its accents) and without the spaces before the
+## ellipsis; just the ellipsis where not even one character fits.
+static func cut(text: String, f: Font, px: int, max_w: float) -> String:
+	var ends := TextServerManager.get_primary_interface().string_get_character_breaks(text, "")
+	var lo := 0   # characters that fit (a count of `ends`)
+	var hi := ends.size()
+	while lo < hi:
+		var mid := int((lo + hi + 1) / 2.0)
+		if f.get_string_size(text.left(ends[mid - 1]).strip_edges(false, true) + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= max_w:
+			lo = mid
+		else:
+			hi = mid - 1
+	return (text.left(ends[lo - 1]).strip_edges(false, true) if lo > 0 else "") + "…"
 
 
 # --- the theme ---------------------------------------------------------------------------------------------------
@@ -420,6 +479,16 @@ static func button(text: String, variation := "", pressed: Callable = Callable()
 	return b
 
 
+## Gives a button boxes of its own, in every state: `lit` under the pointer and while it is pressed, else `calm`. A
+## state without one keeps the theme's box and its margins, and Godot leaves out each letter that does not fit between
+## a state's margins: the menu button was an empty square under the pointer (tests/test_buttons.gd).
+static func boxes(b: Button, calm: StyleBox, lit: StyleBox) -> void:
+	for st: String in ["normal", "focus"]:
+		b.add_theme_stylebox_override(st, calm)
+	for st: String in ["hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, lit)
+
+
 static func panel(variation: String, child: Control = null) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.theme_type_variation = variation
@@ -476,10 +545,11 @@ static func coins(n: int) -> String:
 	return "%s %s" % [coin_symbol(), number(n)]
 
 
+## The symbol as it stands in a sentence and beside a number (a right-to-left one isolated: WorldWords.word_in).
 static func coin_symbol() -> String:
 	var feed := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Feed")
 	var c: Dictionary = (feed.office() as Dictionary).get("currency", {}) if feed != null else {}
-	return String(c.get("symbol", "")) if not String(c.get("symbol", "")).is_empty() else "🪙"
+	return WorldWords.word_in(String(c.get("symbol", ""))) if not String(c.get("symbol", "")).is_empty() else "🪙"
 
 
 ## A signed amount: "+12", "-5".
@@ -496,6 +566,12 @@ static func ago(seconds: float) -> String:
 	if seconds < 86400.0 * 2.0:
 		return "%d h" % int(seconds / 3600.0)
 	return "%d d" % int(seconds / 86400.0)
+
+
+## How long ago, as a sentence says it: "just now", "5 min ago", "3 h ago". ago() says "now" under a minute, so a text
+## never puts an "ago" of its own behind it ("joined now ago").
+static func ago_text(seconds: float) -> String:
+	return "just now" if seconds < 60.0 else ago(seconds) + " ago"
 
 
 static func first_name(p: Dictionary) -> String:

@@ -19,6 +19,13 @@ func _ok(cond: bool, what: String) -> void:
 	_eq(cond, true, what)
 
 
+## Waits until the store has done what keep() and forget() asked for.
+func _done() -> void:
+	var t0 := Time.get_ticks_msec()
+	while not AppQuit.busy().is_empty() and Time.get_ticks_msec() - t0 < 30000:
+		OS.delay_msec(2)
+
+
 func run() -> void:
 	var k := Keychain.new()
 	if not k.available():
@@ -68,6 +75,18 @@ func run() -> void:
 	var other := Keychain.new()
 	other.keychain_path = path
 	_eq(other.load(office), "", "keychain: another service does not see it")
+	# signed out while the sign-in is still being written (some tens of milliseconds, on Windows about a second)
+	k.keep(office, "rt-3")
+	OS.delay_msec(20)
+	k.forget(office)
+	_eq(k.kept(office), "", "keychain: signed out while the sign-in is written: nothing is kept from then on")
+	_done()
+	_eq(k.load(office), "", "keychain: signed out while the sign-in is written: the write does not come after it")
+	k.keep(office, "rt-4")
+	k.keep(office, "rt-5")
+	_eq(k.kept(office), "rt-5", "keychain: the newest sign-in counts at once")
+	_done()
+	_eq(k.load(office), "rt-5", "keychain: the newest sign-in is the one that stays")
 	for a: String in [office, "http://127.0.0.1:8480", "http://127.0.0.1:8481"]:
 		k.erase(a)
 	_eq(k.load(office), "", "keychain: erase")

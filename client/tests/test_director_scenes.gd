@@ -169,7 +169,7 @@ func _default_meeting() -> void:
 	_check(ok_who, "erin and frank take turns, erin first")
 	_check(ok_secs, "each line shows 1.6 s")
 	_check(ok_gaps, "the first line 1.0 s after it goes live, then one every 1.7 s (%s)" % [said.map(func(s: Array) -> String: return "%.2f" % (float(s[0]) - t_live))])
-	var turns := _acts.filter(func(a: Array) -> bool: return float(a[0]) >= t_live - 0.001 and (a[1] == "erin" or a[1] == "frank") and a[2] == "talk")
+	var turns := _acts.filter(func(a: Array) -> bool: return float(a[0]) >= t_live and (a[1] == "erin" or a[1] == "frank") and a[2] == "talk")
 	_check(turns.size() == 6 and turns.all(func(a: Array) -> bool: return is_equal_approx(float(a[3]), 1.4)),
 		"six talk turns of 1.4 s (got %s)" % [turns.map(func(a: Array) -> String: return "%s %.2f" % [a[1], a[3]])])
 	_check(await _until(func() -> bool: return _settled(["erin", "frank"]), 40.0), "both go back to their desks%s" % _unsettled())
@@ -544,16 +544,18 @@ func _watch(id: String, at: Vector3) -> void:
 	_near[id] = {"at": at, "min": d, "max": d}
 
 
-## The first time since `t0` that `id` did `what` ("walk", "stop", "busy", "free"), or -1.
+## The first time since `t0` that `id` did `what` ("walk", "stop", "busy", "free"), or -1. "Since" has no margin, here and
+## below: every time is read off the director's own clock, and a frame can be shorter than a millisecond (after a slow
+## one), so with a margin the end of one beat is found again as the end of the next.
 func _first(id: String, what: String, t0: float) -> float:
 	for e: Array in _log:
-		if e[1] == id and e[2] == what and float(e[0]) >= t0 - 0.001:
+		if e[1] == id and e[2] == what and float(e[0]) >= t0:
 			return float(e[0])
 	return -1.0
 
 
 func _acts_of(id: String, t0: float) -> Array:
-	return _acts.filter(func(a: Array) -> bool: return a[1] == id and float(a[0]) >= t0 - 0.001)
+	return _acts.filter(func(a: Array) -> bool: return a[1] == id and float(a[0]) >= t0)
 
 
 ## True once `id` has started a talk since `t0`.
@@ -570,7 +572,7 @@ func _talk(id: String, t0: float) -> Array:
 ## The lines `id` (anyone for "") said since `t0`, without the sleepers' "Zzz…": [[t, id, text, seconds], ...].
 func _lines(id: String, t0: float) -> Array:
 	return _said.filter(func(s: Array) -> bool:
-		return float(s[0]) >= t0 - 0.001 and (id.is_empty() or s[1] == id) and s[2] != ZZZ)
+		return float(s[0]) >= t0 and (id.is_empty() or s[1] == id) and s[2] != ZZZ)
 
 
 ## The text of the speech bubble over `id` on screen now ("" without one).

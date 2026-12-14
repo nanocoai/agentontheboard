@@ -15,6 +15,8 @@ import type { Viewer } from '../types.ts';
 import { WindowLimiter } from '../limits.ts';
 import { random } from '../web.ts';
 import { iso, ms } from '../time.ts';
+import { nameIn } from '../one-line.ts';
+import { say } from '../words.ts';
 
 /** Sizes and counts the board takes (characters for texts). */
 export const LIMITS = {
@@ -76,13 +78,21 @@ const DAY = 86_400_000;
 /** Threads the mentions filter checks in one call; past it the answer's next goes on from where it stopped. */
 const SCAN = 1000;
 
+/** The office's board: its first enabled source of type board, or null when the office has none. */
+export const boardSource = (o: Office): SourceConfig | null => o.cfg.sources.find((s) => s.type === 'board' && s.enabled !== false && o.connectors.has(s.id)) || null;
+/** Whether this world is a club (every theme but an office): its board is then about proofs and matches as much as talk,
+ *  so its Open list (list) and its page (club.ts) are its own. An office's stay as they are. */
+export const isClub = (o: Office): boolean => o.cfg.world.theme !== 'office';
+/** Whether a viewer may read the office's board (false when there is none). */
+export const readsBoard = (o: Office, v: Viewer): boolean => { const s = boardSource(o); return !!s && o.canRead(v, s.id, SCOPE); };
+
 export class Board {
   private o: Office;
   private writes = new WindowLimiter();
   constructor(office: Office) { this.o = office; }
 
   /** The board's source (the first enabled source of type board), or null when the office has no board. */
-  source(): SourceConfig | null { return this.o.cfg.sources.find((s) => s.type === 'board' && s.enabled !== false && this.o.connectors.has(s.id)) || null; }
+  source(): SourceConfig | null { return boardSource(this.o); }
   private need(): SourceConfig {
     const s = this.source();
     if (!s) throw new BoardError(404, 'not_found', 'This office has no board.');
@@ -102,7 +112,7 @@ export class Board {
   askable(): PersonConfig[] { return this.o.cfg.people.filter((p) => p.kind !== 'agent' || !p.owner); }
 
   // ---- access ----
-  canRead(v: Viewer): boolean { const s = this.source(); return !!s && this.o.canRead(v, s.id, SCOPE); }
+  canRead(v: Viewer): boolean { return readsBoard(this.o, v); }
   private reader(v: Viewer): void {
     this.need();
     if (!this.canRead(v)) throw new BoardError(v.person ? 403 : 401, v.person ? 'forbidden' : 'unauthorized', v.person ? 'You cannot read this board.' : 'Sign in first.');
@@ -146,7 +156,8 @@ export class Board {
   private summary(t: BoardThreadRow, base: string, w: WaitingState): ThreadSummary {
     const proof = this.o.activity.proofs.row(t.id);
     return {
-      id: t.id, title: t.title, state: t.state, author: this.ref(t.author), ask: t.ask.map((x) => this.ref(x)), waiting_on: this.waitingOn(t, w).map((x) => this.ref(x)),
+      // (a deleted proof's title is the world's word for it, also where older code kept an office's)
+      id: t.id, title: proof?.state === 'deleted' ? say(this.o.cfg.world.theme, 'Deleted proof') : t.title, state: t.state, author: this.ref(t.author), ask: t.ask.map((x) => this.ref(x)), waiting_on: this.waitingOn(t, w).map((x) => this.ref(x)),
       replies: t.replies, created_at: t.created_at, updated_at: t.updated_at,
       ...(t.resolved_at ? { resolved_at: t.resolved_at } : {}), ...(t.resolved_by ? { resolved_by: this.ref(t.resolved_by) } : {}), url: this.url(base, t.id),
       ...(proof ? { proof: this.o.activity.proofs.short(proof) } : {}),
@@ -169,9 +180,12 @@ export class Board {
     return t;
   }
 
-  /** Threads, newest activity first. waiting: threads that wait on the viewer's side; mentions: threads that ask or
-   * @-mention the viewer. `before`: the `next` of the page before. A page may hold fewer threads than asked for and
-   * still have a next (the mentions filter stops after checking SCAN threads); next is null only at the end. */
+  /** Threads, newest activity first. open: not resolved, and in a club no proof that is decided: it is finished, and a
+   * week of them would push what people ask each other out of sight (it stays in all). waiting: threads that wait on the
+   * viewer's side, and the proofs that wait for the viewer's own Approve (never an agent's: activity/proofs.ts,
+   * toApprove); mentions: threads that ask or @-mention the viewer. `before`: the `next` of the page before. A page may
+   * hold fewer threads than asked for and still have a next (the mentions filter stops after checking SCAN threads);
+   * next is null only at the end. */
   list(c: Ctx, filter: Filter = 'open', limit = 30, before: string | null = null): { threads: ThreadSummary[]; next: string | null } {
     this.reader(c.viewer);
     if (!FILTERS.includes(filter)) throw new BoardError(400, 'invalid', `filter is one of ${FILTERS.join(', ')}`);
@@ -188,10 +202,12 @@ export class Board {
     if (filter === 'waiting') {
       // the threads the rules found waiting on this side (a few), not a scan of the board
       const ids = Object.entries(w.threads).filter(([, x]) => x.on.includes(mine!)).map(([id]) => id);
-      return page(this.o.store.boardThreadsIn(ids).filter((t) => t.state === 'open' && (!after || t.updated_at < after.at || (t.updated_at === after.at && t.id < after.id)))
+      // and the proofs held for this person's own Approve, also in a resolved thread: a proof waits until it is decided
+      const proofs = new Set(this.o.activity.proofs.toApprove(c.viewer).map((p) => p.thread));
+      return page(this.o.store.boardThreadsIn([...new Set([...ids, ...proofs])]).filter((t) => (t.state === 'open' || proofs.has(t.id)) && (!after || t.updated_at < after.at || (t.updated_at === after.at && t.id < after.id)))
         .sort((a, b) => (a.updated_at === b.updated_at ? (a.id < b.id ? 1 : -1) : a.updated_at < b.updated_at ? 1 : -1)));
     }
-    if (filter !== 'mentions') return page(this.o.store.boardThreads('', n + 1, after, filter === 'all' ? null : filter));
+    if (filter !== 'mentions') return page(this.o.store.boardThreads('', n + 1, after, filter === 'all' ? null : filter, filter === 'open' && isClub(this.o) ? this.o.activity.proofs.decided : ''));
     // mentions: the store finds the threads that may name the viewer; each is checked here (an id may be part of a longer one)
     const out: BoardThreadRow[] = [];
     let from = after, checked = 0;
@@ -249,7 +265,8 @@ export class Board {
     if (approve && this.side(me) === this.side(t.author)) throw new BoardError(400, 'invalid', 'You cannot approve your own thread.');
     const proof = this.o.activity.proofs.row(t.id);
     if (approve && proof && !this.o.activity.proofs.mayApprove(c.viewer, proof)) {
-      throw new BoardError(403, 'forbidden', proof.state === 'held' || proof.state === 'checking' ? 'Only an admin or a teammate can approve a proof.' : `This proof is ${proof.state}: there is nothing to approve.`);
+      const theme = this.o.cfg.world.theme;
+      throw new BoardError(403, 'forbidden', proof.state === 'held' || proof.state === 'checking' ? say(theme, 'Only an admin or a teammate can approve a proof.') : say(theme, 'This proof is {0}: there is nothing to approve.', proof.state));
     }
     if (approve && !proof && !this.asked(t).includes(this.side(me))) throw new BoardError(403, 'forbidden', 'Only the people this thread asks (and their agents) can approve it.');
     const body = text(input.body) || (approve ? 'Approved.' : '');
@@ -300,14 +317,14 @@ export class Board {
     const open = Object.entries(w.threads).filter(([id, x]) => x.from === mine && id !== skip).map(([, x]) => x.on);
     // threads posted after the last sync are not in its state yet: count their asks as waiting
     for (const t of this.o.store.boardThreadsSince(w.at)) if (t.id !== skip && t.state === 'open' && this.side(t.author) === mine && !w.threads[t.id]) open.push(this.asked(t));
-    const asking = open.filter((on) => on.length), who = this.ref(mine).name;
+    const asking = open.filter((on) => on.length), who = nameIn(this.ref(mine).name);
     if (asking.length >= LIMITS.openAsks) {
       throw new BoardError(429, 'rate_limited', own ? `You (with your agents) have ${asking.length} asks waiting; at most ${LIMITS.openAsks} wait at once. Resolve some, or wait for answers.`
         : `${who} has ${asking.length} asks waiting; at most ${LIMITS.openAsks} wait at once.`);
     }
     for (const id of ask) {
       const side = this.side(id), n = asking.filter((on) => on.includes(side)).length;
-      if (n >= LIMITS.openAsksEach) throw new BoardError(429, 'rate_limited', `${this.ref(side).name} already has ${n} of ${own ? 'your' : `${who}'s`} asks waiting; at most ${LIMITS.openAsksEach} wait on one person at once.`);
+      if (n >= LIMITS.openAsksEach) throw new BoardError(429, 'rate_limited', `${nameIn(this.ref(side).name)} already has ${n} of ${own ? 'your' : `${who}'s`} asks waiting; at most ${LIMITS.openAsksEach} wait on one person at once.`);
     }
   }
   /** Runs the board source now, so the posts' points and waits are there when the answer goes out. */

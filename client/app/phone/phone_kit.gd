@@ -16,7 +16,7 @@ signal sign_in_link(link: String)
 
 const SINGLETON := "AgentOfficeAndroid"
 ## The plugin's version this app was built with (AgentOfficePlugin.version()).
-const VERSION := 1
+const VERSION := 2
 ## The sign-in's return address on Android: <package name> + this (a private-use scheme, RFC 8252 7.1).
 const SIGN_IN_RETURN := ":/oauth/callback"
 ## How long a call may take while the app is in front (seconds). Android's screens get long: a person reads them.
@@ -89,6 +89,12 @@ func open_tab(url: String) -> bool:
 	if native == null or not WebLink.ok(url):
 		return false
 	return bool(native.call("openTab", url))
+
+
+## Puts the app in the background, as it is: the phone's home screen, or the app that was open before, comes to the
+## front (main.gd, on Back with nothing open). False without the plugin.
+func put_away() -> bool:
+	return bool(native.call("toBackground")) if native != null else false
 
 
 # --- Health Connect -------------------------------------------------------------------------------------------

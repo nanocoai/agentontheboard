@@ -16,6 +16,7 @@ import { managerColour } from '../runtime.ts';
 import type { ManagerRow } from '../manager/manager.ts';
 import { log, errMsg } from '../log.ts';
 import { plain, shortNames } from './names.ts';
+import { sentenceLineText } from '../one-line.ts';
 import { askColours, checkColours, colourRequest, commentaryFacts, commentaryLines, templateCommentary, type ColourPool, type ColourRequest, type CommentaryFacts, type Line, type Sport } from './commentary-texts.ts';
 
 // A match's lines, made when it starts: `coloured` of them have a colour sentence.
@@ -228,10 +229,11 @@ export class Commentary {
     }
     return { by: 'template', lines: c.lines };
   }
-  /** The feed's `commentary` of a match with its timeline (spec/docs/matches.md); none for an empty timeline. */
+  /** The feed's `commentary` of a match with its timeline (spec/docs/matches.md); none for an empty timeline. Each
+   *  line goes out as a sentence on one line (one-line.ts sentenceLineText). */
   doc(m: MatchRow): { lines: Line[] } | undefined {
     if (!m.timeline.length) return undefined;
-    try { return { lines: this.lines(m).lines }; } catch (e) { log.warn('commentary: no lines for a match', { match: m.id, error: errMsg(e) }); return undefined; }
+    try { return { lines: this.lines(m).lines.map((l) => ({ moment: l.moment, text: sentenceLineText(l.text) })) }; } catch (e) { log.warn('commentary: no lines for a match', { match: m.id, error: errMsg(e) }); return undefined; }
   }
 
   /** The admin page's view of a match's commentary (its Teams card): whether the AI's colour is in it, and each line

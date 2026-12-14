@@ -8,6 +8,7 @@ import type { Store } from '../store.ts';
 import type { IdentityMap } from '../identity.ts';
 import type { LedgerEntry } from '../types.ts';
 import { ms } from '../time.ts';
+import { nameIn } from '../one-line.ts';
 import { deletedHistory, isDeletedLine, type DeleteMark } from '../activity/deleted.ts';
 
 export interface HistoryLine { at: string; rule: string; xp?: number; coins?: number; text?: string; event?: string; open?: boolean; source?: string | null; scope?: string | null }
@@ -98,7 +99,7 @@ function historyOf(cfg: OfficeConfig, ids: IdentityMap, entries: LedgerEntry[], 
   }
   for (const [g, w] of waits) {
     const st = waitOpen(w.wait);
-    const who = ids.firstName(st?.from ?? w.from);
+    const who = nameIn(ids.firstName(st?.from ?? w.from));
     const open = !!st?.open && !st.capped;
     const xp = -(applied.get(g) ?? 0);
     lines.push({

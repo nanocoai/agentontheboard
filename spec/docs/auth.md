@@ -62,6 +62,12 @@ The app checks `state` and `iss` as for the loopback, and only it can trade the 
   office says so in its config: `auth.app_redirect: true`.
 - Without it, the Android app signs in with a code as above; its pages open in a Custom Tab too. Other apps ignore
   `app_redirect`.
+- Android may end the app while the browser is in front, and then starts it anew with the sign-in that comes back. The
+  verifier went with the app that waited, and it is never written to the phone, so that code is worth nothing. But the app
+  has a note: the office's address and name, the time, and the SHA-256 of the `state`. A link with that `state` is the
+  answer to the person's own press, so the app begins the sign-in again by itself, once, and the browser, which knows the
+  person by now, lets it through. Any other link starts nothing. The note goes when the office is open, when the person
+  stops or chooses another office, and after an hour.
 
 ## What the apps do
 
@@ -170,6 +176,9 @@ apps only.
   refresh token, one renewal at a time per session. A refused renewal ends the page session (`401 signed_out`); a
   provider that does not answer gives `503 temporarily_unavailable` and the session stays. The board page asks the
   provider again (a renewal) at most every 10 minutes, and forgives a provider out of reach for a day.
+- The answer of `POST /play/token`, with GitHub and with a provider, also names the person the token is for (`person`,
+  their id, as in the feed's `viewer`), so the app sees when this browser was signed in as someone else in another tab:
+  it then sends nothing that the first person wrote or pressed, and loads the whole feed again as the second person's.
 - Tokens of the pages' client never open the admin page's API (`403`): the browser can do what the board page and
   the apps can, never more. A token's client is its `client_id` (RFC 9068), `azp`, `cid` (Okta) or `appid`
   (Microsoft Entra ID's v1 tokens), or an ID token's one audience. While the pages have a client of their own, a token

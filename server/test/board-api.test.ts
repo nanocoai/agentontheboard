@@ -217,6 +217,40 @@ test('lists reach past the newest thousand threads: waiting, mentions, resolved,
   t.office.close();
 });
 
+test('open: a club\'s list has no proof that is decided, over all its pages; an office\'s keeps them', () => {
+  for (const theme of ['padel', 'soccer', 'office']) {
+    const t = testOffice({ office: { theme } }, '2026-12-02T12:00:00Z');
+    const b = new Board(t.office), now = Date.parse('2026-12-02T12:00:00Z');
+    // every sort of thread, four with the same time; in the middle a wall of proofs that count, longer than any page here
+    const kinds = ['talk', 'approved', 'held', 'rejected', 'checking', 'deleted', 'resolved'];
+    const threads = Array.from({ length: 300 }, (_, i) => ({ id: 't_' + String(i).padStart(5, '0'), at: new Date(now - Math.floor(i / 4) * 60_000).toISOString(), kind: i >= 90 && i < 210 ? 'approved' : kinds[i % kinds.length] }));
+    for (const { id, at, kind } of threads) {
+      t.office.store.addBoardThread({ id, author: 'carol', title: id, body: '', ask: [], state: kind === 'resolved' ? 'resolved' : 'open', created_at: at, updated_at: at, resolved_at: null, resolved_by: null, replies: 0 });
+      if (kind !== 'talk' && kind !== 'resolved') t.office.store.run('INSERT INTO proofs (thread, person, date, minutes, kind, source, state, created_at) VALUES (?, ?, ?, 45, ?, ?, ?, ?)', id, 'carol', '2026-12-02', 'padel', 'photo', kind, at);
+    }
+    const newest = [...threads].sort((x, y) => (x.at === y.at ? (x.id < y.id ? 1 : -1) : x.at < y.at ? 1 : -1));
+    const bob = { viewer: { person: 'bob', member: true, admin: false }, base: 'https://office.example.test' };
+    const pages = (filter: 'open' | 'all' | 'resolved', limit: number): string[][] => {
+      const out: string[][] = [];
+      let next: string | null = null;
+      do { const r = b.list(bob, filter, limit, next); out.push(r.threads.map((x) => x.id)); next = r.next; } while (next && out.length < 100);
+      return out;
+    };
+    const ids = (...but: string[]): string[] => newest.filter((x) => !but.includes(x.kind)).map((x) => x.id);
+    for (const limit of [7, 30, 100]) {
+      const open = pages('open', limit);
+      assert.deepEqual(open.flat(), theme === 'office' ? ids('resolved') : ids('resolved', 'approved', 'rejected', 'deleted'), `${theme}, pages of ${limit}`);
+      assert.ok(open.slice(0, -1).every((x) => x.length === limit) && open.at(-1)!.length > 0, 'every page but the last is full, also around the wall');
+      assert.deepEqual(pages('all', limit).flat(), ids());
+      assert.deepEqual(pages('resolved', limit).flat(), newest.filter((x) => x.kind === 'resolved').map((x) => x.id));
+    }
+    // it reads the open threads in their order, and each one's proof by its key
+    const plan = t.office.store.all(`EXPLAIN QUERY PLAN SELECT * FROM board_threads WHERE updated_at >= '' AND state = 'open' AND NOT ${t.office.activity.proofs.decided} ORDER BY updated_at DESC, id DESC LIMIT 31`).map((r) => String(r.detail));
+    assert.ok(plan.includes('SEARCH board_threads USING INDEX board_threads_state (state=? AND updated_at>?)') && plan.some((x) => /^SEARCH proofs USING .*INDEX sqlite_autoindex_proofs_1 \(thread=\?\)/.test(x)) && !plan.some((x) => /^SCAN/.test(x)), plan.join('\n'));
+    t.office.close();
+  }
+});
+
 test('reading and writing need a person or an agent', async () => {
   // a demo office without a configured viewer: anonymous callers are no member
   const r = await call('/v0/board/threads');

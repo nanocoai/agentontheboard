@@ -4,8 +4,10 @@ extends Node3D
 ## match court's scoreboard, the club board's sign, and the world's matches drawn on the match court (ClubMatch). The
 ## world's signs draw the rest, as the office's do (court 2's board is the office court's PadelTv, the bar's neon sign,
 ## the logos, the shop's sign).
-## A click on the match court brings the camera to it (the match view), as close as the screen shows the whole court
-## (its room's bounds, CameraRig.view_room); a second click goes back. On a phone it frames the court's play area
+## A click on the match court, or the Watch button on the HUD's match card (watch), brings the camera to it (the match
+## view), as close as the screen shows the whole court (its room's bounds, CameraRig.view_room); a second click on the
+## court goes back. With no match to show there, a click opens the padel game instead (PadelWorld.click_of), as on court 2.
+## On a phone the match view frames the court's play area
 ## instead (match_points: its floor, its players and its score board, not the tops of its glass walls), a little
 ## closer for the small robots on a small screen: as close as the court's width lets an upright phone come, and a
 ## phone held sideways keeps the score board clear of the HUD's pill.
@@ -28,9 +30,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	_font = SystemFont.new()
-	_font.font_names = PackedStringArray(OfficeDressing.FONTS)
-	_font.font_weight = 700
+	_font = Ui.named(OfficeDressing.FONTS, 700)
 	for r: Dictionary in office.layout.get("rooms", []):
 		if bool(r.get("match", false)):
 			match_room = r
@@ -64,8 +64,16 @@ func _court_of(id: String) -> Dictionary:
 
 
 func _on_room(id: String) -> void:
-	if id == String(match_room.get("id", "-")):
-		_view_match(office.camera_rig.room_view != "room_" + id)
+	if id != String(match_room.get("id", "-")):
+		return
+	var here := office.camera_rig.room_view == "room_" + id
+	if here or (office as PadelWorld).click_of(id).is_empty():   # (else the click opens the padel game)
+		_view_match(not here)
+
+
+## The match view (the Watch button on the HUD's match card: PadelWatchButton).
+func watch() -> void:
+	_view_match(true)
 
 
 func _view_match(on: bool) -> void:

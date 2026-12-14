@@ -41,6 +41,16 @@ static func label(kind: String, icon := true) -> String:
 	return ("%s %s" % [ICONS[k], NAMES[k]]) if icon else String(NAMES[k])
 
 
+## The example in the proof form's note, for a kind: not every sport is played in sets.
+static func note_example(kind: String) -> String:
+	match kind:
+		"soccer":
+			return "Five-a-side with Sam"
+		"padel", "tennis":
+			return "Two sets with Sam"
+	return "Together with Sam"
+
+
 ## The kinds a world offers first in the proof form: its own sport, then the rest.
 static func for_theme(theme: String) -> Array:
 	var out := KINDS.duplicate()

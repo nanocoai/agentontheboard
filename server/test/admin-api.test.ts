@@ -172,11 +172,11 @@ test('remove: a person or agent the page added (or a member who came in at their
     assert.ok(lines.some((l) => l.includes('"edit":"remove"') && l.includes('"person":"dee-rao"') && l.includes('"by":"ada-park"')));
     // office.yaml's people are removed there (the page never edits office.yaml)
     r = await call('remove', { person: 'ben-ito' });
-    assert.deepEqual([r.status, r.body.error], [400, 'Ben Ito is in office.yaml: remove them there.']);
+    assert.deepEqual([r.status, r.body.error], [400, '\u2068Ben Ito\u2069 is in office.yaml: remove them there.']);
     assert.equal((await call('remove', { person: 'nobody' })).status, 400);
     // an owner's agents go first
     r = await call('remove', { person: 'cy-moss' });
-    assert.deepEqual([r.status, r.body.error], [400, 'Cy Moss has agents: Courier. Remove them first.']);
+    assert.deepEqual([r.status, r.body.error], [400, '\u2068Cy Moss\u2069 has agents: \u2068Courier\u2069. Remove them first.']);
     assert.equal((await call('remove', { person: 'courier' })).status, 200);
     // the last admin stays
     k.fake.signedIn = 'cy-moss';

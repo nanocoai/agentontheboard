@@ -73,6 +73,8 @@ export interface Sock {
   keep(record: string): void;
   /** a ping of the transport itself, which keeps the connection alive through proxies (where there is one) */
   ping?(): void;
+  /** where the host answers the apps' pings by itself (PING): when it last answered one of this socket (ms), or null */
+  heard?(): number | null;
 }
 /** What a socket keeps (as JSON): before its hello, when the hello must have come; after it, the client. */
 type LiveRecord =
@@ -90,8 +92,10 @@ const MATCH_ID = /^[\w-]{1,64}$/;
 
 interface Client {
   sock: Sock; viewer: Viewer; cursor: string; watching: boolean; shopping: boolean; base: string; timer: NodeJS.Timeout | null; expiresAt: number | null; expiry: NodeJS.Timeout | null; limits: Buckets; drops: TokenBucket; warnedAt: number;
-  /** this socket's id in relayed match messages (a player keeps to one socket of the other player) */
+  /** this socket's id in relayed match messages (a player listens to one socket of the other player at a time) */
   conn: string;
+  /** when its last message came (ms): its hello's time at first; 0 after a hibernation, until its next one */
+  heardAt: number;
   /** matches this socket was told it may not send to (told once each) */
   denied: Set<string>;
   /** the sign-in family of its token (auth github, checked by the sweep: an ended sign-in ends the socket; oidc: the
@@ -131,6 +135,7 @@ export class LiveHub {
     this.auth = auth;
     this.timers = opts.timers !== false;
     this.off = office.onChange((c) => this.onChange(c));
+    office.here.open = () => this.heard();
     this.ping = this.timers ? setInterval(() => this.guard('sweep', null, () => this.sweep()), SWEEP_MS) : null;
   }
 
@@ -157,6 +162,8 @@ export class LiveHub {
   close(): void {
     this.off();
     if (this.ping) clearInterval(this.ping);
+    // who is here now was last seen now (a deleted world's store takes nothing any more)
+    try { this.o.here.moved(); } catch (e) { log.debug('who was here is not kept', { error: errMsg(e) }); }
     // the sockets close after this returns (and after the office may be closed): forget them now, without notices
     const all = [...this.waiting.keys(), ...this.clients.keys()];
     for (const w of this.waiting.values()) if (w.timer) { clearTimeout(w.timer); w.timer = null; }
@@ -171,6 +178,17 @@ export class LiveHub {
     this.ws?.close(this.closeMs);
   }
   get size(): number { return this.clients.size; }
+
+  /** When each person with a socket was last heard on one of them (here.ts): the last message that came, or the last
+   *  ping that the host answered by itself. */
+  private heard(): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const c of this.clients.values()) {
+      const p = c.viewer.person;
+      if (p) out.set(p, Math.max(out.get(p) || 0, c.heardAt, c.sock.heard?.() ?? 0));
+    }
+    return out;
+  }
 
   /** A WebSocket upgrade on Node's HTTP server (the `ws` transport, live-ws.ts). */
   upgrade(req: IncomingMessage, socket: Duplex, head: Buffer, base: string): void {
@@ -263,6 +281,7 @@ export class LiveHub {
       if (!r) { try { sock.close(1012, 'Connect again.'); } catch { /* gone */ } continue; }
       if (!('viewer' in r)) { this.wait(sock, r.base, r.hello_by); continue; }
       const c = this.client(sock, r, now);
+      c.heardAt = 0;
       this.clients.set(sock, c);
       this.expireAt(c);
       const p = c.viewer.person;
@@ -300,7 +319,7 @@ export class LiveHub {
     const L = RELAY_LIMITS;
     return { sock, viewer: k.viewer, cursor: k.cursor, watching: false, shopping: false, base: k.base, timer: null, expiresAt: k.expires_at, expiry: null,
       limits: { match: new TokenBucket(L.match.socket, now), watch: new TokenBucket(L.watch.socket, now), shop: new TokenBucket(L.shop.socket, now) }, drops: new TokenBucket(L.drops, now), warnedAt: -Infinity,
-      conn: k.conn, denied: new Set(k.denied), family: k.family };
+      conn: k.conn, heardAt: now, denied: new Set(k.denied), family: k.family };
   }
 
   private async hello(sock: Sock, w: Waiting, m: Record<string, unknown>): Promise<void> {
@@ -321,6 +340,7 @@ export class LiveHub {
     else this.send(sock, d && !('full' in d) ? d : { t: 'feed', cursor: c.cursor, full: snapshot(this.ctx(c)) });
     this.expireAt(c);
     if (m.watching !== false && viewer.person) this.setWatching(c, true);
+    if (viewer.person) this.o.cameHere();
   }
 
   /** The socket ends the moment its sign-in does (the sweep would be up to 30 seconds late); without timers, at its next
@@ -393,6 +413,8 @@ export class LiveHub {
   /** Forgets a client (idempotent). */
   private drop(c: Client): void {
     if (this.clients.get(c.sock) !== c) return;
+    // its person was last seen when it was last heard (here.ts); what cannot be kept stops nothing
+    if (c.viewer.person) try { this.o.here.moved(); } catch (e) { log.warn('who was here is not kept', { error: errMsg(e) }); }
     this.clients.delete(c.sock);
     if (c.timer) { clearTimeout(c.timer); c.timer = null; }
     if (c.expiry) { clearTimeout(c.expiry); c.expiry = null; }
@@ -403,7 +425,7 @@ export class LiveHub {
 
   private message(c: Client, m: Record<string, unknown>, size: number): void {
     if (this.ended(c)) return;
-    const now = this.o.now();
+    const now = c.heardAt = this.o.now();
     switch (m.t) {
       case 'ping': if (c.sock.state === 'open') c.sock.send(PONG); return;
       case 'pong': return;

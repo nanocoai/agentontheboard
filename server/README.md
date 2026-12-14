@@ -82,6 +82,7 @@ another address the GitHub step says so and offers to start over).
 | `OFFICE_AI_COLOUR` | the sports whose match colour the world's manager (an admin's own AI agent) writes, as `soccer,padel` (`spec/docs/game-master.md`, Match commentary). Without it, off: turn a sport on only after reading real answers for it. A world with a manager never asks the AI service for colour |
 | `OFFICE_HUB_TOKEN` | the hosting service's token for the League numbers, `GET /api/league` (`spec/docs/league.md`). Without it, that address answers `404` |
 | `OFFICE_HEARS_REMOVALS=0` | for a host that removes people from the office without telling it (its identity provider ends their sign-ins, and nothing reaches the office): the world then has no manager (`spec/docs/board.md`, The world's manager), as a manager token could outlive its admin there, and a token made before ends. Without it, the office hears removals: its own admin page removes people |
+| `OFFICE_PEOPLE_PAGE` | for a host that keeps the office's people (its identity provider lets in its own list): the address of its page for them (`https://…`), where the invite link is and who is an admin is decided. The admin page's invite card opens that page, in place of the office's own `/join`, which lets nobody new in there; and someone who is no admin reads that the owner can make them one. The office's `/join` is no invite then: it welcomes who is in, and leads to the game, the board and that page; and the admin page is in the light look of the office's other pages. The page's address only, never an invite link. Without it, the office's own `/join` |
 
 Guards: the setup code is random and new at each start in setup mode (a start also ends the sessions opened
 before), compared in constant time and tried at most 10 times a minute from one address (an IPv6 /64 counts as
@@ -283,8 +284,8 @@ The server follows `../spec/docs/privacy.md`:
 | `GET /v0/packs/<id>/<version>/<file>` | pack files with sha256 (folders get a generated `manifest.json`) |
 | `POST /v0/hooks/<source>` | webhook input |
 | `GET /admin` | admin page: the invite link, people (add a person, admins, sign-ins), agents, settings, sources, unmapped identities, rules |
-| `GET /join` | the invite page: the office's name, "Open in Agent Office" (`agentoffice://connect?office=<address>`), the download link, the address to copy and a QR code of the page. With a web build, a computer gets "Open in your browser" first (then "Open in the app" and "Download the app"); a phone keeps the app's buttons. Public, nothing secret. `GET /` goes there. |
-| `GET /play`, `/play/<build>/…`, `/play/signin`, `/play/callback`, `POST /play/token`, `POST /play/signout` | the office in a browser (`src/play.ts`): the app's web build on the office's own origin. The page signs in as the board page does (a cookie of its own); the app gets 10-minute access tokens from `/play/token` (from this office's own page only: `Origin`, `Sec-Fetch-Site` and an `X-Agent-Office: play` header; never CORS), keeps them in memory and uses them as the apps do. They do not work on the admin page's API. Sign-out ends the sign-in and its live sockets. The page's CSP allows its own files and inline script by hash, WebAssembly (`'wasm-unsafe-eval'`, no `'unsafe-eval'`) and this office only; the files are pre-compressed and kept a year (their address has the build's id). Browsers run it only on https or on this computer: on plain http elsewhere `/play` says so and the invite page offers the apps only. The address's own options (`tv`, `quality`, `evening`) go through its redirects and the sign-in. |
+| `GET /join` | the invite page: the office's name, "Open in Agent Office" (`agentoffice://connect?office=<address>`), the download link, the address to copy and a QR code of the page. With a web build, a computer gets "Open in your browser" first (then "Open in the app" and "Download the app"); a phone keeps the app's buttons. For an office whose people are kept elsewhere (`OFFICE_PEOPLE_PAGE`) it welcomes who is in, and leads to the board and to the page that has the invite link. Public, nothing secret. `GET /` goes there. |
+| `GET /play`, `/play/<build>/…`, `/play/signin`, `/play/callback`, `POST /play/token`, `POST /play/signout` | the office in a browser (`src/play.ts`): the app's web build on the office's own origin. The page signs in as the board page does (a cookie of its own); the app gets 10-minute access tokens from `/play/token` (from this office's own page only: `Origin`, `Sec-Fetch-Site` and an `X-Agent-Office: play` header; never CORS), keeps them in memory and uses them as the apps do. The answer also names the token's person, so the app sees when the browser is signed in as someone else now. The tokens do not work on the admin page's API. Sign-out ends the sign-in and its live sockets. The page's CSP allows its own files and inline script by hash, WebAssembly (`'wasm-unsafe-eval'`, no `'unsafe-eval'`) and this office only; the files are pre-compressed and kept a year (their address has the build's id). Browsers run it only on https or on this computer: on plain http elsewhere `/play` says so and the invite page offers the apps only. The address's own options (`tv`, `quality`, `evening`) go through its redirects and the sign-in. |
 | `GET /.well-known/openid-configuration`, `/oauth/*` | sign-in with GitHub (`auth.type github`): the office is the apps' OpenID Connect provider, see `../spec/docs/auth.md` |
 | `POST /hooks/github` | the GitHub App's webhook (`X-Hub-Signature-256` checked first, with its secret; at most 30 badly signed posts a minute from one address, and they never use up the limit signed deliveries have; a delivery id, and a signed body, are taken once) |
 | `GET /board`, `/board/t/<id>`, `POST /board/…` | the board page: threads, a thread, the forms (post, reply, approve, resolve), sign-in with GitHub |
@@ -320,7 +321,10 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     welcomed as `guest`.
 11. **Admin edits go to an overrides file**, so `office.yaml` keeps its comments and can live in git.
 12. **Presence**: working = activity in the last 45 minutes or a live task; around = seen in the last 30 minutes;
-    away = seen in the last 12 hours; else offline.
+    away = seen in the last 12 hours; else offline. An office with a source that says who was seen (`webhook`, `rest`,
+    a plugin that declares it) hears it from that source. In every other world (a club, or an office with only its
+    board and GitHub) a person whose app is open is seen now (`src/here.ts`): it makes them `around`, never
+    `working`, and pays nothing.
 13. **Feed size**: at most 500 events (the window is `window_days`, default 7) and 200 waits per snapshot.
 14. **Opening `spent`.** Coins spent before the cut-over on things that are not items (rooms, donations, hello
     gifts) carry over as `opening.balances.<person>.spent`, so coins match at the cut-over.
@@ -382,7 +386,9 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     can undo, so its result is kept right after the post (two calls with one id at the same time still post once).
 29. **Match results: the reference rule plus a dispute rule.** As in the reference game, the first report of a
     result settles the match at once: the winner takes the pot (the stake, or what the loser has if less), wears
-    the champion's crown for `champion_hours`, and the loser owes a review. A ghost match is played by the
+    the champion's crown for `champion_hours`, and the loser owes a review. A friendly game (the stake 0: every club
+    has them, an office with `shop.matches.friendly: true`) only has its result: no coins, no crown, no review, so
+    two people without a coin can play. A ghost match is played by the
     challenger alone, `ghost_after_minutes` after the challenge, or at once when the opponent is away (neither
     active nor seen for `away_minutes`). The reference trusts that one report; the server adds a dispute rule for
     live matches: each player reports once, and when the other player names a different winner within

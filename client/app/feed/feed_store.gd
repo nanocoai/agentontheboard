@@ -6,6 +6,8 @@ signal changed(sections: PackedStringArray)
 signal event_arrived(event: Dictionary)
 ## What the app itself tells (the office reached a level, an upgrade unlocked), shaped like an event; never kept.
 signal noted(note: Dictionary)
+## The device slept and is awake again, or somebody set its clock ahead: the two look the same here (_process).
+signal woke
 
 const SPEC := "agent-office-feed/0.1"
 ## Events kept (servers send at most 500 in a snapshot; live updates append).
@@ -13,11 +15,15 @@ const MAX_EVENTS := 500
 ## Beats read (beats(): the first ones; spec/docs/model.md, "Scenes"): a client starts at most one every half second,
 ## so at most 60 in the 30 s a beat may start in; 100 leaves room for the beats due in the next minute or two.
 const MAX_BEATS := 100
+const SLEPT_S := 2.0       ## the device's clock and the engine's ticks this far apart in one frame: the device slept
 
 var snapshot: Dictionary = {}
 var _people_by_id: Dictionary = {}
 var _server_unix := 0.0      ## generated_at of the last snapshot, so ages follow the server's clock
 var _applied_ms := 0
+var _slept := 0.0            ## the seconds since then that the ticks missed, as the device slept
+var _seen_ms := 0            ## the last frame, by the ticks
+var _seen_unix := 0.0        ## and by the device's own clock
 var _changed_ms := 0         ## when a snapshot, a section or an event last came in (ticks)
 var _odd_flags := {}         ## office.features names whose value was not true or false (feature(): said once)
 
@@ -40,6 +46,7 @@ func apply_snapshot(data: Dictionary) -> Error:
 	snapshot = data
 	_server_unix = parse_time(String(data.get("generated_at", "")))
 	_applied_ms = Time.get_ticks_msec()
+	_slept = 0.0
 	_changed_ms = _applied_ms
 	_index()
 	changed.emit(PackedStringArray(data.keys()))
@@ -123,6 +130,11 @@ func shown_people() -> Array[Dictionary]:
 	return out
 
 
+## Whether nobody else is there: `me` is the only person among those shown (an agent is none).
+func alone(me: String) -> bool:
+	return not shown_people().any(func(p: Dictionary) -> bool: return String(p["id"]) != me and String(p.get("kind", "human")) != "agent")
+
+
 ## The shown person an id belongs to (an agent folds into its owner when the agent itself is not shown).
 func shown_for(id: String) -> String:
 	var p := person(id)
@@ -142,11 +154,28 @@ func score(id: String) -> Dictionary:
 	return snapshot.get("scores", {}).get(id, {})
 
 
-## Now, in unix seconds on the server's clock (the snapshot's generated_at plus the time since it arrived).
+## Now, in unix seconds on the server's clock (the snapshot's generated_at plus the time since it arrived, also the time
+## that the device slept). It never runs backwards before the next snapshot.
 func now() -> float:
 	if _server_unix <= 0.0:
 		return Time.get_unix_time_from_system()
-	return _server_unix + (Time.get_ticks_msec() - _applied_ms) / 1000.0
+	return _server_unix + (Time.get_ticks_msec() - _applied_ms) / 1000.0 + _slept
+
+
+## The engine's ticks stand still while the device sleeps (a locked phone, a closed laptop; not on Windows), and the
+## device's own clock goes on: what it is ahead by after a frame is time that the device slept. A clock that somebody, or
+## the network, sets ahead looks the same: so Link asks the office for a whole snapshot then (woke), and its time is
+## right in both cases. A clock set back changes nothing.
+func _process(_delta: float) -> void:
+	var ms := Time.get_ticks_msec()
+	var unix := Time.get_unix_time_from_system()
+	var ahead := unix - _seen_unix - (ms - _seen_ms) / 1000.0
+	var slept := ahead > SLEPT_S and _seen_unix > 0.0   # 0: the first frame
+	_seen_ms = ms
+	_seen_unix = unix
+	if slept:
+		_slept += ahead
+		woke.emit()
 
 
 ## Seconds since the office last changed (a snapshot, a section or an event came in); -1 before the first.

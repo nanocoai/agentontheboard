@@ -31,36 +31,51 @@ const WAIT_WORDS := {"review": "a review", "question": "a question", "request": 
 	"task": "a task", "update": "an update", "other": "an ask"}
 
 
-## What an event says: its own text, or words for its kind.
+## What an event says: its own text (as a sentence: WorldWords.sentence_line), or words for its kind.
 static func event_text(ev: Dictionary) -> String:
 	var t := String(ev.get("text", "")).strip_edges()
 	if not t.is_empty() and not ev.get("redacted", false):
-		return t
+		return WorldWords.sentence_line(t)
 	return _first_up(WorldWords.of(String(EVENT_WORDS.get(String(ev.get("kind", "")), "did something"))))
 
 
-## A wait's title: its subject's title, its summary or its text; for a private wait only its kind.
+## An event's words where its person's name stands in front of them (a line of the ticker). The server's sentences often
+## start with that name: "<Bob> beat <Alice> 6–3" goes on without it, as "Beat <Alice> 6–3". Only a name as a sentence
+## holds one (WorldWords.name_in) goes: a person's own words stay whole ("Will you come on Sunday?", by Will).
+static func beside_name(text: String, id: String) -> String:
+	var name := WorldWords.name_in(name_of(id)) + " "
+	var said := text.trim_prefix(WorldWords.LRM)
+	return WorldWords.sentence(_first_up(said.trim_prefix(name))) if said.begins_with(name) else text
+
+
+## A wait's title: its subject's title, its summary or its text (as a sentence: WorldWords.sentence_line); for a
+## private wait only its kind.
 static func wait_title(w: Dictionary) -> String:
 	if w.get("redacted", false):
 		return _first_up(String(WAIT_WORDS.get(String(w.get("kind", "")), "an ask")))
 	for k: String in ["summary", "text"]:
 		var t := String(w.get(k, "")).strip_edges()
 		if not t.is_empty():
-			return t.get_slice("\n", 0).left(140)
+			return WorldWords.sentence_line(t.get_slice("\n", 0), 140)
 	var title := String((w.get("subject", {}) as Dictionary).get("title", "")).strip_edges()
-	return title if not title.is_empty() else _first_up(String(WAIT_WORDS.get(String(w.get("kind", "")), "an ask")))
+	return WorldWords.sentence_line(title) if not title.is_empty() else _first_up(String(WAIT_WORDS.get(String(w.get("kind", "")), "an ask")))
 
 
 static func wait_icon(w: Dictionary) -> String:
 	return String(WAIT_KINDS.get(String(w.get("kind", "")), "💬"))
 
 
-## A person's first name (an agent that folds into its owner keeps its own name); the Game Master's name.
+## A person's first name (an agent that folds into its owner keeps its own name); the Game Master's name; a club's bot
+## by its own name (WorldFeed.bots: the feed has no person for it).
 static func name_of(id: String) -> String:
 	if id == GAME_MASTER:
 		return GAME_MASTER_NAME
 	var p := Feed.person(id)
 	if p.is_empty():
+		if id.begins_with("bot:"):
+			for b in WorldFeed.bots():
+				if b["id"] == id:
+					return b["name"]
 		return id if not id.is_empty() else "Someone"
 	return String(p.get("name", id)) if String(p.get("kind", "")) == "agent" else Ui.first_name(p)
 
@@ -130,9 +145,20 @@ static func since(iso: String) -> String:
 	return Ui.ago(maxf(Feed.now() - t, 0.0)) if t > 0.0 else ""
 
 
+## As since(), in a sentence's words: "just now", "3 h ago" (Ui.ago_text).
+static func since_text(iso: String) -> String:
+	var t := Feed.parse_time(iso)
+	return Ui.ago_text(maxf(Feed.now() - t, 0.0)) if t > 0.0 else ""
+
+
 static func hours_since(iso: String) -> float:
 	var t := Feed.parse_time(iso)
 	return maxf(Feed.now() - t, 0.0) / 3600.0 if t > 0.0 else 0.0
+
+
+## A number with its word: "1 person", "3 people" (`many`: where it is not the word with an s).
+static func count(n: int, one: String, many := "") -> String:
+	return "%d %s" % [n, one if n == 1 else (many if not many.is_empty() else one + "s")]
 
 
 static func _first_up(s: String) -> String:

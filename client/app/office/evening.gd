@@ -10,6 +10,9 @@ extends Node
 ## the sun (with the web's slow cloud flicker) and the window fill, depth fog, glow, the grade (warm tint and
 ## vignette), the room lamps (group "office_lamps", meta day_energy / evening_energy), glowing materials
 ## (meta evening_gain) and the view through the window (the night view fades in, the drifting clouds fade out).
+## A light's "evening_live" (the sun, the fill, the sky; a lamp's meta evening_live; hdri.evening_scale.live) is the
+## evening as it is drawn, where that is another one than the "evening" the light bake was made with: the bakers
+## (tools/build_*.gd, BakeKey) read "evening" only, so the look can change without a new bake.
 ## Light units: Godot multiplies light energy by pi where three.js does not, so energy = three.js intensity / pi.
 ## The web's warm tint multiplies the whole picture before tone mapping; here it multiplies every light colour,
 ## which is the same for lit surfaces and costs nothing.
@@ -473,12 +476,13 @@ func _apply() -> void:
 	fill.light_energy = _lerp_energy(cfg["window_fill"], m)
 	var sk: Dictionary = cfg["sky"]
 	var sd: Dictionary = sk.get("day", {})
-	var se: Dictionary = sk.get("evening", sd)
+	var se := _evening_of(sk)
 	sky_mat.set_shader_parameter("hemi_sky", Color.html(String(sd.get("colour", "#ffffff"))).lerp(Color.html(String(se.get("colour", "#ffffff"))), m) * tint)
 	sky_mat.set_shader_parameter("hemi_ground", Color.html(String(sd.get("ground_colour", "#000000"))).lerp(Color.html(String(se.get("ground_colour", "#000000"))), m) * tint)
 	sky_mat.set_shader_parameter("hemi_energy", lerpf(float(sd.get("intensity", 0.0)), float(se.get("intensity", 0.0)), m) / PI)
 	var h: Dictionary = cfg["hdri"]
-	sky_mat.set_shader_parameter("hdri_energy", float(h.get("intensity", 0.5)) * lerpf(1.0, float(h.get("evening_scale", {}).get("objects", 1.0)), m))
+	var hs: Dictionary = h.get("evening_scale", {})
+	sky_mat.set_shader_parameter("hdri_energy", float(h.get("intensity", 0.5)) * lerpf(1.0, float(hs.get("live", hs.get("objects", 1.0))), m))
 	var bg: Dictionary = cfg["background"]
 	var names := ["bg_top", "bg_mid", "bg_bottom"]
 	for i in 3:
@@ -497,7 +501,7 @@ func _apply() -> void:
 	(grade.material_override as ShaderMaterial).set_shader_parameter("vignette", float(g.get("vignette", 0.22)) + float(g.get("vignette_evening_add", 0.0)) * m)
 	env.volumetric_fog_density = 0.0035 * (1.0 - m)
 	for l in _lamps:
-		var en := lerpf(float(l.get_meta("day_energy")), float(l.get_meta("evening_energy")), m)
+		var en := lerpf(float(l.get_meta("day_energy")), lamp_evening(l), m)
 		l.light_energy = en
 		l.visible = en > 0.001
 	for lmv: Array in _lightmaps:
@@ -524,15 +528,25 @@ func _set_glow(strength: float, radius: float, threshold: float) -> void:
 		env.set_glow_level(i + 1, lerpf(fs[i], 1.2 - fs[i], radius))
 
 
+## A lamp's strength in the evening as it is drawn: its meta evening_live, else its evening_energy.
+static func lamp_evening(l: Light3D) -> float:
+	return float(l.get_meta("evening_live", l.get_meta("evening_energy", 0.0)))
+
+
+## A light's evening as it is drawn: its "evening_live", else its "evening" (its day's when it has neither).
+static func _evening_of(c: Dictionary) -> Dictionary:
+	return c.get("evening_live", c.get("evening", c.get("day", {})))
+
+
 func _lerp_colour(c: Dictionary, t: float) -> Color:
 	var d: Dictionary = c.get("day", {})
-	var e: Dictionary = c.get("evening", d)
+	var e := _evening_of(c)
 	return Color.html(String(d.get("colour", c.get("colour", "#ffffff")))).lerp(Color.html(String(e.get("colour", d.get("colour", "#ffffff")))), t)
 
 
 func _lerp_energy(c: Dictionary, t: float) -> float:
 	var d: Dictionary = c.get("day", {})
-	var e: Dictionary = c.get("evening", d)
+	var e := _evening_of(c)
 	return lerpf(float(d.get("intensity", 0.0)), float(e.get("intensity", 0.0)), t) / PI
 
 

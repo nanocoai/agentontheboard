@@ -129,7 +129,6 @@ var _sim_end := false              ## the samples got to the end of the match
 var _pill_w := {}                  ## a player's widest tag (number and name) at a text size -> its rect at (0, 0)
 static var _space: RegEx
 static var _ink: RegEx
-static var _letter: RegEx
 static var _cam_vars: PackedStringArray = []
 
 
@@ -178,7 +177,8 @@ static func read_lines(d: Dictionary, tl: SoccerTimeline) -> Dictionary:
 
 ## A line as plain words: runs of spaces and line breaks as one space, at most MAX_CHARS; "" when nothing in it shows
 ## (only spaces, no-break and zero-width spaces, marks alone, invisible characters, the Hangul fillers that draw as a
-## blank).
+## blank). The names in it keep their isolates, balanced after the cut, with a mark in front where it needs one
+## (WorldWords.sentence_line).
 static func clean(v: Variant) -> String:
 	if not (v is String):
 		return ""
@@ -192,20 +192,13 @@ static func clean(v: Variant) -> String:
 		var cut := s.left(MAX_CHARS - 1)
 		var sp := cut.rfind(" ")
 		s = (cut.left(sp) if sp > MAX_CHARS * 0.5 else cut) + "…"
-	return s
+	return WorldWords.sentence_line(s)
 
 
-## Whether a line reads right to left: its first letter is of a script that does (Hebrew, Arabic, Syriac, Thaana...),
-## as the text's own shaping decides.
+## Whether a line reads right to left, as the text's own shaping decides (WorldWords.is_rtl: its first strong letter,
+## a direction mark in front of it too).
 static func rtl(text: String) -> bool:
-	if _letter == null:
-		_letter = RegEx.create_from_string("\\p{L}")
-	var m := _letter.search(text)
-	if m == null:
-		return false
-	var c := m.get_string().unicode_at(0)
-	return (c >= 0x0590 and c <= 0x08FF) or (c >= 0xFB1D and c <= 0xFDFF) or (c >= 0xFE70 and c <= 0xFEFF) or \
-		(c >= 0x10800 and c <= 0x10FFF) or (c >= 0x1E800 and c <= 0x1EFFF)
+	return WorldWords.is_rtl(text)
 
 
 ## Takes the match's lines (at the start, and again when the feed's match changes). A caption on screen finishes as
@@ -614,8 +607,8 @@ func _lay_out(place: String) -> Dictionary:
 	if rows.size() > MAX_ROWS:
 		if side:
 			return {}
-		rows = rows.slice(0, MAX_ROWS)
-		rows[MAX_ROWS - 1] = rows[MAX_ROWS - 1] + " …"
+		# a name cut there ends before the "…", as in a speech bubble (FloatText.fit_lines)
+		rows = (WorldWords.balanced(FloatText.LINE_BREAK.join(rows.slice(0, MAX_ROWS))) + " …").split(FloatText.LINE_BREAK)
 	var tw := 0.0
 	for r: String in rows:
 		tw = maxf(tw, _font.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x)
@@ -640,6 +633,14 @@ func _lay_out(place: String) -> Dictionary:
 		if (kept[k] as Rect2).has_area() and rect.intersects(kept[k]):
 			return {}
 	return {"rect": rect, "rows": rows, "fs": fs, "pad": pad, "mark": mark, "gap": gap, "lh": lh, "rtl": rtl(text)}
+
+
+## The rows of a layout as they are drawn: the lines of one paragraph (FloatText.rows_of), so a row that starts with a
+## right-to-left name, or in the middle of one, keeps the sentence's order. Made when the layout is first drawn.
+func _paragraph(lay: Dictionary) -> TextParagraph:
+	if not lay.has("para"):
+		lay["para"] = FloatText.rows_of(lay.rows, _font, maxi(1, roundi(float(lay.fs))))
+	return lay.para
 
 
 ## Where a caption is drawn: its box, risen RISE text sizes less as it fades in.
@@ -687,6 +688,8 @@ func _wrap(text: String, width: float, isz: int) -> PackedStringArray:
 ## digit. After an initial ("Ana S.") only a capital starts one: "Ana S. scores" and "Ana S. 2" are a name going on,
 ## "... from Fay S. What a stop!" two sentences.
 static func sentence_end(word: String, after: String) -> bool:
+	word = WorldWords.one_line(word, word.length())   # a name's isolate begins and ends with a character of its own
+	after = WorldWords.one_line(after, after.length())
 	if word.is_empty() or after.is_empty() or not word.right(1) in [".", "!", "?", "…"]:
 		return false
 	var c := after.left(1)
@@ -783,7 +786,7 @@ func _samples(window: float) -> Array:
 		_now_ok = true
 		_now.clear()
 		if ok:
-			_who = _people()
+			_who = people()
 			var v := _view(watch.cam.global_transform, watch.cam.fov)
 			_now_ball = _ball_box(v, view.ball.global_position)
 			_add_box(_now, _now_ball)
@@ -1050,8 +1053,8 @@ func _rate() -> float:
 
 
 ## The players a caption must not cover: the one its line is about, a goal's scorer from just before the goal until
-## its replay ends, and the one up close.
-func _people() -> Array[int]:
+## its replay ends, and the one up close. (Their names keep their places over them, as it counts on: SoccerTags.)
+func people() -> Array[int]:
 	var out: Array[int] = []
 	var plan := watch.plan
 	_add_one(out, plan.index_of(String(cap.get("by", ""))))
@@ -1123,8 +1126,7 @@ func _pill(i: int, at: Vector2) -> Rect2:
 	var fs := watch.tags.text_size()
 	var key := i * 100000 + roundi(fs * 10.0)
 	if not _pill_w.has(key):
-		var pp: SoccerPlan.PlayerPlan = watch.plan.players[i]
-		_pill_w[key] = watch.tags.pill_rect(Vector2.ZERO, "%d  %s" % [pp.number, SoccerTags.short_name(pp.name)], fs)
+		_pill_w[key] = watch.tags.pill_rect(Vector2.ZERO, watch.tags.says("full")[i], fs)
 	var r: Rect2 = _pill_w[key]
 	return Rect2(at + r.position, r.size)
 
@@ -1144,7 +1146,6 @@ func _draw() -> void:
 	var r := _drawn_rect(lay)
 	var fs := float(lay.fs)
 	var isz := maxi(1, roundi(fs))
-	var rows: PackedStringArray = lay.rows
 	_sb.bg_color = Color(SoccerHud.DARK, SoccerHud.DARK.a * a)
 	_sb.border_color = Color(1, 1, 1, 0.13 * a)
 	_sb.set_border_width_all(maxi(1, roundi(fs / 18.0)))
@@ -1156,17 +1157,17 @@ func _draw() -> void:
 	var spots := _spots(lay, r)
 	_mark(spots.mark, a)
 	var base := (_font.get_ascent(isz) - _font.get_descent(isz)) * 0.5
-	for i in rows.size():
+	var para := _paragraph(lay)
+	for i in para.get_line_count():
 		var row: Rect2 = spots.rows[i]
-		draw_string(_font, Vector2(row.position.x, row.get_center().y + base), rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1,
-			isz, Color(SoccerHud.CREAM, a))
+		para.draw_line(get_canvas_item(), Vector2(row.position.x, row.get_center().y + base - para.get_line_ascent(i)), i,
+			Color(SoccerHud.CREAM, a))
 
 
 ## Where a box `r` of layout `lay` has its mark and each of its rows: {mark: Rect2, rows: [Rect2 a row, as wide as its
 ## words]}. The Game Master's mark by the first row (or the middle of two), the rows after it; a right-to-left line has
 ## its mark on the right and its rows to the right.
 func _spots(lay: Dictionary, r: Rect2) -> Dictionary:
-	var isz := maxi(1, roundi(float(lay.fs)))
 	var pad: Vector2 = lay.pad
 	var mark := float(lay.mark)
 	var gap := float(lay.gap)
@@ -1179,7 +1180,7 @@ func _spots(lay: Dictionary, r: Rect2) -> Dictionary:
 	var mx := r.end.x - pad.x - mark if to_left else r.position.x + pad.x
 	var out: Array[Rect2] = []
 	for i in rows.size():
-		var w := _font.get_string_size(rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
+		var w := _paragraph(lay).get_line_width(i)
 		var x := r.end.x - pad.x - mark - gap - w if to_left else r.position.x + pad.x + mark + gap
 		out.append(Rect2(x, r.position.y + pad.y + lh * float(i), w, lh))
 	return {"mark": Rect2(mx, my, mark, mark), "rows": out}

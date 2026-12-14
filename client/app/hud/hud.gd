@@ -31,12 +31,16 @@ const PANELS := {
 	"padel": preload("res://app/padel/padel_sheet.gd"),
 	"leaderboard": preload("res://app/panels/leaderboard_sheet.gd"),   # the phone layout's; elsewhere the HUD's box
 	"about": preload("res://app/panels/about_panel.gd"),
+	"report": preload("res://app/panels/report_panel.gd"),
 	"board": preload("res://app/board/board_panel.gd"),
 	"activity": preload("res://app/activity/activity_panel.gd"),
 	"proof": preload("res://app/activity/proof_panel.gd"),
+	"match": preload("res://app/worlds/match_sheet.gd"),   # a sport world's next match (its card in the HUD)
 }
 const HELP := "Drag · scroll · click a person or the shop · S shop · keys 1–0 · Esc"   # the web's, short
 const CLAP_EVERY_S := 0.35
+const TOUCH := 44.0   ## on the phone layout a pill of the middle takes a finger on this much height (points)
+const PILL := 36.0    ## and is drawn this high
 ## The padel game asked for while the people load (the office's or a club's): the padel sheet's note while it waits
 ## (the sheet must stay open: closed, the game is not opened, main.gd)
 const GAME_WAITS := "Keep this open: the game opens once everyone is in"
@@ -70,6 +74,7 @@ var _menu_dot: Control
 var _watchers: HFlowContainer
 var _hello_btn: Button
 var _help: PanelContainer
+var _help_fades: Tween                ## the help line goes by itself after a while
 var _help_clear := true   ## false while a ticker line would run under the help line (it steps aside, as the web's
                           ## does on small screens)
 var _mark_name: Label
@@ -77,7 +82,7 @@ var _mark_sub: Label
 var _tv := false
 var _last_clap := 0.0
 var _hello_for := ""
-var _fol: Button                    ## "🎥 Following X · Esc to let go" or "🔍 Focus Room N · Esc or tap outside to go back"
+var _fol: Button                    ## "🎥 Following X · Esc to let go" or "🔍 Focus Room N · Esc or tap outside to go back" (_name_fol)
 var _fol_key := "-"
 var _room_key: Array = []           ## a framed room, the connection pill, the banner: what the middle's pills stand for
 var _newv: Button                   ## "✨ New version of the office": the office's packs changed while it is open
@@ -85,9 +90,12 @@ var _version := ""
 var _mark_badge: HexBadge
 var _mid: VBoxContainer             ## the hello button and the follow hint
 var _bottom_plate: PanelContainer   ## Board, Shop and Clap (a pill on the phone layout)
+var _shop_btn: Button
+var _clap_btn: Button
 var board: BoardState               ## the office's board (BoardPanel); null when the office has none (the demo office)
 var _board_btn: Button
 var _board_at := 0.0                ## when to ask the board for its count again (0: nothing asked)
+var _proofs := ProofWaits.new()     ## what the feed says of proofs: those that wait for the viewer's Approve, and their own
 var _drafts := {}                   ## drafts(): what the viewer is writing here, for the person _drafts_for
 var _start: VBoxContainer           ## the start's name and line while they show (_show_start), else null
 var _drafts_for := ""
@@ -113,6 +121,8 @@ func _ready() -> void:
 		refresh()
 		if "waits" in s:
 			_board_soon()
+		if ("activity" in s or "viewer" in s) and _proofs.follow():
+			_board_soon()   # the board counts the proofs that wait for the viewer too
 		if "office" in s:
 			_check_version()
 		if "viewer" in s:
@@ -122,8 +132,10 @@ func _ready() -> void:
 		office.told.connect(func(who: String, text: String) -> void:
 			ticker.add_line("demo" if OfficeActions.local else "LIVE", who, text, "", Color.WHITE))
 	refresh()
+	_proofs.follow()   # what waits when the app opens is no news: the Board button and the chip show it
 	if live:
 		HealthSync.start(self)   # a sport world: Health Connect's days, sent while the app is open
+		Link.person_changed.connect(_on_person_changed)
 	if live and Link.has_board():
 		set_board(BoardState.new(Link.board))
 		if Bench.args.has("e2e-board") and OS.is_debug_build():
@@ -133,10 +145,12 @@ func _ready() -> void:
 	_apply_layout()
 	Layout.changed.connect(_apply_layout)
 	root.get_viewport().size_changed.connect(_apply_layout)
-	if not Bench.enabled or Bench.args.has("intro"):
-		_intro()
-	else:
+	if Bench.enabled and not Bench.args.has("intro"):
 		ticker.intro()
+	if opening():
+		office.opened.connect(_begin, CONNECT_ONE_SHOT)
+	else:
+		_begin()
 	var open := String(Bench.args.get("panel", ""))
 	if not open.is_empty():
 		open_panel(open.get_slice(":", 0), open.substr(open.find(":") + 1) if open.contains(":") else "")
@@ -214,7 +228,8 @@ func _build_top_right() -> void:
 	_menu_btn = Ui.button("☰", "", func() -> void: toggle_panel("menu"))
 	_menu_btn.custom_minimum_size = Vector2(44, 40)
 	_menu_btn.add_theme_font_size_override("font_size", 18)
-	_menu_btn.add_theme_stylebox_override("normal", Ui.box(Ui.GLASS, 12, Color(Ui.MINT, 0.3), 1, Vector4(10, 6, 10, 6)))
+	Ui.boxes(_menu_btn, Ui.box(Ui.GLASS, 12, Color(Ui.MINT, 0.3), 1, Vector4(10, 6, 10, 6)),
+		Ui.box(Color("16213f"), 12, Color(Ui.MINT, 0.6), 1, Vector4(10, 6, 10, 6)))
 	_menu_btn.tooltip_text = "Menu (M)"
 	_menu_dot = _Dot.new()
 	_menu_dot.position = Vector2(34, 4)
@@ -229,7 +244,7 @@ func _build_top_right() -> void:
 	_watchers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_top_right.add_child(_watchers)
 	leaderboard = Leaderboard.new()
-	leaderboard.visible = bool(AppSettings.get_value("hud", "leaderboard", false)) or Bench.args.get("panel", "") == "leaderboard"
+	leaderboard.visible = leaderboard_on() or Bench.args.get("panel", "") == "leaderboard"
 	leaderboard.size_flags_horizontal = Control.SIZE_SHRINK_END
 	leaderboard.person_clicked.connect(func(id: String) -> void: open_panel("card", id))
 	leaderboard.rules_clicked.connect(func() -> void: open_panel("rules"))
@@ -257,9 +272,13 @@ func _build_top_right() -> void:
 	_version = version_of(Feed.office())
 
 
-## A small round button in one colour (the follow hint, the new-version banner).
+## A small round button in one colour (the follow hint, the new-version banner): on the phone layout PILL points high,
+## and it takes a finger on TOUCH.
 func _pill_button(bg: Color, fg: Color, click: Callable) -> Button:
-	var b := Ui.button("", "", click)
+	var b := _Pill.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(click)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.add_theme_font_override("font", Ui.font(700))
 	b.add_theme_font_size_override("font_size", 13)
@@ -286,14 +305,16 @@ func _build_bottom() -> void:
 	_board_btn.tooltip_text = WorldWords.of("The office board: threads, asks and answers (O)")
 	_board_btn.visible = false
 	_bottom_right.add_child(_board_btn)
-	var shop := Ui.button("🛍️  Shop", "Mint", func() -> void: toggle_panel("shop"))
-	shop.tooltip_text = "The shop (S)"
-	shop.visible = _feature("shop")
-	_bottom_right.add_child(shop)
-	var clap_btn := Ui.button("👏  Clap", "Amber", clap)
-	clap_btn.tooltip_text = "Clap for the person you follow, or for everyone (Space)"
-	clap_btn.visible = _feature("claps")
-	_bottom_right.add_child(clap_btn)
+	_shop_btn = Ui.button("🛍️  Shop", "Mint", func() -> void: toggle_panel("shop"))
+	_shop_btn.name = "ShopButton"
+	_shop_btn.tooltip_text = "The shop (S)"
+	_shop_btn.visible = _feature("shop")
+	_bottom_right.add_child(_shop_btn)
+	_clap_btn = Ui.button("👏  Clap", "Amber", clap)
+	_clap_btn.name = "ClapButton"
+	_clap_btn.tooltip_text = "Clap for the person you follow, or for everyone (Space)"
+	_clap_btn.visible = _feature("claps")
+	_bottom_right.add_child(_clap_btn)
 	ticker = Ticker.new()
 	ticker.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	ticker.offset_bottom = -18
@@ -309,10 +330,6 @@ func _build_bottom() -> void:
 	# sized here, in the tree: before, it took the default font's size and kept that, wider than its small text
 	_help.reset_size()
 	_help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
-	if not Bench.enabled:
-		var tw := _help.create_tween()
-		tw.tween_interval(16.0)
-		tw.tween_property(_help, "modulate:a", 0.0, 1.0)
 
 
 ## The HUD for the layout (Layout): on the phone layout, as the web's mobile rules, a compact mark at the top left,
@@ -330,18 +347,21 @@ func _apply_layout() -> void:
 	_mark_badge.custom_minimum_size = Vector2.ONE * (30.0 if phone else 38.0)
 	_mark_name.add_theme_font_size_override("font_size", 14 if phone else 17)
 	_mark_sub.visible = not phone
+	(_mark_name.get_parent() as VBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER if phone else BoxContainer.ALIGNMENT_BEGIN
 	_top_right.offset_top = (8.0 if phone else 14.0) + ins.y
 	_top_right.offset_right = -(edge + ins.z)
 	_me_chip.visible = not phone
 	_watchers.visible = not phone
 	_menu_btn.custom_minimum_size = Vector2(44, 44) if phone else Vector2(44, 40)
-	leaderboard.visible = not phone and not _tv and bool(AppSettings.get_value("hud", "leaderboard", false))
+	leaderboard.visible = leaderboard_shows()
 	if phone:
 		_bottom_plate.add_theme_stylebox_override("panel", Ui.box(Color(0.031, 0.047, 0.102, 0.82), 16,
 			Color(Ui.MINT, 0.2), 1, Vector4(6, 6, 6, 6)))
 	else:
 		_bottom_plate.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	_bottom_right.add_theme_constant_override("separation", 6 if phone else 8)
+	for b: Button in [_fol, _newv]:
+		b.custom_minimum_size.y = PILL if phone else 0.0
+	_name_fol()
 	_bottom_plate.offset_right = -(edge + ins.z)
 	_bottom_plate.offset_bottom = -(edge + ins.w)
 	var bar := Layout.bar() if phone else 0.0
@@ -350,7 +370,7 @@ func _apply_layout() -> void:
 		ticker.offset_left = 8.0 + ins.x
 		ticker.offset_bottom = -(bar + 8.0) if not Layout.landscape else -(12.0 + ins.w)
 		ticker.grow_horizontal = Control.GROW_DIRECTION_END
-		ticker.custom_minimum_size.x = minf(380.0, (vp.x - ins.x - ins.z) * 0.44) if Layout.landscape else vp.x - 16.0 - ins.x - ins.z
+		ticker.custom_minimum_size.x = news_side() if Layout.landscape else vp.x - 16.0 - ins.x - ins.z
 		ticker.lines(2, ticker.custom_minimum_size.x - 130.0, true)
 	else:
 		ticker.custom_minimum_size.x = 0.0
@@ -359,16 +379,25 @@ func _apply_layout() -> void:
 		ticker.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		ticker.lines(Ticker.MAX, 380.0, false)
 	ticker.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_help.visible = not phone and not _tv and _help_clear
-	toasts.offset_top = (58.0 + ins.y) if phone else 104.0
+	_help.visible = _help_shows()
+	HudRoom.place_toasts(self)
 	_waits_chip.visible = _waits_chip.visible and not phone
-	if phone and leaderboard.visible:
-		leaderboard.visible = false
 	_fit_banner()
 	HudRoom.place(self)
 	# the start keeps its place on the screen as it is now, once the HUD's parts have theirs (the next frame)
 	if is_instance_valid(_start) and is_inside_tree() and not get_tree().process_frame.is_connected(_place_start):
 		get_tree().process_frame.connect(_place_start, CONNECT_ONE_SHOT)
+
+
+## How wide the ticker is on a phone held sideways, beside the bar.
+func news_side() -> float:
+	return minf(380.0, (root.get_viewport_rect().size.x - Layout.insets.x - Layout.insets.z) * 0.44)
+
+
+## Whether the ticker's lines keep to its width outside a framed room too (HudRoom): on an upright phone, where it runs
+## across the screen and a long line ends inside it.
+func news_fits() -> bool:
+	return Layout.phone and not Layout.landscape
 
 
 # --- state from the feed -----------------------------------------------------------------------------------------
@@ -377,9 +406,12 @@ func refresh() -> void:
 	var me := OfficeActions.me()
 	var n := Feed.shown_people().size()
 	_mark_name.text = String(Feed.office().get("name", "Agent Office"))
-	_mark_sub.text = WorldWords.of("Live office" if live else "Demo office") + " · %d people · last 7 days" % n
-	var on_me := waits_on(me).size()
-	_waits_chip.text = "⏳  %d waiting on you" % on_me
+	_mark_sub.text = WorldWords.of("Live office" if live else "Demo office") + " · %s · last 7 days" % Words.count(n, "person", "people")
+	var asks := waits_on(me).size()
+	var proofs := ProofWaits.to_approve().size()
+	var on_me := asks + proofs
+	_waits_chip.text = "⏳  %d waiting on you" % on_me if asks > 0 else WorldWords.of("📸  1 proof to approve") if proofs == 1 \
+		else WorldWords.of("📸  %d proofs to approve", [proofs])
 	_waits_chip.visible = on_me > 0 and not _tv and not Layout.phone   # a phone: the menu's dot and its first row
 	if me.is_empty():
 		_me_text.text = "👀 Guest"
@@ -419,13 +451,25 @@ func _refresh_watchers(me: String) -> void:
 	for i in mini(all.size(), 6):
 		var id := String(all[i])
 		var icon := "🤖" if String(Feed.person(id).get("kind", "")) == "agent" else "👀"
-		var chip := Ui.button("%s %s" % [icon, Words.name_of(id)], "Chip", func() -> void: open_panel("card", Feed.shown_for(id)))
+		var chip := Ui.button(WorldWords.sentence("%s %s" % [icon, WorldWords.name_in(Words.name_of(id))]), "Chip", func() -> void: open_panel("card", Feed.shown_for(id)))
 		chip.add_theme_font_size_override("font_size", 12)
 		chip.tooltip_text = WorldWords.of("Watching the office now")
 		_watchers.add_child(chip)
 	if all.size() > 6:
 		_watchers.add_child(Ui.panel("Pill", Ui.label("+%d" % (all.size() - 6), "Small")))
-	_watchers.visible = not all.is_empty() and not _tv
+	_watchers.visible = not all.is_empty() and not _tv and not Layout.phone   # a phone has no room for them
+
+
+## Whether the viewer can invite friends from here: a hosted world has a page with the link for them.
+func invites() -> bool:
+	return live and not Link.invite_page().is_empty()
+
+
+## Opens that page in the browser. It does the first step of a person who is alone (WorldHud.step_people); with others
+## there, whose first step is a hello, it does none.
+func invite_friends() -> void:
+	if WebLink.open(Link.invite_page()) and is_instance_valid(FirstSteps.current) and FirstSteps.current.has_open("invite"):
+		FirstSteps.did("invite")
 
 
 ## "👋 Say hello to <new person>": someone new the viewer has not greeted yet.
@@ -433,7 +477,7 @@ func _refresh_hello(me: String) -> void:
 	_hello_for = ""
 	if not me.is_empty() and OfficeActions.can("hello") and not _tv:
 		var greeted: Array = AppSettings.get_value("hud", "greeted", [])
-		for p: Dictionary in Feed.shown_people():
+		for p: Dictionary in _hello_order(Feed.shown_people()):
 			var id := String(p["id"])
 			if id != me and HelloSheet.is_new(p) and id not in greeted and not HelloSheet.greeted_in_history(me, p):
 				_hello_for = id
@@ -443,17 +487,40 @@ func _refresh_hello(me: String) -> void:
 	_show_hello()
 
 
+## The people in the order in which a new one among them is offered to greet (_refresh_hello).
+func _hello_order(people: Array) -> Array:
+	return people
+
+
 ## The follow or room pill while someone is followed or a room is close; it waits while the connection pill or the
 ## banner stands in its place (HudRoom.gives_way).
 func _show_fol() -> void:
 	_fol.visible = not _fol_key.is_empty() and not _tv and not HudRoom.gives_way(self)
 
 
-## The hello button for the person to greet; it waits while the camera frames a room (HudRoom).
+## The hello button for the person to greet; it waits while the camera frames a room (HudRoom), and where the HUD
+## offers the same in another place now (_hello_elsewhere). It is loud for a person who is here, and quiet for one who
+## is away: their answer may take days.
 func _show_hello() -> void:
-	_hello_btn.visible = not _hello_for.is_empty() and not HudRoom.framed(self)
+	_hello_btn.visible = not _hello_for.is_empty() and not HudRoom.framed(self) and not _hello_elsewhere() and not opening()
 	if _hello_btn.visible:
-		_hello_btn.text = "👋  Say hello to %s" % Words.name_of(_hello_for)
+		_hello_btn.text = WorldWords.sentence("👋  Say hello to %s" % WorldWords.name_in(Words.name_of(_hello_for)))
+		_hello_btn.theme_type_variation = "" if PadelOffice.away(_hello_for) else "Pink"
+
+
+func _hello_elsewhere() -> bool:
+	return false
+
+
+## Whether the middle's pills (the hello button, who is followed) stand under the top edge on a phone held sideways, as
+## on a computer, and not above the bottom bar (HudRoom.place).
+func pills_on_top() -> bool:
+	return false
+
+
+## How far over the bottom bar the middle's pills stand on an upright phone (HudRoom.place): over the ticker's two lines.
+func pills_over_bar() -> float:
+	return 90.0
 
 
 func _feature(f: String) -> bool:
@@ -489,6 +556,7 @@ func open_panel(kind: String, arg := "") -> void:
 	_panel = s
 	_panel_kind = kind
 	root.add_child(s)
+	toasts.move_to_front()   # what one does in the panel is answered over it (HudRoom.place_toasts)
 	Sfx.play("open")
 	if kind == "card" and office != null:
 		_greet(arg)
@@ -582,8 +650,30 @@ func _padel_sheet_open() -> bool:
 
 
 func set_leaderboard(on: bool) -> void:
-	leaderboard.visible = on and not _tv and not Layout.phone
 	AppSettings.set_value("hud", "leaderboard", on)
+	leaderboard.visible = on and not _tv and not Layout.phone
+
+
+## Whether the person wants the leaderboard's box in the HUD: what they chose last (the menu, L), else what this world
+## starts with.
+func leaderboard_on() -> bool:
+	return bool(AppSettings.get_value("hud", "leaderboard", _leaderboard_at_start()))
+
+
+## The leaderboard at the start, until the person chose: off.
+func _leaderboard_at_start() -> bool:
+	return false
+
+
+## Whether the box shows now: a phone has it as a panel, TV mode has none.
+func leaderboard_shows() -> bool:
+	return leaderboard_on() and not Layout.phone and not _tv
+
+
+## Whether the help line may show now: on a computer, outside TV mode, while no ticker line runs under it, once there is
+## a world to look at.
+func _help_shows() -> bool:
+	return not Layout.phone and not _tv and _help_clear and not opening()
 
 
 func toast(text: String, kind := "info") -> void:
@@ -597,8 +687,28 @@ func answer(res: Dictionary, ok_text: String) -> void:
 			toast(ok_text, "ok")
 		Sfx.play("ok")
 	else:
-		toast(WorldWords.of(String(res.get("message", "That did not work."))), "bad")
+		toast(WorldWords.sentence(WorldWords.of(String(res.get("message", "That did not work.")))), "bad")
 		Sfx.play("no")
+
+
+## What is new of proofs (ProofWaits), said once as toasts: somebody's proof that waits for the viewer, an own one that
+## counts now or was rejected. Where the open panel shows it already, nothing is said. Before the start's name is gone or
+## in TV mode a toast would pass unseen, and over a panel (one in the middle of the screen, any on a phone) it would stand
+## where the answers to what one does there come: then it waits.
+func _say_proofs() -> void:
+	match _panel_kind:
+		"proof":
+			_proofs.seen(ProofWaits.shown((_panel as ProofPanel).thread))
+		"board":
+			_proofs.seen(ProofWaits.shown(board.thread) if board != null else "")
+		"waits":
+			_proofs.seen("", true)
+		"activity":
+			_proofs.seen("", false, true)
+	if not visible or _tv or starting() or (_panel != null and (Layout.phone or _panel.place == Sheet.Place.CENTER)):
+		return
+	for m in _proofs.take_news():
+		toast(String(m["text"]), String(m["kind"]))
 
 
 ## What the viewer is writing here and has not sent, by what it is for (MessageBar: "message:<person>", IdeaBar:
@@ -613,12 +723,29 @@ func drafts() -> Dictionary:
 	return _drafts
 
 
+## The office in a browser: someone else is signed in now, and the feed is theirs (Link.person_changed). What the last
+## person had open and had written goes at once: their panels (without a close's fade, in which a button could still be
+## pressed), the board as they saw it, with what they wrote there, and the waits they answered; their drafts go by
+## themselves (drafts()).
+func _on_person_changed() -> void:
+	for c in root.get_children():
+		if c is Sheet:
+			c.queue_free()
+	_panel = null
+	_panel_kind = ""
+	ReplyBar.answered.clear()
+	if board != null:
+		set_board(BoardState.new(Link.board))
+	toast(WorldWords.sentence("Signed in as %s now."
+		% WorldWords.name_in(MessageBar.short_name(Words.full_name(OfficeActions.me())))))
+
+
 func set_tv(on: bool) -> void:
 	_tv = on
 	_top_right.visible = not on
 	_bottom_plate.visible = not on
 	_board_btn.visible = board != null and not on
-	_help.visible = not on and _help_clear and not Layout.phone
+	_help.visible = _help_shows()
 	_waits_chip.visible = not on and _waits_chip.visible
 	_fol_key = "-"
 	_top_left.scale = Vector2(0.8, 0.8) if on else Vector2.ONE
@@ -643,10 +770,14 @@ func _process(_delta: float) -> void:
 		_board_at = 0.0
 		if board != null and _panel_kind != "board":   # an open board panel keeps its count itself
 			board.count()
+	if _proofs.has_news():
+		_say_proofs()
+	if toasts.get_child_count() > 0:
+		HudRoom.place_toasts(self)
 	var clear := help_clear(_help.get_global_rect(), ticker.get_children())
 	if clear != _help_clear:
 		_help_clear = clear
-		_help.visible = clear and not _tv and not Layout.phone
+		_help.visible = _help_shows()
 	if office == null or office.camera_rig == null:
 		return
 	var rig := office.camera_rig
@@ -659,6 +790,8 @@ func _process(_delta: float) -> void:
 	if room[0]:
 		rig.hud_free = HudRoom.free_area(self)
 		rig.hud_parts = HudRoom.parts(self)
+	elif rig.frames_person():
+		HudRoom.around_person(self)
 	var key := ""
 	if rig.following != null and "person_id" in rig.following:
 		key = "f:" + String(rig.following.get("person_id"))
@@ -668,11 +801,34 @@ func _process(_delta: float) -> void:
 		return
 	_fol_key = key
 	_show_fol()
-	if key.begins_with("f:"):
-		var shown := String(rig.following.get("display_name")) if "display_name" in rig.following else ""
-		_fol.text = "🎥  Following %s · Esc to let go" % (shown if not shown.is_empty() else Words.name_of(key.substr(2)))
-	elif key.begins_with("r:"):
-		_fol.text = "🔍  %s · Esc or tap outside to go back" % room_name(office, key.substr(2).trim_prefix("room_"))
+	_name_fol()
+
+
+## The follow or room pill's words: who is followed or which room is close, and the way back. A phone has no Esc: a tap
+## on the pill does it.
+func _name_fol() -> void:
+	if not is_instance_valid(office):
+		return
+	if _fol_key.begins_with("f:"):
+		var who: Variant = office.camera_rig.following
+		var shown := String(who.get("display_name")) if is_instance_valid(who) and "display_name" in who else ""
+		_fol.text = _pill_words("🎥  Following %s · tap here to let go" if Layout.phone else "🎥  Following %s · Esc to let go",
+			shown if not shown.is_empty() else Words.name_of(_fol_key.substr(2)))
+	elif _fol_key.begins_with("r:"):
+		_fol.text = _pill_words("🔍  %s · tap here to go back" if Layout.phone else "🔍  %s · Esc or tap outside to go back",
+			room_name(office, _fol_key.substr(2).trim_prefix("room_")))
+
+
+## The pill's words with a name in them. On a phone a name too long for the screen is cut, so that the way back reads.
+func _pill_words(said: String, name: String) -> String:
+	if Layout.phone:
+		var f := _fol.get_theme_font("font")
+		var px := _fol.get_theme_font_size("font_size")
+		var room := root.size.x - Layout.insets.x - Layout.insets.z - 16.0 - _fol.get_theme_stylebox("normal").get_minimum_size().x \
+			- f.get_string_size(said % "", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		if f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+			name = Ui.cut(name, f, px, room)
+	return WorldWords.sentence(said % WorldWords.name_in(name))
 
 
 ## Lets go of the followed person or the room close-up (the hint's click, as the web's), closing their card.
@@ -835,6 +991,29 @@ func _fly_coins(from: Vector2, to: Vector2, n: int, who: String) -> void:
 			l.queue_free())
 
 
+## Whether the HUD's world is still coming in (Office.opening). The start, the help line, the first steps and the hello
+## button wait for it: they are for somebody who sees the world. The cards, the menu and the bottom bar are there at once.
+func opening() -> bool:
+	return office != null and office.opening
+
+
+## The world is there: the start shows over it, and the rest of what waited for it comes.
+func _begin() -> void:
+	if not Bench.enabled or Bench.args.has("intro"):
+		_intro()
+	if not Bench.enabled:
+		_fade_help()
+	_help.visible = _help_shows()
+	_show_hello()
+
+
+## The help line goes by itself after a while.
+func _fade_help() -> void:
+	_help_fades = _help.create_tween()
+	_help_fades.tween_interval(16.0)
+	_help_fades.tween_property(_help, "modulate:a", 0.0, 1.0)
+
+
 func _intro() -> void:
 	_show_start(String(Feed.office().get("name", "Agent Office")), WorldWords.of("Live office · coins, XP and who's waiting on whom"
 		if live else "Demo office · coins, XP and who's waiting on whom"))
@@ -879,11 +1058,12 @@ func _show_start(title: String, line: String) -> void:
 		ticker.intro())
 
 
-## The start shows (_show_start: the world's name and its line, its first seconds). A part that comes later and stands
-## in the middle of the screen waits for it, as the padel invite does (PadelOffice._place_invite): the start keeps
-## clear of what the HUD shows as it is placed, and the parts that come after would stand over it.
+## The start shows (_show_start: the world's name and its line, its first seconds), or will, once the world is there
+## (opening). A part that comes later and stands in the middle of the screen waits for it, as the padel invite does
+## (PadelOffice._place_invite): the start keeps clear of what the HUD shows as it is placed, and the parts that come
+## after would stand over it.
 func starting() -> bool:
-	return is_instance_valid(_start)
+	return opening() or is_instance_valid(_start)
 
 
 ## Fits the start (_show_start) to the screen as it is now and places it: the name in the biggest letters and the
@@ -1044,13 +1224,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			clap()
 		KEY_H:
-			_help.modulate.a = 1.0 if _help.modulate.a < 0.5 else 0.0
+			_toggle_help()
 		KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			_open_nth((int(k.keycode - KEY_0) + 9) % 10)   # 1 is the first person, 0 the tenth
 		_:
 			done = false
 	if done:
 		root.get_viewport().set_input_as_handled()
+
+
+## The help line comes back, or goes (H).
+func _toggle_help() -> void:
+	_help.modulate.a = 1.0 if _help.modulate.a < 0.5 else 0.0
 
 
 ## Keys 1-0 (as the web's): the nth person's card, with the camera on them.
@@ -1063,6 +1248,15 @@ func _open_nth(i: int) -> void:
 	if c != null and not office.camera_rig.tv:
 		office.camera_rig.follow(c)
 	open_panel("card", id)
+
+
+## A pill of the middle (_pill_button): on the phone layout a finger finds it a little over and under what is drawn.
+class _Pill:
+	extends Button
+
+	func _has_point(p: Vector2) -> bool:
+		var more := maxf(0.0, TOUCH - size.y) * 0.5 if Layout.phone else 0.0
+		return Rect2(Vector2.ZERO, size).grow_individual(0.0, more, 0.0, more).has_point(p)
 
 
 ## The menu button's red dot.

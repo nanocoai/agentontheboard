@@ -469,12 +469,14 @@ func _sound(name_: String, pitch: float) -> void:
 
 
 ## A line with the racket's words: {r} its brand (else its name), {n} its name, {o} the other's racket (else the house
-## racket), {s} the score, {k} what it is good at (Power or Control).
+## racket), {s} the score, {k} what it is good at (Power or Control). The rackets' names and brands are isolated
+## (WorldWords.name_in): the line keeps its own direction.
 static func _line(lines: Array, g: Dictionary, other: Dictionary = {}, s := "") -> String:
 	var t: String = lines.pick_random()
 	var brand := String(g.get("brand", ""))
 	var o_brand := String(other.get("brand", ""))
-	return t.replace("{r}", brand if not brand.is_empty() else String(g.get("name", "racket"))) \
-		.replace("{n}", String(g.get("name", "racket"))) \
-		.replace("{o}", (o_brand if not o_brand.is_empty() else String(other.get("name", ""))) if owns(other) else "the house racket") \
-		.replace("{s}", s).replace("{k}", "Power" if int(g.get("pow", 5)) >= int(g.get("ctl", 6)) else "Control")
+	var name := String(g.get("name", "racket"))
+	return WorldWords.sentence(t.replace("{r}", WorldWords.name_in(brand if not brand.is_empty() else name)) \
+		.replace("{n}", WorldWords.name_in(name)) \
+		.replace("{o}", WorldWords.name_in(o_brand if not o_brand.is_empty() else String(other.get("name", ""))) if owns(other) else "the house racket") \
+		.replace("{s}", s).replace("{k}", "Power" if int(g.get("pow", 5)) >= int(g.get("ctl", 6)) else "Control"))

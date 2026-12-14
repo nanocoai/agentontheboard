@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0.039, 0.059, 0.118, 1)
 boot_splash/show_image=false
 config/icon="res://app/icon.svg"
+config/quit_on_go_back=false
 config/disable_project_settings_override.template=true
 
 [autoload]

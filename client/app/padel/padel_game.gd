@@ -6,16 +6,25 @@ extends Control
 ##
 ## open(opts): match (a challenge id; the result counts), bet, ghost (the challenger plays the other's agent run by
 ## the computer), live (both play, each on their own screen: PadelLive), me / vs (people), mode (2p, cpu, demo, or
-## menu), seed. Without a match it is practice: nothing is sent.
+## menu), seed. Without a match it is practice: nothing is sent. Without a bet (0: a club's friendly game, and its
+## practice) no screen says a word of coins.
 ##
 ## Keys: one player: W A S D or the arrows, Space or Enter smashes (the power shot when ⚡ is lit). Two players:
-## left W A S D + Space, right arrows + Enter. Mouse or touch: hold to run there, double-click or double-tap to smash.
+## left W A S D + Space, right arrows + Enter. Mouse or touch: hold to run there, double-click or double-tap to smash; two
+## players on one touch screen have a finger each, on their own half of the court.
 ## Menu: 1 2 3 the modes, C / O pick an agent, T loaners. End: R rematch, M menu. Esc leaves (asks during a match).
+## A phone has no keys: each of its screens has a button for what Esc does (go_back), and the end has buttons for a
+## rematch and the menu (PadelPhone); a tablet's browser has the first too. Android's Back is a press of Esc (AppBack).
+##
+## The game hides the club and its card. So while somebody plays against the computer, a friend who waits for them in a
+## match of theirs, or challenges them now, comes as a question over the game (_hear_friend).
 
 signal finished
 
 const STEP := PadelSim.DT
 const MAX_FRAME := 0.1
+const MOUSE := -1   ## the mouse among the fingers (_runs)
+const CALL_MS := 600   ## a press that was on its way as a friend's question came does not answer it
 
 var sim: PadelSim
 var view: PadelView
@@ -23,6 +32,7 @@ var hud: PadelHud
 var live: PadelLive
 var portraits: PadelPortraits
 var office: Node
+var club: PadelOffice             ## the club's card, which knows who waits for the viewer (main.gd)
 
 var screen := "menu"              ## menu | pick_me | pick_vs | lobby | match
 var match_id := ""
@@ -36,23 +46,37 @@ var loaners_on := true
 var roster: Array[String] = []
 var pick_sel := 0
 var confirm_leave := false
+var friend := {}                  ## the friend's question that is up (PadelOffice.call_over), {} for none
+var _later := {}                  ## the matches (their ids) whose question was answered with "Later": not asked again
+var _seen := {}                   ## and those the club's card was about before the game came: asked only once the other waits
+var _called_ms := 0               ## when it came up
 var reported := false
 var _over_said := false          ## the end of this match was noted (tests: the padel_over milestone)
 var report_state := ""            ## "" | sending | sent | refused
 var report_message := ""
 var note := ""                    ## a live note (dropped, back, lost the other screen)
+var last_word := ""               ## what the club says once the game has closed (main.gd), "" for nothing
 var _opts: Dictionary = {}
 var _acc := 0.0
 var _agents: Dictionary = {}
-var _touch_down := false
-var _touch_pos := Vector2.ZERO
-var _last_press_ms := -1000
+var _runs := {}                   ## the fingers that play (a touch's index, or MOUSE): [where it is, the player it moves]
+var _touch_down: bool:            ## one does
+	get:
+		return not _runs.is_empty()
+var _last_press := [-1000, -1000] ## when a finger for each player came down last (ms)
+## The finger (its touch index) that came down on a button or on the end screen, and the button ("" beside them). It acts
+## as that finger lifts from it: what is under a closing game gets no half of a tap, and a swipe for Android's Back, which
+## starts as a finger on the screen, closes one thing (as Sheet.press_closes).
+var _button_finger := -1
+var _button_id := ""
 var _bot := false                 ## tests: the computer plays my side too
 var words := ""                   ## "" the office's words; "padel" in a club, which never sees them (WorldWords)
 
 
 func _init() -> void:
 	sim = PadelSim.new()
+	sim.name_in = func(n: String) -> String: return WorldWords.name_in(n)   # the names in its lines, isolated
+	sim.sentence_of = func(t: String) -> String: return WorldWords.sentence(t)   # its lines with names: sentences
 
 
 func _ready() -> void:
@@ -77,11 +101,11 @@ func _ready() -> void:
 func open(opts: Dictionary) -> void:
 	_opts = opts
 	match_id = String(opts.get("match", ""))
-	bet = clampi(int(opts.get("bet", 20)), 1, 500)
 	ghost = bool(opts.get("ghost", false))
 	words = "padel" if WorldWords.is_club() else ""
+	bet = clampi(int(opts.get("bet", 0 if match_id.is_empty() and not words.is_empty() else 20)), 0, 500)
 	sim.lines = PadelSim.LINES if words.is_empty() else WorldWords.PADEL_LINES
-	sim.text_of = Callable() if words.is_empty() else world_text
+	sim.text_of = world_text
 	loaners_on = bool(opts.get("loaners", true))
 	_bot = bool(opts.get("bot", false))
 	if opts.has("seed"):
@@ -98,6 +122,10 @@ func open(opts: Dictionary) -> void:
 	vs_id = String(opts.get("vs", ""))
 	if vs_id.is_empty() or vs_id == me_id or Feed.person(vs_id).is_empty():
 		vs_id = _first_other(me_id)
+	var card := PadelOffice.invite_for(viewer, _seen)
+	while not card.is_empty():
+		_seen[card.id] = true
+		card = PadelOffice.invite_for(viewer, _seen)
 	if bool(opts.get("live", false)) and not match_id.is_empty():
 		live = PadelLive.new()
 		live.name = "Live"
@@ -121,11 +149,14 @@ func _roster() -> Array[String]:
 	return out
 
 
+## Who plays against this person unless they pick somebody: the first other person. With nobody else in a club, one of
+## its bots, which the computer plays: the last, as the first ones are on the person's own side in the club's matches.
 func _first_other(id: String) -> String:
 	for r in roster:
 		if r != id:
 			return r
-	return id
+	var bots := WorldFeed.bots()
+	return String(bots.back()["id"]) if match_id.is_empty() and not bots.is_empty() else id
 
 
 func show_menu() -> void:
@@ -138,7 +169,8 @@ func show_menu() -> void:
 
 ## Players standing on the court behind the menu, the lobby or a picker.
 func _idle_players() -> void:
-	sim.new_match("cpu", agent_of(left_id()), agent_of(right_id()), gear_of(left_id()), gear_of(right_id()))
+	var right := right_id("cpu")
+	sim.new_match("cpu", agent_of(left_id()), agent_of(right), gear_of(left_id()), gear_of(right))
 	sim.state = "menu"
 	sim.drain_fx()
 	view.setup_players(sim, office)
@@ -159,6 +191,7 @@ func start(m: String) -> void:
 		sim.players[my_index()].ai = PadelSim.mk_ai(0.85)
 	view.setup_players(sim, office)
 	hud.clear_ticker()
+	hud.match_started()
 	_play_fx()
 	grab_focus()
 
@@ -168,8 +201,18 @@ func left_id() -> String:
 	return vs_id if live != null and not live.is_host else me_id
 
 
-func right_id() -> String:
-	return me_id if live != null and not live.is_host else vs_id
+func right_id(m := mode) -> String:
+	return me_id if live != null and not live.is_host else other_id(m)
+
+
+## Who plays against me in this mode: the opponent. But a bot is the computer's: the second of two people at one screen,
+## with nobody else in the club, plays as I do.
+func other_id(m: String) -> String:
+	return me_id if m == "2p" and _is_bot(vs_id) else vs_id
+
+
+func _is_bot(id: String) -> bool:
+	return String(WorldFeed.person(id).get("kind", "")) == "bot"
 
 
 ## Which sim player this screen moves (0 left, 1 right).
@@ -181,26 +224,33 @@ func is_live() -> bool:
 	return live != null and (screen == "lobby" or mode == "live")
 
 
+## The result counts (a challenge, or a live match): after it there is no rematch and no menu.
+func counts() -> bool:
+	return live != null or not match_id.is_empty()
+
+
 # --- the people --------------------------------------------------------------------------------------------------------
 
-## A player for the game: {id, name (the avatar's), owner (first name), colour, line (tagline), level, coins}.
+## A player for the game: {id, name (the avatar's; a bot's own), owner (first name), colour, line (tagline), level,
+## coins}.
 func agent_of(id: String) -> Dictionary:
 	if _agents.has(id):
 		return _agents[id]
-	var p := Feed.person(id)
+	var p := WorldFeed.person(id)
 	var av: Dictionary = p.get("avatar", {}) if typeof(p.get("avatar")) == TYPE_DICTIONARY else {}
-	var a := {"id": id, "name": String(av.get("name", Ui.first_name(p))), "owner": Ui.first_name(p),
-		"colour": "#" + Ui.colour_of(p).to_html(false), "line": String(p.get("tagline", ""))}
+	var a := {"id": id, "name": Ui.first_name(p) if _is_bot(id) else String(av.get("name", Ui.first_name(p))),
+		"owner": Ui.first_name(p), "colour": "#" + Ui.colour_of(p).to_html(false), "line": String(p.get("tagline", ""))}
 	_refresh_agent(a)
 	_agents[id] = a
 	return a
 
 
 func _refresh_agent(a: Dictionary) -> void:
-	var s := Feed.score(String(a.id))
-	a["level"] = s.get("level", {"n": 1, "name": ""})
+	var s := Feed.score(String(a.id))   # {} for a bot, which has the stats of the club's matches
+	a["level"] = s.get("level", {"n": 1, "name": "Bot" if _is_bot(String(a.id)) else ""})
 	a["coins"] = int(s.get("coins", 0))
-	a["stats"] = s.get("stats", {})   # the player's stats change the game a little (PadelStats)
+	# the player's stats change the game a little (PadelStats)
+	a["stats"] = s.get("stats", WorldFeed.person(String(a.id)).get("stats", {}))
 
 
 func _on_feed(_sections: PackedStringArray) -> void:
@@ -241,7 +291,8 @@ func picture(id: String, face := "neutral") -> Texture2D:
 # --- each frame ----------------------------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if confirm_leave and not is_live():
+	_hear_friend()
+	if asks() and not is_live():
 		view.sync(sim, 0.0, false)
 		return
 	_acc = minf(_acc + minf(delta, MAX_FRAME), MAX_FRAME * 2.0)
@@ -258,13 +309,57 @@ func _process(delta: float) -> void:
 			live.after_step()
 		_play_fx()
 	view.sync(sim, delta, live == null or not live.drives_sim())   # a guest's sim does not hit: it foresees no hit
+	if live != null:
+		live.after_draw()
 	if sim.state == "end":
 		if not _over_said:
 			_over_said = true
+			confirm_leave = false   # a live match went on under the question: there is nothing left to ask
+			if mode != "demo":
+				FirstSteps.did("play")
 			Bench.milestone("padel_over", {"match": match_id, "mode": mode, "score": sim.score_text(),
 				"winner": String(sim.player_of(sim.winner).agent.get("id", "")) if sim.winner != 0 else "",
 				"role": ("host" if live.is_host else "guest") if live != null else ""})
 		_maybe_report()
+
+
+## A friend waits for the viewer: their question comes over a game against the computer between two points, or at once
+## where nobody plays. It goes when they wait no more. After "Later" the club's card has it. What the card said before the
+## viewer opened the game does not come, but for a friend who waits in the live game now.
+func _hear_friend() -> void:
+	if not is_instance_valid(club) or live != null:
+		return
+	var now := club.call_over(match_id)
+	if _seen.has(now.get("id")) and not now.waits:
+		now = {}
+	if not friend.is_empty():
+		friend = now if now.get("id") == friend.id else {}
+	elif not now.is_empty() and not confirm_leave and not _later.has(now.id) and not _in_rally():
+		friend = now
+		_called_ms = Time.get_ticks_msec()
+		if screen == "match":
+			view.take_back()
+		Sfx.play("open")
+
+
+func _in_rally() -> bool:
+	return screen == "match" and mode != "demo" and (sim.state == "play" or sim.state == "end" and sim.state_t < 2.6)
+
+
+## A question is up, over everything: only its buttons take a press, and a game against the computer stops under it.
+func asks() -> bool:
+	return confirm_leave or not friend.is_empty()
+
+
+## Its words, {} for none: {title, text, yes, no}, where yes and no are [the button's id, what it says].
+func question() -> Dictionary:
+	if confirm_leave:
+		return {"title": "Leave the match?", "text": leave_note(), "yes": ["leave_yes", "Leave"], "no": ["leave_no", "Keep playing"]}
+	if friend.is_empty():
+		return {}
+	var on := screen == "match" and mode != "demo" and sim.state != "end"
+	return {"title": friend.title, "text": String(friend.text) + (" This game ends without a result." if on else ""),
+		"yes": ["friend_yes", friend.yes], "no": ["friend_no", "Later"]}
 
 
 func _play_fx() -> void:
@@ -294,30 +389,27 @@ func _input_step() -> void:
 		return
 	if mode == "demo":
 		return
-	var me := my_index()
 	if mode == "2p":
-		sim.set_input(0, _axis(KEY_D, KEY_A), _axis(KEY_S, KEY_W), _touch_down and _touch_side() < 0, _touch_court().x, _touch_court().y)
-		sim.set_input(1, _axis(KEY_RIGHT, KEY_LEFT), _axis(KEY_DOWN, KEY_UP), _touch_down and _touch_side() > 0, _touch_court().x, _touch_court().y)
+		_move(0, _axis(KEY_D, KEY_A), _axis(KEY_S, KEY_W))
+		_move(1, _axis(KEY_RIGHT, KEY_LEFT), _axis(KEY_DOWN, KEY_UP))
 		return
-	var dx := clampf(_axis(KEY_D, KEY_A) + _axis(KEY_RIGHT, KEY_LEFT), -1.0, 1.0)
-	var dy := clampf(_axis(KEY_S, KEY_W) + _axis(KEY_DOWN, KEY_UP), -1.0, 1.0)
-	var tc := _touch_court()
-	sim.set_input(me, dx, dy, _touch_down, tc.x, tc.y)
+	_move(my_index(), clampf(_axis(KEY_D, KEY_A) + _axis(KEY_RIGHT, KEY_LEFT), -1.0, 1.0), clampf(_axis(KEY_S, KEY_W) + _axis(KEY_DOWN, KEY_UP), -1.0, 1.0))
+
+
+## What a player should do: run in a direction (the keys), or to where their finger is (the newest, of two).
+func _move(i: int, dx: float, dy: float) -> void:
+	var to := Vector2.ZERO
+	var runs := false
+	for run: Array in _runs.values():
+		if run[1] == i:
+			var c: Variant = view.court_at(run[0])
+			to = c if c != null else Vector2(PadelSim.NX, PadelSim.MIDY)
+			runs = true
+	sim.set_input(i, dx, dy, runs, to.x, to.y)
 
 
 func _axis(pos: Key, neg: Key) -> float:
 	return (1.0 if Input.is_physical_key_pressed(pos) else 0.0) - (1.0 if Input.is_physical_key_pressed(neg) else 0.0)
-
-
-func _touch_court() -> Vector2:
-	if not _touch_down:
-		return Vector2.ZERO
-	var c: Variant = view.court_at(_touch_pos)
-	return c if c != null else Vector2(PadelSim.NX, PadelSim.MIDY)
-
-
-func _touch_side() -> int:
-	return -1 if _touch_court().x < PadelSim.NX else 1
 
 
 func smash(i: int) -> void:
@@ -340,50 +432,72 @@ func _gui_input(event: InputEvent) -> void:
 		if mb.pressed:
 			_press(mb.position, mb.double_click)
 		else:
-			_touch_down = false
+			_runs.erase(MOUSE)
 		accept_event()
-	elif event is InputEventMouseMotion and _touch_down:
-		_touch_pos = (event as InputEventMouseMotion).position
+	elif event is InputEventMouseMotion and _runs.has(MOUSE):
+		_runs[MOUSE][0] = (event as InputEventMouseMotion).position
 		accept_event()
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
-		if st.pressed:
-			_press(st.position, st.double_tap)
-		else:
-			_touch_down = false
+		hud.finger = true
+		var id := hud.button_at(st.position)
+		var waits := not id.is_empty() or _over()
+		if not st.pressed:
+			_runs.erase(st.index)
+		if st.pressed and waits:
+			_button_finger = st.index
+			_button_id = id
+		elif st.pressed:
+			_press(st.position, st.double_tap, st.index)
+		elif st.index == _button_finger:
+			_button_finger = -1
+			if waits and id == _button_id and not st.canceled:
+				_press(st.position, false)
 		accept_event()
 	elif event is InputEventScreenDrag:
-		_touch_pos = (event as InputEventScreenDrag).position
+		var sd := event as InputEventScreenDrag
+		if _runs.has(sd.index):
+			_runs[sd.index][0] = sd.position
 		accept_event()
 
 
-func _press(pos: Vector2, double: bool) -> void:
+## The match is over: its end screen is up, or comes up.
+func _over() -> bool:
+	return screen == "match" and sim.state == "end"
+
+
+## A finger (its touch index) or the mouse comes down; on a button and on the end screen, a finger has lifted.
+func _press(pos: Vector2, double: bool, finger := MOUSE) -> void:
+	hud.hide_turn_hint()
 	var id := hud.button_at(pos)
 	if not id.is_empty():
 		_on_button(id)
 		return
-	if screen != "match":
+	if screen != "match" or not friend.is_empty() or (confirm_leave and Layout.phone):   # (a phone's question covers the match)
 		return
 	if sim.state == "intro":
 		if can_skip_intro():
 			sim.skip_intro()
 		return
 	if sim.state == "end":
-		if sim.state_t > 2.6:
+		# a phone's result has a button for each thing to do: beside its card only a challenge's end closes, as its one
+		# button does, and not while the last rally's taps still come
+		if not Layout.phone and sim.state_t > 2.6:
 			_end_tap()
+		elif Layout.phone and counts() and sim.state_t > PadelPhone.RESULT_AT + PadelPhone.RESULT_IN + 1.0:
+			_leave()
 		return
 	if mode == "demo":
 		return
+	var i := my_index()
+	if mode == "2p":   # whose finger: by the half of the court it came down on, until it lifts
+		var c: Variant = view.court_at(pos)
+		i = 0 if c == null or (c as Vector2).x < PadelSim.NX else 1
 	var now := Time.get_ticks_msec()
-	if double or now - _last_press_ms < 300:
-		var i := my_index()
-		if mode == "2p":
-			var c: Variant = view.court_at(pos)
-			i = 0 if c == null or (c as Vector2).x < PadelSim.NX else 1
+	if double or now - _last_press[i] < 300:
 		smash(i)
-	_last_press_ms = now
-	_touch_down = true
-	_touch_pos = pos
+	_last_press[i] = now
+	_runs[finger] = [pos, i]
 
 
 func _input(event: InputEvent) -> void:
@@ -398,12 +512,12 @@ func _key(event: InputEvent) -> void:
 	if k == null or not k.pressed or k.echo:
 		return
 	var code := k.physical_keycode
-	if confirm_leave:
+	if asks():
 		match code:
 			KEY_ENTER, KEY_KP_ENTER, KEY_Y:
-				_on_button("leave_yes")
+				_on_button(question().yes[0])
 			KEY_ESCAPE, KEY_N:
-				_on_button("leave_no")
+				_on_button(question().no[0])
 		return
 	match screen:
 		"menu":
@@ -423,22 +537,32 @@ func _key(event: InputEvent) -> void:
 					if sells_rackets():
 						_on_button("loaners")
 				KEY_ESCAPE:
-					_on_button("back")
+					go_back()
 		"pick_me", "pick_vs":
 			_picker_key(code)
 		"lobby":
 			if code == KEY_ESCAPE:
-				_leave()
+				go_back()
 		"match":
 			_match_key(code)
 
 
+## What Esc does, and a phone's button on each screen (PadelPhone): a picker goes back to the menu, a match that is on
+## asks first, anything else leaves the game.
+func go_back() -> void:
+	if screen in ["pick_me", "pick_vs"]:
+		show_menu()
+	elif screen == "match" and sim.state != "end" and mode != "demo":
+		confirm_leave = true
+		if not is_live():
+			view.take_back()   # the match stops under the dialog: no stroke swings at a ball hanging still
+	else:
+		_leave()
+
+
 func _match_key(code: Key) -> void:
 	if code == KEY_ESCAPE:
-		if sim.state == "end" or mode == "demo":
-			_leave()
-		else:
-			confirm_leave = true
+		go_back()
 		return
 	if sim.state == "intro":
 		if code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] and can_skip_intro():
@@ -478,7 +602,14 @@ func _picker_key(code: Key) -> void:
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			_on_button("pick:%d" % pick_sel)
 		KEY_ESCAPE:
-			show_menu()
+			go_back()
+
+
+## Another page of the picker (a phone's: PadelPhone), `size` people a page: on its first person who can be picked.
+func turn_page(by: int, size: int) -> void:
+	pick_sel = clampi((floori(float(pick_sel) / size) + by) * size, 0, roster.size() - 1)
+	if screen == "pick_vs" and roster[pick_sel] == me_id:
+		_move_pick(1)
 
 
 ## Moves the picker's choice (never onto yourself when you pick an opponent; it stays when there is nowhere to go).
@@ -508,15 +639,30 @@ func _on_button(id: String) -> void:
 			loaners_on = not loaners_on
 			_idle_players()
 		"back":
-			_leave()
+			go_back()
+		"rematch":
+			start(mode)
+		"menu":
+			show_menu()
+		"page:-1", "page:1":
+			turn_page(int(id.get_slice(":", 1)), hud.on_phone.page_size)
 		"lobby_ai":
 			if live != null:
-				live.fallback(world_text("You chose %s's AI.", [agent_of(vs_id).name]))
+				live.fallback(world_text("You chose %s's AI.", [WorldWords.name_in(String(agent_of(vs_id).name))]))
 		"leave_yes":
 			confirm_leave = false
 			_leave()
 		"leave_no":
 			confirm_leave = false
+		"friend_yes":
+			if Time.get_ticks_msec() - _called_ms >= CALL_MS:
+				var live_match := String(friend.id)
+				friend = {}
+				_leave()
+				club.play(live_match)
+		"friend_no":
+			_later[friend.id] = true
+			friend = {}
 		"result":
 			if sim.state == "end" and sim.state_t > 2.6:
 				_end_tap()
@@ -542,6 +688,17 @@ func _end_tap() -> void:
 		start(mode)
 	elif not match_id.is_empty() or live != null:
 		_leave()
+
+
+## The viewer waits in the lobby, and the other has played this match against the computer: it has its result, so nobody
+## comes any more.
+func too_late(r: Dictionary) -> void:
+	var other := WorldWords.name_in(String(agent_of(live.peer).owner))
+	var score: Variant = r.get("score")
+	var said := [other, score if score is String else ""]
+	last_word = world_text("%s beat your AI %s meanwhile.", said) if r.get("winner") == live.peer else \
+		world_text("Your AI beat %s %s meanwhile.", said)
+	_leave()
 
 
 func _leave() -> void:
@@ -581,10 +738,8 @@ func _maybe_report() -> void:
 func result_footer() -> String:
 	if mode == "demo":
 		return "Rematch in %d…" % maxi(1, int(ceilf(11.0 - sim.state_t)))
-	if live != null and mode == "live":
-		if live.is_host:
-			return "Live match · " + _report_words(world_text("your screen sent the result to the office"))
-		return "Live match · %s's screen sends the result" % agent_of(left_id()).owner
+	if live != null and mode == "live" and not live.is_host and live.result().is_empty():   # only the host reports it
+		return WorldWords.sentence("%s's screen sends the result · tap to go back" % WorldWords.name_in(String(agent_of(left_id()).owner)))
 	if not match_id.is_empty():
 		return _report_words(world_text("the result is in the office")) + " · tap to go back"
 	return "R rematch · M menu · tap for rematch"
@@ -595,25 +750,26 @@ func _report_words(done: String) -> String:
 		"sending":
 			return "sending the result…"
 		"refused":
-			return world_text("the office did not take it: ") + world_text(report_message)
+			return WorldWords.sentence(world_text("the office did not take it: ") + world_text(report_message))
 	return done
 
 
+## The badge over the court: the live room, a live match (with what is wrong, while something is; none once it is over:
+## the result card has the last word), a ghost match.
 func badge_text() -> String:
 	if live != null and screen == "lobby":
-		return "🔴 LIVE ROOM · %s vs %s" % [agent_of(me_id).owner, agent_of(vs_id).owner]
+		return WorldWords.sentence("🔴 LIVE ROOM · %s vs %s" % [WorldWords.name_in(String(agent_of(me_id).owner)), WorldWords.name_in(String(agent_of(vs_id).owner))])
 	if live != null and mode == "live":
-		var opp := String(agent_of(vs_id).owner)
-		var t := "🔴 LIVE vs " + opp
-		if not live.is_host:
-			t += " · %s's screen runs the match" % opp
-		if live.rtt > 0.0:
-			t += " · ping %d ms" % int(live.rtt)
+		if live.over():
+			return ""
+		var t := "🔴 LIVE vs " + WorldWords.name_in(String(agent_of(vs_id).owner))
 		if not note.is_empty():
 			t += " · " + note
-		return t
+		elif live.rtt > PadelLive.SLOW_MS:
+			t += " · slow connection"
+		return WorldWords.sentence(t)
 	if ghost and screen == "match":
-		return world_text("👻 GHOST MATCH · vs %s's AI · the result counts", [agent_of(vs_id).name])
+		return world_text("👻 GHOST MATCH · vs %s's AI · the result counts", [WorldWords.name_in(String(agent_of(vs_id).name))])
 	return ""
 
 
@@ -621,31 +777,44 @@ func intro_line() -> String:
 	var a := agent_of(left_id())
 	var b := agent_of(right_id())
 	if ghost:
-		return world_text("👻 GHOST MATCH: you play %s's agent, %s, run by its AI · the result counts", [b.owner, b.name])
+		return world_text("👻 GHOST MATCH: you play %s's agent, %s, run by its AI · the result counts", [WorldWords.name_in(String(b.owner)), WorldWords.name_in(String(b.name))])
 	match mode:
 		"demo":
 			return "AI vs AI demo" + (" · with LOANER rackets" if lends() else "")
 		"cpu":
 			var power := bool(sim.players[0].gear.get("power", false)) if not sim.players.is_empty() else false
-			return "You are %s: W A S D / arrows + Space smash" % a.name + (" (Space fires the POWER SHOT when ⚡ is lit)" if power else "")
-	return "%s: W A S D + Space · %s: arrows + Enter" % [a.name, b.name] if mode == "2p" else \
-		"You are %s: W A S D / arrows + Space smash" % agent_of(me_id).name
+			return WorldWords.sentence("You are %s: %s" % [WorldWords.name_in(String(a.name)), how_to_play(HintLine.finger(), power)])
+	if mode != "2p":
+		return WorldWords.sentence("You are %s: %s" % [WorldWords.name_in(String(agent_of(me_id).name)), how_to_play(HintLine.finger())])
+	var two := [WorldWords.name_in(String(a.name)), WorldWords.name_in(String(b.name))]
+	if HintLine.finger():
+		return WorldWords.sentence("%s on the left, %s on the right: %s" % [two[0], two[1], how_to_play(true)])
+	return WorldWords.sentence("%s: W A S D + Space · %s: arrows + Enter · Esc leaves" % two)
+
+
+## How one person plays, in a line: with the keys (and the one that leaves: a computer has no button for it), or with a
+## finger.
+static func how_to_play(finger: bool, power := false) -> String:
+	if finger:
+		return "hold where you want to run, tap twice to smash" + (" (the POWER SHOT when ⚡ is lit)" if power else "")
+	return "W A S D / arrows + Space smash" + (" (Space fires the POWER SHOT when ⚡ is lit)" if power else "") + " · Esc leaves"
 
 
 func leave_note() -> String:
 	if live != null and mode == "live":
-		return world_text("Your screen runs this match: no result goes to the office.") if live.is_host else \
-			"%s's screen plays on with the computer for you." % agent_of(left_id()).owner
+		if live.is_host:
+			return world_text("Your screen runs this match: no result goes to the office.")
+		return WorldWords.sentence(("%s's screen is gone. You can play the match again from the challenge." if live.host_gone() else
+			"%s's screen plays on with the computer for you. The result counts.") % WorldWords.name_in(String(agent_of(left_id()).owner)))
 	if not match_id.is_empty():
 		return "The match is not reported: you can play it again from the challenge."
 	return "Nothing counts in practice."
 
 
-## The game's words for a text: the office's (with its values), or a club's (WorldWords).
+## The game's words for a text: the office's (with its values), or a club's (WorldWords). A name among the values
+## comes isolated (WorldWords.name_in), and the text with its values is a sentence (WorldWords.sentence).
 func world_text(text: String, args: Array = []) -> String:
-	if words.is_empty():
-		return text % args if not args.is_empty() else text
-	return WorldWords.club_of(text, words, args)
+	return WorldWords.office_of(text, args) if words.is_empty() else WorldWords.club_of(text, words, args)
 
 
 func lobby_left() -> float:

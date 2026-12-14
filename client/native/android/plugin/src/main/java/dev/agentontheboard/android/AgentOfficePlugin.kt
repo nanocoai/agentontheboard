@@ -1,10 +1,17 @@
 package dev.agentontheboard.android
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.browser.customtabs.CustomTabsIntent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +22,7 @@ import org.godotengine.godot.Godot
 import org.godotengine.godot.plugin.GodotPlugin
 import org.godotengine.godot.plugin.SignalInfo
 import org.godotengine.godot.plugin.UsedByGodot
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 
@@ -25,6 +33,9 @@ import java.time.ZoneId
  * - Proof photos: Android's photo picker and the camera app (Photos).
  * - Custom Tabs: a sign-in page opens over the app, and comes back to it.
  * - Links: the link that opened the app (an invite, or the sign-in coming back), read once with takeLink().
+ * - Back with nothing open in the app: toBackground() puts the app in the background.
+ * - The start page: the app's face on its dark blue over the engine's view, until the app runs.
+ * - The engine's file of finished render pipelines: mended before the engine reads it (PipelineCache).
  * A call that answers later takes a request id and answers with the signal "answer" (id, JSON text). Health Connect's
  * calls answer {ok: false, error: <code>} when they fail: not_allowed, unavailable (no Health Connect on this phone),
  * no_screen (its screen did not open) or failed (it did not answer). The app has the words for people; the details
@@ -48,6 +59,11 @@ class AgentOfficePlugin(godot: Godot) : GodotPlugin(godot) {
 
     @Volatile private var takenIntent: Intent? = null
 
+    init {
+        // now: Godot makes its plugins before it starts its renderer, which reads these files
+        PipelineCache.mend(File(godot.context.filesDir, "vulkan")).forEach { Log.i(TAG, "mended $it") }
+    }
+
     override fun getPluginName() = "AgentOfficeAndroid"
 
     override fun getPluginSignals(): Set<SignalInfo> =
@@ -55,6 +71,40 @@ class AgentOfficePlugin(godot: Godot) : GodotPlugin(godot) {
 
     override fun onMainDestroy() {
         scope.cancel()
+    }
+
+    // --- the start page ----------------------------------------------------------------------------------------
+
+    private var startPage: View? = null
+
+    /** The start page over the engine's view: the same picture as Android's own start page (the export's settings),
+     *  in the same place. Android takes its page away as soon as the app has a window, and the engine's view is black
+     *  from then until the renderer and the app are ready, which takes some seconds. (Godot can hold Android's page
+     *  instead: splash_screen/disable_godot_boot_splash. Until it goes the app has no window, and a Back in that time
+     *  makes Android say after five seconds that the app isn't responding.) */
+    override fun onMainCreate(activity: Activity?): View? {
+        if (activity == null) return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Android fades its own page's face out first: over the same face that looks like a blink. Away with it at once
+            activity.splashScreen.setOnExitAnimationListener { it.remove() }
+        }
+        val face = ImageView(activity).apply { setImageResource(R.drawable.agent_office_start_page) }
+        val asLargeAsItIs = ViewGroup.LayoutParams.WRAP_CONTENT
+        startPage = FrameLayout(activity).apply {
+            setBackgroundColor(Color.parseColor("#0a0f1e"))
+            isClickable = true   // a tap on the page presses nothing in the app behind it
+            addView(face, FrameLayout.LayoutParams(asLargeAsItIs, asLargeAsItIs, Gravity.CENTER))
+        }
+        return startPage
+    }
+
+    /** The app's first screen stands: the page goes. (Until that screen is drawn the engine shows the same dark blue.) */
+    override fun onGodotMainLoopStarted() = runOnHostThread {
+        val page = startPage ?: return@runOnHostThread
+        startPage = null
+        page.animate().alpha(0f).setStartDelay(100).setDuration(200).withEndAction {
+            (page.parent as? ViewGroup)?.removeView(page)
+        }
     }
 
     private fun answer(id: String, json: String) = emitSignal("answer", id, json)
@@ -65,11 +115,20 @@ class AgentOfficePlugin(godot: Godot) : GodotPlugin(godot) {
 
     /** The plugin's version (the app checks that it has the one it was built with). */
     @UsedByGodot
-    fun version(): Int = 1
+    fun version(): Int = 2
 
     /** The app's package name (its sign-in return address is "<package>:/oauth/callback"). */
     @UsedByGodot
     fun packageName(): String = activity?.packageName ?: ""
+
+    /** Puts the app in the background as it is, as Android does with other apps on Back: Godot takes every Back itself,
+     *  so Android never does it for this app. Its process goes on, and opening the app brings it back. */
+    @UsedByGodot
+    fun toBackground(): Boolean {
+        val act = activity ?: return false
+        act.runOnUiThread { act.moveTaskToBack(true) }
+        return true
+    }
 
     // --- links -------------------------------------------------------------------------------------------------
 

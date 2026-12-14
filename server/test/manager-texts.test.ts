@@ -174,7 +174,7 @@ test('the worst-agent test, the summary: its task opens on Monday at 06:00 and g
     office.tick();
     await office.gm.settled();
     const t = gmThreads(office).at(-1)!;
-    assert.ok(t.body.startsWith(`${GOOD}\n\nWritten by Rosa's Claude, an admin's own AI.\n\n`), t.body.slice(0, 200));
+    assert.ok(t.body.startsWith(`${GOOD}\n\nWritten by \u2068Rosa's Claude\u2069, an admin's own AI.\n\n`), t.body.slice(0, 200));
     assert.deepEqual(office.gm.weekRow('2026-12-14'), { week: '2026-12-14', thread: t.id, summary: 'agent', agent: NAME, posted_at: '2026-12-14T09:00:00Z' });
     assert.deepEqual(office.store.kv('gm:agent_text', null), null, 'its work on the summary goes with the post');
     // the feed names the writer, as the spec has it
@@ -280,7 +280,7 @@ test('one text passes, and then the summary takes no other: a note the manager r
     office.tick();
     await office.gm.settled();
     const t = gmThreads(office).at(-1)!;
-    assert.ok(t.body.startsWith(`${GOOD}\n\nWritten by Rosa's Claude, an admin's own AI.\n\n`), t.body.slice(0, 200));
+    assert.ok(t.body.startsWith(`${GOOD}\n\nWritten by \u2068Rosa's Claude\u2069, an admin's own AI.\n\n`), t.body.slice(0, 200));
     assert.ok(!t.body.includes('harbour'), t.body.slice(0, 200));
 
     // the next week: three refused texts end the tries, and the template writes the summary
@@ -301,8 +301,8 @@ test('one text passes, and then the summary takes no other: a note the manager r
 
 test('the summary\'s line names the manager in the world\'s words; an admin puts the template back', async () => {
   // an office: "an admin's agent"
-  assert.equal(creditLine('Rosa\'s Claude', false), 'Written by Rosa\'s Claude, an admin\'s agent.');
-  assert.equal(creditLine('Rosa\'s Claude', true), 'Written by Rosa\'s Claude, an admin\'s own AI.');
+  assert.equal(creditLine('Rosa\'s Claude', false), 'Written by \u2068Rosa\'s Claude\u2069, an admin\'s agent.');
+  assert.equal(creditLine('Rosa\'s Claude', true), 'Written by \u2068Rosa\'s Claude\u2069, an admin\'s own AI.');
   const { office, clock } = world();
   await serving(office, async (s) => {
     const m = await tokenOf(s);
@@ -312,7 +312,7 @@ test('the summary\'s line names the manager in the world\'s words; an admin puts
     office.tick();
     await office.gm.settled();
     const t = gmThreads(office).at(-1)!;
-    assert.ok(t.body.includes('Written by Rosa\'s Claude'), t.body.slice(0, 200));
+    assert.ok(t.body.includes('Written by \u2068Rosa\'s Claude\u2069'), t.body.slice(0, 200));
     // the admin page's undo: the template's text, without the line; the feed says so
     const state = (await call(s, '/admin/api/state', { as: 'alice' })).body;
     assert.deepEqual(state.ai.summary, { week: '2026-12-14', by: 'agent', agent: NAME });
@@ -365,7 +365,7 @@ test('"Delete all my activity" after the manager\'s text passed: by a player of 
       await office.gm.settled();
       const t = gmThreads(office).at(-1)!;
       assert.ok(!t.body.includes('harbour'), t.body.slice(0, 200));
-      if (stays) assert.ok(t.body.startsWith(`${GOOD}\n\nWritten by Rosa's Claude, an admin's own AI.\n\n`), t.body.slice(0, 200));
+      if (stays) assert.ok(t.body.startsWith(`${GOOD}\n\nWritten by \u2068Rosa's Claude\u2069, an admin's own AI.\n\n`), t.body.slice(0, 200));
       else {
         assert.ok(t.body.startsWith(templateSummary(factsNow(office, '2026-12-07'))), t.body.slice(0, 200));
         assert.ok(!t.body.includes('Written by'), who);
@@ -558,7 +558,7 @@ test('the hold\'s edge: from 05:30 no proof is read, not even one listed before,
     office.tick();
     await office.gm.settled();
     const t = gmThreads(office).at(-1)!;
-    assert.ok(t.body.startsWith(`${GOOD}\n\nWritten by Rosa's Claude, an admin's own AI.\n\n`), t.body.slice(0, 200));
+    assert.ok(t.body.startsWith(`${GOOD}\n\nWritten by \u2068Rosa's Claude\u2069, an admin's own AI.\n\n`), t.body.slice(0, 200));
     assert.ok(!t.body.includes('harbour'), t.body.slice(0, 200));
   });
 });

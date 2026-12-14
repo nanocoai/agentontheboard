@@ -14,6 +14,11 @@ Open this folder in Godot 4.7.2 and press Play, or start it from a shell (app op
 
 `app/main.gd` lists every option. `--phone` shows the phone layout on a computer.
 
+Android's Back, its button or a swipe from the screen's edge, does what Esc does on a computer: it closes what is
+open, one thing each time. With nothing open the app goes to the background and comes back as it was; Back never
+quits it (`app/app_back.gd`). So a new panel that closes on Esc closes on Back too. What closes on a press beside it
+waits for a finger to lift (`Sheet.press_closes`): a swipe starts as a finger on the app.
+
 ## Invite links
 
 An office's invite page (`https://<office>/join`) opens the app with `agentoffice://connect?office=<the office's
@@ -29,6 +34,26 @@ an address with a hidden character (Unicode's format characters and line separat
 While the browser sign-in waits, the screen names the page's address and can open the page again; the browser's
 last page names the office's address and says to go back to the app, and on a computer the app comes to the front.
 
+A hub (a service that hosts offices: hosted worlds) has invites of its own. Such a link is a page of the hub, not an
+office: an invite is `https://<hub>/i/<code>`, and the page of an office there is `https://<hub>/w/<name>`. People join
+on it in the browser, and its "Open in the app" is then an `agentoffice:` link to the office. The app knows these pages
+by the form of their address (`InviteLink.hub_page`; it asks no server and names no service) and does not try to
+connect. Its card says "This invite opens in your browser. Join there, then press Open in the app.", shows the whole
+address, and has one button, **Open in your browser**. The page opens only when the person presses that button, at
+exactly the address that the card shows: https (plain http for a hub on this computer), no user name in front of the
+host, no letters that hide or turn text, no query, at most 120 characters, and a port is shown. The `agentoffice:` link
+that comes back from the page answers the question, also when the person went there without the button: the hub's card
+goes, and a second later the office's asks. In TV mode the card has no button and says to open the address on another
+device. An office of your own can live under a path, but not at exactly `/i/<x>` or `/w/<x>`: there, only its `/join`
+link opens it.
+
+The address box also takes the address of one of the office's own pages (`/join`, `/play`, `/board`, `/admin`) for the
+office (`InviteLink.typed`): only the end of the path goes, so the app asks the same server, and the box shows the
+office's address. An address like that on the clipboard is no invite and is not offered (many sites have an `/admin`),
+but for `/join`. An address that is no office's gets a sentence that helps: "If someone sent you an invite link, open it
+in your browser first." What a copy takes along around a link or an address does not count: spaces, quotes, the
+invisible direction marks of a right-to-left chat, and one closing sign of its sentence.
+
 - **macOS**: the app claims the scheme in its `Info.plist` (`export_presets.cfg`). A link opens the app, or comes to
   the app that runs (macOS starts a second copy, which hands the link over and quits: `app/net/instance_link.gd`).
 - **Windows**: the app registers the scheme for the person who runs it, at its first start
@@ -36,17 +61,31 @@ last page names the office's address and says to go back to the app, and on a co
   (Releases, below) registers it when it installs, so a link works before the first start.
 - **Android**: the app's Android plugin (`native/android`, added to the Gradle build by
   `addons/agent_office_android`) claims the scheme with an intent filter on Godot's activity. A link opens the app,
-  or comes to the app that runs. The sign-in comes back the same way, to `<package name>:/oauth/callback`. Hosted
+  or comes to the app that runs. The sign-in comes back the same way, to `<package name>:/oauth/callback`; when Android
+  has ended the app behind the browser meanwhile, the app that starts goes on with it (`app/net/sign_in_note.gd`). Hosted
   worlds' `/join` pages are App Links too, but Android opens the app for them only once it has verified the host
   (its `/.well-known/assetlinks.json` names the app's signing key): until then they open in the browser, whose
   `/join` page links the app with `agentoffice:`. The internal school app (`Android school`) claims neither, only
   its own sign-in's return: on a phone with both apps, invite links open the public app without asking which.
-- **iOS**: no scheme yet (it needs native code). The connect screen's "Paste invite link" reads the clipboard when
-  it is tapped.
-- **Everywhere**: the address box takes a pasted invite link (either form), and on a computer the app offers an
-  invite link it finds on the clipboard when it comes to the front ("Invite link on your clipboard").
+- **iOS**: no scheme yet (it needs native code).
+- **Phones**: the connect screen's "Paste invite link" reads the clipboard when it is tapped. It also finds the link in
+  a whole chat message, which is what Copy takes on a phone; with two different ones in it, it asks for one of them
+  (`InviteLink.inside`).
+- **Everywhere**: the address box takes a pasted invite link (any of these forms), and on a computer the app offers an
+  invite link it finds on the clipboard, with nothing else there, a moment after it comes to the front ("Invite link on
+  your clipboard"). When a clicked link brought it there, that link asks instead, and what the clipboard held then is
+  not offered later. The card takes no press for its first half second, because it comes by itself.
 
-To try one without a browser: `godot --path client -- "--uri=agentoffice://connect?office=https%3A%2F%2Foffice.example.com"`
+**The first start.** Who has just installed the app often opens it from its folder, or from the phone's installer, and
+not with a link: the app knows no office yet. So with no recent office the connect screen says the way on above
+everything else: "Got an invite? Go back to its page in your browser, and press Open in the app." The demo office stands
+below, as a quiet link for people with no invite. A service that hosts offices has a page where its people find theirs:
+an export with that page's https:// address in the environment variable `AO_WORLDS_PAGE` makes an app whose first screen
+has a button for it, "My worlds", with its address (`res://worlds_page.txt`, written by
+`addons/office_tools/pack_export.gd`; CI takes the address from the repository's variable of the same name). Any other
+app has only the words.
+
+To try a link without a browser: `godot --path client -- "--uri=agentoffice://connect?office=https%3A%2F%2Foffice.example.com"`
 (a start with a link follows no other app option).
 
 ## The office board
@@ -75,6 +114,24 @@ A draft stays until the office takes it, also when the panel closes or a write f
   board refuses pages of other sites), and signing in from a browser is not built yet.
 - `--panel=board`, `--panel=board:<filter>`, `--panel=board:new` or `--panel=board:<thread id>` opens it at start.
 
+## Report a problem
+
+"Report a problem" is a row of the menu and a link at the bottom of the connect screen, for a person who cannot get
+in. Its sheet (`app/panels/report_panel.gd`) shows a short text: what the person writes, the facts (the build, the
+device, the renderer, the world's host, the connection, the time) and the end of the app's own log. "Copy" puts it on
+the clipboard. The app sends nothing and stores nothing: the log and the words that are not copied yet are kept in
+memory, and end with the app.
+
+- **Nothing private is in it.** One function decides, `ReportLog.rule` (`app/report/report_log.gd`), and it is a list
+  of what may show: a line stays only when it has a form of the list `FORMS`, and a value in it shows only in a slot for
+  a number, a known word or a file of the app. Any other value is "…", and any other line is left out. An engine error
+  shows its place in the source only. So a token, a code, an address, a name or somebody's text has no way in, also
+  when a new line of code prints one. `tests/test_report.gd` feeds it lines of each kind.
+- **A new line of the log** shows in a report only when its form is added to `FORMS`. When a sentence changes in the
+  code and not in `FORMS`, `tests/test_report.gd` fails and names it.
+- **The build's commit**: each export writes `res://build_commit.txt` (`addons/office_tools/pack_export.gd`).
+- A release build has no log lines for script errors: Godot writes them in debug builds only.
+
 ## Tests
 
 Import the project once, then run every test (headless, each alone with a time limit):
@@ -98,37 +155,45 @@ The end-to-end tests (`tests/e2e_*.mjs`) start the app against a real Office Ser
 API; `e2e_soccer.mjs`: in a soccer club, the app watches a match the server plays, live and again). They need Node 24
 and `pnpm install` in `server/` first.
 
+`tests/first_start.mjs` opens the finished app as on a computer that never had it, and it draws (so it opens windows:
+CI's Mac job runs it). A start must load one thing at a time, or it can stand still for good (decision 98): the script
+tells such a start from a slow one, and keeps its threads:
+
+    node client/tests/first_start.mjs --app="client/build/macos/Agent Office.app" --worlds=soccer,padel
+
 Some checks need a phone: `tests/run_android.sh` exports the "Android tests" preset (the app with its tests, as a
 separate app, `dev.agentontheboard.client.tests`), installs it on the emulator or phone that adb sees and runs
 `tests/on_device.tscn` there, as a first start (no data and no shader cache): the kept sign-in in the Android
-Keystore, the app's Android plugin with Health Connect, and the sport worlds on the phones' renderer (Mobile, on
-Vulkan; `tests/world_checks.gd`): the soccer club in three views by day and one in the evening, then a match watched
-again in the match view, paused on the wide camera, on the scorer up close and on the goal's replay from both angles;
-then the padel club, its overview and its live match in the match view (a rally, with the ball in play), by day and
-in the evening. Any shader or script error fails the run. Each view's picture goes to `build/test-logs/on-device/`
-(`<view>.png` as the app drew it, `<view>-screen.png` as the device showed it), and its frame rate is printed, for
-information only: an emulator draws in software. The checks open Health Connect's own permission screen and the
-script taps Allow on it with UI Automator (through adb, so an emulator with no window works too); `HEALTH=granted`
-allows the app beforehand instead, and then no screen opens. Godot's Android export settings must be set, as for an
-Android build:
+Keystore, the app's Android plugin with Health Connect, and the worlds on the phones' renderer (Mobile, on Vulkan;
+`tests/world_checks.gd`): the soccer club in three views by day and one in the evening, then a match watched again in
+the match view, paused on the wide camera, on the scorer up close and on the goal's replay from both angles; then the
+padel club, its overview and its live match in the match view (a rally, with the ball in play), by day and in the
+evening; then the school's classroom; then the office with a whole team in it (every character and pet of the default
+pack), both by day and in the evening. There the script also presses Android's Back, which closes the open menu; a
+second press puts the app in the background, and the script brings it back to the same office. Any shader or script
+error fails the run. Each view's picture goes to
+`build/test-logs/on-device/` (`<view>.png` as the app drew it, `<view>-screen.png` as the device showed it), and its
+frame rate is printed, for information only: an emulator draws in software. A first start must load one scene at a time
+(decision 98): the checks count the loads, and the log has a line as each one starts and ends (`on-device: load: ...`).
+The checks open Health Connect's own permission screen and the script taps Allow on it with UI Automator (through adb,
+so an emulator with no window works too); `HEALTH=granted` allows the app beforehand instead, and then no screen opens.
+Godot's Android export settings must be set, as for an Android build:
 
     GODOT=/path/to/godot ADB=/path/to/adb [WANT_RENDERER=mobile] client/tests/run_android.sh
 
 `APK=<path>` installs a tests build made before instead, and `--no-worlds` in the launch arguments leaves the worlds
 out (the iOS Simulator in CI draws in software with the Compatibility renderer, so it runs the rest only). A run
 whose app writes no log line for 10 minutes (`TEST_QUIET_S`: a frozen app) fails then, with the app's threads in
-`build/test-logs/on-device/threads.txt` (a check that waits prints a line every minute while it waits). In CI
-(`FREEZE_RETRY=1`), an app that froze in a world (Godot's loading deadlock, decision 98) gets one more start from
-that world instead, after a warning that names the world and a line in the job summary; a second freeze fails the
-run (`threads-2.txt`). `WARM_START=soccer` (or `padel`), after a run on the same device, starts that world once more
-with the run's data (no install, no data cleared): its load and first view, which must start warm, with no warm-up
-and its loads spread over the worker pool; its log and pictures go to `on_device-warm.log` and `on-device-warm/`.
-`WORLDS=soccer` (or `padel`) checks that world alone, and a second start after a freeze checks it alone too: CI
-checks each world on its own emulator, after a build job that passes the tests build on, and starts the padel club a
-second time after its checks. At its end the script lists the times the checks measured (a club's load, the soccer
-match's warm-up, the whole run), each with its soft line and its limit: a time past its soft line still passes, but
-gets a GitHub warning, and in CI every time goes into the job summary on every run, so a run twice as slow shows while
-the checks stay green (the soft lines: `SOFT_S` in `tests/world_checks.gd`, and `TEST_SOFT_S` for the whole run).
+`build/test-logs/on-device/threads.txt` (a check that waits prints a line every minute while it waits); in CI the job
+summary also says in which world it froze, and when. `WARM_START=soccer` (or `padel`), after a run on the same device,
+starts that world once more with the run's data (no install, no data cleared): its load and first view, which must start
+warm, with no warm-up and its loads spread over the worker pool; its log and pictures go to `on_device-warm.log` and
+`on-device-warm/`. `WORLDS=soccer` (or `padel`, `school`, `office`) checks that world alone: CI checks each world on its
+own emulator, after a build job that passes the tests build on, and starts the padel club a second time after its
+checks. At its end the script lists the times the checks measured (a world's load, the soccer match's warm-up, the whole
+run), each with its soft line and its limit: a time past its soft line still passes, but gets a GitHub warning, and in
+CI every time goes into the job summary on every run, so a run twice as slow shows while the checks stay green (the
+soft lines: `SOFT_S` in `tests/world_checks.gd`, and `TEST_SOFT_S` for the whole run).
 `tests/test_run_android.sh` checks all this with a stand-in for adb, without a device.
 A run where adb cannot reach the device or install or start the app ends with status 3 (CI tries it once more on a
 new emulator). The tests build turns off two things the app uses: Android's frame pacing, because with it the
@@ -163,17 +228,17 @@ the file.
 CI (`.github/workflows/client-builds.yml`) builds the macOS and Windows apps with baked shaders. The phone builds in
 CI (`phone-builds.yml`) are checks and test builds without baked shaders, so they compile their shaders on the phone
 at the first start: GitHub's runners have no GPU that runs the Mobile renderer. The android job builds the app and
-its tests build (and the internal school app, to check it, never uploaded); then two android on-device jobs run the
+its tests build (and the internal school app, to check it, never uploaded); then four android on-device jobs run the
 on-device checks at once, each on its own Android emulator (the soccer club on one; the padel club and its warm
-second start on the other), whose software GPU (SwiftShader) runs the Mobile renderer on Vulkan: the renderer
-compiles every shader the worlds use and draws them there, slowly (about an hour of two runners). So the android and
-ios jobs run on every pull request that changes the client or the packs, and the on-device jobs only when one of
-these holds:
+second start on another; the school's classroom on the third; the office on the fourth), whose software GPU
+(SwiftShader) runs the Mobile renderer on Vulkan: the renderer compiles every shader the worlds use and draws them
+there, slowly (about two hours of runners in all, the longest job most of an hour). So the android and ios jobs run on
+every pull request that changes the client or the packs, and the on-device jobs only when one of these holds:
 
 - the pull request changes a file on the core list (the workflow's changes job: the loads and the warm-up of the
   render pipelines, the characters, the shaders, the engine's and the export's settings, the graphics levels, the
   app's plugins, the worlds' scenes, packs and content, what a club makes in code as it starts, the padel game and
-  the soccer match view, the evening's lights, and the on-device checks themselves);
+  the soccer match view, the evening's lights, what people own in the office, and the on-device checks themselves);
 - it has the `on-device` label: add it to run them on any pull request (adding it starts a run);
 - a merge to office-native changed the client or the packs: each merge runs them. At most one run waits behind the
   one that runs, and a newer merge replaces it; the newer run checks the replaced merge's change too (its tree holds
@@ -192,15 +257,30 @@ tests too), then export with Godot's build template installed:
     client/native/android/build.sh
     godot --path client --rendering-method mobile --rendering-driver vulkan --install-android-build-template --export-release Android build/android/agent-office.apk
 
+For this export only, give the editor a phone's values for two render settings: two lines under `[rendering]` in
+`project.godot`, to take out again after it.
+
+    reflections/sky_reflections/texture_array_reflections=false
+    shading/overrides/force_lambert_over_burley=true
+
+Every material's shader depends on them. The baker takes them from the computer it runs on, while a phone has its own
+(`.mobile`) values: without the lines the baked shaders fit no phone, which compiles them all at its first start. The
+app itself stays the same, as a phone reads its own values in any case. A release build that bakes with other render
+settings than the app's gets an error that names them, and the export ends with status 1
+(`addons/office_tools/baked_shaders.gd`).
+
 The export plugin (`addons/agent_office_android`) adds the plugin, its pinned libraries and the app's links to the
-build, and raises the template's Android Gradle plugin to 8.9.1, which Health Connect's client needs.
+build, and raises the template's Android Gradle plugin to 8.9.1, which Health Connect's client needs. At each start the
+plugin also mends the engine's file of finished render pipelines, which Godot 4.7.2 sometimes writes too long and then
+throws away (`PipelineCache.kt`; Godot 4.9 has the fix).
 
 ### An iOS build for iPhones
 
 On a Mac with Xcode and Apple silicon (not a virtual machine), with your own App Store team:
 
 1. In Godot, Project > Export > iOS: set the App Store team id (`application/app_store_team_id`) and the bundle id.
-2. Export the Xcode project with the Mobile renderer running in the editor, so the baker includes its own shaders:
+2. Export the Xcode project with the Mobile renderer running in the editor, so the baker includes its own shaders, and
+   with a phone's values for the same two render settings as for Android, above:
 
        godot --path client --rendering-method mobile --export-release iOS "build/ios/Agent Office.ipa"
 
@@ -260,8 +340,14 @@ starts at another port. Godot's 4.7.2 export templates must be installed (they i
 - **The page** (`web/shell.html`): a loading screen with the app's name and the download's progress, kept until the
   app shows its first screen, a short notice when the browser has no WebGL 2, and one when the app does not start
   (its files did not load, or stopped loading). "Stopped loading" means no progress for a minute while the page is
-  shown (a background tab's time does not count), and it goes away if the start goes on after all. Nothing is
-  loaded from elsewhere. Links open in a new tab that cannot reach back to the office's (`noopener,noreferrer`).
+  shown (a background tab's time does not count), and it goes away if the start goes on after all. Making a world can
+  hold the page still for half a minute on a first visit, so the app first tells the page which one comes
+  (`WebPage.opening`): until the world's first frame is drawn the loading screen says its name and "Getting the club
+  ready. The first time can take a minute." (or the office, or the classroom), and its bar moves. It goes after two
+  minutes even when the app never says that a world is there; the time in the background does not count here either,
+  as a hidden page draws no frame and the app stands still. While the app asks its office, the page says after 15
+  seconds that the connection may be slow. Nothing is loaded from elsewhere. Links open in a new tab that cannot
+  reach back to the office's (`noopener,noreferrer`).
 - **The address** takes a safe list of the app's options (`app/web/web_page.gd`): `?demo=1`, `?server=<URL>`,
   `?connect=1`, `?quality=auto|high|medium|low`, `?evening=day|evening|auto` and `?tv=1`. Nothing else: a link can
   never start a test or benchmark run, or pick whom to sign in as. `?server=` asks "Connect to <office>?" first,
@@ -281,8 +367,10 @@ starts at another port. Godot's 4.7.2 export templates must be installed (they i
   fast Mac; the next visits open in about 7 s). The browser keeps no sign-in (it has no keychain), the app never
   quits (close the tab), F asks the browser for full screen, a new version of the office asks for a reload, and the
   connect screen does not offer an invite link from the clipboard (the browser would ask for permission to read it).
-  The build has the ground floor only (the demo office's), and the phones' emoji font (a page reaches no system
-  font). Signing in to an office from a browser is not built yet.
+  The build has the ground floor only (the demo office's), and, as a page reaches no system font, the phones' emoji
+  font beside the app's signs, and letters for names in Arabic, Devanagari and Thai (Godot's own font has Latin, Greek,
+  Cyrillic and Hebrew). A name in Chinese, Japanese or Korean still shows as boxes there: their fonts are large
+  (`fonts/names/README.md`). Signing in to an office from a browser is not built yet.
 - **What it leaves out**: every world's `/play` serves this build, so the `Web` preset leaves some packs out whole
   (`packs/<id>/*` in its `exclude_filter`: the private packs, and the school's two packs until the school is public,
   `docs/worlds.md`, "The kids' gate") and some files by their exact names (the school's demo among them). After each
@@ -290,6 +378,12 @@ starts at another port. Godot's 4.7.2 export templates must be installed (they i
   one of those files or a file of one of those packs, or their bytes under another path, removes the build and fails;
   the worlds' upload holds each build to the same check. `node --test client/tests/web_holds.test.mjs` tests the list
   and the check (CI runs it too).
+- **The loader**: Godot's `index.js` holds `index.pck` (about 190 MB) two to three times while the page loads it: the
+  download's pieces, the whole file made of them, and the copy in the engine's file system. A phone's browser closes a
+  page that holds too much. So after each export `web.mjs` changes the two places in `index.js`, and the page holds the
+  pack once (`tools/web_loader.mjs`): in WebKit its highest went from about 1260 MB to 730 MB. An export whose
+  `index.js` has not exactly these two places (another version of Godot) fails, and the build is removed.
+  `node --test client/tests/web_loader.test.mjs` tests it (CI runs it too).
 - **Test**: `node --test client/tests/web_shell.test.mjs` runs the page's script with a stand-in page (the watchdog
   and its notices; no browser). `node client/tests/web_smoke.mjs` opens the build in headless Chrome (never a
   window), waits until the demo office is in and checks that the picture holds still; `--hidden 70` first loads it
@@ -305,7 +399,11 @@ starts at another port. Godot's 4.7.2 export templates must be installed (they i
 - `app/`: the app's scripts and scenes (`main.gd` is the entry point).
 - `packs/`: the content packs built into the app (`default` is a link to `packs/default/` at the top of the repo).
 - `demo/`: the demo office's feed.
-- `fonts/`: the emoji font (phones and the web build; computers use the system's).
+- `fonts/`: the text signs that the app draws (`signs/`, every build: few systems' fonts have them all, and a page has
+  none of them), the letters for names in Arabic, Devanagari and Thai (`names/`, the web build) and the emoji font
+  (`emoji/`, phones and the web build; computers use the system's).
+  `tests/test_signs.gd` reads every string of the app and its server, and fails for a character that a build would show
+  as a box; `fonts/signs/README.md` says how to add one.
 - `web/`: the web build's page (Godot's HTML shell).
 - `tests/`: the tests above.
 - `tools/`: build tools (`web.mjs` exports and serves the web build).

@@ -15,12 +15,13 @@ extends Node
 ##   an office that cannot open (real requests to loopback servers): one whose discovery is wrong says to tell its
 ##     admin, one whose feed does not load says so; both on the office's card, with Try again
 ##   a link pasted into the address box: Connect goes to its office; a bad one says why and connects nothing
-##   the clipboard: a computer offers an invite link found there when the app comes to the front, once for each
+##   the clipboard: a computer offers an invite link found there a moment after the app came to the front, once for each
 ##     text, never while it connects or while a card is open, and asks its office nothing until "Use this invite
 ##     link"; a phone reads the clipboard only when "Paste invite link" is tapped
 ##   over an open office (InviteAsk): Stay, Esc and Connect, and the office's keys wait meanwhile
-##   a link while a question is open (main.gd): it waits, and asks a moment after the answer; on macOS the clipboard's
-##     link may ask first, as the click brings the app to the front, and the clicked link then takes its question over
+##   a link while a question is open (main.gd): it waits, and asks a moment after the answer; on macOS the click brings
+##     the app to the front and the link comes a moment later: it asks, and the clipboard does not, but for a link that
+##     is slow to come, which takes over the clipboard's question about the same office; a yes over an open office
 ##   a web page's ?server= (main.gd's start in a browser): it asks as an invite link does, and nothing connects and
 ##     nothing is kept as the last office before a yes; a server that is no office address says why
 ##   one app takes the links (InstanceLink): a second copy hands its link over and gets "ok"; a wrong token, an odd
@@ -131,6 +132,12 @@ func _screen(phone := false) -> ConnectScreen:
 	s.clipboard_reader = _reader
 	add_child(s)
 	return s
+
+
+## The app comes to the front, and the moment before its clipboard asks (CLIP_WAIT_S) is over.
+func _front(s: ConnectScreen) -> void:
+	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	s._process(ConnectScreen.CLIP_WAIT_S)
 
 
 ## A port on this computer that nothing listens on (refused at once on macOS and Linux; Godot on Windows tries a
@@ -532,7 +539,8 @@ func _office_card() -> void:
 	check(not s._row.visible and not s._demo.visible and not s._recent.visible and s._cancel_btn.visible,
 		"meanwhile the address, the lists and the demo office step aside; Cancel stays")
 	s._on_sign_in_code("WDJB-MJHT", "https://login.example.com/device")
-	check(not s._browser_box.visible and s._code_box.visible, "a code instead (phones): the code's box, not the browser's")
+	check(not s._browser_box.visible and s._code_box.visible and not s._row.visible and not s._demo.visible and s._cancel_btn.visible,
+		"a code instead (phones): the code's box, not the browser's, and the same step aside")
 	Link.sign_in_browser.emit()
 	s.offer_invite(InviteLink.parse(InviteLink.app_link(other)), "link")
 	s._invite_no.pressed.emit()
@@ -543,18 +551,27 @@ func _office_card() -> void:
 	check(not s._browser_box.visible and not s._code_box.visible, "back from the browser: the box goes")
 	check(s._row.visible and s._demo.visible, "and the address and the demo office come back")
 	s._set_busy(false)
+	# a sign-in with a code goes the same way, when the person signed in and when it ended without them
+	for how: String in ["signed in", "ended"]:
+		s._set_busy(true)
+		s._on_sign_in_code("WDJB-MJHT", "https://login.example.com/device")
+		check(s._code_box.visible and not s._row.visible and not s._demo.visible and not s._recent.visible, "a code: its box alone")
+		if how == "signed in":
+			Link.state_changed.emit("loading", "Opening Northwind Studio…")
+		else:
+			s._set_busy(false)
+		check(not s._code_box.visible and s._row.visible and s._demo.visible and s._recent.visible == s._has_recent,
+			"%s: the address, the lists and the demo office come back" % how)
+		s._set_busy(false)
 	check(ConnectScreen.browser_text("github.com").begins_with("Agent Office opened GitHub's sign-in page (github.com) in your browser.")
 		and ConnectScreen.browser_text("northwind.example.com").begins_with("Agent Office opened the sign-in page at northwind.example.com in")
 		and ConnectScreen.browser_text("").begins_with("Agent Office opened the sign-in page in your browser."),
 		"the box names the page's address, and GitHub only for github.com")
-	# the first start: a word for people with an invite link (not while a card shows)
-	check(ConnectScreen.first_hint(false, false).contains("choose Open in Agent Office")
-		and ConnectScreen.first_hint(true, false).contains("tap Paste invite link")
-		and ConnectScreen.first_hint(false, true).contains("Paste it here"), "the first start's hint, per device")
+	# the first start's words for people with an invite (test_connect_screen) do not stand beside a card
 	s.offer_invite(InviteLink.parse(InviteLink.app_link(gh)), "link")
-	check(not s._hint.visible, "no hint while a card shows")
+	check(not s._start.visible, "no word about an invite while a card shows")
 	s._invite_no.pressed.emit()
-	check(s._hint.visible == not s._has_recent, "after it, the hint as before (only with no recent office)")
+	check(s._start.visible == not s._has_recent, "after it, as before (only with no recent office)")
 	s.queue_free()
 	await frames(2)
 
@@ -595,11 +612,11 @@ func _clipboard() -> void:
 	var base := Link.base
 	var s := _screen()
 	await frames(2)
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(_reads == 0 and not s._invite.visible, "clipboard offers off: the clipboard is not read")
 	s.clipboard_offers = true
 	var peeks := _peek_reads.size()
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(_reads == 1 and s._invite.visible and s.card()["eyebrow"] == "Invite link on your clipboard",
 		"the app comes to the front with an invite link on the clipboard: it offers it")
 	check(s.card()["title"] == "office.example.com" and s.card()["no"] == "No",
@@ -608,7 +625,7 @@ func _clipboard() -> void:
 	check(_peek_reads.size() == peeks and s.card()["yes"] == ConnectScreen.UNREAD_YES
 		and s.card()["note"] == ConnectScreen.UNREAD_NOTE, "and asks the office nothing before the person chooses it (%s)" % [s.card()])
 	s._invite_no.pressed.emit()
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(not s._invite.visible, "No: the same link is not offered again")
 	var s2 := _screen()
 	s2.clipboard_offers = true
@@ -617,23 +634,23 @@ func _clipboard() -> void:
 	check(not s2._invite.visible, "nor on the next connect screen")
 	s2.queue_free()
 	_clip = "office.example.com"
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(not s._invite.visible, "an office's address on the clipboard: no offer")
 	_clip = "agentoffice://connect?office=http%3A%2F%2Fevil.example.com"
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(not s._invite.visible and s._status.text.is_empty(), "a bad invite link on the clipboard: no offer, no message")
 	# while it connects: no offer
 	var slow := _silent()
 	s.connect_to("http://127.0.0.1:%d" % slow.get_local_port())
 	_clip = InviteLink.app_link("https://other.example.com")
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(s.busy() and not s._invite.visible, "while it connects: no offer")
 	s._cancel()
 	slow.stop()
 	# the next time the app comes to the front it offers it; Connect connects
 	var office := _not_office()
 	_clip = InviteLink.app_link(office)
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(s._invite.visible and s.invite_office() == office, "a new invite link on the clipboard: offered")
 	peeks = _peek_reads.size()
 	s._invite_yes.pressed.emit()
@@ -643,17 +660,20 @@ func _clipboard() -> void:
 	# a card that is open stays as it is: the click that brings the app to the front must land on what the person saw
 	var reads := _reads
 	_clip = InviteLink.app_link("https://swap.example.com")
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(_reads == reads and s.invite_office() == office, "while a card is open, a focus-in reads no clipboard: the card stays")
 	s._invite_yes.pressed.emit()
 	check(s.busy() and Link.base == office, "Connect: connects to it")
 	check(await until(func() -> bool: return not s.busy()), "and the address answers")
 	check(s.card().get("mode") == "again", "it is no office: its card says so (%s)" % [s.card()])
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	check(_reads == reads and s.card().get("mode") == "again" and s._invite_office == office and not s.busy(),
 		"an office's card after a failure stays too: no swap under the click, nothing connects")
-	s._invite_no.pressed.emit()
 	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	s._invite_no.pressed.emit()
+	s._process(ConnectScreen.CLIP_WAIT_S)
+	check(_reads == reads and not s._invite.visible, "closing it right after a focus-in brings no other card")
+	_front(s)
 	check(_reads == reads + 1 and s.invite_office() == "https://swap.example.com" and s.card()["yes"] == ConnectScreen.UNREAD_YES,
 		"once the card is closed, the next focus-in offers the clipboard's link")
 	s._invite_no.pressed.emit()
@@ -670,7 +690,7 @@ func _phone() -> void:
 	var base := Link.base
 	var s := _screen(true)
 	await frames(2)
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_front(s)
 	await frames(1)
 	check(s._paste_btn.visible and _reads == 0 and not s._invite.visible,
 		"phone: Paste invite link shows, and the clipboard is not read before a tap")
@@ -690,6 +710,9 @@ func _phone() -> void:
 	check(s._address.text == "office.example.com" and s._status.text == "Tap Connect to open office.example.com.",
 		"an office's address there: filled in (%s)" % s._status.text)
 	check(_still(s, base), "and nothing connects until Connect")
+	var reads := _reads
+	s.offer_invite(InviteLink.parse(InviteLink.app_link("https://office.example.com")), "link")
+	check(s._invite.visible and _reads == reads, "a clicked link reads no clipboard there")
 	s.queue_free()
 	await frames(2)
 
@@ -706,7 +729,7 @@ func _office_ask() -> void:
 	a.answered.connect(func(yes: bool) -> void: answers.append(yes))
 	add_child(a)
 	await frames(1)
-	check(a.title() == "Leave Acme HQ and connect to other.example.com?", "the question (%s)" % a.title())
+	check(a.title() == "Leave " + WorldWords.name_in("Acme HQ") + " and connect to other.example.com?", "the question (%s)" % a.title())
 	var e := InputEventKey.new()
 	e.keycode = KEY_E
 	e.pressed = true
@@ -757,16 +780,28 @@ func _main_links() -> void:
 	await frames(2)
 	var s: ConnectScreen = m._screen
 	check(s != null and s.invite_office().is_empty(), "the app shows the connect screen")
-	# macOS: a click on a link brings the app to the front first, and an invite link on the clipboard asks
+	# macOS: a click on a link brings the app to the front first, and the link comes a moment later: it asks, and not the
+	# invite link of another office that is on the clipboard
 	var a := "https://a.example.com"
 	var b := "https://b.example.com"
 	s.clipboard_reader = _reader
 	s.clipboard_offers = true
 	_clip = InviteLink.app_link(b)
-	var peeks := _peek_reads.size()
-	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
-	check(s.invite_office() == b and _peek_reads.size() == peeks, "the app comes to the front: the clipboard's invite link asks first")
 	var clicked := "--uri=\"%s\"" % InviteLink.app_link(a)
+	s.notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	await frames(10)
+	check(not s._invite.visible, "the app comes to the front: the clipboard waits a moment, as a link may have brought it there")
+	Instance.link_received.emit(clicked)
+	s._process(ConnectScreen.CLIP_WAIT_S)
+	check(s.invite_office() == a and m._kept.is_empty(), "then the clicked link comes, and asks (%s)" % [s.card()])
+	s._invite_no.pressed.emit()
+	_front(s)
+	check(not s._invite.visible, "and what the clipboard held then does not ask after it")
+	# a link that is slow to come: the clipboard's invite link asks first
+	_clip = InviteLink.app_link(b) + "&again"
+	var peeks := _peek_reads.size()
+	_front(s)
+	check(s.invite_office() == b and _peek_reads.size() == peeks, "no link came in that moment: the clipboard's invite link asks")
 	Instance.link_received.emit(clicked)
 	check(s.invite_office() == b and m._kept == clicked, "then the clicked link comes: it waits, and the question stays")
 	Instance.link_received.emit("--uri=\"%s\"" % InviteLink.app_link(b))
@@ -791,6 +826,20 @@ func _main_links() -> void:
 	check(await until(func() -> bool: return s.invite_office() == "https://c.example.com", 5.0),
 		"Stay: then the link that waited asks")
 	s._invite_no.pressed.emit()
+	# a yes over an open office: the connect screen comes, and connects
+	s.queue_free()
+	m._screen = null
+	m._office = Office.new()
+	ConnectScreen._clip_seen = "something"
+	var office := _not_office()
+	Instance.link_received.emit(InviteLink.app_link(office))
+	check(m._ask != null and m._ask.office == office, "a link over an open office asks there")
+	m._ask._yes.pressed.emit()
+	s = m._screen
+	check(m._office == null and s != null and s.busy() and Link.base == office,
+		"Connect: the office goes, and the app connects to the link's")
+	check(ConnectScreen._clip_seen.is_empty(), "and what the clipboard holds then counts as seen")
+	check(await until(func() -> bool: return not s.busy()), "and the address answers")
 	m.queue_free()
 	await frames(2)
 

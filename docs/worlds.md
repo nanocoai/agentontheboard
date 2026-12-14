@@ -33,7 +33,8 @@ apps, to open or download them. An office's pages stay as they are.
 
 The apps speak a club's words too. A soccer or padel world never shows the office's work words (pull requests,
 reviews, desks, tasks, the people's agents): there the place is the club, an agent is a bot, an away friend's
-stand-in is their ghost, and the padel game's stake is a coffee. The client keeps these words in
+stand-in is their ghost, and who loses a padel game for coins owes a coffee (a friendly game costs nothing). The client
+keeps these words in
 `client/app/worlds/world_words.gd`; `client/tests/test_sport_words.gd` reads every screen of both clubs, also in
 states their demos do not have (ideas, challenges, a ghost match, coffees owed), against a list of office and code
 words. Ask why is off in a sport world (`office.features.ask_why`), because the server's answers speak of work: the
@@ -41,6 +42,10 @@ apps hide its tab and leave it out of the score button (an office that turns it 
 sport world's own answers ("Why didn't Sunday's padel count?") come later. A coffee owed after a lost padel challenge
 shows its time left on court 2's board, and no coins: the server pays a debt only when the review it owes comes in,
 so a club's debt runs out.
+
+A person whose app is open is awake in their club, whatever they did today ([the
+model](../spec/docs/model.md#presence)). When they come in, their character stands up, says hello and waves; some
+time after they left, it says goodbye and takes a seat in the stands. Being there pays nothing.
 
 An office can have its own words too: `office.theme` can name its place, the place's icon, a person's seat and its
 upgrades (`place: lab`, `place_icon: 🧪`, `seat: bench`, `upgrades_label: Lab upgrades`; [the
@@ -102,7 +107,8 @@ calendar are contracts 3 and 5; this part is its texts and its challenges. Owner
 
 - **On the board** it posts as "Game Master", an agent (id `_game_master`: a person's id never starts with `_`). It
   earns nothing. Nobody else may take its name, and the board page and the apps draw it with its own mark (a gold
-  badge with a star), so a look-alike cannot pass as it. The feed's events of its posts have it as their actor.
+  badge with a star), so a look-alike cannot pass as it. The feed's events of its posts have it as their actor. In a
+  soccer or padel world its posts say "activity" for a proof, as the world's app and pages do.
 - **The weekly thread.** Every Monday at 09:00 world time (or at the world's first start after it), one thread: the
   summary of the week that just ended (Monday to Sunday), then this week's challenges. One thread per week: the
   week's row and the thread go into the store in one transaction, so a restart or a config reload never posts it
@@ -142,6 +148,63 @@ calendar are contracts 3 and 5; this part is its texts and its challenges. Owner
 The sport worlds must look as good as the office: our own models (the character and item kits, and new kits for
 the places), CC0 textures, light and sky for each time of day, baked light, people with faces and names, smooth
 cameras. Each pull request shows before and after pictures and the fps table, like the office's phases.
+
+**The names over people's heads** can be read where many stand close together or run past each other, on a phone too
+(`NamePlaces`, `client/app/hud/name_places.gd`). Of two names that would lie on each other, the one of who is farther
+away goes up or aside a little, with its own head still under it and a small point down to it, and it keeps that place
+until there is room again: it changes its side once a second at most. Where there is no room for all, the bots' names go
+first, then those of the people farthest away, and a dot stays in their place. One's own name never moves; the one of who
+speaks, of who was pressed last and of who is on the ball always stays a name. The players' names in the soccer match
+view follow the same rule ([soccer-match.md](soccer-match.md#what-it-shows)). In an office each name stays over its head.
+When a club or the class opens, its own name stands in big letters in the middle for a moment: the people's names wait
+until it has gone, and then come softly. The sign over the padel court and the marks over the people who play wait for it
+too (`PadelOffice`), in an office as well.
+`client/tests/test_names_apart.gd` checks it.
+
+## The first minute (a club's HUD)
+
+Somebody who opens their club for the first time sees in a minute where they are, what to do here and how. This is the
+world HUD's part (`client/app/worlds/`: `world_hud.gd`, `club_bar.gd`, `first_steps.gd`, `hint_line.gd`,
+`match_sheet.gd`, and `world_crowd.gd` for the people); an office keeps its own. `client/tests/test_first_minute.gd`
+checks it in both clubs and the class, on twelve screens from a computer to a low window of a phone's browser.
+
+- **One's own robot is in sight.** In the views a club opens with, the viewer has a place of their own
+  (`SportWorld.front_places()`): it is in the light, nothing of the ground stands before it, and no card and no button
+  covers it (a phone, whose HUD covers more of the ground, may have another place). With another view they walk to its
+  place. Their name says "(you)" and has a mint edge; the spots right beside them are taken last, so it covers nobody.
+  Of the people who stand and wait, two of three show their faces, and when somebody new comes, the nearest three wave.
+  In the class everybody keeps their desk and looks at their work.
+- **The lower bar is for activity first.** "Add activity" is its first button and its loud one. It opens the way that
+  fits the device: My activity where the phone records it (Health Connect), else the form to add it by hand, with a
+  photo. Both have the button's own words, and My activity has the button too. Shop is loud only while the
+  viewer can buy something with their coins. For a guest, and in the class, Board is the loud one. The news (the ticker)
+  ends before the bar at every width, also when the bar gets wider: a phone held sideways gives it what the bar leaves,
+  and on a computer it goes a row higher when less than a whole line is left beside the bar.
+- **First steps**, for somebody who is new (`new_until`, else their first week): three things to do, with a tick for
+  each. Say hello to somebody; add a first activity; and play: a practice match in soccer, a game on court 2 in padel.
+  Somebody who is alone in a hosted club has "Invite your friends" in place of the hello, until somebody else is there or
+  it is done: it opens the club's page at its hub, where the link is (`invite`, [transport.md](../spec/docs/transport.md)).
+  While a soccer match is on nobody can practise, so then the step is to watch it. A child in the class says hello, does
+  a task and looks into the treasure chest. A press leads there. A step is done when the feed says so, or when the app saw
+  the person do it. The card goes once all are done, or at ×, and does not come back on that device. On a phone it is one
+  line with the next step; held upright, that line stands right over the bar, and the news over it, so that the pitch is
+  free. TV mode shows none.
+- **The cards open.** A press on My activity opens it. One on the match card opens the same match's panel: its score and
+  its minute while it is played, both teams with all their players, the viewer's own player, and what one can do now
+  (watch it, or play).
+- **How to look around**, in plain words: "Drag to look around · scroll to come closer · press a person or a place",
+  and with a finger "pinch to come closer" and "tap". What the person has done once goes from the line. H brings all of
+  it back, with the keys. A phone held sideways and a low window have no room for it.
+- **The leaderboard** is there from the start on a computer, until the person puts it away. A phone has a button for it
+  (🏆), beside the menu's. The class ranks nobody.
+- **Say hello**: the button is pink for somebody who is here now, and quiet for somebody who is away. It waits while the
+  first steps say the same; after the first hello it is there for the next new person. On a phone held upright it stands
+  small at the right, beside the club's cards, so that it covers nobody on the pitch or the terrace.
+- **A first padel game needs no coins**: the challenge panel of a club offers a friendly game first when either of the
+  two has too few coins for a bet, and a game against the computer by a button of its own.
+- **Two people on one screen** play the padel game with a part of the keyboard each, and on a phone or a tablet with a
+  finger each, on their own half of the court: hold where you want to run, tap twice to smash. There every screen of the
+  game has a button that leaves it; in a match it asks first, the same question as Esc and Android's Back.
 
 ## The school (a place and a demo)
 

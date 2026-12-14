@@ -238,9 +238,9 @@ func _tell_knocks(c: OfficeCharacter, knocks: Array, after: float) -> void:
 		if not names.has(k["who"]):
 			names.append(k["who"])
 	var n := knocks.size()
-	c.say("🚪 %d knock%s: %s%s" % [n, "" if n == 1 else "s", ", ".join(names.slice(0, 3)), "…" if names.size() > 3 else ""], 3.0)
-	var last := knocks.slice(maxi(0, n - 2)).map(func(k: Dictionary) -> String: return "%s: %s" % [k["who"], k["what"]])
-	office.fx.pop(c, "🚪 %d knock%s while away" % [n, "" if n == 1 else "s"], " · ".join(last).left(80), "up")
+	c.say(WorldWords.sentence("🚪 %d knock%s: %s%s" % [n, "" if n == 1 else "s", ", ".join(names.slice(0, 3).map(func(x: String) -> String: return WorldWords.name_in(x))), "…" if names.size() > 3 else ""]), 3.0)
+	var last := knocks.slice(maxi(0, n - 2)).map(func(k: Dictionary) -> String: return "%s: %s" % [WorldWords.name_in(k["who"]), k["what"]])
+	office.fx.pop(c, "🚪 %d knock%s while away" % [n, "" if n == 1 else "s"], WorldWords.sentence_line(" · ".join(last), 80), "up")
 
 
 ## The plate, the hanger and the busy light follow who holds the room and whether they work inside.

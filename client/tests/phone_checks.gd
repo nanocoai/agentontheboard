@@ -5,8 +5,12 @@ extends RefCounted
 ## permission screen, as the consent screen does: run_android.sh taps "Allow all" and Allow on it (UI Automator
 ## through adb). With HEALTH=granted the app was allowed beforehand (as in Health Connect itself), and the ask answers
 ## at once without a screen. Either way the app may read now, and the last 7 days are read. Elsewhere: skipped.
+## A first start also leaves a file of render pipelines as Godot 4.7.2 sometimes does, longer than its head says: at a
+## warm second start (run_warm) the plugin has cut it, before the app's first script ran (PipelineCache.kt).
 
 const EXERCISE := "android.permission.health.READ_EXERCISE"
+const LONG_FILE := "user://vulkan/pipelines.on_device_checks.cache"
+const LONG_FILE_DATA := 100   ## the bytes of data its head names; it has twice as many
 
 var checks := 0
 var failed := 0
@@ -27,6 +31,7 @@ func run() -> void:
 	_ok(kit.has_plugin(), "the app's Android plugin is in the build")
 	if not kit.has_plugin():
 		return
+	leave_long_file()
 	_ok(int(kit.native.call("version")) == PhoneKit.VERSION, "the plugin's version is the app's")
 	_ok(kit.package_name().begins_with("dev.agentontheboard.client"), "the package name (%s)" % kit.package_name())
 	_ok(kit.sign_in_return() == kit.package_name() + ":/oauth/callback", "the sign-in's return address")
@@ -65,3 +70,36 @@ func run() -> void:
 			minutes += int((d as Dictionary).get("active_minutes", 0)) if d is Dictionary else 0
 		_ok(dates == in_order and not dates.has("") and minutes >= 0, "oldest first, each with its date")
 		print("phone: read %d days from Health Connect, %d active minutes" % [days.size(), minutes])
+
+
+## A warm second start: what the plugin did before this start's engine ran.
+func run_warm() -> void:
+	var long := FileAccess.open(LONG_FILE, FileAccess.READ)
+	_ok(long != null and long.get_length() == 48 + LONG_FILE_DATA,
+		"the pipeline file that was too long is cut to what its head names (%d bytes)" % (long.get_length() if long != null else -1))
+
+
+## A file as the engine writes it (PipelineCacheHeader: 48 bytes), with more data than its head names.
+static func leave_long_file() -> void:
+	DirAccess.make_dir_recursive_absolute(LONG_FILE.get_base_dir())
+	var f := FileAccess.open(LONG_FILE, FileAccess.WRITE)
+	f.store_32(869)   # the engine's magic number
+	f.store_32(LONG_FILE_DATA)
+	var rest := PackedByteArray()
+	rest.resize(40 + LONG_FILE_DATA * 2)
+	f.store_buffer(rest)
+	f.close()
+
+
+## The engine's own files of finished render pipelines now, a line for each: its size, and the size its head names.
+static func pipeline_files() -> PackedStringArray:
+	var out := PackedStringArray()
+	if not DirAccess.dir_exists_absolute(LONG_FILE.get_base_dir()):
+		return out
+	for name: String in DirAccess.get_files_at(LONG_FILE.get_base_dir()):
+		var f := FileAccess.open(LONG_FILE.get_base_dir().path_join(name), FileAccess.READ)
+		if name == LONG_FILE.get_file() or f == null or f.get_length() < 48:
+			continue
+		f.get_32()
+		out.append("%s: %d bytes, %d by its head" % [name, f.get_length(), 48 + f.get_32()])
+	return out

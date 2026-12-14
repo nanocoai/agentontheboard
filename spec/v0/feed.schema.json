@@ -35,7 +35,7 @@
     "matches": { "$ref": "#/$defs/matches" },
     "activity": {
       "type": "object",
-      "description": "Real activity, in worlds that count it (docs/activity.md): each player's numbers for the HUD, keyed by person id. Every member reads everyone's; no sessions or raw data.",
+      "description": "Real activity, in worlds that count it (docs/activity.md): each player's numbers for the HUD, keyed by person id. Every member reads everyone's; no sessions or raw data. The viewer's own entry may also have `proofs`: the proofs that wait for their Approve, and where their own stand.",
       "additionalProperties": { "$ref": "#/$defs/activity" }
     },
     "whats_new": { "type": "array", "items": { "$ref": "#/$defs/newsItem" } },
@@ -96,7 +96,7 @@
       "properties": {
         "id": { "type": "string" },
         "kind": { "enum": ["active_minutes", "active_days", "proofs", "matches_played", "matches_won"], "description": "What it counts in the week: counted active minutes, active days, approved proofs (by the day of their activity), matches played or won." },
-        "title": { "type": "string", "description": "Its name, e.g. Training week." },
+        "title": { "$ref": "#/$defs/sentenceLine", "type": "string", "description": "Its name, e.g. Training week." },
         "text": { "type": "string", "description": "What it asks, in words, e.g. 150 active minutes." },
         "goal": { "type": "integer", "minimum": 1 },
         "coins": { "type": "integer", "minimum": 0 },
@@ -118,8 +118,8 @@
     },
     "sentenceLine": {
       "type": "string",
-      "description": "A sentence an app shows on one line (an event's speech, a beat's lines and its topic): as oneLine, but it may hold the three direction marks (U+200E left-to-right, U+200F right-to-left, U+061C the Arabic letter mark), which a Hebrew or Arabic sentence with a Latin word in it often needs to show its words in the right order. No new line, tab or other control character, and no embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069: one turns the rest of a line around). A name (oneLine) takes none: an app shows it in its own direction or inside its own sentences (docs/model.md, People and agents; Scenes).",
-      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]*$"
+      "description": "A sentence an app shows on one line (an event's text and speech, a subject's title, a wait's text, a score line's text and why, a commentary line, a news item's title, a challenge's title, a shop item's lock reason, a beat's lines and its topic): as oneLine, but it may hold the three direction marks (U+200E left-to-right, U+200F right-to-left, U+061C the Arabic letter mark), which a Hebrew or Arabic sentence with a Latin word in it often needs to show its words in the right order, and the isolate around a name in it (U+2068 before the name, U+2069 after it), so that a right-to-left name does not turn the words and numbers around it. No new line, tab or other control character, no embedding or override (U+202A to U+202E), and no other isolate (U+2066, U+2067: one turns the rest of a line around). A name (oneLine) takes none of these (docs/model.md, People and agents; Scenes).",
+      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066\\u2067]*$"
     },
     "visibility": {
       "type": "string",
@@ -251,6 +251,7 @@
             "replies": { "type": "boolean", "description": "Viewers may answer waits from the office." },
             "whats_new": { "type": "boolean" },
             "ask_why": { "type": "boolean", "description": "Members may ask about their own score (action ask_why). Off in a sport world unless its office.yaml turns it on: the answers speak of work." },
+            "pull_requests": { "type": "boolean", "description": "False in an office whose only source is its own board: nobody there has a pull request, and a client's words do not speak of one (a match's loser owes a review of the winner's work). Default true." },
             "ambient_banter": { "type": "boolean", "description": "The client's canned lines: catchphrases, card brags, pets' lines, greetings, the lines of idle trips and smacks (default true). False: none of them; events' own text and speech, beats' lines and what the office tells (a smack's wait, a knock's card) still show (docs/model.md, Scenes)." },
             "idle_trips": { "type": "boolean", "description": "Idle trips of awake people (a visit, the whiteboard, coffee, the terrace, padel, a smoke break) and smacks for show over long waits (default true). False: none of them; people still move for events, beats and what the feed itself shows (a meeting about a long wait, a focus room, the shop)." },
             "event_scenes": { "type": "boolean", "description": "A fuller staging of events (default false): an approval walks to the target's desk, a reply or a post visits the person it answers, a doc posted or a task created goes to the whiteboard. An event with its own scene or speech gets it even when this is off (docs/model.md, Scenes)." }
@@ -294,7 +295,7 @@
               "required": ["fill_to", "level"],
               "properties": {
                 "fill_to": { "type": "integer", "minimum": 0, "maximum": 11, "description": "Players a side; bots take the empty places." },
-                "level": { "enum": ["easy", "normal", "hard"] }
+                "level": { "enum": ["easy", "normal", "hard"], "description": "How good the bots are next to the people (spec/docs/matches.md, Teams and bots)." }
               }
             },
             "calendar": {
@@ -367,7 +368,7 @@
             },
             "presence": {
               "type": "object",
-              "description": "The windows behind presence.state, for words such as \"Around: seen in the last 30 min\": working is a live task or work in the last working_minutes; around, seen in the last around_minutes; away, seen in the last away_hours; offline, not seen for longer.",
+              "description": "The windows behind presence.state, for words such as \"Around: seen in the last 30 min\": working is a live task or work in the last working_minutes; around, seen in the last around_minutes (by a source, or by their open app where no source says who was seen: a club, an office with only its board); away, seen in the last away_hours; offline, not seen for longer.",
               "properties": {
                 "working_minutes": { "type": "number", "minimum": 0 },
                 "around_minutes": { "type": "number", "minimum": 0 },
@@ -444,7 +445,7 @@
       "properties": {
         "state": {
           "enum": ["working", "around", "away", "offline"],
-          "description": "working: active now (recent work or a live task). around: seen recently. away/offline: not here (the character sleeps or is absent)."
+          "description": "working: active now (recent work or a live task). around: seen recently; in a club (a theme that is not office), and in an office without a source that says who was seen, a person whose app is open is seen now. away/offline: not here (the character sleeps or is absent)."
         },
         "since": { "$ref": "#/$defs/time" },
         "last_active_at": { "$ref": "#/$defs/time" },
@@ -467,7 +468,7 @@
       "properties": {
         "kind": { "enum": ["pull_request", "issue", "thread", "task", "doc", "design", "release", "other"] },
         "ref": { "type": "string", "description": "Source reference, e.g. repo#123 or a thread id." },
-        "title": { "type": "string" },
+        "title": { "$ref": "#/$defs/sentenceLine", "type": "string" },
         "url": { "type": "string", "format": "uri" },
         "redacted": { "type": "boolean" }
       }
@@ -492,7 +493,7 @@
         "actor": { "$ref": "#/$defs/id", "description": "Person who did it (for agents, the agent id; see person.owner). `_game_master` for the Game Master's posts and replies, which no person is (docs/game-master.md)." },
         "targets": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "subject": { "$ref": "#/$defs/subject" },
-        "text": { "type": "string", "description": "Short human line, e.g. 'Merged the login fix'. Absent when redacted." },
+        "text": { "$ref": "#/$defs/sentenceLine", "type": "string", "description": "Short human line, e.g. 'Merged the login fix'. Absent when redacted." },
         "source": { "type": "string", "description": "Connector id that produced it, e.g. github." },
         "visibility": { "$ref": "#/$defs/visibility" },
         "redacted": { "type": "boolean" },
@@ -531,7 +532,7 @@
         "since": { "$ref": "#/$defs/time" },
         "kind": { "enum": ["question", "review", "request", "problem", "task", "update", "other"] },
         "subject": { "$ref": "#/$defs/subject" },
-        "text": { "type": "string", "description": "The ask in one line. Absent when redacted." },
+        "text": { "$ref": "#/$defs/sentenceLine", "type": "string", "description": "The ask in one line. Absent when redacted." },
         "full_text": { "type": "string", "description": "The whole ask, for the opened-wait view. Absent when redacted." },
         "summary": { "type": "string" },
         "refs": { "type": "array", "items": { "type": "string" } },
@@ -622,7 +623,7 @@
               "rule": { "type": "string", "description": "The rule that paid it. activity_deleted: the points (xp) or the coins of activity its person deleted, in one line each, without words or days (docs/activity.md)." },
               "xp": { "type": "integer" },
               "coins": { "type": "integer" },
-              "text": { "type": "string" },
+              "text": { "$ref": "#/$defs/sentenceLine", "type": "string" },
               "event": { "$ref": "#/$defs/id" },
               "open": { "type": "boolean", "description": "Still changing (an open wait whose penalty still grows)." },
               "redacted": { "type": "boolean" }
@@ -638,8 +639,8 @@
             "properties": {
               "at": { "$ref": "#/$defs/time" },
               "rule": { "type": "string", "description": "The earn rule that did not pay." },
-              "text": { "type": "string", "description": "What the work was, in the rule's words (\"Merged web#12\")." },
-              "why": { "type": "string", "description": "Why it did not pay, in plain words." },
+              "text": { "$ref": "#/$defs/sentenceLine", "type": "string", "description": "What the work was, in the rule's words (\"Merged web#12\")." },
+              "why": { "$ref": "#/$defs/sentenceLine", "type": "string", "description": "Why it did not pay, in plain words." },
               "event": { "$ref": "#/$defs/id" },
               "count": { "type": "integer", "minimum": 1, "description": "On the summary line: how many plain posts and replies." },
               "redacted": { "type": "boolean" }
@@ -763,7 +764,7 @@
         "slot": { "type": "string" },
         "level_min": { "type": "integer", "minimum": 1 },
         "locked": { "type": "boolean" },
-        "lock_reason": { "type": "string" },
+        "lock_reason": { "$ref": "#/$defs/sentenceLine", "type": "string", "description": "Why it is locked, a sentence on one line (it may name people and items)." },
         "play": {
           "type": "object",
           "description": "Game gear (a padel racket): what it changes in play.",
@@ -837,7 +838,7 @@
             "required": ["id", "from", "to", "at"],
             "properties": {
               "id": { "type": "string" }, "from": { "$ref": "#/$defs/id" }, "to": { "$ref": "#/$defs/id" },
-              "at": { "$ref": "#/$defs/time" }, "stake": { "type": "integer", "minimum": 0 },
+              "at": { "$ref": "#/$defs/time" }, "stake": { "type": "integer", "minimum": 0, "description": "Coins each player bets; 0: a friendly game." },
               "state": { "enum": ["open", "accepted", "declined", "played", "expired"] },
               "answered_at": { "$ref": "#/$defs/time" }
             }
@@ -852,7 +853,7 @@
               "id": { "type": "string" }, "match": { "type": "string", "description": "The challenge it settled." }, "at": { "$ref": "#/$defs/time" },
               "winner": { "$ref": "#/$defs/id" }, "loser": { "$ref": "#/$defs/id" },
               "score": { "type": "string" }, "live": { "type": "boolean" }, "ghost": { "type": "boolean" },
-              "stake": { "type": "integer", "minimum": 0, "description": "Coins each player bet." },
+              "stake": { "type": "integer", "minimum": 0, "description": "Coins each player bet; 0: a friendly game." },
               "pot": { "type": "integer", "minimum": 0, "description": "Coins that moved from the loser to the winner (the stake, or what the loser had)." }
             }
           }
@@ -880,7 +881,8 @@
           "properties": {
             "stake_min": { "type": "integer" }, "stake_max": { "type": "integer" }, "clean_desk": { "type": "boolean" },
             "challenge_expires_hours": { "type": "number" }, "ghost_after_minutes": { "type": "number" }, "away_minutes": { "type": "number" },
-            "champion_hours": { "type": "number" }, "review_owed_hours": { "type": "number" }, "review_reward_coins": { "type": "integer" }
+            "champion_hours": { "type": "number" }, "review_owed_hours": { "type": "number" }, "review_reward_coins": { "type": "integer" },
+            "friendly": { "type": "boolean", "description": "Two people may play without a bet (a challenge with the stake 0): nobody needs a coin, none moves, no review is owed and nobody becomes champion. Not sent: a bet is at least stake_min." }
           }
         }
       }
@@ -955,7 +957,7 @@
       "required": ["id", "name", "cast", "level"],
       "properties": {
         "id": { "type": "string", "pattern": "^bot:" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "cast": { "$ref": "#/$defs/packRef" },
-        "level": { "enum": ["easy", "normal", "hard"] }, "stats": { "$ref": "#/$defs/playerStats" }
+        "level": { "enum": ["easy", "normal", "hard"], "description": "Its stats follow the people's: as good as they are, a whole team of bots a little less (easy) or more (hard), up to the level's own number." }, "stats": { "$ref": "#/$defs/playerStats" }
       }
     },
     "matchFormat": {
@@ -973,7 +975,7 @@
       "required": ["id", "role"],
       "properties": {
         "id": { "type": "string" },
-        "bot": { "type": "boolean" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "cast": { "$ref": "#/$defs/packRef" }, "level": { "enum": ["easy", "normal", "hard"] },
+        "bot": { "type": "boolean" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "cast": { "$ref": "#/$defs/packRef" }, "level": { "enum": ["easy", "normal", "hard"], "description": "A bot's level." },
         "role": { "enum": ["gk", "def", "mid", "fwd", "left", "right"] },
         "spot": { "$ref": "#/$defs/point" },
         "stats": { "$ref": "#/$defs/playerStats" }
@@ -1026,7 +1028,7 @@
                 "required": ["moment", "text"],
                 "properties": {
                   "moment": { "type": "integer", "minimum": 0, "description": "The index in timeline of the moment the line is about: show it when that moment plays." },
-                  "text": { "type": "string", "minLength": 1, "description": "Plain text, a caption: the template's facts of the moment, and maybe one short colour sentence of the AI's (at most 60 characters) after them." }
+                  "text": { "$ref": "#/$defs/sentenceLine", "type": "string", "minLength": 1, "description": "Plain text, a caption: the template's facts of the moment, and maybe one short colour sentence of the AI's (at most 60 characters) after them." }
                 }
               }
             }
@@ -1074,8 +1076,8 @@
       "properties": {
         "id": { "type": "string" },
         "at": { "$ref": "#/$defs/time" },
-        "kind": { "enum": ["new", "fix", "roadmap", "request", "note"] },
-        "title": { "type": "string" },
+        "kind": { "enum": ["new", "fix", "roadmap", "request", "note", "match"], "description": "match: a match of the world's teams that ended (docs/matches.md, Results and the feed)." },
+        "title": { "$ref": "#/$defs/sentenceLine", "type": "string" },
         "body": { "type": "string" },
         "by": { "type": "string", "description": "Who sent it, by name." },
         "state": { "enum": ["open", "planned", "building", "done", "declined"], "description": "Where an idea (request) is." },
@@ -1118,7 +1120,43 @@
             "days": { "type": "integer", "minimum": 0, "description": "Active days in a row up to today (a day not over yet never breaks it)." },
             "weeks": { "type": "integer", "minimum": 0, "description": "Weeks in a row that reached the weekly goal, up to this week." }
           }
+        },
+        "proofs": {
+          "type": "object",
+          "required": ["approve", "mine"],
+          "description": "Only in the viewer's own entry, when it has any (docs/activity.md, In the feed): proofs on the board (docs/board.md, Proof) of the days that still pay. Never a proof's photo, its text or what a check said: the app reads the thread for those.",
+          "properties": {
+            "approve": {
+              "type": "array",
+              "maxItems": 50,
+              "description": "The proofs held for the viewer's Approve (the thread's can.approve): other people's, never an agent viewer's; the first posted first.",
+              "items": { "$ref": "#/$defs/proof", "type": "object", "required": ["person"] }
+            },
+            "mine": {
+              "type": "array",
+              "maxItems": 10,
+              "description": "The viewer's own proofs, the last posted first, and where each stands.",
+              "items": { "$ref": "#/$defs/proof", "type": "object", "required": ["state"] }
+            }
+          }
         }
+      }
+    },
+    "proof": {
+      "type": "object",
+      "required": ["thread", "minutes", "kind", "date", "source", "at"],
+      "description": "A proof post as the feed names it: what the board's lists show of it, and its thread.",
+      "properties": {
+        "thread": { "type": "string", "description": "Its thread on the board (<board>/threads/<id>)." },
+        "person": { "$ref": "#/$defs/id", "description": "In approve: whose activity it is." },
+        "state": { "enum": ["checking", "held", "approved", "rejected"], "description": "In mine: where it stands (docs/board.md, What happens to it)." },
+        "minutes": { "type": "integer", "minimum": 1, "maximum": 300, "description": "The minutes claimed." },
+        "kind": { "type": "string", "description": "As a session's kind (docs/activity.md)." },
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The day of the activity, in the world's time zone." },
+        "source": { "enum": ["photo", "peer"], "description": "photo: with a photo. peer: a claim without one." },
+        "at": { "$ref": "#/$defs/time", "description": "When it was posted." },
+        "counted_minutes": { "type": "integer", "minimum": 0, "description": "In mine, when approved: the minutes that count, before the source's percent." },
+        "approved_by": { "$ref": "#/$defs/id", "description": "In mine: who pressed Approve, when a person did." }
       }
     },
     "liveInfo": {

@@ -2,7 +2,7 @@
 // stand at kickoff. Pure: the same people, stats and settings give the same teams.
 import { BOT_TEAM, type Level, type MatchSettings, type TeamInfo } from './settings.ts';
 import type { CoreStats } from './stats.ts';
-import { botsOf, LEVEL_BASE, type Bot, type BotGroup } from './bots.ts';
+import { botBase, botsOf, botStats, type Bot, type BotGroup } from './bots.ts';
 import type { LineupPlayer, MatchSide } from './store.ts';
 
 export interface Member { id: string; stats: CoreStats }
@@ -14,9 +14,9 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 /** Players a side for a team of n people. */
 export const sizeFor = (s: MatchSettings, n: number): number => (s.fill ? s.team_size : Math.max(3, Math.min(11, n)));
 
-/** A team's strength as its line-up would have it: its people, and bots in the free places. */
-function strength(s: MatchSettings, overalls: number[]): number {
-  const n = overalls.length, size = sizeFor(s, n), bot = LEVEL_BASE[s.bot_level];
+/** A team's strength as its line-up would have it: its people, and bots (each `bot` strong) in the free places. */
+function strength(s: MatchSettings, overalls: number[], bot: number): number {
+  const n = overalls.length, size = sizeFor(s, n);
   const sum = overalls.reduce((a, b) => a + b, 0);
   if (n <= size) return sum + (size - n) * bot;
   return (size * sum) / n;
@@ -26,7 +26,7 @@ function strength(s: MatchSettings, overalls: number[]): number {
  *  (a move costs 3 points of strength). Every split is tried for up to 16 people; past that, a greedy split and swaps. */
 export function balance(s: MatchSettings, people: Member[], prev: Record<string, string>): [string[], string[]] {
   const ps = [...people].sort((a, b) => cmp(a.id, b.id)), n = ps.length;
-  const ids = [s.teams[0].id, s.teams[1].id];
+  const ids = [s.teams[0].id, s.teams[1].id], bot = botBase(s.bot_level, ps.map((p) => p.stats.overall), false);
   const cost = (inA: boolean[]): number => {
     const a: number[] = [], b: number[] = [];
     let moved = 0;
@@ -35,7 +35,7 @@ export function balance(s: MatchSettings, people: Member[], prev: Record<string,
       const was = prev[p.id];
       if (was && ids.includes(was) && was !== ids[inA[i] ? 0 : 1]) moved++;
     });
-    return Math.abs(strength(s, a) - strength(s, b)) + 3 * moved;
+    return Math.abs(strength(s, a, bot) - strength(s, b, bot)) + 3 * moved;
   };
   const lo = Math.floor(n / 2), hi = Math.ceil(n / 2);
   let best: boolean[] = ps.map((_, i) => i % 2 === 0), bestCost = Infinity;
@@ -79,7 +79,7 @@ export function balance(s: MatchSettings, people: Member[], prev: Record<string,
 
 /** Fixed teams: each person where an admin put them; somebody new joins the smaller team (then the weaker one). */
 export function fixed(s: MatchSettings, people: Member[], assigned: Record<string, string>): [string[], string[]] {
-  const ps = [...people].sort((a, b) => cmp(a.id, b.id));
+  const ps = [...people].sort((a, b) => cmp(a.id, b.id)), bot = botBase(s.bot_level, ps.map((p) => p.stats.overall), false);
   const out: [Member[], Member[]] = [[], []];
   const rest: Member[] = [];
   for (const p of ps) {
@@ -87,12 +87,16 @@ export function fixed(s: MatchSettings, people: Member[], assigned: Record<strin
     if (t >= 0) out[t].push(p); else rest.push(p);
   }
   for (const p of rest) {
-    const sa = strength(s, out[0].map((x) => x.stats.overall)), sb = strength(s, out[1].map((x) => x.stats.overall));
+    const sa = strength(s, out[0].map((x) => x.stats.overall), bot), sb = strength(s, out[1].map((x) => x.stats.overall), bot);
     const t = out[0].length !== out[1].length ? (out[0].length < out[1].length ? 0 : 1) : sa <= sb ? 0 : 1;
     out[t].push(p);
   }
   return [out[0].map((p) => p.id), out[1].map((p) => p.id)];
 }
+
+/** A team whose bots fit these people (the `overall` of each person in the match: bots.ts, botBase). */
+const fit = (world: string, t: TeamPlan, people: number[]): TeamPlan =>
+  ({ ...t, bots: t.bots.map((b) => ({ ...b, stats: botStats(world, b.id, botBase(b.level, people, !!t.bots_only)) })) });
 
 /** The world's two teams for its next match. prev: each person's team at the last split (balance); assigned: the
  *  admin's teams (split). */
@@ -107,7 +111,7 @@ export function planTeams(s: MatchSettings, world: string, people: Member[], pre
     const size = n ? sizes[i] : sizes[1 - i];
     const plan: TeamPlan = { ...t, people: split[i], bots: botsOf(world, groups[i], Math.max(0, size - n), s.bot_level), group: groups[i] };
     if (!n) { plan.bots_only = true; if (vs_bots) plan.name = 'Bots'; }
-    return plan;
+    return fit(world, plan, people.map((p) => p.stats.overall));
   }) as [TeamPlan, TeamPlan];
   const of: Record<string, string> = {};
   teams.forEach((t) => { for (const p of t.people) of[p] = t.id; });
@@ -153,13 +157,20 @@ function padelRoles(players: Slot[]): Array<Slot & { role: string }> {
   return [{ ...b, role: 'right' }, { ...a, role: 'left' }];
 }
 
-/** A team's side in a match: the people who played the fewest matches lately first (then the better overall), bots
- *  in the free places, roles and kickoff spots. must: a person who plays in any case (practice). */
-export function lineupOf(s: MatchSettings, team: TeamPlan, statsOf: (p: string) => CoreStats, played: Map<string, number>, must?: string): MatchSide {
-  const size = team.people.length ? sizeFor(s, team.people.length) : team.bots.length;
+type StatsOf = (person: string) => CoreStats;
+/** Who of a team plays, and who sits on the bench: the people who played the fewest matches lately first (then the
+ *  better overall). must: a person who plays in any case (practice). */
+function pickPeople(s: MatchSettings, team: TeamPlan, statsOf: StatsOf, played: Map<string, number>, must?: string): { people: string[]; bench: string[] } {
   const order = [...team.people].sort((a, b) => (a === must ? -1 : b === must ? 1 : 0)
     || (played.get(a) || 0) - (played.get(b) || 0) || statsOf(b).overall - statsOf(a).overall || cmp(a, b));
-  const people = order.slice(0, size), bench = order.slice(size);
+  const size = sizeFor(s, order.length);
+  return { people: order.slice(0, size), bench: order.slice(size) };
+}
+
+/** A team's side in a match: its people who play, bots in the free places, roles and kickoff spots. */
+export function lineupOf(s: MatchSettings, team: TeamPlan, statsOf: StatsOf, played: Map<string, number>, must?: string): MatchSide {
+  const size = team.people.length ? sizeFor(s, team.people.length) : team.bots.length;
+  const { people, bench } = pickPeople(s, team, statsOf, played, must);
   const slots: Slot[] = [...people.map((id) => ({ id, stats: statsOf(id) })), ...team.bots.slice(0, Math.max(0, size - people.length)).map((b) => ({ id: b.id, bot: b, stats: b.stats }))];
   const roled = s.sport === 'padel' ? padelRoles(slots) : soccerRoles(slots);
   const players: LineupPlayer[] = roled.map((p) => {
@@ -168,4 +179,21 @@ export function lineupOf(s: MatchSettings, team: TeamPlan, statsOf: (p: string) 
       : { id: p.id, role: p.role, ...(spot ? { spot } : {}), stats: p.stats };
   });
   return { team: team.id, name: team.name, colour: team.colour, players, bench, ...(team.bots_only ? { bots_only: true } : {}) };
+}
+
+/** The two sides of a match: the world's two teams or, for a practice, the team of the player who asks (with them in
+ *  it, on its own side) against a team of bots. The bots of both sides fit the people who play in it: not those on the
+ *  bench, and in a practice not the other team. Null when nobody plays. */
+export function sidesOf(s: MatchSettings, world: string, plan: Plan, statsOf: StatsOf, played: Map<string, number>, practice?: { by: string; level: Level }): { home: MatchSide; away: MatchSide } | null {
+  const by = practice?.by;
+  let teams = plan.teams;
+  if (practice) {
+    const mine = teams.find((t) => t.people.includes(practice.by));
+    if (!mine) return null;
+    const bots = botTeam(world, sizeFor(s, mine.people.length), practice.level);
+    teams = mine === teams[0] ? [mine, bots] : [bots, mine];
+  } else if (!teams[0].people.length && !teams[1].people.length) return null;
+  const people = teams.flatMap((t) => pickPeople(s, t, statsOf, played, by).people).map((p) => statsOf(p).overall);
+  const [home, away] = teams.map((t) => lineupOf(s, fit(world, t, people), statsOf, played, by));
+  return { home, away };
 }

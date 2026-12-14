@@ -5,11 +5,12 @@ extends Node
 ## screen's and those of what comes later or on request (a padel racket, the padel game, the shop's try-on stage,
 ## the auras), of what the office has drawn after running a while,
 ## and of every character and pet of the app's own pack (a feed may show any of its layouts, floors, characters and
-## pets). Run it after a change to a material the app makes in code; the test tests/test_shader_catalogue.tscn says
-## when. A scene, for the app's autoloads:
+## pets) and of the athletes'. Then each club (clubs()) from its demo feed: its ground, its people in their kits, its
+## HUD and a match. Run it after a change to a material the app makes in code; the test tests/test_shader_catalogue.tscn
+## says when. A scene, for the app's autoloads:
 ##   Godot --headless --path client res://tools/shader_catalogue.tscn
-## With --check and a feed, it saves nothing and lists the kinds an office with that feed draws that the catalogue
-## does not (their shaders would compile on a first start), and fails when there are some:
+## With --check and a feed, it saves nothing and lists the kinds that the feed's world (an office, a club) draws and the
+## catalogue does not have (their shaders would compile on a first start), and fails when there are some:
 ##   Godot --headless --path client res://tools/shader_catalogue.tscn -- --check /path/to/feed.json
 
 const PackIndex := preload("res://app/office/pack_index.gd")
@@ -29,6 +30,9 @@ func _ready() -> void:
 	for id: String in layouts():
 		kinds.merge(await office_kinds(self, RUN_FRAMES, true, all_floors_feed(id)))
 	kinds.merge(cast_kinds())
+	kinds.merge(cast_kinds(Athletes.PACK))
+	for id: String in clubs():
+		kinds.merge(await club_kinds(self, WorldTheme.DEMOS[id], RUN_FRAMES, true))
 	var cat := ShaderCatalogue.new()
 	var keys := kinds.keys()
 	keys.sort()
@@ -39,20 +43,26 @@ func _ready() -> void:
 	AppQuit.quit(get_tree(), 0 if err == OK else 1)
 
 
-## Lists the kinds of material an office with the feed at `path` draws (as office_kinds) that the catalogue does not.
+## Lists the kinds of material that the world of the feed at `path` draws (an office's as office_kinds, any other's as
+## club_kinds) and the catalogue does not have.
 func _check(path: String) -> void:
 	var cat := load(ShaderCatalogue.PATH) as ShaderCatalogue
 	var listed := {}
 	if cat != null:
 		ShaderCatalogue.add_kinds(listed, cat.materials)
-	var kinds := await office_kinds(self, RUN_FRAMES, true, path)
+	var world := WorldTheme.kind_of(Feed.office()) if Feed.load_file(path) == OK else WorldTheme.OFFICE
+	var kinds := {}
+	if world == WorldTheme.OFFICE:
+		kinds = await office_kinds(self, RUN_FRAMES, true, path)
+	else:
+		kinds = await club_kinds(self, path, RUN_FRAMES, true)
 	var missing := PackedStringArray()
 	for k: String in kinds:
 		if not listed.has(k):
 			var m: Material = kinds[k]
 			missing.append("%s (%s): %s" % [m.resource_name if not m.resource_name.is_empty() else "?", m.resource_path, k])
-	print("shader catalogue: an office with %s draws %d kinds; %d not in the catalogue%s" % [path, kinds.size(),
-		missing.size(), (":\n  " + "\n  ".join(missing)) if not missing.is_empty() else ""])
+	print("shader catalogue: the world of %s (%s) draws %d kinds; %d not in the catalogue%s" % [path, world,
+		kinds.size(), missing.size(), (":\n  " + "\n  ".join(missing)) if not missing.is_empty() else ""])
 	AppQuit.quit(get_tree(), 0 if missing.is_empty() and not kinds.is_empty() else 1)
 
 
@@ -80,8 +90,10 @@ static func all_floors_feed(layout: String) -> Dictionary:
 
 ## key -> material for the kinds of material the first screen and an office draw (ShaderCatalogue.kinds_under): the
 ## office of `feed` (a feed, or the path of one; the demo office by default), once its people and pets are in, with
-## `later` those of what comes later or on request, and again after `run_frames` more frames. The office is freed again.
-static func office_kinds(host: Node, run_frames := 0, later := false, feed: Variant = DEMO_FEED) -> Dictionary:
+## `later` those of what comes later or on request, and again after `run_frames` more frames. The office is freed again;
+## `look` gets it before, its people in.
+static func office_kinds(host: Node, run_frames := 0, later := false, feed: Variant = DEMO_FEED,
+		look := Callable()) -> Dictionary:
 	var kinds := {}
 	ShaderCatalogue.add_kinds(kinds, [ConnectScreen.gradient_material()])
 	var err := ERR_INVALID_DATA
@@ -110,6 +122,8 @@ static func office_kinds(host: Node, run_frames := 0, later := false, feed: Vari
 	while not people_in[0]:
 		await host.get_tree().process_frame
 	await host.get_tree().process_frame   # pets and HUD bits that come in deferred
+	if look.is_valid():
+		look.call(office)
 	kinds.merge(ShaderCatalogue.kinds_under([office, hud]))
 	if later:
 		kinds.merge(await later_kinds(host, office))
@@ -123,33 +137,77 @@ static func office_kinds(host: Node, run_frames := 0, later := false, feed: Vari
 	return kinds
 
 
-## key -> material for every character and pet of the app's own pack as the office draws them (the demo office shows
-## only some of them): each surface's material as OfficeCharacter or OfficePet upgrades it, and a character's face,
-## as the office's warm-up builds them (Office._build_cast_pipelines, Office._add_pet).
-static func cast_kinds() -> Dictionary:
+## The worlds with a demo feed of their own (WorldTheme.DEMOS) that every build opens: not those that only a build with
+## their feature opens (the school), whose materials stay out of this app's files.
+static func clubs() -> Array:
+	return WorldTheme.DEMOS.keys().filter(func(w: String) -> bool: return not FeatureGate.FEATURE_ONLY.has(w))
+
+
+## key -> material for the kinds of material the club of the feed at `path` draws, opened as main.gd opens it: once its
+## people are in (the padel club's live match is on its court then, and the evening changes no kind), with `later` those
+## of a match watched in the soccer club, and again after `run_frames` more frames. The club is freed again; `look` gets
+## it before, its people in.
+static func club_kinds(host: Node, path: String, run_frames := 0, later := false, look := Callable()) -> Dictionary:
+	if Feed.load_file(path) != OK:
+		push_error("shader catalogue: no feed (%s)" % path)
+		return {}
+	Packs.ensure(Feed.office().get("packs", []))
+	var club := WorldTheme.instantiate(Feed.office()) as SportWorld
+	club.live = false
+	host.add_child(club)
+	var hud := WorldTheme.hud(Feed.office())
+	hud.office = club
+	hud.live = false
+	host.add_child(hud)
+	if PadelOffice.plays_in(club):   # the crown and the cards, as main.gd adds them
+		var padel := PadelOffice.new()
+		padel.setup(club, hud)
+		hud.root.add_child(padel)
+	while not club.is_crowd_ready():
+		await host.get_tree().process_frame
+	await host.get_tree().process_frame   # HUD bits that come in deferred
+	if look.is_valid():
+		look.call(club)
+	var kinds := ShaderCatalogue.kinds_under([club, hud])
+	if later and club is SoccerWorld:
+		var watch := SoccerWatch.open_over(host, club, hud, {"match": SoccerWatch.stand_in_match({"size": 5, "seed": 3})})
+		watch.build_now()
+		for i in 60:
+			await host.get_tree().process_frame
+		kinds.merge(ShaderCatalogue.kinds_under([club, watch]))
+		watch.close()
+		await host.get_tree().process_frame
+	for i in run_frames:
+		await host.get_tree().process_frame
+	kinds.merge(ShaderCatalogue.kinds_under([club, hud]))
+	hud.queue_free()
+	club.queue_free()
+	await host.get_tree().process_frame
+	return kinds
+
+
+## key -> material for every character and pet of a pack (the app's own: the demo office shows only some of them) as
+## they are drawn: what the office's warm-up builds before they appear (Office._build_cast_pipelines, Office._add_pet).
+static func cast_kinds(pack := OWN_PACK) -> Dictionary:
 	var mats: Array[Material] = []
-	for c: Dictionary in PackIndex.manifest(OWN_PACK).get("cast", []):
-		var path := PackIndex.pack_dir(OWN_PACK).path_join(String(c.get("model", "")))
+	for c: Dictionary in PackIndex.manifest(pack).get("cast", []):
+		var path := PackIndex.pack_dir(pack).path_join(String(c.get("model", "")))
 		var scene := load(path) as PackedScene
 		if scene == null:
 			push_error("shader catalogue: cannot load %s" % path)
 			continue
 		var pet := String(c.get("kind", "")) == "pet"
+		var bake := OfficeCharacter.bake_info(c, PackIndex.pack_dir(pack))
 		var root := scene.instantiate()
 		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			if mi.mesh == null:
 				continue
 			for s in mi.mesh.get_surface_count():
 				var src := mi.mesh.surface_get_material(s)
-				var m: Material
 				if pet:
-					m = OfficePet.upgraded_material(src)
-				elif mi.name == &"face":
-					m = OfficeCharacter.face_material() if c.has("face") else null
+					mats.append(OfficePet.upgraded_material(src))
 				else:
-					m = OfficeCharacter.upgraded_material(src)
-				if m != null:
-					mats.append(m)
+					mats.append_array(OfficeCharacter.drawn_materials(mi.name, src, bake))
 		root.free()
 	var kinds := {}
 	ShaderCatalogue.add_kinds(kinds, mats)

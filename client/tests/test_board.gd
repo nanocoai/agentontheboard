@@ -598,6 +598,10 @@ func _panel_list() -> void:
 	_drag(_rows(p)[1])
 	await _frames(2)
 	_check(p.view == "list", "a drag opens nothing")
+	# a finger that Android takes away opens nothing either: its swipe for Back starts as one
+	_click(_rows(p)[1], true)
+	await _frames(2)
+	_check(p.view == "list", "a canceled press opens nothing")
 	# an empty filter
 	var empty := FakeBoard.new(get_tree())
 	var s2 := BoardState.new(empty.send)
@@ -649,7 +653,7 @@ func _panel_thread() -> void:
 	add_child(p)
 	await _frames(3)
 	_check(p.view == "thread" and p.title == "Ship the release?", "the panel opens on a thread")
-	_check(p.subtitle.contains("Bob asks Alice") and p.subtitle.contains("25 replies"), "who asks whom, and the replies (%s)" % p.subtitle)
+	_check(p.subtitle.contains(WorldWords.name_in("Bob") + " asks " + WorldWords.name_in("Alice")) and p.subtitle.contains("25 replies"), "who asks whom, and the replies (%s)" % p.subtitle)
 	_check(_posts(p).size() == 21, "the opening post and the newest 20 replies (%d)" % _posts(p).size())
 	var earlier := _find(p.body, "ShowEarlier") as Button
 	_check(earlier != null and earlier.text == "Show 5 earlier replies", "earlier replies on request (%s)" % (earlier.text if earlier else "none"))
@@ -1194,12 +1198,15 @@ func _text(n: Node) -> String:
 	return " ".join(out)
 
 
-func _click(c: Control) -> void:
+func _click(c: Control, canceled := false) -> void:
 	var at := c.get_global_rect().get_center()
 	for down: bool in [true, false]:
 		var mb := InputEventMouseButton.new()
 		mb.button_index = MOUSE_BUTTON_LEFT
 		mb.pressed = down
+		mb.canceled = canceled and not down
+		if canceled:
+			mb.device = InputEvent.DEVICE_ID_EMULATION   # a finger's: a mouse is never taken away
 		mb.position = at
 		mb.global_position = at
 		c.gui_input.emit(mb)
@@ -1211,6 +1218,7 @@ func _drag(c: Control) -> void:
 		var mb := InputEventMouseButton.new()
 		mb.button_index = MOUSE_BUTTON_LEFT
 		mb.pressed = i == 0
+		mb.device = InputEvent.DEVICE_ID_EMULATION   # a finger's: a mouse opens a row as its button goes down
 		mb.global_position = at + Vector2(0, 40.0 * i)
 		mb.position = mb.global_position
 		c.gui_input.emit(mb)

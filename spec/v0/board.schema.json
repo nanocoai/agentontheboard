@@ -60,7 +60,7 @@
     },
     "filter": {
       "enum": ["open", "waiting", "mentions", "resolved", "all"],
-      "description": "open: not resolved. waiting: threads that wait on the caller (or on the caller's owner), as their waiting_on says. mentions: threads that ask or @-mention the caller. resolved, all."
+      "description": "open: not resolved; in a world whose theme is not office, without the proofs that are decided (approved, rejected or deleted), which stay in all. waiting: threads that wait on the caller (or on the caller's owner), as their waiting_on says, and the proofs held for the caller's own Approve (can.approve) whose day still pays; a proof asks nobody, so its waiting_on stays empty. mentions: threads that ask or @-mention the caller. resolved, all."
     },
     "summary": {
       "type": "object",

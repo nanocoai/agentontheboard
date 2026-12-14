@@ -6,6 +6,7 @@ import type { Office } from '../office.ts';
 import type { EarnRule } from '../config.ts';
 import type { StoredEvent, Viewer } from '../types.ts';
 import { DAY, ms } from '../time.ts';
+import { nameIn, wordsIn } from '../one-line.ts';
 
 const MAX_CHARS = 900;
 const MAX_ITEMS = 3;
@@ -58,7 +59,7 @@ export function answerWhy(o: Office, viewer: Viewer, question: string, now: numb
     else if (/coin|spent|spend|buy|bought|shop|gift|wallet/.test(q) && b) {
       out.push(`You have ${b.coins} coins: your ${b.xp} XP plus ${b.gifts} coins from gifts, minus ${b.spent} spent in the shop. Spending never lowers your XP or your level.`);
     } else if (/level|xp\b|next/.test(q) && b) {
-      out.push(`You have ${b.xp} XP: level ${b.level.n}, ${b.level.name}.` + (b.level.next_xp != null ? ` The next level is at ${b.level.next_xp} XP (${b.level.next_xp - b.xp} to go).` : ' That is the top level.'));
+      out.push(`You have ${b.xp} XP: level ${b.level.n}, ${nameIn(b.level.name)}.` + (b.level.next_xp != null ? ` The next level is at ${b.level.next_xp} XP (${b.level.next_xp - b.xp} to go).` : ' That is the top level.'));
     } else {
       const topic = TOPICS.find(([re]) => re.test(q))?.[1];
       const rules = Object.entries(R.earn).filter(([, r]) => r.enabled !== false && topic && r.on === topic);
@@ -96,7 +97,7 @@ function matches(e: StoredEvent, named: Set<string>): boolean {
 function explainEvent(o: Office, viewer: Viewer, me: string, e: StoredEvent, now: number, day: (t: number) => string): string | null {
   const R = o.cfg.rules;
   const readable = o.canRead(viewer, e.source, e.scope);
-  const what = readable ? `${e.subject?.ref ?? ''}${e.subject?.title ? ` (${e.subject.title})` : ''}`.trim() || 'It' : 'A private item';
+  const what = readable ? `${wordsIn(e.subject?.ref ?? '')}${e.subject?.title ? ` (${wordsIn(e.subject.title)})` : ''}`.trim() || 'It' : 'A private item';
   const rules = Object.entries(R.earn).filter(([, r]) => r.enabled !== false && r.on === e.kind);
   const kind = ON_WORDS[e.kind] ?? e.kind.replace(/_/g, ' ');
   if (!rules.length) return `${what}: nothing in this office's rules pays for ${kind}s.`;
@@ -110,14 +111,14 @@ function explainEvent(o: Office, viewer: Viewer, me: string, e: StoredEvent, now
       continue;
     }
     if (paid.length) {
-      const who = paid.map((p) => o.ids.firstName(String(p.person))).join(', ');
+      const who = paid.map((p) => nameIn(o.ids.firstName(String(p.person)))).join(', ');
       parts.push(`${cap(kind)}: it paid ${who}, not you (the rule pays ${r.to === 'author' ? "the work's author" : 'the person who did it'}).`);
       continue;
     }
     const j = o.engine.judge(id, r, e, now);
     if (j.entry && j.entry.person === me) parts.push(`${cap(kind)}: it will pay you +${j.entry.xp} XP the next time the office scores (in a minute or two).`);
-    else if (j.entry) parts.push(`${cap(kind)}: it pays ${o.ids.firstName(j.entry.person)}, not you.`);
-    else if (j.payee && j.payee !== me) parts.push(`${cap(kind)}: it is ${o.ids.firstName(j.payee)}'s, not yours.`);
+    else if (j.entry) parts.push(`${cap(kind)}: it pays ${nameIn(o.ids.firstName(j.entry.person))}, not you.`);
+    else if (j.payee && j.payee !== me) parts.push(`${cap(kind)}: it is ${nameIn(o.ids.firstName(j.payee))}'s, not yours.`);
     else parts.push(`${cap(kind)}: it did not pay because ${j.why ?? 'no rule matched it'}.`);
   }
   return `${what}, ${day(ms(e.at))}. ${parts.join(' ')}`;

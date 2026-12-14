@@ -268,9 +268,32 @@ func _world() -> void:
 	_check(hud._mark_sub.text == "Padel club · 8 players", "the header: %s" % hud._mark_sub.text)
 	_check(hud.activity_card.visible and hud._act_today.text == "42 min",
 		"my activity, in a world that counts it (today: %s)" % hud._act_today.text)
-	_check(hud.match_card.visible and hud._match_head.text == "LIVE NOW" and hud._match_when.text == "on court",
-		"the match card: the match being played, on court (%s, %s)" % [hud._match_head.text, hud._match_when.text])
-	_check(hud._match_compact.text.begins_with("🎾"), "its short line is padel's (%s)" % hud._match_compact.text)
+	# the match being played: the card has its games and points as the court's own board has them. Before, it said only
+	# "on court"
+	for at: float in [40.0, 75.0, 130.0]:
+		Feed._server_unix += at - (Feed.now() - Feed.parse_time(String(WorldFeed.live_match()["at"])))
+		hud.refresh()
+		var info: Dictionary = world.club.match_view.board_info()
+		var games: Array = info["sets"][0]
+		var points := "%s–%s" % [info["points"][0], info["points"][1]]
+		_check(hud.match_card.visible and hud._match_head.text == "LIVE NOW" and hud._match_when.text == "%d – %d · %s" % [games[0], games[1], points],
+			"the match card, %d s into the match, as the court's board: %s %s (%s, %s)" % [int(at), games, points, hud._match_head.text, hud._match_when.text])
+		_check(hud._match_compact.text == "🎾 Live · %s %d – %d %s · %s" % [WorldWords.name_in("Home"), games[0], games[1], WorldWords.name_in("Away"), points],
+			"its short line is padel's (%s)" % hud._match_compact.text)
+	# its Watch button brings the camera to the match court, where the HUD's pill says how to go back
+	var watch := hud.find_child("WatchMatch", true, false) as PadelWatchButton
+	_check(watch != null and hud.match_card.is_ancestor_of(watch) and watch.is_visible_in_tree() and watch.text == "🔴  Watch live",
+		"the match card has the Watch button (%s)" % (watch.text if watch != null else "none"))
+	if watch != null:
+		watch.pressed.emit()
+		for i in 3:
+			await get_tree().process_frame
+		_check(world.camera_rig.room_view == "room_court_1" and world.camera_rig.frames_room() and not watch.is_visible_in_tree(),
+			"it takes the camera to the match court, and waits there (%s)" % world.camera_rig.room_view)
+		world.camera_rig.view_room("")
+		for i in 3:
+			await get_tree().process_frame
+		_check(watch.is_visible_in_tree(), "with the overview the button is back")
 	var snap: Dictionary = Feed.snapshot.duplicate(true)
 	snap["office"]["world"]["activity"] = false
 	Feed.apply_snapshot(snap)
@@ -284,6 +307,8 @@ func _world() -> void:
 	hud.refresh()
 	_check(hud.match_card.visible and hud._match_head.text == "NEXT MATCH", "no match on: the next match (%s, %s)"
 		% [hud._match_head.text, hud._match_when.text])
+	_check(watch != null and watch.is_visible_in_tree() and watch.text == "▶  Watch the best points",
+		"and the court plays the last one's best points: the button says so (%s)" % (watch.text if watch != null else "none"))
 	hud.queue_free()
 	await _padel_athletes(world)
 	await _racket_meets_ball(world)
@@ -1017,6 +1042,7 @@ func _game_waits() -> void:
 	if g != null:
 		_check(g.mode == "demo" and g.screen == "match", "with the last ask's options: one game (%s, %s)" % [g.mode, g.screen])
 		_check(m._hud.panel_kind() == "" and not m._hud.game_waits, "and the sheet goes with its note")
+		_check(m._said.modulate.a == 0.0, "and the app's line goes too: the game draws its own there")
 		_check(m.find_children("PadelLayer", "", false, false).size() == 1, "one game layer")
 		var athletes := g.view.players.size() == 2
 		for d: Dictionary in g.view.players:
@@ -1065,9 +1091,10 @@ func _game_waits() -> void:
 	var sheet := o._hud._panel as PadelSheet
 	if sheet != null:
 		(sheet.footer.get_node("Practice") as Button).pressed.emit()
-	_check(sheet != null and sheet.is_closing() and o._padel != null
+	_check(sheet != null and sheet.is_closing() and o._said.text == MainScript.PADEL_SAYS
 		and sheet.footer.get_node_or_null("GameWaits") == null,
-		"the office's padel sheet: Practice closes it and the game opens at once, as always")
+		"the office's padel sheet: Practice closes it, and the app says that the game comes")
+	_check(await _until(func() -> bool: return o._padel != null, 5.0), "and the game opens")
 	if o._padel != null:
 		o._close_padel()
 	o.queue_free()
@@ -1083,7 +1110,7 @@ func _game_waits() -> void:
 ## that opens the sheet: court 2 in the club, where court 1 is the match court), in two centred lines for about 3 s;
 ## on leaving it says nothing. The sheet opened again by the court keeps it, a new ask's options replace the last, an
 ## ask with no options waits too and opens with the game's defaults, and the game opens without a word. With the people
-## in, the sheet's Practice closes it and opens the game at once, as before. Every line fits an upright phone.
+## in, the sheet's Practice closes it and opens the game. Every line fits an upright phone.
 func _game_waits_last_action(feed := PADEL_DEMO) -> void:
 	var place := "office" if feed == OFFICE_DEMO else "club"
 	_where = "the office: " if feed == OFFICE_DEMO else ""
@@ -1215,12 +1242,13 @@ func _game_waits_last_action(feed := PADEL_DEMO) -> void:
 		"the people in: it opens with the game's own defaults (%s)" % (g.screen if g != null else "no game"))
 	if g != null:
 		m._close_padel()
-	# the people in: the sheet's Practice closes it and the game opens at once
+	# the people in: the sheet's Practice closes it, the app says that the game comes, and it opens (test_said_first)
 	hud.open_panel("padel")
 	sheet = hud._panel as PadelSheet
 	(sheet.footer.get_node("Practice") as Button).pressed.emit()
-	_check(sheet.is_closing() and m._padel != null and not m._padel_waiting,
-		"the people in: Practice closes the sheet and the game opens at once")
+	_check(sheet.is_closing() and m._said.text == MainScript.PADEL_SAYS and not m._padel_waiting,
+		"the people in: Practice closes the sheet, and the app says that the game comes")
+	_check(await _until(func() -> bool: return m._padel != null, 5.0), "and the game opens")
 	if m._padel != null:
 		m._close_padel()
 	# leaving the club while the game waits drops it, and the app says nothing about it

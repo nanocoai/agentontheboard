@@ -16,7 +16,7 @@ func _init() -> void:
 	place = Place.LEFT
 	phone_style = PhoneStyle.BOTTOM
 	width = 350.0
-	watch = PackedStringArray(["scores", "people", "presence", "waits", "viewer", "shop"])
+	watch = PackedStringArray(["scores", "people", "presence", "waits", "viewer", "shop", "activity"])
 
 
 func setup(arg: String) -> void:
@@ -48,7 +48,7 @@ func build() -> void:
 	var s := Feed.score(person)
 	var lvl: Dictionary = s.get("level", {})
 	var owner := String(p.get("owner", ""))
-	var kind_line := WorldWords.of("%s's agent", [Words.name_of(owner)]) if String(p.get("kind", "")) == "agent" and not owner.is_empty() \
+	var kind_line := WorldWords.of("%s's agent", [WorldWords.name_in(Words.name_of(owner))]) if String(p.get("kind", "")) == "agent" and not owner.is_empty() \
 		else (WorldWords.of("Agent") if String(p.get("kind", "")) == "agent" else "")
 	set_titles("", "")
 	# header: badge, name, level
@@ -56,7 +56,7 @@ func build() -> void:
 	top.add_child(HexBadge.make(Ui.colour_of(p), Ui.first_name(p).left(1), 46, true))
 	var names := Ui.vbox(2)
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var n := Ui.label(String(p.get("name", person)) + ("  (you)" if person == me else ""), "Title")
+	var n := Ui.label(WorldWords.sentence(WorldWords.name_in(String(p.get("name", person))) + "  (you)") if person == me else String(p.get("name", person)), "Title")
 	n.add_theme_font_size_override("font_size", 19)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	names.add_child(n)
@@ -65,11 +65,11 @@ func build() -> void:
 		sub.append(kind_line)
 	var wing := Words.wing_name(String(p.get("wing", "")))
 	if not wing.is_empty():
-		sub.append(wing)
-	sub.append("Lv %d · %s" % [int(lvl.get("n", 1)), String(lvl.get("name", ""))])
+		sub.append(WorldWords.name_in(wing))
+	sub.append("Lv %d · %s" % [int(lvl.get("n", 1)), WorldWords.name_in(String(lvl.get("name", "")))])
 	if not String(p.get("title", "")).is_empty():
 		sub.append(String(p.get("title", "")))
-	names.add_child(Ui.label(" · ".join(sub), "MintLabel", true))
+	names.add_child(Ui.label(WorldWords.sentence(" · ".join(sub)), "MintLabel", true))
 	top.add_child(names)
 	head.add_child(top)
 	var tag := String(p.get("tagline", (p.get("avatar", {}) as Dictionary).get("tagline", "")))
@@ -86,8 +86,8 @@ func build() -> void:
 	var dot := Ui.label("●", "MintLabel" if state == "working" else "Small")
 	if state == "around":
 		dot.add_theme_color_override("font_color", Ui.GOLD)
-	var pres := Ui.label(String(says.get(state, "Around")) + ((" · " + doing) if not doing.is_empty() else "") \
-		+ ((" · on: " + task) if not task.is_empty() else ""), "", true)
+	var pres := Ui.label(WorldWords.sentence(String(says.get(state, "Around")) + ((" · " + doing) if not doing.is_empty() else "") \
+		+ ((" · on: " + task) if not task.is_empty() else "")), "", true)
 	pres.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pres.add_theme_font_size_override("font_size", 13)
 	var prow := Ui.hbox(6)
@@ -100,7 +100,7 @@ func build() -> void:
 	var xp_line := "%s XP" % Ui.number(xp)
 	if next != null and int(next) > xp:
 		var next_name := _level_name(int(lvl.get("n", 1)) + 1)
-		xp_line += " · %s to %s" % [Ui.number(int(next) - xp), next_name if not next_name.is_empty() else "the next level"]
+		xp_line = WorldWords.sentence(xp_line + " · %s to %s" % [Ui.number(int(next) - xp), WorldWords.name_in(next_name) if not next_name.is_empty() else "the next level"])
 	elif next == null:
 		xp_line += " · top level"
 	var xv := Ui.vbox(5)
@@ -128,7 +128,7 @@ func build() -> void:
 		flow.add_theme_constant_override("h_separation", 5)
 		flow.add_theme_constant_override("v_separation", 5)
 		for c: Dictionary in cards:
-			var chip := Ui.label("%s %s%s" % [Words.cards_icon(), String(c.get("name", c.get("id", ""))), ("  " + String(c.get("number", ""))) if c.has("number") else ""], "Small")
+			var chip := Ui.label(WorldWords.sentence("%s %s%s" % [Words.cards_icon(), WorldWords.name_in(String(c.get("name", c.get("id", "")))), ("  " + String(c.get("number", ""))) if c.has("number") else ""]), "Small")
 			flow.add_child(Ui.panel("Pill", chip))
 		body.add_child(flow)
 		var progress := card_progress(cards_of, cards.size(), cards_of == me)
@@ -140,15 +140,16 @@ func build() -> void:
 		body.add_child(Sheet.caption("Lately"))
 		for h: Dictionary in hist.slice(0, 5):
 			body.add_child(_history_line(h))
-	# waits
-	var on := Hud.waits_on(person)
-	var who := "you" if person == me else Words.name_of(person)
-	if on.is_empty():
-		body.add_child(Ui.label("✅  Nobody is waiting on %s" % who, "MintLabel"))
+	# waits (an agent's whole name, however long: the line wraps inside the card, as every line with a name does)
+	var on := Hud.waits_on(person).size() + (ProofWaits.to_approve().size() if person == me else 0)
+	var who := "you" if person == me else WorldWords.name_in(Words.name_of(person))
+	if on == 0:
+		body.add_child(Ui.label(WorldWords.sentence("✅  Nobody is waiting on %s" % who), "MintLabel", true))
 	else:
-		var b := Ui.button("⏳  %d waiting on %s · see them ›" % [on.size(), who], "Ghost", func() -> void: hud.open_panel("waits", person))
+		var b := Ui.button(WorldWords.sentence("⏳  %d waiting on %s · see them ›" % [on, who]), "Ghost", func() -> void: hud.open_panel("waits", person))
 		b.add_theme_color_override("font_color", Ui.GOLD)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.add_child(b)
 	# buttons
 	var row := Ui.hbox(6)
@@ -166,9 +167,10 @@ func build() -> void:
 	body.add_child(row)
 	# the score, as the web's card: anyone's Paid and Not paid; your own also Ask why, where the score has it
 	var own := person == me
-	var sc := Ui.button("📜 My score: " + ScorePanel.holds() if own else "📜 %s's score: paid · not paid" % Ui.first_name(p),
-		"Ghost", func() -> void: hud.open_panel("score", "" if own else person))
+	var sc := Ui.button("📜 " + ScorePanel.button_words("" if own else WorldWords.name_in(Ui.first_name(p))), "Ghost",
+		func() -> void: hud.open_panel("score", "" if own else person))
 	sc.name = "ScoreButton"
+	sc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a first name of one long word
 	body.add_child(sc)
 	var row2 := Ui.hbox(6)
 	if not own and HelloSheet.is_new(p) and OfficeActions.can("hello") and not me.is_empty():
@@ -210,7 +212,7 @@ static func card_progress(id: String, n: int, you: bool) -> String:
 	if need <= 0:
 		return ""
 	var whose := "yours" if you else "theirs"
-	var head := "%s %d of %d %s" % [Words.cards_icon(), n, need, Words.cards_name()]
+	var head := "%s %d of %d %s" % [Words.cards_icon(), n, need, WorldWords.name_in(Words.cards_name())]
 	var k := 0
 	for r: Variant in Feed.snapshot.get("rooms", []):
 		if not r is Dictionary or not String((r as Dictionary).get("id", "")).begins_with("focus"):
@@ -218,10 +220,10 @@ static func card_progress(id: String, n: int, you: bool) -> String:
 		k += 1
 		if String((r as Dictionary).get("holder", "")) == id and (r as Dictionary).get("permanent", false):
 			var num := String((r as Dictionary).get("id", "")).get_slice("_", 1).to_int()   # focus_2: Focus Room 2
-			return "%s · Focus Room %d is %s for good" % [head, num if num > 0 else k, whose]
+			return WorldWords.sentence("%s · Focus Room %d is %s for good" % [head, num if num > 0 else k, whose])
 	if n >= need:
-		return "%s · the next focus room that frees up is %s, for good" % [head, whose]
-	return "%s · %d more for a focus room of %s own" % [head, need - n, "your" if you else "their"]
+		return WorldWords.sentence("%s · the next focus room that frees up is %s, for good" % [head, whose])
+	return WorldWords.sentence("%s · %d more for a focus room of %s own" % [head, need - n, "your" if you else "their"])
 
 
 func _breakdown(s: Dictionary) -> Control:
@@ -260,7 +262,7 @@ static func history_line(h: Dictionary) -> Control:
 	var text := String(h.get("text", "")) if not h.get("redacted", false) else WorldWords.of("Private work")
 	if text.is_empty():
 		text = String(h.get("rule", "")).replace("_", " ").capitalize()
-	var t := Ui.label(text + ("  (still open)" if h.get("open", false) else ""), "", true)
+	var t := Ui.label(WorldWords.sentence(text + ("  (still open)" if h.get("open", false) else "")), "", true)
 	t.add_theme_font_size_override("font_size", 13)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(t)
