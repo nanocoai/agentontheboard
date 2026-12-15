@@ -27,12 +27,18 @@ var _checks := 0
 var _failed := 0
 var _verbose := OS.get_environment("TEST_VERBOSE") == "1"
 var _corners := {}   ## mesh: some of its corners (_some_of)
+## The school's two packs (the classroom and the class) are not in every build: the open mirror leaves them out.
+var _school := PackIndex.has_pack("school") and PackIndex.has_pack("classmates")
+## BODIES of this build: the class's two only with the school (_school).
+var _bodies: Array = BODIES.filter(func(c: String) -> bool: return _school or not c.begins_with("classmates:"))
 
 
 func _ready() -> void:
 	OfficeActions.local = true
+	if not _school:
+		print("test_shop_phone: the school's packs are not in this build (the open mirror leaves them out): its feed and the class's two bodies not checked")
 	await _buttons("res://demo/soccer.json", SCREENS)
-	for feed: String in ["res://demo/padel_feed.json", "res://demo/school.json"]:
+	for feed: String in ["res://demo/padel_feed.json"] + (["res://demo/school.json"] if _school else []):
 		await _buttons(feed, [SCREENS[2], SCREENS[4]])
 	await _stage()
 	Layout.insets = Vector4.ZERO
@@ -140,7 +146,7 @@ func _stage() -> void:
 	_check(Feed.load_file("res://demo/soccer.json") == OK, "the soccer club's feed loads")
 	Engine.time_scale = 5.0   # (an emote takes up to 3.2 s)
 	var office := Office.new()
-	for cast: String in BODIES:
+	for cast: String in _bodies:
 		office.characters[cast] = _person(cast, self)
 	for box: Array in BOXES:
 		var points: Vector2i = box[0]
@@ -155,7 +161,7 @@ func _stage() -> void:
 		stage.size = points
 		await _frames(2)
 		_check(stage._vp.size == points * DENSE, "%s points: the picture has the screen's pixels (%s)" % [points, stage._vp.size])
-		for cast: String in BODIES if box == BOXES[0] else BODIES.slice(0, 1):
+		for cast: String in _bodies if box == BOXES[0] else _bodies.slice(0, 1):
 			await _fills(stage, office, cast, float(box[1]))
 		vp.queue_free()
 	Engine.time_scale = 1.0

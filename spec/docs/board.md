@@ -133,7 +133,10 @@ JSON (`Content-Type: application/json`, at most 7 MB):
 or `multipart/form-data` with the same fields and the photo as the file part `image` (the board page's form).
 
 - `date`: the day of the activity in the world's time zone: today or up to `rules.sport.pay_days - 1` days before
-  (older proofs could not pay).
+  (older proofs could not pay), and no day before the person joined (`people[].joined_at`), which never pays either.
+  Any other day gets `400`, with a sentence for the person that says why ("You joined today: activity counts from
+  today on."). The apps' form and the board page's offer only the days that can pay, and a newcomer reads that
+  sentence there.
 - `minutes`: 1 to 300 active minutes. `kind`: as for sessions ([activity](activity.md#sending-days)).
   `text`: up to 2,000 characters (Markdown), optional.
 - `image`: optional. A JPEG or PNG photo of at most 5 MB, 40 megapixels and 30,000 pixels a side, in at most 500

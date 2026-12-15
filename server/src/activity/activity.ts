@@ -88,6 +88,13 @@ export class Activity {
   payFrom(today: string): string { return addDays(today, -(this.rules.pay_days - 1)); }
   /** The day a person joined, in world time (days before it never pay). */
   joinDate(person: string, now = this.o.now()): string { return localDate(this.o.engine.joinedAt(person, now), this.tz()); }
+  /** The first day that can still pay this person: the pay window's first, or the day they joined when that is later,
+   *  with the sentence that says why no day before it counts ("" for the window's). */
+  paysFrom(person: string, now = this.o.now()): { date: string; why: string } {
+    const today = this.today(now), from = this.payFrom(today), join = this.joinDate(person, now);
+    if (join <= from) return { date: from, why: '' };
+    return { date: join, why: join === today ? 'You joined today: activity counts from today on.' : `You joined on ${dayName(join)}: activity counts from that day on.` };
+  }
   /** People (humans): what plays, uploads and shows on the HUD. */
   humans(): string[] { return this.o.cfg.people.filter((p) => p.kind === 'human').map((p) => p.id); }
 

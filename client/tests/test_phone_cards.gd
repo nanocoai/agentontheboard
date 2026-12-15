@@ -14,6 +14,7 @@ extends Node
 ##   Godot --headless --path client res://tests/test_phone_cards.tscn      (TEST_VERBOSE=1 prints every check)
 
 const MainScript := preload("res://app/main.gd")
+const PackIndex := preload("res://app/office/pack_index.gd")
 const WORLDS := {"soccer": "res://demo/soccer.json", "padel": "res://demo/padel_feed.json", "school": "res://demo/school.json"}
 ## [what, size in points, held sideways, the safe area's insets (left, top, right, bottom)]
 const SCREENS := [["a phone (412 x 915)", Vector2i(412, 915), false, Vector4.ZERO],
@@ -42,6 +43,9 @@ func _ready() -> void:
 	_clearing()
 	_stand()
 	for kind: String in WORLDS:
+		if kind == "school" and not PackIndex.has_pack("school"):
+			print("test_phone_cards: the school pack is not in this build (the open mirror leaves it out): the school not checked")
+			continue
 		await _world(kind)
 	print("test_phone_cards: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed > 0 else 0)

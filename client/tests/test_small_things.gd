@@ -18,6 +18,7 @@ extends Node
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_small_things.tscn      (TEST_VERBOSE=1 prints every check)
 
+const PackIndex := preload("res://app/office/pack_index.gd")
 const LAYOUT := "res://packs/default/office/layout.json"
 const HUB := "https://hub.example.com/"
 const INVITE := "https://hub.example.com/w/lima#invite"   ## the world's own page there
@@ -30,6 +31,8 @@ var _verbose := OS.get_environment("TEST_VERBOSE") == "1"
 
 func _ready() -> void:
 	OfficeActions.local = true
+	if not PackIndex.has_pack("school"):
+		print("test_small_things: the school pack is not in this build (the open mirror leaves it out): the school's demo not checked")
 	_times()
 	await _counts()
 	_score_words()
@@ -58,6 +61,11 @@ func _check(ok: bool, what: String) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
+
+
+## The demos of `names` (res://demo/<name>.json) that this build has: the school's only with its pack.
+static func _demos(names: Array) -> Array:
+	return names.filter(func(n: String) -> bool: return n != "school" or PackIndex.has_pack("school"))
 
 
 func _load(demo: String) -> void:
@@ -123,7 +131,7 @@ func _score_words() -> void:
 	_load("feed")
 	_check(ScorePanel.button_words(lior) == WorldWords.sentence("%s's score: paid · not paid" % lior)
 		and ScorePanel.button_words().begins_with("My score: "), "the office keeps its words (%s, %s)" % [ScorePanel.button_words(lior), ScorePanel.button_words()])
-	for demo: String in ["soccer", "padel_feed", "school"]:
+	for demo: String in _demos(["soccer", "padel_feed", "school"]):
 		_load(demo)
 		_check(ScorePanel.button_words() == "My coins, line by line" and ScorePanel.button_words(lior) == WorldWords.sentence("%s's coins, line by line" % lior),
 			"%s: the coins, line by line (%s, %s)" % [demo, ScorePanel.button_words(), ScorePanel.button_words(lior)])
@@ -356,7 +364,7 @@ func _menu(live: bool) -> PackedStringArray:
 ## The menu of a hosted world with a board, as it opens: "Report a problem" is all in sight.
 func _report_in_sight() -> void:
 	var asks := func(_method: int, _path: String, _body: Variant) -> Dictionary: return {"ok": false, "status": 0, "code": "", "message": "", "data": null}
-	for demo: String in ["soccer", "padel_feed", "school", "feed"]:
+	for demo: String in _demos(["soccer", "padel_feed", "school", "feed"]):
 		_load(demo)
 		Link.discovery = {"hub": HUB, "invite": INVITE}
 		Link._auth = {"type": "oidc", "issuer": "https://hub.example.com"}

@@ -149,7 +149,7 @@ static func sport_lines(s: Dictionary) -> Array:
 	var phone := int(pct.get("health_connect", 100))
 	var counts := WorldWords.of("Minutes on a proof photo or a teammate's word count %d %%", [photo]) if photo == peer \
 		else WorldWords.of("Minutes on a proof photo count %d %%, a teammate's word %d %%", [photo, peer])
-	counts += ". Your phone's minutes count %s. Only the last %d days can still earn XP." % ["in full" if phone >= 100 else "%d %%" % phone, int(s.get("pay_days", 7))]
+	counts += ". Your phone's minutes count %s. Only the last %d days can still earn XP, and no day before you joined." % ["in full" if phone >= 100 else "%d %%" % phone, int(s.get("pay_days", 7))]
 	out.append(["", counts])
 	return out
 

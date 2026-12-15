@@ -16,6 +16,7 @@ extends Node
 ##   Godot --headless --path client res://tests/test_swipe.tscn      (TEST_VERBOSE=1 prints every check)
 
 const BoardTest := preload("res://tests/test_board.gd")
+const PackIndex := preload("res://app/office/pack_index.gd")
 const PHONE := Vector2i(360, 780)
 const FEEDS := ["res://demo/feed.json", "res://demo/soccer.json", "res://demo/padel_feed.json", "res://demo/school.json"]
 const SWIPE := 60.0   ## how far a finger swipes (points)
@@ -49,6 +50,9 @@ func _ready() -> void:
 	await _more()
 	var opened := {}
 	for feed: String in FEEDS:
+		if feed == "res://demo/school.json" and not PackIndex.has_pack("school"):
+			print("test_swipe: the school pack is not in this build (the open mirror leaves it out): its demo not checked")
+			continue
 		await _panels(feed, opened)
 	for kind: String in Hud.PANELS:
 		_check(int(opened.get(kind, 0)) > 0, "%s: opened, with something in its list to swipe on (else say in ARGS what it needs)" % kind)

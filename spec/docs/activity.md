@@ -70,8 +70,9 @@ in a world without the sport rules. Errors are `{"error": {"code", "message"}}` 
 - Only the days of the pay window are saved: the last `pay_days` days (7: today and the six before). A day that has
   left it no longer changes. Older days and days after today are skipped, with the reason; they do not fail the
   request.
-- Points: only those days, and days since the person joined, can change points. A day's points never go down:
-  sending a day again with fewer minutes keeps what it paid.
+- Points: only those days, and days since the person joined, can change points. Days from before that are saved and
+  show as the others, and pay nothing: an app says so next to them. A day's points never go down: sending a day again
+  with fewer minutes keeps what it paid.
 
 The answer:
 

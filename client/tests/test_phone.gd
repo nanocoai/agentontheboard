@@ -108,6 +108,7 @@ func _ready() -> void:
 	await _proof_panel()
 	await _proof_in_an_office()
 	await _nobody_to_approve()
+	await _newcomer()
 	await _proof_in_browser()
 	await _proof_from_file()
 	await _proof_fits()
@@ -206,7 +207,73 @@ func _dates() -> void:
 	var d := ActivityApi.proof_days(TODAY, {"sport": {"pay_days": 3}})
 	_eq(d, PackedStringArray(["2030-01-08", "2030-01-07", "2030-01-06"]), "the days a proof may be for")
 	_eq(ActivityApi.proof_days(TODAY, {}).size(), 7, "7 by default")
+	# a newcomer's days start the day they joined
+	var rules := {"sport": {"pay_days": 7}}
+	_eq(ActivityApi.proof_days(TODAY, rules, "2030-01-06"), PackedStringArray(["2030-01-08", "2030-01-07", "2030-01-06"]), "none before they joined")
+	_eq(ActivityApi.proof_days(TODAY, rules, TODAY), PackedStringArray([TODAY]), "joined today: today")
+	_eq(ActivityApi.proof_days(TODAY, rules, "2030-01-02").size(), 7, "joined on the first day that pays: all of them")
+	_eq(ActivityApi.joined_words(TODAY, rules, TODAY), "You joined today: activity counts from today on.", "the server's words")
+	_eq(ActivityApi.joined_words(TODAY, rules, "2030-01-06"), "You joined on Sun 6 Jan: activity counts from that day on.", "and for another day")
+	for long_ago in ["2030-01-02", "2029-03-01", ""]:
+		_eq(ActivityApi.joined_words(TODAY, rules, long_ago), "", "nothing to explain (%s)" % long_ago)
 	_eq(ActivityPanel._day_name("2030-01-08"), "Tue 8 Jan", "a day's name")
+
+
+## The feed with this join time of the viewer's ("" none), in a world this many minutes east of UTC.
+func _join(at: String, east := 0) -> void:
+	var f := Feed.snapshot.duplicate(true)
+	for who: Dictionary in f["people"]:
+		if who["id"] == OfficeActions.me():
+			who.erase("joined_at")
+			if not at.is_empty():
+				who["joined_at"] = at
+	f["office"]["utc_offset_minutes"] = east
+	Feed.apply_snapshot(f)
+
+
+## A person who joined in the last days: no day before it pays. The form offers none and says why; the activity card says it
+## of the days that their phone knows.
+func _newcomer() -> void:
+	_join("2030-01-05T23:30:00Z")
+	_eq(ActivityApi.joined_day(TODAY), "2030-01-05", "the day they joined")
+	_join("2030-01-05T23:30:00Z", 120)
+	_eq(ActivityApi.joined_day(TODAY), "2030-01-06", "in the world's time")
+	for at in ["2030-01-09T10:00:00Z", "soon", ""]:
+		_join(at)
+		_eq(ActivityApi.joined_day(TODAY), "", "after today, no time, none: the server decides (%s)" % at)
+	var si := PhoneStandIn.new()
+	var world := FakeWorld.new()
+	var s := await _new_sync(si, world)
+	var now := Time.get_unix_time_from_system()
+	var today := ActivityApi.world_today(Feed.office(), now)
+	for ago in [0, 2, 40]:
+		_join(Time.get_datetime_string_from_unix_time(int(now) - ago * 86400) + "Z")
+		var p := ProofPanel.new()
+		_root.add_child(p)
+		await get_tree().process_frame
+		var days := _find(p, "Day") as OptionButton
+		_eq([days.item_count, days.get_item_text(0), days.selected], [mini(ago + 1, 7), "Today", 0], "joined %d days ago: the days to choose" % ago)
+		var said := _find(p, "Joined") as Label
+		_eq(said.text if said != null else "", ActivityApi.joined_words(today, Feed.office()["rules"], ActivityApi.joined_day(today)),
+			"and why (%s)" % (said.text if said != null else "nothing"))
+		p.queue_free()
+		# the card: the phone's last 7 days, each with minutes
+		si.days = PhoneStandIn.sample_days(today)
+		await s.connect_health()
+		var c := ActivityPanel.new()
+		_root.add_child(c)
+		await get_tree().process_frame
+		said = _find(c, "Joined") as Label
+		var want: String = {0: "You joined today: the days before earn no points.", 2: "You joined on %s: the days before earn no points."
+			% ActivityApi.day_name(ActivityApi.joined_day(today)), 40: ""}[ago]
+		_eq(said.text if said != null else "", want, "the card, joined %d days ago" % ago)
+		c.queue_free()
+		await get_tree().process_frame
+	_join("")
+	s.queue_free()
+	si.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(CFG))
+	await get_tree().process_frame
 
 
 func _proof_words() -> void:
@@ -897,26 +964,26 @@ func _proof_from_file() -> void:
 		for y in 4:
 			for x in 6:
 				img.set_pixelv((stored[held] as Callable).call(x, y), up.get_pixel(x, y))
-		ProofPanel._stand_upright(img, held)
+		ProofPhoto.upright(img, held)
 		_check(img.get_size() == up.get_size() and img.get_data() == up.get_data(), "orientation %d stands upright" % held)
 	var photo := Image.create(64, 48, false, Image.FORMAT_RGB8)
 	photo.fill(Color(0.2, 0.6, 0.4))
 	var jpeg := photo.save_jpg_to_buffer(0.85)
-	_eq(ProofPanel.exif_orientation(jpeg), 1, "no EXIF: as it is stored")
-	_eq(ProofPanel.exif_orientation("a text".to_utf8_buffer()), 1, "no JPEG at all")
+	_eq(ProofPhoto.orientation(jpeg), 1, "no EXIF: as it is stored")
+	_eq(ProofPhoto.orientation("a text".to_utf8_buffer()), 1, "no JPEG at all")
 	for held in range(1, 9):
-		_eq([ProofPanel.exif_orientation(_with_exif(jpeg, held, false)), ProofPanel.exif_orientation(_with_exif(jpeg, held, true))],
+		_eq([ProofPhoto.orientation(_with_exif(jpeg, held, false)), ProofPhoto.orientation(_with_exif(jpeg, held, true))],
 			[held, held], "EXIF in both byte orders: %d" % held)
 	var whole := _with_exif(jpeg, 6, false)
 	for cut in [8, 14, 20, 24, 30, 40]:   # a file that breaks off in its EXIF
-		_check(ProofPanel.exif_orientation(whole.slice(0, cut)) == 1, "cut after %d bytes" % cut)
+		_check(ProofPhoto.orientation(whole.slice(0, cut)) == 1, "cut after %d bytes" % cut)
 	var p := ProofPanel.new()
 	_root.add_child(p)
 	await get_tree().process_frame
 	p._take(whole, "file")
 	var sent := Image.new()
 	_check(sent.load_jpg_from_buffer(p.photo) == OK and sent.get_size() == Vector2i(48, 64), "a photo held upright is sent upright")
-	_eq(ProofPanel.exif_orientation(p.photo), 1, "and without EXIF")
+	_eq(ProofPhoto.orientation(p.photo), 1, "and without EXIF")
 	p.queue_free()
 	await get_tree().process_frame
 

@@ -234,7 +234,7 @@ async function main() {
     JSON.stringify(rep));
   await sleep(3000);
   check(!alice.milestones().some(named('padel_result')), "the guest's screen does not report");
-  f = await feed(url, aliceT);
+  f = await feed(url, await tokenFor(iss, 'alice@example.com'));   // a new one: with a short --ttl the first has run out
   const m = f.matches || {};
   const played = (m.challenges || []).find((x) => x.id === c.id);
   const results = (m.results || []).filter((r) => r.match === c.id);

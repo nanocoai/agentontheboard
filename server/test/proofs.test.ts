@@ -880,6 +880,45 @@ test('what a proof post may be, who may send one before it is read, and "Delete 
   });
 });
 
+test('a newcomer\'s proofs are for the days since they joined, in the world\'s time: the post says why an earlier one is refused, and the form offers none', async () => {
+  const joined = (id: string, at: string) => ({ id, kind: 'human', name: `${id[0].toUpperCase()}${id.slice(1)} Example`, joined_at: at, identities: { demo: id } });
+  // it is noon on Tuesday 8 December there; gil joined at half past one on Sunday night, hal on the window's first day
+  const { office } = world({ office: { theme: 'padel', timezone: 'Asia/Jerusalem' }, people: [...BASE_CONFIG.people,
+    joined('fay', '2026-12-08T07:00:00Z'), joined('gil', '2026-12-05T23:30:00Z'), joined('hal', '2026-12-02T09:00:00Z')] });
+  await serving(office, async (s) => {
+    const today = 'You joined today: activity counts from today on.', sunday = 'You joined on Sun 6 Dec: activity counts from that day on.';
+    for (const [as, date, words] of [['fay', '2026-12-07', today], ['fay', '2026-11-03', today], ['gil', '2026-12-05', sunday], ['hal', '2026-12-01', 'You can add activity for today and the 6 days before.'], ['fay', '2026-12-09', 'The date is after today.']] as const) {
+      const r = await proofPost(s, as, { minutes: 60, date });
+      assert.deepEqual([r.status, r.body.error?.message], [400, words], `${as}, ${date}`);
+    }
+    // each day that is offered is taken, and pays
+    for (const [as, date] of [['fay', '2026-12-08'], ['gil', '2026-12-06'], ['hal', '2026-12-02']] as const) {
+      const r = await proofPost(s, as, { minutes: 60, date });
+      assert.equal(r.status, 201, JSON.stringify(r.body));
+      assert.equal((await call(s, `/v0/board/threads/${r.body.id}/replies`, { as: 'carol', body: { body: 'I was there', approve: true } })).status, 201);
+      assert.equal(xp(office, as), 42, as);
+    }
+    const days = (html: string): string[] => [.../<select name="date">(.*?)<\/select>/.exec(html)![1].matchAll(/<option value="([^"]+)">([^<]+)</g)].map((m) => `${m[1]} ${m[2]}`);
+    const list = await call(s, '/board', { as: 'fay' });
+    assert.deepEqual(days(list.body), ['2026-12-08 Today']);
+    assert.ok(list.body.includes(`<p class="muted">${today}</p>`), 'and the form says why there is no Yesterday');
+    const gil = (await call(s, '/board', { as: 'gil' })).body;
+    assert.deepEqual(days(gil), ['2026-12-08 Today', '2026-12-07 Yesterday', '2026-12-06 Sun 6 Dec']);
+    assert.ok(gil.includes(`<p class="muted">${sunday}</p>`));
+    for (const as of ['hal', 'bob']) {
+      const { body } = await call(s, '/board', { as });
+      assert.equal(days(body).length, 7, as);
+      assert.doesNotMatch(body, /You joined/, 'the whole window: nothing to explain');
+    }
+    // a page that was open since before (or a form made by hand) comes back with the reason
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ date: '2026-12-07', minutes: '60', kind: 'padel' })) form.set(k, v);
+    const back = await fetch(s.url + /action="(\/board\/proof\?t=[^"]+)"/.exec(list.body)![1], { method: 'POST', headers: { 'x-office-as': 'fay', cookie: (list.headers.get('set-cookie') || '').split(';')[0] }, body: form, redirect: 'manual' });
+    assert.equal(back.status, 400);
+    assert.match(await back.text(), /<p class="note bad" role="alert">You joined today: activity counts from today on\.<\/p>/);
+  });
+});
+
 test('the day\'s proof post tries are kept in the store: a restart (a hosted world\'s wake) does not forget them, and a day later the person may post again', () => {
   const t = world();
   for (let i = 0; i < UPLOAD_TRIES_PER_DAY; i++) t.office.activity.proofs.startUpload('erin')();

@@ -111,9 +111,10 @@ export interface ProofAgain { status: number; error: string; minutes: string; ki
  *  (proofFromPage). */
 export function proofForm(d: BoardDeps, v: Viewer, csrf: string, again?: ProofAgain, open = false): string {
   if (!activityOn(d.office) || !v.person || !v.member || d.office.ids.people.get(v.person)?.kind !== 'human') return '';
-  const A = d.office.activity, theme = d.office.cfg.world.theme, today = A.today(), from = A.payFrom(today);
-  const days = [] as string[];
-  for (let x = today; x >= from; x = addDays(x, -1)) days.push(x);
+  // today and the days before it that can still pay this person (a newcomer's start the day they joined)
+  const A = d.office.activity, theme = d.office.cfg.world.theme, today = A.today(), from = A.paysFrom(v.person);
+  const days = [today];
+  for (let x = addDays(today, -1); x >= from.date; x = addDays(x, -1)) days.push(x);
   const limits = d.office.runtime.proofLimits, most = photoMost(limits), { photo, peer } = A.rules.percent;
   // who makes it count here: a photo check (the AI service's, or the world's manager's) and people, or people alone
   const who = `${d.office.manager.checkerDoc() ? 'A sure photo check counts it at once; else a teammate approves it. Without a photo, a' : 'A'} teammate's Approve makes it count.`;
@@ -128,7 +129,7 @@ ${again ? `<p class="note bad" role="alert">${esc(again.error)}</p>` : ''}
 <label>Minutes<input type="number" name="minutes" min="1" max="${PROOF_LIMITS.minutes}" step="1" required value="${esc(again?.minutes || '')}"></label>
 <label>Kind<select name="kind">${kinds.map((k) => option(k, kindName(k), again?.kind)).join('')}</select></label>
 <label>Day<select name="date">${days.map((x, i) => option(x, i === 0 ? 'Today' : i === 1 ? 'Yesterday' : dayName(x), again?.date)).join('')}</select></label>
-</div>
+</div>${from.why ? `\n<p class="muted">${esc(from.why)}</p>` : ''}
 <label for="ptext">A note<span class="hint">Optional.</span></label><textarea id="ptext" name="text" rows="2" maxlength="${PROOF_LIMITS.text}" placeholder="${NOTE_EXAMPLES[kind] ?? NOTE_EXAMPLES.other}">${esc(again?.text || '')}</textarea>
 <p></p>${d.office.manager.current() ? `<p class="note">${say(theme, 'Here an admin\'s own AI reads proof photos and their text.')}</p>` : ''}
 <label>Photo<span class="hint" id="photo-hint">A JPEG or PNG, ${photoMostWords(limits)}. The world keeps it without its location and camera details.</span><input type="file" name="image" accept="image/jpeg,image/png" data-bytes="${most.bytes}" data-side="${most.side}" data-pixels="${most.pixels}"></label>

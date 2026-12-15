@@ -319,11 +319,11 @@ export class Proofs {
   async post(board: Board, c: Ctx, input: ProofInput): Promise<ThreadView> {
     this.mayPost(c.viewer);
     const me = c.viewer.person!;
-    const today = this.a.today(), from = this.a.payFrom(today);
+    const today = this.a.today(), from = this.a.paysFrom(me);
     const date = input.date;
     if (!isDate(date)) throw new BoardError(400, 'invalid', 'date is a day, as YYYY-MM-DD.');
     if (date > today) throw new BoardError(400, 'invalid', 'The date is after today.');
-    if (date < from) throw new BoardError(400, 'invalid', this.say('A proof is for today or the {0} days before.', this.a.rules.pay_days - 1));
+    if (date < from.date) throw new BoardError(400, 'invalid', from.why || this.say('A proof is for today or the {0} days before.', this.a.rules.pay_days - 1));
     const minutes = typeof input.minutes === 'string' && /^\d{1,4}$/.test(input.minutes) ? Number(input.minutes) : input.minutes;
     if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 1 || minutes > PROOF_LIMITS.minutes) throw new BoardError(400, 'invalid', `minutes is a whole number from 1 to ${PROOF_LIMITS.minutes}.`);
     if (typeof input.kind !== 'string' || !KIND_WORD.test(input.kind)) throw new BoardError(400, 'invalid', 'kind is a word such as padel, soccer or running.');

@@ -137,6 +137,7 @@ func _card() -> void:
 		bars.threshold = threshold
 		bars.custom_minimum_size = Vector2(0, 150)
 		body.add_child(Ui.panel("Card", bars))
+		_before_joining(days)
 		var shown := 0
 		for i in range(days.size() - 1, -1, -1):
 			var d: Dictionary = days[i]
@@ -181,6 +182,17 @@ func _card() -> void:
 	del.tooltip_text = WorldWords.of("Removes all your days and proof photos from this world")
 	stop_row.add_child(del)
 	body.add_child(stop_row)
+
+
+## A newcomer's phone knows days from before they joined: the bars and the week's active days show them, and they earn
+## nothing. Said only where there is such a day.
+func _before_joining(days: Array) -> void:
+	var today := ActivityApi.world_today(Feed.office(), Time.get_unix_time_from_system())
+	var joined := ActivityApi.joined_day(today)
+	if days.any(func(d: Dictionary) -> bool: return String(d.get("date", "")) < joined and int(d.get("active_minutes", 0)) > 0):
+		var l := Ui.label("You joined %s: the days before earn no points." % ("today" if joined == today else "on " + ActivityApi.day_name(joined)), "Small", true)
+		l.name = "Joined"
+		body.add_child(l)
 
 
 ## On a computer or the web: no Health Connect here.

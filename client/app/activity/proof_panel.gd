@@ -175,7 +175,9 @@ func _form() -> void:
 	var days := OptionButton.new()
 	days.name = "Day"
 	var rules: Dictionary = Feed.office().get("rules", {}) if typeof(Feed.office().get("rules")) == TYPE_DICTIONARY else {}
-	var can := ActivityApi.proof_days(ActivityApi.world_today(Feed.office(), Time.get_unix_time_from_system()), rules)
+	var today := ActivityApi.world_today(Feed.office(), Time.get_unix_time_from_system())
+	var joined := ActivityApi.joined_day(today)
+	var can := ActivityApi.proof_days(today, rules, joined)
 	for i in can.size():
 		days.add_item("Today" if i == 0 else ("Yesterday" if i == 1 else ActivityPanel._day_name(can[i])), i)
 		if can[i] == day:
@@ -184,6 +186,11 @@ func _form() -> void:
 	dv.add_child(days)
 	two.add_child(dv)
 	body.add_child(two)
+	var why := ActivityApi.joined_words(today, rules, joined)
+	if not why.is_empty():
+		var j := Ui.label(why, "Small", true)
+		j.name = "Joined"
+		body.add_child(j)
 	body.add_child(Sheet.caption("A note (optional)"))
 	var n := LineEdit.new()
 	n.name = "Note"
@@ -273,7 +280,7 @@ func _take(bytes: PackedByteArray, from: String) -> void:
 		rebuild()
 		return
 	if from == "file":
-		_stand_upright(img, exif_orientation(bytes))
+		ProofPhoto.upright(img, ProofPhoto.orientation(bytes))   # a phone held upright stores its photo on its side
 	if from == "file" or bytes.size() > ActivityApi.PROOF_PHOTO_BYTES or maxi(img.get_width(), img.get_height()) > 2048:
 		var s := 2048.0 / maxi(img.get_width(), img.get_height())
 		if s < 1.0:
@@ -283,47 +290,6 @@ func _take(bytes: PackedByteArray, from: String) -> void:
 	photo_from = from
 	_preview = ImageTexture.create_from_image(img)
 	rebuild()
-
-
-## How a JPEG's EXIF says it stands: 1 (as it is stored; also without EXIF) to 8. A phone held upright stores its photo
-## on its side, and Godot reads a picture as it is stored.
-static func exif_orientation(b: PackedByteArray) -> int:
-	var at := 2
-	while at + 4 <= b.size() and b[at] == 0xff and b[at + 1] != 0xda:
-		var next := at + 2 + (b[at + 2] << 8 | b[at + 3])
-		if b[at + 1] == 0xe1 and b.slice(at + 4, at + 8).get_string_from_ascii() == "Exif":
-			var exif := StreamPeerBuffer.new()
-			exif.data_array = b.slice(at + 10, next)
-			if exif.get_size() < 10:
-				return 1
-			exif.big_endian = exif.data_array[0] == 0x4d   # "MM", else "II"
-			exif.seek(4)
-			var list := exif.get_u32()
-			if list + 2 > exif.get_size():
-				return 1
-			exif.seek(list)
-			for i in exif.get_u16():
-				if exif.get_available_bytes() < 12:
-					return 1
-				var entry := exif.get_position()
-				if exif.get_u16() == 0x0112:
-					exif.seek(entry + 8)
-					return clampi(exif.get_u16(), 1, 8)
-				exif.seek(entry + 12)
-			return 1
-		at = next
-	return 1
-
-
-static func _stand_upright(img: Image, orientation: int) -> void:
-	match orientation:
-		2: img.flip_x()
-		3: img.rotate_180()
-		4: img.flip_y()
-		5, 6: img.rotate_90(CLOCKWISE)
-		7, 8: img.rotate_90(COUNTERCLOCKWISE)
-	if orientation in [5, 7]:
-		img.flip_x()
 
 
 ## Posts the proof (POST <board>/proofs) and shows what the board says.

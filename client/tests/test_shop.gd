@@ -252,7 +252,7 @@ func _sport_rules() -> void:
 	_check(lines[1][0] == "+50 XP" and String(lines[1][1]).begins_with("When you have 4 active days in a week")
 		and String(lines[1][1]).ends_with("days with 20 active minutes or more"), "sport: the weekly bonus")
 	_check(lines[2][0] == "+150 XP" and String(lines[2][1]).ends_with("(at least 60 more)"), "sport: the month's award")
-	_check(lines[3] == ["", "Minutes on a proof photo or a teammate's word count 70 %. Your phone's minutes count in full. Only the last 7 days can still earn XP."],
+	_check(lines[3] == ["", "Minutes on a proof photo or a teammate's word count 70 %. Your phone's minutes count in full. Only the last 7 days can still earn XP, and no day before you joined."],
 		"sport: what counts (got %s)" % [lines[3]])
 	s["monthly"] = {"xp": 0, "min_gain_minutes": 60}
 	s["percent"] = {"health_connect": 90, "photo": 60, "peer": 50}

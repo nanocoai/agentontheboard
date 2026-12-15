@@ -81,15 +81,37 @@ static func world_today(office: Dictionary, now: float) -> String:
 	return Time.get_date_string_from_unix_time(int(now + off * 60.0))
 
 
+## The day the viewer joined this world, in its time: no day before it pays. "" where the feed does not say it, or names a
+## day after today (the server decides then).
+static func joined_day(today: String) -> String:
+	var at := BoardState.text_of(Feed.person(OfficeActions.me()).get("joined_at"))
+	if not Feed.is_time(at) or not Feed.office().has("utc_offset_minutes"):
+		return ""
+	var day := world_today(Feed.office(), Feed.parse_time(at))
+	return day if day <= today else ""
+
+
+## Why a newcomer may choose fewer days than the others, as the server says it too ("" when they were here before the
+## first day that pays). `joined`: joined_day.
+static func joined_words(today: String, rules: Dictionary, joined: String) -> String:
+	if proof_days(today, rules, joined).size() == proof_days(today, rules).size():
+		return ""
+	return "You joined today: activity counts from today on." if joined == today \
+		else "You joined on %s: activity counts from that day on." % day_name(joined)
+
+
 ## The days a proof may be for, newest first ("YYYY-MM-DD"): today in the world's time and the pay_days - 1 days
-## before (older proofs cannot pay). `today`: the world's date now.
-static func proof_days(today: String, rules: Dictionary) -> PackedStringArray:
+## before (older proofs cannot pay), but none before the person `joined`. `today`: the world's date now.
+static func proof_days(today: String, rules: Dictionary, joined := "") -> PackedStringArray:
 	var sport: Dictionary = rules.get("sport", {}) if typeof(rules.get("sport")) == TYPE_DICTIONARY else {}
 	var n := clampi(int(sport.get("pay_days", 7)), 1, 14)
 	var out := PackedStringArray()
 	var t := Time.get_unix_time_from_datetime_string(today + "T12:00:00")
 	for i in n:
-		out.append(Time.get_date_string_from_unix_time(t - i * 86400))
+		var day := Time.get_date_string_from_unix_time(t - i * 86400)
+		if i > 0 and day < joined:
+			break
+		out.append(day)
 	return out
 
 
