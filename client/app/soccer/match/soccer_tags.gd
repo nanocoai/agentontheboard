@@ -11,7 +11,10 @@ extends Control
 ## Where players bunch up the names make way for one another as the names in the club do (NamePlaces): the viewer's own
 ## player's never does, the one a caption is about and the one on the ball keep theirs, of two others the farther one's
 ## goes up or aside a little, with a point down to its player. Who has no room for a name shows only their number, and
-## nothing when even that would hide under a name. None over a card, or while the match gets ready.
+## nothing when even that would hide under a name. None over a card, or while the match gets ready. In a goal's replay
+## only the scorer has one: it is close to the shot, and the others' would lie over it. After the final whistle who comes
+## together has one, also beside the full-time card, so that everyone finds the winners, and themselves; and the player of
+## the match (the server's) has a gold star after their name, which always shows, wherever they stand.
 
 const MIN_PT := 12.0                       ## the smallest text, in points (the office's pills on a phone, the web's 12 px)
 const TEXT := 10.5                         ## the text on the HUD's 960 x 640 canvas (about the office's 15 on a desktop)
@@ -28,6 +31,9 @@ const DOT := 16                            ## points around the dot
 ## edge's two outside), the dot's middle and four rings (the dot's edge, its light ring's two edges, its soft edge)
 const POINTS := 1 + 5 * 2 * ENDS + 1 + 4 * DOT
 const INK := Color(1, 1, 1, 0.97)
+const STAR := 1.15                         ## the player of the match's pill is this many text sizes wider, for the star
+const STAR_GOLD := Color("ffd166")         ## the app's gold (Ui.GOLD)
+const STAR_SIGN := "★"                     ## drawn as text from the signs font: a glyph, no new shape in each frame
 
 var watch: SoccerWatch
 var drawn: Array[Dictionary] = []          ## the pills of the last frame, far ones first (pills)
@@ -37,7 +43,8 @@ var _says := {}                            ## mode -> what the tag of each playe
 var _plan: SoccerPlan
 var _me := ""                              ## for this viewer
 var _font: Font
-var _shapes := {}                          ## a pill's look -> [its points at (0, 0), their colours]
+var _signs: Font                           ## the app's own signs (Ui.signs_font), for the star
+var _shapes := {}                          ## a pill's look -> [its points at (0, 0), their colours, its mesh]
 var _index := {}                           ## a count of pills -> their triangles (every pill has the same ones)
 
 
@@ -45,6 +52,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = Ui.font(700, true)
+	_signs = Ui.signs_font()
 
 
 func _process(delta: float) -> void:
@@ -126,7 +134,7 @@ func _is_bot(i: int) -> bool:
 ## The tags of the players who are on the screen now, each on its way to a place clear of the others (NamePlaces).
 func _step(delta: float) -> void:
 	_tags.clear()
-	if watch == null or watch.plan == null or watch.warming() or watch.card() != "":
+	if watch == null or watch.plan == null or watch.warming() or not watch.card() in ["", "end"]:
 		return
 	var view := watch.view
 	var cam := watch.cam
@@ -136,13 +144,21 @@ func _step(delta: float) -> void:
 	var fs := text_size()
 	var names := says(mode())
 	var screen := Rect2(Vector2.ZERO, size)
+	if watch.card() == "end":
+		var card := watch.hud.card_px("end")   # over it on an upright screen, at its left on a wide one
+		screen.size = Vector2(size.x, card.position.y) if size.x < size.y else Vector2(card.position.x, size.y)
+	var joy := watch.director.shot == "joy" and not watch.in_replay()
 	var told := watch.captions.people()
+	var only := watch.plan.index_of((watch.replay.goal as SoccerTimeline.Moment).by) if watch.in_replay() else -1
+	var best := starred()
 	for r in view.rigs:
-		var p3 := view.tag_point(r)
+		if (only >= 0 and r.i != only) or (joy and not watch.plan.meeting.has(r.i) and r.i != best):
+			continue   # the joy's picture: who comes together, and the player of the match wherever they stand
+		var p3 := view.tag_point(r) + Vector3.UP * (SoccerMatchView.HOP if joy else 0.0)   # over who jumps for joy
 		if cam.is_position_behind(p3):
 			continue
 		var at := cam.unproject_position(p3) * k
-		var box := pill_rect(at, names[r.i], fs)
+		var box := pill_rect(at, names[r.i], fs, r.i == best)
 		if not box.intersects(screen):
 			continue
 		var id := watch.plan.players[r.i].id
@@ -150,9 +166,18 @@ func _step(delta: float) -> void:
 		n.box = box
 		n.far = cam.global_position.distance_to(p3)
 		n.bot = _is_bot(r.i)
-		n.must = 3 if id == _me else (2 if r.i in told else int(r.i == view.carrier))
-		_tags[id] = {"i": r.i, "name": names[r.i], "at": at, "depth": -2.0 if id == _me else (-1.0 if r.i == view.carrier else n.far)}
+		n.must = 3 if id == _me else (2 if r.i in told or r.i == best else int(r.i == view.carrier))
+		_tags[id] = {"i": r.i, "name": names[r.i], "at": at, "depth": -2.0 if id == _me else (-1.0 if r.i == view.carrier else n.far),
+			"star": r.i == best}
 	_places.step(delta, screen.grow(-2.0), _in_the_way)
+
+
+## Who has the star after their name (the plan's index; -1: nobody): the server's player of the match, from the final
+## whistle on (it does not tell how a match ends before it does), outside a replay.
+func starred() -> int:
+	if watch.tl.best.is_empty() or watch.in_replay() or watch.t < watch.plan.end_at:
+		return -1
+	return watch.plan.index_of(watch.tl.best)
 
 
 ## What a name that makes way does not go under when it can go elsewhere: the Game Master's caption.
@@ -179,10 +204,11 @@ func _now() -> Array[Dictionary]:
 		var t: Dictionary = _tags[id]
 		var n: NamePlaces.Name = _places.names[id]
 		if n.here > 0.0:
-			out.append({"i": t.i, "text": t.name, "rect": n.now(), "depth": t.depth, "alpha": n.here, "at": t.at, "up": n.is_up()})
+			out.append({"i": t.i, "text": t.name, "rect": n.now(), "depth": t.depth, "alpha": n.here, "at": t.at, "up": n.is_up(),
+				"star": t.star})
 		if n.here < 1.0:
 			rest.append({"i": t.i, "text": str(watch.plan.players[int(t.i)].number), "depth": t.depth, "alpha": 1.0 - n.here, "at": t.at,
-				"up": false})
+				"up": false, "star": false})
 	rest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.depth) < float(b.depth))
 	var fs := text_size()
 	for r: Dictionary in rest:
@@ -193,10 +219,11 @@ func _now() -> Array[Dictionary]:
 	return out
 
 
-## A pill's place for this text: its middle over the point, its bottom a little above it.
-func pill_rect(at: Vector2, text: String, fs: float) -> Rect2:
+## A pill's place for this text: its middle over the point, its bottom a little above it; `star`: with room for one after
+## the text.
+func pill_rect(at: Vector2, text: String, fs: float, star := false) -> Rect2:
 	var isz := roundi(fs)
-	var w := fs * 2.19 + _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
+	var w := fs * (2.19 + (STAR if star else 0.0)) + _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
 	var h := _font.get_height(isz) + fs * 0.56
 	return Rect2((at - Vector2(w * 0.5, h + fs * 0.3)).round(), Vector2(w, h).round())
 
@@ -212,9 +239,10 @@ static func covered(rect: Rect2, placed: Array[Dictionary]) -> float:
 	return most
 
 
-## The pills in a few batches, not a few per pill: a pill goes one layer over the farther pills it overlaps, and a
-## layer draws all its pills' shapes as one set of triangles, then all their text, so a nearer pill still covers a
-## farther one.
+## The pills in layers: a pill goes one layer over the farther pills it overlaps, and a layer draws all its pills'
+## shapes, then all their text, so a nearer pill still covers a farther one. Each shape is a mesh made once for its look
+## (_shape), only moved to its place: this control draws again in every frame, and a set of triangles drawn anew would
+## get new GL objects each time, which a phone's browser frees only later.
 func _draw() -> void:
 	drawn = _now()
 	if drawn.is_empty():
@@ -224,6 +252,8 @@ func _draw() -> void:
 		return [p.rect, p.at, Color(BG, BG.a * float(p.alpha))]))
 	var isz := roundi(fs)
 	var base := (_font.get_ascent(isz) - _font.get_descent(isz)) * 0.5
+	var star := Vector2(_signs.get_string_size(STAR_SIGN, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x * 0.5,
+		(_signs.get_ascent(isz) - _signs.get_descent(isz)) * 0.5)   # the star's half width, its baseline under the middle
 	var layer := PackedInt32Array()
 	var top := 0
 	for a in drawn.size():
@@ -234,26 +264,23 @@ func _draw() -> void:
 		layer.append(l)
 		top = maxi(top, l)
 	for l in top + 1:
-		var pts := PackedVector2Array()
-		var cols := PackedColorArray()
-		var count := 0
 		for a in drawn.size():
 			if layer[a] == l:
-				var shape := _shape(drawn[a], fs)
-				pts.append_array(Transform2D(0.0, (drawn[a].rect as Rect2).position) * (shape[0] as PackedVector2Array))
-				cols.append_array(shape[1] as PackedColorArray if float(drawn[a].alpha) >= 1.0 else _faded(shape[1], drawn[a].alpha))
-				count += 1
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _indices(count), pts, cols)
+				draw_mesh(_shape(drawn[a], fs)[2] as ArrayMesh, null, Transform2D(0.0, (drawn[a].rect as Rect2).position),
+					Color(1, 1, 1, float(drawn[a].alpha)))
 		for a in drawn.size():
 			if layer[a] == l:
 				var rect: Rect2 = drawn[a].rect
 				draw_string(_font, Vector2(rect.position.x + fs * 1.57, rect.get_center().y + base), String(drawn[a].text),
 					HORIZONTAL_ALIGNMENT_LEFT, -1, isz, Color(INK, INK.a * float(drawn[a].alpha)))
+				if drawn[a].star:
+					draw_string(_signs, Vector2(rect.end.x - fs * 1.05 - star.x, rect.get_center().y + star.y), STAR_SIGN,
+						HORIZONTAL_ALIGNMENT_LEFT, -1, isz, Color(STAR_GOLD, float(drawn[a].alpha)))
 
 
-## A pill's points at (0, 0) and their colours, kept by its look: the dark pill with a thin rim (bright on the one on
-## the ball, mint on the viewer's own, as their pill in the club) and a soft edge, and the dot in the side's colour (the
-## keeper's own) with a light ring.
+## A pill's points at (0, 0), their colours and its mesh, kept by its look: the dark pill with a thin rim (bright on the
+## one on the ball, mint on the viewer's own, as their pill in the club) and a soft edge, and the dot in the side's
+## colour (the keeper's own) with a light ring.
 func _shape(p: Dictionary, fs: float) -> Array:
 	var size: Vector2 = (p.rect as Rect2).size
 	var colour: Color = watch.view.rigs[int(p.i)].colour
@@ -282,7 +309,14 @@ func _shape(p: Dictionary, fs: float) -> Array:
 	for ring: Array in [[dr, colour], [dr - 0.5, light], [dr + 0.5, light], [dr + 1.5, Color(light, 0.0)]]:
 		pts.append_array(_circle(c, ring[0]))
 		cols.append_array(_same(ring[1], DOT))
-	_shapes[key] = [pts, cols]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = _indices(1)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	_shapes[key] = [pts, cols, mesh]
 	return _shapes[key]
 
 
@@ -322,13 +356,6 @@ static func _circle(c: Vector2, d: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for i in DOT:
 		out.append(c + Vector2.from_angle(TAU * i / DOT) * d)
-	return out
-
-
-static func _faded(colours: PackedColorArray, alpha: float) -> PackedColorArray:
-	var out := colours.duplicate()
-	for i in out.size():
-		out[i].a *= alpha
 	return out
 
 

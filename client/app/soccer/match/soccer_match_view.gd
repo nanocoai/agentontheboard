@@ -25,6 +25,16 @@ const TURN := 9.0                     ## how fast a player turns to where they f
 const TURN_MAX := 15.7                ## and at most this fast (rad/s: about 15 degrees a frame at 60 frames a second)
 const CELE_LEAD := 1.0                ## a scorer faces their celebration's way this long before it starts (slowing into
                                       ## it), so they do not turn to the ball and back round when it starts (s)
+## A cast's cheer has the arms level, the left one lower: from where a match is watched, nobody sees any joy in that. So
+## who cheers at a goal has both arms up beside their head: how far each bone turns up (rad; the shoulder, the elbow),
+const ARMS_UP := {"armS": 0.85, "armE": 0.3, "cardS": -0.85, "cardE": -0.3}
+const ARMS_BEAT := 0.14               ## this much further (a share) with each jump, and as much less between them;
+const ARMS_IN := 0.15                 ## they go up, and down again, in this long (s)
+const HOP := 0.3                      ## and they jump this high (m),
+const HOP_EVERY := 0.8                ## at once and then every so often, in step with the cheer's own clip (s),
+const HOP_AIR := 0.5                  ## in the air for this long (s)
+const NEAR_SIDE := Vector2(0.0, 1.0)  ## where the cameras of a match stand, from the pitch: who stands and cheers turns half
+                                      ## that way, so their face and both arms are to be seen
 
 class Rig:
 	var i := 0
@@ -34,6 +44,10 @@ class Rig:
 	var body: MeshInstance3D           ## the stand-in body when the cast cannot load
 	var tree: AnimationTree
 	var nodes: Array[AnimationNodeAnimation] = []   ## standing, jogging, sprinting, act
+	var over: AnimationNodeBlend2      ## the act over the rest: over all of it, or (its filter on) the arms and the body
+	var doing: SoccerPlan.Act          ## the act it was set for last
+	var arms := {}                     ## the arms' bones (ARMS_UP) -> how each is turned at rest
+	var up := 0.0                      ## how far the arms are up (0 to 1)
 	var clips := PackedStringArray(["", "", "", ""])
 	var cele: Celebrate                ## the scorer's own celebration, while one plays (driven by the plan's time)
 	var lens := {}                     ## clip -> seconds
@@ -67,6 +81,9 @@ var char_scale := CHAR_SCALE           ## the characters' size over their office
 var run_on: SoccerRunOn                ## the players' way on to the pitch while the match begins (SoccerLive), or null: until
                                        ## it is done it has the players on their way, and the ball, instead of the plan
 var _office: Node
+const SummitStadium := preload("res://app/soccer/summit/summit_stadium.gd")
+var _summit: SummitStadium
+var _contacts: MultiMesh
 
 
 ## Makes the players and the ball for the plan. `office`: the office, for its people's characters as it draws them.
@@ -86,6 +103,10 @@ func begin(p: SoccerPlan, office: Node, pitch_node: SoccerPitch = null, char_siz
 	name = "Match"
 	_office = office
 	_build_ball()
+	if office is SoccerWorld and (office as SoccerWorld).summit != null:
+		_summit = (office as SoccerWorld).summit
+		_summit.start_match(self, plan, ball)
+		_contacts = _summit.contact_shadows(self, plan.players.size(), _ball_shadow.material_override)
 
 
 ## Makes the next player; true when everyone is here already.
@@ -128,9 +149,12 @@ func show_at(t: float, dt: float) -> void:
 	(_ball_shadow.material_override as StandardMaterial3D).albedo_color.a = clampf(0.55 - hgt * 0.07, 0.12, 0.55)
 	carrier = plan.carrier(t) if run_on == null else run_on.carrier(t, plan.carrier(t))
 	for r in rigs:
-		_pose(r, t, dt, seek, b, carrier)
+		_pose(r, t, dt, seek, plan.eyes(r.i, t, b), carrier)
 	_carrier_ring(carrier)
 	_net(t)
+	if _summit != null:
+		_summit.place_shadows(_contacts, rigs)
+		_summit.play_at(self, plan, t)
 
 
 ## Where the ball is at plan time t: the plan's place for it, or with the one who brings it on (run_on).
@@ -208,6 +232,9 @@ func dress(c: OfficeCharacter, i: int) -> void:
 	var worn := {} if tp == null or tp.bot else tl.worn_of(pp.id)
 	MatchKit.dress(c, worn, tl.catalog, {"colour": tl.teams[pp.team].colour, "against": tl.teams[1 - pp.team].colour,
 		"side": pp.team, "number": pp.number, "keeper": pp.keeper, "sport": "soccer", "name": pp.name})
+	if _summit != null and c != null:
+		var team := tl.teams[pp.team]
+		_summit.team(c, team.keeper_colour if pp.keeper else team.colour)
 
 
 ## A character for a cast ref ("pack:id") with this name: the bots of a match, and anyone the office has no
@@ -280,6 +307,13 @@ func _drive(r: Rig) -> void:
 	bt.connect_node("loco", 0, "sa")
 	bt.connect_node("loco", 1, "pace")
 	var act := AnimationNodeBlend2.new()
+	r.c.upper_only(act)
+	act.filter_enabled = false
+	r.over = act
+	for b: String in ARMS_UP if r.c.skeleton != null else {}:
+		var k := r.c.skeleton.find_bone(b)
+		if k >= 0:
+			r.arms[k] = r.c.skeleton.get_bone_rest(k).basis.get_rotation_quaternion() * Quaternion(Vector3.BACK, float(ARMS_UP[b]))
 	bt.add_node("act", act, Vector2(800, 120))
 	bt.connect_node("act", 0, "loco")
 	bt.connect_node("act", 1, "sx")
@@ -344,6 +378,8 @@ func _pose(r: Rig, t: float, dt: float, seek: bool, b: Vector3, carrier: int) ->
 			dir = v / sp
 		else:
 			dir = Vector2(b.x, b.z) - p2
+			if act != null and act.arms:
+				dir = dir.normalized() + NEAR_SIDE
 	if dir.length() > 0.05:
 		var want := atan2(dir.x, dir.y)
 		if seek:
@@ -364,10 +400,10 @@ func _pose(r: Rig, t: float, dt: float, seek: bool, b: Vector3, carrier: int) ->
 			"header":
 				lift = _jump(r, act) * sin(PI * clampf((tau - SoccerMoves.CONTACT["header"] + 0.3) / 0.6, 0.0, 1.0))
 			"cheer":
-				lift = 0.18 * absf(sin(TAU * tau / 0.75))
+				lift = HOP * _hop(tau) * (1.0 - _ss(0.5, 2.2, sp))
 			"celebration":
 				if act.style.is_empty():
-					lift = 0.18 * absf(sin(TAU * tau / 0.75))   # the plain one: the cheer's hop
+					lift = HOP * _hop(tau)   # the plain one: the cheer's
 	r.tilt.rotation = Vector3(0.0, 0.0, roll)
 	r.tilt.position.y = lift
 	_celebrate(r, act, tau)
@@ -380,7 +416,7 @@ func _pose(r: Rig, t: float, dt: float, seek: bool, b: Vector3, carrier: int) ->
 	var stand := "idle"
 	var hold := carrier == r.i and plan.leg_at(t) != null and plan.leg_at(t).kind == "held" \
 		and (run_on == null or run_on.planned(t))
-	if pp.keeper:
+	if pp.keeper and t < plan.end_at:
 		var own_goal := -plan.goal_of(pp.team, t).x
 		stand = "hold" if hold else ("ready" if absf(b.x - own_goal) < plan.L * 1.1 else "idle")
 	var on_ball := carrier == r.i and not hold
@@ -410,6 +446,10 @@ func _pose(r: Rig, t: float, dt: float, seek: bool, b: Vector3, carrier: int) ->
 	# sprinting over jogging when the cast has a clip of its own for it (today's casts run with the same clip for both:
 	# then the sprint's stays off rather than play it twice)
 	_set_clip(r, 2, cc, r.run_phase * float(r.lens.get(cc, 0.6)), PACE, w_sprint if cc != cb else 0.0)
+	if act != r.doing:
+		r.doing = act
+		# the arms go up in the middle of a run: the legs run on
+		r.over.filter_enabled = act != null and act.arms and plan.vel(r.i, act.t).length() > 0.5
 	if not move.is_empty():
 		var cx := _clip(r, move)
 		var cl := float(r.lens.get(cx, 1.0))
@@ -427,10 +467,29 @@ func _pose(r: Rig, t: float, dt: float, seek: bool, b: Vector3, carrier: int) ->
 	else:
 		_set_clip(r, 3, r.clips[3], 0.0, ACT, 0.0)
 	r.tree.advance(0.0)
+	var up := act != null and (act.arms or act.kind == "celebration" and act.style.is_empty())
+	r.up = float(up) if seek else move_toward(r.up, float(up), absf(dt) / ARMS_IN)
+	if r.up > 0.0:
+		_arms_up(r, _ss(0.0, 1.0, r.up), _hop(tau) if up else 0.0)
 	if face != r.face:
 		r.face = face
 		r.c.set_expression(face, false, 1.0e6)
 	r.c.look_at_point(to_global(b), 0.7 if act == null else 0.3)
+
+
+## The arms up (ARMS_UP) over what the clips do with them, by `w` (0 to 1); `hop`: how far up their jump is (0 to 1).
+func _arms_up(r: Rig, w: float, hop: float) -> void:
+	var sk := r.c.skeleton
+	for k: int in r.arms:
+		var rest := sk.get_bone_rest(k).basis.get_rotation_quaternion()
+		var to := rest.slerp(r.arms[k], 1.0 - ARMS_BEAT + 2.0 * ARMS_BEAT * hop)
+		sk.set_bone_pose_rotation(k, sk.get_bone_pose_rotation(k).slerp(to, w))
+
+
+## Who cheers jumps: how far up they are `tau` seconds into it (0 to 1).
+static func _hop(tau: float) -> float:
+	var u := fmod(tau, HOP_EVERY)
+	return sin(PI * u / HOP_AIR) if u < HOP_AIR else 0.0
 
 
 ## A scorer's own celebration (an act "celebration" with its style): Celebrate plays it on the character, its time the

@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://packs/default/office/ground.tscn" id="1_studio"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/millwork.res" id="2_millwork"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/kilims.res" id="3_kilims"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/atrium.res" id="4_atrium"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/contact.res" id="5_contact"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/workstation.res" id="6_workstation"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/task_chair.res" id="7_task_chair"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/bookcase.res" id="8_bookcase"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/kitchen.res" id="9_kitchen"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/club.res" id="10_club"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/spectacles.res" id="11_spectacles"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/courier.res" id="12_courier"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/executive.res" id="13_executive"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/downtown.res" id="14_downtown"]
+
+[node name="SkylineGround" instance=ExtResource("1_studio")]
+
+[node name="Millwork" type="MeshInstance3D" parent="."]
+gi_mode = 0
+mesh = ExtResource("2_millwork")
+
+[node name="Kilims" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("3_kilims")
+
+[node name="Atrium" type="MeshInstance3D" parent="."]
+gi_mode = 0
+mesh = ExtResource("4_atrium")
+
+[node name="Contact" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("5_contact")
+
+[node name="Workstation" type="MeshInstance3D" parent="."]
+visible = false
+gi_mode = 0
+mesh = ExtResource("6_workstation")
+
+[node name="TaskChair" type="MeshInstance3D" parent="."]
+visible = false
+gi_mode = 0
+mesh = ExtResource("7_task_chair")
+
+[node name="Bookcase" type="MeshInstance3D" parent="."]
+visible = false
+gi_mode = 0
+mesh = ExtResource("8_bookcase")
+
+[node name="Kitchen" type="MeshInstance3D" parent="."]
+visible = false
+gi_mode = 0
+mesh = ExtResource("9_kitchen")
+
+[node name="Club" type="MeshInstance3D" parent="."]
+gi_mode = 0
+mesh = ExtResource("10_club")
+
+[node name="Spectacles" type="MeshInstance3D" parent="."]
+visible = false
+gi_mode = 0
+mesh = ExtResource("11_spectacles")
+
+[node name="Courier" type="MeshInstance3D" parent="."]
+gi_mode = 0
+mesh = ExtResource("12_courier")
+
+[node name="Executive" type="MeshInstance3D" parent="."]
+gi_mode = 0
+mesh = ExtResource("13_executive")
+
+[node name="Downtown" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("14_downtown")

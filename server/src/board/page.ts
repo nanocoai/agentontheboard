@@ -1,9 +1,10 @@
 // The board page (/board) for people: the threads, one thread, and forms to post, ask, reply, approve, resolve and
 // reopen. Server-rendered like the setup pages (pages.ts): a nonce CSP, Referrer-Policy same-origin, forms checked by
 // their Origin header and by a token this browser keeps in a cookie, and cookies with the __Host- prefix on https.
-// Everything works without a script; the only one makes a proof's photo fit (activity/photo-fit.ts).
-// A club's page (a soccer or padel world: club.ts) starts with the person's own numbers and what waits for them, keeps
-// its forms closed until they are pressed, and is in the pages' light look. An office's starts with its forms.
+// Everything works without a script: one makes a proof's photo fit (activity/photo-fit.ts), and a club's first screen has
+// one that follows the match that is on (match-card.ts).
+// A club's page (a soccer or padel world: club.ts) starts with the person's own numbers, what waits for them and the
+// match, keeps its forms closed until they are pressed, and is in the pages' light look. An office's starts with its forms.
 // People sign in with the office's own sign-in (auth.type github: the page is a client of the office's issuer,
 // oauth.ts, on the server itself), or through the office's identity provider (auth.type oidc with
 // auth.web_client_id: rp.ts); a demo office (auth.type none) acts as its configured viewer.
@@ -15,7 +16,8 @@
 //   POST /board/proof?t=<token>         a proof with its photo (activity/page.ts)
 //   POST /board/t/<id>/reply            a reply (approve: on approves the thread)
 //   POST /board/t/<id>/resolve|reopen   the thread's state
-//   GET  /board/signin, /board/callback the sign-in (auth.type github, or oidc with web_client_id)
+//   GET  /board/signin, /board/callback the sign-in (auth.type github, or oidc with web_client_id); ?next=: the page to
+//                                       go back to after it (the board, a form, a thread: nextOf)
 //   POST /board/signout                 ends this browser's sign-in
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { hostRefusal, type BoardDeps } from './api.ts';
@@ -31,7 +33,10 @@ import { PAGE_SESSION_S } from '../rp.ts';
 import { log, errMsg } from '../log.ts';
 import { proofCard, proofForm, proofFromPage, proofImage, proofTag, proofWaits, PROOF_CSS, type ProofAgain } from '../activity/page.ts';
 import { PROOF_SCRIPT } from '../activity/photo-fit.ts';
-import { CLUB_CSS, clubNumbers, clubProofs } from './club.ts';
+import { CLUB_CSS, clubNumbers, clubPerson, ownProofs, toApprove } from './club.ts';
+import { matchCard, pageScript } from './match-card.ts';
+import { weekCard } from './week-card.ts';
+import { challengesCard } from './challenges-card.ts';
 import { say } from '../words.ts';
 
 /** Page views and form posts a minute per address. */
@@ -49,6 +54,10 @@ const CSS = `
 main{max-width:760px;overflow-wrap:anywhere}
 textarea{display:block;width:100%;margin-top:6px;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);resize:vertical}
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.brandrow{display:flex;justify-content:space-between;align-items:baseline;gap:0 16px;flex-wrap:wrap;margin:0 0 14px}
+.brandrow .brand{margin:0;min-width:0}
+.host{display:flex;gap:18px}
+.host a{padding:12px 0;margin:-12px 0;font-size:14px;font-weight:650;text-decoration:none}
 .me{display:flex;align-items:baseline;gap:6px;min-width:0;max-width:100%;color:var(--muted);font-size:14px}
 .me .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .me form{flex:none}
@@ -97,7 +106,7 @@ export async function boardPage(d: BoardDeps, req: IncomingMessage, res: ServerR
   // a page on another name that leads to this computer (DNS rebinding) or another site's form gets nothing here
   const refusal = hostRefusal(d.office, req);
   if (refusal) { message(d, res, 403, 'Refused', refusal); return true; }
-  if (path === '/board/signin' && method === 'GET') { await signIn(d, res, base); return true; }
+  if (path === '/board/signin' && method === 'GET') { await signIn(d, req, res, base, url); return true; }
   if (path === '/board/callback' && method === 'GET') { await callback(d, req, res, url, base); return true; }
 
   const viewer = await pageViewer(d, req, base);
@@ -210,9 +219,20 @@ function csrfOf(req: IncomingMessage, res: ServerResponse, base: string): string
 /** Whether this page signs people in (auth github, or oidc with the pages' client). */
 const signsIn = (d: BoardDeps): boolean => d.office.cfg.auth.type === 'github' || d.office.pages.on();
 
-async function signIn(d: BoardDeps, res: ServerResponse, base: string): Promise<void> {
+/** Where a sign-in leads back to (`next`): the board, one of its forms, or a thread; never another address. */
+export function nextOf(s: string | null | undefined): string {
+  return s && /^\/board(?:\?new=(?:proof|thread)|\/t\/[A-Za-z0-9_-]{1,64})?$/.test(s) ? s : '/board';
+}
+/** The sign-in button's address on a page: with the page to come back to, when it is not the board's first one. */
+const signInLink = (next: string): string => (next === '/board' ? '/board/signin' : `/board/signin?next=${encodeURIComponent(next)}`);
+
+async function signIn(d: BoardDeps, req: IncomingMessage, res: ServerResponse, base: string, url: URL): Promise<void> {
   if (!signsIn(d)) return message(d, res, 404, 'No sign-in here', 'This office does not sign people in on its own pages.');
-  // PKCE and a state, kept in a cookie of this browser until it comes back from the sign-in
+  // someone who is signed in and may read the board goes on at once (the hub's Add activity, a page added to a phone's
+  // home screen); someone signed in as another person signs in again
+  const next = nextOf(url.searchParams.get('next')), now = await pageViewer(d, req, base);
+  if (now.person && d.board.canRead(now)) return redirect(res, next, 302);
+  // PKCE and a state, kept in a cookie of this browser until it comes back from the sign-in, with the page to go to then
   const verifier = random(32), state = random(18), c = signinCookie(base);
   let to: string;
   if (d.office.cfg.auth.type === 'oidc') {
@@ -227,7 +247,7 @@ async function signIn(d: BoardDeps, res: ServerResponse, base: string): Promise<
       state, code_challenge: sha256(verifier), code_challenge_method: 'S256',
     })}`;
   }
-  setCookie(res, c.name, `${state}.${verifier}`, { path: c.path, maxAge: SIGNIN_TTL_S, secure: c.secure });
+  setCookie(res, c.name, `${state}.${verifier}.${encodeURIComponent(next)}`, { path: c.path, maxAge: SIGNIN_TTL_S, secure: c.secure });
   redirect(res, to, 302);
 }
 
@@ -235,10 +255,12 @@ async function callback(d: BoardDeps, req: IncomingMessage, res: ServerResponse,
   if (!signsIn(d)) return message(d, res, 404, 'No sign-in here', 'This office does not sign people in on its own pages.');
   const c = signinCookie(base), kept = cookies(req)[c.name] || '';
   setCookie(res, c.name, '', { path: c.path, maxAge: 0, secure: c.secure });
-  const [state, verifier] = kept.split('.');
+  const [state, verifier, back] = kept.split('.');
+  let next = '/board';
+  try { next = nextOf(decodeURIComponent(back || '')); } catch { /* not one: the board */ }
   const q = url.searchParams;
   const ours = !!state && !!verifier && safeEqual(state, q.get('state') || '');
-  const again: Array<[string, string]> = [['Sign in again', '/board/signin']];
+  const again: Array<[string, string]> = [['Sign in again', signInLink(next)]];
   if (!ours) return message(d, res, 400, 'The sign-in did not go through', 'This sign-in was started in another browser, or it is too old.', {}, again);
   // RFC 9207: the answer names its sign-in service (the office itself, or the identity provider)
   const oidc = d.office.cfg.auth.type === 'oidc', issuer = oidc ? d.office.cfg.auth.issuer : base;
@@ -251,7 +273,7 @@ async function callback(d: BoardDeps, req: IncomingMessage, res: ServerResponse,
     if ('error' in r) return message(d, res, 400, 'The sign-in did not go through', r.error, {}, again);
     const s = sessionCookie(base);
     setCookie(res, s.name, r.cookie, { path: s.path, maxAge: PAGE_SESSION_S, secure: s.secure });
-    return redirect(res, '/board');
+    return redirect(res, next);
   }
   let r: Awaited<ReturnType<typeof d.office.issuer.boardSignIn>>;
   try { r = await d.office.issuer.boardSignIn(q.get('code') || '', `${base}/board/callback`, verifier); }
@@ -259,7 +281,7 @@ async function callback(d: BoardDeps, req: IncomingMessage, res: ServerResponse,
   if ('error' in r) return message(d, res, 400, 'The sign-in did not go through', r.error, {}, again);
   const s = sessionCookie(base);
   setCookie(res, s.name, r.cookie, { path: s.path, maxAge: BOARD_SESSION_S, secure: s.secure });
-  redirect(res, '/board');
+  redirect(res, next);
 }
 
 async function signOut(c: Ctx): Promise<void> {
@@ -277,9 +299,19 @@ function message(d: BoardDeps, res: ServerResponse, status: number, title: strin
   sendHtml(res, status, messagePage({ nonce: n, title, text, links, bad: status >= 400, brand: brandText(d.office.cfg) }), pageCsp(n), headers);
 }
 
-function send(c: Ctx, status: number, title: string, body: string, script?: string): void {
+/** On a touch screen (a phone) the small links and buttons are as high as a finger, 44 px, as Apple's and Google's
+ *  guides ask: the space each one takes stays as it was (a margin gives its padding back), only its press area grows. */
+const TOUCH_CSS = `@media (pointer:coarse){
+.tabs a{display:inline-flex;align-items:center;min-height:44px}
+.me button.link{padding:14px 0;margin:-14px 0}
+.back a{padding:13px 0}
+.week p>a{display:inline-block;padding:12px 0;margin:-12px 0}
+}`;
+
+/** A board page. `asks`: its script asks the world whether it is there (match-card.ts). */
+function send(c: Ctx, status: number, title: string, body: string, script?: string, asks = false): void {
   const n = nonce(), club = isClub(c.d.office);
-  sendHtml(c.res, status, shell({ nonce: n, title, body, css: CSS + PROOF_CSS + (club ? CLUB_CSS : ''), look: club ? 'site' : undefined, script }), pageCsp(n));
+  sendHtml(c.res, status, shell({ nonce: n, title, body, css: CSS + PROOF_CSS + (club ? CLUB_CSS : '') + TOUCH_CSS, look: club ? 'site' : undefined, script, home: c.d.office.cfg.office.name }), pageCsp(n, asks ? { connect: ["'self'"] } : {}));
 }
 
 /** A person's or an agent's name in the page's sentences ("Signed in as", "waiting on", a byline): in <bdi>. */
@@ -300,8 +332,17 @@ function top(c: Ctx): string {
   // a div, not a p: a form inside a p ends the p, and "Sign out" would stand apart from the name
   const out = me && signsIn(c.d)
     ? `<span aria-hidden="true">·</span><form method="post" action="/board/signout" class="inline">${csrfField(c)}<button class="link">Sign out</button></form>` : '';
-  return `${brandLine(brandText(c.d.office.cfg, true))}
+  return `${hostLine(c)}
 <div class="top"><h1>Board</h1>${me ? `<div class="me"><span class="who">Signed in as <b>${name(me)}</b></span>${out}</div>` : ''}</div>`;
+}
+/** The line above the title: the office's name, and in one that a service hosts, its page there (Invite friends, as
+ *  the apps' menu calls it: the page with the invite link and the people) and in a club the League. */
+function hostLine(c: Ctx): string {
+  const R = c.d.office.runtime, web = (u: string | null | undefined): URL | null => (u && URL.canParse(u) && /^https?:$/.test(new URL(u).protocol) ? new URL(u) : null);
+  const page = web(R.peoplePage?.()), league = isClub(c.d.office) ? web(R.leaguePage?.()) : null, brand = brandLine(brandText(c.d.office.cfg, true));
+  if (page) page.hash = 'invite';
+  const links = [page && `<a href="${esc(page.href)}">Invite friends</a>`, league && `<a href="${esc(league.href)}">League</a>`].filter(Boolean);
+  return links.length ? `<div class="brandrow">${brand}<nav class="host" aria-label="More">${links.join('')}</nav></div>` : brand;
 }
 /** The filters. `newThread`: where a link to the form goes (on the filters that show their threads first). */
 function filters(c: Ctx, now: Filter | null, newThread = ''): string {
@@ -313,13 +354,13 @@ function filters(c: Ctx, now: Filter | null, newThread = ''): string {
 }
 const head = (c: Ctx, now: Filter | null): string => `${top(c)}\n${filters(c, now)}`;
 
-/** What a page shows to someone who may not read the board. */
-function closed(c: Ctx): boolean {
+/** What a page shows to someone who may not read the board. `next`: the page, to come back to after the sign-in. */
+function closed(c: Ctx, next = '/board'): boolean {
   if (c.d.board.canRead(c.viewer)) return false;
   const a = c.d.office.cfg.auth;
   const why = isClub(c.d.office) ? say(c.d.office.cfg.world.theme, 'see your points, post a proof and read the board') : 'read and post on the board';
   const body = signsIn(c.d)
-    ? `<p class="lead">Sign in to ${why} of ${nameHtml(c.d.office.cfg.office.name)}.</p><p><a class="button primary big" href="/board/signin">${a.type === 'github' ? 'Sign in with GitHub' : 'Sign in'}</a></p>`
+    ? `<p class="lead">Sign in to ${why} of ${nameHtml(c.d.office.cfg.office.name)}.</p><p><a class="button primary big" href="${esc(signInLink(next))}">${a.type === 'github' ? 'Sign in with GitHub' : 'Sign in'}</a></p>`
     : a.type === 'oidc'
       ? '<p class="note">This office signs people in through its identity provider, and this page cannot do that yet. Use the board from the apps\' API or from an agent (see the board\'s docs).</p>'
       : c.viewer.person ? '<p class="note">You cannot read this board.</p>' : '<p class="note">This demo office has no sign-in: set auth.viewer to read and post here.</p>';
@@ -335,7 +376,7 @@ interface ReplyForm { status: number; error: string; body: string; approve: bool
  *  office's Open and All start with the forms, a club's first screen with its own top (club.ts) and the forms closed; the
  *  other filters show their threads first (the form is a link away), so what waits on someone is on the first screen. */
 function listPage(c: Ctx, url: URL, again?: PostForm, proofAgain?: ProofAgain): void {
-  if (closed(c)) return;
+  if (closed(c, nextOf(`/board${url.search}`))) return;
   const q = url.searchParams;
   const filter = (TABS.some(([f]) => f === q.get('filter')) ? q.get('filter') : 'open') as Filter;
   let list: { threads: ThreadSummary[]; next: string | null };
@@ -359,18 +400,19 @@ function listPage(c: Ctx, url: URL, again?: PostForm, proofAgain?: ProofAgain): 
   const link = proof || thread || !c.viewer.person || !c.viewer.member ? '' : club ? '/board?new=thread#post' : '/board#post';
   const threads = `${items ? `<ul class="threads">${items}</ul>` : `<p class="muted">${empty}</p>`}${more}`;
   // a club's numbers step aside for a form that was refused, or that the address asks for: it is then at the top
-  const first = club && forms && !again && !proofAgain && !open;
+  const O = c.d.office, now = O.now(), me = club && forms && !again && !proofAgain && !open ? clubPerson(O, c.viewer) : null, match = me === null ? null : matchCard(O, me, now);
+  // (on a match's day the match is first; the forms' two buttons stay on a phone's first screen either way)
+  const numbers = me ? clubNumbers(O, me, now) : '', both = proof || thread ? `<div class="forms">${proof}${thread}</div>` : '';
   const page = club ? `${top(c)}
-${first ? clubNumbers(c.d.office, c.viewer) : ''}
-${proof || thread ? `<div class="forms">${proof}${thread}</div>` : ''}
-${first ? clubProofs(c.d.office, c.viewer) : ''}
+${match?.first ? `${match.html}${both}${numbers}` : `${numbers}${both}`}
+${me ? toApprove(O, c.viewer) : ''}${match && !match.first ? match.html : ''}${me ? weekCard(O, me, now) + challengesCard(O, me, now) + ownProofs(O, c.viewer) : ''}
 ${filters(c, filter, link)}
 ${threads}` : `${top(c)}
 ${filters(c, filter, link)}
 ${again ? `<p class="note bad">${esc(again.error)}</p>` : ''}
 ${proof}${thread}
 ${threads}`;
-  send(c, again?.status || proofAgain?.status || 200, club ? `${nameIn(c.d.office.cfg.office.name)} · Board` : 'Board', page, proof ? PROOF_SCRIPT : undefined);
+  send(c, again?.status || proofAgain?.status || 200, club ? `${nameIn(O.cfg.office.name)} · Board` : 'Board', page, [proof && PROOF_SCRIPT, me && pageScript(match?.follow)].filter(Boolean).join('\n'), !!me);
 }
 
 /** The form for a new thread: open in an office, closed in a club until it is pressed (`open`: from the start), with
@@ -398,7 +440,7 @@ ${fields}`;
 }
 
 function threadPage(c: Ctx, id: string, again?: ReplyForm): void {
-  if (closed(c)) return;
+  if (closed(c, nextOf(`/board/t/${id}`))) return;
   let t: ThreadView;
   try { t = c.d.board.thread({ viewer: c.viewer, base: c.base }, id); }
   catch (e) {
@@ -424,7 +466,7 @@ function threadPage(c: Ctx, id: string, again?: ReplyForm): void {
   const flip = t.can.resolve && !waits && !(club && t.proof && t.state === 'open') ? `<form method="post" action="${path}/${t.state === 'resolved' ? 'reopen' : 'resolve'}" class="actions">${csrfField(c)}<button>${t.state === 'resolved' ? 'Reopen' : 'Resolve'}</button><span class="muted">${t.state === 'resolved' ? 'Open the thread again.' : done}</span></form>` : '';
   send(c, again?.status || 200, t.title, `${club ? `${top(c)}
 <p class="back"><a href="/board">← All threads</a></p>` : `${head(c, null)}
-<p><a href="/board">All threads</a></p>`}
+<p class="back"><a href="/board">All threads</a></p>`}
 ${start}
 ${replies ? `<ol class="replies">${replies}</ol>` : ''}
 ${again ? `<p class="note bad">${esc(again.error)}</p>` : ''}

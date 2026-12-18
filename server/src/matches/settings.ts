@@ -47,7 +47,7 @@ const COLOUR = /^#[0-9a-fA-F]{6}$/;
 const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const TEAM_ID = /^[a-z0-9][a-z0-9_-]{0,23}$/;
 
-/** The world's theme: office, soccer or padel. The loader (config.ts) takes it out of office.yaml's office.theme (a
+/** The world's theme: office, soccer, padel or school. The loader (config.ts) takes it out of office.yaml's office.theme (a
  *  word, or an object's kind) into cfg.world.theme, and leaves only the look in cfg.office.theme. */
 export function themeOf(cfg: OfficeConfig): string { return cfg.world?.theme ?? 'office'; }
 function worldBlock(cfg: OfficeConfig): Obj { return isObj(cfg.world) ? cfg.world as unknown as Obj : {}; }

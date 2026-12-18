@@ -18,12 +18,24 @@ extends Node
 ##   a provider that is late with its code, or with its settings: in the next office's sign-in they show no code and no page;
 ##     a code that the person left: its provider is asked no more
 ##   the office in a browser: a token that comes after the sign-out is not taken
+##   a world that a hub runs, in an app: signing out forgets the sign-ins to all that hub's worlds on this computer, and
+##     nothing else (the offices, their names, the last one), nor another provider's; the next sign-in at the hub asks
+##     which account (prompt=select_account), on a computer and on Android, until one goes through; an office of its
+##     own, or another hub, is never asked; the sign-in's request carries the question only when asked. A sign-in that
+##     the hub said no to (not in this world, say: perhaps the wrong account) asks at the next one too
+##   the hub ends that sign-in too (its revocation endpoint, the refresh token in the request's body only): the sign-out
+##     does not wait for its answer, a no from it changes nothing of the sign-out, and the log says so without the token;
+##     a provider that names no revocation endpoint is asked nothing, nor any provider for an office of its own
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_sign_out.tscn      (TEST_VERBOSE=1 prints every check)
 
 const FakeOffice := preload("res://tests/fake_office.gd")
+const LogCount := preload("res://tests/log_count.gd")
 const A := "https://a.example.com"
 const B := "https://b.example.com"
+const A2 := "https://a2.example.com"       ## another world of the hub of A (_a_hosted_world)
+const HUB := "https://hub.example.com"
+const OFFICES := "user://test_sign_out_offices.cfg"
 
 var _checks := 0
 var _failed := 0
@@ -51,6 +63,7 @@ func _ready() -> void:
 	await _another_office()
 	await _late_answers()
 	await _a_store_that_cannot_erase()
+	await _a_hosted_world()
 	Link.oidc = _oidc
 	for owes: String in ["its feed, as it opens", "an update", "a renewal, and an update that it refused"]:
 		for then: String in ["opens", "has its sign-in renewed", "has its sign-in page open"]:
@@ -62,6 +75,8 @@ func _ready() -> void:
 		await _a_late_page(how)
 	await _a_code_that_was_left()
 	await _in_a_browser()
+	await _ended_at_the_hub()
+	await _the_question_in_the_request()
 	print("test_sign_out: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	AppQuit.quit(get_tree(), 1 if _failed > 0 else 0)
 
@@ -459,6 +474,228 @@ func _in_a_browser() -> void:
 	await _leave([a])
 
 
+## Sign out in a world that a hub runs, in an app, with the app's own OidcClient: the hub's revocation endpoint (its
+## metadata's) is asked to end the sign-in, with the refresh token in the request's body only, and the sign-out does not
+## wait for the answer. A no from the hub changes nothing of the sign-out, and the log says so without the token. A
+## provider that names no revocation endpoint is asked nothing.
+func _ended_at_the_hub() -> void:
+	var was := Link.offices_file
+	Link.offices_file = OFFICES
+	for how: String in ["answers later", "says no", "names no revocation endpoint"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(OFFICES))
+		var a := LateOffice.new("a")
+		var meta := {"issuer": a.url, "authorization_endpoint": a.url + "/authorize", "token_endpoint": a.url + "/token"}
+		if how != "names no revocation endpoint":
+			meta["revocation_endpoint"] = a.url + "/revoke"
+		a.answers("/.well-known/agent-office", FakeOffice.json(a.discovery({"type": "oidc", "issuer": a.url,
+			"client_id": "app"}).merged({"hub": a.url + "/"})))
+		a.answers("/.well-known/openid-configuration", FakeOffice.json(meta))
+		a.answers("/revoke", FakeOffice.silent() if how == "answers later" else FakeOffice.json(
+			{"error": "temporarily_unavailable"}, "503 Service Unavailable"))
+		_fresh({a.url: "rt-a"})
+		_eq((await Link.open(a.url))["ok"], true, "%s: the hub's world is open" % how)
+		_check(not Link.hub().is_empty() and Link._tokens.get("refresh_token") == "rt-a", "%s: signed in, at a hub" % how)
+		var logs := LogCount.new()
+		OS.add_logger(logs)
+		Link.sign_out()
+		_eq([Link.state, Link._tokens], ["signed_out", {}], "%s: signed out at once" % how)
+		if how == "names no revocation endpoint":
+			await _quiet(0, how)
+			_eq(a.asked("/revoke").size(), 0, "%s: nobody is asked to end the sign-in" % how)
+		else:
+			_check(await _until(func() -> bool: return a.asked("/revoke").size() == 1), "%s: the hub is asked to end it" % how)
+			var r := String(a.asked("/revoke")[0]) if a.asked("/revoke").size() == 1 else ""
+			var head := r.get_slice("\r\n\r\n", 0)
+			_check(head.begins_with("POST /revoke ") and head.to_lower().contains(
+				"content-type: application/x-www-form-urlencoded") and not head.contains("rt-a"),
+				"%s: a form, and the token is not in its address or head (%s)" % [how, head.get_slice("\r\n", 0)])
+			_eq(_query("?" + r.get_slice("\r\n\r\n", 1)), {"token": "rt-a", "token_type_hint": "refresh_token",
+				"client_id": "app"}, "%s: the refresh token, in the body (RFC 7009)" % how)
+			if how == "answers later":
+				await _let_go()
+				_eq([Link.state, _store.holds], ["signed_out", {}], "%s: the sign-out is done before the hub answers" % how)
+				a.pays("/revoke", FakeOffice.plain("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
+			await _quiet(0, how)
+		await _let_go()
+		OS.remove_logger(logs)
+		_eq([Link.state, _store.holds], ["signed_out", {}], "%s: signed out, and nothing is kept" % how)
+		_eq(logs.seen(true, "the hub did not end the sign-in").size(), 1 if how == "says no" else 0,
+			"%s: the log says so when the hub said no" % how)
+		_eq(logs.seen(true, "rt-a").size() + logs.seen(false, "rt-a").size(), 0, "%s: never with the token" % how)
+		await _leave([a])
+	Link.discovery = {}
+	Link.offices_file = was
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(OFFICES))
+
+
+## Link in a world that the hub at `issuer` runs (its discovery names the hub's page there), or in an office with a
+## provider of its own (any other `issuer`): as open() leaves it.
+func _at(office: String, issuer: String) -> void:
+	Link.base = office
+	Link._auth = {"type": "oidc", "issuer": issuer, "client_id": "app"}
+	Link.discovery = {"hub": issuer + "/"} if issuer.begins_with("https://hub") else {}
+
+
+## The providers whose next sign-in asks which account, as the offices file says.
+func _asking() -> Variant:
+	var cf := ConfigFile.new()
+	cf.load(OFFICES)
+	return cf.get_value("app", "ask_account") if cf.has_section_key("app", "ask_account") else null
+
+
+## A world that a hub runs, in an app: Sign out (the menu's, in a hosted world).
+func _a_hosted_world() -> void:
+	var was := Link.offices_file
+	Link.offices_file = OFFICES
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(OFFICES))
+	_fresh({A: "rt-a", A2: "rt-a2", B: "rt-b"})
+	_provider.asked.clear()
+	_provider.revoked.clear()
+	# the app opened all three before: A and A2 are the hub's worlds, B has a provider of its own
+	for o: Array in [[A2, HUB], [B, "https://id.example.com"], [A, HUB]]:
+		_at(o[0], o[1])
+		Link._remember_office()
+	var before := Link.recent_offices()
+	_eq(before.size(), 3, "three offices on this computer")
+	var cf := ConfigFile.new()
+	cf.load(OFFICES)
+	_eq([cf.get_value(A, "issuer", ""), cf.get_value(A2, "issuer", ""), cf.has_section_key(B, "issuer")], [HUB, HUB, false],
+		"the offices file names the provider of the hub's worlds only")
+	_at(A, HUB)
+	Link._take_tokens(_tokens("alice"))
+	await _let_go()
+	_provider.revoke_waits = true   # the hub answers only at the end: the sign-out does not wait for it
+	Link.sign_out()
+	_eq([Link.state, Link._tokens], ["signed_out", {}], "signed out")
+	_eq(_provider.revoked, ["rt-alice"], "the hub is asked to end this sign-in, with its refresh token")
+	await _let_go()
+	_eq(_store.holds, {B: "rt-b"}, "the sign-ins to the hub's two worlds are forgotten; the other provider's stays")
+	_eq([Link.recent_offices(), Link.last_office()["url"]], [before, A],
+		"nothing else: the offices, their names and the last one")
+	_eq(_asking(), PackedStringArray([HUB]), "the next sign-in at the hub asks which account")
+	_provider.revoke_waits = false
+	_provider.go.emit()
+	# it asks on a computer (the browser) and on Android (a Custom Tab), at any world of the hub
+	_at(A2, HUB)
+	await Link._sign_in(true)
+	var si := PhoneStandIn.new()
+	PhoneKit.use(si)
+	_at(A, HUB)
+	Link._auth["app_redirect"] = true
+	await Link._sign_in(true)
+	PhoneKit.use(null)
+	si.free()
+	_eq(_provider.asked, [["browser", "select_account"], ["app", "select_account"]],
+		"the next sign-ins at the hub ask which account")
+	# never an office of its own (also one whose provider has that address but names no hub), nor another hub's world
+	_provider.asked.clear()
+	_at("https://own.example.com", "https://id.example.com")
+	await Link._sign_in(true)
+	_at("https://own.example.com", HUB)
+	Link.discovery = {}
+	await Link._sign_in(true)
+	_at("https://c.example.com", "https://hub2.example.com")
+	await Link._sign_in(true)
+	_eq(_provider.asked, [["browser", ""], ["browser", ""], ["browser", ""]], "no other office asks")
+	# a sign-in at the hub that goes through: the person chose, and the next one asks no more
+	_provider.asked.clear()
+	_provider.signs_in = _tokens("bob")
+	_at(A2, HUB)
+	_eq((await Link._sign_in(true))["ok"], true, "the person signs in")
+	_provider.signs_in = {}
+	_eq(_asking(), null, "the question is answered")
+	_at(A, HUB)
+	await Link._sign_in(true)
+	_eq(_provider.asked, [["browser", "select_account"], ["browser", ""]], "and the next sign-in at the hub answers at once")
+	await _let_go()
+	_eq(_store.holds, {A2: "rt-bob", B: "rt-b"}, "the new sign-in is kept")
+	# the hub says no to the account (an account that is not in the world, perhaps the wrong one): the next one asks,
+	# on a computer and on Android; another refusal (the person closed the page), or another office's, asks nothing
+	_provider.asked.clear()
+	for how: String in ["browser", "app"]:
+		var kit := PhoneStandIn.new() if how == "app" else null
+		PhoneKit.use(kit)
+		_at(A, HUB)
+		Link._auth["app_redirect"] = how == "app"
+		_provider.denies = false
+		await Link._sign_in(true)
+		_eq(_asking(), null, "%s: a sign-in that did not go through asks nothing" % how)
+		_provider.denies = true
+		await Link._sign_in(true)
+		_eq(_asking(), PackedStringArray([HUB]), "%s: the hub said no to the account: the next sign-in asks which" % how)
+		_provider.signs_in = _tokens("bob")
+		await Link._sign_in(true)
+		_provider.signs_in = {}
+		await _let_go()
+		Link.keychain.forget(A)
+		PhoneKit.use(null)
+		if kit != null:
+			kit.free()
+	_eq(_provider.asked, [["browser", ""], ["browser", ""], ["browser", "select_account"],
+		["app", ""], ["app", ""], ["app", "select_account"]], "the questions")
+	_at("https://own.example.com", "https://id.example.com")
+	await Link._sign_in(true)
+	_provider.denies = false
+	_eq(_asking(), null, "an office of its own: a no asks nothing")
+	_provider.revoked.clear()
+	Link._take_tokens(_tokens("own"))
+	Link.sign_out()
+	await _let_go()
+	_eq([Link.state, _provider.revoked], ["signed_out", []], "an office of its own: its sign-out asks no provider")
+	Link.close()
+	Link.discovery = {}
+	Link.offices_file = was
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(OFFICES))
+
+
+## The sign-in's request carries the question only when it is asked: in the browser on a computer, in a Custom Tab on
+## Android (OidcClient.sign_in, sign_in_app); the rest of the request is as before.
+func _the_question_in_the_request() -> void:
+	var auth := {"issuer": HUB, "client_id": "w-u1-app"}
+	_oidc._meta = {"issuer": HUB, "authorization_endpoint": HUB + "/oauth/authorize", "token_endpoint": HUB + "/oauth/token"}
+	_oidc._meta_for = HUB
+	var si := PhoneStandIn.new()
+	var kit := PhoneKit.use(si)
+	for how: String in ["browser", "app"]:
+		for prompt: String in ["select_account", ""]:
+			var what := "%s, %s" % [how, prompt if not prompt.is_empty() else "no question"]
+			_pages.clear()
+			var done := [false]
+			var run := func() -> void:
+				if how == "browser":
+					await _oidc.sign_in(auth, "a world", prompt)
+				else:
+					await _oidc.sign_in_app(auth, kit, prompt)
+				done[0] = true
+			run.call()
+			_check(await _until(func() -> bool: return _pages.size() == 1), "%s: the page opened" % what)
+			var q := _query(_pages[0] if not _pages.is_empty() else "")
+			_eq(q.get("prompt", ""), prompt, "%s: the question" % what)
+			_eq([q.get("client_id"), q.get("response_type"), q.get("code_challenge_method"), q.get("redirect_uri", "").begins_with(
+				"dev.agentontheboard.client:/" if how == "app" else "http://127.0.0.1:")], ["w-u1-app", "code", "S256", true],
+				"%s: the rest of the request" % what)
+			_oidc.cancel()
+			_check(await _until(func() -> bool: return done[0]), "%s: it ends" % what)
+	PhoneKit.use(null)
+	si.free()
+	_oidc._meta = {}
+	_oidc._meta_for = ""
+	# what comes back: only access_denied is a no to the account
+	var back := "dev.agentontheboard.client:/oauth/callback"
+	for e: Array in [["access_denied", true], ["invalid_request", false], ["server_error", false]]:
+		var r := OidcClient.app_return(back + "?error=%s&error_description=Why.&state=s1&iss=%s" % [e[0], HUB.uri_encode()], back,
+			"s1", HUB)
+		_eq([r["ok"], r.get("denied"), r["error"]], [false, e[1], "The sign-in did not go through: Why."], "%s comes back" % e[0])
+
+
+## A page's query: name -> value.
+static func _query(url: String) -> Dictionary:
+	var out := {}
+	for kv: String in url.get_slice("?", 1).split("&", false):
+		out[kv.get_slice("=", 0).uri_decode()] = kv.get_slice("=", 1).uri_decode()
+	return out
+
+
 ## The app waits for `n` answers more, and it had some frames to act on the last one that came.
 func _quiet(n: int, what: String) -> void:
 	var frames := [0]
@@ -578,6 +815,11 @@ class Provider extends OidcClient:
 	var wait := false
 	var answer := {}
 	var pages := 0   ## sign-in pages that it was asked to open
+	var asked: Array = []   ## each page's [how ("browser" or "app"), its prompt]
+	var signs_in := {}      ## the tokens of a sign-in on a page that goes through; {}: none does
+	var denies := false     ## a sign-in on a page that does not go through: the provider said no to the account
+	var revoked := []          ## the refresh tokens that it was asked to end (revoke), in order
+	var revoke_waits := false  ## revoke() answers once `go` comes
 
 	func metadata(_issuer: String) -> Dictionary:
 		return {"ok": true, "error": "", "meta": {}}
@@ -587,8 +829,27 @@ class Provider extends OidcClient:
 			await go
 		return answer
 
-	func sign_in(_auth: Dictionary, _office := "") -> Dictionary:
+	func revoke(_auth: Dictionary, refresh_token: String) -> Dictionary:
+		revoked.append(refresh_token)
+		if revoke_waits:
+			await go
+		return {"ok": true, "error": ""}
+
+	func sign_in(_auth: Dictionary, _office := "", prompt := "") -> Dictionary:
 		pages += 1
+		asked.append(["browser", prompt])
+		return _page()
+
+	func sign_in_app(_auth: Dictionary, _kit: PhoneKit, prompt := "") -> Dictionary:
+		pages += 1
+		asked.append(["app", prompt])
+		return _page()
+
+	func _page() -> Dictionary:
+		if not signs_in.is_empty():
+			return {"ok": true, "error": "", "tokens": signs_in}
+		if denies:
+			return {"ok": false, "error": "The sign-in did not go through: You are not in it yet.", "denied": true}
 		return {"ok": false, "error": "No page here."}
 
 

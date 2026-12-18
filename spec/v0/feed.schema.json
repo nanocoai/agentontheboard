@@ -186,6 +186,7 @@
           "description": "Which office layout to draw, from a pack.",
           "properties": {
             "ref": { "$ref": "#/$defs/packRef" },
+            "preferred_ref": { "$ref": "#/$defs/packRef", "description": "Optional alternate layout sharing the same seats and floors. Use the ordinary ref unless the app knows this pair. Skyline Office prefers default:skyline over default:studio." },
             "floors": { "type": "array", "items": { "type": "string" }, "description": "Floor ids to show; default all floors of the layout." },
             "wings": {
               "type": "array",
@@ -253,7 +254,7 @@
             "ask_why": { "type": "boolean", "description": "Members may ask about their own score (action ask_why). Off in a sport world unless its office.yaml turns it on: the answers speak of work." },
             "pull_requests": { "type": "boolean", "description": "False in an office whose only source is its own board: nobody there has a pull request, and a client's words do not speak of one (a match's loser owes a review of the winner's work). Default true." },
             "ambient_banter": { "type": "boolean", "description": "The client's canned lines: catchphrases, card brags, pets' lines, greetings, the lines of idle trips and smacks (default true). False: none of them; events' own text and speech, beats' lines and what the office tells (a smack's wait, a knock's card) still show (docs/model.md, Scenes)." },
-            "idle_trips": { "type": "boolean", "description": "Idle trips of awake people (a visit, the whiteboard, coffee, the terrace, padel, a smoke break) and smacks for show over long waits (default true). False: none of them; people still move for events, beats and what the feed itself shows (a meeting about a long wait, a focus room, the shop)." },
+            "idle_trips": { "type": "boolean", "description": "Idle trips of awake people (a visit, the whiteboard, coffee, the terrace, padel, a smoke break) and smacks for show over long waits (default true). False: none of them; people still move for events, beats and what the feed itself shows (a meeting about a long wait, a focus room, the shop). In the padel club, the soccer club and a classroom it also switches the world's life (practice on court 2, on the pitch or in the classroom's corners, talks and trips while people wait): false puts everyone where their presence says." },
             "event_scenes": { "type": "boolean", "description": "A fuller staging of events (default false): an approval walks to the target's desk, a reply or a post visits the person it answers, a doc posted or a task created goes to the whiteboard. An event with its own scene or speech gets it even when this is off (docs/model.md, Scenes)." }
           },
           "additionalProperties": { "type": "boolean" }
@@ -268,11 +269,12 @@
           "required": ["theme"],
           "description": "What kind of world this is (docs/model.md, Worlds): its theme, how full it is, and the settings the apps draw with. Older servers send none: the office.",
           "properties": {
-            "theme": { "enum": ["office", "soccer", "padel"], "description": "office: work on GitHub and the board. soccer, padel: a sport world for friends (real activity pays)." },
+            "theme": { "enum": ["office", "soccer", "padel", "school"], "description": "office: work on GitHub and the board. soccer, padel: a sport world for friends (real activity pays). school: a classroom for a class and its teacher, on the office's rules (its board). An app that does not open a theme reads it as office." },
             "max_players": { "type": "integer", "minimum": 1, "description": "People (humans) who may be in the world; none: no limit." },
             "players": { "type": "integer", "minimum": 0, "description": "People (humans) in the world now." },
             "full": { "type": "boolean", "description": "players has reached max_players: nobody new can join." },
             "activity": { "type": "boolean", "description": "The world counts real activity (the sport rules): the apps show the activity HUD (the feed's activity) and offer proof posts on the board." },
+            "teacher": { "type": "string", "description": "A classroom's teacher (theme school): a person's id in people. The others are the class. Only a classroom sends it." },
             "teams": {
               "type": "object",
               "required": ["mode", "list"],
@@ -777,7 +779,7 @@
         },
         "brand": { "type": "string", "$ref": "#/$defs/oneLine" },
         "colors": { "type": "object", "properties": { "face": { "type": "string" }, "rim": { "type": "string" } } },
-        "themes": { "type": "array", "minItems": 1, "items": { "enum": ["office", "soccer", "padel"] }, "description": "The worlds it is for; without it, every world. A world's shop lists only what is for its theme; in a match, worn items of the match's sport are the player's own gear (docs/packs.md, \"Themes\")." }
+        "themes": { "type": "array", "minItems": 1, "items": { "enum": ["office", "soccer", "padel", "school"] }, "description": "The worlds it is for; without it, every world. A world's shop lists only what is for its theme; in a match, worn items of the match's sport are the player's own gear (docs/packs.md, \"Themes\")." }
       }
     },
     "roomState": {

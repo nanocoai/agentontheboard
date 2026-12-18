@@ -15,8 +15,12 @@ extends Node
 ## the tree's shadow. So a mesh that fades casts no shadow, and a copy of it with the pack's own materials, which casts a
 ## shadow and shows nowhere else, stands in for it there: the shadows stay whole.
 ##
-## The materials are exchanged once, as the club is built (dress), before the render pipelines are built and before the
-## web build's first frames: turning the view needs no new shader. Only their two distances change afterwards.
+## The plants get copies of their materials that fade, as the club is built (dress). While nothing fades they wear the
+## pack's own again: a surface that can fade costs the graphics card more in every frame (at the low graphics level, the
+## one weak phones get, 4 to 9 % of a frame in every view of the soccer club). Both kinds are ready before the first
+## frame shows, so a turn of the view needs no new shader: the render pipelines are built with the copies on the plants
+## and the pack's own on their shadows (PipelineWarmer), and the web build, which compiles a shader as it first draws
+## it, draws each kind once behind the page's loading screen, by day also with the evening's lamps on (warm).
 
 ## The packs' materials of what grows (their resource names). A mesh that has one of them is a plant's.
 const GROWS: PackedStringArray = ["leaf_cards", "leaf_core", "hedge", "bark"]
@@ -36,6 +40,10 @@ const WHOLE := 0.001   ## a reach that fades nothing (0 to 0 would be no number)
 var near := 0.0   ## the trees' reach now (metres); 0: nothing fades
 var trees: Array[BaseMaterial3D] = []   ## the materials that fade, one for each of the packs': the trees'
 var low: Array[BaseMaterial3D] = []     ## and the low plants'
+var fading := true   ## the plants wear the materials that fade (else the pack's own: nothing fades now)
+## [a plant's mesh, a surface, what it wore (its override: null for the mesh's own), the copy that fades, the pack's material]
+var _worn: Array = []
+var _warmed := false   ## warm() has drawn both kinds: from then on the plants wear the pack's own while nothing fades
 var _rig: WorldCamera
 var _home := PackedVector3Array()   ## where the camera was last at its view's own place (WorldCamera.place)
 
@@ -83,6 +91,7 @@ func _dress_mesh(mi: MeshInstance3D, made: Array) -> void:
 			var f := m.duplicate() as BaseMaterial3D
 			f.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
 			mine[m] = f
+		_worn.append([mi, s, mi.get_surface_override_material(s), mine[m], m])
 		mi.set_surface_override_material(s, mine[m])
 
 
@@ -117,6 +126,8 @@ static func reach(off: float, dist: float) -> float:
 
 func _set_reach(m: float) -> void:
 	near = m
+	if not _worn.is_empty() and _warmed:
+		_wear(m > 0.0)
 	for f in trees:
 		_fade(f, m)
 	for f in low:
@@ -126,3 +137,60 @@ func _set_reach(m: float) -> void:
 func _fade(f: BaseMaterial3D, m: float) -> void:
 	f.distance_fade_min_distance = m * GONE
 	f.distance_fade_max_distance = maxf(m, WHOLE)
+
+
+## Before the club's first frame shows (SportWorld): the web build draws each kind of the plants' materials once, the
+## copies that fade and the pack's own, on small squares in front of `cam`, unseen behind the page's loading screen (it
+## compiles a shader as it first draws it, and the frame that does so waits for it). Then, with the lamps that `evening`
+## turns on (and `more`, a world's own: EveningCycle.warm_lamps) lit at a strength that changes no pixel, the plants in
+## view wear each kind for two frames: a shader is built for the kinds of light on a surface too, and the evening's
+## first frame (the pack's own at rest) and a turn of the view in the evening (the copies) would build theirs. From then
+## on the plants wear the pack's own while nothing fades.
+func warm(cam: Camera3D, evening: EveningCycle = null, more: Array = []) -> void:
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility" and DisplayServer.get_name() != "headless" \
+			and cam != null:
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.02, 0.02)
+		var shown: Array[MeshInstance3D] = []
+		for m: Material in kinds():
+			var q := MeshInstance3D.new()
+			q.mesh = quad
+			q.material_override = m
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			q.position = Vector3(0.0, 0.0, -(cam.near + 0.5))
+			cam.add_child(q)
+			shown.append(q)
+		for i in 2:
+			await RenderingServer.frame_post_draw
+		for q in shown:
+			q.queue_free()
+		if evening != null:   # with the lamps on: the copies that fade (worn until now), then the pack's own
+			await evening.warm_lamps(more, [func() -> void: _wear(true), func() -> void: _wear(false)])
+	_warmed = true
+	_wear(near > 0.0)
+
+
+## Each material the plants wear, the copies that fade and the pack's own, once.
+func kinds() -> Array[Material]:
+	var out: Array[Material] = []
+	for w: Array in _worn:
+		for m: Material in [w[3], w[4]]:
+			if not out.has(m):
+				out.append(m)
+	return out
+
+
+## The copy that fades of a plant's surface (null where nothing fades).
+func fading_of(mi: MeshInstance3D, s: int) -> BaseMaterial3D:
+	for w: Array in _worn:
+		if w[0] == mi and int(w[1]) == s:
+			return w[3]
+	return null
+
+
+func _wear(fade: bool) -> void:
+	if fade == fading:
+		return
+	fading = fade
+	for w: Array in _worn:
+		(w[0] as MeshInstance3D).set_surface_override_material(int(w[1]), w[3] if fade else w[2])

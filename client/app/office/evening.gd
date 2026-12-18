@@ -400,15 +400,21 @@ func set_glow_boost(v: float) -> void:
 ## build their pipelines ahead: PipelineWarmer); without this, the frame where the evening starts builds the spot-light
 ## shaders of every surface in view at once (one frame of a few hundred ms on the web). The lamps: the cycle's own
 ## (the floodlights) and `more`, lamps that follow the cycle's `changed` (ClubLamps.lights()). Call it when what the
-## evening lights is in the scene; nothing happens without a renderer (headless) or in the evening.
-func warm_lamps(more: Array = []) -> void:
+## evening lights is in the scene; nothing happens without a renderer (headless) or in the evening. Each of `steps`, in
+## turn, changes what is drawn and has two frames of its own while the lamps stay on (NearLeaves.warm: the plants' two
+## kinds of materials): the frame after a call puts the lamps out again, so a second call right after one would have
+## them on for no frame.
+func warm_lamps(more: Array = [], steps: Array[Callable] = []) -> void:
 	if not _compat or DisplayServer.get_name() == "headless":
 		return
 	var lit := light_up(_lamps + more)
 	if lit.is_empty():
 		return
-	for i in 2:
-		await RenderingServer.frame_post_draw
+	for k in maxi(1, steps.size()):
+		if k < steps.size():
+			steps[k].call()
+		for i in 2:
+			await RenderingServer.frame_post_draw
 	put_back(lit)
 	_applied = -1.0   # the next frame applies m again (a switch may have begun meanwhile), and tells `changed`
 

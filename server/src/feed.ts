@@ -41,10 +41,16 @@ const SPORT_OFF: ReadonlySet<string> = new Set(['ask_why']);
  *  here offers yet (spec/docs/transport.md, "Messages": off by default). Whoever adds them gets this rule with them,
  *  not the other features' "on unless office.yaml turns it off". */
 const OFF_UNLESS_NAMED: ReadonlySet<string> = new Set(['messages']);
+/** Features a classroom (the school) has off unless its office.yaml turns them on, as its demo has them
+ *  (client/demo/school.json): cards to collect, games between people, focus rooms, smacks and Ask why are an office's or
+ *  a club's, not a class's. */
+const SCHOOL_OFF: ReadonlySet<string> = new Set(['collectibles', 'matches', 'focus_rooms', 'smack', 'ask_why']);
 export function featureOn(office: Office, f: string): boolean {
   const set = office.cfg.office.features?.[f];
   if (OFF_UNLESS_NAMED.has(f)) return set === true;
-  return set === undefined && SPORT_OFF.has(f) && office.cfg.rules.preset === 'sport' ? false : set !== false;
+  if (set !== undefined) return set !== false;
+  if (SPORT_OFF.has(f) && office.cfg.rules.preset === 'sport') return false;
+  return !(SCHOOL_OFF.has(f) && office.cfg.world.theme === 'school');
 }
 
 /** Opaque client ids: events by sequence number, waits by a hash of their source id. */
@@ -64,11 +70,17 @@ function officeDoc(ctx: FeedCtx): Doc {
   const o = ctx.office.cfg.office, cfg = ctx.office.cfg;
   const features: Record<string, boolean> = {};
   for (const f of FEATURES) features[f] = featureOn(ctx.office, f);
-  if (cfg.world.theme === 'office' && !hasPullRequests(cfg)) features.pull_requests = false;
+  // an office (or a classroom, on the office's rules) without pull requests says so: the apps leave their words out
+  if ((cfg.world.theme === 'office' || cfg.world.theme === 'school') && !hasPullRequests(cfg)) features.pull_requests = false;
   for (const [k, v] of Object.entries(o.features || {})) features[k] = v;
   return clean({
     id: o.id, name: o.name, timezone: o.timezone, ...officeClock(ctx.now, o.timezone), work_hours: o.work_hours,
-    theme: o.theme, world: worldDoc(ctx.office), layout: o.layout, packs: packList(cfg, ctx.base),
+    theme: o.theme, world: worldDoc(ctx.office),
+    // A pre-Skyline client draws an empty floor for an unknown office. Both offices have identical
+    // seat and floor IDs, so the original Studio is always a usable fallback. Sports already fall back.
+    layout: cfg.world.theme === 'office' && o.layout.ref === 'default:skyline'
+      ? { ...o.layout, ref: 'default:studio', preferred_ref: o.layout.ref } : o.layout,
+    packs: packList(cfg, ctx.base),
     levels: cfg.rules.levels.map((l) => ({ xp: l.xp, name: l.name })),
     currency: o.currency, features, links: o.links, rules: rulesDoc(cfg),
   });

@@ -251,7 +251,9 @@ func close() -> void:
 
 
 ## Forgets this office's sign-in on this computer and closes the connection. The office in a browser ends the page's
-## sign-in at the office too (and with it the tokens it gave and the live socket).
+## sign-in at the office too (and with it the tokens it gave and the live socket). An app in a world that a hub runs
+## forgets its sign-ins to all that hub's worlds, and the next sign-in there asks which account (_sign_out_of_hub); the
+## hub ends this world's sign-in too, while the app goes on (_end_at_hub).
 func sign_out() -> void:
 	if play and not base.is_empty() and _auth.get("type") == "oidc":
 		# the socket closes first: the office closing it for this sign-out must not read as a sign-in that ended
@@ -268,10 +270,25 @@ func sign_out() -> void:
 		_set_state("signed_out", "You signed out.")
 		return
 	if not base.is_empty():
+		if not hub().is_empty():
+			_end_at_hub(String(_tokens.get("refresh_token", "")))   # not awaited: the sign-out does not wait for the hub
+			_sign_out_of_hub()
 		keychain.forget(_account())
 	_tokens = {}
 	close()
 	_set_state("signed_out", "You signed out.")
+
+
+## Signing out of a world that a hub runs, in an app: the hub ends this sign-in too (OidcClient.revoke, RFC 7009), so
+## the refresh token that the app forgets works nowhere any more. Best effort: the sign-out does not wait for the
+## answer, and a no, or none, only says so in the log, never with the token. The sign-ins to the hub's other worlds are
+## only forgotten here: a read of each from the store would take a second or two on Windows.
+func _end_at_hub(refresh_token: String) -> void:
+	if refresh_token.is_empty():
+		return
+	var r: Dictionary = await oidc.revoke(_auth, refresh_token)
+	if not r["ok"]:
+		push_warning("office: the hub did not end the sign-in: %s" % String(r["error"]).left(200))
 
 
 ## Whether the open office signs people in (an oidc office): the office in a browser then offers Sign out.
@@ -587,16 +604,20 @@ func _sign_in(interactive: bool) -> Dictionary:
 	if not interactive:
 		return {"ok": false, "needs_sign_in": true, "error": ("Your sign-in to %s has ended. Sign in again to open it."
 			if ended else "Sign in to %s to open it.") % office_where()}
+	var prompt := "select_account" if _asks_account() else ""
 	if PhoneKit.kit().has_plugin() and _auth.get("app_redirect") == true:
 		# Android, and the provider takes the app's own return address: a Custom Tab that comes back to the app
 		_set_state("signing_in", "Sign in to %s…" % office_where())
-		var a: Dictionary = await oidc.sign_in_app(_auth, PhoneKit.kit())
+		var a: Dictionary = await oidc.sign_in_app(_auth, PhoneKit.kit(), prompt)
 		if gen != _generation:
 			return left
 		if not a["ok"]:
 			Bench.milestone("sign_in_failed", {"how": "app", "why": a["error"]})
+			if a.get("denied", false):
+				_ask_next()
 			return {"ok": false, "error": a["error"], "needs_sign_in": true, "problem": "sign_in_failed"}
 		_take_tokens(a["tokens"])
+		_account_chosen()
 		Bench.milestone("signed_in", {"how": "app"})
 		back_from_browser.emit()
 		return {"ok": true}
@@ -611,6 +632,7 @@ func _sign_in(interactive: bool) -> Dictionary:
 			return left
 		if c["ok"]:
 			_take_tokens(c["tokens"])
+			_account_chosen()
 			Bench.milestone("signed_in", {"how": "code"})
 			back_from_browser.emit()
 			return {"ok": true}
@@ -620,13 +642,16 @@ func _sign_in(interactive: bool) -> Dictionary:
 		# the provider does not let this office's client sign in with a code: the browser, as on a computer
 		Bench.milestone("code_refused", {"why": c["error"]})
 	_set_state("signing_in", "Sign in to %s in your browser…" % office_where())
-	var s: Dictionary = await oidc.sign_in(_auth, office_where())
+	var s: Dictionary = await oidc.sign_in(_auth, office_where(), prompt)
 	if gen != _generation:
 		return left
 	if not s["ok"]:
 		Bench.milestone("sign_in_failed", {"how": "browser", "why": s["error"]})
+		if s.get("denied", false):
+			_ask_next()
 		return {"ok": false, "error": s["error"], "needs_sign_in": true, "problem": "sign_in_failed"}
 	_take_tokens(s["tokens"])
+	_account_chosen()
 	Bench.milestone("signed_in", {"how": "browser"})
 	back_from_browser.emit()
 	return {"ok": true}
@@ -653,10 +678,10 @@ func open_sign_in_page() -> void:
 
 
 ## A sign-in page is open in the browser. On a phone the app may be closed behind it: SignInNote has what the next start
-## needs.
+## needs (in a world that a hub runs, its provider too: a no to the account there asks which at the next sign-in).
 func _note_sign_in() -> void:
 	if PhoneKit.kit().has_plugin() or OS.has_feature("mobile"):
-		SignInNote.write(base, office_name(), oidc.state_out(), _again)
+		SignInNote.write(base, office_name(), oidc.state_out(), _again, _issuer() if not hub().is_empty() else "")
 		_noted = true
 
 
@@ -863,7 +888,94 @@ func _remember_office() -> void:
 	cf.set_value("app", "last", base)
 	cf.set_value(base, "name", office_name())
 	cf.set_value(base, "at", Time.get_unix_time_from_system())
+	if not hub().is_empty():
+		cf.set_value(base, "issuer", _issuer())   # a sign-out of a hub's world finds the hub's other worlds by it
+	elif cf.has_section_key(base, "issuer"):
+		cf.erase_section_key(base, "issuer")
 	cf.save(offices_file)
+
+
+## The provider that signs people in to the open office ("" for none).
+func _issuer() -> String:
+	return String(_auth.get("issuer", "")).trim_suffix("/") if signs_in() else ""
+
+
+## Signing out of a world that a hub runs, in an app. The hub signs a person in once for all its worlds, so the sign-ins
+## kept on this computer for its other worlds go too (the offices file names the provider of each hub's world that the
+## app opened: _remember_office); nothing else of them. The browser is still signed in at the hub, and would answer for
+## the same account at once: the next sign-in there asks which account (_ask_next).
+func _sign_out_of_hub() -> void:
+	var issuer := _issuer()
+	if issuer.is_empty():
+		return
+	var cf := ConfigFile.new()
+	cf.load(offices_file)
+	for office: String in cf.get_sections():
+		if office != "app" and office != base and String(cf.get_value(office, "issuer", "")) == issuer:
+			keychain.forget(office)
+	_ask_next()
+
+
+## The next sign-in at the hub of this world asks which account (_asks_account), until one goes through: after a
+## sign-out of one of its worlds, and after the hub said no to the account (not in this world, say: it may be the wrong
+## one, and the browser is still signed in as it). Nothing for any other office.
+func _ask_next() -> void:
+	if not hub().is_empty():
+		ask_account_at(_issuer())
+
+
+## The next sign-in at the hub whose provider is `issuer` asks which account (_asks_account), until one goes through:
+## _ask_next, and a no to the account that came back to the app after the phone had ended it (main.gd, from
+## SignInNote.next's ask_account). "" asks nothing.
+func ask_account_at(issuer: String) -> void:
+	issuer = issuer.trim_suffix("/")
+	if play or issuer.is_empty():
+		return
+	var cf := ConfigFile.new()
+	cf.load(offices_file)
+	var asks := _asking(cf)
+	if issuer in asks:
+		return
+	asks.append(issuer)
+	cf.set_value("app", "ask_account", asks)
+	cf.save(offices_file)
+
+
+## Whether the next sign-in asks the provider to let the person choose the account (OpenID Connect's
+## prompt=select_account): in a world that a hub runs, after a sign-out of one of its worlds on this computer, or after
+## the hub said no to the account (_ask_next).
+func _asks_account() -> bool:
+	if play or hub().is_empty():
+		return false
+	var cf := ConfigFile.new()
+	cf.load(offices_file)
+	return _issuer() in _asking(cf)
+
+
+## A sign-in went through in the browser or with a code: the person chose the account, and the next one asks no more.
+func _account_chosen() -> void:
+	var cf := ConfigFile.new()
+	if _issuer().is_empty() or cf.load(offices_file) != OK:
+		return
+	var asks := _asking(cf)
+	var i := asks.find(_issuer())
+	if i < 0:
+		return
+	asks.remove_at(i)
+	if asks.is_empty():
+		cf.erase_section_key("app", "ask_account")
+	else:
+		cf.set_value("app", "ask_account", asks)
+	cf.save(offices_file)
+
+
+## The providers whose next sign-in asks which account.
+static func _asking(cf: ConfigFile) -> PackedStringArray:
+	var v: Variant = cf.get_value("app", "ask_account", PackedStringArray())
+	if v is PackedStringArray:
+		var asks: PackedStringArray = v
+		return asks
+	return PackedStringArray()
 
 
 # --- live socket and polling -----------------------------------------------------------------------------------

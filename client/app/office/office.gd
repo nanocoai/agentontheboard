@@ -3,6 +3,7 @@ extends Node3D
 ## Builds the office from the feed: the layout's floors (from a pack), one character per shown person at their
 ## seat, the camera and the light. Then lets the people act out their presence and the feed's events.
 
+const Skyline := preload("res://app/office/skyline.gd")
 const PackIndex := preload("res://app/office/pack_index.gd")
 ## The pack the app holds whose characters stand in for people whose own character is not here.
 const STAND_IN_PACK := "default"
@@ -26,6 +27,7 @@ var float_text: FloatText
 var dressing: OfficeDressing
 var items: OfficeItems              ## what people bought, in the office
 var party: OfficeParty              ## the fever's lights, neon and glow
+var _skyline: Skyline
 var ambient: OfficeAmbient          ## the room breathes: the clock, the cat, curtains, screens, string lights
 var party_text: PartyText           ## the combo counter and "FEVER!"
 var focus: FocusRooms               ## the focus rooms: renters, doors, plates
@@ -39,6 +41,7 @@ var floors_shown := PackedStringArray()
 var live := false
 var _built := false
 var _when_in: Dictionary = {}         ## what waits for the people (when_in): a name -> the call its last ask gave
+var _primer: Array[RID] = []   ## Temporary lights and probes. Leaving mid-load must release them too.
 var _warm_up := false   ## this start builds render pipelines before what needs them appears (PipelineWarmer.needed)
 var _one_by_one := false   ## this scene's loads come one at a time, as a first start's do (AppQuit.hold_cold)
 var _spread := false    ## to measure: its loads go past the gate, on all threads (--spread-loads=on, Bench)
@@ -74,7 +77,7 @@ func _ready() -> void:
 	# the cast's.
 	await Packs.wait_for(PackedStringArray([ref.split(":")[0]]))
 	var own := WorldTheme.office_layout(office, ref)   # the studio for a world only its own theme opens (the school)
-	_own_layout = own != ref
+	_own_layout = own != ref and own == "default:studio"   # only a fallback ignores the server's selected floors
 	ref = own
 	_check_warm(ref)
 	await _settle_shader_groups()   # the empty office: TAA and SSR
@@ -91,9 +94,7 @@ func _ready() -> void:
 	# the primer it first asked for the floors' pipelines without lightmaps, which no start had built (decision 82).
 	# Not before the floors load: their meshes build pipelines for their baked materials as they load, and the office
 	# never draws with those.
-	var primer := PipelineWarmer.prime(get_world_3d().scenario)
-	await _settle_shader_groups()
-	PipelineWarmer.unprime(primer)
+	await _prime_renderer()
 	# The render pipelines are built before what needs them appears, on a start with nothing cached (decision 81;
 	# _check_warm).
 	if _warm_up:
@@ -101,6 +102,10 @@ func _ready() -> void:
 		# pipelines are built on worker threads while the frames go on; then they appear together.
 		floors_root.visible = false
 	_instance_floors(floor_paths)
+	if ref == "default:skyline":
+		_skyline = Skyline.new()
+		add_child(_skyline)
+		_skyline.prepare(self)
 	var evening := $Evening as EveningCycle
 	evening.setup(layout, PackIndex.pack_dir(layout_pack), floors_root)
 	dressing = OfficeDressing.new()
@@ -109,6 +114,8 @@ func _ready() -> void:
 	dressing.build(layout, _feed_for_floors(), floors_shown)
 	evening.changed.connect(dressing.set_evening)
 	dressing.set_evening(evening.m)
+	if _skyline:
+		_skyline.start(evening, dressing)
 	ambient = OfficeAmbient.new()
 	add_child(ambient)
 	ambient.setup(floors_root, evening)
@@ -271,6 +278,14 @@ func when_in(what: StringName, then: Callable) -> bool:
 		return false
 	_when_in[what] = then
 	return true
+
+
+## Keep these resources on the scene while we wait. A return to the gallery or a quit
+## can remove the scene on either frame, before the normal cleanup runs.
+func _prime_renderer() -> void:
+	_primer = PipelineWarmer.prime(get_world_3d().scenario)
+	await _settle_shader_groups()
+	PipelineWarmer.unprime(_primer)
 
 
 ## Draws two frames before a batch of threaded loads starts, so that no loading thread sets up a material shader
@@ -601,6 +616,9 @@ func _check_warm(ref: String) -> void:
 		AppQuit.hold_cold(self)
 	_cull(false)
 	tree_exiting.connect(func() -> void:
+		PipelineWarmer.unprime(_primer)
+		if OS.has_feature("mobile"):
+			PipelineWarmer.release_if_idle()
 		AppQuit.leave(self)
 		_cull(true))
 
@@ -647,8 +665,11 @@ func _take_peek(path: String) -> PackedScene:
 	return ps
 
 
+## Waits until these are loaded. It never returns once the app quits, as _pipelines_built: the scene stops where it is.
+## Else it would go on in the app's last frames, and what it makes there has to be drawn for the first time, on a slow
+## computer longer than everything that AppQuit.quit() waits for.
 func _await_loaded(paths: PackedStringArray) -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" and not AppQuit.quitting:
 		return   # loaded on the main thread by _take
 	var t0 := Time.get_ticks_msec()
 	var last_log := t0
@@ -657,20 +678,20 @@ func _await_loaded(paths: PackedStringArray) -> void:
 		for path in paths:
 			if AppQuit.loading(path):
 				pending.append(path)
-		if pending.is_empty():
+		if pending.is_empty() and not AppQuit.quitting:
 			return
-		if Time.get_ticks_msec() - last_log > 5000:
+		if not pending.is_empty() and Time.get_ticks_msec() - last_log > 5000:
 			last_log = Time.get_ticks_msec()
 			push_warning("office: still loading after %d s: %s" % [(last_log - t0) / 1000, ", ".join(pending)])
 		await get_tree().process_frame
 
 
-## Waits until the pipelines of a PipelineWarmer task are built (the frames go on meanwhile).
+## Waits until the pipelines of a PipelineWarmer task are built (the frames go on meanwhile); for ever once the app quits.
 func _pipelines_built(task: int, what: String) -> void:
-	if PipelineWarmer.done(task):
+	if PipelineWarmer.done(task) and not AppQuit.quitting:
 		return
 	var t0 := Time.get_ticks_msec()
-	while not PipelineWarmer.done(task):
+	while AppQuit.quitting or not PipelineWarmer.done(task):
 		await get_tree().process_frame
 	Bench.trace("pipelines for the %s built in %d ms" % [what, Time.get_ticks_msec() - t0])
 
@@ -679,7 +700,12 @@ func _pipelines_built(task: int, what: String) -> void:
 ## (decision 81), for the materials a character gives it (OfficeCharacter.drawn_materials).
 func _build_cast_pipelines(job: Dictionary) -> void:
 	var bake := OfficeCharacter.bake_info(job["def"], job["dir"])
-	await _build_model_pipelines(job["path"], OfficeCharacter.drawn_materials.bind(bake))
+	await _build_model_pipelines(job["path"], _cast_materials.bind(bake))
+
+
+## A world with a different character finish can add its materials before the model appears.
+func _cast_materials(node: StringName, src: Material, bake: Dictionary) -> Array[Material]:
+	return OfficeCharacter.drawn_materials(node, src, bake)
 
 
 ## Builds a loaded model's pipelines on a worker thread (decision 81), read from its scene (no nodes made), for the
@@ -729,6 +755,8 @@ func _spawn(job: Dictionary, i: int) -> OfficeCharacter:
 	c.set_meta("seat", seat)
 	c.set_meta("seat_id", sid)
 	c.set_meta("cast", String(job.get("cast", "")))
+	if _skyline:
+		_skyline.dress(c)
 	var id := String(p["id"])
 	characters[id] = c
 	c.said.connect(func(text: String, secs: float) -> void:

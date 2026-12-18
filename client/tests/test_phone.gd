@@ -11,8 +11,9 @@ extends Node
 ## (a photo from the gallery, Post, the check's answer as it comes, the prepared photos removed), in a browser too (a
 ## photo from the browser's own chooser, with a stand-in for the page) and on a computer (a phone's photo from a file
 ## stands upright); a club's panels say "Add activity" and never "proof", and an office that counts activity keeps "Post
-## proof"; the Android export plugin (the links' filters; its dependencies are the plugin's; the build
-## template's Gradle plugin raised); and About's Android libraries (on Android only).
+## proof"; the Android export plugin (the links' filters, the same for every Android app, the school app too; its
+## dependencies are the plugin's; the build template's Gradle plugin raised); and About's Android libraries (on Android
+## only).
 ## A scene (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_phone.tscn
 
@@ -340,20 +341,22 @@ func _export_plugin() -> void:
 	_check(f.contains("android:autoVerify=\"true\"") and f.contains("android:host=\"*.agentontheboard.dev\"")
 		and f.contains("android:path=\"/join\""), "hosted worlds' /join pages, verified")
 	_check(not (ep.call("activity_filters", []) as String).contains("autoVerify"), "no hosts: no App Links")
-	var school: String = ep.call("activity_filters", ["*.agentontheboard.dev"], false)
-	_check(not school.contains("agentoffice") and not school.contains("autoVerify") and not school.contains("/join")
-		and school.contains("android:scheme=\"${applicationId}\""),
-		"the internal school app: only its sign-in's return (invites open the public app, without asking which app)")
-	var ending := String(ep.get_script_constant_map().get("SCHOOL_PACKAGE", ""))
+	# every Android app takes them, the owner's school app too: it opens any world, and a classroom by its invite link
 	var presets := ConfigFile.new()
-	var schools := PackedStringArray()
-	if not ending.is_empty() and presets.load("res://export_presets.cfg") == OK:
+	var apps := PackedStringArray()
+	var without := PackedStringArray()
+	if presets.load("res://export_presets.cfg") == OK:
 		for sec: String in presets.get_sections():
+			if not sec.ends_with(".options") or presets.get_value(sec.trim_suffix(".options"), "platform", "") != "Android" \
+					or "ao_pack" in String(presets.get_value(sec.trim_suffix(".options"), "custom_features", "")):
+				continue
 			var package := String(presets.get_value(sec, "package/unique_name", ""))
-			if sec.ends_with(".options") and package.ends_with(ending):
-				schools.append("%s (%s)" % [presets.get_value(sec.trim_suffix(".options"), "name", ""), package])
-	_check(schools == PackedStringArray(["Android school (dev.agentontheboard.client.school)"]),
-		"and that is the one app whose package ends in %s (%s)" % [ending, ", ".join(schools)])
+			apps.append(package)
+			if ep.call("filters_for", package) != f:
+				without.append(package)
+	_check(apps.has("dev.agentontheboard.client.school") and apps.has("dev.agentontheboard.client") and without.is_empty(),
+		"every Android app takes invite links and the /join pages, the school app too (%s; without: %s)" % [
+			", ".join(apps), ", ".join(without)])
 	var gradle := FileAccess.get_file_as_string("res://native/android/plugin/build.gradle.kts")
 	if gradle.is_empty():   # .gdignore keeps the folder out of res://: read it from the disk
 		gradle = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("native/android/plugin/build.gradle.kts"))

@@ -26,14 +26,14 @@
           }
         },
         "theme": {
-          "description": "The world's theme: office (the default), soccer or padel (spec/docs/model.md, Worlds). The object form keeps the office's look too, and its own words for its place, its seats and its upgrades; an object without kind is the office.",
+          "description": "The world's theme: office (the default), soccer, padel or school (a classroom) (spec/docs/model.md, Worlds). The object form keeps the office's look too, and its own words for its place, its seats and its upgrades; an object without kind is the office.",
           "oneOf": [
-            { "enum": ["office", "soccer", "padel"] },
+            { "enum": ["office", "soccer", "padel", "school"] },
             {
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "kind": { "enum": ["office", "soccer", "padel"] },
+                "kind": { "enum": ["office", "soccer", "padel", "school"] },
                 "sign_text": { "type": "string" },
                 "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
                 "logo_url": { "type": "string", "format": "uri" },
@@ -48,7 +48,7 @@
         "max_players": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "People (humans) who may be in the world; past it nobody new joins. An admin may set a lower number on the admin page, never a higher one. None: no limit." },
         "layout": {
           "type": "object",
-          "description": "The layout the apps draw, from a pack. Without it the theme picks one: default:studio, default:soccer_stadium or default:padel_club. A sport world draws the theme's own in place of a layout that names no world or another one, such as the office's default:studio (spec/docs/model.md, Worlds).",
+          "description": "The layout the apps draw, from a pack. Without it the theme picks one: default:studio, default:soccer_stadium, default:padel_club or school:classroom. A sport world draws the theme's own in place of a layout that names no world or another one, such as the office's default:studio (spec/docs/model.md, Worlds).",
           "required": ["ref"],
           "additionalProperties": false,
           "properties": {
@@ -112,7 +112,7 @@
     "world": {
       "type": "object",
       "additionalProperties": false,
-      "description": "A world's teams, bots and match calendar (spec/docs/model.md, Worlds). The soccer and padel themes have defaults.",
+      "description": "A world's teams, bots and match calendar, or a classroom's teacher (spec/docs/model.md, Worlds). The soccer and padel themes have defaults.",
       "properties": {
         "teams": {
           "type": "object",
@@ -157,7 +157,8 @@
               "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
             }
           }
-        }
+        },
+        "teacher": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]*$", "description": "A classroom's teacher (theme school): a person's id. Without it, the first of admins. The others in the world are the class." }
       }
     },
     "people": {
@@ -174,7 +175,7 @@
       "description": "Catalogue: `catalog` names a YAML file (or default); items add or replace by id; remove drops ids; prices change prices; other sections (rooms, collectibles, upgrades, hello, matches, desk) replace the default's.",
       "properties": {
         "catalog": { "type": "string" },
-        "items": { "type": "array", "items": { "type": "object", "required": ["id"], "properties": { "themes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["office", "soccer", "padel"] }, "description": "The worlds it is for (spec/docs/packs.md, \"Themes\"); without it, every world." } } } },
+        "items": { "type": "array", "items": { "type": "object", "required": ["id"], "properties": { "themes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["office", "soccer", "padel", "school"] }, "description": "The worlds it is for (spec/docs/packs.md, \"Themes\"); without it, every world." } } } },
         "remove": { "type": "array", "items": { "type": "string" } },
         "prices": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
       }

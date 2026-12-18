@@ -75,8 +75,10 @@ function noise(tr, d, f0, f1, vol = 0.05, at = 0, q = 1, kind = 'bandpass') {
   }
 }
 
-// A referee's whistle: about 2.9 kHz with the pea's fast trill, a quick start and end.
-function whistle(tr, d, at = 0, vol = 0.03) {
+// A referee's whistle: about 2.9 kHz with the pea's fast trill, a quick start and end. A pure tone where the ear hears
+// best: at 0.03 it stood 9 dB over the crowd at a goal and 13 dB over the office's own sounds, so it is as loud as the
+// crowd now.
+function whistle(tr, d, at = 0, vol = 0.0134) {
   const n = Math.ceil(d * SR), i0 = Math.round(at * SR);
   let ph = 0;
   for (let i = 0; i < n; i++) {
@@ -142,7 +144,9 @@ const SOUNDS = {
   pd_win: (t) => tone(t, 440, 1320, 0.6, 'triangle', 0.09 * 0.4),
   // the soccer match's own: a kick, the referee's whistle (one blast; three at half and full time), the crowd at a
   // goal (four bands of noise coming in one after another, fading over two seconds and more)
-  sc_kick: (t) => { tone(t, 170, 70, 0.11, 'sine', 0.08 * 0.4); noise(t, 0.06, 1800, 300, 0.035, 0, 1, 'lowpass'); },
+  // (the kick's thump is all under 200 Hz, where a phone's speaker gives nothing: the leather's short knock over it is
+  // what a phone plays)
+  sc_kick: (t) => { tone(t, 170, 70, 0.11, 'sine', 0.08 * 0.4); noise(t, 0.06, 1800, 300, 0.035, 0, 1, 'lowpass'); noise(t, 0.03, 1500, 1000, 0.14, 0, 1.2); },
   sc_whistle: (t) => whistle(t, 0.38),
   sc_whistle3: (t) => { whistle(t, 0.2); whistle(t, 0.2, 0.3); whistle(t, 0.7, 0.6); },
   sc_cheer: (t) => { [[0, 2.6, 520], [0.12, 2.4, 900], [0.25, 2.2, 1400], [0.4, 1.8, 2100]].forEach(([at, d, f]) => noise(t, d, f, f * 0.8, 0.045, at, 0.9)); },

@@ -40,8 +40,24 @@ const HEAD_REACH := 0.12          ## from a heading player's feet to the ball ov
 ## How far a scorer's own celebration runs on the pitch (Celebrate's room, by its act).
 const CELE_ROOM := {"knee-slide": 1.0, "airplane": 1.2, "backflip": 1.0}
 const CELE_POINTS := 25           ## points along a celebration's run
+const CELE_FROM := 1.7            ## a scorer's celebration starts this long after the goal, where there is time: first the
+                                  ## goal itself (GoalWord) and the whole side's arms; the watch's close-up (which comes
+                                  ## after SoccerWatch.GOAL_WIDE) then has all of it, and their run into it
 const CELE_BY := 5.6              ## a scorer's celebration ends this soon after the goal at the latest (the run to it is
                                   ## cut short), while the watch's camera is still on them (SoccerWatch.CELEBRATE_MAX)
+const JOY := 0.12                 ## the arms of the whole side go up within this long after its goal (s)
+## After the final whistle the winners run together (both sides after a draw), MEET of half the pitch's width past its middle:
+## in front of the main stand. They stand in rows ROW apart, with their faces to the near side, each in a gap of the row in
+## front of them (GAP from the next one across; after a draw HAND from a neighbour), so the watch's camera sees them all
+## (SoccerCamera's "joy").
+const MEET := 0.3
+const ROW := 0.85
+const GAP := 0.7
+const HAND := 0.95
+const ASIDE := 6.5                ## and the others leave the middle to them: this far to the side (m)
+const JOY_ON := 45.0              ## they go on cheering this long after the plan's end, for who still reads the card (s)
+const HONOUR_BY := 4.0            ## the server's player of the match, heard this long after the whistle at the latest, still
+                                  ## goes to the middle (honour): later they all stand already, and nobody moves
 
 ## Kickoff spots for a side that attacks toward x = 1 (0 to 1 pitch), keeper first: [role, x, y]. 5 a side 1-2-1-1,
 ## 7 a side 1-2-3-1, 11 a side 1-4-4-2, as the contract's formations; other sizes get lines from LINES.
@@ -170,6 +186,7 @@ class Act:
 	var side := 0.0
 	var style := ""
 	var room := 1.0
+	var arms := false             ## the arms and the body alone for who runs as it starts: their legs run on
 
 
 var tl: SoccerTimeline
@@ -200,6 +217,13 @@ var headers: Array[Dictionary] = []   ## the shots that are headers: {t, p, by (
 ## for the camera: each scorer's celebration, {p, goal (its time), t0, t1 (the act), style ("" for the plain cheer),
 ## from and dir (where it starts, facing), centre and span (the ground it covers, m)}
 var celebrations: Array[Dictionary] = []
+var end_at := INF                 ## the final whistle, once the story has come to it
+var winner := -1                  ## and who has won then: 0 home, 1 away, -1 a draw
+var meeting: Array[int] = []      ## who comes together after it: the winners, both sides after a draw
+var _spots: Dictionary = {}       ## and where each of them stands then
+var star := -1                    ## the player of the match among the winners who come together, in the middle of the
+                                  ## front row (-1: none, or not known yet)
+var _own: Dictionary = {}         ## a little of each one's own in where they stand
 var build_ms := 0                 ## what making it took, all its pieces together
 var made := false                 ## the whole plan is here (begin, work)
 var made_to := -INF               ## and until then this is how far it is made (INF once all of it is)
@@ -457,6 +481,12 @@ func _story() -> void:
 	phases.clear()
 	headers.clear()
 	celebrations.clear()
+	end_at = INF
+	winner = -1
+	meeting.clear()
+	star = -1
+	_own.clear()
+	_spots.clear()
 	_header_p = -1
 	_ball_t = t0
 	_ball = Vector3(0, BALL_R, 0)
@@ -1007,10 +1037,10 @@ func _flight(a: Vector3, b: Vector3, ta: float, tb: float, air: bool) -> void:
 	_ball = b
 
 
-## After a goal: the celebration, the keeper fetching the ball from the net and kicking it back, and everybody walking
-## back for the kickoff (the moment after). The scorer runs toward the nearer corner and does the celebration they wear
-## from the shop (Celebrate plays it; the plain cheer without one, and for bots); with time, the teammates near enough
-## come over for the hug and the others clap from where they are.
+## After a goal: the whole team's arms go up at once (_joy); the celebration, the keeper fetching the ball from the net
+## and kicking it back, and everybody walking back for the kickoff (the moment after). The scorer runs toward the nearer
+## corner and does the celebration they wear from the shop (Celebrate plays it; the plain cheer without one, and for
+## bots); with time, the teammates near enough come over for the hug and the others cheer where they are.
 func _goal_time(scorer: int, tg: float, team: int, shot_from: Vector2, after: SoccerTimeline.Moment) -> void:
 	var t_next := after.t if after != null else tg + 20.0
 	var room := t_next - tg
@@ -1031,14 +1061,14 @@ func _goal_time(scorer: int, tg: float, team: int, shot_from: Vector2, after: So
 		if room > 9.0:
 			# time for it all: a run to the corner (as far as there is time for before CELE_BY), the celebration there,
 			# the team's hug
-			var run_t := clampf((shot_from.distance_to(corner) - reach) / 6.6, 1.2, maxf(1.2, CELE_BY - 0.3 - dur))
+			var run_t := clampf((shot_from.distance_to(corner) - reach) / 6.6, CELE_FROM - 0.3, maxf(CELE_FROM, CELE_BY - dur) - 0.3)
 			go = clampf(shot_from.distance_to(corner) - reach, 0.5, run_t * 6.6)
 			ts = tg + 0.3 + run_t
 		else:
 			# a quick restart (the match engine's: about 6 s to the kickoff): a short run toward the corner and the
 			# celebration (on the spot when there is no time to run first; the plain cheer when not even that), then
 			# back (a watch shows the replay over that)
-			var run2 := clampf(room * 0.16, 0.6, 1.3)
+			var run2 := clampf(room * 0.29, 0.85, CELE_FROM) - 0.25
 			go = maxf(0.5, minf(shot_from.distance_to(corner) - 2.0 - reach, 6.4 * run2))
 			ts = tg + 0.25 + run2
 			if ts + dur > tg + room - 1.2:
@@ -1048,6 +1078,7 @@ func _goal_time(scorer: int, tg: float, team: int, shot_from: Vector2, after: So
 				style = ""
 				dur = minf(Celebrate.CHEER, room * 0.4)
 		var from := shot_from + dir * go
+		_joy(scorer, tg, ts)
 		end_at = _celebration(scorer, ts, dur, from, dir, style, croom, tg)
 		var te := ts + dur
 		var hug_t := te + (0.4 if room > 9.0 else 0.1)
@@ -1067,8 +1098,9 @@ func _goal_time(scorer: int, tg: float, team: int, shot_from: Vector2, after: So
 					mates.append(q)
 					arrive_at.append(arrive)
 					last = maxf(last, arrive)
+					_joy(q, tg, minf(arrive - 0.2, tg + 2.4))
 				else:
-					_act(q, tg + _r(0.4, 1.2), "cheer", 2.5, end_at - qf)
+					_joy(q, tg, tg + _r(2.9, 3.7))
 			else:
 				# the nearest two jump on the scorer when there is time; the others clap
 				var arrive2 := tg + 0.5 + qf.distance_to(end_at) / 6.4
@@ -1076,8 +1108,9 @@ func _goal_time(scorer: int, tg: float, team: int, shot_from: Vector2, after: So
 					mates.append(q)
 					arrive_at.append(maxf(arrive2, hug_t))
 					joined += 1
+					_joy(q, tg, minf(arrive_at[-1] - 0.2, tg + 2.4))
 				else:
-					_act(q, tg + _r(0.3, 0.9), "cheer", 1.8, end_at - qf)
+					_joy(q, tg, tg + _r(2.1, 2.7))
 		if room > 9.0:
 			hug_end = minf(maxf(hug_t + 3.2, last + 1.6), tg + room - 7.0)
 		else:
@@ -1094,7 +1127,10 @@ func _goal_time(scorer: int, tg: float, team: int, shot_from: Vector2, after: So
 			hug_end = te
 		end_cele = maxf(hug_end, te) + (0.5 if room > 9.0 else 0.1)
 	else:
-		_act(scorer, tg + 0.2, "cheer", minf(3.0, room * 0.5), dir)
+		for q in players.size():
+			if players[q].team == team and not players[q].keeper:
+				_joy(q, tg, tg + minf(3.0, room * 0.5))
+	_joy(_keeper_of(team), tg, tg + (_r(2.1, 2.7) if room > 4.5 else minf(3.0, room * 0.5)))
 	phases.append({"t0": tg, "t1": end_cele, "kind": "goal", "team": team, "p": scorer, "at": end_at, "until": t_next})
 	var gk := _keeper_of(1 - team)
 	_act(gk, tg + 0.9, "grump", 1.8, Vector2(-s, 0.0))
@@ -1124,6 +1160,17 @@ func _goal_time(scorer: int, tg: float, team: int, shot_from: Vector2, after: So
 	_held = false
 	_dead = true
 	phases.append({"t0": end_cele, "t1": t_next, "kind": "restart", "team": 1 - team})
+
+
+## Player p's arms go up at the goal at tg (JOY: not all of the team's in one beat), until `until`; their legs run on
+## under them for as long as they run. Not when there is no time to see it: a celebration on the spot comes at once.
+func _joy(p: int, tg: float, until: float) -> void:
+	var t := tg + _r(0.0, JOY)
+	if until - t < 0.4:
+		return
+	var a := _act(p, t, "cheer", until - t)
+	if a != null:
+		a.arms = true
 
 
 ## The celebration a player does after scoring: the one they wear from the shop (Celebrate's act), "" for the plain
@@ -1250,13 +1297,146 @@ func _whistle(t: float, kind: String, nx: SoccerTimeline.Moment) -> void:
 	var sc := tl.score_at(t)
 	var win := -1 if sc[0] == sc[1] else (0 if sc[0] > sc[1] else 1)
 	phases.append({"t0": t, "t1": t1 + 1.0, "kind": "end", "team": win})
+	end_at = t
+	winner = win
+	_come_together(t, win)
 	for q in players.size():
-		if win >= 0 and players[q].team == win:
-			_act(q, t + _r(0.3, 1.2), "cheer" if _rand() < 0.6 else "dance", _r(2.5, 4.0))
-		elif win >= 0:
-			_act(q, t + _r(0.5, 1.5), "grump", 1.8)
+		if win < 0:
+			_wave(q, t + _r(6.8, 7.6), t + 10.2)   # after the first greeting, and after the second
+			_wave(q, t + _r(12.4, 13.2), t1 + JOY_ON)
+		elif players[q].team == win:
+			# the arms go up and the legs run; then they cheer and dance together
+			var up := _act(q, t + _r(0.25, 0.6), "cheer", _r(2.8, 3.4))
+			up.arms = true
+			_cheer_on(q, up.t + up.dur + _r(0.0, 0.3), t1 + JOY_ON)
 		else:
-			_act(q, t + _r(0.5, 1.5), "cheer", 1.6)
+			_act(q, t + _r(0.5, 1.5), "grump", 1.8)
+			_act(q, t + _r(5.0, 9.0), "grump", 1.6)
+
+
+## Who comes together after the final whistle at t, and where each of them stands (MEET): from left to right as they are
+## on the pitch, so that nobody's way crosses another's.
+func _come_together(t: float, win: int) -> void:
+	var ball := Vector2(_ball.x, _ball.z)
+	var sides: Array[Array] = [[], []]
+	for q in players.size():
+		if win < 0 or players[q].team == win:
+			sides[players[q].team].append(q)
+	for side in sides:
+		side.sort_custom(func(a: int, b: int) -> bool: return shape(players[a], t, ball, true).x < shape(players[b], t, ball, true).x)
+		meeting.append_array(side)
+	if win < 0:
+		_greet(t, sides)
+		return
+	for i in meeting:
+		_own[i] = Vector2(_r(-0.06, 0.06), _r(-0.08, 0.08))
+	_line_up(index_of(tl.best))
+
+
+## Where the winners who come together stand: in rows, each in a gap of the row in front, the middle one in front; from
+## left to right as they are on the pitch, so that nobody's way crosses another's. The player of the match (`best`: the
+## server's, -1 when it is not known) is that middle one, and the others stand round them.
+func _line_up(best: int) -> void:
+	var line := meeting.duplicate()
+	var m := line.size()
+	star = best if line.has(best) else -1
+	if star >= 0:
+		line.erase(star)
+		line.insert(m / 2, star)
+	var rows := 2 if m <= 8 else 3
+	var gap := GAP * 2.0 / rows * (1.0 if rows == 2 else 1.2)
+	for k in m:
+		# (one in front at m / 2, where the star goes, and from there one row back for each place aside, again and again)
+		_spots[line[k]] = Vector2((k - (m - 1) * 0.5) * gap, -MEET * W - ROW * (absi(k - m / 2) % rows)) + (_own[line[k]] as Vector2)
+
+
+## The server's player of the match, heard at plan time `at`: it comes once the match is done, a few seconds after the
+## final whistle of a live match, whose plan is made before. When they are one of the winners who come together, the
+## others make room for them in the middle of the front row, as in a plan made with it (_line_up): the run from `at` on is
+## worked out again, and nothing before it changes. Not after HONOUR_BY: they all stand by then, and stay.
+func honour(id: String, at: float) -> void:
+	var i := index_of(id)
+	if star == i or not meeting.has(i) or winner < 0 or at > end_at + HONOUR_BY:
+		return
+	_line_up(i)
+	if _step <= 0:
+		return   # the run has not begun: it takes the new places all the way
+	var from := at
+	for p in players:
+		if not p.marks.is_empty():
+			from = maxf(from, p.marks[p.marks.size() - 1].t + 0.3)   # (where it met the plan's last pin stays as it was)
+	var k0 := maxi(2, int(floor((from - t0) * RATE)) + 3)   # (the samples that a place before `from` reads stay)
+	if k0 >= _step:
+		return   # the run has not come so far: it takes the new places from here
+	_making = true
+	for p in players:
+		p.pos = Vector2(p.xs[k0 - 1], p.ys[k0 - 1])
+		p.vel = (p.pos - Vector2(p.xs[k0 - 2], p.ys[k0 - 2])) / DT
+	for k in range(k0, _step):
+		_run(k)
+	_making = false
+
+
+## After a draw at t: rows in which the two `sides` take turns, HAND apart, each row half a place aside of the one in front.
+## Two and two of them greet each other when the last ones have come, and then their other neighbour.
+func _greet(t: float, sides: Array[Array]) -> void:
+	var pairs := maxi(sides[0].size(), sides[1].size())
+	var rows := 1 if pairs < 4 else (2 if pairs < 8 else 3)
+	var places: Array[Array] = [[], []]   # of each side: [how far along the pitch, the row, which one in it]
+	for row in rows:
+		var many := 2 * floori(float(pairs + row) / rows)   # (the rows behind are the longer ones)
+		for k in many:
+			places[k % 2].append([(k - (many - 1) * 0.5 + (0.25 if row % 2 == 0 else -0.25)) * HAND, row, k])
+	var who := {}
+	for side in 2:
+		places[side].sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for k in sides[side].size():
+			var at: Array = places[side][k]
+			_spots[sides[side][k]] = _in_row(at[0], at[1])
+			who[Vector2i(at[1], at[2])] = sides[side][k]
+	for at: Vector2i in who:
+		var turn := at.y % 2
+		var next := at + Vector2i(0, 1)
+		if who.has(next):
+			var to: Vector2 = _spots[who[next]] - _spots[who[at]]
+			var five := t + 4.8 + turn * 5.6 + _r(0.0, 0.5)
+			_act(who[at], five, "five", SoccerMoves.length("five"), to)
+			_act(who[next], five, "five", SoccerMoves.length("five"), -to)
+
+
+## A place for somebody who comes together: `x` along the pitch, in this row, with a little of everyone's own.
+func _in_row(x: float, row: int) -> Vector2:
+	return Vector2(x + _r(-0.06, 0.06), -MEET * W - ROW * row + _r(-0.08, 0.08))
+
+
+## Player p cheers and dances from `from` on, on and on until `to`.
+func _cheer_on(p: int, from: float, to: float) -> void:
+	var at := from
+	while at < to:
+		var dur := _r(2.4, 4.0)
+		var dance := _rand() < 0.35
+		_act(p, at, "dance" if dance else "cheer", dur).arms = not dance
+		at += dur + _r(0.1, 0.8)
+
+
+## Player p waves now and then, from `from` until `to`.
+func _wave(p: int, from: float, to: float) -> void:
+	var at := from
+	while at < to - 1.0:
+		var dur := minf(_r(1.8, 2.8), to - at)
+		_act(p, at, "wave", dur)
+		at += dur + _r(0.4, 2.2)
+
+
+## How far down the pitch who comes together stands in front (the camera's side): their first row (m).
+func meet_front() -> float:
+	return -MEET * W
+
+
+## Where player i looks at time t while nothing else turns them, with the ball at `b`: at the ball; who comes together after
+## the final whistle, to the near side.
+func eyes(i: int, t: float, b: Vector3) -> Vector3:
+	return Vector3(0.0, 1.3, W + 2.0) if t > end_at and _spots.has(i) else b
 
 
 # --- the players' runs ---------------------------------------------------------------------------------------------
@@ -1281,10 +1461,11 @@ func _target(i: int, t: float, ball: Vector2, ph: Dictionary) -> Vector2:
 			var side := -1.0 if p.team == 0 else 1.0
 			return Vector2(side * (2.5 + float(p.idx) * 1.3), W + 1.0 + float(p.idx % 2) * 0.9)
 		"end":
-			var win := int(ph.get("team", -1))
-			if p.team == win:
-				var c := Vector2(0.0, W * 0.45)
-				return c + Vector2(cos(float(p.idx) * 1.3), sin(float(p.idx) * 1.3)) * (1.2 + float(p.idx % 3) * 0.5)
+			if _spots.has(i):
+				return _spots[i]
+			if absf(p.pos.x) < ASIDE and p.pos.y > -MEET * W - ROW * 4.0:
+				# out of the middle, to the side they are on
+				return Vector2((ASIDE + 0.5) * (signf(p.pos.x) if p.pos.x != 0.0 else 1.0), p.pos.y)
 			return p.pos
 		"goal":
 			if p.team == int(ph.team):
@@ -1322,7 +1503,9 @@ func _speed_cap(i: int, ph: Dictionary, dist: float, t: float) -> float:
 				easy = JOG * 0.8
 			return clampf(dist / left * 1.15, easy, SPRINT)
 		"end":
-			return WALK
+			if not _spots.has(i):
+				return WALK + 0.5
+			return SPRINT * 0.85 if dist > 6.0 and int(ph.get("team", -1)) >= 0 else JOG
 	if players[i].keeper:
 		return JOG
 	return JOG if dist < 10.0 else SPRINT * 0.85

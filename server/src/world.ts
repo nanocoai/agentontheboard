@@ -1,17 +1,24 @@
-// Worlds (spec/docs/model.md, Worlds): a world's theme (office, soccer or padel), how many people may be in it, and
-// its teams, bots and match calendar. The theme picks what the config does not name: the layout the apps draw, the
-// rules preset (sport for the sport themes) and the world block's defaults. config.ts calls worldOf while it loads
-// office.yaml; the feed sends worldDoc as office.world.
+// Worlds (spec/docs/model.md, Worlds): a world's theme (office, soccer, padel or school), how many people may be in
+// it, and its teams, bots and match calendar, or a classroom's teacher. The theme picks what the config does not name:
+// the layout the apps draw, the rules preset (sport for the sport themes) and the world block's defaults. config.ts
+// calls worldOf while it loads office.yaml; the feed sends worldDoc as office.world.
+//
+// The school is a classroom for a class and its teacher (docs/worlds.md, "The school"): the office's rules (its board),
+// the classroom's layout, its own words. Only the builds with the school's feature draw it; every other app reads the
+// theme as the office's (docs/worlds.md, "The kids' gate").
 import type { Weekday } from './time.ts';
 
-export const THEMES = ['office', 'soccer', 'padel'] as const;
+export const THEMES = ['office', 'soccer', 'padel', 'school'] as const;
 export type Theme = (typeof THEMES)[number];
 export const isTheme = (v: unknown): v is Theme => typeof v === 'string' && (THEMES as readonly string[]).includes(v);
 
 /** The layout each theme draws unless the config names one. */
-export const THEME_LAYOUT: Record<Theme, string> = { office: 'default:studio', soccer: 'default:soccer_stadium', padel: 'default:padel_club' };
-/** The rules preset each theme picks unless rules.preset says. */
-export const THEME_PRESET: Record<Theme, 'office' | 'sport'> = { office: 'office', soccer: 'sport', padel: 'sport' };
+export const THEME_LAYOUT: Record<Theme, string> = { office: 'default:studio', soccer: 'default:soccer_stadium', padel: 'default:padel_club', school: 'school:classroom' };
+/** The rules preset each theme picks unless rules.preset says. A classroom plays by the office's (its board). */
+export const THEME_PRESET: Record<Theme, 'office' | 'sport'> = { office: 'office', soccer: 'sport', padel: 'sport', school: 'office' };
+/** Whose words a theme's pages and texts speak: the office's, a club's (soccer, padel), or a class's (the school, which
+ *  speaks as a club does with the class's nouns: brand.ts, words.ts). */
+export const THEME_SPEAKS: Record<Theme, 'office' | 'club' | 'class'> = { office: 'office', soccer: 'club', padel: 'club', school: 'class' };
 
 export interface TeamConfig { id: string; name: string; colour: string }
 export interface WorldTeams { mode: 'split' | 'balance'; list: TeamConfig[] }
@@ -28,6 +35,8 @@ export interface WorldConfig {
   teams?: WorldTeams;
   bots?: WorldBots;
   calendar?: CalendarSlot[];
+  /** A classroom's teacher: a person id (office.yaml's world.teacher, else its first admin: config.ts). */
+  teacher?: string;
 }
 /** The office's look in the object form of office.theme, and its own words for its place, its seats and its upgrades
  *  ("lab", "🧪", "bench", "Lab upgrades"): the apps say them in the office's texts (spec/docs/model.md). */
@@ -46,9 +55,28 @@ const DEFAULTS: Record<Theme, { teams?: WorldTeams; bots?: WorldBots; calendar?:
   office: {},
   soccer: { teams: DEFAULT_TEAMS, bots: { fill_to: 5, level: 'normal' }, calendar: [{ day: 'sat', time: '10:00' }] },
   padel: { teams: DEFAULT_TEAMS, bots: { fill_to: 2, level: 'normal' }, calendar: [{ day: 'sat', time: '10:00' }] },
+  school: {},
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A classroom's names for the office's two ladders, as its demo has them (client/demo/school.json): a person's levels
+ *  (rules.levels) and the class's level (rules.office_levels). Words only: the numbers stay the office's. */
+export const CLASS_LEVEL_NAMES = ['Seedling', 'Sprout', 'Bud', 'Blossom', 'Sunflower', 'Rainbow', 'Shooting star'];
+export const CLASS_OFFICE_LEVEL_NAMES = ['Seedlings', 'Busy bees', 'Little owls', 'Bright sparks', 'Rainbow class', 'Superstars'];
+
+/** A classroom's rules (config.ts): the office's, with the class's names on each ladder that `own` (office.yaml's
+ *  rules and the admin page's) does not list itself, and that has as many steps as the class's names. */
+export function classLevels(rules: { levels: Array<{ name: string }>; office_levels?: { levels: Array<{ name: string }> } }, own: unknown[]): void {
+  const lists = (has: (r: Record<string, unknown>) => boolean): boolean => own.some((r) => isObj(r) && has(r));
+  if (!lists((r) => Array.isArray(r.levels)) && rules.levels.length === CLASS_LEVEL_NAMES.length) {
+    rules.levels = rules.levels.map((l, i) => ({ ...l, name: CLASS_LEVEL_NAMES[i] }));
+  }
+  const ol = rules.office_levels;
+  if (ol && !lists((r) => isObj(r.office_levels) && Array.isArray(r.office_levels.levels)) && ol.levels.length === CLASS_OFFICE_LEVEL_NAMES.length) {
+    ol.levels = ol.levels.map((l, i) => ({ ...l, name: CLASS_OFFICE_LEVEL_NAMES[i] }));
+  }
+}
 
 /** office.theme as written: a theme's name, or the object form (its kind and the office's look). */
 export function themeOf(raw: unknown): { theme: Theme; look?: ThemeLook } {

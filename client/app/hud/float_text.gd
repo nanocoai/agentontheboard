@@ -29,6 +29,7 @@ const TAIL_MIN := 10.0
 const SAY_WIDTH := 320.0
 ## A speech bubble's lines at most: the last ends in "…" when there is more.
 const SAY_LINES := 3
+const SAY_OUT := 0.28   ## and it fades out in this long (s)
 ## What a wrapped bubble's lines are joined with (fit_lines): the line separator (U+2028), a line break that is not a
 ## new paragraph. With "\n" each line would be its own paragraph, with its own direction set by its first letter: a
 ## right-to-left line's second line that starts with a Latin word would show its words in the wrong order, and a
@@ -102,6 +103,13 @@ func say(who: Node3D, text: String, seconds: float, height: float, shift := Vect
 	if shift != Vector2.ZERO:
 		_items[-1]["tip"] = Vector2.INF   # placed by _process
 		_add_tails()
+
+
+## The bubble over `who` goes now, fading as at its end; nothing without one.
+func unsay(who: Node3D) -> void:
+	for it in _items:
+		if it["follow"] == who and it.get("kind") == "say":
+			it["life"] = minf(float(it["life"]), float(it["t"]) + SAY_OUT)
 
 
 ## The size on screen of the bubble say() makes for `text` (its shadow left out), before it shows: a world that keeps
@@ -655,8 +663,8 @@ func _process(delta: float) -> void:
 					it["tip"] = _tip_at(sp, String(it["id"]), Rect2(node.position, node.size))
 			if kind == "banner":
 				node.modulate.a = 1.0 - clampf((k - 0.75) / 0.25, 0.0, 1.0)
-			elif kind == "say" and t > life - 0.28:
-				node.modulate.a = (life - t) / 0.28
+			elif kind == "say" and t > life - SAY_OUT:
+				node.modulate.a = (life - t) / SAY_OUT
 		i -= 1
 	if is_instance_valid(_tails):
 		_tails.queue_redraw()

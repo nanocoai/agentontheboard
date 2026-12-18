@@ -1,7 +1,7 @@
 class_name SoccerWorld
 extends SportWorld
 ## The soccer club (docs/worlds.md): a small club ground for a group of friends, from the soccer pack's layout
-## `soccer_stadium` (spec/docs/packs.md, "Layouts for worlds"). The ground itself (the pitch, the goals and nets, the
+## `soccer_stadium` or `summit` (spec/docs/packs.md, "Layouts for worlds"). The ground itself (the pitch, the goals and nets, the
 ## stands, the benches, the floodlights, the clubhouse, the fence, the trees, its baked light) is the pack's floor
 ## scene; this adds what changes: the scoreboard's and the clubhouse's words, and the pitch's anchor for the match view.
 ##
@@ -22,6 +22,9 @@ extends SportWorld
 ## A live match is drawn there for everyone in the club (SoccerLive, `live_match`); the watch takes it over while it is
 ## open.
 
+const SummitKit := preload("res://app/soccer/summit/summit_kit.gd")
+const SummitStadium := preload("res://app/soccer/summit/summit_stadium.gd")
+
 ## Where the scoreboard's words go on its face (fractions of the face's size from its top left) and their sizes. The
 ## clock (a live match's minute) stands beside the score.
 const BOARD_ROWS := {"name": [0.5, 0.2, 0.17], "teams": [0.5, 0.56, 0.15], "score": [0.5, 0.82, 0.2], "clock": [0.83, 0.82, 0.14]}
@@ -35,12 +38,20 @@ var turf: PitchTurf                ## the pitch's turf over the ground's grass a
 var rough: RoughGrass              ## the rough grass round the pitch, with the paths people wear (docs/pitch-turf.md), or null
 var lamps: ClubLamps               ## the club's warm lamps in the evening (the terrace, the warm-up), or null
 var live_match: SoccerLive         ## the match being played, on the pitch
+var summit: SummitStadium          ## the upper bowl and live surfaces of soccer:summit, otherwise null
 var _extras: Node3D
 var _ball: SoccerMatchView         ## a match's ball, out of sight but for _before_shown
 var _board: Dictionary = {}        ## the scoreboard's labels
 var _club_sign: Label3D
 var _board_shows: Dictionary = {}  ## what the scoreboard shows instead of the feed's (show_on_board), or {}
 var _board_timer: Timer            ## the live match's next moment, when the scoreboard changes (LiveScore)
+
+
+func _cast_materials(node: StringName, src: Material, bake: Dictionary) -> Array[Material]:
+	var mats := OfficeCharacter.drawn_materials(node, src, bake)
+	if node == &"face" and bake.get("id") == "player-bot" and WorldTheme.layout_ref(Feed.office()) == "soccer:summit":
+		mats.append_array(SummitKit.drawn_materials())
+	return mats
 
 
 func front_places() -> Dictionary:
@@ -61,11 +72,16 @@ func _build_world() -> Node3D:
 	rough = RoughGrass.dress(_extras, floors_root, layout, PackIndex.pack_dir(layout_pack), $Evening as EveningCycle, area)
 	lamps = ClubLamps.dress(_extras, layout, $Evening as EveningCycle)
 	NearLeaves.dress(_extras, floors_root, camera_rig as WorldCamera)
+	if layout_pack == "soccer" and layout.get("id") == "summit":
+		summit = SummitStadium.new()
+		_extras.add_child(summit)
+		summit.setup(floors_root, $Evening as EveningCycle, turf)
 	_ball = SoccerMatchView.new()
 	_ball.only_ball()
+	if summit != null:
+		summit.match_ball(_ball.ball)
 	_ball.visible = false
 	_extras.add_child(_ball)
-	people_ready.connect(_warm_people, CONNECT_ONE_SHOT)   # the people's own shaders for the evening
 	_build_scoreboard()
 	_build_club_sign()
 	_board_timer = LiveScore.timer(_extras, refresh_words)
@@ -78,14 +94,28 @@ func _build_world() -> Node3D:
 	return _extras
 
 
+## The club's crowd lives (SoccerLifeCrowd: practice on the pitch, talks, trips; with office.features.idle_trips off it
+## is WorldCrowd's).
+func _new_crowd() -> WorldCrowd:
+	return SoccerLifeCrowd.new()
+
+
 ## The club opens looking at its pitch while a match is on.
 func _first_view() -> String:
-	return "broadcast" if not SoccerLive.match_now().is_empty() else ""
+	var live_now := not SoccerLive.match_now().is_empty()
+	if layout_pack == "soccer" and layout.get("id") == "summit":
+		# Keep the whole fly-in above the open south seats, inside the treeline.
+		var narrow := WorldCamera._narrow(get_viewport().get_visible_rect().size)
+		camera_rig.intro_distance = 42.0 if live_now else 38.0
+		camera_rig.intro_yaw = -0.35 if live_now else (0.42 if narrow else -0.72)
+	return "broadcast" if live_now else ""
 
 
 ## Someone comes in: a player of the match that is on comes in on the pitch (SoccerLive.person_in).
 func _spawn(job: Dictionary, i: int) -> OfficeCharacter:
 	var c := super(job, i)
+	if summit != null and c != null:
+		summit.club(c)
 	if c != null and live_match != null:
 		live_match.person_in(String((job["person"] as Dictionary)["id"]))
 	return c
@@ -126,9 +156,8 @@ func _ground_way(from: Vector3, to: Vector3) -> PackedVector3Array:
 
 ## The web build's shaders for the evening's lamps (the floodlights and the club's), built while the club loads and
 ## not in the frame where the evening starts (EveningCycle.warm_lamps: two frames with the lamps on at a strength that
-## changes no pixel; the web only): the floors' and the extras' before the club shows, and the people's once they have
-## landed (they drop in from above the view, where nothing of them is drawn), one mesh at a time
-## (EveningCycle.warm_meshes: on screen, a frame that builds all of theirs would be a hitch).
+## changes no pixel; the web only): the floors' and the extras' before the club shows; the people's once they have
+## landed, as in every club (SportWorld._warm_people).
 ## The match's ball, too, lies on the pitch for these frames, with its marks on the grass: the first match's would come
 ## with a hitch of a quarter of a second. (The other renderers build them with the rest of the extras: PipelineWarmer.)
 func _before_shown() -> void:
@@ -151,24 +180,12 @@ func _pitch_in_view() -> Vector3:
 	return pitch.global_position
 
 
-func _warm_people() -> void:
-	while characters.values().any(func(c: Variant) -> bool: return is_instance_valid(c) and (c as OfficeCharacter).dropping()):
-		await get_tree().process_frame
-	var cam := get_viewport().get_camera_3d()
-	var seen := {}
-	var meshes: Array = []   # one of each mesh, of the people in view (a shader is built only where it is drawn)
-	for c: Variant in characters.values():
-		if not is_instance_valid(c) or (cam != null and not cam.is_position_in_frustum((c as Node3D).global_position)):
-			continue
-		for mi: MeshInstance3D in (c as Node).find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh != null and mi.is_visible_in_tree() and not seen.has(mi.mesh):
-				seen[mi.mesh] = true
-				meshes.append(mi)
-	await ($Evening as EveningCycle).warm_meshes(meshes, lamps.lights() if lamps != null else [])
-
-
 func _warm_evening() -> void:
-	await ($Evening as EveningCycle).warm_lamps(lamps.lights() if lamps != null else [])
+	await ($Evening as EveningCycle).warm_lamps(_evening_lamps())
+
+
+func _evening_lamps() -> Array:
+	return lamps.lights() if lamps != null else []
 
 
 ## A layout's match_area (spec/docs/packs.md, "The soccer ground layout"), read with the soccer pack's ground as the

@@ -10,8 +10,9 @@ extends Node
 ##   whom the camera follows between the trees; hardly a crown stands half gone there; going back brings every leaf back;
 ## - a pot or a hedge fades only from close by, and a glide to another view fades nothing before the camera goes;
 ## - a plant's shadow stays whole (a copy with the pack's own materials casts it), also for a lamp close by;
-## - the list of the first start's shaders (ShaderCatalogue) has the fading kinds, and while the club runs no other is
-##   made: the materials stay the same, only their two distances change;
+## - while nothing fades the plants wear the pack's own materials (a surface that can fade costs more in every frame), and
+##   the copies that fade while the view is turned; the list of the first start's shaders (ShaderCatalogue) has both
+##   kinds, and back at rest the plants wear what they wore before;
 ## - a match watched in the club (a camera of its own) keeps every leaf.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_near_leaves.tscn      (TEST_VERBOSE=1 prints every check)
@@ -113,7 +114,7 @@ func _club(club: String) -> void:
 		_drag(vp, rig, leaves)
 	_followed(world, rig, leaves, club)
 	_match(vp, rig, leaves, club)
-	_check(_kinds(world) == before, "%s: turning the view makes no other kind of material" % club)
+	_check(_kinds(world) == before, "%s: back at rest the plants wear the kinds they wore before" % club)
 	vp.queue_free()
 	await get_tree().process_frame
 
@@ -126,9 +127,10 @@ func _settle(rig: WorldCamera, leaves: NearLeaves) -> void:
 		leaves._process(0.05)
 
 
-## Every leaf is whole as the materials are now: they fade nothing that the camera can see (its near plane is further).
+## Every leaf is whole as the materials are now: the plants wear the pack's own, and the copies would fade nothing that
+## the camera can see (its near plane is further).
 func _whole(leaves: NearLeaves) -> bool:
-	return leaves.near == 0.0 and _fading(leaves).all(func(m: BaseMaterial3D) -> bool:
+	return leaves.near == 0.0 and not leaves.fading and _fading(leaves).all(func(m: BaseMaterial3D) -> bool:
 		return m.distance_fade_min_distance == 0.0 and m.distance_fade_max_distance <= 0.01)
 
 
@@ -172,11 +174,12 @@ func _plants(world: SportWorld, club: String, leaves: NearLeaves) -> void:
 					bad.append("%s's %s is no plant's" % [mi.name, _name_of(own)])
 				continue
 			names[_name_of(own)] = true
-			if drawn == null or not (drawn in fading) or drawn.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER:
-				bad.append("%s's %s does not fade" % [mi.name, _name_of(own)])
+			var fades := leaves.fading_of(mi, s)
+			if drawn != own or fades == null or not (fades in fading) or fades.distance_fade_mode != BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER:
+				bad.append("%s's %s is not the pack's at rest, or has no copy that fades" % [mi.name, _name_of(own)])
 				continue
-			if not (drawn in _mats):
-				_mats.append(drawn)
+			if not (fades in _mats):
+				_mats.append(fades)
 			var arrays := mi.mesh.surface_get_arrays(s)
 			var at := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 			var index: Variant = arrays[Mesh.ARRAY_INDEX]
@@ -186,7 +189,7 @@ func _plants(world: SportWorld, club: String, leaves: NearLeaves) -> void:
 			for i in order:
 				faces.append(xf * at[i])
 			for i in order.size() / 3:
-				_of.append(_mats.find(drawn))
+				_of.append(_mats.find(fades))
 	_check(bad.is_empty(), "%s: the plants fade and keep their shadows: %s" % [club, "; ".join(bad)])
 	var want := ["bark", "hedge", "leaf_cards", "leaf_core", "wall_white"] if club == "soccer" else ["bark", "leaf_cards", "leaf_core"]
 	var got := names.keys()
@@ -201,7 +204,11 @@ func _plants(world: SportWorld, club: String, leaves: NearLeaves) -> void:
 	for m: BaseMaterial3D in fading:
 		if not cat.has(ShaderCatalogue.key(m)) and not (m.resource_name in missing):
 			missing.append(m.resource_name)
-	_check(missing.is_empty(), "%s: the first start's list of shaders has the fading kinds (not: %s; make it again: tools/shader_catalogue.tscn)"
+	for m: Material in leaves.kinds():
+		if not cat.has(ShaderCatalogue.key(m)) and not (m.resource_name in missing):
+			missing.append(m.resource_name)
+	_check(missing.is_empty() and leaves.kinds().size() > fading.size(),
+		"%s: the first start's list of shaders has both kinds, the pack's own and the copies that fade (not: %s; make it again: tools/shader_catalogue.tscn)"
 		% [club, ", ".join(missing)])
 
 
@@ -312,6 +319,7 @@ func _turned(rig: WorldCamera, leaves: NearLeaves, where: String) -> void:
 	var dots := [0.0, ""]
 	var most := 0.0
 	var all := 0
+	var worn := 0   # turned views whose plants wear the copies that fade
 	for id: String in rig.views:
 		rig.view(id)
 		for zoom: float in [1.0, 0.75, 0.55]:
@@ -319,6 +327,7 @@ func _turned(rig: WorldCamera, leaves: NearLeaves, where: String) -> void:
 				rig._user_yaw = yaw
 				rig._user_zoom = zoom
 				_settle(rig, leaves)
+				worn += 1 if leaves.fading and leaves.near > 0.0 else 0
 				var s := _leaves_in(rig)
 				var here := "%s turned by %.1f, zoom %.2f" % [id, yaw, zoom]
 				most = maxf(most, s[0])
@@ -331,6 +340,7 @@ func _turned(rig: WorldCamera, leaves: NearLeaves, where: String) -> void:
 		% [where, all, roundi(most * 100), roundi(worst[1] * 100), worst[2], roundi(worst[0] * 100), roundi(dots[0] * 100), dots[1]])
 	_check(worst[1] <= FEW, "%s: no plant fills a turned view: %d%% in %s" % [where, roundi(worst[1] * 100), worst[2]])
 	_check(dots[0] <= HALF, "%s: hardly a plant is half there: %d%% in %s" % [where, roundi(dots[0] * 100), dots[1]])
+	_check(worn == all, "%s: turned, the plants wear the copies that fade (in %d of %d views)" % [where, worn, all])
 	_check(leaves.low.all(func(m: BaseMaterial3D) -> bool: return m.distance_fade_max_distance <= NearLeaves.LOW),
 		"%s: pots and hedges fade only from close by" % where)
 	rig.view("default")

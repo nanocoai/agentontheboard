@@ -13,6 +13,8 @@ extends Node
 ##   a link from somebody else, with a state of its own, the note's SHA-256 or none, with a note and without one: no page,
 ##     and no request to anybody
 ##   the sign-in comes back with a no: the card says why, and the next start knows nothing of it
+##   the hub of a world says no to the account (perhaps the wrong one): the next sign-in there asks which account, also
+##     when the no comes while another office is open; not for an office of its own, another no, or another provider's
 ##   stopped by the person, or left for another office: the note is gone
 ##   a sign-in with a code (an iPhone): nothing comes back to the app, and the card asks at the next start
 ##   a computer: no note
@@ -44,7 +46,7 @@ func _ready() -> void:
 	Link.offices_file = OFFICES
 	Link.oidc.open_browser = func(url: String) -> void: _phone.openTab(url)
 	for check: Callable in [_goes_on, _ended_twice, _opened_by_hand, _opened_by_hand_at_home, _ended_signed_in, _wrong_office,
-			_too_old, _somebody_else, _refused, _stopped, _with_a_code, _on_a_computer]:
+			_too_old, _somebody_else, _refused, _refused_at_a_hub, _stopped, _with_a_code, _on_a_computer]:
 		await _fresh()
 		await check.call()
 		await _gone()
@@ -339,6 +341,13 @@ func _somebody_else() -> void:
 	var evil := BACK + "?code=evil&state=guess&iss=" + _b.url.uri_encode()
 	await _start(evil)
 	_eq([_card(), _phone.opened.size(), _app._screen.busy()], [{}, 0, false], "a link from somebody else, and no note: nothing")
+	_app._show_worlds()
+	_app._gallery._create()
+	_app._gallery._name_input.text = "Sunday game"
+	await _comes(evil)
+	_check(_app._gallery != null and _app._gallery._name_input.text == "Sunday game",
+		"an unrelated return leaves the unfinished world form alone")
+	_app._hide_worlds()
 	var first := await _signs_in(_b)
 	await _ended()
 	for link: String in [evil, BACK, BACK + "?", BACK + "?code=evil", BACK + "?code=evil&state=",
@@ -363,6 +372,55 @@ func _refused() -> void:
 	await _ended()
 	await _start()
 	_eq(_card(), {}, "the next start knows nothing of it")
+
+
+## The hub of a world says no to the account (not in it yet: perhaps the wrong one, and the browser is still signed in as
+## it), and the phone had ended the app behind the browser: the next sign-in there asks which account all the same
+## (prompt=select_account), as when the app sees the no itself (test_sign_out). The note names the hub's provider, and the
+## link's iss must be that one. Also when the no comes while another office is open. Not for an office of its own, nor
+## for another no, nor for a no from another provider.
+func _refused_at_a_hub() -> void:
+	_hosted(_b)
+	var no := BACK + "?error=%s&error_description=You+are+not+in+it+yet.&state=%s&iss=%s"
+	await _start()
+	var first := await _signs_in(_b)
+	_eq(SignInNote.read().get("issuer"), _b.url, "the note names the hub's provider")
+	await _ended()
+	await _start(no % ["access_denied", first["state"], _b.url.uri_encode()])
+	_asks("the hub says no to the account", "The sign-in did not go through: You are not in it yet.")
+	_eq(_asking(), PackedStringArray([_b.url]), "the next sign-in at the hub asks which account")
+	_app._screen._invite_yes.pressed.emit()
+	_eq(_in(String((await _page_of(_b))["page"]), "prompt"), "select_account", "the next sign-in asks which account")
+	await _ended()
+	# the no comes while the person's own office is open: it shows nothing over it, and the next sign-in asks all the same
+	_has(_a, "rt-a")
+	await _start(InviteLink.app_link(_b.url))
+	var second := await _signs_in(_b)
+	await _ended()
+	await _start()
+	await _opens(_a, "opened by hand")
+	await _comes(no % ["access_denied", second["state"], _b.url.uri_encode()])
+	_check(_app._office != null and _app._ask == null and _phone.opened.is_empty() and _note().is_empty(),
+		"the no comes while the person's own office is open: nothing over it, and the note is gone")
+	_eq(_asking(), PackedStringArray([_b.url]), "and the next sign-in at the hub asks which account")
+	await _ended()
+	# an office of its own, another no (not the account), a no from another provider: nobody is asked which account
+	for c: Array in [[_a, "access_denied", _a.url, "an office of its own"], [_b, "server_error", _b.url, "another no"],
+			[_b, "access_denied", "https://other.example.com", "a no from another provider"]]:
+		var office: SignOut.LateOffice = c[0]
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(OFFICES))
+		_store.holds.clear()
+		await _start()
+		var page := await _signs_in(office)
+		if office == _a:
+			_check(not _note().is_empty() and not _note().contains("issuer"), "an office of its own: its note names no provider")
+		await _ended()
+		await _start(no % [c[1], page["state"], String(c[2]).uri_encode()])
+		_check(not String(_card().get("note", "")).is_empty() and _phone.opened.is_empty(), "%s: the card says why" % c[3])
+		_eq(_asking(), null, "%s: nobody is asked which account" % c[3])
+		_app._screen._invite_yes.pressed.emit()
+		_eq(_in(String((await _page_of(office))["page"]), "prompt"), "", "%s: the next sign-in asks nothing" % c[3])
+		await _ended()
 
 
 func _stopped() -> void:
@@ -407,6 +465,19 @@ func _on_a_computer() -> void:
 	_app._screen.connect_to(_b.url, true)
 	_check(await _until(func() -> bool: return not _phone.opened.is_empty()), "a computer: the page opens")
 	_eq(_note(), "", "a computer ends no app behind its browser: no note")
+
+
+## `office` as a world that a hub runs: its discovery names the hub's page, at its sign-in provider (it is its own).
+func _hosted(office: SignOut.LateOffice) -> void:
+	office.answers("/.well-known/agent-office", FakeOffice.json(office.discovery({"type": "oidc", "issuer": office.url,
+		"client_id": "app", "app_redirect": true}).merged({"hub": office.url + "/"})))
+
+
+## The providers whose next sign-in asks which account, as the offices file says (null: none).
+func _asking() -> Variant:
+	var cf := ConfigFile.new()
+	cf.load(OFFICES)
+	return cf.get_value("app", "ask_account") if cf.has_section_key("app", "ask_account") else null
 
 
 ## A note as the app writes it, now.

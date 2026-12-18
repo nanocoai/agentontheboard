@@ -6,6 +6,10 @@
 #   GODOT=/path/to/Godot client/tests/run.sh test_emoji    some tests
 # A name may start with a folder under tests/ (the runner's own stand-in tests: tests/runner/check.sh). Each test's
 # output goes to client/build/test-logs/<name>.log.
+# Each test runs with a home folder of its own, a new empty one that goes when the test ends (HOME, and APPDATA and
+# XDG_DATA_HOME where a system takes those): so its user:// files are there, never the app's on this computer. A test
+# reads no recent offices, sign-in or settings of the app, and leaves none behind: the app opens its last office at
+# start (user://offices.cfg).
 #
 # Godot's exit status alone does not say a test passed. A test passes when all of these hold:
 # - Godot ends with status 0 within the time limit;
@@ -36,15 +40,23 @@ why_failed() {
 }
 
 failed=()
+home=""
+trap '[ -z "$home" ] || rm -rf "$home"' EXIT
 for t in "${names[@]}"; do
   name=$(basename "$t")
   if [ -f "tests/$t.tscn" ]; then run=("res://tests/$t.tscn"); else run=(--script "res://tests/$t.gd"); fi
   log="build/test-logs/$t.log"
   mkdir -p "$(dirname "$log")"
+  # its real path: macOS's temporary folder is behind a link (/var is /private/var), and Godot's DirAccess reads a
+  # folder of user:// whose real path does not start with the user folder's as the folder it was in before
+  home=$(mktemp -d "${TMPDIR:-/tmp}/agent-office-test.XXXXXX") && home=$(cd "$home" && pwd -P) || exit 2
   start=$SECONDS
   # a script that fails to compile leaves Godot running: the alarm ends it as a failure
-  perl -e "alarm $LIMIT; exec @ARGV" "$GODOT" --headless --path . "${run[@]}" > "$log" 2>&1 < /dev/null
+  HOME="$home" APPDATA="$home" XDG_DATA_HOME="$home" \
+    perl -e "alarm $LIMIT; exec @ARGV" "$GODOT" --headless --path . "${run[@]}" > "$log" 2>&1 < /dev/null
   code=$?
+  rm -rf "$home"
+  home=""
   last=$(grep -E "^$name: [0-9]+ checks" "$log" | tail -1)
   why=$(why_failed "$code" "$log" "$name" "$last")
   if [ -n "$why" ]; then

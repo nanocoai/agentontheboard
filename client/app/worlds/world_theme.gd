@@ -18,16 +18,20 @@ extends RefCounted
 ## Some worlds open only by their own theme (THEME_ONLY: the school; docs/worlds.md, "The kids' gate"). A layout that
 ## names such a world is never drawn as that world under another theme: the office draws its own layout (office_layout,
 ## office.gd), a sport world its own. So an office.yaml's `layout`, or a layout in a pack a server serves, cannot open
-## the school; only a feed whose theme is the school can, and no server sends that theme yet.
+## the school; only a feed whose theme is the school can, and a server sends that theme only for a world made as a
+## classroom (an office.yaml's `office.theme: school`, a hosted world made as one).
 ## And some worlds open only in the builds meant to have them (FeatureGate: the school): a build without the world's
-## feature reads its theme as the office's, as a theme it does not know, and shows none of the world's people
-## (cast_def). So a changed server, or a proxy that rewrites the feed, cannot open the school in a build made for
-## everyone, whatever it sends, and a server that serves the class's pack cannot bring the class into another world.
+## feature reads its theme as the office's, as a theme it does not know, draws the office's own studio for it whatever
+## layout the feed names (shut_world), and shows none of the world's people (cast_def). So a changed server, or a proxy
+## that rewrites the feed, cannot open the school in a build made for everyone, whatever it sends, and a server that
+## serves the class's pack cannot bring the class into another world.
 ##
 ## A new world adds a line to SCENES (its scene's root is a SportWorld) and to LAYOUTS (its theme's own layout).
 
 const PackIndex := preload("res://app/office/pack_index.gd")
 const OFFICE := "office"
+## A second school world with its own floor and cast. Both classrooms share the school's access rules.
+const GARDEN := "school:butterfly_garden"
 ## The scene of each world. A world without its own scene here is drawn as a plain sport world (FALLBACK): its floors,
 ## people and cameras, without its own extras.
 const SCENES := {
@@ -82,6 +86,10 @@ static func for_children(office: Dictionary) -> bool:
 	return named_theme(office) == "school"
 
 
+static func is_garden(office: Dictionary) -> bool:
+	return theme_of(office) == "school" and layout_ref(office) == GARDEN
+
+
 ## Whether this build opens the world `kind`: every world, but one of FeatureGate.FEATURE_ONLY only in a build with
 ## its feature (FeatureGate.opens).
 static func opens(kind: String) -> bool:
@@ -97,8 +105,19 @@ static func cast_def(pack: String, id: String) -> Dictionary:
 	return PackIndex.character(pack, id) if FeatureGate.shows_cast(pack) else {}
 
 
+## A shared Skyline office also works on older apps. Both rooms have the same floor and seat ids.
+## Only this exact pair is interchangeable. A preferred ref never selects a downloaded pack or a school.
+static func _office_variant(office: Dictionary, ref: String) -> String:
+	if ref != "default:studio" or named_theme(office) not in ["", OFFICE]:
+		return ref
+	var layout: Variant = office.get("layout")
+	if layout is Dictionary and layout.get("preferred_ref") == "default:skyline" and _has_layout("default:skyline"):
+		return "default:skyline"
+	return ref
+
+
 ## The layout to draw, "<pack>:<layout>": the feed's (office.layout.ref), else the theme's own. The office's ref is
-## never changed, but for one whose pack name is not a plain pack id (PackIndex.is_pack_id: "./default", "Default",
+## kept unless the matching bundled variant is present, or the pack name is not a plain pack id (PackIndex.is_pack_id: "./default", "Default",
 ## "default/../school"), which names no pack: the theme draws its own, as for a ref without a pack. For a sport world:
 ## a ref whose pack is not here stays (on its way: a pack the app downloads); a ref whose pack is here without that
 ## layout (the server's theme table names `default:soccer_stadium`) is looked up in the packs here, the theme's own
@@ -113,10 +132,13 @@ static func layout_ref(office: Dictionary) -> String:
 	if not ref.contains(":"):
 		return own
 	var parts := ref.split(":", true, 1)
-	if not PackIndex.is_pack_id(parts[0]) or _theme_only(office, parts[0], parts[1]):
-		return own   # no pack's name, or a world only its own theme opens (the school): this theme draws its own layout
-	if theme == OFFICE or not PackIndex.has_pack(parts[0]):
-		return ref   # the office's, or a pack on its way (downloaded later)
+	if not PackIndex.is_pack_id(parts[0]) or shut_world(office) or _theme_only(office, parts[0], parts[1]):
+		return own   # no pack's name, a world this build does not open, or a world only its own theme opens (the
+		# school): this theme draws its own layout
+	if theme == OFFICE:
+		return _office_variant(office, ref)
+	if not PackIndex.has_pack(parts[0]):
+		return ref   # a pack on its way (downloaded later)
 	var mine := _has_layout(own)
 	for pack: String in [parts[0]] + Array(_packs_here(office, own.split(":")[0])):
 		var entry := _layout_entry(pack, parts[1])
@@ -140,12 +162,24 @@ static func kind_of(office: Dictionary) -> String:
 
 ## The layout the office's scene draws for the feed's ref (office.gd): the ref itself; but a layout that names a world
 ## only its own theme opens (THEME_ONLY) gives way to the office's own layout once its pack is here to tell, and so
-## does a ref whose pack name is not a plain pack id (PackIndex.is_pack_id), which names no pack.
+## does a ref whose pack name is not a plain pack id (PackIndex.is_pack_id), which names no pack. A feed whose theme is
+## such a world in a build that does not open it (shut_world: a hosted classroom in a build for everyone) gets the
+## office's own layout whatever its ref: the classroom's pack is not in that build to tell.
 static func office_layout(office: Dictionary, ref: String) -> String:
 	var parts := ref.split(":", true, 1)
-	if parts.size() == 2 and (not PackIndex.is_pack_id(parts[0]) or _theme_only(office, parts[0], parts[1])):
+	if parts.size() == 2 and (not PackIndex.is_pack_id(parts[0]) or shut_world(office)
+			or _theme_only(office, parts[0], parts[1])):
 		return String(LAYOUTS[OFFICE])
-	return ref
+	return _office_variant(office, ref)
+
+
+## True when the feed's theme is a world only its own theme opens (THEME_ONLY: the school) and this build does not
+## open it (FeatureGate): the feed of a hosted classroom in a build for everyone, which opens it as the office
+## (theme_of). Its layout is the classroom's (the server names it), whose pack such a build does not have: the office
+## draws its own studio (office_layout, layout_ref), as a build without the school has always shown.
+static func shut_world(office: Dictionary) -> bool:
+	var named := named_theme(office)
+	return THEME_ONLY.has(named) and not opens(named)
 
 
 ## True when this office is an office (the studio and its people at desks), not a sport world.
@@ -165,6 +199,8 @@ static func instantiate(office: Dictionary, office_scene: PackedScene = null) ->
 	var path := scene_path(office)
 	var ps := office_scene if office_scene != null and path == String(SCENES[OFFICE]) else load(path) as PackedScene
 	var node := ps.instantiate() if ps != null else null
+	if node is SchoolWorld:
+		(node as SchoolWorld).garden = is_garden(office)
 	if node is Office:
 		return node as Office
 	if node != null:
@@ -178,6 +214,8 @@ static func instantiate(office: Dictionary, office_scene: PackedScene = null) ->
 static func hud(office: Dictionary) -> Hud:
 	if scene_path(office) == String(SCENES[OFFICE]):
 		return Hud.new()
+	if is_garden(office):
+		return preload("res://app/worlds/school/garden_hud.gd").new()
 	return SchoolHud.new() if kind_of(office) == "school" else WorldHud.new()
 
 

@@ -9,6 +9,23 @@ extends Node
 ## A scene, not a --script run (PipelineWarmer uses the AppQuit autoload). After an import:
 ##   Godot --headless --path client res://tests/test_pipelines.tscn      (TEST_VERBOSE=1 prints every check)
 
+## An office that does not come in by itself.
+class Still extends Office:
+	func _ready() -> void:
+		pass
+
+
+## Its effects without their particles: OfficeFx's debris particles leave one shader of Godot's headless renderer at the
+## exit ("1 RID allocations of type ...DummyShader... were leaked at exit", as every test that makes an office's effects
+## ends), and the waits need none of them.
+class NoFx extends OfficeFx:
+	func _ready() -> void:
+		pass
+
+	func _process(_delta: float) -> void:
+		pass
+
+
 var checks := 0
 var failed := 0
 var verbose := OS.get_environment("TEST_VERBOSE") == "1"
@@ -25,7 +42,8 @@ func check(ok: bool, what: String) -> void:
 
 func _ready() -> void:
 	_headless()
-	_quitting()
+	await _quitting()
+	await _release_between_visits()
 	_signatures()
 	_fonts()
 	_labels()
@@ -41,16 +59,74 @@ func _headless() -> void:
 	check(PipelineWarmer.done(-1), "headless: a task that never started is done")
 
 
-## Once the app quits nothing is built any more, and what waits for pipelines waits on: it never appears.
+## The worker's semaphore stands in for a slow graphics build during a switch.
+func _release_between_visits() -> void:
+	PipelineWarmer.release_if_idle()
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	mesh.material_override = StandardMaterial3D.new()
+	var first := PipelineWarmer.pairs_of([mesh])
+	check(first.size() == 1 and PipelineWarmer.pairs_of([mesh]).is_empty(), "a visit remembers its warmed materials")
+	var gate := Semaphore.new()
+	var task := AppQuit.run_task(func() -> void: gate.wait(), AppQuit.BUILDS)
+	PipelineWarmer._groups[task] = [task]
+	PipelineWarmer.release_if_idle()
+	check(not PipelineWarmer._kept.is_empty() and PipelineWarmer.pairs_of([mesh]).is_empty(),
+		"a switch while a builder runs leaves its rendering handles alive")
+	gate.post()
+	while not PipelineWarmer.done(task):
+		await get_tree().process_frame
+	PipelineWarmer.release_if_idle()
+	check(PipelineWarmer._kept.is_empty() and PipelineWarmer._seen.is_empty(),
+		"an idle exit lets go of the previous scene's textures")
+	check(PipelineWarmer.pairs_of([mesh]).size() == 1, "a later visit can build the same material again")
+	PipelineWarmer.release_if_idle()
+	mesh.free()
+
+
+## Once the app quits nothing is built any more, and a scene that still comes in stops where it waits: else it would go on
+## in the app's last frames.
 func _quitting() -> void:
+	var office := (load("res://app/office/office.tscn") as PackedScene).instantiate()
+	office.set_script(Still)
+	office.get_node("Fx").set_script(NoFx)
+	add_child(office)
+	var on := []
+	var waits := func() -> void:
+		(func() -> void:
+			await office.call("_await_loaded", PackedStringArray())
+			on.append("loaded")).call()
+		(func() -> void:
+			await office.call("_pipelines_built", -1, "people")
+			on.append("built")).call()
+	waits.call()
+	check(on == ["loaded", "built"], "a scene with nothing to wait for goes on at once: %s" % [on])
+	on.clear()
 	var box := MeshInstance3D.new()
 	box.mesh = BoxMesh.new()
 	box.material_override = StandardMaterial3D.new()
 	AppQuit.quitting = true
-	var task := PipelineWarmer.start_pairs(PipelineWarmer.pairs_of([box]))
-	check(task == PipelineWarmer.NEVER and not PipelineWarmer.done(task), "an app that quits: no build starts")
-	check(PipelineWarmer.start_pairs([]) == -1, "an app that quits: nothing to build is done at once")
+	check(PipelineWarmer.start_pairs(PipelineWarmer.pairs_of([box])) == -1, "an app that quits: no build starts")
+	waits.call()
+	for i in 3:
+		await get_tree().process_frame
+	check(on.is_empty(), "an app that quits: the scene stops where it waits: %s" % [on])
+	var club := ClubMatch.new()
+	club._pick_in = 1.0
+	club._process(0.5)
+	check(club._pick_in == 1.0, "an app that quits: the padel club's match does nothing more in a frame")
+	club.free()
 	AppQuit.quitting = false
+	for i in 2:
+		await get_tree().process_frame
+	check(on.size() == 2, "(and only then: %s)" % [on])
+	# Headless has no primer, so stand in for the renderer with one temporary resource.
+	office._check_warm("test:early_exit")
+	var pending: Array[RID] = [RenderingServer.mesh_create()]
+	office._primer = pending
+	office.queue_free()
+	await get_tree().process_frame
+	check(pending.is_empty(), "leaving between primer frames frees temporary rendering resources")
 	box.free()
 
 

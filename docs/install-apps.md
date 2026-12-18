@@ -32,8 +32,8 @@ these addresses always give the newest release (pre-releases do not count):
 >
 > - **macOS 15 or later**: open Agent Office. When your Mac says it cannot check the app, choose **Done**. Open
 >   **System Settings**, then **Privacy & Security**. Near the bottom, next to the message about Agent Office,
->   choose **Open Anyway** (on the newest macOS: **Open**). Choose **Open Anyway** again, then enter your password
->   (or use Touch ID). The button is there for about an hour after you try to open the app.
+>   choose **Open Anyway**. Choose **Open Anyway** again, then enter your password (or use
+>   Touch ID). The button is there for about an hour after you try to open the app.
 > - **macOS 14**: in Applications, right-click (or Control-click) Agent Office and choose **Open**, then choose
 >   **Open** again.
 
@@ -86,7 +86,11 @@ hub, not GitHub: the app shows **Sign in**, and the browser opens the hub's sign
 offers. The rest is the same: when the page says the person is signed in, they go back to the app, and the world
 opens. The app's menu then has **My worlds**, which opens the hub's page with all the worlds of the person. The app
 offers the same when the world was deleted while it was open: "This world is gone." **Invite friends**, in the menu too,
-opens the world's own page at the hub, where the link for friends is.
+opens the world's own page at the hub, where the link for friends is. **Sign out**, also in the menu, forgets the app's
+sign-in for all the worlds of that hub on this device, and the app goes back to its first screen. At the next sign-in,
+the hub asks which account to use, when the browser is still signed in there: **Continue** with that account, or **Use
+another account**, which signs the browser out at the hub and opens the hub's sign-in again (with Google, its list of
+accounts). The app asks the same after the hub said no to the account (a person who is not in the world yet, say).
 
 An invite to such a world is a page of the hub. The person opens it in the browser, joins there, and then chooses
 **Open in the app**. Someone who pastes the invite into the app first is not lost: the app says that it opens in the

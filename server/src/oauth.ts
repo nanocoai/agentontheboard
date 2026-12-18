@@ -32,7 +32,7 @@ import { WindowLimiter } from './limits.ts';
 import type { GhUser } from './github-app.ts';
 import { HttpError, readForm, random, sha256, safeEqual, cookies, setCookie, hostCookie, clientIp, rateKey, callersApart, sendJson, sendHtml, redirect, nonce, pageCsp, originOf } from './web.ts';
 import { devicePage, deviceConfirmPage, deviceDonePage, messagePage } from './pages.ts';
-import { brandText, isSportWorld } from './brand.ts';
+import { brandText, speaksAsClub } from './brand.ts';
 import { log, errMsg } from './log.ts';
 
 /** The apps' public client id (no secret: Authorization Code with PKCE). auth.client_id can name another. */
@@ -676,7 +676,7 @@ export class Issuer {
     if (this.devices.get(h) !== d || d.until < Date.now() || d.denied) return page(400, false, 'The code has run out. Start the sign-in again in the app.');
     d.approved = { person: who.person, login: user.login, ghid: user.id };
     log.info('sign-in with a code approved', { person: who.person });
-    return page(200, true, `Go back to Agent Office: it opens the ${isSportWorld(this.o.cfg.world.theme) ? 'world' : 'office'} in a moment. You can close this page.`);
+    return page(200, true, `Go back to Agent Office: it opens the ${speaksAsClub(this.o.cfg.world.theme) ? 'world' : 'office'} in a moment. You can close this page.`);
   }
 
   private async revoke(req: IncomingMessage, res: ServerResponse): Promise<void> {

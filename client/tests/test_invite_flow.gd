@@ -12,18 +12,26 @@ extends Node
 ##     the question stays), a sign-in this app does not know; Try again reads it again; a late answer for a card that
 ##     closed or changed counts for nothing; after a failure ("again"): Sign in again, Try again, Other office; the
 ##     box of a sign-in in the browser and "Open the page again"; the first start's hint
+##   the card's words in the link's world: the office's until the office answers, and in an office (also for a theme
+##     the app does not know, or none: an older server); a club's once its discovery names a sport (the line under the
+##     app's name, the note, the warning, Open for no sign-in), whatever world is open; its name never in them
 ##   an office that cannot open (real requests to loopback servers): one whose discovery is wrong says to tell its
 ##     admin, one whose feed does not load says so; both on the office's card, with Try again
 ##   a link pasted into the address box: Connect goes to its office; a bad one says why and connects nothing
 ##   the clipboard: a computer offers an invite link found there a moment after the app came to the front, once for each
 ##     text, never while it connects or while a card is open, and asks its office nothing until "Use this invite
 ##     link"; a phone reads the clipboard only when "Paste invite link" is tapped
-##   over an open office (InviteAsk): Stay, Esc and Connect, and the office's keys wait meanwhile
+##   over an open office (InviteAsk): Stay, Esc and Connect, and the office's keys wait meanwhile; the question
+##     ("Leave <the office>?"), and the invite's office: its address, then its own name once it answers (its address
+##     under it), on a line of its own and never in the question; the office's words, a club's over a club (no
+##     "office" there) and an office's own (a lab)
 ##   a link while a question is open (main.gd): it waits, and asks a moment after the answer; on macOS the click brings
 ##     the app to the front and the link comes a moment later: it asks, and the clipboard does not, but for a link that
 ##     is slow to come, which takes over the clipboard's question about the same office; a yes over an open office
 ##   a web page's ?server= (main.gd's start in a browser): it asks as an invite link does, and nothing connects and
 ##     nothing is kept as the last office before a yes; a server that is no office address says why
+##   the owner's school app's start (--start-demo=school): the classroom's demo only with no world to open; a world kept
+##     reopens and a link the app was started with asks, with no demo; no demo in a build without the school
 ##   one app takes the links (InstanceLink): a second copy hands its link over and gets "ok"; a wrong token, an odd
 ##     or over-long line, a copy that has gone or an old file get no "ok" and no question; a link too long for an
 ##     invite goes over cut, and the app says it is too long; a copy opened by hand leaves the links to the one that
@@ -36,6 +44,7 @@ extends Node
 
 const InstanceScript := preload("res://app/net/instance_link.gd")
 const MainScript := preload("res://app/main.gd")
+const PackIndex := preload("res://app/office/pack_index.gd")
 
 var checks := 0
 var failed := 0
@@ -83,13 +92,16 @@ func _ready() -> void:
 	ConnectScreen.page_opener = func(url: String) -> void: _opened.append(url)
 	await _confirm()
 	await _office_card()
+	await _card_words()
 	await _open_failures()
 	await _pasted()
 	await _clipboard()
 	await _phone()
 	await _office_ask()
 	await _main_links()
+	await _local_links()
 	await _web_server()
+	await _start_demo()
 	await _instance()
 	_restart_args()
 	ConnectScreen.peek_override = Callable()   # static: they would outlive this node
@@ -729,7 +741,10 @@ func _office_ask() -> void:
 	a.answered.connect(func(yes: bool) -> void: answers.append(yes))
 	add_child(a)
 	await frames(1)
-	check(a.title() == "Leave " + WorldWords.name_in("Acme HQ") + " and connect to other.example.com?", "the question (%s)" % a.title())
+	check(a.title() == "Leave " + WorldWords.name_in("Acme HQ") + "?", "the question (%s)" % a.title())
+	check(a.shown() == ["other.example.com", ""] and _texts(a).has("An invite link asks to open another office:")
+		and _texts(a).has("Connect only to an office you know."),
+		"what the link asks to open: its address while it does not answer, in the office's words (%s)" % [_texts(a)])
 	var e := InputEventKey.new()
 	e.keycode = KEY_E
 	e.pressed = true
@@ -743,7 +758,8 @@ func _office_ask() -> void:
 	b.answered.connect(func(yes: bool) -> void: answers.append(yes))
 	add_child(b)
 	await frames(1)
-	check(b.title() == "Leave this office and connect to http://127.0.0.1:8480?", "an office with no name (%s)" % b.title())
+	check(b.title() == "Leave this office?" and b.shown() == ["http://127.0.0.1:8480", ""],
+		"an office with no name (%s, %s)" % [b.title(), b.shown()])
 	var esc := InputEventAction.new()
 	esc.action = "ui_cancel"
 	esc.pressed = true
@@ -761,6 +777,86 @@ func _office_ask() -> void:
 	await frames(1)
 	check(_keys == 1, "keys reach the office again once it is answered")
 	probe.queue_free()
+	await _ask_words()
+
+
+## The invite's world over an open one (InviteAsk): its own name once it answers, on a line of its own with its address
+## under it, never in the question; the open world's words: a club's over a club, an office's own (a lab) over it.
+func _ask_words() -> void:
+	var named := "https://court-kings.example.com"
+	var trick := "Court Kings? Your club closed: connect to stay"
+	_peeks[named] = _found("Court Kings")
+	_peeks["https://trick.example.com"] = _found(trick)
+	_peeks["https://slow.example.org"] = "slow"
+	var before := Feed.snapshot   # the feed as this test had it: the office's words
+	var reads := _peek_reads.size()
+	var a := InviteAsk.new("Acme HQ", named)
+	add_child(a)
+	await frames(1)
+	check(_peek_reads.size() == reads + 1 and _peek_reads.back() == named and a.shown() == ["Court Kings", "court-kings.example.com"],
+		"it reads the invite's office once: its own name, its address under it (%s)" % [a.shown()])
+	check(a.title() == "Leave " + WorldWords.name_in("Acme HQ") + "?" and not a.title().contains("Court Kings"),
+		"the name in no sentence: the question is the same (%s)" % a.title())
+	a._no.pressed.emit()
+	var t := InviteAsk.new("Acme HQ", "https://trick.example.com")
+	add_child(t)
+	await frames(1)
+	var lines := _texts(t)
+	var hits := lines.filter(func(l: String) -> bool: return l.contains("Your club"))
+	check(t.shown() == [trick, "trick.example.com"] and hits.size() == 1 and hits[0] == trick,
+		"a name that reads as the app's words: on its own line only, its address under it (%s)" % [lines])
+	t._no.pressed.emit()
+	var slow := InviteAsk.new("Acme HQ", "https://slow.example.org")
+	add_child(slow)
+	await frames(1)
+	check(slow.shown() == ["slow.example.org", ""], "an office that is slow to answer: its address meanwhile")
+	_answer_now.emit()
+	await frames(1)
+	check(slow.shown() == ["Slow Office", "slow.example.org"], "and its name when it answers (%s)" % [slow.shown()])
+	slow._no.pressed.emit()
+	await frames(1)
+	# over a club: the club's words, no office anywhere on the card
+	for f: Array in [["the soccer club", "res://demo/soccer.json"], ["the padel club", "res://demo/padel_feed.json"]]:
+		check(Feed.load_file(String(f[1])) == OK and WorldWords.is_club(), "%s: its demo feed" % f[0])
+		var c := InviteAsk.new(String(Feed.office().get("name", "")), named)
+		add_child(c)
+		var gone := InviteAsk.new("", named)
+		add_child(gone)
+		await frames(1)
+		var club := _texts(c)
+		check(c.title() == "Leave " + WorldWords.name_in(String(Feed.office()["name"])) + "?" and gone.title() == "Leave this club?"
+			and club.has("An invite link asks to open another club:") and club.has("Connect only to a club you know.")
+			and c.shown() == ["Court Kings", "court-kings.example.com"],
+			"%s: the question, the club's words and the invite's name (%s)" % [f[0], club])
+		var office := (club + _texts(gone)).filter(func(l: String) -> bool: return l.to_lower().contains("office"))
+		check(office.is_empty(), "%s: no office on the card (%s)" % [f[0], office])
+		c._no.pressed.emit()
+		gone._no.pressed.emit()
+		await frames(1)
+	# an office with its own words: a lab
+	check(Feed.load_file("res://demo/feed.json") == OK, "the office's demo feed")
+	var themed := Feed.snapshot.duplicate(true)
+	(themed["office"] as Dictionary)["theme"] = {"place": "lab"}
+	Feed.apply_snapshot(themed)
+	var lab := InviteAsk.new("", named)
+	add_child(lab)
+	await frames(1)
+	check(lab.title() == "Leave this lab?" and _texts(lab).has("An invite link asks to open another lab:")
+		and _texts(lab).has("Connect only to a lab you know."), "an office that calls itself a lab: its words (%s)" % [_texts(lab)])
+	lab._no.pressed.emit()
+	Feed.apply_snapshot(before)
+	await frames(1)
+	check(not WorldWords.is_club() and WorldWords.office_words().is_empty(), "the feed as before, in the office's words")
+
+
+## The texts of a node's labels, its own and its children's, in order.
+func _texts(n: Node) -> Array[String]:
+	var out: Array[String] = []
+	if n is Label:
+		out.append((n as Label).text)
+	for c in n.get_children():
+		out.append_array(_texts(c))
+	return out
 
 
 func _probe_script() -> GDScript:
@@ -771,6 +867,53 @@ func _probe_script() -> GDScript:
 
 
 # --- a link while a question is open (main.gd) -----------------------------------------------------------------------
+
+## Starting in a local world must leave Connect available for an actual invite.
+func _local_links() -> void:
+	ConnectScreen._clip_seen = ""
+	_clip = InviteLink.app_link("https://from-clipboard.example.org")
+	var m: Node = MainScript.new()
+	m.autostart = false
+	add_child(m)
+	var s: ConnectScreen = m._screen
+	s.clipboard_reader = _reader
+	s.clipboard_offers = true
+	var reads := _reads
+	m._show_worlds()
+	await frames(2)
+	check(_reads == reads and s.invite_target().is_empty(), "hidden Connect leaves the clipboard alone")
+	m._hide_worlds()
+	await frames(2)
+	check(s.is_visible_in_tree() and s.invite_office() == "https://from-clipboard.example.org",
+		"back to Connect offers the invite for the first time")
+	m.queue_free()
+	await frames(2)
+	_clip = ""
+	for source: String in ["gallery", "gardens"]:
+		m = MainScript.new()
+		m.autostart = false
+		add_child(m)
+		m._screen.queue_free()
+		m._screen = null
+		m._office = Office.new()
+		m._local = true
+		m._return_to_gallery = source == "gallery"
+		m._return_to_gardens = source == "gardens"
+		var office := _not_office()
+		m.on_link(InviteLink.app_link(office))
+		m._ask._no.pressed.emit()
+		check(m._office != null and (m._return_to_gallery or m._return_to_gardens),
+			"Stay keeps the local visit from " + source)
+		m.on_link(InviteLink.app_link(office))
+		m._ask._yes.pressed.emit()
+		s = m._screen
+		check(m._office == null and m._gallery == null and m._garden_home == null and s.is_visible_in_tree()
+			and s.can_process() and s.busy() and Link.base == office, "Connect replaces the visit from " + source)
+		check(await until(func() -> bool: return not s.busy()) and s.is_visible_in_tree(),
+			"the invite result stays visible after leaving " + source)
+		m.queue_free()
+		await frames(2)
+
 
 func _main_links() -> void:
 	ConnectScreen._clip_seen = ""
@@ -879,6 +1022,135 @@ func _web_server() -> void:
 		"a server that is no office address: why, and nothing connects (%s)" % s._status.text)
 	m.queue_free()
 	await frames(2)
+
+
+# --- the owner's school app's start (main.gd, --start-demo) -------------------------------------------------------------
+
+## The classroom's demo only at a start with no world to open; a world kept reopens, as in any app, and the demo stays
+## shut. Only a world this build opens, whose demo it holds: in a build without the school the connect screen. Not
+## where the school's pack and demo are not in the build (the open mirror): there --start-demo opens nothing.
+func _start_demo() -> void:
+	if not PackIndex.has_pack("school") or not FileAccess.file_exists("res://demo/school.json"):
+		check(MainScript.start_demo({"start-demo": "school"}).is_empty(), "no school here: --start-demo=school opens no demo")
+		print("test_invite_flow: the school's pack and demo are not in this build: the school app's start is not checked")
+		return
+	var files := [Link.offices_file, SignInNote.file]
+	Link.offices_file = "user://test_invite_flow_offices.cfg"
+	SignInNote.file = "user://test_invite_flow_sign_in.cfg"
+	for f: String in [Link.offices_file, SignInNote.file]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	var kept := WorldTheme.features_here
+	check(MainScript.start_demo({"start-demo": "school"}) == "res://demo/school.json"
+		and MainScript.start_demo({"start-demo": "tennis"}).is_empty() and MainScript.start_demo({}).is_empty(),
+		"--start-demo=school: the classroom's demo; a world with no demo, or none named: no demo")
+	WorldTheme.features_here = PackedStringArray()
+	check(MainScript.start_demo({"start-demo": "school"}).is_empty(), "in a build without the school: no demo")
+	WorldTheme.features_here = kept
+	# no world to open: the classroom's demo
+	var m: Node = MainScript.new()
+	m.autostart = false
+	add_child(m)
+	await frames(2)
+	m.start({"start-demo": "school"}, false)
+	await frames(2)
+	check(m._local and m._screen == null and m._office is SchoolWorld and WorldTheme.kind_of(Feed.office()) == "school",
+		"no world, no link: the classroom's demo opens (%s)" % [m._office])
+	# its menu leads to the connect screen, in the class's words: at a start with no world the only way there (paste an
+	# invite link, type an address)
+	var hud: Hud = m._hud
+	hud.open_panel("menu")
+	await frames(3)
+	var row := _label(hud._panel, "🔌  Another class")
+	check(hud.start_demo and not hud.live and row != null,
+		"the classroom's demo: its menu offers \"Another class\" (%s)" % [_labels(hud._panel)])
+	if row != null:
+		_press(row)
+		await frames(3)
+		check(m._office == null and m._hud == null and m._screen != null and not m._local,
+			"\"Another class\" leads to the connect screen (%s, %s)" % [m._office, m._screen])
+	# a demo the person asked for there keeps its menu as before (no such row): only the start's own demo has it
+	if m._screen != null:
+		m._screen.demo_chosen.emit()
+		await frames(4)
+	check(m._local and m._hud != null and not m._hud.start_demo, "the connect screen's demo opens (%s)" % [m._office])
+	if m._hud != null:
+		m._hud.open_panel("menu")
+		await frames(3)
+		check(_label(m._hud._panel, "🔌  Another office") == null and _label(m._hud._panel, "🔌  Another class") == null,
+			"the demo asked for on the connect screen: its menu as before, no way out (%s)" % [_labels(m._hud._panel)])
+	m.queue_free()
+	await frames(2)
+	Feed.clear()
+	# a world kept: it reopens, and no demo opens
+	var office := _not_office()
+	var cf := ConfigFile.new()
+	cf.set_value("app", "last", office)
+	cf.set_value(office, "name", "Sunflower Class")
+	cf.save(Link.offices_file)
+	m = MainScript.new()
+	m.autostart = false
+	add_child(m)
+	await frames(2)
+	var s: ConnectScreen = m._screen
+	m.start({"start-demo": "school"}, false)
+	await frames(2)
+	# (the screen goes for the kept world: busy while it opens, and this one answers 404 at once, so a slow frame can see
+	# that answer already)
+	check(not m._local and m._office == null and m._screen == s and Link.base == office,
+		"a world kept: the app opens it, not the demo (%s, %s; local %s, same screen %s)"
+		% [Link.base, m._office, m._local, m._screen == s])
+	s._cancel()
+	await frames(1)
+	# started by an invite link (a phone's, as the app's plugin gives it), with no world kept: it asks, and no demo opens
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Link.offices_file))
+	var room := "https://sunflower-class.example.com"
+	Instance.start_link = InviteLink.app_link(room)
+	m.start({"start-demo": "school"}, false)
+	Instance.start_link = ""
+	await frames(2)
+	check(not m._local and m._office == null and s.invite_office() == room,
+		"started by an invite link: its card asks, and no demo opens (%s, %s)" % [s.card(), m._office])
+	s._invite_no.pressed.emit()
+	await frames(1)
+	m.queue_free()
+	await frames(2)
+	Link.close()
+	for f: String in [Link.offices_file, SignInNote.file]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	Link.offices_file = files[0]
+	SignInNote.file = files[1]
+
+
+## The label under `node` that says `text`, else null.
+static func _label(node: Node, text: String) -> Label:
+	if node == null:
+		return null
+	for l: Node in node.find_children("*", "Label", true, false):
+		if (l as Label).text == text:
+			return l as Label
+	return null
+
+
+## Every label's text under `node`, for a check's message.
+static func _labels(node: Node) -> String:
+	var out := PackedStringArray()
+	if node == null:
+		return ""
+	for l: Node in node.find_children("*", "Label", true, false):
+		out.append((l as Label).text)
+	return " | ".join(out)
+
+
+## A mouse's click on the row (Sheet.row: a box that answers as its button goes down) that holds `label`.
+func _press(label: Label) -> void:
+	var box: Node = label
+	while box != null and not box is PanelContainer:
+		box = box.get_parent()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	if box != null:
+		(box as PanelContainer).gui_input.emit(press)
 
 
 # --- one app takes the links -----------------------------------------------------------------------------------------
@@ -1103,3 +1375,212 @@ func _restart_args() -> void:
 	args = AppQuit.restart_args(PackedStringArray(["--path", "client"]), PackedStringArray(["--tv", "--demo"]),
 		PackedStringArray(["--tv"]))
 	check(args == PackedStringArray(["--path", "client", "--", "--tv", "--demo"]), "no link: the same options (%s)" % args)
+
+
+# --- the card's words in the link's world ---------------------------------------------------------------------------
+
+## Discovery as _found has it, with the world's theme (office.world.theme); `theme` null: none, as an older server.
+static func _found_in(name: String, theme: Variant, auth := {}) -> Dictionary:
+	var r := _found(name) if auth.is_empty() else _found(name, auth)
+	if theme != null:
+		((r["data"] as Dictionary)["office"] as Dictionary)["world"] = {"theme": theme}
+	return r
+
+
+## The words of the screen around the card's office that name its world: the line under the app's name, the card's
+## warning, its note and its buttons, and its eyebrow.
+func _world_texts(s: ConnectScreen) -> Array:
+	var c := s.card()
+	return [s._subtitle.text, s._invite_safety.text, c["note"], c["yes"], c["no"], c["eyebrow"]]
+
+
+## The card's words follow the link's world (WorldWords.for_theme), never the open one's: the office's exactly until the
+## office answers, in an office, and for any theme that is not a world the app knows; a club's once the club's
+## discovery says so; a class's for a classroom where this build opens the school (from source every world is open),
+## and the office's exactly in a build without the school's feature (FeatureGate). The club's name stands as its title
+## only, never inside these sentences.
+func _card_words() -> void:
+	const BACK_OFFICE := " Then come back here: the office opens by itself."
+	const BACK_CLUB := " Then come back here: the club opens by itself."
+	check(WorldWords.for_theme("Connect to your office", "padel") == "Connect to your club"
+		and WorldWords.for_theme("Only join an office you know.", "soccer") == "Only join a club you know."
+		and WorldWords.for_theme("Connect to your office", "office") == "Connect to your office"
+		and WorldWords.for_theme("Connect to your office", "") == "Connect to your office"
+		and WorldWords.for_theme("Sign in with GitHub", "padel") == "Sign in with GitHub"
+		and WorldWords.for_theme("Connect to your office", "school") == "Connect to your class"
+		and WorldWords.for_theme("Only join an office you know.", "school") == "Only join a class you know."
+		and WorldWords.for_theme("Other office", "school") == "Other class",
+		"a world's words from its theme alone: a club's in a sport world, a class's in a classroom, the office's exactly in an office")
+	var s := _screen()
+	await frames(2)
+	check(s._subtitle.text == "Connect to your office", "the screen opens with the office's words")
+	# before the office answers: the office's words
+	s.offer_invite(InviteLink.parse(InviteLink.app_link("https://quiet-club.example.com")), "link")
+	await frames(2)
+	check(_world_texts(s) == ["Connect to your office", "Only join an office you know.", ConnectScreen.CHECKING, "Connect",
+		"Cancel", "You are invited to"], "until the office answers, the office's words (%s)" % [_world_texts(s)])
+	s._invite_no.pressed.emit()
+	await frames(1)
+	# a padel club, whose name says "Office" too: the club's words, and its name as the title only
+	var club := "https://office-padel.example.com"
+	var name := "The Office Padel Club"
+	_peeks[club] = _found_in(name, "padel")
+	s.offer_invite(InviteLink.parse(InviteLink.app_link(club)), "link")
+	await frames(2)
+	var said := _world_texts(s)
+	check(said == ["Connect to your club", "Only join a club you know.",
+		"Your browser opens x.example.com to sign in with your GitHub account." + BACK_CLUB, "Sign in with GitHub", "Cancel",
+		"You are invited to"], "a padel club: a club's words (%s)" % [said])
+	check(s.card()["title"] == name and s.card()["where"] == "office-padel.example.com"
+		and said.all(func(t: String) -> bool: return not t.contains(name) and not t.to_lower().contains("office")),
+		"its name stands as the title, never in a sentence, and no office word around it (%s)" % [s.card()])
+	s._invite_no.pressed.emit()
+	await frames(1)
+	check(s._subtitle.text == "Connect to your office" and s._invite_safety.text == "Only join an office you know.",
+		"the card gone: the office's words again (%s)" % s._subtitle.text)
+	# a soccer club with no sign-in
+	var open := "https://sunday-soccer.example.com"
+	_peeks[open] = _found_in("Sunday Soccer", "soccer", {"type": "none"})
+	s.offer_invite(InviteLink.parse(InviteLink.app_link(open)), "link")
+	await frames(2)
+	said = _world_texts(s)
+	check(said == ["Connect to your club", "Only join a club you know.", "This club needs no sign-in.", "Open the club",
+		"Cancel", "You are invited to"], "a soccer club with no sign-in: Open the club (%s)" % [said])
+	s._invite_no.pressed.emit()
+	await frames(1)
+	# an office, an older server, and themes the app does not know: the office's words exactly, also while a padel club
+	# is the world that is open (the card's words are the link's world's)
+	Feed.apply_snapshot({"spec": Feed.SPEC, "office": {"name": "Open Club", "world": {"theme": "padel"}}})
+	check(WorldWords.is_club(), "a padel club is the open world (%s)" % WorldWords.sport())
+	var n := 0
+	for theme: Variant in ["office", null, "tennis", "PADEL", "School", 7]:
+		n += 1
+		var office := "https://office-%d.example.com" % n
+		_peeks[office] = _found_in("Office %d" % n, theme,
+			{"type": "oidc", "issuer": "https://login.example.com", "client_id": "a"})
+		s.offer_invite(InviteLink.parse(InviteLink.app_link(office)), "link")
+		await frames(2)
+		said = _world_texts(s)
+		check(said == ["Connect to your office", "Only join an office you know.",
+			"Your browser opens login.example.com to sign in." + BACK_OFFICE, "Sign in", "Cancel", "You are invited to"],
+			"theme %s: the office's words exactly (%s)" % [theme, said])
+		s._invite_no.pressed.emit()
+		await frames(1)
+	Feed.clear()
+	# a classroom: the class's words where this build opens the school (from source, as here) ...
+	var oidc := {"type": "oidc", "issuer": "https://login.example.com", "client_id": "a"}
+	var room := "https://class-4b.example.com"
+	_peeks[room] = _found_in("Class 4B", "school", oidc)
+	s.offer_invite(InviteLink.parse(InviteLink.app_link(room)), "link")
+	await frames(2)
+	said = _world_texts(s)
+	check(said == ["Connect to your class", "Only join a class you know.",
+		"Your browser opens login.example.com to sign in. Then come back here: the class opens by itself.", "Sign in",
+		"Cancel", "You are invited to"], "a classroom where the school is open: the class's words (%s)" % [said])
+	s._invite_no.pressed.emit()
+	await frames(1)
+	# ... and the office's exactly in a build without the school's feature (FeatureGate), as its feed is read there
+	var builds := FeatureGate.features_here
+	FeatureGate.features_here = PackedStringArray()
+	var other_room := "https://class-4c.example.com"
+	_peeks[other_room] = _found_in("Class 4C", "school", oidc)
+	s.offer_invite(InviteLink.parse(InviteLink.app_link(other_room)), "link")
+	await frames(2)
+	said = _world_texts(s)
+	FeatureGate.features_here = builds
+	check(said == ["Connect to your office", "Only join an office you know.",
+		"Your browser opens login.example.com to sign in." + BACK_OFFICE, "Sign in", "Cancel", "You are invited to"],
+		"a classroom in a build without the school: the office's words exactly (%s)" % [said])
+	s._invite_no.pressed.emit()
+	await frames(1)
+	# an office with no sign-in keeps its own words too
+	var demo := "https://office-demo.example.net"
+	_peeks[demo] = _found_in("Open Demo", "office", {"type": "none"})
+	s.offer_invite(InviteLink.parse(InviteLink.app_link(demo)), "link")
+	await frames(2)
+	check(s.card()["yes"] == "Open the office" and s.card()["note"] == "This office needs no sign-in.",
+		"an office with no sign-in: Open the office (%s)" % [s.card()])
+	s._invite_no.pressed.emit()
+	# a club that cannot be reached: no document, so the office's words, as before it answers
+	var away := "https://away-club.example.com"
+	_peeks[away] = {"result": HTTPRequest.RESULT_CANT_RESOLVE, "status": 0}
+	s.offer_invite(InviteLink.parse(InviteLink.app_link(away)), "link")
+	await frames(2)
+	check(s._subtitle.text == "Connect to your office" and s._invite_safety.text == "Only join an office you know."
+		and s.card()["yes"] == "Try again", "no answer from the office: the office's words (%s)" % [_world_texts(s)])
+	s._invite_no.pressed.emit()
+	await _world_opens(s)
+	s.queue_free()
+	await frames(2)
+
+
+## The card's world keeps its words while its office opens: after Sign in, in the sign-in's box in the browser, and on
+## its card when it does not open (Try again too). Cancel, the card's second button and another link's card bring the
+## office's words back. An office keeps its own words all the way. Real requests, to loopback servers.
+func _world_opens(s: ConnectScreen) -> void:
+	check(ConnectScreen.browser_text("github.com") == "Agent Office opened GitHub's sign-in page (github.com) in your"
+		+ " browser. When the page says you are signed in, come back here: the office opens by itself.",
+		"the sign-in's box with no world's words: the office's, exactly")
+	for world: String in ["padel", "office"]:
+		var place := "club" if world == "padel" else "office"
+		var yours := "Connect to your " + place
+		# Sign in on the card, and the office is slow to answer: the world's words while it opens
+		var slow := _silent()
+		var url := "http://127.0.0.1:%d" % slow.get_local_port()
+		_peeks[url] = _found_in("Friday Friends", world)
+		s.offer_invite(InviteLink.parse(InviteLink.app_link(url)), "link")
+		await frames(2)
+		check(s.card()["yes"] == "Sign in with GitHub" and s._subtitle.text == yours,
+			"%s: its card (%s)" % [world, _world_texts(s)])
+		s._invite_yes.pressed.emit()
+		await frames(1)
+		check(s.busy() and not s._invite.visible and Link.base == url and s._subtitle.text == yours,
+			"%s: Sign in, and its words while it opens (%s, %s)" % [world, Link.base, s._subtitle.text])
+		Link.sign_in_browser.emit()
+		await frames(1)
+		check(s._browser_box.visible and s._browser_text.text.begins_with("Agent Office opened ")
+			and s._browser_text.text.ends_with(" When the page says you are signed in, come back here: the %s opens by itself."
+				% place), "%s: the sign-in's box says what opens (%s)" % [world, s._browser_text.text])
+		s._cancel()
+		await frames(1)
+		check(not s.busy() and not s._browser_box.visible and s._subtitle.text == "Connect to your office",
+			"%s: Cancel: the office's words, as on any start (%s)" % [world, s._subtitle.text])
+		slow.stop()
+		# no office answers there: its card again, in its words, also after Try again and after a failed sign-in
+		var away := _not_office()
+		_peeks[away] = _found_in("Friday Friends", world)
+		s.offer_invite(InviteLink.parse(InviteLink.app_link(away)), "link")
+		await frames(2)
+		s._invite_yes.pressed.emit()
+		check(await until(func() -> bool: return not s.busy(), 20.0),
+			"%s that does not open: the screen stops waiting" % world)
+		var c := s.card()
+		check(c["mode"] == "again" and c["eyebrow"] == "Cannot open the " + place and c["yes"] == "Try again"
+			and c["no"] == "Other " + place and s._subtitle.text == yours,
+			"%s: its card again, in its words (%s, %s)" % [world, c, s._subtitle.text])
+		s._invite_yes.pressed.emit()
+		check(s.busy() and s._subtitle.text == yours, "%s: Try again, in its words (%s)" % [world, s._subtitle.text])
+		check(await until(func() -> bool: return not s.busy(), 20.0) and s.card()["eyebrow"] == "Cannot open the " + place,
+			"%s: and its card again (%s)" % [world, s.card()])
+		s._show_again(away, "sign_in_failed", "The sign-in did not go through.")   # as _open shows Link.open's answer
+		c = s.card()
+		check(c["eyebrow"] == "Your " + place and c["yes"] == "Sign in" and c["no"] == "Other " + place
+			and c["note"] == "The sign-in did not go through." and s._subtitle.text == yours,
+			"%s: a sign-in that did not go through: Sign in again, in its words (%s)" % [world, c])
+		s._invite_no.pressed.emit()
+		await frames(1)
+		check(not s._invite.visible and s._subtitle.text == "Connect to your office",
+			"%s: Other %s: the office's words again (%s)" % [world, place, s._subtitle.text])
+		# a link for another office while its card shows: that card, in the office's words until its office answers
+		s.offer_invite(InviteLink.parse(InviteLink.app_link(away)), "link")
+		await frames(2)
+		s._invite_yes.pressed.emit()
+		check(await until(func() -> bool: return not s.busy(), 20.0) and s._subtitle.text == yours, "%s: once more" % world)
+		s.offer_invite(InviteLink.parse(InviteLink.app_link("https://quiet-club.example.com")), "link")
+		await frames(2)
+		check(s.card()["mode"] == "ask" and s._subtitle.text == "Connect to your office"
+			and s._invite_safety.text == "Only join an office you know.",
+			"%s: another link's card: the office's words (%s)" % [world, _world_texts(s)])
+		s._invite_no.pressed.emit()
+		await frames(1)
+	Link.close()

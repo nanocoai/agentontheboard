@@ -8,7 +8,7 @@
 ;
 ; The release workflow (.github/workflows/release-apps.yml) builds it, and client-builds.yml builds and tries it on
 ; every change (client/tools/windows/check_installer.ps1):
-;   ISCC.exe /DAppVersion=1.2.3 /DSourceDir=<folder with Agent Office.exe and Agent Office.pck> /DOutputDir=<folder> agent-office.iss
+;   ISCC.exe /DAppVersion=1.2.3 /DSourceDir=<folder with Agent Office.exe> /DOutputDir=<folder> agent-office.iss
 ; It writes agent-office-windows-setup.exe into OutputDir.
 
 #ifndef AppVersion
@@ -60,9 +60,13 @@ RestartApplications=no
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[InstallDelete]
+; The app is one file: its pack is inside it (export_presets.cfg, embed_pck). Older builds had it beside the app, and
+; an update removes that file (the app would not read it).
+Type: files; Name: "{app}\Agent Office.pck"
+
 [Files]
 Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\Agent Office.pck"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

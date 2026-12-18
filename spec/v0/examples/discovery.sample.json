@@ -1,7 +1,7 @@
 {
   "spec_versions": ["agent-office-feed/0.1"],
   "server": { "name": "agent-office-server", "version": "0.1.0" },
-  "office": { "name": "Example Office" },
+  "office": { "name": "Example Office", "world": { "theme": "office" } },
   "auth": {
     "type": "oidc",
     "issuer": "https://login.example.com/realms/example",

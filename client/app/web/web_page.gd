@@ -3,7 +3,8 @@ extends RefCounted
 ## The web build's page, a browser tab: the options in the page's address, and what the app tells the page.
 ## The address takes a short safe list of the app's own options (Bench.parse_user_args merges them):
 ##   ?demo=1                          the demo office
-##   ?world=soccer|padel|school       a world's demo: the soccer club's, the padel club's or the school's classroom
+##   ?worlds=1                        browse the local worlds in this build
+##   ?world=skyline|marina|summit     a venue demo (also soccer, padel, school and garden)
 ##                                    (WorldTheme.DEMOS)
 ##   ?view=broadcast                  a world's view to start in (WorldCamera: overview, broadcast, stands, ..., and the
 ##                                    classroom's desks, reading and whiteboard)
@@ -22,18 +23,18 @@ extends RefCounted
 ## opens that office by itself (play_office), signs in through the page (Link), and takes no demo, connect or server
 ## option from the address.
 ## A proof's photo comes through the page too (photo()): the app draws on a canvas, and only the page can open the
-## browser's file chooser.
+## browser's file chooser. So does a phone's keyboard's height (keyboard_px()): the engine does not know it in a browser.
 ## The app talks to the page through JavaScriptBridge's objects only, never JavaScriptBridge.eval: the office's page
 ## has a Content-Security-Policy without 'unsafe-eval' (test_web_link checks that no eval comes back).
 
-const FLAGS := ["demo", "connect", "tv"]
+const FLAGS := ["demo", "connect", "tv", "worlds"]
 const CHOICES := {"quality": ["auto", "high", "medium", "low"], "evening": ["day", "evening", "auto"],
-	"world": ["soccer", "padel", "school"],
+	"world": ["soccer", "padel", "school", "garden", "skyline", "marina", "summit"],
 	"view": ["overview", "broadcast", "stands", "bench", "warmup", "clubhouse", "desks", "reading", "whiteboard"]}
 const MAX_URL := 2048
 const OFF := ["0", "false", "no", "off"]
 ## Options the office in a browser leaves out: it opens its own office, never another or the demo.
-const NOT_AT_PLAY := ["demo", "connect", "server", "world"]
+const NOT_AT_PLAY := ["demo", "connect", "server", "world", "worlds"]
 ## Where an Office Server serves this page (server/src/play.ts).
 const PLAY_PATH := "/play/"
 
@@ -43,6 +44,7 @@ const PHOTO := {"bytes": 3 * 1024 * 1024, "side": 2048, "pixels": 2048 * 2048}
 static var _args: Variant = null
 static var _home: Variant = null
 static var _stand_in: Object = null       ## in the page's place (use())
+static var _js: JavaScriptObject = null   ## the page's object (window.agentOffice), once asked for
 static var _photo_to := Callable()        ## who asked for a photo last
 static var _photo_said: Variant = null    ## the page's way to _photo_heard: kept, or the page calls nobody
 
@@ -144,6 +146,18 @@ static func takes_photos() -> bool:
 	return _page() != null
 
 
+## How far up a phone's keyboard covers the page now, in the window's pixels, or -1 outside a browser. The browser draws
+## the keyboard over the page, which keeps its size, and the engine does not know it (Layout asks here each frame while a
+## text field has the focus on a phone). 0 where there is none, and on a computer.
+static func keyboard_px() -> int:
+	var page: Variant = _page()
+	if page == null:
+		return -1
+	if page is not JavaScriptObject and not (page as Object).has_method(&"keyboard"):
+		return 0   # a test's page that tells no keyboard
+	return maxi(0, int(page.keyboard()))
+
+
 ## Opens the browser's own chooser for a photo, or with `camera` a phone's camera at once. Call it inside the person's
 ## click (a button's `pressed`): no browser opens a chooser otherwise. `to` hears ("working", no bytes) when a photo is
 ## chosen, then ("photo", its bytes: a JPEG or a PNG that fits PHOTO, upright, without its location and camera
@@ -185,7 +199,9 @@ static func use(stand_in: Object) -> void:
 static func _page() -> Variant:
 	if _stand_in != null:
 		return _stand_in
-	return JavaScriptBridge.get_interface("agentOffice") if OS.has_feature("web") else null
+	if _js == null and OS.has_feature("web"):
+		_js = JavaScriptBridge.get_interface("agentOffice")
+	return _js
 
 
 ## Loads the page again, with the same address (how a web page takes a new version of the office).

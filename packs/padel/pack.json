@@ -23,6 +23,17 @@
       "floors": [
         { "id": "club", "name": "The club", "scene": "club/club.tscn", "level_y": 0 }
       ]
+    },
+    {
+      "id": "marina",
+      "name": "Marina Padel",
+      "world": "padel",
+      "units": "m",
+      "details": "marina/layout.json",
+      "navigation": "club/navigation.json",
+      "floors": [
+        { "id": "club", "name": "Marina Padel", "scene": "marina/marina.tscn", "level_y": 0 }
+      ]
     }
   ]
 }

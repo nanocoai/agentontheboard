@@ -1,9 +1,9 @@
 extends SceneTree
 ## Checks the app's helpers for connecting to an office, without a server: office addresses (OfficeUrl), the
 ## sign-in client's parsing and token times (OidcClient) and the page the browser shows when a sign-in comes back,
-## the first look at an office (OfficePeek: its name, its sign-in, and its problems in plain words), the HTTP helpers
-## (HttpJson), the office's clock (OfficeClock), and the kept sign-in (Keychain: keychain_checks.gd, which
-## on_device.tscn runs on a phone).
+## the first look at an office (OfficePeek: its name, its world, its sign-in, and its problems in plain words), the
+## HTTP helpers (HttpJson), the office's clock (OfficeClock), and the kept sign-in (Keychain: keychain_checks.gd,
+## which on_device.tscn runs on a phone).
 ## After an import:
 ##   Godot --headless --path client --script res://tests/test_net.gd
 
@@ -26,6 +26,7 @@ func _run() -> void:
 	_oidc()
 	_code()
 	_peek()
+	_peek_world()
 	_back_page()
 	_http()
 	_actions()
@@ -255,6 +256,54 @@ func _code() -> void:
 		"code first: --sign-in chooses on any device")
 
 
+## The first look's world (OfficePeek.theme_in): discovery's office.world.theme for the worlds a server names, a
+## classroom only in a build that opens the school (FeatureGate), and an office for any other value or none (an older
+## server); "" when no document came. The sign-in words come in the card's world's words from the caller (`words`),
+## the office's without them; an address never changes with them.
+func _peek_world() -> void:
+	var doc := {"spec_versions": ["agent-office-feed/0.1"], "office": {"name": "Court Kings"},
+		"auth": {"type": "oidc", "issuer": "https://login.example.com"}}
+	var got := []
+	var builds := FeatureGate.features_here
+	for here: PackedStringArray in [PackedStringArray(), PackedStringArray(["school"])]:
+		FeatureGate.features_here = here   # a build without the school, then one with it
+		got.clear()
+		for t: Variant in ["padel", "soccer", "office", "school", "School", "Padel", " padel", "tennis", "", 3, null,
+				["padel"]]:
+			doc["office"]["world"] = {"theme": t}
+			got.append(OfficePeek.judge("https://o.example.com", {"status": 200, "data": doc})["theme"])
+		var school := "school" if here.has("school") else "office"
+		_eq(got, ["padel", "soccer", "office", school, "office", "office", "office", "office", "office", "office",
+			"office", "office"], "judge: the world's theme, the known ones only, a classroom only where the school is (%s)"
+			% ("with the school" if here.has("school") else "without it"))
+	FeatureGate.features_here = builds
+	got.clear()
+	for w: Variant in ["padel", [], {}, null]:
+		doc["office"]["world"] = w
+		got.append(OfficePeek.judge("https://o.example.com", {"status": 200, "data": doc})["theme"])
+	(doc["office"] as Dictionary).erase("world")
+	got.append(OfficePeek.judge("https://o.example.com", {"status": 200, "data": doc})["theme"])
+	_eq(got, ["office", "office", "office", "office", "office"],
+		"judge: no world object, or none (an older server): an office")
+	doc["office"]["world"] = {"theme": "padel"}
+	doc["spec_versions"] = ["agent-office-feed/9.0"]
+	var old := OfficePeek.judge("https://o.example.com", {"status": 200, "data": doc})
+	_eq([old["problem"], old["theme"]], ["app_old", "padel"], "judge: a club too new for this app is still a club")
+	_eq([OfficePeek.judge("https://o.example.com", {"result": HTTPRequest.RESULT_CANT_RESOLVE})["theme"],
+		OfficePeek.judge("https://o.example.com", {"status": 503})["theme"],
+		OfficePeek.judge("https://o.example.com", {"status": 200, "data": {"name": "x"}})["theme"]], ["", "", ""],
+		"judge: no document, no theme")
+	var club := func(t: String) -> String: return t.replace("office", "club")
+	_eq(OfficePeek.sign_in_note("oidc", "office.example.com", club),
+		"Your browser opens office.example.com to sign in. Then come back here: the club opens by itself.",
+		"sign-in note: the world's words, the address as it is")
+	_eq([OfficePeek.sign_in_label("none", club), OfficePeek.sign_in_note("none", "", club),
+		OfficePeek.sign_in_label("github", club)], ["Open the club", "This club needs no sign-in.", "Sign in with GitHub"],
+		"no sign-in: the world's words")
+	_eq([OfficePeek.sign_in_label("none"), OfficePeek.sign_in_note("none")],
+		["Open the office", "This office needs no sign-in."], "without words: the office's")
+
+
 # --- HttpJson ----------------------------------------------------------------------------------------------------
 
 func _peek() -> void:
@@ -310,6 +359,7 @@ func _peek() -> void:
 		"judge: no JSON object")
 	_eq(OfficePeek.judge("https://o.example.com", {"result": HTTPRequest.RESULT_CONNECTION_ERROR})["problem"], "offline",
 		"judge: connection error")
+	_offline_words()
 	var trusted := OfficePeek.judge("https://o.example.com", {"result": HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR})
 	_eq([trusted["ok"], trusted["problem"], trusted["name"]], [false, "insecure", "o.example.com"], "judge: certificate")
 	# the office's name never goes into the app's sentences: they name its address
@@ -357,6 +407,34 @@ func _peek() -> void:
 	odd_issuer["auth"]["issuer"] = "https://github.com\u202e.evil.example"
 	_eq(OfficePeek.judge("https://o.example.com", {"status": 200, "data": odd_issuer})["sign_in_at"], "",
 		"an issuer with a hidden character: no address named")
+
+
+## The device in the words of an office that cannot be reached: a phone is no computer. On a computer (this one, and in a
+## --script run without the app's parts) the words are as before, byte for byte; on a phone and a tablet they name it.
+func _offline_words() -> void:
+	_eq([OfficePeek.device_word(false, 390.0), OfficePeek.device_word(false, 0.0), OfficePeek.device_word(true, 390.0),
+		OfficePeek.device_word(true, 599.0), OfficePeek.device_word(true, 600.0), OfficePeek.device_word(true, 820.0),
+		OfficePeek.device_word(true, 0.0)],
+		["this computer", "this computer", "this phone", "this phone", "this device", "this device", "this device"],
+		"the device's words: a computer, a phone (under 600 points at its narrow side), a tablet, a touch screen of no known size")
+	_eq(OfficePeek.this_device(), "this computer", "here, on a computer: this computer")
+	var find := {"result": HTTPRequest.RESULT_CANT_RESOLVE}
+	var reach := {"result": HTTPRequest.RESULT_CONNECTION_ERROR}
+	_eq([OfficePeek.judge("https://o.example.com", find)["message"], OfficePeek.judge("https://o.example.com", reach)["message"]],
+		["Agent Office cannot find o.example.com. Check that this computer is online and that the invite link is complete.",
+			"Agent Office cannot reach o.example.com. The office may be offline, or this computer may be offline. Try again in a minute."],
+		"on a computer the office's offline words are as before")
+	var on := {"this phone": "a phone", "this device": "a tablet"}
+	for d: String in on:
+		OfficePeek.device_words = func() -> String: return d
+		var a := String(OfficePeek.judge("https://o.example.com", find)["message"])
+		var b := String(OfficePeek.judge("https://o.example.com", reach)["message"])
+		_eq([a, b], ["Agent Office cannot find o.example.com. Check that %s is online and that the invite link is complete." % d,
+			"Agent Office cannot reach o.example.com. The office may be offline, or %s may be offline. Try again in a minute." % d],
+			"on %s: it says %s" % [on[d], d])
+		_ok(not a.contains("computer") and not b.contains("computer"), "on %s: no computer in them" % on[d])
+	OfficePeek.device_words = Callable()
+	_eq(OfficePeek.this_device(), "this computer", "the stand-in gone: this computer again")
 
 
 ## The page the browser shows when the sign-in comes back to the app: every text escaped, no script.

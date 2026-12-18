@@ -28,8 +28,9 @@ const KEEP_MS = 10 * MINUTE;
  *  back over and over writes once a minute. */
 const FRESH_MS = MINUTE;
 
-/** Whether an open app counts as being seen in this world: in every club (a theme that is not office), and in an
- *  office that has no source, or only ones that are off, that says who was seen (a connector's saysWhoWasSeen). */
+/** Whether an open app counts as being seen in this world: in every club and classroom (a theme that is not office),
+ *  and in an office that has no source, or only ones that are off, that says who was seen (a connector's
+ *  saysWhoWasSeen). */
 export const seenByApp = (cfg: Pick<OfficeConfig, 'world' | 'sources'>): boolean =>
   cfg.world.theme !== 'office' || !cfg.sources.some((s) => s.enabled !== false && saysWhoWasSeen(s.type));
 

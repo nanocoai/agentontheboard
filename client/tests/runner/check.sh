@@ -38,6 +38,20 @@ broken=tests/runner/test_not_loading.gd
 trap 'rm -f "$broken"' EXIT
 printf 'extends SceneTree\n\nfunc _initialize(:\n\tquit(0)\n' > "$broken"
 expect test_not_loading fail "its script did not load"
+# a test's home folder is its own: its user:// files are in it (never the app's on this computer, whose list of recent
+# offices the app opens at start), and the folder is gone after the test
+expect test_own_home ok
+log=build/test-logs/runner/test_own_home.log
+home=$(sed -n 's/^home: //p' "$log" | head -1)
+files=$(sed -n 's/^user files: //p' "$log" | head -1)
+checks=$((checks + 1))
+if [ -n "$home" ] && [ "$home" != "$HOME" ] && [ "${files#"$home"/}" != "$files" ] && [ ! -e "$home" ]; then
+  echo "ok: test_own_home has a home folder of its own, with its user files, and it is gone after the test"
+else
+  failed=$((failed + 1))
+  there=$([ -e "$home" ] && echo yes || echo no)
+  echo "FAIL test_own_home: home \"$home\" (the runner's: \"$HOME\"), user files \"$files\", still there: $there"
+fi
 
 echo "runner checks: $checks checks, $failed failed"
 [ $failed -eq 0 ]

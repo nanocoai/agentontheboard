@@ -22,12 +22,27 @@ extends SportWorld
 ## light of its lanterns. A phone's HUD stands over the terrace: there it is where the path between the courts ends.
 const FRONT := Vector3(-1.5, 0, 3.0)
 const FRONT_PHONE := Vector3(0.5, 0, -4.5)
+const Marina := preload("res://app/worlds/padel/marina.gd")
 
 var club: PadelClub   ## the club's life (PadelClub), once the floors are in
 
 
 func front_places() -> Dictionary:
 	return {"default": FRONT_PHONE if Layout.phone else FRONT}
+
+
+func _first_view() -> String:
+	if layout_pack == "padel" and layout.get("id") == "marina":
+		# Start in front of the lighthouse with the courts inside the sea mist's clear range.
+		camera_rig.intro_distance = 76.0
+		camera_rig.intro_yaw = 0.48
+	return super()
+
+
+## The club's crowd lives while it waits (LifeCrowd: practice on court 2, talks, trips and rests), unless the feed turns
+## that off (office.features.idle_trips).
+func _new_crowd() -> WorldCrowd:
+	return LifeCrowd.new()
 
 
 func _build_world() -> Node3D:
@@ -41,6 +56,12 @@ func _build_world() -> Node3D:
 	var evening := $Evening as EveningCycle
 	evening.changed.connect(dressing.set_evening)
 	dressing.set_evening(evening.m)
+	if layout_pack == "padel" and layout.get("id") == "marina":
+		var harbour := floors_root.find_child("Harbour", true, false) as Node3D
+		if harbour != null:
+			var sea := Marina.new()
+			extras.add_child(sea)
+			sea.install(harbour, evening, characters)
 	club = PadelClub.new()
 	club.name = "PadelClub"
 	club.office = self

@@ -290,6 +290,22 @@ func _padel() -> void:
 		hud._show_hello()
 		await _settle(rig)
 		_check(hud._hello_btn.visible and sign.visible, "%s: the hello button and the court's sign over the club" % what)
+		if phone:   # the sign keeps off the HUD's parts at the bottom and the challenge's card (PadelOffice.off_parts)
+			var sr := sign.get_global_rect()
+			var keep: Array = HudRoom.parts(hud).filter(func(p: Rect2) -> bool: return p.position.y >= size.y * 0.5 and p.has_area())
+			if po._invite.is_visible_in_tree():
+				keep.append(po._invite.get_global_rect())
+			var on := keep.filter(func(p: Rect2) -> bool: return p.grow(1.0).intersects(sr))
+			_check(on.is_empty() and Rect2(Vector2.ZERO, Vector2(size)).encloses(sr),
+				"%s: the court's sign lies on no part of the HUD at the bottom, nor on the challenge's card (%s on %s; the card %s)" % [
+				what, sr, on, po._invite.get_global_rect() if po._invite.is_visible_in_tree() else "hidden"])
+			# it runs in every frame: two kept arrays, filled again (HudRoom.parts_into: what parts gives), and none of the
+			# HUD's read while the sign reaches no lower than the upper half
+			var into := [Rect2()]
+			HudRoom.parts_into(hud, into)
+			var card := 1 if po._invite.is_visible_in_tree() else 0
+			_check(into == HudRoom.parts(hud) and is_same(po._low_parts(size.y), po._low_parts(size.y)) and po._low_parts(0.0).size() == card,
+				"%s: the sign's parts come in kept arrays, and none of the HUD's above the half (%d, %d)" % [what, into.size(), po._low_parts(0.0).size()])
 		met += _marks_apart(po, what)
 		world.club._view_match(true)
 		await _settle(rig)

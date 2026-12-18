@@ -11,6 +11,11 @@ extends Node
 ##   office: the same from everything in it, the address box too (_first_screen).
 ## - A mouse is as it was (_mouse): the wheel scrolls over everything, a row acts as its button goes down, a button as it
 ##   comes up, a field at once, and a drag scrolls nothing.
+## - Nothing stays lit where a finger lifted (_lit): after a swipe the row under it, after a tap the button, look as before
+##   (Layout._finger_up).
+## - In a phone's browser (_browser, Layout.browser_keyboard) a text field in a list takes the focus as the finger lifts,
+##   inside the touch, where the browser may open its keyboard: a line field with its caret at the end, a long one where
+##   the finger was, a number's text but not its arrows; and what the browser types into a long field says text_changed.
 ## - No list of the app is a plain ScrollContainer (_sources).
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_swipe.tscn      (TEST_VERBOSE=1 prints every check)
@@ -48,6 +53,8 @@ func _ready() -> void:
 	Layout.force(true)
 	await _kinds()
 	await _more()
+	await _lit()
+	await _browser()
 	var opened := {}
 	for feed: String in FEEDS:
 		if feed == "res://demo/school.json" and not PackIndex.has_pack("school"):
@@ -389,6 +396,122 @@ func _more() -> void:
 	await _frames(1)
 
 
+## Nothing keeps its hover look where a finger lifted: the finger's mouse copy leaves the screen (Layout._finger_up).
+## Without it first, so that the numbers say what it is for.
+func _lit() -> void:
+	var list := SwipeList.new()
+	list.position = Vector2(10, 100)
+	list.size = Vector2(340, 300)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(col)
+	for i in 12:
+		var b := Ui.button("Row %d" % i, "Ghost", func() -> void: _said.append("pressed row %d" % i))
+		b.custom_minimum_size = Vector2(300, 70)
+		col.add_child(b)
+	add_child(list)
+	await _frames(3)
+	var at := (col.get_child(1) as Control).get_global_rect().get_center()
+	for leaves: bool in [false, true]:
+		Layout.finger_leaves = leaves
+		_said.clear()
+		await _swipe(at, Vector2(0, -SWIPE))
+		await _frames(3)
+		var lit := col.get_children().filter(func(b: Button) -> bool: return b.is_hovered())
+		await _stop(list, at)
+		if not leaves:
+			_check(lit.size() == 1, "without the finger's copy leaving, a row stays lit where the finger lifted (%s)" % [lit])
+			continue
+		_check(lit.is_empty() and _said.is_empty(), "after a swipe no row stays lit where the finger lifted (%s)" % [lit])
+	var b := col.get_child(2) as Button
+	await _tap(b.get_global_rect().get_center())
+	await _frames(2)
+	_check(_said == PackedStringArray(["pressed row 2"]) and not b.is_hovered() and get_viewport().gui_get_hovered_control() == null,
+		"a tap presses a row once, and it does not stay lit (%s)" % ", ".join(_said))
+	list.queue_free()
+	await _frames(1)
+
+
+## A phone's browser opens its keyboard only for a field that takes the focus inside the touch: a field in a list takes it
+## as the finger lifts (SwipeList._type_now), and what the browser types into a long field says text_changed (Layout).
+## Outside a browser first, as the engine has it: what each part is for.
+func _browser() -> void:
+	var list := SwipeList.new()
+	list.position = Vector2(10, 100)
+	list.size = Vector2(340, 600)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(col)
+	var line := LineEdit.new()
+	line.text = "some words"
+	var long := TextEdit.new()
+	long.text = "the first line\nthe second line\nthe third line"
+	var number := SpinBox.new()
+	for c: Control in [line, long, number]:
+		c.custom_minimum_size = Vector2(300, 120)
+		col.add_child(c)
+	var heard := {"clicks": 0, "changed": 0}
+	for c: Control in [line, long, number.get_line_edit()]:
+		c.gui_input.connect(func(e: InputEvent) -> void: heard["clicks"] += int(e is InputEventMouseButton))
+	long.text_changed.connect(func() -> void: heard["changed"] += 1)
+	add_child(list)
+	await _frames(3)
+	var at := line.get_global_rect().get_center()
+	# as the engine has it: the click comes a frame after the touch, and a long field says no text_changed for what the
+	# browser types (it is set as a whole)
+	_touch(at, true)
+	await _frames(1)
+	_touch(at, false)
+	var at_once := line.has_focus()
+	await _frames(2)
+	_check(not at_once and line.has_focus() and heard["clicks"] == 2, "outside a browser a line field in a list takes the focus a frame after the touch, with a click (%d)" % heard["clicks"])
+	long.grab_focus()
+	get_viewport().push_text_input("typed in a computer")
+	_check(heard["changed"] == 0, "outside a browser a long field says no text_changed for a text set as a whole (%d)" % heard["changed"])
+	get_viewport().gui_release_focus()
+	await _frames(1)
+	# in a phone's browser
+	Layout.browser_keyboard = true
+	heard["clicks"] = 0
+	_touch(at, true)
+	await _frames(1)
+	_touch(at, false)
+	_check(line.has_focus() and line.caret_column == line.text.length(), "in a browser a line field in a list takes the focus as the finger lifts, its caret at the end (%s, %d)" % [line.has_focus(), line.caret_column])
+	await _frames(2)
+	_check(heard["clicks"] == 0 and line.has_focus(), "and gets no click after it (%d)" % heard["clicks"])
+	var second := long.get_global_rect().position + Vector2(60, long.get_theme_stylebox("normal").get_margin(SIDE_TOP) + long.get_line_height() * 1.5)
+	var under := long.get_line_column_at_pos(Vector2i(second - long.get_global_rect().position), true)   # as its own click has it
+	_touch(second, true)
+	await _frames(1)
+	_touch(second, false)
+	_check(long.has_focus() and Vector2i(long.get_caret_column(), long.get_caret_line()) == under,
+		"a long field takes it as the finger lifts, its caret where the finger was (%s, %s, %s)" % [long.has_focus(), Vector2i(long.get_caret_column(), long.get_caret_line()), under])
+	await _frames(2)
+	_check(heard["clicks"] == 0, "and gets no click after it (%d)" % heard["clicks"])
+	_touch(second, true)
+	await _frames(1)
+	_touch(second, false)
+	await _frames(2)
+	_check(long.has_focus() and heard["clicks"] == 0, "a field that has the focus already keeps it, and asks for its keyboard again (%d)" % heard["clicks"])
+	get_viewport().push_text_input("what the browser typed")
+	_check(long.text == "what the browser typed" and heard["changed"] == 1, "what the browser types into a long field says text_changed (%d)" % heard["changed"])
+	var text_part := number.get_line_edit().get_global_rect()
+	_touch(text_part.get_center(), true)
+	await _frames(1)
+	_touch(text_part.get_center(), false)
+	_check(number.get_line_edit().has_focus(), "a number's text takes the focus as the finger lifts")
+	await _frames(2)
+	get_viewport().gui_release_focus()
+	var arrows := Rect2(text_part.end.x, number.get_global_rect().position.y, number.get_global_rect().end.x - text_part.end.x, number.size.y / 2.0)
+	var was := number.value
+	await _tap(arrows.get_center())
+	_check(number.value > was, "its arrows still step it: they get their click (%s, then %s)" % [was, number.value])
+	Layout.browser_keyboard = false
+	get_viewport().gui_release_focus()
+	list.queue_free()
+	await _frames(1)
+
+
 ## A touch that stops a list, and the time after which the next one is a tap again.
 func _stop(list: SwipeList, at: Vector2) -> void:
 	_touch(at, true)
@@ -630,7 +753,10 @@ func _first_screen() -> void:
 				if (b as Button).is_visible_in_tree():
 					_harmless(b as Button)
 					things.append(b as Button)
-			_check(things.size() == 6, "%s: the address box and 5 buttons (%d)" % [name, things.size()])
+			var garden := preload("res://app/worlds/school/garden_book.gd").available()
+			_check(things.size() == (8 if garden else 7), "%s: address, six buttons and Garden when bundled (%d)" % [name, things.size()])
+			_check(things.has(s._explore), "%s: explore the local worlds" % name)
+			_check(things.has(s._garden) == garden, "%s: Garden only in a school build" % name)
 			for c in things:
 				var what := "%s, %s" % [name, "the address box" if c == s._address else "'%s'" % (c as Button).text]
 				list.ensure_control_visible(c)

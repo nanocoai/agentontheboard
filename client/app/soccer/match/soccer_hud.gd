@@ -9,7 +9,9 @@ extends Control
 ## REPLAY, a line for each big moment, the cards (the line-ups before the kickoff, half time, the end with the stats
 ## and the player of the match) and the controls: play or pause, skip to the next highlight, the time bar (seek; goals
 ## marked in their side's colour), LIVE or back to live (once the match is over: "Full time", or "Recorded" before its end),
-## close. Buttons are drawn here and found with button_at(); SoccerWatch acts on them.
+## close. Buttons are drawn here and found with button_at(); SoccerWatch acts on them. The line-ups and half time have the
+## middle of the screen; the full-time card stands at its foot (upright) or at its right, beside the winners
+## (beside_the_card).
 ##
 ## On the phone layout (Layout: upright or held sideways) a unit of the canvas is a point at least, and the parts have
 ## places of their own for a thumb: each button takes a touch on TOUCH points both ways or more, APART from the next, the
@@ -47,7 +49,9 @@ var _narrow := false                ## an upright window or phone: the narrow la
 var _phone := false                 ## the phone layout
 var _dy := 0.0                      ## how far the cards are moved down (to the middle of a tall window)
 var _t := 0.0
-var _sb := StyleBoxFlat.new()
+var _sb := StyleBoxFlat.new()       ## only for a see-through box with a border (_rr); the others are RoundShapes
+var _xf := Transform2D.IDENTITY     ## the drawing transform now (_shift)
+var _screen := 1.0                  ## pixels of the screen in a unit of this control
 var record := false                 ## tests: keep each text drawn (in drawn) while on
 var drawn: Array = []               ## tests: [the text as drawn, its Rect2 in this control, its letters' size there, the
                                     ## whole text] of each text the last frame drew
@@ -162,6 +166,22 @@ func card_px(card: String) -> Rect2:
 	return _px(Rect2(cr.position + Vector2(0.0, dy), cr.size).grow(8.0 if _phone else 20.0))
 
 
+## What the full-time card leaves of the picture for who comes together behind it (SoccerCamera's "joy"), from 0 to 1 from the
+## left and the top: what is over the card on an upright screen, what is at its left on a wide one; clear of the rows that a
+## caption may take there (at the top of an upright screen, else over the controls).
+func beside_the_card() -> Rect2:
+	layout()
+	var card := card_px("end")
+	var rows := watch.captions.text_size() * 5.0
+	var from := Vector2(Layout.insets.x, Layout.insets.y)
+	var to := Vector2(size.x - Layout.insets.z, card.position.y)
+	if _narrow:
+		from.y += rows
+	else:
+		to = Vector2(card.position.x, _o.y + _bar_y() * _s - rows)
+	return Rect2(from / size, (to - from) / size)
+
+
 ## Where the lines over the controls are, in this control's pixels (SoccerCaptions keeps off them): `texts` oldest
 ## first, as `lines` holds them (the newest is lowest).
 func lines_px(texts: PackedStringArray) -> Array[Rect2]:
@@ -185,7 +205,9 @@ func _draw() -> void:
 	_buttons.clear()
 	drawn.clear()
 	marked.clear()
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_xf = Transform2D.IDENTITY
+	draw_set_transform_matrix(_xf)
+	_screen = RoundShapes.pixels(self)
 	if watch.view == null:
 		# nothing is built yet, or nothing will be (missing): the watch's camera stands at the pitch's middle, under the ground
 		draw_rect(Rect2(Vector2.ZERO, size), Ui.INK)
@@ -221,7 +243,8 @@ func _draw() -> void:
 ## Draws what follows `dy` canvas units lower (its buttons are found there too).
 func _shift(dy: float) -> void:
 	_dy = dy
-	draw_set_transform(_o + Vector2(0.0, dy * _s), 0.0, Vector2(_s, _s))
+	_xf = Transform2D(0.0, Vector2(_s, _s), 0.0, _o + Vector2(0.0, dy * _s))
+	draw_set_transform_matrix(_xf)
 
 
 ## The match asked for is not in the feed any more: said plainly, with a way out.
@@ -385,13 +408,28 @@ func _tw(text: String, fs: float, weight: int) -> float:
 	return _font(weight).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, roundi(fs))).x
 
 
+## A box with round corners: from RoundShapes, which makes no new GL objects though this control draws again in every
+## frame (a StyleBoxFlat does, which a phone's browser frees only later). The radius and a border's width are whole
+## units, as they were with a StyleBoxFlat; a border goes inside the box, around its fill.
 func _rr(r: Rect2, rad: float, fill: Color, border := Color(0, 0, 0, 0), bw := 0.0) -> void:
-	_sb.bg_color = fill
-	_sb.set_corner_radius_all(int(rad))
-	_sb.border_color = border
-	_sb.set_border_width_all(int(bw))
-	_sb.draw_center = fill.a > 0.0
-	draw_style_box(_sb, r)
+	var corner := float(int(rad))
+	var line := float(int(bw))
+	if line > 0.0 and border.a > 0.0 and fill.a < 1.0:
+		# a see-through fill would show the border's box under it: a StyleBoxFlat (no box of this HUD is one)
+		_sb.bg_color = fill
+		_sb.set_corner_radius_all(int(corner))
+		_sb.border_color = border
+		_sb.set_border_width_all(int(line))
+		_sb.draw_center = fill.a > 0.0
+		draw_style_box(_sb, r)
+		return
+	var px := _screen * _xf.get_scale().x
+	if line > 0.0 and border.a > 0.0:
+		RoundShapes.box(self, _xf, r, corner, border, px)
+		r = r.grow(-line)
+		corner = maxf(0.0, corner - line)
+	if fill.a > 0.0:
+		RoundShapes.box(self, _xf, r, corner, fill, px)
 
 
 func _button(id: String, r: Rect2, title: String, bg := CREAM, fg := INK, fs := 15.0) -> void:
@@ -413,10 +451,11 @@ func _vignette(k: float) -> void:
 
 # --- the score, the lines, the controls ----------------------------------------------------------------------------------
 
-## Whether the score stands in its corner with this card up ("": none): not over the line-ups, nor on a phone with the
-## half-time or the full-time card, which says the score and the phase itself and needs the room.
+## Whether the score stands in its corner with this card up ("": none): not over the line-ups, nor with the full-time card,
+## which says the score and the phase itself (who it leaves in sight has the stand's scoreboard behind them), nor on a phone
+## with the half-time one, which does too and needs the room.
 func _signs(card: String) -> bool:
-	return card.is_empty() if _phone else card != "lineups"
+	return card.is_empty() or (card == "half" and not _phone)
 
 
 ## The score's corner on the canvas: the score and the clock row under it, with its LIVE or REPLAY badge.
@@ -483,7 +522,7 @@ func _score_bug() -> void:
 		_txt("REPLAY", badge_x + 37, y + 54, 13, 900, INK)
 	elif watch.at_live():
 		_rr(Rect2(badge_x, y + 42, 58, 24), 10, RED)
-		draw_circle(Vector2(badge_x + 12, y + 54), 3.5 + 0.8 * sin(6.0 * _t), Color.WHITE)
+		RoundShapes.dot(self, Vector2(badge_x + 12, y + 54), 3.5 + 0.8 * sin(6.0 * _t), Color.WHITE, _screen * _xf.get_scale().x)
 		_txt("LIVE", badge_x + 35, y + 54.5, 12, 900, Color.WHITE)
 
 
@@ -492,7 +531,12 @@ func _lines() -> void:
 	for l: Dictionary in lines:
 		texts.append(String(l.text))
 	var rects := _line_rects(texts)
+	var card := _card_rect(watch.card())
+	card.position.y += (_safe_top() + _bar_y()) * 0.5 - BAR_Y * 0.5
 	for i in range(lines.size() - 1, -1, -1):
+		if rects[i].intersects(card):
+			continue   # a card that is up says it all: the full-time card at the foot of an upright screen, and on a
+			           # low phone the half-time card too (a line over it was hard to read)
 		var l: Dictionary = lines[i]
 		var a := clampf(float(l.age) / 0.25, 0.0, 1.0) * clampf((LINE_S - float(l.age)) / 0.6, 0.0, 1.0)
 		_rr(rects[i], 17, Color(DARK, DARK.a * a))
@@ -556,10 +600,11 @@ func _controls() -> void:
 		if record:
 			marked.append(m.t)
 		var c := watch.tl.teams[maxi(0, m.side)].colour
-		draw_circle(Vector2(bar.position.x + bar.size.x * gk, bar.get_center().y), 5.0, c)
-		draw_arc(Vector2(bar.position.x + bar.size.x * gk, bar.get_center().y), 5.0, 0, TAU, 16, Color(1, 1, 1, 0.8), 1.2, true)
+		var px := _screen * _xf.get_scale().x
+		RoundShapes.dot(self, Vector2(bar.position.x + bar.size.x * gk, bar.get_center().y), 5.0, c, px)
+		RoundShapes.ring(self, Vector2(bar.position.x + bar.size.x * gk, bar.get_center().y), 5.0, 1.2, Color(1, 1, 1, 0.8), px)
 	var hx := bar.position.x + bar.size.x * k
-	draw_circle(Vector2(hx, bar.get_center().y), 10.0 if _phone else 8.0, CREAM)
+	RoundShapes.dot(self, Vector2(hx, bar.get_center().y), 10.0 if _phone else 8.0, CREAM, _screen * _xf.get_scale().x)
 	_buttons.append({"id": "seek", "r": at.seek})
 	# the minute, LIVE (or back to live) or what the picture is once the match is over, and Close at the end of the row
 	var minute: Vector2 = at.minute
@@ -594,10 +639,21 @@ func _card_rect(card: String) -> Rect2:
 			var n := maxi(watch.tl.teams[0].players.size(), watch.tl.teams[1].players.size())
 			var h := 150.0 + 22.0 * n
 			return Rect2(150, maxf(70.0, 300.0 - h * 0.5), 660, h)
-		"half", "end":
-			var h2 := 250.0 if card == "half" else (340.0 if watch.live or watch.tl.player(watch.tl.best) != null else 300.0)
-			return Rect2(170, 290 - h2 * 0.5, 620, h2)
+		"half":
+			return Rect2(170, 165, 620, 250)
+		"end":
+			var h2 := 340.0 if watch.live or watch.tl.player(watch.tl.best) != null else 300.0
+			return _end_card(Vector2(620.0 if size.x < size.y else 480.0, h2), 290.0 - h2 * 0.5)
 	return Rect2()
+
+
+## The full-time card's place on the canvas, out of the way of who comes together behind it (beside_the_card): at the foot
+## of an upright screen, right over the controls, else at the right, from `y` down.
+func _end_card(sz: Vector2, y: float) -> Rect2:
+	if size.x < size.y:
+		var dy := (_safe_top() + _bar_y()) * 0.5 - BAR_Y * 0.5   # as far down as _draw moves every card
+		return Rect2(_mid() - sz.x * 0.5, _bar_y() - (12.0 if _phone else 24.0) - sz.y - dy, sz.x, sz.y)
+	return Rect2(_safe_right() - (12.0 if _phone else 28.0) - sz.x, y, sz.x, sz.y)
 
 
 func _lineups() -> void:
@@ -665,24 +721,25 @@ func _stats_card(title: String) -> void:
 		_phone_stats(r, title, sc, st)
 		return
 	var y := r.position.y
-	_txt(title, 480, y + 34, 26, 900, INK)
-	draw_rect(Rect2(260, y + 62, 8, 30), tl.teams[0].colour)
-	_txt(tl.teams[0].name, 276, y + 77, 18, 900, INK, -1, 150)
-	_txt("%d – %d" % [sc[0], sc[1]], 480, y + 77, 30, 900, INK)
-	_txt(tl.teams[1].name, 684, y + 77, 18, 900, INK, 1, 150)
-	draw_rect(Rect2(692, y + 62, 8, 30), tl.teams[1].colour)
+	var mid := r.get_center().x
+	_txt(title, mid, y + 34, 26, 900, INK)
+	draw_rect(Rect2(mid - 220, y + 62, 8, 30), tl.teams[0].colour)
+	_txt(tl.teams[0].name, mid - 204, y + 77, 18, 900, INK, -1, 150)
+	_txt("%d – %d" % [sc[0], sc[1]], mid, y + 77, 30, 900, INK)
+	_txt(tl.teams[1].name, mid + 204, y + 77, 18, 900, INK, 1, 150)
+	draw_rect(Rect2(mid + 212, y + 62, 8, 30), tl.teams[1].colour)
 	if end:
-		_txt(_winner(sc), 480, y + 108, 15, 700, Color("6b7a70"))
+		_txt(_winner(sc), mid, y + 108, 15, 700, Color("6b7a70"))
 	var ry := y + (136.0 if end else 112.0)
 	for row in _numbers(st):
-		_txt(row[0], 330, ry, 16, 900, INK)
-		_txt(row[1], 480, ry, 14, 700, Color("6b7a70"))
-		_txt(row[2], 630, ry, 16, 900, INK)
+		_txt(row[0], mid - 150, ry, 16, 900, INK)
+		_txt(row[1], mid, ry, 14, 700, Color("6b7a70"))
+		_txt(row[2], mid + 150, ry, 16, 900, INK)
 		ry += 26.0
 	if end:
 		if tl.player(tl.best) != null:
-			_rr(Rect2(300, ry + 4, 360, 34), 17, Color("fff1cf"))
-			_txt(_best(), 480, ry + 21, 15, 900, Color("8a5a00"), 0, 340)
+			_rr(Rect2(mid - 180, ry + 4, 360, 34), 17, Color("fff1cf"))
+			_txt(_best(), mid, ry + 21, 15, 900, Color("8a5a00"), 0, 340)
 		_button_row(r, r.end.y - 48.0, _end_buttons())
 
 
@@ -696,11 +753,12 @@ func _end_buttons() -> Array[Array]:
 
 
 ## Buttons in a row across the middle of a card, from height y down: as wide as each other, or, where that is too little
-## for the words of one, each as wide as its words ask, with what is left of the card shared.
+## for the words of one, each as wide as its words ask, with what is left of the card shared. On a computer they keep 16
+## from the card's sides (three on the full-time card beside the winners, which is 480 wide).
 func _button_row(card: Rect2, y: float, buttons: Array[Array]) -> void:
 	var fs := WORDS if _phone else 14.0
 	var apart := APART if _phone else 20.0
-	var room := card.size.x - 24.0 - apart * (buttons.size() - 1)
+	var room := card.size.x - (24.0 if _phone else 32.0) - apart * (buttons.size() - 1)
 	var same := minf(150.0 if _phone else 140.0, room / buttons.size())
 	var ask := buttons.map(func(b: Array) -> float: return _tw(b[1], fs, 800) + 16.0)
 	var asked: float = ask.reduce(func(sum: float, w: float) -> float: return sum + w, 0.0)
@@ -721,8 +779,13 @@ func _winner(sc: PackedInt32Array) -> String:
 	return WorldWords.sentence("%s win" % WorldWords.name_in(watch.tl.teams[0 if sc[0] > sc[1] else 1].name))
 
 
+## The full-time card's line for the player of the match, with the star that their name has over them (SoccerTags):
+## the viewer's own as the app says it to them.
 func _best() -> String:
-	return WorldWords.sentence("Player of the match: %s" % WorldWords.name_in(watch.tl.player(watch.tl.best).name))
+	var tl := watch.tl
+	if tl.best == OfficeActions.me():
+		return WorldWords.sentence("★ Player of the match: you!")
+	return WorldWords.sentence("★ Player of the match: %s" % WorldWords.name_in(tl.player(tl.best).name))
 
 
 ## The stats' rows, as [home's, what it is, away's].
@@ -751,11 +814,14 @@ func _low() -> bool:
 
 
 ## A card on a phone: in the middle of its room; on a low screen at the top of it, so the caption that comes with the
-## moment keeps its place over the controls.
+## moment keeps its place over the controls. The full-time card: beside who comes together (_end_card).
 func _phone_card(card: String) -> Rect2:
 	var w := _card_w(CARD_W)
 	var tall: float = _lineup_ys().h if card == "lineups" else _stats_ys(card == "end").h
-	return Rect2(_mid() - w * 0.5, (BAR_Y - (_card_room() if _low() else tall)) * 0.5, w, tall)
+	var y := (BAR_Y - (_card_room() if _low() else tall)) * 0.5
+	if card == "end":
+		return _end_card(Vector2(w if _narrow else clampf((_safe_right() - _safe_left()) * 0.4, 300.0, 360.0), tall), y)
+	return Rect2(_mid() - w * 0.5, y, w, tall)
 
 
 ## A phone's line-ups from the card's top: the middles of the kickoff's line, the teams' names and the first players, the
@@ -799,18 +865,21 @@ func _phone_lineups(r: Rect2, kind: String, kickoff: String) -> void:
 
 
 ## A phone's half-time or full-time card from its top: the middles of the title, the score, who won ("who"; on a low
-## screen -1: it stands beside the title), the stats' first row and the step to the next (one row each; on a low screen
-## two share one), the player of the match and the buttons, and the card's height ("h").
+## screen -1: it stands beside the title), the stats' first row and the step to the next (one row each; on a low screen two
+## share one at half time, and at full time, when the card is narrow, the rows are closer), the player of the match and the
+## buttons, and the card's height ("h").
 func _stats_ys(end: bool) -> Dictionary:
 	var low := _low()
 	var out := {"title": 20.0 if low else 28.0, "who": -1.0, "step": 20.0 if low else 24.0}
+	if low and end:
+		out.step = clampf((_card_room() - 156.0) / 4.0, 14.0, 20.0)
 	out.score = float(out.title) + (30.0 if low else 34.0)
 	var y := float(out.score) + 20.0
 	if end and not low:
 		out.who = y + 8.0
 		y += 20.0
 	out.rows = y + float(out.step) * 0.5
-	y += (2.0 if low else 4.0) * float(out.step)
+	y += (2.0 if low and not end else 4.0) * float(out.step)
 	if end:
 		out.best = y + 19.0
 		out.buttons = y + 38.0 + TOUCH * 0.5
@@ -841,9 +910,10 @@ func _phone_stats(r: Rect2, title: String, sc: PackedInt32Array, st: Array) -> v
 		draw_rect(Rect2(minf(edge, edge + 6.0 * into), y + float(at.score) - 12.0, 6, 24), tl.teams[side].colour)
 		_txt(tl.teams[side].name, edge + 14.0 * into, y + float(at.score), 16, 900, INK, -int(into), r.size.x * 0.5 - half - 28.0)
 	var rows := _numbers(st)
+	var two := low and not end
 	for i in rows.size():
-		var x := mid + (r.size.x * (0.25 if i % 2 == 1 else -0.25) if low else 0.0)
-		var row := y + float(at.rows) + float(at.step) * (int(i / 2.0) if low else i)
+		var x := mid + (r.size.x * (0.25 if i % 2 == 1 else -0.25) if two else 0.0)
+		var row := y + float(at.rows) + float(at.step) * (int(i / 2.0) if two else i)
 		_txt(rows[i][0], x - 74.0, row, 15, 900, INK)
 		_txt(rows[i][1], x, row, 13, 700, grey)
 		_txt(rows[i][2], x + 74.0, row, 15, 900, INK)

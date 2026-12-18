@@ -14,8 +14,11 @@ extends Control
 ## clicked link brought it there: CLIP_WAIT_S), or one a phone pastes with "Paste invite link", also inside a whole chat
 ## message. The card reads the office's public discovery document first (OfficePeek: no sign-in) for its name and its
 ## sign-in, or says in plain words why the app cannot open it and what to do; a link found on the clipboard is read only
-## when the person chooses to use it. A link typed or pasted into the address box connects with Connect, as an address;
-## so does the address of one of the office's own pages (its /play, say).
+## when the person chooses to use it. Once the document names a sport world, the card and the line under the app's name
+## say a club's words (WorldWords.for_theme), and so does the screen while that club opens (the sign-in's box) and its
+## card when it does not open; an office keeps the office's, and so does every card until it answers. A link typed or
+## pasted into the address box connects with Connect, as an address; so does the address of one of the office's own
+## pages (its /play, say).
 ## A hub's invite (InviteLink.hub_page) is no office. Wherever the link came from, the card says that it opens in the
 ## browser and shows its whole address, and only a press of its button opens it; the app itself asks that address
 ## nothing. The person joins in the browser, and "Open in the app" there brings the office's own link here.
@@ -29,6 +32,8 @@ extends Control
 
 signal opened                ## Link is connected and Feed holds the office
 signal demo_chosen
+signal garden_chosen
+signal worlds_chosen
 signal invite_answered(connect: bool)   ## the person answered the question about an invite link
 
 const ACCENT := Color(0.33, 0.78, 0.62)
@@ -51,6 +56,7 @@ const CHECKING := "Checking the office…"
 const UNREAD_NOTE := "Agent Office contacts this office only if you use the link."
 const UNREAD_YES := "Use this invite link"
 const SAFE_OFFICE := "Only join an office you know."
+const SUBTITLE := "Connect to your office"   ## under the app's name; a club's words once a card's club answers
 const SAFE_PAGE := "Only open a link from someone you know."
 const PLAY_SIGNIN := "/play/signin"   ## the office in a browser: its page's sign-in (server/src/play.ts)
 const DEMO := "Look around the demo office"
@@ -101,6 +107,9 @@ var _copy_btn: Button
 var _recent: VBoxContainer
 var _has_recent := false
 var _demo: Button
+var _garden: Button
+var _explore: Button
+var _local_worlds: HBoxContainer
 var _paste_btn: Button       ## phones: "Paste invite link"
 var _report_words := {}      ## what the person wrote for a report and did not copy yet (ReportPanel.drafts)
 var _invite: PanelContainer  ## the office card, in place of the address and the lists: an invite link's question, or
@@ -118,6 +127,10 @@ var _invite_mode := ""       ## "ask": an invite link's question (invite_target(
                              ## the person opened in the browser; "again": an office that could not open; "" while it is
                              ## hidden
 var _peek: Dictionary = {}   ## OfficePeek.judge's answer for the card's office ({} while it reads, or in "again")
+var _theme := ""             ## the world of the card's office, as its discovery names it (OfficePeek.theme_in): ""
+                             ## until it answers, and the last answer's while it reads again, while that office opens
+                             ## and on its card when it does not open
+var _theme_of := ""          ## the office whose world _theme is ("" with none)
 var _peek_seq := 0           ## every new card bumps it: a late answer for an older one is dropped
 var _unread := false         ## a clipboard's link that the person has not chosen yet: the office is not read
 var _again_problem := ""     ## "again": Link.open's problem (sign_in, app_old, offline, ...)
@@ -162,7 +175,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 14)
 	card.add_child(box)
 	box.add_child(_label("Agent Office", 40, INK))
-	_subtitle = _label("Connect to your office", 20, MUTED)
+	_subtitle = _label(SUBTITLE, 20, MUTED)
 	box.add_child(_subtitle)
 	box.add_child(_spacer(6))
 	_invite = _invite_card()
@@ -222,6 +235,29 @@ func _ready() -> void:
 		if not _busy:
 			_show("Opening the demo office…", false)
 			demo_chosen.emit())
+	if not web or WebPage.play_office().is_empty():
+		_local_worlds = HBoxContainer.new()
+		_local_worlds.add_theme_constant_override("separation", 8)
+		box.add_child(_local_worlds)
+		_explore = _button("Explore worlds", true)
+		_explore.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_explore.clip_text = true
+		_explore.tooltip_text = "Play or create a world on this device"
+		_explore.name = "ExploreWorlds"
+		_explore.pressed.connect(func() -> void:
+			if not _busy and invite_target().is_empty():
+				worlds_chosen.emit())
+		_local_worlds.add_child(_explore)
+	if not web and preload("res://app/worlds/school/garden_book.gd").available():
+		_garden = _button("Play Butterfly Garden", false)
+		_garden.tooltip_text = "Create a garden or continue on this device"
+		_garden.name = "Garden"
+		_garden.pressed.connect(func() -> void:
+			if not _busy and invite_target().is_empty():
+				garden_chosen.emit())
+		_garden.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_garden.clip_text = true
+		_local_worlds.add_child(_garden)
 	box.add_child(_demo)
 	var report := _link_button("Report a problem")   # always here: who cannot get in needs it most
 	report.name = "Report"
@@ -245,12 +281,22 @@ func _ready() -> void:
 		_address.grab_focus()
 	# after the app's start has had its say (a link to ask about, the last office to open)
 	check_clipboard.call_deferred()
+	# The app may have opened a picker on top of Connect. Recheck after a real return.
+	visibility_changed.connect(check_clipboard, CONNECT_DEFERRED)
 
 
 ## The card: 560 points wide on a computer; on the phone layout as wide as the screen less a margin.
 func _fit() -> void:
 	var w := get_viewport_rect().size.x - Layout.insets.x - Layout.insets.z
 	var narrow := Layout.phone or w < 640.0
+	if _garden != null:
+		_garden.text = "Garden" if w < 457 else "Play Butterfly Garden"
+		for option: Button in [_explore, _garden]:
+			option.add_theme_font_size_override("font_size", 14 if w < 380 else 18)
+			for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+				var style := option.get_theme_stylebox(state)
+				style.content_margin_left = 6
+				style.content_margin_right = 6
 	(_card.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(22.0 if narrow else 36.0)
 	_card.custom_minimum_size.x = clampf(w - 24.0, 280.0, 560.0) if narrow else 560.0
 
@@ -264,10 +310,10 @@ func _over_keyboard() -> void:
 
 
 ## The office in a browser: the screen of the office at `home` (WebPage.play_office) only, with no address, recent
-## offices, invite links or demo.
+## offices, invite links or demo. Its words fit every world (a club too): the screen comes before the world says what it is.
 func play_mode(home: String) -> void:
 	_play_home = home
-	_subtitle.text = "Your office, in the browser"
+	_subtitle.text = "Your world, in the browser"
 	_show_lists()
 	if _address.has_focus():
 		_address.release_focus()
@@ -295,7 +341,7 @@ func open_play() -> void:
 ## page is not signed in, or its sign-in ended), My worlds (`gone`: the office was deleted; the person's others are at
 ## its hub) or Try again. The button takes the keyboard's focus (Enter presses it).
 func play_stopped(msg: String, sign_in: bool, gone := false) -> void:
-	var why := msg if not msg.is_empty() else ("Sign in to open the office." if sign_in else "The office closed the connection.")
+	var why := msg if not msg.is_empty() else ("Sign in to open the world." if sign_in else "The world closed the connection.")
 	_show(why, not sign_in)
 	_action_signs_in = sign_in
 	_action_page = Link.hub() if gone else ""
@@ -500,7 +546,7 @@ func busy() -> bool:
 ## knows already. Runs a moment after the app came to the front (CLIP_WAIT_S) and when the screen opens; never while it
 ## connects or while a card is open: the click that brings the app to the front must land on the card the person saw.
 func check_clipboard() -> void:
-	if _busy or _invite.visible or not is_inside_tree():
+	if _busy or _invite.visible or not is_visible_in_tree() or is_queued_for_deletion():
 		return
 	var text := _on_clipboard()
 	if text.is_empty() or text == _clip_seen:
@@ -590,7 +636,7 @@ func _open(url: String, interactive := true, opts := {}) -> void:
 	if not String(u["error"]).is_empty():
 		_show(u["error"], true)
 		return
-	_hide_invite()
+	_hide_invite(u["url"] == _theme_of)   # the card's office opens: the screen keeps its world's words
 	_set_busy(true)
 	_attempt += 1
 	var mine := _attempt
@@ -619,6 +665,7 @@ func _open(url: String, interactive := true, opts := {}) -> void:
 
 func _cancel() -> void:
 	_stop()
+	_world_words("")   # nothing opens now: the office's words, as on any start
 	if not _play_home.is_empty():
 		play_stopped("Cancelled.", false)   # and Try again
 		return
@@ -653,7 +700,7 @@ func _take_invite() -> void:
 		_read_office(office)
 		return
 	var asked := _invite_mode == "ask"
-	_hide_invite()
+	_hide_invite(office == _theme_of)
 	if _busy:
 		_stop()   # the office being opened gives way to the invite's
 	connect_to(office, true)
@@ -697,7 +744,8 @@ func decline_invite() -> void:
 		_address.grab_focus.call_deferred()
 
 
-func _hide_invite() -> void:
+## Hides the card. `keep_world`: its office opens now (Sign in, Try again), and the screen keeps that world's words.
+func _hide_invite(keep_world := false) -> void:
 	_invite.visible = false
 	_invite_office = ""
 	_invite_page = ""
@@ -706,6 +754,8 @@ func _hide_invite() -> void:
 	_peek = {}
 	_peek_seq += 1
 	_unread = false
+	if not keep_world:
+		_world_words("")
 	_show_lists()
 
 
@@ -723,8 +773,9 @@ func _open_card(office: String, mode: String) -> void:
 	_invite_title.text = InviteLink.display(office)
 	_invite_where.visible = false
 	_capped(_invite_where, WHERE_LINES)
-	_invite_safety.text = SAFE_OFFICE
 	_invite_safety.visible = false
+	if mode != "again" or office != _theme_of:   # an office that did not open keeps its world's words on its card
+		_world_words("")
 	_set_note(CHECKING, false)
 	_invite_yes.text = "Connect"
 	_invite_yes.visible = true
@@ -751,17 +802,37 @@ func _read_office(office: String) -> void:
 	if mine != _peek_seq or not _invite.visible or _invite_office != office or look.is_empty():
 		return
 	_peek = look
+	if not String(look.get("theme", "")).is_empty():   # "": no document came, and the words stay as they are
+		_world_words(String(look["theme"]), office)
 	_invite_title.text = String(look["name"])
 	_invite_where.text = InviteLink.display(office)
 	_invite_where.visible = String(look["name"]) != InviteLink.display(office)
 	if look["ok"]:
-		_invite_yes.text = OfficePeek.sign_in_label(String(look["sign_in"]))
-		_set_note(OfficePeek.sign_in_note(String(look["sign_in"]), String(look["sign_in_at"])), false)
+		_invite_yes.text = OfficePeek.sign_in_label(String(look["sign_in"]), in_world)
+		_set_note(OfficePeek.sign_in_note(String(look["sign_in"]), String(look["sign_in_at"]), in_world), false)
 		print("[invite] office: %s, sign-in: %s at %s" % [look["name"], look["sign_in"], look["sign_in_at"]])
 	else:
 		_invite_yes.text = "Get the new version" if look["problem"] == "app_old" else "Try again"
 		_set_note(String(look["message"]), true)
 		print("[invite] office: %s (%s)" % [look["problem"], look["message"]])
+
+
+## The card's world is `theme` (OfficePeek.theme_in's, or "" for none known), the world of `office`: the line under
+## the app's name and an office card's warning say its words (in_world), and so does the screen while that office
+## opens and on its card when it does not open. The office in a browser (play_mode) keeps its own line.
+func _world_words(theme: String, office := "") -> void:
+	_theme = theme
+	_theme_of = office if not theme.is_empty() else ""
+	if _play_home.is_empty():
+		_subtitle.text = in_world(SUBTITLE)
+	if _invite_page.is_empty():
+		_invite_safety.text = in_world(SAFE_OFFICE)
+
+
+## An office's text in the words of the card's world: a club's once its discovery says it is one, else the office's
+## exactly (WorldWords.for_theme). The office's name is never in these texts: it stands on a line of its own.
+func in_world(text: String) -> String:
+	return WorldWords.for_theme(text, _theme)
 
 
 ## After an office could not open (Link.open's answer): its card says what happened and offers the next step, with
@@ -773,14 +844,15 @@ func _show_again(office: String, problem: String, msg: String) -> void:
 	_again_problem = problem
 	var name := Link.office_name() if Link.base == office else InviteLink.display(office)
 	var sign_in := problem == "sign_in" or problem == "sign_in_failed"
-	_invite_eyebrow.text = "Your office" if sign_in else ("Cannot open the world" if problem == "gone" else "Cannot open the office")
+	var eyebrow := "Your office" if sign_in else "Cannot open the office"
+	_invite_eyebrow.text = "Cannot open the world" if problem == "gone" else in_world(eyebrow)
 	_invite_title.text = name
 	_invite_where.text = InviteLink.display(office)
 	_invite_where.visible = name != InviteLink.display(office)
-	_invite_no.text = "Other office"
+	_invite_no.text = in_world("Other office")
 	match problem:
 		"sign_in", "sign_in_failed":
-			_invite_yes.text = OfficePeek.sign_in_label(Link.sign_in_kind() if Link.base == office else "")
+			_invite_yes.text = OfficePeek.sign_in_label(Link.sign_in_kind() if Link.base == office else "", in_world)
 			if _invite_yes.text == "Connect":
 				_invite_yes.text = "Sign in"
 		"app_old":
@@ -821,7 +893,7 @@ func _on_link_state(state: String, msg: String) -> void:
 func _on_sign_in_browser() -> void:
 	if not _busy:
 		return
-	_browser_text.text = browser_text(Link.sign_in_page_host())
+	_browser_text.text = browser_text(Link.sign_in_page_host(), in_world)
 	_set_browser_box(true)
 
 
@@ -854,20 +926,28 @@ func _show_lists() -> void:
 	_paste_btn.visible = on and paste_button
 	_recent.visible = on and _has_recent
 	_demo.visible = on
+	if _explore != null:
+		_local_worlds.visible = on and not _busy
+		_explore.visible = _local_worlds.visible
+	if _garden != null:
+		_garden.visible = _local_worlds.visible
 	_demo.text = DEMO if _has_recent else DEMO_FIRST
 	_subtitle.visible = not (_start.visible and Layout.phone)   # a phone has room for one of them
 
 
 ## The waiting box's words for a sign-in in the browser, with the host of the page it opened (`at`: "GitHub" only
-## for github.com), so the person can check it in the browser's address bar.
-static func browser_text(at: String) -> String:
+## for github.com), so the person can check it in the browser's address bar. `words`: the way back in the words of the
+## world that opens (in_world), or with none the office's.
+static func browser_text(at: String, words := Callable()) -> String:
 	var page := "the sign-in page"
 	if at == "github.com":
 		page = "GitHub's sign-in page (github.com)"
 	elif not at.is_empty():
 		page = "the sign-in page at %s" % at
-	return ("Agent Office opened %s in your browser. When the page says you are signed in, come back here: the office"
-		+ " opens by itself.") % page
+	var back := "When the page says you are signed in, come back here: the office opens by itself."
+	if words.is_valid():
+		back = String(words.call(back))
+	return "Agent Office opened %s in your browser. %s" % [page, back]
 
 
 func _on_sign_in_code(code: String, page: String) -> void:

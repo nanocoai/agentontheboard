@@ -173,6 +173,19 @@ export function redirect(res: ServerResponse, to: string, status = 303): void {
 /** The origin of a URL ('' when it is not one). */
 export function originOf(url: string): string { try { return new URL(url).origin; } catch { return ''; } }
 
+/** A page's connect-src: its own origin, then the origins of `urls`, each once. One that a policy cannot name (not
+ * http or https, an IPv6 address) is left out, and so is one with other characters in its host (a URL allows `;` and
+ * `,` there): an address read from elsewhere, as a provider's discovery document, then adds nothing else to the
+ * policy. */
+export function connectTo(urls: Array<string | null | undefined>): string[] {
+  const out = ["'self'"];
+  for (const u of urls) {
+    const o = u ? originOf(u) : '';
+    if (/^https?:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/.test(o) && !out.includes(o)) out.push(o);
+  }
+  return out;
+}
+
 /** True for localhost and the names under it (RFC 6761: they are this computer, and browsers treat them so),
  * 127.0.0.0/8 and ::1 (an office on this computer). */
 export function isLoopbackHost(host: string): boolean {

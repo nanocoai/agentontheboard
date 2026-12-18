@@ -515,13 +515,15 @@ func _first_start() -> void:
 	_click(open)
 	check(_opened == [WORLDS] and s._start.visible and _quiet(s, 1, _asked.size()), "a press opens that page, and the screen stays (%s)" % [_opened])
 	s.play_mode("https://north-club.example.com")
-	check(not s._start.visible and not s._hint.visible, "the office in a browser: none of it")
+	check(not s._start.visible and not s._hint.visible and not s._explore.is_visible_in_tree(), "the hosted office keeps its own world")
+	check(s._subtitle.text == "Your world, in the browser", "and words that fit a club too (%s)" % s._subtitle.text)
 	s.queue_free()
 
 	s = _new_person(self, func(c: ConnectScreen) -> void:
 		c.worlds = WORLDS
 		c.web = true)
 	await frames(2)
+	check(s._explore != null and s._explore.is_visible_in_tree(), "a standalone web build can return to Explore worlds")
 	check(not s._start.visible and s._hint.visible and s._hint.text == "Got an invite link? Paste it here, or the office's address.",
 		"in a browser a link is pasted: \"Open in the app\" would open another app")
 	s.queue_free()

@@ -11,7 +11,7 @@ import * as validators from './generated/validators.js';
 import { defaults } from './defaults.ts';
 import type { Privacy } from './types.ts';
 import { isWeekday, type Weekday, type WorkHours } from './time.ts';
-import { themeOf, worldOf, worldProblem, THEME_PRESET, type ThemeLook, type WorldConfig } from './world.ts';
+import { themeOf, worldOf, worldProblem, classLevels, THEME_PRESET, type ThemeLook, type WorldConfig } from './world.ts';
 import { feedLayout, layoutWorld, type LayoutRef, type LayoutWing } from './world-layout.ts';
 import { sportPreset, sportProblem, type SportRules } from './activity/sport.ts';
 import { DIRECTION, ONE_LINE_PATTERN, fitsOneLine, oneLineName } from './one-line.ts';
@@ -493,8 +493,11 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<s
   const oo = isObj(ov.office) ? ov.office : {};
   const world = worldOf(r.office, r.world, oo.max_players);
   const preset = r.rules?.preset === 'sport' || r.rules?.preset === 'office' ? r.rules.preset : THEME_PRESET[world.theme];
+  // a classroom plays by the office's rules: its board, never real activity (the class's own words: world.ts)
+  if (world.theme === 'school' && preset === 'sport') throw new ConfigError('rules.preset: a classroom (theme school) plays by the office\'s rules: leave rules.preset out, or set it to office');
   const rules = merge(merge(merge(defaultRules(), preset === 'sport' ? sportPreset() : {}), r.rules), ov.rules);
   rules.preset = preset;
+  if (world.theme === 'school') classLevels(rules, [r.rules, ov.rules]);
   // the admin page's settings win over office.yaml's (office.id stays: it names the office's data)
   const wh = (isObj(oo.work_hours) ? oo.work_hours : null) || r.office.work_hours || { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' };
   const { theme: _theme, ...rawOffice } = r.office as Record<string, unknown>;
@@ -524,6 +527,17 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<s
     overridesPath: origin.overridesPath,
     hash: '',
   };
+  // a classroom's teacher: office.yaml's world.teacher, else its first admin who is a person here (a hosted world's is
+  // its owner: the hub writes them there); the class's children are everyone else (spec/docs/model.md, Worlds)
+  const teacher = isObj(r.world) ? r.world.teacher : undefined;
+  if (teacher !== undefined) {
+    if (world.theme !== 'school') throw new ConfigError('world.teacher: only a classroom (theme school) has a teacher');
+    if (!people.some((p) => p.id === teacher && p.kind === 'human')) throw new ConfigError(`world.teacher: ${String(teacher)} is no person of the class (people)`);
+  }
+  if (world.theme === 'school') {
+    const t = typeof teacher === 'string' ? teacher : (cfg.fileAdmins || []).find((a) => people.some((p) => p.id === a && p.kind === 'human'));
+    if (t) cfg.world = { ...cfg.world, teacher: t };
+  }
   // the office's own board is a source like any other (board/connector.ts), unless office.features.board is false
   if (office.features?.board !== false && !cfg.sources.some((s) => s.type === 'board')) {
     cfg.sources = [...cfg.sources, { id: cfg.sources.some((s) => s.id === 'board') ? 'office-board' : 'board', type: 'board', privacy: 'members' }];

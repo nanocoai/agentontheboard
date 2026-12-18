@@ -435,16 +435,15 @@ export class WorldMatches {
     const slot = this.nextSlot(s, now), sides = slot === null ? null : this.sidesFor(s, plan, now, 'weekly');
     return slot !== null && sides ? { at: slot, ...sides } : null;
   }
-  /** The match that is on now, else the calendar's next one: what the board page of a club says at its top (board/club.ts).
-   *  Null: neither. */
-  upNext(now: number): { live: boolean; sport: MatchSettings['sport']; at: number; home: MatchSide; away: MatchSide } | null {
+  /** What the board page of a club shows of its matches (board/match-card.ts): the one that is on; the last one played
+   *  (weekly or Play now: a practice is the matter of who played it), both with their timelines; and the calendar's next
+   *  with today's line-ups. All null in a world that plays none. */
+  forPage(now: number): { live: MatchRow | null; last: MatchRow | null; next: { at: number; home: MatchSide; away: MatchSide } | null } {
     try {
-      const s = this.settings(), live = s ? liveMatches(this.o.store)[0] : undefined;
-      if (!s) return null;
-      if (live) return { live: true, sport: live.sport, at: ms(live.at), home: live.home, away: live.away };
-      const n = this.nextWeekly(s, this.plan(s, localDate(now, this.tz)), now);
-      return n && { live: false, sport: s.sport, ...n };
-    } catch (e) { this.failed('board page', e); return null; }
+      const s = this.settings(), S = this.o.store;
+      if (s) return { live: liveMatches(S)[0] ?? null, last: playedMatches(S, 1, 1, { since: '', limit: 0 })[0] ?? null, next: this.nextWeekly(s, this.plan(s, localDate(now, this.tz)), now) };
+    } catch (e) { this.failed('board page', e); }
+    return { live: null, last: null, next: null };
   }
 
   // ---- the admin page ----

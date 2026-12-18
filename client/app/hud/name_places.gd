@@ -178,13 +178,11 @@ static func _move(n: Name, delta: float) -> void:
 		n._glide = Vector2.ZERO
 
 
-## Draws the points of the names that went up (is_up), each from its name down to its head, with soft edges and all as
-## one set of triangles: they belong under the names. `names`: each as [its box as it stands, the point over its head,
-## the colour].
+## Draws the points of the names that went up (is_up), each from its name down to its head, with soft edges: they
+## belong under the names. `names`: each as [its box as it stands, the point over its head, the colour]. Each triangle
+## is a primitive of its own: the names draw again in every frame, and a set of triangles drawn anew would get new GL
+## objects each time, which a phone's browser frees only later.
 static func draw_points(on: CanvasItem, names: Array) -> void:
-	var pts := PackedVector2Array()
-	var cols := PackedColorArray()
-	var tris := PackedInt32Array()
 	for n: Array in names:
 		var box: Rect2 = n[0]
 		var head: Vector2 = n[1]
@@ -193,13 +191,13 @@ static func draw_points(on: CanvasItem, names: Array) -> void:
 		var x := clampf(head.x, box.position.x + end, maxf(box.position.x + end, box.end.x - end))
 		var a := Vector2(x - half, box.end.y - 1.0)
 		var b := Vector2(x + half, box.end.y - 1.0)
-		for t: int in [0, 1, 2, 3, 0, 2, 3, 2, 5, 1, 4, 2, 4, 5, 2]:
-			tris.append(pts.size() + t)
-		pts.append_array([a, b, head, a - Vector2(1.0, 0.0), b + Vector2(1.0, 0.0), head + Vector2(0.0, 2.0)])
-		for k in 6:
-			cols.append(n[2] if k < 3 else Color(n[2], 0.0))
-	if not tris.is_empty():
-		RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), tris, pts, cols)
+		var p := [a, b, head, a - Vector2(1.0, 0.0), b + Vector2(1.0, 0.0), head + Vector2(0.0, 2.0)]
+		var c: Color = n[2]
+		var clear := Color(c, 0.0)
+		# the point, then its soft edges
+		for t: Array in [[0, 1, 2], [3, 0, 2], [3, 2, 5], [1, 4, 2], [4, 5, 2]]:
+			on.draw_primitive(PackedVector2Array([p[t[0]], p[t[1]], p[t[2]]]),
+				PackedColorArray([c if t[0] < 3 else clear, c if t[1] < 3 else clear, c if t[2] < 3 else clear]), PackedVector2Array())
 
 
 # --- the places -------------------------------------------------------------------------------------------------------

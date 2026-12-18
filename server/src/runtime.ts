@@ -83,6 +83,9 @@ export interface Runtime {
    *  lets nobody new in. The page's address only, never the invite link: anyone with that can join.
    *  On Node: OFFICE_PEOPLE_PAGE. Without it, or null: the office's own /join. */
   peoplePage?(): string | null;
+  /** The page of the League where the service that hosts the office ranks it (spec/docs/league.md), read at each use: a
+   *  club's board page links to it. On Node: OFFICE_LEAGUE_PAGE. Without it, or null: no link. */
+  leaguePage?(): string | null;
   /** Whether the world's manager may write the match colour for this sport (soccer, padel), read at each use: off
    *  until a sport's colour is turned on by the server's owner, after reading real answers for it
    *  (spec/docs/game-master.md, Match commentary). On Node: OFFICE_AI_COLOUR lists the sports, as "soccer,padel".
@@ -167,9 +170,11 @@ export function filePhotos(dir: string): PhotoStore {
  *  auth.ts), and NODE_PROOF_LIMITS. `o`: the office, read at each call (a config reload changes its auth). It hears
  *  removals, unless OFFICE_HEARS_REMOVALS is 0 (a host that removes people without telling the office: the Node hub's
  *  runner sets it). A host that keeps the people names its page for them in OFFICE_PEOPLE_PAGE (a web address; the
- *  Node hub's runner sets that too). The manager's colour is on for the sports OFFICE_AI_COLOUR lists. */
+ *  Node hub's runner sets that too), and the page of its League in OFFICE_LEAGUE_PAGE. The manager's colour is on for
+ *  the sports OFFICE_AI_COLOUR lists. */
 export function nodeRuntime(o: { readonly dataDir: string; readonly cfg: { auth: AuthConfig } }, env: NodeJS.ProcessEnv = process.env): Runtime {
   const people = /^https?:\/\//i.test(env.OFFICE_PEOPLE_PAGE || '') ? env.OFFICE_PEOPLE_PAGE! : null;
+  const league = /^https?:\/\//i.test(env.OFFICE_LEAGUE_PAGE || '') ? env.OFFICE_LEAGUE_PAGE! : null;
   return {
     scheduler: intervals,
     photoWork: (photo, limits) => photoWork(photo, limits, NODE_PROOF_LIMITS),
@@ -178,6 +183,7 @@ export function nodeRuntime(o: { readonly dataDir: string; readonly cfg: { auth:
     proofLimits: NODE_PROOF_LIMITS,
     ...(env.OFFICE_HEARS_REMOVALS === '0' ? { hearsRemovals: () => false } : {}),
     ...(people ? { peoplePage: () => people } : {}),
+    ...(league ? { leaguePage: () => league } : {}),
     colour: (sport) => colourSports(env.OFFICE_AI_COLOUR).includes(sport),
   };
 }

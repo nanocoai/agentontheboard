@@ -17,7 +17,7 @@ const MOVE_FACE := {
 ## Office acts and the rig move each one plays (acts without a pose of their own keep the base move and use only
 ## the root layer below).
 const ACT_MOVE := {
-	"cheer": "cheer", "dance": "dance", "wave": "wave", "grump": "complain", "sip": "sip", "five": "highfive",
+	"cheer": "cheer", "jump": "cheer", "dance": "dance", "wave": "wave", "grump": "complain", "sip": "sip", "five": "highfive",
 	"talk": "talk", "pong": "pong", "hug": "hug", "smoke": "smoke", "smokeH": "smokeH", "smack": "smack",
 	"forehand": "forehand", "backhand": "backhand", "volley": "volley", "smash": "smash",   # the athletes' padel strokes
 	"desk": "desk", "write": "write", "read": "read", "raisehand": "raisehand", "clap": "clap", "paint": "paint",
@@ -280,12 +280,7 @@ func _setup_animation() -> void:
 	bt.add_node("base", base, Vector2(500, 0))
 	bt.add_node("gest", gest, Vector2(500, 300))
 	var blend := AnimationNodeBlend2.new()
-	blend.filter_enabled = true
-	if skeleton:
-		var sk_path := String(anim_player.get_node(anim_player.root_node).get_path_to(skeleton))
-		for b in UPPER_BONES:
-			if skeleton.find_bone(b) >= 0:
-				blend.set_filter_path(NodePath("%s:%s" % [sk_path, b]), true)
+	upper_only(blend)
 	bt.add_node("layer", blend, Vector2(800, 100))
 	for i in moves.size():
 		var m := moves[i]
@@ -409,6 +404,16 @@ func _tile(expr: String, state: String) -> int:
 	var tiles: Dictionary = face_info.get("tiles", {})
 	var e: Dictionary = tiles.get(expr, tiles.get("neutral", {}))
 	return int(e.get(state, e.get("open", 0)))
+
+
+## A blend of two moves takes only the arms and the body of the second one (UPPER_BONES), while its filter is on.
+func upper_only(blend: AnimationNodeBlend2) -> void:
+	blend.filter_enabled = true
+	if skeleton:
+		var sk_path := String(anim_player.get_node(anim_player.root_node).get_path_to(skeleton))
+		for b in UPPER_BONES:
+			if skeleton.find_bone(b) >= 0:
+				blend.set_filter_path(NodePath("%s:%s" % [sk_path, b]), true)
 
 
 ## Switch the base move (cross-faded). A face follows the move unless one is forced with set_expression(hold).
@@ -729,6 +734,9 @@ func _root_layer(delta: float) -> void:
 				"cheer":
 					hop = absf(sin(k * PI * 2.0)) * 0.45
 					sq = 1.0 + sin(k * PI * 4.0) * 0.08
+				"jump":   # for joy (a goal): five quick jumps, each a little lower
+					hop = absf(sin(k * PI * 5.0)) * 0.45 * (1.0 - 0.5 * k)
+					sq = 1.0 + sin(k * PI * 10.0) * 0.08
 				"dance":
 					hop = absf(sin(k * PI * 6.0)) * 0.35
 					spin = _ease(k) * PI * 4.0

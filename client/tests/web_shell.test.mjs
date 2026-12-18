@@ -1,6 +1,6 @@
 // The web page's own script (client/web/shell.html) with a stand-in page, engine and clock: the loading screen (also
 // while the app makes a world: its name and what the person waits for), the watchdog that says when a start has stalled,
-// and which notices go away again. Runs in Node, no browser and no build: node --test client/tests/web_shell.test.mjs
+// which notices go away again, and a phone's keyboard (the engine's field on phones only, and how high the keyboard is). Runs in Node, no browser and no build: node --test client/tests/web_shell.test.mjs
 // (the web smoke test opens the real page in Chrome).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -31,16 +31,17 @@ class El {
 
 // One page load: the shell's script on a stand-in page. The clock moves only with wait() (timers run in order), the
 // engine's start ends with done() or broken(), and progress() is the engine's download progress.
-function page({ webgl = true } = {}) {
+function page({ webgl = true, phone = false } = {}) {
   let now = 1_000_000;
   let nextTimer = 1;
   const timers = new Map();
   const later = (fn, ms, every) => { const id = nextTimer++; timers.set(id, { at: now + ms, fn, every }); return id; };
-  const els = Object.fromEntries(['loading', 'name', 'status', 'bar', 'fill', 'hint', 'notice'].map((id) => [id, new El(id)]));
+  const els = Object.fromEntries(['loading', 'name', 'status', 'bar', 'fill', 'hint', 'notice', 'canvas'].map((id) => [id, new El(id)]));
+  Object.assign(els.canvas, { height: 2340, clientHeight: 780 });   // a phone's 780 points at three pixels a point
   els.bar.classList.add('busy');
   els.name.textContent = 'Agent Office';
   els.status.textContent = 'Loading…';
-  const on = { visibilitychange: [], unhandledrejection: [] };
+  const on = { visibilitychange: [], unhandledrejection: [], focusin: [] };
   const document = {
     documentElement: { dataset: { agentOffice: 'loading' } },
     hidden: false,
@@ -48,6 +49,10 @@ function page({ webgl = true } = {}) {
     createElement: (tag) => new El(tag, webgl),
     addEventListener: (type, fn) => on[type].push(fn),
   };
+  document.body = { tagName: 'BODY' };
+  els.canvas.focus = function () { document.activeElement = this; };   // the element's own
+  // the visible part of the page (a phone's keyboard makes it shorter; the page keeps its height)
+  const view = { offsetTop: 0, height: 780 };
   const engine = { started: false };
   class Engine {
     static getMissingFeatures() { return []; }
@@ -64,6 +69,8 @@ function page({ webgl = true } = {}) {
     clearTimeout: (id) => timers.delete(id), clearInterval: (id) => timers.delete(id),
     Date: { now: () => now }, console: { error: (e) => errors.push(e), log() {}, warn() {} },
     addEventListener: (type, fn) => on[type].push(fn),
+    matchMedia: (q) => ({ matches: phone && q === '(hover: none) and (pointer: coarse)' }),
+    innerHeight: 780, visualViewport: view,
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
@@ -100,6 +107,14 @@ function page({ webgl = true } = {}) {
     rejection(why) { for (const fn of on.unhandledrejection) fn({ reason: new PageError(why) }); },
     shown(what) { sandbox.agentOffice.shown(what); },
     opening(world, line) { sandbox.agentOffice.opening(world, line); },
+    view,
+    get config() { return vm.runInContext('GODOT_CONFIG', ctx); },
+    keyboard() { return sandbox.agentOffice.keyboard(); },
+    // a field takes the focus: one of the engine's (beside the canvas, in the body) or another
+    focus(field) { for (const fn of on.focusin) fn({ target: field }); return field; },
+    body: document.body,
+    canvas: els.canvas,
+    document,
   };
 }
 const READY = 'Getting the club ready. The first time can take a minute.';
@@ -370,4 +385,51 @@ test('no WebGL 2: the notice, no engine, and it stays', () => {
   p.shown('office');
   assert.equal(p.state, 'no-webgl');
   assert.match(p.notice, /needs WebGL 2/);
+});
+
+test("a phone: the engine's own text field for its keyboard, and how far up the keyboard covers the page", () => {
+  const p = page({ phone: true });
+  assert.equal(p.config.experimentalVK, true, "on a phone the engine's field is on (the keyboard types into it)");
+  assert.equal(p.keyboard(), 0, 'no keyboard: the visible part is the whole page');
+  p.view.height = 420;   // the keyboard is up: 360 points of the page lie under it
+  assert.equal(p.keyboard(), 1080, "in the canvas's pixels, which are the app's window's");
+  p.view.offsetTop = 40;   // a browser that moved the visible part down the page
+  p.view.height = 380;
+  assert.equal(p.keyboard(), 1080, 'what lies under the visible part, wherever it is');
+  p.view.height = 739.6;
+  assert.equal(p.keyboard(), 0, 'less than a point is none');
+  // the engine asks for a number pad with a property that browsers do not read: the page passes it on
+  const number = p.focus({ parentElement: p.body, inputmode: 'numeric' });
+  const words = p.focus({ parentElement: p.body, inputmode: '', inputMode: 'numeric' });
+  const other = p.focus({ parentElement: {}, inputmode: 'numeric' });
+  assert.deepEqual([number.inputMode, words.inputMode, other.inputMode], ['numeric', '', undefined]);
+});
+
+test("a phone: a touch's start leaves the focus in the engine's shown text field, so the keyboard stays", () => {
+  const p = page({ phone: true });
+  const field = { tagName: 'INPUT', type: 'text', parentElement: p.body, style: { display: 'block' } };
+  p.document.activeElement = field;
+  p.canvas.focus();   // what the engine does at each touch's start
+  assert.equal(p.document.activeElement, field, 'the field keeps it: the keyboard stays');
+  field.style.display = 'none';   // the engine hid it: the app's text field lost the focus
+  p.canvas.focus();
+  assert.equal(p.document.activeElement, p.canvas, 'a hidden field: the canvas takes it');
+  const chooser = { tagName: 'INPUT', type: 'file', parentElement: p.body, style: { display: 'block' } };
+  p.document.activeElement = chooser;
+  p.canvas.focus();
+  assert.equal(p.document.activeElement, p.canvas, "the photo chooser's field is not a keyboard's");
+  const long = { tagName: 'TEXTAREA', parentElement: p.body, style: { display: 'block' } };
+  p.document.activeElement = long;
+  p.canvas.focus();
+  assert.equal(p.document.activeElement, long, 'a long field keeps it too');
+});
+
+test("a computer, also with a touch screen: no engine's text field, and no keyboard to tell", () => {
+  const p = page();
+  assert.equal(p.config.experimentalVK, undefined, 'its own keyboard: Esc and Ctrl+Enter reach the app');
+  p.view.height = 420;   // a page that is zoomed, or anything else that makes the visible part smaller
+  assert.equal(p.keyboard(), 0);
+  p.document.activeElement = { tagName: 'INPUT', type: 'text', parentElement: p.body, style: { display: 'block' } };
+  p.canvas.focus();
+  assert.equal(p.document.activeElement, p.canvas, 'a touch gives the canvas the focus, as the engine has it');
 });

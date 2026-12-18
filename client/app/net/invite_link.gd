@@ -146,15 +146,18 @@ static func is_link_arg(arg: String) -> bool:
 ## What the app's start does (main.gd) when no --server, --feed or --demo says: "ask" about the link it was opened
 ## with (`invite`, parse's answer; a bad link says why), "reopen" the last office (`last`: {url, name} or {}; also
 ## when the link names that office, which the start opens anyway), or "none" (the connect screen). `connect_screen`:
-## --connect, the connect screen even when a last office is kept.
-static func start_step(invite: Dictionary, last: Dictionary, connect_screen: bool) -> String:
+## --connect, the connect screen even when a last office is kept. `demo`: the app opens a world's demo at a start
+## with no world (--start-demo, the school app's classroom): "demo" in place of "none", unless --connect.
+static func start_step(invite: Dictionary, last: Dictionary, connect_screen: bool, demo := false) -> String:
 	var about := target(invite)
 	if not String(invite.get("error", "")).is_empty():
 		return "ask"
 	var reopen := not last.is_empty() and not connect_screen
 	if not about.is_empty():
 		return "reopen" if reopen and about == String(last["url"]) else "ask"
-	return "reopen" if reopen else "none"
+	if reopen:
+		return "reopen"
+	return "demo" if demo and not connect_screen else "none"
 
 
 ## What a link that comes while the app runs does (main.gd). While a question about a link is open (`asked`: the

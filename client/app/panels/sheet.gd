@@ -149,10 +149,14 @@ func set_titles(t: String, sub := "") -> void:
 		_sub_l.visible = not sub.is_empty()
 
 
+## The panel fades away and goes. While it fades it takes no press (its backdrop, its frame and all in it), so a tap
+## right after it goes to what is under it. From the frame's end: the press that closes it is still the panel's own, and
+## goes no further (a click beside it, its close button).
 func close() -> void:
 	if _closing:
 		return
 	_closing = true
+	set_deferred("mouse_behavior_recursive", Control.MOUSE_BEHAVIOR_DISABLED)
 	remove_from_group(OPEN)
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tw.tween_property(frame, "modulate:a", 0.0, 0.12)

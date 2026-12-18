@@ -421,7 +421,7 @@ static func _in_picture(eye: Transform3D, edge: Vector2, q: Vector3) -> Vector2:
 
 
 ## One plan's scorers through their goals and celebrations, frame by frame (1/60 s) as the watch shows them: the main
-## camera, then the close-up from 0.7 s after the goal, for a wide picture and an upright phone's. The worst kept in
+## camera, then the close-up (from GOAL_WIDE after the goal), for a wide picture and an upright phone's. The worst kept in
 ## `worst` ([degrees, where]): turn (the most a scorer turns in a frame, from 1.6 s before the celebration to 0.6 s
 ## into it), off (how far the camera is off their front, seen from where they are, from its start to its end; the
 ## airplane only near where its loop starts and ends), side (the same for a backflip); and runin ([how far from the
@@ -452,7 +452,7 @@ func _filmed(plan: SoccerPlan, label: String, worst: Dictionary, seen: Dictionar
 			if t >= t0 - 1.6 and t <= t0 + 0.6:
 				_worst(worst, "turn", absf(rad_to_deg(angle_difference(yaw, r.yaw))), where)
 			yaw = r.yaw
-			var close := t >= tg + 0.7
+			var close := t >= tg + SoccerWatch.GOAL_WIDE
 			var k := (t - t0) / maxf(0.01, t1 - t0)
 			for j in 2:
 				cams[j].cut("close" if close else "wide", p if close else -1)
@@ -635,9 +635,8 @@ func _watch() -> void:
 
 ## One cut after each goal, as a viewer sees it (the watch at 60 fps on a wide picture, from the goal to the replay; a
 ## cut is a change of shot or the camera jumping over 0.5 m in a frame): from the main camera to the scorer's
-## celebration camera 0.7 s after the goal, which films them running into it too. In stand-in matches (their
-## celebrations start 1.5 s after the goal, so after the close-up does) and the engine's (1.2 s); the scorer in the
-## picture from that cut on.
+## celebration camera, GOAL_WIDE after the goal and before their celebration starts, so it films them running into it too.
+## In stand-in matches and the engine's (quick restarts); the scorer in the picture from that cut on.
 func _cuts() -> void:
 	_ok(Feed.load_file("res://demo/soccer.json") == OK, "the soccer demo loads")
 	var runs: Array = []
@@ -652,6 +651,7 @@ func _cuts() -> void:
 	var engine_goals := 0
 	var not_one: Array[String] = []
 	var unseen: Array[String] = []
+	var late: Array[String] = []
 	for run: Array in runs:
 		var w := SoccerWatch.new()
 		add_child(w)
@@ -685,6 +685,8 @@ func _cuts() -> void:
 				stand_in_goals += 1
 			else:
 				engine_goals += 1
+			if float(c.t0) - tg < SoccerWatch.GOAL_WIDE + 0.1 or (not cuts.is_empty() and absf(cuts[0] - SoccerWatch.GOAL_WIDE) > 0.05):
+				late.append("%s: from +%.2f s, the cut at %s" % [where, float(c.t0) - tg, cuts])
 			if cuts.size() != 1:
 				not_one.append("%s: cuts at +%s s" % [where, cuts])
 			if not out.is_empty():
@@ -697,6 +699,7 @@ func _cuts() -> void:
 	_ok(stand_in_goals > 0 and engine_goals > 0 and not_one.is_empty(),
 		"one cut after each goal, to the scorer's celebration (%d stand-in and %d engine goals; %s)" % [stand_in_goals,
 		engine_goals, not_one])
+	_ok(late.is_empty(), "the cut comes %.1f s after the goal, and the celebration starts after it (%s)" % [SoccerWatch.GOAL_WIDE, late])
 	_ok(unseen.is_empty(), "the scorer in the picture from that cut to the celebration's end (%s)" % [unseen])
 
 

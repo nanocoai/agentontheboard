@@ -11,6 +11,7 @@ const HAIRS := ["#4a3426", "#2f2a26", "#8a5a3a", "#d9a441", "#6b3e2e", "#3b3b48"
 const TOP_SIGNS := {1: "LGTM", 4: "Ship it!", 7: "Review my PR", 10: "+1", 13: "Merge it!", 16: "Go!"}
 const BOTTOM_SIGNS := {1: "Go!", 4: "0 waits!", 7: "Review my PR", 10: "Ship it!"}
 const GREEN_SIGNS := ["LGTM", "Ship it!"]
+const CLUB_COLOURS := ["#0c7f91", "#ef6747", "#fbbb44", "#305f96", "#ede8d6", "#248987", "#174563", "#dd5372"]
 
 var people: Array[Dictionary] = []    ## {pos (feet), x_px (for the wave), facing (+1 faces +Z), ph, scale, sign}
 var _bodies: MultiMesh
@@ -28,7 +29,7 @@ static func hsh(i: float) -> float:
 
 
 ## Places the rows: `far_z` / `near_z` the rows' depth (metres), `to_x` turns a reference-game x into metres.
-func build(far_z: float, near_z: float, to_x: Callable) -> void:
+func build(far_z: float, near_z: float, to_x: Callable, robots := {}) -> void:
 	people.clear()
 	var club := WorldWords.is_club()
 	var top: Dictionary = WorldWords.PADEL_SIGNS["top"] if club else TOP_SIGNS
@@ -48,20 +49,30 @@ func build(far_z: float, near_z: float, to_x: Callable) -> void:
 		people.append({"pos": Vector3(float(to_x.call(x)), -0.45, near_z), "x_px": x, "facing": -1.0, "ph": hsh(i + 60) * 6.28,
 			"scale": 0.94 + hsh(i + 33) * 0.1, "shirt": PASTEL[(i + 3) % 8], "skin": SKINS[(2 * i) % 5],
 			"hair": HAIRS[(4 * i + 1) % 6], "sign": bottom.get(i, "")})
-	_bodies = _mm(_capsule(0.21, 0.78), people.size(), 0.85)
-	_heads = _mm(_sphere(0.17), people.size(), 0.6)
-	_hair = _mm(_sphere(0.18, true), people.size(), 0.9)
-	_arms = _mm(_capsule(0.055, 0.5), people.size() * 2, 0.7)
-	_eyes = _mm(_sphere(0.024), people.size() * 2, 0.4, Color(0.09, 0.07, 0.06))
+	var bots := not robots.is_empty()
+	_bodies = _mm(robots.body if bots else _capsule(0.21, 0.78), people.size(), 0.85)
+	_heads = _mm(robots.helmet if bots else _sphere(0.17), people.size(), 0.6)
+	_hair = _mm(robots.visor if bots else _sphere(0.18, true), people.size(), 0.9)
+	_arms = _mm(robots.arm if bots else _capsule(0.055, 0.5), people.size() * 2, 0.7)
+	var eyes := Color(0.09, 0.07, 0.06) if not bots else Color(0.35, 1, 1)
+	_eyes = _mm(_sphere(0.024), people.size() * 2, 0.4, eyes)
 	for i in people.size():
 		var p: Dictionary = people[i]
-		_bodies.set_instance_color(i, Color(String(p.shirt)))
-		_heads.set_instance_color(i, Color(String(p.skin)))
-		_hair.set_instance_color(i, Color(String(p.hair)))
-		_arms.set_instance_color(i * 2, Color(String(p.skin)))
-		_arms.set_instance_color(i * 2 + 1, Color(String(p.skin)))
-		_eyes.set_instance_color(i * 2, Color(0.09, 0.07, 0.06))
-		_eyes.set_instance_color(i * 2 + 1, Color(0.09, 0.07, 0.06))
+		var skin := Color(String(p.skin))
+		var shirt := Color(String(p.shirt))
+		var top_colour := Color(String(p.hair))
+		if bots:
+			p.scale *= 0.84
+			skin = Color.WHITE
+			shirt = Color(CLUB_COLOURS[i % CLUB_COLOURS.size()]).srgb_to_linear()
+			top_colour = Color(CLUB_COLOURS[(i * 5 + 3) % CLUB_COLOURS.size()]).srgb_to_linear()
+		_bodies.set_instance_color(i, shirt)
+		_heads.set_instance_color(i, skin)
+		_hair.set_instance_color(i, top_colour)
+		_arms.set_instance_color(i * 2, skin)
+		_arms.set_instance_color(i * 2 + 1, skin)
+		_eyes.set_instance_color(i * 2, eyes)
+		_eyes.set_instance_color(i * 2 + 1, eyes)
 		if not String(p.sign).is_empty():
 			_add_sign(i, String(p.sign))
 

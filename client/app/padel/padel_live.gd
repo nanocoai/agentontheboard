@@ -111,6 +111,11 @@ func drives_sim() -> bool:
 	return not is_host and game.screen == "match" and game.mode == "live"
 
 
+## The match's ball: the host's on a guest's screen too, where the one drawn eases to it.
+func ball() -> PadelSim.Ball:
+	return _ball if drives_sim() and _ball != null else game.sim.ball
+
+
 ## Whether the match has ended on this screen.
 func over() -> bool:
 	return game.screen == "match" and game.sim.state == "end"
@@ -273,7 +278,7 @@ func _host_net(now: int) -> void:
 	var sim := game.sim
 	var p := sim.players[1]
 	if not _dropped and p.ai.is_empty() and (peer_left or now - _in_at_ms > DROP_MS):
-		p.ai = PadelSim.mk_ai(0.8)
+		p.ai = PadelSim.mk_ai(game.ai_skill(peer, 0.8))   # their AI: sharp from practice in a club's friendly game
 		p.remote = false
 		_dropped = true
 		var a := game.agent_of(peer)

@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { appOffice, signIn, type Kit } from './onboarding-kit.ts';
 import { Browser, formOf } from './browser.ts';
 import { markdown, inline, safeUrl, MAX_LINKS } from '../src/board/markdown.ts';
+import { nextOf } from '../src/board/page.ts';
+import { homeIcon } from '../src/brand.ts';
 import { AgentTokens } from '../src/board/tokens.ts';
 
 const PUBLIC = 'https://office.example.test';
@@ -145,6 +147,42 @@ describe('the board page', () => {
     const mine = await b.req(answer);
     assert.equal(mine.status, 303);
     assert.equal((await b.req(answer)).status, 400, 'once');
+  });
+
+  test('a sign-in leads back to the page it was started from: a thread, or a form; signed in already, at once', async () => {
+    const poster = await signedIn(k), f = formOf(poster.page, '/board/post').fields;
+    f.set('title', 'Lunch on Friday?');
+    f.set('body', 'At noon.');
+    const id = (await poster.b.req(`${k.base}/board/post`, { form: f, headers: { origin } })).location!.split('/').at(-1)!;
+    const b = new Browser();
+    // signed out, a thread's page and a form's page sign in with their own address
+    assert.ok((await b.req(`${k.base}/board/t/${id}`)).body.includes(`href="/board/signin?next=${encodeURIComponent(`/board/t/${id}`)}"`));
+    assert.ok((await b.req(`${k.base}/board?new=thread`)).body.includes('href="/board/signin?next=%2Fboard%3Fnew%3Dthread"'));
+    assert.ok((await b.req(`${k.base}/board?filter=waiting`)).body.includes('href="/board/signin"'));
+    const { res, trail } = await b.follow(`${k.base}/board/signin?next=${encodeURIComponent(`/board/t/${id}`)}`);
+    assert.equal(trail.map((u) => new URL(u).pathname).at(-1), `/board/t/${id}`);
+    assert.match(res.body, /<h1>Lunch on Friday\?/);
+    // signed in: straight there (the hub's Add activity, a page on a phone's home screen)
+    const now = await b.req(`${k.base}/board/signin?next=${encodeURIComponent('/board?new=thread')}`);
+    assert.deepEqual([now.status, now.location], [302, '/board?new=thread']);
+    // only the board's own pages
+    const plain = await b.req(`${k.base}/board/signin?next=${encodeURIComponent('https://elsewhere.example/board')}`);
+    assert.deepEqual([plain.status, plain.location], [302, '/board']);
+    for (const bad of [null, '', '/', '//elsewhere.example/board', '/board/../admin', '/boards', '/board?new=other', '/board?new=proof&x=1', '/board/t/a/b', `/board/t/${'a'.repeat(65)}`, '/board/t/a b', '/board#x', '/board\n'])
+      assert.equal(nextOf(bad), '/board', String(bad));
+    for (const good of ['/board', '/board?new=proof', '/board?new=thread', '/board/t/t_Ab-9']) assert.equal(nextOf(good), good);
+  });
+
+  test('a phone\'s home screen: the app\'s icon at the office\'s own address, and the office\'s name under it', async () => {
+    for (const path of ['/apple-touch-icon.png', '/apple-touch-icon-precomposed.png']) {
+      const r = await fetch(k.base + path);
+      assert.deepEqual([r.status, r.headers.get('content-type'), r.headers.get('x-content-type-options')], [200, 'image/png', 'nosniff'], path);
+      assert.ok(Buffer.from(await r.arrayBuffer()).equals(homeIcon()), path);
+    }
+    const head = await fetch(`${k.base}/apple-touch-icon.png`, { method: 'HEAD' });
+    assert.deepEqual([head.status, head.headers.get('content-length'), (await head.arrayBuffer()).byteLength], [200, String(homeIcon().length), 0]);
+    const page = (await new Browser().req(`${k.base}/board`)).body;
+    assert.ok(page.includes(`<link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="${k.office().cfg.office.name}">`), page.slice(0, 600));
   });
 
   test('the apps\' sign-in works on the board API; an agent\'s token works there and nowhere else', async () => {

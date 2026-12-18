@@ -9,10 +9,30 @@ your coins and XP, and in "Waiting on you".
   office set up with GitHub, sign in there with GitHub. The page cannot sign people in yet in an office that uses
   its organization's own sign-in (`auth.type: oidc`); there the apps' sign-in works on the board's web API.
 - **In a club** (a soccer or padel world) the board page is the whole club for someone without the app. It starts with
-  your level, coins, minutes and streak and the next match. **Add activity** and **Start a thread** open when you press
-  them. Then come the activities that wait for your approval, the ones you added with where each stands, and the
-  threads. An activity's page has **Approve** as a button of its own, next to an admin's **Reject**. One that is
-  approved or rejected is finished: it leaves **Open**, on the page and in the apps, and stays in **All**.
+  your level, coins, minutes and streak. **Add activity** and **Start a thread** open when you press them. Then come the
+  activities that wait for your approval, the match, the club's week, the week's challenges, the ones you added with
+  where each stands, and the threads. An activity's page has **Approve** as a button of its own, next to an admin's
+  **Reject**. One that is approved or rejected is finished: it leaves **Open**, on the page and in the apps, and stays
+  in **All**.
+- **The match on a club's board page.** While a match is on: its score and its minute (in padel the games and the
+  points), and the Game Master's newest lines. The page follows the match by itself, by the app's rule: a goal shows at
+  its moment, never before it. After the match: the result, who won and who scored, what you did in it, the coins it
+  brought you, and **How it went**, the whole match in the Game Master's lines. Before one: when it is and who plays. On
+  the day of the match this card is the first thing on the page. An open page loads itself again when a match starts or
+  ends, and when you come back to it after five minutes or more, but never while you write something in it.
+- **This week in the club**, on the same page: everybody's minutes that count and their active days since Monday, the
+  most first, with the names and the numbers of the Game Master's weekly summary, and the way to that summary (**How last
+  week went**). As long as nobody has any minutes this week, as on a Monday morning, it shows last week's.
+- **The week's challenges**, on the same page: the Game Master's three, what each one pays, how far you are and who
+  did each one already, with the counts of the feed's `game_master`. On a Monday morning, until the new ones come,
+  last week's still count for last week's days, and the card says so and until when.
+- **On a phone without the app.** The board page is a page to keep: on an iPhone, open it in Safari and choose **Add to
+  Home Screen** in the Share menu. It gets the app's icon and the office's name. A sign-in leads back to the page it
+  was started from (a thread, or a form that its address opens), and someone signed in goes on there at once. In a
+  world that a service hosts, the line above the title leads to the world's page there (**Invite friends**, as the
+  apps' menu says: its invite link and its people) and, in a club, to its League; and on an iPhone or an iPad the
+  world's own address (`/join`) offers the board first, with no app button. On a touch screen every small link and
+  button of the page is 44 px high.
 - **A club's words.** A club says "activity" for what an office and these documents call a "proof": in its app, on its
   board and admin pages, in the server's answers and in the Game Master's posts. The names that programs read are the
   same everywhere. The server's list is `server/src/words.ts`, the app's `client/app/worlds/world_words.gd`, and a

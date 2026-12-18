@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks run_android.sh's watchdog (a frozen app fails the run, at its first freeze), the line a freeze gets in CI's job
 # summary, the warm second start (WARM_START), the times with their soft lines (a warning past one, and the job summary's
-# table on every run), and Android's Back, with a stand-in for adb and one for the app: no device, under a minute. The
+# table on every run), and Android's Back (also with Android's box "<app> isn't responding" in front), with a stand-in for
+# adb and one for the app: no device, about a minute. The
 # stand-in app prints what tests/on_device.gd prints, and stops printing (a freeze, as in Godot's loading deadlock,
 # decision 98) where a case says. Each case runs a copy of
 # run_android.sh in a folder of its own, on a new stand-in device (a warm start: on the device of the case before).
@@ -46,6 +47,29 @@ case "$cmd" in
     line="$*"   # as adb sends it: one line for the device's shell
     case "$line" in
       "pm clear "*) rm -rf "$dev/files" && mkdir -p "$dev/files" ;;
+      "input keyevent KEYCODE_BACK")   # to what is in front: Android's box takes it (and stays), else the app
+        if [ -f "$dev/box" ]; then echo back >> "$dev/box-backs"; else echo back >> "$dev/backs"; fi ;;
+      "input tap "*)   # a tap on the box's Wait closes it
+        set -- $line
+        if [ -f "$dev/box" ] && [ "$3" -ge 46 ] && [ "$3" -le 673 ] && [ "$4" -ge 890 ] && [ "$4" -le 974 ]; then
+          rm -f "$dev/box"
+        fi ;;
+      "cat /sdcard/agent-office-window.xml")   # UI Automator's dump: the app, with Android's box when it is up
+        printf '<?xml version="1.0" encoding="UTF-8"?><hierarchy rotation="0">'
+        if [ -f "$dev/box" ]; then
+          printf '<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="android" '
+          printf 'enabled="true" bounds="[46,705][673,988]">'
+          printf '<node index="0" text="Agent Office tests isn&apos;t responding" resource-id="android:id/alertTitle" '
+          printf 'class="android.widget.TextView" package="android" enabled="true" bounds="[88,735][631,790]" />'
+          printf '<node index="1" text="Close app" resource-id="android:id/aerr_close" class="android.widget.Button" '
+          printf 'package="android" clickable="true" enabled="true" bounds="[46,806][673,890]" />'
+          printf '<node index="2" text="Wait" resource-id="android:id/aerr_wait" class="android.widget.Button" '
+          printf 'package="android" clickable="true" enabled="true" bounds="[46,890][673,974]" /></node>'
+        else
+          printf '<node index="0" text="" resource-id="" class="android.view.SurfaceView" '
+          printf 'package="dev.agentontheboard.client.tests" enabled="true" bounds="[0,0][720,1600]" />'
+        fi
+        printf '</hierarchy>' ;;
       "pm "*|"input "*|"rm "*|"uiautomator "*) : ;;
       "am force-stop "*)
         [ -f "$dev/app.pid" ] && kill "$(cat "$dev/app.pid")" 2>/dev/null
@@ -72,7 +96,9 @@ ADB
 # "<where> <start>", <where> a world or "start" (after its first line), <start> the app's start (1, or 2 for a warm
 # one), or "late <world> <start>" (after that club's load time, as a freeze in its match would); "fail phone": a failed
 # check; "slow <world>": that club's load takes longer than its soft line; "back": it asks for Android's Back as the
-# office's checks do, and goes on once it came back from the background; "back ends": the second Back ends it.
+# office's checks do, and goes on once it came back from the background; "back ends": the second Back ends it; with
+# "back", "anr": Android's box "<app> isn't responding" comes up right before the app asks for its first Back (the box,
+# then its log line), "anr late": the box comes 2 s after its line, "anr none": no box comes (an app in the background).
 # files/on-device-warm.txt (WARM_START) names the world of a warm start, as on_device.gd reads it: that world alone, which
 # fails unless the app's data has the first start's note (files/built: a pm clear between them would remove it).
 # files/on-device-worlds.txt (WORLDS) names the worlds to check.
@@ -141,14 +167,46 @@ for w in soccer padel; do
 done
 # n_of <call>: how often adb was called with it. Back, then Back again, then a start from the launcher
 n_of() { grep -c -- "$1" "$dev/adb.log"; }
+# until_back <n>: until the app got its nth Back (one that the box took is not the app's), 8 s at most (the checks'
+# BACK_S); it says that it waits, as the checks do (each second here)
+until_back() {
+  local i=0
+  until [ "$(grep -c . "$dev/backs" 2>/dev/null)" -ge "$1" ]; do
+    [ $i -lt 40 ] || return 1
+    sleep 0.2
+    i=$((i + 1))
+    [ $((i % 5)) -ne 0 ] || say "on-device: still waiting for Back, $((i / 5)) s"
+  done
+}
 if grep -q "^back" "$dev/case"; then
+  if grep -q "^anr" "$dev/case"; then
+    if grep -q -x "anr" "$dev/case"; then touch "$dev/box"; fi
+    if grep -q -x "anr late" "$dev/case"; then { sleep 2; touch "$dev/box"; } & fi
+    echo "12-09 10:00:00.000   597  4701 E ActivityManager: ANR in dev.agentontheboard.client.tests" \
+      "(dev.agentontheboard.client.tests/com.godot.game.GodotAppLauncher)" >> "$dev/log"
+    # the app asks for Back once the script read the screen for the box (its two logs are two readers here, and one
+    # can be a moment behind the other), or after 2 s (a script that does not look for the box)
+    i=0
+    until grep -q "^exec-out cat /sdcard/agent-office-window.xml" "$dev/adb.log" || [ $i -ge 10 ]; do
+      sleep 0.2
+      i=$((i + 1))
+    done
+  fi
   say "on-device: press Back (the menu is open)"
-  until [ "$(n_of "input keyevent KEYCODE_BACK")" -ge 1 ]; do sleep 0.2; done
-  say "on-device: press Back (nothing is open)"
-  until [ "$(n_of "input keyevent KEYCODE_BACK")" -ge 2 ]; do sleep 0.2; done
-  say "on-device: in the background"
-  if grep -q -x "back ends" "$dev/case"; then exit 0; fi
-  until [ "$(n_of "am start .*LAUNCHER")" -ge 1 ]; do sleep 0.2; done
+  if ! until_back 1; then
+    err "FAIL worlds: Back closes the menu, and the app stays in front (false, 0 times away)"
+    w_failed=$((w_failed + 1))
+  else
+    say "on-device: press Back (nothing is open)"
+    if ! until_back 2; then
+      err "FAIL worlds: Back puts the app in the background, and it comes back (0 times away)"
+      w_failed=$((w_failed + 1))
+    else
+      say "on-device: in the background"
+      if grep -q -x "back ends" "$dev/case"; then exit 0; fi
+      until [ "$(n_of "am start .*LAUNCHER")" -ge 1 ]; do sleep 0.2; done
+    fi
+  fi
 fi
 touch "$dev/files/built"
 say "on-device: worlds: $w_n checks, $w_failed failed"
@@ -182,7 +240,7 @@ run_warm() {
 }
 run_script() {
   out=$(ADB="$work/adb" APK="$work/tests.apk" TEST_QUIET_S=4 TEST_LIMIT_S=60 WORLDS="${WORLDS:-}" \
-    TEST_SOFT_S="${TEST_SOFT_S:-}" WANT_RENDERER=mobile GITHUB_STEP_SUMMARY="$work/summary.md" \
+    TEST_SOFT_S="${TEST_SOFT_S:-}" TEST_ANR_S="${TEST_ANR_S:-}" WANT_RENDERER=mobile GITHUB_STEP_SUMMARY="$work/summary.md" \
     bash "$work/client/tests/run_android.sh" 2>&1 < /dev/null)
   code=$?
   worlds_seen=$(grep -o -E "on-device: world [a-z]+" "$dev/log" 2>/dev/null | awk '{print $3}' | tr '\n' ' ')
@@ -290,6 +348,20 @@ ok '[ "$(grep -c "^shell am start .*android.intent.category.LAUNCHER" "$dev/adb.
 run_case "back ends"
 ok '[ $code -eq 1 ] && [ "$starts" = 1 ] && grep -q "^FAIL Android.s Back ended the app" <<< "$out"' \
   "a Back that ends the app fails the run, and the app does not start again"
+ok 'grep -q "^logcat -s ActivityManager:E" "$dev/adb.log"' "the script reads ActivityManager's errors, for Android's box"
+
+run_case back anr
+ok '[ $code -eq 0 ] && [ ! -f "$dev/box" ] && [ ! -s "$dev/box-backs" ] && [ "$(grep -c . "$dev/backs")" = 2 ]' \
+  "Android's box \"isn't responding\" as the app asks for Back: the run passes, the box is gone, and both Backs went to the app"
+ok '[ "$(grep -c "^shell input tap 359 932$" "$dev/adb.log")" = 1 ] && grep -q "^Android.s box \"isn.t responding\" is in front: tapped Wait$" <<< "$out" && grep -q "^Android says that an app is not responding: dev.agentontheboard.client.tests " <<< "$out"' \
+  "one tap, on its Wait, and the run's output says so"
+ok '[ "$(grep -c "ANR in " "$work/client/build/test-logs/on-device/anr.log")" -ge 1 ]' "its line is in on-device/anr.log"
+run_case back "anr late"
+ok '[ $code -eq 0 ] && [ ! -f "$dev/box" ] && [ ! -s "$dev/box-backs" ] && [ "$(grep -c . "$dev/backs")" = 2 ]' \
+  "a box that comes a moment after its line: Back waits for it, and goes to the app"
+TEST_ANR_S=1 run_case back "anr none"
+ok '[ $code -eq 0 ] && [ "$(grep -c . "$dev/backs")" = 2 ] && ! grep -q "^shell input tap" "$dev/adb.log"' \
+  "an ANR with no box (TEST_ANR_S): Back goes after that time, and nothing is tapped"
 
 WORLDS="tennis" run_case
 ok '[ $code -eq 2 ] && [ "$starts" = 0 ] && grep -q "^FAIL WORLDS is soccer, padel, school, office or some of them, not tennis" <<< "$out"' \

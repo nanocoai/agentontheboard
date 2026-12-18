@@ -368,7 +368,7 @@ function seated(b, t, swing = 1) { const p = TAU * t / 2.4;
 function arms2(b, L, R) { b.armS.rotation.x = L[0]; b.armS.rotation.y = L[1]; b.armS.rotation.z = L[2]; b.armE.rotation.z = L[3]; propAs(b, ...R); }
 const mixN = (A, B, u) => A.map((v, i) => v + (B[i] - v) * u);
 // the poses for the student's rig, and the teacher's own (rig.school 'teacher': longer arms on narrower shoulders); LEAN:
-// how far each seated move leans in (the teacher less: her tummy and her name card stay behind her desk's edge)
+// how far each seated move leans in (the teacher less: the teacher's tummy and name card stay behind the desk's edge)
 const POSES = {
   student: { LEAN: { desk: -0.1, write: -0.22, read: -0.08 }, WIGGLE: [0.05, 0.03, 0.01], DESK: [-0.338, -1.473, 1.445, 0.643], WRITE_L: [0.008, -1.141, 0.998, 1.053], WRITE_R: [1.093, -1.706, 0.028, 0.714], WRITE_R2: [1.032, -1.716, 0.108, 0.717],
     READ: [-0.537, -0.543, 1.583, 0.761], READ_TURN: [-0.611, -0.894, 1.847, 0.736], CLAP_IN: [-0.569, -1.055, 1.351, 0.67], CLAP_OUT: [0.091, -0.573, 0.568, 1.253] },
@@ -393,7 +393,7 @@ const RAISE = [1.139, -0.81, 0.931, 0.002], RAISE_DESK = [0.603, -1.704, 0.345, 
 M.raisehand = { dur: 2.4, f(b, t) { const p = TAU * t / 1.2, bob = Math.abs(sin(p)) * smooth(0.3, 0.5, t), hop = sin(clamp((t - 0.04) / 0.34, 0, 1) * Math.PI);
   seated(b, t, 1.6); b.pelvis.position.y = b.y0 + 0.006 * bob + 0.032 * hop; b.body.rotation.z = 0.02 + 0.05 * hop; b.body.rotation.x = -0.07 - 0.02 * sin(p);
   const R = [...RAISE]; R[0] += 0.06 * sin(p * 2) + 0.1 * hop; R[3] = 0.18 + 0.15 * sin(p * 2) - 0.1 * hop; arms2(b, RAISE_DESK, R); } };
-// the teacher at her desk, the right arm resting on it as in desk: a sip of tea (the left mitt brings the mug up, as
+// the teacher at the desk, the right arm resting on it as in desk: a sip of tea (the left mitt brings the mug up, as
 // sip) and a wave to the class (the left arm up, as wave); seated, so the right arm never sweeps down through the desk
 M.desksip = { dur: 2.0, f(b, t) { const p = TAU * t / 2.0, { DESK, LEAN } = posesOf(b); seated(b, t); b.body.rotation.z = LEAN.desk + 0.012 * sin(p);
   propAs(b, ...DESK); b.armS.rotation.z = 1.15; b.armS.rotation.x = 0.35; b.armE.rotation.z = 1.85 + 0.12 * sin(p); } };

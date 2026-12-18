@@ -5,9 +5,10 @@ extends Control
 ## clock), the comic bubbles over the court, the players' name tags, the commentary ticker with its LIVE pill, the
 ## live or ghost badge, the flash and the slow-motion vignette, and the screens: menu, pickers, intro, lobby and the
 ## result card. Buttons are drawn here and found with button_at(); PadelGame acts on them. On an upright phone the bar,
-## the ticker and the badge draw in their own layout in the room above and below the court (UP_W), and a hint offers
-## to turn the phone. On the phone layout (Layout.phone) PadelPhone draws the screens, their buttons, and the bar and the
-## ticker of a phone held sideways: this canvas fit to a phone makes them too small to read and to hit.
+## the ticker and the badge draw in their own layout in the room above and below the court (UP_W), a hint offers to
+## turn the phone, and a club's game has the finger pad under the ticker's rows (PadelPad). On the phone layout
+## (Layout.phone) PadelPhone draws the screens, their buttons, and the bar and the ticker of a phone held sideways: this
+## canvas fit to a phone makes them too small to read and to hit.
 
 const W := 960.0
 const H := 640.0
@@ -20,6 +21,10 @@ const SHADE := Color(0.168, 0.133, 0.106, 0.78)
 ## The smallest letters of the start's pill ("Clean desk" with a long seat): the size of the notes beside it, easy to
 ## read on a phone; a pill too wide even so is cut with an ellipsis (_txt), the same on both cards.
 const PILL_LEAST := 11.0
+## What the marks on the court mean (mark_key: the start card of a club's game).
+const MARK_RING := "the ball comes down here"
+const MARK_STAR := "smash it"
+const NO_MARKS := "This match counts: no marks on the court"   ## a club's start card, for a match against the computer for a bet
 ## On an upright phone (PadelView.narrow: the camera fits the court's width and stands still) the score bar, the ticker
 ## and the badge draw in the room the court leaves above and below it (the canvas' 57 to 604 stays the court's, as
 ## before), in their own layout: made for a screen UP_W points wide and scaled up to the screen's width, as far as the
@@ -36,8 +41,14 @@ const UP_TEXT := 12.0
 ## The hint to turn the phone (held sideways the players are twice as tall): at the game's first match on an upright
 ## phone, for this long (s) or till a tap, in the room below the court
 const TURN_HINT_S := 4.0
+## The commentator (_commentator) is drawn inside this box round his place, in his own units
+const FACE := Rect2(-18.0, -36.0, 42.0, 47.0)
 
 var game: PadelGame
+var bar_colour := Color("4a3a2c")
+var bar_dark := Color("3b2f26")
+var bar_trim := ACC
+var shade := SHADE
 var bubbles: Array[Dictionary] = []
 var _ticker_q: Array[String] = []
 var _ticker := ""
@@ -59,6 +70,9 @@ var drawn_up: Array = []             ## tests: [text, Rect2 in this control (2D 
                                      ## chips), "screen" or "ask" (PadelPhone's), the text as drawn] of each word the
                                      ## upright layout and the phone's drew last frame
 var on_phone: PadelPhone             ## draws the phone layout's parts
+var pad := PadelPad.new()            ## the finger pad of an upright phone, under the ticker's rows (on: it shows now)
+var _rows_end := 0.0                 ## the upright ticker's third row's bottom (this control's units), as it drew last
+var _face := Rect2()                 ## and its commentator (FACE round him)
 var finger := HintLine.finger()      ## a finger plays here, and not a mouse: a tablet's browser has no Esc (_draw_back)
 var _phone := false                  ## this frame draws the phone layout (Layout.phone)
 var _up := false                     ## this frame draws the upright layout (UP_W)
@@ -73,6 +87,11 @@ var _turn_t := -1.0                  ## how long the turn hint has shown (s): -1
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if game != null and game.view != null and game.view.marina:
+		bar_colour = Color("0e394d")
+		bar_dark = Color("092638")
+		bar_trim = Color("38d6c6")
+		shade = Color("092638c7")
 	on_phone = PadelPhone.new(self)
 	_rng.seed = 11
 	_sb.anti_aliasing = true
@@ -204,6 +223,7 @@ func _draw() -> void:
 	var above := _o.y + 57.0 * _s - Layout.insets.y   # the room over the court, inside the safe area
 	_u = _k * clampf(minf(size.x / UP_W, above / UP_ABOVE) / _k, UP_SCALE.x, UP_SCALE.y)
 	_buttons.clear()
+	pad.on = false   # _draw_up lays it out where it shows
 	if record:
 		drawn_all.clear()
 		drawn_up.clear()
@@ -396,6 +416,27 @@ func _coin(c: Vector2, r: float) -> void:
 	draw_arc(c, r, 0, TAU, 24, GOLDD, maxf(1.2, 0.18 * r), true)
 	draw_arc(c, r * 0.52, 0, TAU, 16, Color(GOLDD, 0.55), 1.0, true)
 	draw_circle(c + Vector2(-r * 0.32, -r * 0.32), r * 0.18, Color(1, 1, 1, 0.7))
+
+
+## What the marks on the court mean (PadelMark), on one row centred on (x, y): their pictures, and words of `px` (smaller
+## where they need more than `room`).
+func mark_key(x: float, y: float, px: float, col: Color, room: float) -> void:
+	var parts := [[false, MARK_RING], [true, MARK_STAR]]
+	var wide := 0.0
+	for part: Array in parts:
+		wide += px * 2.6 + _tw(String(part[1]), px, 700)
+	wide += px * 1.6
+	var k := minf(1.0, room / wide)
+	px *= k
+	var at := x - wide * k * 0.5
+	for i in parts.size():
+		var part: Array = parts[i]
+		PadelMark.picture(self, Vector2(at + px * 1.1, y), px * 0.62, part[0])
+		at += px * 2.6
+		at += _txt(String(part[1]), at, y, px, 700, col, -1)
+		if i == 0:
+			_txt("·", at + px * 0.8, y, px, 900, Color(col, 0.6))
+			at += px * 1.6
 
 
 func _crown(c: Vector2, s: float) -> void:
@@ -628,8 +669,8 @@ func _draw_bubbles(sim: PadelSim) -> void:
 func _draw_bar(sim: PadelSim) -> void:
 	var l := _left()
 	var r := _right()
-	draw_rect(Rect2(l, _top(), r - l, 56.0 - _top()), Color("4a3a2c"))
-	draw_rect(Rect2(l, 54, r - l, 3), Color("3b2f26"))
+	draw_rect(Rect2(l, _top(), r - l, 56.0 - _top()), bar_colour)
+	draw_rect(Rect2(l, 54, r - l, 3), bar_dark)
 	for i in sim.players.size():
 		var p := sim.players[i]
 		var left := p.side < 0
@@ -651,7 +692,7 @@ func _draw_bar(sim: PadelSim) -> void:
 		_txt(coins, x0 + w1 + 15, 41, 12, 900, GOLD, -1)
 		var sc := 1.0 + p.score_pop * 0.5
 		draw_set_transform(_o + Vector2(330.0 if left else 630.0, 29.0) * _s, 0.0, Vector2(_s * sc, _s * sc))
-		_txt(str(p.score), 0, 0, 34, 900, GOLD, 0, 5.0, Color("3b2f26"))
+		_txt(str(p.score), 0, 0, 34, 900, GOLD, 0, 5.0, bar_dark)
 		draw_set_transform(_o, 0.0, Vector2(_s, _s))
 	_rr(Rect2(432, 6, 96, 28), 14, Color("fff4d6"), Color("e6c46a"), 2.0)
 	if game.bet > 0:
@@ -673,8 +714,8 @@ func _draw_ticker() -> void:
 	var l := _left()
 	var r := _right()
 	var b := _bottom()
-	draw_rect(Rect2(l, 604, r - l, b - 604), Color("3b2f26"))
-	draw_rect(Rect2(l, 604, r - l, 3), ACC)
+	draw_rect(Rect2(l, 604, r - l, b - 604), bar_dark)
+	draw_rect(Rect2(l, 604, r - l, 3), bar_trim)
 	_rr(Rect2(12, 613, 58, 20), 10, Color("e0483a"))
 	draw_circle(Vector2(24, 623), 3.5 + 0.8 * sin(6.0 * _t), Color.WHITE)
 	_txt("LIVE", 46, 623.5, 12, 900, Color.WHITE)
@@ -730,6 +771,9 @@ func _draw_up(sim: PadelSim) -> void:
 	_where = "ticker"
 	_draw_ticker_up(lw, band.y, safe)
 	_where = ""
+	if PadelPad.wanted(game):   # the finger pad under the ticker's rows
+		pad.lay_out(game.view, game.my_index(), _rows_end, _face, on_phone.leave_place(), Layout.insets.x, _u)
+		pad.draw(self, sim, game.pad_finger())
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -748,8 +792,8 @@ func _up_xf(origin: Vector2, k: float, angle := 0.0) -> void:
 ## The upright score bar, from the screen's top down to the court (`bottom`): from the court up, the clock, the scores
 ## with the pot between them, and the two players (portrait, name, owner and level, coins), each on their own side.
 func _draw_bar_up(sim: PadelSim, lw: float, bottom: float, safe: Rect2) -> void:
-	draw_rect(Rect2(0, 0, lw, bottom), Color("4a3a2c"))
-	draw_rect(Rect2(0, bottom - 3.0, lw, 3.0), Color("3b2f26"))
+	draw_rect(Rect2(0, 0, lw, bottom), bar_colour)
+	draw_rect(Rect2(0, bottom - 3.0, lw, 3.0), bar_dark)
 	var mid := lw * 0.5
 	var low := sim.state == "play" and sim.clock <= 10.0
 	var txt := "GOLDEN POINT" if sim.golden else "%d:%02d" % [int(ceilf(sim.clock)) / 60, int(ceilf(sim.clock)) % 60]
@@ -769,7 +813,7 @@ func _draw_bar_up(sim: PadelSim, lw: float, bottom: float, safe: Rect2) -> void:
 		var a := p.agent
 		var sx := mid + (-100.0 if left else 100.0)
 		_score_at.append(Vector2(sx, row))
-		_txt(str(p.score), sx, row, 40.0 * (1.0 + p.score_pop * 0.5), 900, GOLD, 0, 5.0, Color("3b2f26"))
+		_txt(str(p.score), sx, row, 40.0 * (1.0 + p.score_pop * 0.5), 900, GOLD, 0, 5.0, bar_dark)
 		var pic := Rect2(Vector2(safe.position.x + 8.0 if left else safe.end.x - 8.0 - 54.0, top), Vector2(54, 50))
 		_portrait(pic, String(a.get("id", "")), p.mood == "happy")
 		var nx := pic.end.x + 8.0 if left else pic.position.x - 8.0
@@ -804,12 +848,13 @@ func _badge_up(lw: float, band_top: float, safe: Rect2, bar: bool) -> void:
 func _draw_ticker_up(lw: float, top: float, safe: Rect2) -> void:
 	if game.screen in ["menu", "pick_me", "pick_vs"] and _ticker.is_empty():
 		return
-	draw_rect(Rect2(0, top, lw, size.y / _u - top), Color("3b2f26"))
-	draw_rect(Rect2(0, top, lw, 3.0), ACC)
+	draw_rect(Rect2(0, top, lw, size.y / _u - top), bar_dark)
+	draw_rect(Rect2(0, top, lw, 3.0), bar_trim)
 	if _phone and on_phone.result_up():
 		return   # its card stands here
 	var l := safe.position.x + 8.0
 	var y := top + 14.0
+	_rows_end = (y + 11.0 + 2.0 * 21.0 + 7.5) * _u   # three rows of 15 px words, 21 apart: however many show now
 	_rr(Rect2(l, y, 58, 22), 11, Color("e0483a"))
 	draw_circle(Vector2(l + 12.0, y + 11.0), 3.8 + 0.8 * sin(6.0 * _t), Color.WHITE)
 	_txt("LIVE", l + 35.0, y + 11.5, 12, 900, Color.WHITE)
@@ -825,6 +870,7 @@ func _draw_ticker_up(lw: float, top: float, safe: Rect2) -> void:
 			_txt(WorldWords.sentence(t.left(shown)), x, y + 11.0 + i * 21.0, 15, 700, Color("fff4d6"), -1)
 			shown -= t.length() + 1
 	var c := Vector2(safe.end.x - 34.0, y + 11.0 + 3.0 * 21.0 + 30.0) / 1.4
+	_face = Rect2((c + FACE.position) * 1.4 * _u, FACE.size * 1.4 * _u)
 	_up_xf(Vector2.ZERO, _u * 1.4)
 	_commentator(c)
 	_up_xf(Vector2.ZERO, _u)
@@ -900,7 +946,7 @@ func _draw_hint_up() -> void:
 # --- the screens -------------------------------------------------------------------------------------------------------
 
 func _shade() -> void:
-	draw_rect(Rect2(_left(), _top(), _right() - _left(), _bottom() - _top()), SHADE)
+	draw_rect(Rect2(_left(), _top(), _right() - _left(), _bottom() - _top()), shade)
 
 
 func _title(text: String, y: float, fs := 42.0) -> void:
@@ -975,8 +1021,9 @@ func _draw_menu() -> void:
 		_button("loaners", Rect2(320, 442, 320, 44), "T · Loaner rackets: " + ("ON" if on else "OFF"), "", Color("ffe9b0") if on else CREAM,
 			Color("8a5a00") if on else INK, Color(), 16.0, 17.0, Color("f59e0b") if on else Color("e4d1b4"))
 		_txt("Shop rackets give small edges: Pro = bigger sweet spot · Carbon = harder smash, +speed · Legendary = 1 power shot per point", 480, 512, 12.5, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
-	_txt(_w("Rule: only agents with a clean desk (0 waits on their owner) can play."), 480, 560, 13, 600, Color("c9b394"), 0, 0.0,
-		INK, 900)
+	if game.words.is_empty():   # a club's practice has no rule (its panel says who waits on the viewer: PadelSheet.rule_text)
+		_txt(_w("Rule: only agents with a clean desk (0 waits on their owner) can play."), 480, 560, 13, 600, Color("c9b394"), 0, 0.0,
+			INK, 900)
 	# the way back keeps its 14 px: its button (150 px) grows with a long place, up to the game's width (24 letters of
 	# the spec's longest place fit at 14 px; only wider would make the letters smaller)
 	var back := PadelPhone.keyless(_w("← Office (Esc)")) if finger else _w("← Office (Esc)")
@@ -1021,8 +1068,9 @@ func _draw_intro(sim: PadelSim) -> void:
 	var t := sim.state_t
 	_shade()
 	_title("PADEL CHALLENGE", 62)
-	_txt(_w("Rule: you can only play with a clean desk (nobody is waiting on you)"), 480, 100, 16, 600, Color("e8d6bd"), 0, 0.0,
-		INK, 900)
+	if game.words.is_empty():   # in a club whoever plays may: its panel says the rest (PadelSheet.rule_text)
+		_txt(_w("Rule: you can only play with a clean desk (nobody is waiting on you)"), 480, 100, 16, 600, Color("e8d6bd"), 0, 0.0,
+			INK, 900)
 	for i in 2:
 		var p := sim.players[i]
 		var x0 := 80.0 if i == 0 else 560.0
@@ -1089,10 +1137,20 @@ func _draw_intro(sim: PadelSim) -> void:
 		_txt("FRIENDLY", 480, 360, 17, 900, Color("a06d0c"))
 		_txt("no coins", 480, 385, 14, 700, Color("7a634d"))
 	_txt(game.intro_line(), 480, 500, 15, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
+	var down := 0.0   # a club's key to the marks on the court, under the line above: the notes below make room for it
+	if not game.marks_for().is_empty():
+		mark_key(480, 527, 15, Color("e8d6bd"), 900)
+		down = 27.0
+	elif game.helps and game.for_a_bet():
+		_txt(NO_MARKS, 480, 527, 15, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
+		down = 27.0
+	var grows := game.level_line()
+	if not grows.is_empty():   # the practice computer's level, where an office's card has its rule (a club's has none)
+		_txt(grows, 480, 100, 16, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
 	if game.bet > 0:
-		_txt(_w("Loser's owner owes the winner's owner 1 PR review within 2h"), 480, 524, 15, 600, Color("e8d6bd"))
+		_txt(_w("Loser's owner owes the winner's owner 1 PR review within 2h"), 480, 524 + down, 15, 600, Color("e8d6bd"))
 	if bool(sim.players[0].gear.get("loan", false)) or bool(sim.players[1].gear.get("loan", false)):
-		_txt(_w("Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge."), 480, 548, 13, 700, GOLD, 0, 0.0, INK, 900)
+		_txt(_w("Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge."), 480, 548 + down, 13, 700, GOLD, 0, 0.0, INK, 900)
 	if t >= 3.0:
 		var k := fmod(t - 3.0, 0.6) / 0.6
 		var n := 3 - int(floorf((t - 3.0) / 0.6))
@@ -1103,16 +1161,23 @@ func _draw_intro(sim: PadelSim) -> void:
 			_txt(str(n), 0, 4, 84, 900, Color(1, 1, 1, 1.0 - 0.3 * k))
 			draw_set_transform(_o, 0.0, Vector2(_s, _s))
 	elif game.can_skip_intro():
-		_txt("Space or tap to start", 480, 580, 13, 700, Color("c9b394"))
+		_txt("Space or tap to start", 480, 580 + down, 13, 700, Color("c9b394"))
 
 
+## The result card: who won, the pot or a friendly word, the match's numbers, and where the result went. A tap on it goes
+## on (PadelGame._end_tap). After a live match in a club it is taller, with Rematch and Close and their keys, and only they
+## act (PadelGame.has_again).
 func _draw_result(sim: PadelSim) -> void:
 	var st := sim.state_t - 2.3
 	var b := _bottom()
-	draw_rect(Rect2(_left(), 380, _right() - _left(), b - 380), Color(0.168, 0.133, 0.106, 0.3 * clampf(2.0 * st, 0.0, 1.0)))
-	var y := lerpf(660.0, 394.0, PadelSim.ease_back(clampf(st / 0.5, 0.0, 1.0)))
-	_rr(Rect2(166, y + 8, 640, 200), 24, Color(0, 0, 0, 0.25))
-	_rr(Rect2(160, y, 640, 200), 24, CREAM, GOLD, 4.0)
+	var again := game.has_again()
+	var next := "" if again else game.next_line()   # after a club's practice: the next match's level, in a line of its own
+	var tall := 256.0 if again else (226.0 if not next.is_empty() else 200.0)
+	var dim_top := minf(380.0, 580.0 - tall)   # where the dim band behind the card starts
+	draw_rect(Rect2(_left(), dim_top, _right() - _left(), b - dim_top), Color(0.168, 0.133, 0.106, 0.3 * clampf(2.0 * st, 0.0, 1.0)))
+	var y := lerpf(660.0, 594.0 - tall, PadelSim.ease_back(clampf(st / 0.5, 0.0, 1.0)))
+	_rr(Rect2(166, y + 8, 640, tall), 24, Color(0, 0, 0, 0.25))
+	_rr(Rect2(160, y, 640, tall), 24, CREAM, GOLD, 4.0)
 	_crown(Vector2(480, y + 2), 1.25)
 	var w := sim.player_of(sim.winner)
 	var l := sim.player_of(sim.loser)
@@ -1139,10 +1204,22 @@ func _draw_result(sim: PadelSim) -> void:
 			line += " · %s %d" % [kv[1], int(s.get(kv[0], 0))]
 	if int(s.get("max_rally", 0)) > 0:   # a guest who took the end from the feed has no numbers (PadelLive._end_by_result)
 		_txt(line, 480, y + 146, 14, 600, Color("7a634d"), 0, 0.0, INK, 600)
+	if not next.is_empty():
+		_txt(next, 480, y + 172, 16, 800, PadelPhone.COINS, 0, 0.0, INK, 600)
 	var foot := game.result_footer()
-	_rr(Rect2(300, y + 168, 360, 30), 15, Color("f3e9db"))
-	_txt(foot, 480, y + 183, 14, 700, Color("7a634d"), 0, 0.0, INK, 350)
-	_buttons.append({"id": "result", "r": Rect2(160, y, 640, 200)})
+	if again:
+		var waits := game.again_waits()
+		if game.again.is_empty() and not finger:
+			foot += " · R rematch · Esc close"
+		_txt(foot, 480, y + 176, 14, 700, Color("7a634d"), 0, 0.0, INK, 600)
+		_button("again", Rect2(314, y + 196, 160, 48), "Asked" if waits else "Rematch", "", Color("f3e9db") if waits else ACC,
+			PadelPhone.QUIET if waits else Color.WHITE, Color(), 19.0)
+		_button("back", Rect2(486, y + 196, 160, 48), "Close", "", CREAM, INK, Color(), 19.0)
+		return
+	var down := tall - 200.0   # under the next match's level
+	_rr(Rect2(300, y + 168 + down, 360, 30), 15, Color("f3e9db"))
+	_txt(foot, 480, y + 183 + down, 14, 700, Color("7a634d"), 0, 0.0, INK, 350)
+	_buttons.append({"id": "result", "r": Rect2(160, y, 640, tall)})
 
 
 func _draw_lobby() -> void:

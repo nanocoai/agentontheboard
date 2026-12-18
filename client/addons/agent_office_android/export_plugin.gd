@@ -12,8 +12,8 @@ extends EditorExportPlugin
 ##     app for them only once it has verified the host: https://<the domain>/.well-known/assetlinks.json must name
 ##     the app's package and the SHA-256 of its signing certificate. Until then (and in debug builds, signed with
 ##     another key) they open in the browser, whose /join page links the app with agentoffice:.
-##   The internal school app (the "Android school" preset: its package ends in SCHOOL_PACKAGE) takes only its own
-##   sign-in's return: invite links and /join pages open the public app, so a phone with both apps does not ask which.
+##   Every app takes them (filters_for), the owner's school app too (the "Android school" preset): it opens any world,
+##   a classroom too, so a phone with both apps asks which one opens a link.
 ## The plugin's own manifest (client/native/android/plugin/src/main/AndroidManifest.xml) brings the rest: Health
 ## Connect's read permissions and privacy screen, the camera's file provider and the queries.
 ## And it raises the Android Gradle plugin of Godot's build template to the version Health Connect's client needs
@@ -30,9 +30,6 @@ const DEPENDENCIES := [
 ]
 ## Hosts whose /join pages open the app once verified (Android App Links). A wildcard is verified at its domain.
 const APP_LINK_HOSTS := ["*.agentontheboard.dev"]
-## How the internal school app's package name ends (export_presets.cfg, "Android school"; docs/worlds.md, "The kids'
-## gate"): that app opens no invite links and no /join pages.
-const SCHOOL_PACKAGE := ".school"
 ## The Android Gradle plugin the app's Gradle build needs at least: Health Connect's client (connect-client 1.1.0)
 ## asks for 8.9.1, and Godot 4.7.2's build template has 8.6.1. Each Android export raises the installed template's
 ## version (its config.gradle) to this one; a later one stays. The template's Gradle (8.11.1) runs it, and
@@ -72,25 +69,28 @@ func _get_android_dependencies(_platform: EditorExportPlatform, _debug: bool) ->
 
 
 func _get_android_manifest_activity_element_contents(_platform: EditorExportPlatform, _debug: bool) -> String:
-	var school := get_export_preset() != null and String(get_option("package/unique_name")).ends_with(SCHOOL_PACKAGE)
-	return activity_filters(APP_LINK_HOSTS, not school)
+	return filters_for(String(get_option("package/unique_name")) if get_export_preset() != null else "")
 
 
-## The intent filters (tests read them): the sign-in's return, and with `invites` the invite links and the /join pages
-## of `hosts`.
-static func activity_filters(hosts: Array, invites := true) -> String:
+## The intent filters of the app whose package is `package`: the same for every app, the public app, the tests build
+## and the owner's school app ("Android school", which opens any world, a classroom by its invite link too:
+## docs/worlds.md, "The kids' gate"). Tests read them for each Android preset.
+static func filters_for(_package: String) -> String:
+	return activity_filters(APP_LINK_HOSTS)
+
+
+## The intent filters (tests read them): the invite links, the sign-in's return, and the /join pages of `hosts`.
+static func activity_filters(hosts: Array) -> String:
 	var view := ("            <action android:name=\"android.intent.action.VIEW\" />\n"
 		+ "            <category android:name=\"android.intent.category.DEFAULT\" />\n"
 		+ "            <category android:name=\"android.intent.category.BROWSABLE\" />\n")
-	var out := ""
-	if invites:
-		out += ("        <intent-filter>\n" + view
-			+ "            <data android:scheme=\"agentoffice\" android:host=\"connect\" />\n"
-			+ "        </intent-filter>\n")
+	var out := ("        <intent-filter>\n" + view
+		+ "            <data android:scheme=\"agentoffice\" android:host=\"connect\" />\n"
+		+ "        </intent-filter>\n")
 	out += ("        <intent-filter>\n" + view
 		+ "            <data android:scheme=\"${applicationId}\" />\n"
 		+ "        </intent-filter>\n")
-	if invites and not hosts.is_empty():
+	if not hosts.is_empty():
 		out += "        <intent-filter android:autoVerify=\"true\">\n" + view
 		out += "            <data android:scheme=\"https\" />\n"
 		for h: String in hosts:

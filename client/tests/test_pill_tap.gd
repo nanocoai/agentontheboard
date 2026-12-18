@@ -13,7 +13,8 @@ extends Node
 ##   it never sees; back from TV mode a tap is a tap again (not a pinch's second finger).
 ## - After each of them the camera keeps no finger or press, and at the end a tap on a free point still picks once.
 ## - An open panel keeps what is pressed on it, with people and their pills behind it: nothing in the world is picked,
-##   and it stays open. A press beside a panel in the middle of the screen closes it, and picks nothing either.
+##   and it stays open. A press beside a panel in the middle of the screen closes it, and picks nothing either. A panel
+##   that closes takes no press while it fades: one on its frame or beside it goes to the world under it.
 ## - A club's card of my activity opens its panel, with a finger and the mouse, and picks nothing. And what the touches
 ##   above did (turn, zoom, pick) is gone from its line of hints (HintLine).
 ## Each press on a pill waits until no other pill covers it (_press_at): the people walk, and a pill on top would take
@@ -619,6 +620,39 @@ func _panels(what: String, who: String) -> void:
 		await _wait(0.5)   # it fades, and then the HUD knows that it is gone
 		_check(_hud.panel_kind().is_empty() and _none_picked(), "%s: a %s beside the panel closes it, and picks nothing behind it (%s; '%s' is open)"
 			% [what, how, _state(), _hud.panel_kind()])
+	for how: String in ["touch", "mouse"]:
+		for on_frame: bool in [true, false]:
+			await _reset()
+			_hud.open_panel("score")
+			await _wait(0.6)
+			var panel := _hud._panel
+			var at := _world_point(panel.frame.get_global_rect(), on_frame)
+			Engine.time_scale = 0.05   # its fade (0.12 s) lasts while the press goes down and up
+			_hud.close_panel()
+			await _frames(1)   # a finger comes a frame later at the soonest
+			await _press(how, at)
+			var fading := is_instance_valid(panel) and panel.is_inside_tree()
+			Engine.time_scale = 1.0
+			_check(at != Vector2.INF and fading and _picks == 1 and _card().is_empty() and _clean(),
+				"%s: a %s %s a panel that closes goes to the world under it (at %s, still fading: %s; %s)" % [what, how,
+				"on" if on_frame else "beside", at, fading, _state()])
+
+
+## An open point (_open) away from people, inside `r` or outside it, on _free_point's grid: a free one (on no room that a
+## click opens) first; Vector2.INF when none.
+func _world_point(r: Rect2, inside: bool) -> Vector2:
+	var screen := get_viewport().get_visible_rect().size
+	var on_room := Vector2.INF
+	for y in range(4, 16):
+		for x in range(3, 17):
+			var p := screen * Vector2(x / 20.0, y / 20.0)
+			if r.has_point(p) != inside or not _open(p) or _near_person(p, 70.0):
+				continue
+			if _w.room_at(p).is_empty():
+				return p
+			if on_room == Vector2.INF:
+				on_room = p
+	return on_room
 
 
 ## `n` places on a panel's frame, apart from each other, that are no button, field or row of its that takes a press:

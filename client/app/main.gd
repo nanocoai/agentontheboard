@@ -7,7 +7,12 @@ extends Node
 ##   -- --feed=<path>         a feed JSON file instead of a server (spec/v0/feed.schema.json)
 ##   -- --demo                the demo office (res://demo/feed.json); benchmark runs (--bench, --shots) without
 ##                            --server, --feed or --connect use it too
+##   -- --worlds              browse and create worlds on this device
+##   -- --world=skyline       open Skyline Office (also marina, summit)
+##   -- --world=garden        preview a Butterfly Garden locally in a school build
 ##   -- --world=soccer|padel  a sport club's demo instead (WorldTheme.DEMOS; ?world=soccer in a browser)
+##   -- --start-demo=<world>  that world's demo, only at a start with no world to open (no invite link, no last office
+##                            kept, no sign-in to go on with): the owner's school app opens the classroom's (start_demo)
 ##   -- --connect             the connect screen, even when a last office is kept (with --shots and
 ##                            --shot-from=start: screenshots of it)
 ##   -- --panel=<kind>[:<arg>] open this HUD panel once the office is shown (about, about:parts, menu, card:<id>,
@@ -28,6 +33,10 @@ extends Node
 ## person was in the browser. A phone may have ended the app meanwhile: then the app goes on with that sign-in (SignInNote,
 ## _goes_on).
 
+const WorldGallery := preload("res://app/worlds/world_gallery.gd")
+const WorldLibrary := preload("res://app/worlds/world_library.gd")
+const GardenHome := preload("res://app/worlds/school/garden_home.gd")
+const GardenBook := preload("res://app/worlds/school/garden_book.gd")
 const OFFICE := preload("res://app/office/office.tscn")
 const DEMO_FEED := "res://demo/feed.json"
 const LIGHT_NEXT := {EveningCycle.Mode.AUTO: EveningCycle.Mode.DAY, EveningCycle.Mode.DAY: EveningCycle.Mode.EVENING,
@@ -51,11 +60,21 @@ const PADEL_SAYS := "Getting the court ready…"
 ## browser, by the app itself elsewhere (OpeningCard).
 const OPENING_SAYS := "Getting the office ready. The first time can take a minute."
 
+var _gallery: WorldGallery
+var _library := WorldLibrary.new()
+var _gallery_kind := "skyline"
+var _return_to_gallery := false
+var _garden_from_gallery := false
+var _garden_page := {}
+var _garden_book := GardenBook.new()
+var _garden_home: GardenHome
+var _return_to_gardens := false
 var _screen: ConnectScreen
 var _office: Office
 var _opening := false    ## in a browser: the page says which world comes, and the app makes it next (_show_office)
 var _status: Label
 var _local := false      ## the office comes from a file, not a server
+var _demo_at_start := false   ## that file is the demo that the start opened by itself (start_demo; Hud.start_demo)
 var _said: Label
 var _said_tween: Tween
 var _mark: Label         ## TV mode's small office name in a corner
@@ -116,7 +135,16 @@ func start(a: Dictionary, web: bool) -> void:
 		_screen.enter(server, {"as": String(a.get("as", ""))})
 		return
 	var page_server := server if web else ""
-	if page_server.is_empty() and (a.has("feed") or a.has("demo") or a.has("world") or (Bench.enabled and not a.has("connect"))):
+	if page_server.is_empty() and not a.has("feed") and a.get("world") in ["skyline", "marina", "summit"]:
+		_gallery_kind = a.world
+		_return_to_gallery = true
+		_open_venue(WorldLibrary.make(_gallery_kind))
+		return
+	if page_server.is_empty() and not a.has("feed") and a.get("world") == "garden" and GardenBook.available():
+		_return_to_gardens = true
+		_open_garden(GardenBook.new_page())
+		return
+	if page_server.is_empty() and (a.has("feed") or a.has("demo") or a.has("world") or (Bench.enabled and not a.has("connect") and not a.has("garden-home") and not a.has("worlds"))):
 		_open_file(String(a.get("feed", WorldTheme.demo_feed(a, DEMO_FEED))))
 		return
 	var last := Link.last_office()
@@ -124,11 +152,34 @@ func start(a: Dictionary, web: bool) -> void:
 	_show_connect()
 	if not web and not a.has("connect") and Instance.start_link.is_empty() and _goes_on(Instance.take_sign_in(), last):
 		return
-	match InviteLink.start_step(invite, last, a.has("connect")):
+	# A first visit on the school Mac app opens the shared gallery. Existing sessions, explicit
+	# demo and garden starts, incoming links and sign-ins keep their normal order.
+	var first_visit := OS.has_feature("macos") and OS.has_feature("school") and not OS.has_feature("editor") \
+			and not OS.has_feature("garden_home") and last.is_empty() and not a.has("start-demo") and not a.has("garden-home")
+	if page_server.is_empty() and not a.has("connect") and Instance.start_link.is_empty() and (a.has("worlds") or first_visit):
+		_show_worlds()
+		return
+	if not web and not a.has("connect") and Instance.start_link.is_empty() and not a.has("start-demo") \
+			and (a.has("garden-home") or (OS.has_feature("garden_home") and last.is_empty())) and GardenBook.available():
+		_show_gardens()
+		return
+	var demo := start_demo(a)
+	match InviteLink.start_step(invite, last, a.has("connect"), not demo.is_empty()):
 		"ask":
 			_screen.offer_invite(invite, "link")
 		"reopen":
 			_screen.connect_to(String(last["url"]), false)
+		"demo":
+			_open_file(demo, true)
+
+
+## The demo that --start-demo=<world> names (the owner's school app: the classroom's), "" for none: a world this build
+## opens (WorldTheme.opens) whose demo it holds (WorldTheme.DEMOS). With "" the start shows the connect screen, as in
+## any other app.
+static func start_demo(a: Dictionary) -> String:
+	var kind := String(a.get("start-demo", "")).strip_edges().to_lower()
+	var path := String(WorldTheme.DEMOS.get(kind, ""))
+	return path if not path.is_empty() and WorldTheme.opens(kind) and FileAccess.file_exists(path) else ""
 
 
 ## The phone ended the app while a person signed in, in the browser (SignInNote): the connect screen goes on with that
@@ -149,6 +200,7 @@ func _goes_on(link: String, last: Dictionary) -> bool:
 			_screen.offer_sign_in(note)
 		"refused":
 			SignInNote.clear()
+			Link.ask_account_at(String(next.get("ask_account", "")))   # a hub's no to the account: the next one asks
 			_screen.offer_sign_in(note, next["why"])
 		_:
 			return false
@@ -163,13 +215,17 @@ func _on_sign_in_back() -> void:
 		return   # the app starts: start() takes it
 	var link := Instance.take_sign_in()
 	var note := SignInNote.read()
-	var step := String(SignInNote.next(note, link, PhoneKit.kit().sign_in_return(), false, true)["step"])
+	var next := SignInNote.next(note, link, PhoneKit.kit().sign_in_return(), false, true)
+	var step := String(next["step"])
 	if step.is_empty():
 		return   # another sign-in, or none that the app knows of
+	_hide_worlds()
+	_hide_gardens()
 	if _screen != null and not _screen.busy() and _asked().is_empty():
 		_goes_on(link, {})
 	elif step == "refused":
-		SignInNote.clear()
+		SignInNote.clear()   # a no shows nothing over the office; a hub's no to the account still asks at the next one
+		Link.ask_account_at(String(next.get("ask_account", "")))
 	else:
 		on_link(InviteLink.app_link(note["office"]))
 
@@ -180,6 +236,8 @@ func _on_sign_in_back() -> void:
 ## page is answered by the office's link that the page sends: it goes as with No, and the link asks a moment later, as
 ## one that waited does, so that nothing swaps under a click there either.
 func on_link(link: String) -> void:
+	_hide_worlds()
+	_hide_gardens()
 	var inv := InviteLink.parse(link)
 	_to_front()
 	var step := InviteLink.link_step(inv, _asked(), _office != null, "" if _local else Link.base)
@@ -247,6 +305,9 @@ func _ask_over(office: String, page := "") -> void:
 		if yes and not page.is_empty():
 			ConnectScreen.browse(page)
 		elif yes and _office != null:
+			# The invite needs Connect in front through sign-in, even when leaving a local game.
+			_return_to_gallery = false
+			_return_to_gardens = false
 			_leave_office()
 			_screen.clip_done()
 			_screen.connect_to(office, true)
@@ -283,6 +344,12 @@ func _notification(what: int) -> void:
 ## Android's Back closes one thing, as Esc does (AppBack), then ends TV mode (it hides every button, and a phone has no
 ## T key to leave it), and with nothing open puts the app in the background: never a quit.
 func _on_back() -> void:
+	if _gallery != null:
+		_gallery.go_back()
+		return
+	if _garden_home != null:
+		_garden_home.go_back()
+		return
 	if _back != null and _back.close_one():
 		return
 	if _office != null and _office.camera_rig.tv:
@@ -291,7 +358,115 @@ func _on_back() -> void:
 		PhoneKit.kit().put_away()
 
 
-func _open_file(path: String) -> void:
+func _show_worlds() -> void:
+	if _screen == null or _gallery != null or _garden_home != null or _screen.busy() \
+			or not _screen.invite_target().is_empty() or not _play.is_empty():
+		return
+	_screen.hide()
+	_screen.process_mode = Node.PROCESS_MODE_DISABLED
+	_gallery = WorldGallery.new()
+	_gallery.selected = _gallery_kind
+	_gallery.book = _library
+	_gallery.hub = _screen.worlds
+	_gallery.play.connect(_choose_venue)
+	_gallery.garden.connect(func() -> void:
+		_hide_worlds()
+		_show_gardens(true))
+	_gallery.back.connect(_hide_worlds)
+	add_child(_gallery)
+	Bench.milestone("world_gallery")
+
+
+func _hide_worlds() -> void:
+	if _gallery == null:
+		return
+	_gallery_kind = _gallery.selected
+	_gallery.queue_free()
+	_gallery = null
+	if _screen != null:
+		_screen.process_mode = Node.PROCESS_MODE_INHERIT
+		_screen.show()
+
+
+func _choose_venue(entry: Dictionary) -> void:
+	var picked_on := _gallery
+	await _drawn()
+	if _gallery == null or picked_on != _gallery:
+		return
+	_hide_worlds()
+	_return_to_gallery = true
+	_open_venue(entry)
+
+
+func _open_venue(entry: Dictionary) -> void:
+	var data := WorldLibrary.snapshot_for(entry)
+	if data.is_empty() or Feed.apply_snapshot(data) != OK:
+		_return_to_gallery = false
+		_show_connect("", "Could not open the world. Please try again.")
+		return
+	_local = true
+	_demo_at_start = true
+	_show_office()
+
+
+func _show_gardens(from_gallery := false) -> void:
+	if _screen == null or _garden_home != null or _screen.busy() or not _screen.invite_target().is_empty() \
+			or not _play.is_empty() or not GardenBook.available():
+		return
+	_screen.hide()
+	_screen.process_mode = Node.PROCESS_MODE_DISABLED
+	_garden_from_gallery = from_gallery
+	_garden_home = GardenHome.new()
+	_garden_home.from_gallery = from_gallery
+	_garden_home.book = _garden_book
+	_garden_home.play.connect(func(page: Dictionary) -> void: _choose_local("garden", page))
+	_garden_home.visit.connect(func(kind: String) -> void: _choose_local(kind))
+	_garden_home.back.connect(func() -> void:
+		_hide_gardens()
+		if from_gallery:
+			_show_worlds())
+	add_child(_garden_home)
+	Bench.milestone("garden_home")
+
+
+func _hide_gardens() -> void:
+	if _garden_home == null:
+		return
+	_garden_home.queue_free()
+	_garden_home = null
+	if _screen != null:
+		_screen.process_mode = Node.PROCESS_MODE_INHERIT
+		_screen.show()
+
+
+func _choose_local(kind: String, page := {}) -> void:
+	var picked_on := _garden_home
+	await _drawn()
+	if _garden_home == null or picked_on != _garden_home:
+		return
+	_hide_gardens()
+	_return_to_gardens = true
+	if kind == "garden":
+		_open_garden(page)
+	else:
+		_open_file(WorldTheme.demo_feed({"world": kind}, DEMO_FEED), true)
+
+
+## A local world is built in memory. Only the small page of garden progress is written to disk.
+func _open_garden(page: Dictionary) -> void:
+	var data := GardenBook.snapshot_for(page)
+	if data.is_empty() or Feed.apply_snapshot(data) != OK:
+		_show_connect("", "Could not open the garden. Please try again.")
+		return
+	_garden_page = page
+	_local = true
+	_demo_at_start = true
+	_show_office()
+
+
+## Opens the feed in the file at `path` (a demo). `at_start`: the start opened it by itself (start_demo), so its menu
+## offers the way to the connect screen (Hud.start_demo).
+func _open_file(path: String, at_start := false) -> void:
 	if not path.begins_with("res://") and not path.begins_with("user://") and not path.is_absolute_path():
 		path = ProjectSettings.globalize_path("res://").path_join("..").path_join(path).simplify_path()
 	if Feed.load_file(path) != OK:
@@ -299,6 +474,7 @@ func _open_file(path: String) -> void:
 		_show_connect("", "Cannot open the feed file %s." % path)
 		return
 	_local = true
+	_demo_at_start = at_start
 	_show_office()
 
 
@@ -317,6 +493,8 @@ func _show_connect(url := "", msg := "", problem := "") -> void:
 			if not asked.is_empty():
 				on_link(InviteLink.app_link(asked)))
 		_screen.demo_chosen.connect(_demo_asked)
+		_screen.garden_chosen.connect(_show_gardens)
+		_screen.worlds_chosen.connect(_show_worlds)
 		_screen.invite_answered.connect(func(_yes: bool) -> void: _ask_kept())
 		add_child(_screen)
 		if not _play.is_empty():
@@ -351,6 +529,8 @@ func _demo_asked() -> void:
 ## (the browser builds the graphics), so the browser gets two frames to draw those words, and they stay until the
 ## world's first frame is drawn (Bench.mark_office_ready).
 func _show_office() -> void:
+	_hide_worlds()
+	_hide_gardens()
 	if _screen != null:
 		_screen.queue_free()
 		_screen = null
@@ -366,12 +546,17 @@ func _show_office() -> void:
 	_office = WorldTheme.instantiate(Feed.office(), OFFICE)   # the office, or a sport world (its theme and layout)
 	_office.name = "Office"
 	_office.live = not _local
+	if _office is SchoolWorld and _local and not _garden_page.is_empty():
+		(_office as SchoolWorld).garden_page = _garden_page
+		(_office as SchoolWorld).garden_book = _garden_book
 	add_child(_office)
 	OfficeActions.local = _local
 	_hud = WorldTheme.hud(Feed.office())   # the office's HUD, or the world's (WorldHud)
 	_hud.name = "Hud"
 	_hud.office = _office
 	_hud.live = not _local
+	_hud.start_demo = _local and _demo_at_start
+	_hud.back_to_worlds = _local and (_return_to_gardens or _return_to_gallery)
 	_hud.status_pill = _status
 	if OS.is_debug_build() and Bench.args.has("status"):   # pictures (-- --status): the connection pill, reconnecting
 		_status.text = "Reconnecting…"
@@ -401,7 +586,19 @@ func _show_office() -> void:
 		_office.on_screen.connect(po.refresh)
 		_office.people_ready.connect(po.refresh)
 	if not page_says and not Bench.enabled:
-		OpeningCard.over(_hud, WorldWords.of(OPENING_SAYS))
+		if _return_to_gardens and not Bench.args.has("no-intro") and _hud.opening():
+			var welcome := GardenHome.new()
+			welcome.opening_world = _office
+			welcome.back.connect(_leave_office)
+			_hud.root.add_child(welcome)
+		elif _return_to_gallery and not Bench.args.has("no-intro") and not _office.people_in():
+			var cover := WorldGallery.new()
+			cover.selected = _gallery_kind
+			cover.opening = _office
+			cover.back.connect(_leave_office)
+			_hud.root.add_child(cover)
+		else:
+			OpeningCard.over(_hud, WorldWords.of(OPENING_SAYS))
 	_tv_mark(Bench.args.has("tv"))
 	_hud.set_tv(Bench.args.has("tv"))
 	if Bench.args.has("padel"):
@@ -611,9 +808,17 @@ func _leave_office(msg := "", problem := "") -> void:
 		_office = null
 	Link.close()
 	Feed.clear()
+	_garden_page = {}
 	_local = false
 	_status.visible = false
 	_show_connect(url, msg, problem)
+	if msg.is_empty() and _kept.is_empty() and not _kept_soon:
+		if _return_to_gardens:
+			_show_gardens(_garden_from_gallery)
+		elif _return_to_gallery:
+			_show_worlds()
+	_return_to_gardens = false
+	_return_to_gallery = false
 
 
 func _on_link_state(state: String, msg: String) -> void:
@@ -751,6 +956,10 @@ func _next_light() -> void:
 	var ev := _office.get_node("Evening") as EveningCycle
 	if ev.follow_clock:
 		_say(WorldWords.of("TV mode follows the office's own time"))
+		return
+	# The garden owns its light. Menu and E use the same save as its Day / Dusk button.
+	if _office is SchoolWorld and _office.garden_play != null and _office.garden_play.local:
+		_office.garden_play.day_or_night()
 		return
 	var next: EveningCycle.Mode = LIGHT_NEXT[ev.mode]
 	ev.choose(next)

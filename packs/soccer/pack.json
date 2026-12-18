@@ -27,6 +27,21 @@
           "level_y": 0
         }
       ]
+    },
+    {
+      "id": "summit",
+      "name": "Summit Stadium",
+      "world": "soccer",
+      "units": "m",
+      "details": "summit/layout.json",
+      "floors": [
+        {
+          "id": "ground",
+          "name": "Ground",
+          "scene": "summit/ground.tscn",
+          "level_y": 0
+        }
+      ]
     }
   ]
 }

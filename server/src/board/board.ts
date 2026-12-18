@@ -17,6 +17,7 @@ import { random } from '../web.ts';
 import { iso, ms } from '../time.ts';
 import { nameIn } from '../one-line.ts';
 import { say } from '../words.ts';
+import { isSportWorld } from '../brand.ts';
 
 /** Sizes and counts the board takes (characters for texts). */
 export const LIMITS = {
@@ -80,9 +81,10 @@ const SCAN = 1000;
 
 /** The office's board: its first enabled source of type board, or null when the office has none. */
 export const boardSource = (o: Office): SourceConfig | null => o.cfg.sources.find((s) => s.type === 'board' && s.enabled !== false && o.connectors.has(s.id)) || null;
-/** Whether this world is a club (every theme but an office): its board is then about proofs and matches as much as talk,
- *  so its Open list (list) and its page (club.ts) are its own. An office's stay as they are. */
-export const isClub = (o: Office): boolean => o.cfg.world.theme !== 'office';
+/** Whether this world is a club (a soccer or padel world: brand.ts): its board is then about proofs and matches as much
+ *  as talk, so its Open list (list) and its page (club.ts) are its own. An office's stay as they are, and a classroom
+ *  has the office's (its rules are the office's: world.ts). */
+export const isClub = (o: Office): boolean => isSportWorld(o.cfg.world.theme);
 /** Whether a viewer may read the office's board (false when there is none). */
 export const readsBoard = (o: Office, v: Viewer): boolean => { const s = boardSource(o); return !!s && o.canRead(v, s.id, SCOPE); };
 

@@ -520,8 +520,8 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     to it ("New thread"). The name and "Sign out" are one block, on one line on a phone too (they were a `<p>` with
     a form in it, and a form ends a `<p>`, so "Sign out" stood apart).
 54. **The admin page is one of the office's pages.** It uses the pages' frame (`pages.ts`: light, and dark where
-    the browser is dark; one style and one script with a fresh nonce; `default-src 'none'`). `connect-src *`
-    stays, so its script can reach an OpenID provider to sign in. Times are in the office's time zone, as on the
+    the browser is dark; one style and one script with a fresh nonce; `default-src 'none'`). Its script connects to
+    the office and to where it signs in only (item 59). Times are in the office's time zone, as on the
     board (the exact time on hover). Agents never sign in: an agent's row offers "Revoke token" (its live tokens)
     where a person's offers "End sign-ins".
 55. **The admin page starts with what an admin comes for.** The invite link (and who can join), then People,
@@ -588,6 +588,15 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     let back in who signed in since stays (the office keeps the newest sign-in it let in for each identity:
     `member_changes.seen`), and so does an admin role the page gave after the change, while it waits to be passed on
     and after the host carried it out (`member_changes.admin_at`, the host's time).
+59. **The admin page connects to the office and to its provider only.** Its `connect-src` was `*`, so that its
+    script could sign in at any OpenID provider. Now it is the page's own origin, the issuer's (the office's own
+    address where the office is the provider, `auth.type: github`), and the token endpoint's, as the provider's
+    discovery document names it (`connectTo`). A provider that cannot be read at that moment, or not within 2 seconds,
+    gives the issuer's only (the page does not wait longer; a read that goes on is kept for the next load). An address
+    that a policy cannot name, or whose host has a character such as `;` (a URL allows it there), is left out: the
+    document adds nothing else to the policy. So a script that is not the page's own, as one that a proxy adds to the
+    page, sends nothing to another site. The page cannot sign in at a provider that a policy cannot name: one at an IPv6
+    address, or at a host name with `_` or a final dot (development set-ups; a name or an IPv4 address works).
 
 ### Reference behaviour rebuilt without its code
 

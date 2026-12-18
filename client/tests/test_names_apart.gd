@@ -274,6 +274,9 @@ func _full(file: String) -> Dictionary:
 		return b)
 	matches["world"].erase("live")
 	matches.erase("challenges")
+	var f: Dictionary = snap["office"].get("features", {})
+	f["idle_trips"] = false   # a still crowd: the padel club's life off (people who run: the match below)
+	snap["office"]["features"] = f
 	return snap
 
 

@@ -16,12 +16,23 @@
   starting, opening, connect, office, people, or no-webgl, error and stalled (then #notice says why). "stalled" (no
   download progress for a minute while the page was shown) goes away when the start goes on after all; the others
   stay. Everything comes from this folder: no fonts or scripts from elsewhere.
+  A phone's keyboard: on a phone (no hover, a coarse pointer) the page turns on the engine's own text field
+  (GODOT_CONFIG.experimentalVK), which the keyboard types into. The browser draws the keyboard over the page, whose size
+  stays, and only the visible part shrinks: agentOffice.keyboard() tells the app how far up it covers the page (the app's
+  Layout then makes room, as in the Android app). A computer with a touch screen keeps its own keyboard: the engine's
+  field would take its Esc and Ctrl+Enter. The keyboard stays while the app's text field has the focus, also through a
+  touch elsewhere, as in the Android app (the engine gave the canvas the focus at each touch's start: the keyboard went,
+  and a tap in the field brought it back, so the page jumped down and up).
 -->
 <style>
 html, body { margin: 0; padding: 0; height: 100%; background: #0a0f1e; overflow: hidden; }
 body { color: #eafffa; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Helvetica, Arial, sans-serif; touch-action: none; }
 #canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 #canvas:focus { outline: none; }
+/* The engine's hidden text fields that a phone's keyboard types into (it puts them before the canvas, over all of it): at
+   the page's top and small, so that no browser moves the page to show one, and 16px, below which an iPhone zooms in. */
+body > input:not([type="file"]), body > textarea { top: 0 !important; left: 0 !important; width: 100% !important;
+  height: 24px !important; font-size: 16px !important; }
 #loading {
   position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box; text-align: center;
@@ -68,6 +79,8 @@ const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 (function () {
   'use strict';
+  // a phone's keyboard: the engine's text field, on phones only (see the head)
+  if (window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches) GODOT_CONFIG.experimentalVK = true;
   const root = document.documentElement;
   const loading = document.getElementById('loading');
   const name = document.getElementById('name');
@@ -235,6 +248,24 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 
   let chooser = null;   // the file field of the photo asked for last
 
+  // The engine asks for a number pad with a property that browsers do not read (its text field's "inputmode"): the page
+  // passes it on as the field takes the focus.
+  document.addEventListener('focusin', (e) => {
+    const field = e.target;
+    if (field && field.parentElement === document.body && 'inputmode' in field) field.inputMode = field.inputmode || '';
+  }, true);
+  // The engine gives the canvas the focus at each touch's start, which took it from its shown text field (see the head):
+  // not while that field is shown. It hides the field itself when the app's text field loses the focus.
+  if (GODOT_CONFIG.experimentalVK) {
+    const canvas = document.getElementById('canvas'), own = canvas.focus;
+    canvas.focus = function (options) {
+      const a = document.activeElement;
+      if (a && a !== canvas && a.parentElement === document.body && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' && a.type !== 'file')
+          && a.style.display === 'block') return;
+      own.call(canvas, options);
+    };
+  }
+
   // What the app calls (WebPage, in the app's web_page.gd).
   window.agentOffice = {
     // what the app shows: connect, office (the floors are drawn), people
@@ -259,6 +290,14 @@ const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
       hint.textContent = '';
       name.textContent = String(world);
       show(String(line));
+    },
+    // How far up a phone's keyboard covers the page now, in the canvas's pixels (the app's window): the part under the
+    // visible one. 0 without a keyboard, and where the engine's text field is off (a computer).
+    keyboard() {
+      const v = window.visualViewport, canvas = document.getElementById('canvas');
+      if (!GODOT_CONFIG.experimentalVK || !v || !canvas || !canvas.clientHeight) return 0;
+      const hidden = window.innerHeight - v.offsetTop - v.height;
+      return hidden >= 1 ? Math.round((hidden * canvas.height) / canvas.clientHeight) : 0;
     },
     // "Add a photo": the browser's own chooser, or with `camera` a phone's camera at once. The app calls it inside the
     // person's click: no browser opens a chooser otherwise. `said` hears "working" when a photo is chosen, then the

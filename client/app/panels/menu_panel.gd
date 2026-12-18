@@ -4,8 +4,10 @@ extends Sheet
 ## what's new (with how many are new), the leaderboard,
 ## velocity, rules, the viewer's score, the office's level, report a problem, Invite friends (in a hosted world: its page
 ## with the link for them, in the browser), light, sound, graphics (Auto, High, Medium, Low), TV mode, the person's other
-## worlds (in a hosted one), another office (in the office in a browser: Sign out),
-## about and licences, and a footer that says whether the office is live.
+## worlds (in a hosted one), another office (in the office in a browser: Sign out; also in the demo that the start
+## opened by itself, Hud.start_demo, whose app has no other way to the connect screen), Sign out (in a hosted world, in
+## an app too: an office of its own has none there), about and licences, and a footer that says whether the office is
+## live.
 
 
 var _foot: Label
@@ -81,10 +83,14 @@ func build() -> void:
 			_row("🚪  Sign out", "", func() -> void:
 				close()
 				hud.sign_out_requested.emit())
-	elif hud.live:
-		_row(WorldWords.of("🔌  Another office"), "", func() -> void:
+	elif hud.live or hud.start_demo:   # the start's own demo: else the connect screen is out of reach (the school app)
+		_row("🌍  Back to worlds" if hud.back_to_worlds else WorldWords.of("🔌  Another office"), "", func() -> void:
 			close()
 			hud.leave_requested.emit())
+		if Link.signs_in() and not Link.hub().is_empty():   # a hosted world: the way to sign in with another account
+			_row("🚪  Sign out", "", func() -> void:
+				close()
+				hud.sign_out_requested.emit())
 	_row("ℹ️  About and licences", "", func() -> void: hud.open_panel("about"))
 	var foot := Ui.hbox(6)
 	var dot := Ui.label("●", "MintLabel" if hud.live and Link.state == "live" else "Small")

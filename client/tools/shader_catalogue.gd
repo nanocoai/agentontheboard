@@ -13,6 +13,7 @@ extends Node
 ## catalogue does not have (their shaders would compile on a first start), and fails when there are some:
 ##   Godot --headless --path client res://tools/shader_catalogue.tscn -- --check /path/to/feed.json
 
+const Library := preload("res://app/worlds/world_library.gd")
 const PackIndex := preload("res://app/office/pack_index.gd")
 const DEMO_FEED := "res://demo/feed.json"
 const RUN_FRAMES := 600   ## frames the office runs after its people are in, for what comes later (headless: quick)
@@ -32,7 +33,7 @@ func _ready() -> void:
 	kinds.merge(cast_kinds())
 	kinds.merge(cast_kinds(Athletes.PACK))
 	for id: String in clubs():
-		kinds.merge(await club_kinds(self, WorldTheme.DEMOS[id], RUN_FRAMES, true))
+		kinds.merge(await club_kinds(self, Library.snapshot_for(Library.make(id)), RUN_FRAMES, true))
 	var cat := ShaderCatalogue.new()
 	var keys := kinds.keys()
 	keys.sort()
@@ -137,19 +138,24 @@ static func office_kinds(host: Node, run_frames := 0, later := false, feed: Vari
 	return kinds
 
 
-## The worlds with a demo feed of their own (WorldTheme.DEMOS) that every build opens: not those that only a build with
-## their feature opens (the school), whose materials stay out of this app's files.
+## Each public sports layout draws its own materials, including in replays. Keep private worlds out.
 static func clubs() -> Array:
-	return WorldTheme.DEMOS.keys().filter(func(w: String) -> bool: return not FeatureGate.FEATURE_ONLY.has(w))
+	var ids := []
+	for id: String in Library.VENUES:
+		var base := String(Library.VENUES[id].base)
+		if WorldTheme.DEMOS.has(base) and not FeatureGate.FEATURE_ONLY.has(base):
+			ids.append(id)
+	return ids
 
 
-## key -> material for the kinds of material the club of the feed at `path` draws, opened as main.gd opens it: once its
+## key -> material for the kinds of material in a club snapshot or feed file, opened as main.gd opens it: once its
 ## people are in (the padel club's live match is on its court then, and the evening changes no kind), with `later` those
 ## of a match watched in the soccer club, and again after `run_frames` more frames. The club is freed again; `look` gets
 ## it before, its people in.
-static func club_kinds(host: Node, path: String, run_frames := 0, later := false, look := Callable()) -> Dictionary:
-	if Feed.load_file(path) != OK:
-		push_error("shader catalogue: no feed (%s)" % path)
+static func club_kinds(host: Node, feed: Variant, run_frames := 0, later := false, look := Callable()) -> Dictionary:
+	var err := Feed.apply_snapshot(feed) if feed is Dictionary else Feed.load_file(feed)
+	if err != OK:
+		push_error("shader catalogue: no club feed")
 		return {}
 	Packs.ensure(Feed.office().get("packs", []))
 	var club := WorldTheme.instantiate(Feed.office()) as SportWorld
@@ -169,6 +175,9 @@ static func club_kinds(host: Node, path: String, run_frames := 0, later := false
 	if look.is_valid():
 		look.call(club)
 	var kinds := ShaderCatalogue.kinds_under([club, hud])
+	for n: Node in club.find_children("NearLeaves", "", true, false):   # the plants' copies that fade, worn as the view turns
+		if n is NearLeaves:
+			ShaderCatalogue.add_kinds(kinds, (n as NearLeaves).kinds())
 	if later and club is SoccerWorld:
 		var watch := SoccerWatch.open_over(host, club, hud, {"match": SoccerWatch.stand_in_match({"size": 5, "seed": 3})})
 		watch.build_now()

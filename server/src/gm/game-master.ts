@@ -32,7 +32,7 @@ import { askSummary, checkText, creditLine, doneReply, factsOf, summaryRequest, 
 import { plain, shortNames } from './names.ts';
 import { nameIn, sentenceLineText, withoutIsolates } from '../one-line.ts';
 import { Commentary } from './commentary.ts';
-import { isSportWorld } from '../brand.ts';
+import { speaksAsClub } from '../brand.ts';
 import type { ManagerRow } from '../manager/manager.ts';
 
 /** The weekly thread's time: Monday at 09:00, world time. */
@@ -70,6 +70,10 @@ interface Done { person: string; name: string; challenge: Challenge }
 /** A week the Game Master posted: its thread, and where the summary's text came from (none: no summary; agent: the
  *  world's manager, by the name it had then). */
 export interface WeekRow { week: string; thread: string; summary: 'ai' | 'agent' | 'template' | 'none'; agent?: string; posted_at: string }
+/** A challenge as the feed has it: its words, what it pays, each player's count (progressOf) and who it paid. */
+export interface ChallengeDoc { id: string; kind: ChallengeKind; title: string; text: string; goal: number; coins: number; progress: Record<string, number>; done: string[] }
+/** The feed's game_master section (spec/v0/feed.schema.json). */
+export interface GameMasterDoc { week?: { start: string; end: string }; thread?: string; summary?: { by: string; agent?: string }; next_post: string; challenges: ChallengeDoc[] }
 /** A week's thread before it posts: the week's challenges, and the facts of the week before (null: no summary). */
 interface Plan { week: string; challenges: Challenge[]; facts: WeekFacts | null }
 
@@ -234,7 +238,7 @@ export class GameMaster {
   }
 
   /** The line under a text of the world's manager's: its name, in the world's words (creditLine). */
-  private credit(agent: string): string { return creditLine(agent, isSportWorld(this.theme())); }
+  private credit(agent: string): string { return creditLine(agent, speaksAsClub(this.theme())); }
 
   // ---- the world's manager's summary (manager/tools.ts; spec/docs/board.md, Its texts) ----
   /** The summary's task now: the next weekly thread's week (this Monday), from AGENT_OPENS on its Monday to its post
@@ -334,8 +338,8 @@ export class GameMaster {
   }
 
   // ---- the challenges ----
-  /** A week's records, read again when the store changed. */
-  private week(start: string, now: number): Week {
+  /** This week's records, read again when the store changed (the challenges, and a club's board page). */
+  week(start: string, now: number): Week {
     const key = `${this.o.store.version()}|${this.o.store.ledgerSeq()}|${start}|${localDate(now, this.tz())}|${this.o.cfg.hash}`;
     if (this.cache?.key !== key) this.cache = { key, week: readWeek(this.o, start, now) };
     return this.cache.week;
@@ -500,7 +504,7 @@ export class GameMaster {
   // ---- the feed ----
   /** The feed's game_master section: the week's challenges with each player's progress and who completed each, the
    *  week's thread, and when the next thread posts. */
-  doc(now = this.o.now()): Record<string, unknown> {
+  doc(now = this.o.now()): GameMasterDoc {
     // the due week's thread is on its way unless it is there, its week is over, or the world has nobody to post it for
     const cur = this.current(), due = this.dueWeek(now);
     const next = iso(this.postTime(this.pending(due, now) ? due : addDays(due, 7)));

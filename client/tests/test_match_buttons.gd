@@ -9,7 +9,8 @@ extends Node
 ## outside it, has APART points to the next one, and keeps inside the safe area; the time bar takes one over SEEK points
 ## of height. Each word has LEAST points at least, stands whole on the screen (a long name may end in an ellipsis), and
 ## none covers another. On each screen of the padel game a button does what Esc does on a computer: in a game of its own
-## it leaves (from a match after the question), as Close does from a soccer match.
+## it leaves (from a match after the question), as Close does from a soccer match. After a live match in a club the end has
+## Rematch and Close (also while Rematch waits for the friend's answer), in a computer's window too, with their keys.
 ## A computer's window keeps the places and the sizes it always had (WINDOWS; test_soccer_match has more of them).
 ## After an import:
 ##   Godot --headless --path client res://tests/test_match_buttons.tscn [-- --verbose]
@@ -34,12 +35,13 @@ const BROWSERS := [["a small phone's browser, upright", Vector2i(375, 553), Vect
 	["a small phone's browser, held sideways", Vector2i(568, 300), Vector4.ZERO]]
 const PILL := 36.0
 # a computer's window: its size -> a view -> its buttons [id, place (2D units: 1600 across)], as they always were (the two
-# on the full-time card stand in it: they lay across its border)
+# on the full-time card stand in it: they lay across its border; the card stands beside who comes together after the final
+# whistle: at the right of a wide window, at the foot of an upright one)
 const WINDOWS := {
 	Vector2i(1440, 900): {
 		"soccer at play": [["pause", Rect2(75.0, 942.19, 87.5, 43.75)], ["next", Rect2(175.0, 942.19, 93.75, 43.75)],
 			["seek", Rect2(275.0, 937.5, 893.75, 53.13)], ["close", Rect2(1393.75, 942.19, 131.25, 43.75)]],
-		"soccer at the end": [["again", Rect2(565.63, 643.75, 218.75, 46.88)], ["close", Rect2(815.63, 643.75, 218.75, 46.88)]],
+		"soccer at the end": [["again", Rect2(946.88, 643.75, 218.75, 46.88)], ["close", Rect2(1196.88, 643.75, 218.75, 46.88)]],
 		"padel, the menu": [["pick_vs", Rect2(1081.25, 706.25, 412.5, 53.13)], ["2p", Rect2(550.0, 250.0, 500.0, 118.75)],
 			["cpu", Rect2(550.0, 393.75, 500.0, 118.75)], ["demo", Rect2(550.0, 537.5, 500.0, 118.75)],
 			["loaners", Rect2(550.0, 690.63, 500.0, 68.75)], ["back", Rect2(25.0, 21.88, 234.38, 53.13)]],
@@ -50,7 +52,7 @@ const WINDOWS := {
 	Vector2i(768, 1024): {
 		"soccer at play": [["pause", Rect2(37.65, 2043.59, 131.76, 65.88)], ["next", Rect2(188.24, 2043.59, 141.18, 65.88)],
 			["seek", Rect2(37.65, 1949.47, 1524.71, 80.0)], ["close", Rect2(1364.71, 2043.59, 197.65, 65.88)]],
-		"soccer at the end": [["again", Rect2(447.06, 1238.27, 329.41, 70.59)], ["close", Rect2(823.53, 1238.27, 329.41, 70.59)]],
+		"soccer at the end": [["again", Rect2(447.06, 1765.94, 329.41, 70.59)], ["close", Rect2(823.53, 1765.94, 329.41, 70.59)]],
 		"padel, the menu": [["pick_vs", Rect2(1100.0, 1286.5, 440.0, 56.67)], ["2p", Rect2(533.33, 799.83, 533.33, 126.67)],
 			["cpu", Rect2(533.33, 953.17, 533.33, 126.67)], ["demo", Rect2(533.33, 1106.5, 533.33, 126.67)],
 			["loaners", Rect2(533.33, 1269.83, 533.33, 73.33)], ["back", Rect2(26.67, 556.5, 250.0, 56.67)]],
@@ -96,6 +98,8 @@ func _ready() -> void:
 	for p: Array in PHONES:
 		if only in ["", "soccer"]:
 			await _soccer(p[0], p[1], p[2])
+	if only in ["", "soccer"]:
+		await _pill_off_score()
 	for p: Array in PHONES + BROWSERS:
 		if only in ["", "padel"]:
 			await _padel(p[0], p[1], p[2])
@@ -192,6 +196,61 @@ func _soccer(what: String, points: Vector2i, insets: Vector4) -> void:
 
 
 ## Somebody who plays in this match is signed in, in a soccer club that lets them start a practice match.
+## main.gd's connection pill ("Offline: updates every 15 s") over a match: where it would lie on the score's corner (an
+## upright phone) it stands under the score while it shows; at its own place again when it hides, and after the watch.
+func _pill_off_score() -> void:
+	for p: Array in [PHONES[2], PHONES[0], PHONES[4]]:
+		var what := String(p[0])
+		_phone(p[1], p[2])
+		var layer := CanvasLayer.new()   # main.gd's StatusLayer, over the match
+		layer.layer = 10
+		add_child(layer)
+		var pill := Label.new()
+		pill.text = "Offline: updates every 15 s"
+		pill.add_theme_font_size_override("font_size", 16)
+		var sb := StyleBoxFlat.new()
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		pill.add_theme_stylebox_override("normal", sb)
+		pill.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 16)
+		pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		layer.add_child(pill)
+		await _frames(1)
+		var own := pill.get_global_rect()
+		var w := Watch.new()
+		add_child(w)
+		w.open({"size": 5, "seed": 7, "defer": false, "pause": true})
+		w._warm = -1
+		w.status_pill = pill
+		w.seek(w.tl.moments[0].t + 12.0)
+		w.paused = true
+		await _frames(3)
+		var score: Rect2 = w.hud.kept_clear().score
+		var at := pill.get_global_rect()
+		_ok(score.has_area() and not at.intersects(score) and Rect2(Vector2.ZERO, Vector2(p[1])).encloses(at),
+			"%s: the connection pill keeps off the score (%s, %s)" % [what, at, score])
+		_ok(own.intersects(score) == (at.position.y > own.position.y),
+			"%s: it moves only where it would lie on the score (%s, from %s)" % [what, at, own])
+		var reads := w._pill_reads
+		var t0 := Time.get_ticks_msec()
+		await _frames(6)
+		_ok(w._pill_reads - reads <= 1 + (Time.get_ticks_msec() - t0) / Watch.PILL_READ_MS,
+			"%s: the score's place is read again now and then, not in every frame (%d reads in 6 frames)" % [what, w._pill_reads - reads])
+		pill.visible = false
+		await _frames(2)
+		_ok(is_equal_approx(pill.offset_top, own.position.y), "%s: hidden, it is at its own place again (%.0f)" % [what, pill.offset_top])
+		pill.visible = true
+		await _frames(2)
+		w.queue_free()
+		await _frames(2)
+		_ok(is_equal_approx(pill.get_global_rect().position.y, own.position.y), "%s: after the watch, at its own place (%s)" % [what,
+			pill.get_global_rect()])
+		layer.queue_free()
+	Layout.insets = Vector4.ZERO
+
+
 func _practises(w: SoccerWatch) -> void:
 	var feed: Dictionary = Feed.snapshot.duplicate(true)
 	feed["viewer"] = {"person": w.tl.teams[0].players[0].id, "roles": ["member"], "can": ["practice"]}
@@ -325,6 +384,12 @@ func _padel(what: String, points: Vector2i, insets: Vector4) -> void:
 		g.report_message = "That match is over already."
 		await _frames(2)
 		await _check_padel(on + ", the end of a challenge", g, ["back"], not club)
+		if club:
+			for again: String in ["", "asked"]:
+				_at_live_end(g, again)
+				await _frames(2)
+				await _check_padel(on + ", the end of a live match%s" % (", Rematch asked" if again else ""), g, ["again", "back"], false)
+			_no_live(g)
 		g.queue_free()
 		await _frames(1)
 
@@ -538,6 +603,57 @@ func _window(sz: Vector2i) -> void:
 	await _stands(sz, "padel at the end", g.hud)
 	g.queue_free()
 	await _frames(1)
+	await _again_window(sz)
+
+
+## The end of a live match in a club, in a computer's window: Rematch and Close stand in the card, under all its words,
+## apart, as tall as the question's buttons (48 of the canvas' units), and the card says their keys.
+func _again_window(sz: Vector2i) -> void:
+	_ok(Feed.load_file("res://demo/padel_feed.json") == OK, "the padel club's demo feed loads")
+	var g := _game({"mode": "menu"})
+	_at_live_end(g)
+	await _frames(2)
+	var what := "a computer's window of %d x %d, the end of a live match in a club" % [sz.x, sz.y]
+	var card := Rect2(160, 338, 640, 256)
+	var said: Array = g.hud.drawn_all.filter(func(d: Array) -> bool: return card.intersects(d[1]) and not d[0] in ["Rematch", "Close"])
+	var bad := PackedStringArray()
+	for b: Dictionary in g.hud._buttons:
+		var r: Rect2 = b.r
+		if not card.grow(-8.0).encloses(r) or r.size.y < 48.0 or said.any(func(d: Array) -> bool: return (d[1] as Rect2).end.y > r.position.y - 4.0):
+			bad.append("%s at %s" % [b.id, r])
+	_ok(g.hud._buttons.map(func(b: Dictionary) -> String: return b.id) == ["again", "back"] and bad.is_empty()
+		and not (g.hud._buttons[0].r as Rect2).grow(APART - 0.01).intersects(g.hud._buttons[1].r),
+		"%s: Rematch and Close in the card, under its words, apart %s" % [what, "; ".join(bad)])
+	_ok(said.any(func(d: Array) -> bool: return String(d[0]).ends_with(" · R rematch · Esc close")), "%s: it says their keys (%s)" % [what, said.map(func(d: Array) -> String: return d[0])])
+	_no_live(g)
+	g.queue_free()
+	await _frames(1)
+	_ok(Feed.load_file("res://demo/feed.json") == OK, "the demo feed loads")
+
+
+## The game at the end of a live match in a club (PadelGame.has_again), its card up; `again`: Rematch's state.
+func _at_live_end(g: PadelGame, again := "") -> void:
+	if g.live == null:
+		g.live = PadelLive.new()
+		g.live.game = g
+		g.live.peer = g.vs_id
+		g.club = PadelOffice.new()
+	g.mode = "live"
+	g.screen = "match"
+	g.ghost = false
+	g.sim.state = "end"
+	g.sim.winner = -1
+	g.sim.loser = 1
+	g.sim.state_t = 4.0
+	g.again = again
+
+
+func _no_live(g: PadelGame) -> void:
+	g.again = ""
+	g.club.free()
+	g.club = null
+	g.live.free()
+	g.live = null
 
 
 ## A friend's question with the most words it has: an office's match for coins, and a long first name.

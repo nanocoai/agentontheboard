@@ -308,13 +308,13 @@ func _builds() -> void:
 	var one := "packs/soccer/assets/textures/grass005/grass005_normal_1k.jpg"
 	# every build: the web's and the phones' (their test builds and pack builds too) leave the 2K pictures out, the
 	# computer apps' keep them; all keep the 1K ones
-	var lite := ["Web", "Android", "iOS", "pack mobile", "Android tests", "iOS tests", "Android school"]
-	var full := ["macOS", "macOS private bench", "pack desktop", "Windows Desktop"]
+	var lite := ["Web", "Android", "iOS", "pack mobile", "Android tests", "iOS tests", "Android school", "Web school"]
+	var full := ["macOS", "macOS private bench", "pack desktop", "Windows Desktop", "macOS school"]
 	var names := excludes.keys()
 	names.sort()
 	var known := lite + full
 	known.sort()
-	_check(names == known, "the builds are the eleven known ones, each with its pictures decided (%s)" % [names])
+	_check(names == known, "the builds are the thirteen known ones, each with its pictures decided (%s)" % [names])
 	var wrong: Array[String] = []
 	for n: String in excludes:
 		if _left_out(two, excludes[n]) != (n in lite) or _left_out(one, excludes[n]):

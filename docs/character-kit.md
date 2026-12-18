@@ -339,7 +339,7 @@ the pelvis at its standing height with the thighs level, so a character sits on 
 of the heights its `face.json` gives (`looks.seat_m`); the feet hang free and swing, and a school rig's `skirt` bone
 lifts so a skirt's back and sides lie on the seat. The arm poses are solved so the mitts land on their marks (the desk
 top, a book held up, an easel's canvas, a bunny's back); the teacher has its own (longer arms on narrower shoulders)
-and leans in less at her desk (`POSES` `LEAN`).
+and leans in less at the teacher's desk (`POSES` `LEAN`).
 
 | Move | Seconds | Loop | Face | What it is |
 |---|---|---|---|---|

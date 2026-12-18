@@ -16,6 +16,12 @@
 # Android's Back (the office's checks): this script presses the key each time the log asks for it. The app closes its
 # open menu with the first; the second puts it in the background, and the script starts it again as the launcher's icon
 # does. Its process must live on: a Back that ends the app fails the run.
+# Android's box "<app> isn't responding" (an ANR): on the emulator a frame can take seconds, and an app whose main
+# thread waits for one (as it comes back to the front, from Health Connect's screen) answers Android too late. The box
+# stays in front until a tap, so it would take that Back (the app never sees it) and be in the screenshots. This script
+# reads ActivityManager's log for it (on-device/anr.log), taps Wait on the box, and holds Back until the box is gone, or
+# for 30 s when none comes (TEST_ANR_S; Android shows none for an app in the background). A frozen app still fails, at
+# TEST_QUIET_S.
 # The log goes to client/build/test-logs/on_device.log, and the result and the pictures to
 # client/build/test-logs/on-device/: on-device.json, each view's picture as the app saw it (<view>.png) and the
 # device's own screenshot taken while the app held that view (<view>-screen.png). The frame rates are printed for
@@ -62,6 +68,7 @@ PKG=dev.agentontheboard.client.tests
 APK=${given:-build/android/agent-office-tests.apk}
 LIMIT=${TEST_LIMIT_S:-900}
 QUIET=${TEST_QUIET_S:-600}
+ANR_S=${TEST_ANR_S:-30}
 OUT=build/test-logs/on-device${WARM_START:+-warm}
 mkdir -p build/android build/test-logs
 rm -rf "$OUT" && mkdir -p "$OUT"
@@ -109,21 +116,32 @@ else
   done
 fi
 
-# Health Connect's permission screen, through UI Automator: the screen's elements as text (adb), then a tap on the
-# one whose text is the given one. On Android 14 and later the screen belongs to Health Connect's controller.
+# The screen through UI Automator: its elements as text (adb), then a tap on one of them. Health Connect's permission
+# screen (on Android 14 and later it belongs to Health Connect's controller), and Android's box "<app> isn't responding".
 screen=""
 read_screen() {
   screen=""
   "$ADB" shell uiautomator dump /sdcard/agent-office-window.xml > /dev/null 2>&1 || return 1
   screen=$("$ADB" exec-out cat /sdcard/agent-office-window.xml 2>/dev/null | tr '>' '\n' | grep '<node')
-  grep -q 'package="com[.a-z]*healthconnect' <<< "$screen"
+  [ -n "$screen" ]
 }
+# tap_node <element>: a tap in its middle
+tap_node() {
+  set -- $(sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' <<< "$1")
+  [ $# -eq 4 ] || return 1
+  "$ADB" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+# tap_text <text>: a tap on the element with that text, when it is on and on the screen
 tap_text() {
   local node
   node=$(grep -F "text=\"$1\"" <<< "$screen" | grep 'enabled="true"' | head -1)
-  [ -n "$node" ] || return 1
-  set -- $(sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' <<< "$node")
-  "$ADB" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  [ -n "$node" ] && tap_node "$node"
+}
+# tap_wait: a tap on Wait in Android's box "<app> isn't responding", when the box is on the screen
+tap_wait() {
+  local node
+  node=$(grep -F 'resource-id="android:id/aerr_wait"' <<< "$screen" | head -1)
+  [ -n "$node" ] && tap_node "$node"
 }
 # scroll_down: the screen's content up by half a screen (Health Connect keeps Allow off until its page was read to the
 # end, when the page is taller than the screen: a small screen, or one turned on its side)
@@ -136,7 +154,7 @@ scroll_down() {
 # (after a scroll to the page's end while it is off). Answers 0 once Allow was tapped.
 all_on=0
 allow_health() {
-  read_screen || return 1
+  read_screen && grep -q 'package="com[.a-z]*healthconnect' <<< "$screen" || return 1
   if tap_text "Get started"; then return 1; fi
   if [ $all_on -eq 0 ] && tap_text "Allow all"; then all_on=1; return 1; fi
   if grep -F 'text="Allow"' <<< "$screen" | grep -q 'enabled="false"'; then scroll_down; return 1; fi
@@ -242,7 +260,11 @@ times_report() {
 # the app's log as it comes (a long run outlasts what logcat -d still holds)
 "$ADB" logcat -s godot:V > "$log" 2>/dev/null &
 logcat=$!
-trap 'kill $logcat 2>/dev/null; times_report' EXIT
+# ActivityManager's errors, as they come: its "ANR in <app>" lines (Android's box "<app> isn't responding", below)
+anr_log=$OUT/anr.log
+"$ADB" logcat -s ActivityManager:E > "$anr_log" 2>/dev/null &
+anrcat=$!
+trap 'kill $logcat $anrcat 2>/dev/null; times_report' EXIT
 if [ -n "${WARM_START:-}" ] && ! tell on-device-warm.txt "$WARM_START"; then
   echo "FAIL adb could not tell the app to start $(world_name "$WARM_START")"
   exit 3
@@ -266,12 +288,38 @@ allowed=0
 taken=" "    # the views whose screenshot was taken
 backs=0      # how often Back was pressed
 returns=0    # how often the app was started again from the background
+anrs=0       # the ANR lines read (each line once: sort -u)
+anr_at=""    # when the last one came, while its box is still due ("" when none is)
+anr_taps=0   # the taps on Wait in that box
 while :; do
   grep -q -E "on-device: [0-9]+ checks, [0-9]+ failed" "$log" && break
   if ! kill -0 $logcat 2>/dev/null; then   # adb's server went away (and came back): read on from the last line
     since=$(grep -o -E '^[0-9]{2}-[0-9]{2} [0-9:.]{12}' "$log" | tail -1)   # (that line comes twice)
     "$ADB" logcat ${since:+-T "$since"} -s godot:V >> "$log" 2>/dev/null &
     logcat=$!
+  fi
+  if ! kill -0 $anrcat 2>/dev/null; then   # (its lines can come twice then: sort -u below)
+    "$ADB" logcat -s ActivityManager:E >> "$anr_log" 2>/dev/null &
+    anrcat=$!
+  fi
+  # Android's box "<app> isn't responding" (above): Wait, once it is on the screen, and again while it stays (5 taps at
+  # most); Back waits for it
+  anrs_now=$(grep "ANR in " "$anr_log" 2>/dev/null | sort -u | grep -c .)
+  if [ "$anrs_now" -gt $anrs ]; then
+    echo "Android says that an app is not responding: $(grep "ANR in " "$anr_log" | sort -u | tail -1 | sed -E 's/^.*ANR in //')"
+    anrs=$anrs_now
+    anr_at=$SECONDS
+    anr_taps=0
+  fi
+  if [ -n "$anr_at" ]; then
+    read_screen
+    if [ $anr_taps -lt 5 ] && tap_wait; then
+      [ $anr_taps -gt 0 ] || echo "Android's box \"isn't responding\" is in front: tapped Wait"
+      anr_taps=$((anr_taps + 1))
+    elif [ $anr_taps -gt 0 ] || [ $((SECONDS - anr_at)) -ge "$ANR_S" ]; then
+      [ $anr_taps -lt 5 ] || echo "Android's box \"isn't responding\" stayed after 5 taps on Wait: Back goes all the same"
+      anr_at=""   # the box is gone, or none came in ANR_S
+    fi
   fi
   if [ $allowed -eq 0 ] && grep -q "phone: asking Health Connect" "$log" && ! grep -q "phone: Health Connect answered" "$log"; then
     [ -n "$asked" ] || asked=$SECONDS
@@ -293,7 +341,7 @@ while :; do
   done
   # Android's Back (tests/world_checks.gd, _back). sort -u: a line can come twice after adb's server went away
   asks=$(grep "on-device: press Back" "$log" | sort -u | grep -c .)
-  if [ "$asks" -gt $backs ]; then
+  if [ "$asks" -gt $backs ] && [ -z "$anr_at" ]; then
     backs=$asks
     "$ADB" shell input keyevent KEYCODE_BACK
   fi
@@ -352,7 +400,7 @@ while :; do
   sleep 1
 done
 sleep 1
-{ kill $logcat && wait $logcat; } 2>/dev/null   # (wait: no "Terminated" line from bash)
+{ kill $logcat $anrcat; wait $logcat $anrcat; } 2>/dev/null   # (wait: no "Terminated" line from bash)
 grep -E "on-device:|FAIL|SCRIPT ERROR|SHADER ERROR|Parse Error|keychain:|phone:|worlds:" "$log" | grep -v "on-device: view " \
   | sed -E 's/^.* godot +: //' | awk '!seen[$0]++'
 "$ADB" shell run-as "$PKG" cat files/on-device.json > "$OUT/on-device.json" 2>/dev/null

@@ -17,6 +17,7 @@ export function worldDoc(o: Office): Record<string, unknown> {
     ...(w.teams ? { teams: { mode: w.teams.mode, list: w.teams.list.map((t) => ({ id: t.id, name: t.name, colour: t.colour })) } } : {}),
     ...(w.bots ? { bots: { fill_to: w.bots.fill_to, level: w.bots.level } } : {}),
     ...(w.calendar ? { calendar: w.calendar.map((c) => ({ day: c.day, time: c.time })) } : {}),
+    ...(w.theme === 'school' && w.teacher ? { teacher: w.teacher } : {}),
   };
 }
 

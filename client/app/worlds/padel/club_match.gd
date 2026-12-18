@@ -408,8 +408,8 @@ func _rest_place(id: String) -> Vector3:
 # --- every frame -------------------------------------------------------------------------------------------------
 
 func _process(dt: float) -> void:
-	if not _world_in():
-		return
+	if AppQuit.quitting or not _world_in():
+		return   # (once the app quits, a match that would start makes its players in the app's last frames)
 	_animate(dt)
 	_pick_in -= dt
 	if _pick_in <= 0.0:

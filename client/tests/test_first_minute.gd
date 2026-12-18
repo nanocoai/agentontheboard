@@ -32,6 +32,10 @@ extends Node
 ##   them, the followed person stands clear of all three.
 ## - On an upright phone the first steps and "Following …" stand right over the bar, and the news over them: the news comes
 ##   and goes, they stay where they are, and the pitch is free down to them. Without them the news is over the bar.
+## - A friend's challenge to padel, on an upright phone: its card takes the place of the first steps and the hint, which wait
+##   until it is answered. It stays where it is while news comes and goes over it, and off the pill that leads back from
+##   somebody followed or from a court. Before, it lay half over the first steps, and its button moved by 75 points and more
+##   as a line of news came or went. On the other screens the steps stay beside it.
 ## - On a phone a long club name ends before the buttons.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_first_minute.tscn      (TEST_VERBOSE=1 prints every check)
@@ -122,6 +126,12 @@ func _newcomer(feed: String) -> void:
 	if snap.get("activity") is Dictionary:
 		(snap["activity"] as Dictionary).erase(me)
 	(snap["scores"][me] as Dictionary)["coins"] = 0
+	# the clubs' life off: the warm-up by the viewer as it was (test_padel_life and test_soccer_life have the life's
+	# first minute)
+	if feed in [PADEL, SOCCER]:
+		var f: Dictionary = snap["office"].get("features", {})
+		f["idle_trips"] = false
+		snap["office"]["features"] = f
 	if snap.get("tasks") is Dictionary or snap.get("tasks") is Array:
 		snap["tasks"] = _tasks_not_done(snap["tasks"], me)
 	Feed.apply_snapshot(snap)
@@ -835,6 +845,7 @@ func _next_hello(what: String) -> void:
 			_hud.toasts.get_child(0).free()
 	await _clear_of_the_pills(what, here)
 	await _over_the_bar(what, here)
+	await _challenged(what, here)
 	AppSettings.set_value("hud", "greeted", [here, away])
 	await _again()
 	_check(_hud.first.steps[0]["text"] == "Say hello on the board", "%s: with nobody left to greet, the board (%s)" % [what, _hud.first.steps[0]["text"]])
@@ -905,6 +916,72 @@ func _over_the_bar(what: String, who: String) -> void:
 		"%s, on a phone with no pill: the news is right over the bar (%s, %s)" % [what, _hud.ticker.reserved_rect(), _hud._bottom_plate.get_global_rect()])
 	await _again()
 	await _screen(SCREENS[0])
+
+
+## A friend's challenge to padel comes, with news under way, and is answered.
+func _challenged(what: String, who: String) -> void:
+	if not PadelOffice.plays_in(_world):
+		return
+	var po := PadelOffice.new()   # as main.gd adds it
+	po.name = "PadelOffice"
+	po.setup(_world, _hud)
+	_hud.root.add_child(po)
+	_hud.root.move_child(po, 0)
+	var rig := _world.camera_rig as WorldCamera
+	_hud.hints.toggle()
+	for sc: Array in SCREENS:
+		await _asks_me(who, "played")
+		await _screen(sc)
+		await _again()
+		await _frames(3)
+		var name := "%s, on %s" % [what, sc[0]]
+		var line := _hud.first.get_global_rect()
+		var hint := _hud._help.is_visible_in_tree()
+		await _asks_me(who, "open")
+		var card := po._invite.get_global_rect()
+		_check(po._invite.is_visible_in_tree() and Rect2(Vector2.ZERO, Vector2(sc[1])).encloses(card), "%s: the challenge's card is there (%s)" % [name, card])
+		if not sc[2] or sc[3] or (sc[1] as Vector2i).x >= 600:
+			_check(_hud.first.visible and _hud.first.get_global_rect().is_equal_approx(line) and not card.intersects(line), "%s: the first steps stay beside it (%s, %s)"
+				% [name, card, _hud.first.get_global_rect()])
+			continue
+		var bar := _hud._bottom_plate.get_global_rect()
+		_check(not _hud.first.visible and not _hud._help.visible and not _hud._hello_btn.visible, "%s: the first steps and the hint wait, and no other button comes for them" % name)
+		_check(absf(bar.position.y - card.end.y - 8.0) < 2.0, "%s: the card stands right over the bar (%s, %s)" % [name, card, bar])
+		for i in 2:
+			_hud.ticker.add_line("LIVE", who, "90 min of padel, Sunday", "+5 🪙", Color.WHITE)
+		await _frames(4)
+		var news := _hud.ticker.reserved_rect()
+		_check(po._invite.get_global_rect().is_equal_approx(card) and news.end.y <= card.position.y - 4.0 and news.end.y >= card.position.y - 12.0,
+			"%s: it stays there as news comes, over it (%s, not %s; %s)" % [name, po._invite.get_global_rect(), card, news])
+		for l in _hud.ticker.get_children():
+			l.free()
+		await _frames(4)
+		_check(po._invite.get_global_rect().is_equal_approx(card), "%s: and as the news goes (%s, not %s)" % [name, po._invite.get_global_rect(), card])
+		rig.follow(_world.characters[who])
+		for pill: String in ["Following …", "a court's"]:
+			await _frames(6)
+			var back := _hud._fol.get_global_rect()
+			card = po._invite.get_global_rect()
+			_check(_hud._fol.is_visible_in_tree() and card.end.y <= back.position.y - 4.0 and card.position.y > 0.0, "%s: %s pill stays free under it (%s, %s)" % [name, pill, back, card])
+			(_world as PadelWorld).club.watch()
+		rig.view("default")
+		await _still()
+		await _asks_me(who, "declined")
+		_check(not po._invite.visible and _hud.first.visible and _hud.first.get_global_rect().is_equal_approx(line) and _hud._help.is_visible_in_tree() == hint,
+			"%s: answered: the first steps and the hint are back where they were (%s, not %s)" % [name, _hud.first.get_global_rect(), line])
+	_hud.hints.toggle()
+	await _asks_me(who, "played")
+	po.free()
+	await _screen(SCREENS[0])
+
+
+## `who` challenged the viewer to a friendly game of padel: what became of it.
+func _asks_me(who: String, state: String) -> void:
+	var m: Dictionary = (Feed.snapshot["matches"] as Dictionary).duplicate(true)
+	m["challenges"] = [{"id": "m_first", "from": who, "to": OfficeActions.me(), "at": Feed.snapshot["generated_at"], "stake": 0, "state": state}]
+	m["rules"] = (m["rules"] as Dictionary).merged({"friendly": true}, true)
+	Feed.apply_update({"replace": {"matches": m}})
+	await _frames(4)
 
 
 ## A phone held sideways, after the first hello: the first steps, the button for the next hello and "Following …" stand

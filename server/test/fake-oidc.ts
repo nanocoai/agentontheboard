@@ -27,6 +27,11 @@ export class FakeOidc {
   ttl = 600;
   /** the token endpoint answers 503 (the provider out of reach) */
   down = false;
+  /** where its metadata says its token endpoint is, when not at its issuer (a provider whose tokens come from another
+   *  host): only the metadata says so */
+  tokenAt = '';
+  /** its discovery document answers only once this is done (a provider that is slow, or does not answer) */
+  metaWait: Promise<void> | null = null;
   /** the clients it knows, with their return addresses' prefix ('' takes any) */
   clients = new Map<string, string>();
   /** a client's secret: it must then say who it is (HTTP Basic) */
@@ -96,8 +101,9 @@ export class FakeOidc {
     this.calls.push(u.pathname);
     const json = (status: number, body: unknown): void => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
     if (u.pathname === '/.well-known/openid-configuration') {
+      if (this.metaWait) await this.metaWait;
       return json(200, {
-        issuer: this.issuer, authorization_endpoint: `${this.issuer}/authorize`, token_endpoint: `${this.issuer}/token`,
+        issuer: this.issuer, authorization_endpoint: `${this.issuer}/authorize`, token_endpoint: `${this.tokenAt || this.issuer}/token`,
         revocation_endpoint: `${this.issuer}/revoke`, jwks_uri: `${this.issuer}/jwks`, response_types_supported: ['code'],
         code_challenge_methods_supported: ['S256'], authorization_response_iss_parameter_supported: true,
       });

@@ -1,17 +1,21 @@
 class_name PadelSheet
 extends Sheet
-## The padel challenge panel (a tap on the court or its sign): your status (the clean-desk rule, your coins), your
+## The padel challenge panel (a tap on the court or its sign): the rule's line (the office's clean-desk rule; a club says
+## only what counts now: rule_text), your status (the clean-desk rule, your coins), your
 ## challenges (one to you: accept and play live, or the other's AI; yours: live once accepted, the ghost match once
 ## it opens), the opponents (🔒 waits on them, 🎾 in a challenge, ✓ clean desk, 💤 away), the bet (5, 10, 20, 40 or 80
 ## coins each, never more than either has), the pot, and Send. At the end, the practice game (no coins).
 ## A club has friendly games too (PadelOffice.friendly): the first choice of the bets is none, and it stands where
 ## either has too few coins for one, so two people who are new can play. There the computer is a button of its own, and
-## the panel's main one while nobody else is in the club. On a phone held sideways it stands beside Send: one under the
-## other, the two left the list a third of the screen.
+## the panel's main one while nobody else is in the club; somebody alone can invite friends from here too. On a phone
+## held sideways it stands beside Send: one under the other, the two left the list a third of the screen.
+## Where only one person can be challenged, that one is chosen when the panel opens. The viewer's last result stands
+## under their status.
 
 var pick := ""
 var bet := 20
 var _sending := false
+var _sent := false         ## a challenge went out from here: nobody is chosen by itself any more
 var _games: BoxContainer   ## Send, and the computer's button (_style)
 
 
@@ -32,15 +36,19 @@ func _style() -> void:
 
 
 func build() -> void:
-	var r := PadelOffice.rules()
-	var coin := Ui.coin_symbol()
 	var me := OfficeActions.me()
 	var my_n := PadelOffice.waits_on(me) if not me.is_empty() else 0
 	var my_coins := int(Feed.score(me).get("coins", 0))
 	set_titles("🎾  Padel challenge", "")
-	body.add_child(Ui.label(WorldWords.of("Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done).", [
-		int(r.review_owed_hours), int(r.review_reward_coins), coin]), "Muted", true))
+	var rule := Ui.label("", "Muted", true)   # its words once the bet is known (rule_text)
+	rule.name = "Rule"
+	body.add_child(rule)
 	body.add_child(_status(me, my_n, my_coins))
+	var last := last_result(me)
+	if not last.is_empty():
+		var l := Ui.label(last, "Muted", true)
+		l.name = "LastResult"
+		body.add_child(l)
 	# your challenges
 	var mine := PadelOffice.challenges().filter(func(c: Dictionary) -> bool:
 		return not me.is_empty() and (String(c.get("from", "")) == me or String(c.get("to", "")) == me))
@@ -51,13 +59,19 @@ func build() -> void:
 	# the opponents: clean desks first, then the richest
 	body.add_child(_caption("Pick an opponent"))
 	var people := opponents(me)
-	if not pick.is_empty() and (not people.has(pick) or PadelOffice.waits_on(pick) > 0 or PadelOffice.busy(pick)):
+	if not pick.is_empty() and (not people.has(pick) or not can_play(pick)):
 		pick = ""
+	if pick.is_empty() and not _sent:
+		pick = only_one(me)
 	for p: String in people:
 		body.add_child(_opponent_row(p))
 	var club := WorldWords.is_club()
 	if people.is_empty():
 		body.add_child(Ui.label("Nobody else is here yet. Play the computer for now." if club else "Nobody else plays here yet.", "Muted", true))
+		if club and hud != null and hud.invites():
+			var invite := Ui.button("💌  Invite friends", "Ghost", func() -> void: hud.invite_friends())
+			invite.name = "Invite"
+			body.add_child(invite)
 	var friendly := PadelOffice.friendly()
 	var top := bet_cap(me, pick)
 	if bet > top:
@@ -65,6 +79,8 @@ func build() -> void:
 		for b: int in bets():
 			if b <= top:
 				bet = b
+	rule.text = rule_text(me, my_n, bet, people)
+	rule.visible = not rule.text.is_empty()
 	if not (club and people.is_empty()):
 		_build_bets(top)
 	# send
@@ -169,6 +185,41 @@ static func bet_cap(me: String, other: String) -> int:
 	return mini(mine, maxi(0, int(Feed.score(other).get("coins", 0)))) if not other.is_empty() else mine
 
 
+## The line at the panel's top. The office (and any world that is not a club) says its clean-desk rule, all of it. A club
+## says only what counts now: while somebody waits on the viewer (`waits`, as the clean-desk rule counts them), whom to
+## answer first, which is why Send is locked; else, with a bet of `coins` and somebody to play, what the winner and the
+## loser get; else nothing (a friendly game has no pot, and somebody alone plays the computer).
+static func rule_text(me: String, waits: int, coins: int, people: Array) -> String:
+	if not WorldWords.is_club():
+		var r := PadelOffice.rules()
+		return WorldWords.of("Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done).", [
+			int(r.review_owed_hours), int(r.review_reward_coins), Ui.coin_symbol()])
+	if waits > 0:
+		return WorldWords.sentence("Answer %s first, then you can play." % _askers(me))
+	if coins > 0 and not people.is_empty():
+		return "Winner takes the pot, and the loser buys the winner a coffee ☕"
+	return ""
+
+
+## Who waits on the viewer, by first name and each once: "Dana", "Dana and Sam", "Dana, Sam and 2 more"; "what is
+## waiting on you" where no wait names its asker.
+static func _askers(me: String) -> String:
+	var names: Array[String] = []
+	for w: Dictionary in Hud.waits_on(me):
+		var from := String(w.get("from", ""))
+		var n := WorldWords.name_in(PadelOffice.who(from)) if not from.is_empty() else ""
+		if not n.is_empty() and not names.has(n):
+			names.append(n)
+	match names.size():
+		0:
+			return "what is waiting on you"
+		1:
+			return names[0]
+		2:
+			return "%s and %s" % [names[0], names[1]]
+	return "%s, %s and %d more" % [names[0], names[1], names.size() - 2]
+
+
 ## Everyone who could be challenged (people, not agents, not the viewer): clean desks first, then the richest.
 static func opponents(me: String) -> Array:
 	var out: Array = []
@@ -183,6 +234,42 @@ static func opponents(me: String) -> Array:
 			return wa < wb
 		return int(Feed.score(a).get("coins", 0)) > int(Feed.score(b).get("coins", 0)))
 	return out
+
+
+## Whether a person can be challenged now: no wait on them (the clean-desk rule), and in no challenge yet.
+static func can_play(p: String) -> bool:
+	return PadelOffice.waits_on(p) == 0 and not PadelOffice.busy(p)
+
+
+## The only person whom the viewer can challenge now, or "": nobody, or a choice. A viewer who can challenge nobody (a
+## guest, or in a challenge already) has none.
+static func only_one(me: String) -> String:
+	if me.is_empty() or PadelOffice.busy(me):
+		return ""
+	var can := opponents(me).filter(can_play)
+	return can[0] if can.size() == 1 else ""
+
+
+## The viewer's last match here, in one line: "Your last match: you beat Bo 7-5 · 4 min ago". "" before the first.
+static func last_result(me: String) -> String:
+	for r: Variant in (PadelOffice.matches().get("results", []) as Array):
+		if typeof(r) != TYPE_DICTIONARY or me.is_empty():
+			continue
+		var won := String((r as Dictionary).get("winner", "")) == me
+		if not won and String((r as Dictionary).get("loser", "")) != me:
+			continue
+		var other := WorldWords.name_in(PadelOffice.who(String((r as Dictionary).get("loser" if won else "winner", ""))))
+		var score := String((r as Dictionary).get("score", ""))
+		return WorldWords.sentence(("Your last match: you beat %s%s · %s" if won else "Your last match: %s beat you%s · %s") % [other,
+			" " + score if not score.is_empty() else "", PadelOffice.when(Feed.now() - Feed.parse_time(String((r as Dictionary).get("at", ""))))])
+	return ""
+
+
+## The whole minutes until the ghost match of the viewer's own challenge opens, as the other's card says them (PadelOffice's
+## invite: "After 3 min"): rounded up, at least 1, and never more than the rule's minutes (a challenge's time comes from
+## the server, and may be a moment ahead of this device's clock).
+static func ghost_minutes(c: Dictionary) -> int:
+	return clampi(ceili(PadelOffice.ghost_left(c) / 60.0), 1, maxi(1, int(PadelOffice.rules().ghost_after_minutes)))
 
 
 ## An opponent's state: 🔒 waits, 🎾 in a challenge, too few coins (in a club without friendly games), or ✓ clean desk.
@@ -321,7 +408,8 @@ func _mine_row(c: Dictionary, me: String) -> Control:
 			sub = WorldWords.sentence("%s accepted. Play each other live, each on your own screen:" % WorldWords.name_in(PadelOffice.who(other)))
 			buttons.append([WorldWords.sentence("🔴 Play live vs %s" % WorldWords.name_in(PadelOffice.who(other))), "live", c])
 		else:
-			sub = WorldWords.sentence("Ghost match unlocks in %d min if %s does not answer." % [ceili(PadelOffice.ghost_left(c) / 60.0), WorldWords.name_in(PadelOffice.who(other))])
+			sub = WorldWords.of("No answer from %s in %d min? Then you can play %s's AI in a ghost match: the result counts.", [
+				WorldWords.name_in(PadelOffice.who(other)), ghost_minutes(c), WorldWords.name_in(PadelOffice.agent_name(other))])
 	var l := Ui.label(line, "", true)
 	l.add_theme_font_override("font", Ui.font(700, true))
 	v.add_child(l)
@@ -396,6 +484,7 @@ func _send() -> void:
 	hud.answer(res, WorldWords.sentence("Challenge sent to %s: %s." % [WorldWords.name_in(PadelOffice.who(vs)), what]))
 	if res.get("ok", false):
 		pick = ""
+		_sent = true
 		var office: Office = hud.office
 		if office != null and office.characters.has(vs) and office.float_text != null:
 			office.float_text.pop(office.characters[vs], "🎾 Challenged!", WorldWords.sentence("%s · %s" % [WorldWords.name_in(PadelOffice.who(OfficeActions.me())), what]), "up", 2.4)

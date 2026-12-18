@@ -4,15 +4,20 @@ extends Node
 ## turns sound on (menu); the choice is kept on this device. Benchmark and screenshot runs are silent.
 
 signal changed(on: bool)
+signal played(name: String)   ## a sound is heard now (the tests listen)
 
 const DIR := "res://app/sound/wav/"
 const VOICES := 6
+## Sounds that many things play at once, heard at most once in so many seconds: everyone who drops in as a club opens
+## lands within a third of a second, and sixteen landings on top of each other were the loudest moment of a visit.
+const SPACED := {"drop": 0.08}
 
 var on := false
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _last_chime := -1.0
+var _last := {}   ## a SPACED sound -> when it was heard last (s)
 
 
 func _ready() -> void:
@@ -37,6 +42,11 @@ func set_on(v: bool) -> void:
 func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:
 	if not on:
 		return
+	if SPACED.has(name):
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - float(_last.get(name, -1.0e9)) < float(SPACED[name]):
+			return
+		_last[name] = now
 	var s: AudioStream = _stream(name)
 	if s == null:
 		return
@@ -46,6 +56,7 @@ func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:
 	p.pitch_scale = pitch
 	p.volume_db = volume_db
 	p.play()
+	played.emit(name)
 
 
 ## A coin lands (the web's chime): 1400-2100 Hz, at most one every 45 ms however many coins land.

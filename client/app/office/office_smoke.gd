@@ -186,7 +186,7 @@ func _process(delta: float) -> void:
 			if float(s["exhale"]) <= 0.0:
 				var breath: GPUParticles3D = s["breath"]
 				var ry := c.global_rotation.y
-				breath.global_position = c.global_position + Vector3(sin(ry) * 0.2, c.head_top() * 0.56, cos(ry) * 0.2)
+				breath.global_position = c.global_position + Vector3(sin(ry) * 0.2, c.head_top() * c.scale.y * 0.56, cos(ry) * 0.2)
 				breath.restart()
 		if t >= float(s["dur"]):
 			if Feed.feature("ambient_banter", true):

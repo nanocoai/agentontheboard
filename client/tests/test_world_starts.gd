@@ -58,8 +58,45 @@ func _ready() -> void:
 					": " + "; ".join(bad) if not bad.is_empty() else "", st["say"]])
 				_own(kind, String(s[0]), s[1] as Vector2i, name, st)
 	await _turned()
+	await _small_clubs()
 	print("test_world_starts: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## Even on very small phones the title should leave the score and match controls clear.
+func _small_clubs() -> void:
+	var library := preload("res://app/worlds/world_library.gd")
+	for kind: String in ["marina", "summit"]:
+		for name: String in ["", LONG_NAME]:
+			var entry := library.make(kind, name)
+			Feed.apply_snapshot(library.snapshot_for(entry))
+			var vp := SubViewport.new()
+			vp.size = Vector2i(560, 315)
+			add_child(vp)
+			Layout.force(true, true)
+			var world := WorldTheme.instantiate(Feed.office()) as SportWorld
+			world.live = false
+			vp.add_child(world)
+			var until := Time.get_ticks_msec() + 45000
+			while not world.is_crowd_ready() and Time.get_ticks_msec() < until:
+				await get_tree().process_frame
+			_check(world.is_crowd_ready(), "club ready on the short phone")
+			# The actual match action and camera selector take space a detached HUD leaves clear.
+			var hud := WorldTheme.hud(Feed.office())
+			hud.office = world
+			hud.live = false
+			vp.add_child(hud)
+			if kind == "summit":
+				SoccerWatchButton.install(hud)
+			await _frames(self, 4)
+			hud._intro()
+			await _frames(self, 4)
+			var st := read_start(hud, vp.size, true, Vector4.ZERO)
+			_check(st.found and st.over.is_empty() and (st.area as Rect2).grow(0.5).encloses(st.box_at),
+				"%s short phone: title clear of the match card (%s, %s)" % [kind, st.say, st.get("over")])
+			vp.queue_free()
+			Layout.force(false)
+			await _frames(self, 2)
 
 
 ## What each world's start looks like on its screens: as before where the name fits.

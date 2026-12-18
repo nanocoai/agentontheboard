@@ -3,7 +3,7 @@
 // the server (server/src/main.ts), the test identity provider (server/tools/dev-issuer.ts, here signing in Alice or
 // Bob) and two headless apps (the editor binary: a debug build). After an import of the client project and
 // `pnpm install` in server/:
-//   node client/tests/e2e_padel.mjs [--godot path/to/Godot] [--ttl seconds] [--keep]
+//   node client/tests/e2e_padel.mjs [--godot path/to/Godot] [--marina] [--ttl seconds] [--keep]
 //
 // Bob challenges Alice for 10 coins and she accepts, through the office's actions as the apps send them. Then both
 // apps open that match live (--padel=live), the computer moving each player (--padel-bot). It checks, from the apps'
@@ -31,7 +31,7 @@ import { parseArgs } from 'node:util';
 
 const CLIENT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVER = resolve(CLIENT, '..', 'server');
-const { values: opt } = parseArgs({ options: { godot: { type: 'string' }, ttl: { type: 'string', default: '600' }, keep: { type: 'boolean', default: false } } });
+const { values: opt } = parseArgs({ options: { godot: { type: 'string' }, marina: { type: 'boolean' }, ttl: { type: 'string', default: '600' }, keep: { type: 'boolean', default: false } } });
 const GODOT = opt.godot || process.env.GODOT || 'godot';
 const STAKE = 10;
 const START_COINS = 60;
@@ -100,7 +100,8 @@ async function office(issuerUrl) {
   mkdirSync(dir);
   const opening = { gifts: START_COINS };
   writeFileSync(join(dir, 'office.yaml'), JSON.stringify({   // YAML reads JSON
-    office: { id: 'e2e-padel', name: 'Padel Test Office', timezone: 'UTC', layout: { ref: 'default:studio' },
+    office: { id: 'e2e-padel', name: 'Padel Test Office', timezone: 'UTC', theme: opt.marina ? 'padel' : 'office',
+      layout: { ref: opt.marina ? 'padel:marina' : 'default:studio' },
       work_hours: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00' } },
     people: [
       { id: 'alice', kind: 'human', name: 'Alice Example', avatar: { cast: 'default:bot-mint', name: 'Boxley', colour: '#3fcf9f' },
@@ -162,7 +163,7 @@ function app(name, args) {
   execFileSync('/usr/bin/security', ['unlock-keychain', '-p', pw, keychain]);
   keychains.push(keychain);
   const report = join(work, `${name}.jsonl`);
-  const p = start(GODOT, ['--headless', '--max-fps', '60', '--path', CLIENT, '--', ...args, '--test-browser',
+  const p = start(GODOT, ['--headless', '--max-fps', '60', '--path', CLIENT, '--', ...args, '--test-browser', ...(opt.marina ? ['--test-venue'] : []),
     `--keychain=${keychain}`, `--e2e-report=${report}`], { env: { ...process.env, HOME: home } }, `${name}.log`);
   const milestones = () => existsSync(report)
     ? readFileSync(report, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
@@ -211,6 +212,9 @@ async function main() {
   const lobbies = await Promise.all([bob.waitFor(named('padel_lobby'), 90_000), alice.waitFor(named('padel_lobby'), 90_000)]);
   if (!check(lobbies[0]?.role === 'host' && lobbies[1]?.role === 'guest', 'both reach the live room: Bob hosts, Alice joins',
     JSON.stringify(lobbies))) return;
+  if (opt.marina) for (const a of [alice, bob]) {
+    check(!!(await a.waitFor(named('venue_opened', m => m.layout === 'padel:marina'))), 'Marina Padel opened');
+  }
   const gos = await Promise.all([bob.waitFor(named('padel_go'), 120_000), alice.waitFor(named('padel_go'), 120_000)]);
   if (!check(!!gos[0] && !!gos[1], 'the match starts on both screens', JSON.stringify(gos))) return;
   const fell = [...bob.milestones(), ...alice.milestones()].filter((m) => m.m === 'padel_fallback');

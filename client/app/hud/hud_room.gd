@@ -7,6 +7,11 @@ class_name HudRoom
 ##   they show, and the room's pill waits (gives_way), so the court keeps its place as they come and go. Everywhere
 ##   else (other screens around a framed room, the office, a club's overview) they keep their own places under the
 ##   safe area's top (a notch on an upright phone, an iPad's status bar); with no safe area, exactly their own places.
+##   But on a phone outside a framed room, where its own place would lie over the HUD's upper parts (on an upright
+##   phone the world's name; the cards under it, the menu's and the hello button, and the banner where it shows), the
+##   connection pill stands under those it would meet, in the middle as before, so that it and they both read
+##   (keep_pill; over a match it stands under the score: SoccerWatch). Around a framed room its own place is in the top
+##   band, which the room keeps off.
 ##   Everywhere else, and on that phone outside a framed room (the office, a follow), the middle's pills stand where the
 ##   web office has them (parity MD-06): above the bottom bar on the phone layout, under the top row on a desktop. In a
 ##   club on a phone held sideways they stand under the top edge too (Hud.pills_on_top): above the bar they would lie on
@@ -30,6 +35,12 @@ const EDGE := Vector2(0.03, 0.03)
 const DESK_TICKER := 400.0
 ## A phone held sideways is at most this tall (points: the web's short-screen rule, Layout); an iPad is taller.
 const SHORT := 480.0
+## The connection pill meets an upper part this close to it (points), and then stands this far under it (keep_pill),
+## as over a match's score (SoccerWatch).
+const PILL_NEAR := 4.0
+const PILL_GAP := 8.0
+## How many times the pill goes under what it met at most: once for each part it can meet on its way down the top.
+const PILL_STEPS := 8
 
 
 ## True while the HUD's camera frames a room.
@@ -46,7 +57,7 @@ static func place(hud: Hud) -> void:
 	var phone := Layout.phone
 	var side := on and phone and Layout.landscape
 	var mid := hud._mid
-	_slot(hud, side, 10.0 + Layout.insets.y)
+	_slot(hud, side, _side_top())
 	if phone and not side and not (Layout.landscape and hud.pills_on_top()):
 		mid.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 		mid.offset_bottom = -(Layout.bar() + hud.pills_over_bar())
@@ -98,9 +109,85 @@ static func _slot(hud: Hud, side: bool, top: float) -> void:
 			continue
 		if not c.has_meta("home"):
 			c.set_meta("home", c.offset_top)
-		var y := top if side else float(c.get_meta("home")) + _under()
+		var home := float(c.get_meta("home")) + _under()
+		var y := top if side else home
+		if c == hud.status_pill:
+			_put_pill(c, y if side else _pill_under(hud, home), home)
+			continue
 		c.offset_bottom += y - c.offset_top
 		c.offset_top = y
+
+
+## Keeps the connection pill where _slot places it while it shows (Hud._process, each frame): clear of the HUD's upper
+## parts, which come and go (a card, the hello button, a longer name), and on a phone held sideways around a framed room
+## in the room's pill's place. As the HUD hides (a match watched over it: SoccerWatch places the pill there), or the pill
+## goes, it is back at its own place, once. Nothing new is made in it: it reads the parts where they are.
+static func keep_pill(hud: Hud) -> void:
+	var pill := hud.status_pill
+	if pill == null or not pill.has_meta("home"):
+		return
+	var home := float(pill.get_meta("home")) + _under()
+	var y := home
+	if not hud.visible or not pill.visible:
+		if not pill.get_meta("away", false):
+			return
+	elif Layout.phone and Layout.landscape and framed(hud):
+		y = _side_top()
+	else:
+		y = _pill_under(hud, home)
+	_put_pill(pill, y, home)
+
+
+## The top of a phone held sideways around a framed room, under the safe area's top: the room's pill's place, which the
+## connection pill and the banner take while they show (_slot).
+static func _side_top() -> float:
+	return 10.0 + Layout.insets.y
+
+
+## The connection pill at `y`, and whether that is away from its own place (`home`): keep_pill takes it back there once
+## the HUD hides.
+static func _put_pill(pill: Control, y: float, home: float) -> void:
+	var away := not is_equal_approx(y, home)
+	if bool(pill.get_meta("away", false)) != away:
+		pill.set_meta("away", away)
+	if not is_equal_approx(pill.offset_top, y):
+		pill.offset_bottom += y - pill.offset_top
+		pill.offset_top = y
+
+
+## The connection pill's top: `home`, or on a phone outside a framed room, where it would meet one of the HUD's upper
+## parts there (the mark and the cards under it, the menu's and the hello button, the new version's banner), PILL_GAP
+## under the lowest of those, and again under what it meets there, until it meets none.
+static func _pill_under(hud: Hud, home: float) -> float:
+	var pill := hud.status_pill
+	if not Layout.phone or not pill.visible or framed(hud):
+		return home
+	var at := pill.get_global_rect()
+	at.position.y = home
+	for i in PILL_STEPS:
+		var low := maxf(maxf(_under_parts(hud._top_left, at), _under_parts(hud._top_right, at)), _below(hud._newv, at))
+		if low <= at.position.y:
+			break
+		at.position.y = low
+	return at.position.y
+
+
+## How far down `at` goes to be clear of the parts of `box` that it meets (_below), or its own top where it meets none.
+static func _under_parts(box: Control, at: Rect2) -> float:
+	var y := at.position.y
+	if box == null or not box.is_visible_in_tree():
+		return y
+	for i in box.get_child_count():
+		y = maxf(y, _below(box.get_child(i) as Control, at))
+	return y
+
+
+## Where `at` stands clear of a part that shows and that it meets (PILL_NEAR): PILL_GAP under it; else its own top.
+static func _below(c: Control, at: Rect2) -> float:
+	if c == null or not c.visible:
+		return at.position.y
+	var r := c.get_global_rect()
+	return r.end.y + PILL_GAP if r.has_area() and r.intersects(at.grow(PILL_NEAR)) else at.position.y
 
 
 ## How far under their own places the connection pill and the banner stand: the safe area's top, so they keep clear
@@ -127,26 +214,41 @@ static func free_area(hud: Hud) -> Rect2:
 ## shows), and Shop, Clap and the view button. Toasts and a card that waits for an answer (a padel challenge) come
 ## and go: they are left out.
 static func parts(hud: Hud) -> Array:
-	var out: Array = [top_band(hud)]
-	var boxes: Array = [hud._top_left, hud._top_right]
-	if not (framed(hud) and Layout.phone and Layout.landscape):
-		boxes.append(hud._mid)
-	for box: Control in boxes:
-		if box.is_visible_in_tree():
-			for c in box.get_children():
-				if c is Control and (c as Control).visible:
-					out.append((c as Control).get_global_rect())
-	for c: Control in [hud._help, hud._bottom_plate]:
-		if c != null and c.is_visible_in_tree():
-			out.append(c.get_global_rect())
-	if hud.ticker.is_visible_in_tree():
-		out.append(hud.ticker.reserved_rect())
+	var out: Array = []
+	parts_into(hud, out)
 	return out
 
 
+## The same parts (parts), put into `out`, which is emptied first: for a caller in every frame, which keeps one array
+## (PadelOffice: the court's sign), so that a frame makes no new array (no list of boxes, no children's list).
+static func parts_into(hud: Hud, out: Array) -> void:
+	out.clear()
+	out.append(top_band(hud))
+	_shown_into(hud._top_left, out)
+	_shown_into(hud._top_right, out)
+	if not (framed(hud) and Layout.phone and Layout.landscape):
+		_shown_into(hud._mid, out)
+	if hud._help != null and hud._help.is_visible_in_tree():
+		out.append(hud._help.get_global_rect())
+	if hud._bottom_plate != null and hud._bottom_plate.is_visible_in_tree():
+		out.append(hud._bottom_plate.get_global_rect())
+	if hud.ticker.is_visible_in_tree():
+		out.append(hud.ticker.reserved_rect())
+
+
+## The boxes of a box's children that show (Controls), into `out`, while the box shows.
+static func _shown_into(box: Control, out: Array) -> void:
+	if not box.is_visible_in_tree():
+		return
+	for i in box.get_child_count():
+		var c := box.get_child(i) as Control
+		if c != null and c.visible:
+			out.append(c.get_global_rect())
+
+
 ## Where the short messages (Toasts) stand, in the middle of the screen: on a computer under the top row; on a phone off
-## the cards, as these come and go. An upright one has them under the HUD's upper cards, and over a card that is open at
-## the bottom; one held sideways beside the upper cards and before a card that is open at the right, or under the upper
+## the cards, as these come and go. An upright one has them under the HUD's upper cards (and under the connection pill,
+## which may stand there: keep_pill), and over a card that is open at the bottom; one held sideways beside the upper cards and before a card that is open at the right, or under the upper
 ## cards where that leaves too little room. Where an open panel covers that place (the shop, any full panel on a phone),
 ## they stand over the panel (_over_panel); on a phone the newest alone, as there is little room. Hud calls this while
 ## one shows.
@@ -163,6 +265,8 @@ static func place_toasts(hud: Hud) -> void:
 				cards = cards.max((c as Control).get_global_rect().end)
 		var open := _open_card(hud)
 		var below := maxf(top, cards.y + 8.0)
+		if hud.status_pill != null and hud.status_pill.visible:   # the connection pill may stand there (keep_pill): under it
+			below = maxf(below, hud.status_pill.get_global_rect().end.y + 8.0)
 		if Layout.landscape:
 			if hud.pills_on_top() and hud._mid.is_visible_in_tree():   # under the pills at the top edge
 				for c in hud._mid.get_children():

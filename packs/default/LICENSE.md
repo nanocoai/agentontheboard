@@ -5,7 +5,7 @@ The default pack is the open content of Agent Office: the default cast, the defa
 | Part | Licence |
 |---|---|
 | Code: `packs/tools/` (the character kit, `index-cast.mjs` and the other pack tools) and any script or shader in this pack | Apache-2.0 |
-| Our art: the cast in `cast/` (models, face atlases, `face.json`, previews; the bots and the pets), the office in `office/`, the shop's items in `items/` (models and the contact sheet `preview.png`), `icons/` and `cards/` (see "The shop items" below), `pack.json`, `names.json` | CC-BY-4.0 |
+| Our art: the cast in `cast/` (models, face atlases, `face.json`, previews; the bots and the pets), the offices in `office/` and `skyline/`, the shop's items in `items/` (models and the contact sheet `preview.png`), `icons/` and `cards/` (see "The shop items" below), `pack.json`, `names.json` | CC-BY-4.0 |
 | Third-party inputs: `sources/` and `materials/` (see "CC0 inputs" below) | CC0-1.0 |
 
 `pack.json` says the same in `license` (default `CC-BY-4.0`, with `files` for the CC0 folders).

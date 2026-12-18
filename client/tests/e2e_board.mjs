@@ -4,7 +4,7 @@
 // as a debug build (the editor binary) with --e2e-board: the app works its board panel through the panel's own
 // buttons and fields (BoardE2E), while this test plays Bob through the board's web API (spec/docs/board.md) with
 // Bob's own sign-in. After an import of the client project and `pnpm install` in server/:
-//   node client/tests/e2e_board.mjs [--godot path/to/Godot] [--keep]
+//   node client/tests/e2e_board.mjs [--godot path/to/Godot] [--skyline] [--keep]
 //
 // It checks, from the app's milestones and the board's own answers:
 //   1. the app signs in as Alice, goes live and reads the board (the thread Bob started before is in Open)
@@ -28,7 +28,7 @@ import { parseArgs } from 'node:util';
 
 const CLIENT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVER = resolve(CLIENT, '..', 'server');
-const { values: opt } = parseArgs({ options: { godot: { type: 'string' }, keep: { type: 'boolean', default: false } } });
+const { values: opt } = parseArgs({ options: { godot: { type: 'string' }, skyline: { type: 'boolean' }, keep: { type: 'boolean', default: false } } });
 const GODOT = opt.godot || process.env.GODOT || 'godot';
 const TOTAL_LIMIT_MS = 6 * 60_000;
 
@@ -93,7 +93,7 @@ async function office(issuerUrl) {
   const dir = join(work, 'office');
   mkdirSync(dir);
   writeFileSync(join(dir, 'office.yaml'), JSON.stringify({   // YAML reads JSON
-    office: { id: 'e2e-board', name: 'Board Test Office', timezone: 'UTC', layout: { ref: 'default:studio' },
+    office: { id: 'e2e-board', name: 'Board Test Office', timezone: 'UTC', layout: { ref: opt.skyline ? 'default:skyline' : 'default:studio' },
       work_hours: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '17:00' } },
     people: [
       { id: 'alice', kind: 'human', name: 'Alice Example', avatar: { cast: 'default:bot-mint', name: 'Boxley', colour: '#3fcf9f' },
@@ -149,7 +149,7 @@ function app(name, args) {
   execFileSync('/usr/bin/security', ['unlock-keychain', '-p', pw, keychain]);
   keychains.push(keychain);
   const report = join(work, `${name}.jsonl`);
-  const p = start(GODOT, ['--headless', '--max-fps', '60', '--path', CLIENT, '--', ...args, '--test-browser',
+  const p = start(GODOT, ['--headless', '--max-fps', '60', '--path', CLIENT, '--', ...args, '--test-browser', ...(opt.skyline ? ['--test-venue'] : []),
     `--keychain=${keychain}`, `--e2e-report=${report}`], { env: { ...process.env, HOME: home } }, `${name}.log`);
   const milestones = () => existsSync(report)
     ? readFileSync(report, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
@@ -185,6 +185,7 @@ async function main() {
   const alice = app('alice', [`--server=${url}`, '--test-login=alice@example.com', '--e2e-board', '--quit-at=board_done']);
   const failed = () => JSON.stringify(alice.milestones().filter((m) => m.m.startsWith('board_')).slice(-3));
   check(!!(await alice.waitFor(named('live', (m) => m.person === 'alice'), 90_000)), "the app signs in as Alice and goes live", failed());
+  if (opt.skyline) check(!!(await alice.waitFor(named('venue_opened', m => m.layout === 'default:skyline'))), 'Skyline Office opened');
   const ready = await alice.waitFor(named('board_ready'), 60_000);
   if (!check(ready?.me === 'alice' && ready.people.includes('bob') && !ready.people.includes('alice'),
     'the app reads the board as Alice; Bob can be asked', JSON.stringify(ready) + failed())) return;

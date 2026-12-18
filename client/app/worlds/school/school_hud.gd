@@ -5,9 +5,12 @@ extends WorldHud
 ## menu, the ticker, toasts, the panels, Board, Shop and Clap, the camera's view button) with the class's own cards in
 ## place of a club's:
 ##   the class's level under its name ("Classroom · Level 2 · Busy bees": SchoolFeed.class_level),
-##   my stars: today, this week and my streak of days with a checked task (SchoolFeed.stars),
+##   my stars: today, this week and my streak of days with a checked task (SchoolFeed.stars), only where the feed
+##     counts them,
 ##   today's tasks: the tasks on the whiteboard, each with its stars and how mine stands: ✅ the teacher checked it,
-##   ⏳ it waits for her check, ⬜ not done yet (SchoolFeed.tasks).
+##     ⏳ it waits for the teacher's check, ⬜ not done yet (SchoolFeed.tasks), only on a day with tasks.
+## A hosted classroom's server sends no tasks and no stars (docs/worlds.md): there neither card shows, and the
+## whiteboard says there are no tasks today.
 ## On the phone layout each card is one line, as the clubs' cards are. A press on my stars opens my score, one on the tasks
 ## the board. Board is the lower bar's loud button (a class adds no activity), nobody is ranked, and the first steps of a
 ## new child are a hello, a first task and a look into the treasure chest.
@@ -16,10 +19,11 @@ const DAYS := ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 var _task_rows: Array[Dictionary] = []   ## [{row, mark, title, stars}]
+var _said := false                       ## the cards' first state went into the e2e report
 
 
 func kind_name() -> String:
-	return "Classroom"
+	return "Butterfly Garden" if WorldTheme.is_garden(Feed.office()) else "Classroom"
 
 
 func _build_world_cards() -> void:
@@ -94,7 +98,7 @@ func _build_world_cards() -> void:
 	mv.add_child(_match_compact)
 	match_card = _card(mv)
 	match_card.name = "TasksCard"
-	match_card.tooltip_text = "Today's tasks on the whiteboard: ✅ checked by the teacher, ⏳ waiting for her check"
+	match_card.tooltip_text = "Today's tasks on the whiteboard: ✅ checked by the teacher, ⏳ waiting for the teacher's check"
 	_top_left.add_child(match_card)
 
 
@@ -149,7 +153,12 @@ func refresh() -> void:
 	_act_week.text = "%d" % int(s["week"])
 	_act_streak.text = "🔥 %d %s" % [int(s["streak"]), "day" if int(s["streak"]) == 1 else "days"]
 	_act_compact.text = "⭐ %d today · %d this week · 🔥 %d" % [int(s["today"]), int(s["week"]), int(s["streak"])]
-	activity_card.visible = not me.is_empty() and me != SchoolWorld.teacher() and not _tv
+	# only where the feed counts my stars (a server's classroom sends none: no card of zeros that never grow)
+	activity_card.visible = bool(s["known"]) and not me.is_empty() and me != SchoolWorld.teacher() and not _tv
+	if not _said and not me.is_empty():   # the e2e report's "class_hud" (tests/e2e_classroom.mjs), once
+		_said = true
+		Bench.milestone("class_hud", {"viewer": me, "stars_card": activity_card.visible, "tasks_card": match_card.visible,
+			"level": _mark_sub.text})
 
 
 ## The tasks card: today's tasks and how mine stand (in place of a club's match).

@@ -14,7 +14,16 @@
     "office": {
       "type": "object",
       "required": ["name"],
-      "properties": { "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "logo_url": { "type": "string", "format": "uri" } }
+      "properties": {
+        "name": { "type": "string", "$ref": "#/$defs/oneLine" },
+        "logo_url": { "type": "string", "format": "uri" },
+        "world": {
+          "type": "object",
+          "required": ["theme"],
+          "description": "What kind of world this is, as the feed's office.world.theme says: before anyone signs in, an app's card for an invite link says the world's own words (a club's or a class's, not an office's). Apps read any other theme, or none (older servers), as an office, and so does an app that does not open the school.",
+          "properties": { "theme": { "enum": ["office", "soccer", "padel", "school"] } }
+        }
+      }
     },
     "auth": {
       "type": "object",

@@ -118,6 +118,16 @@ func _come_and_go(world: SportWorld) -> void:
 	hana._dropping = false
 
 
+## The club's life off (the feed's idle_trips false): everyone where presence puts them, as these checks expect
+## (test_soccer_life has the life, with a match and the watch).
+static func _life_off() -> void:
+	var s: Dictionary = Feed.snapshot.duplicate(true)
+	var f: Dictionary = s["office"].get("features", {})
+	f["idle_trips"] = false
+	s["office"]["features"] = f
+	Feed.apply_snapshot(s)
+
+
 func _until(cond: Callable, seconds := 60.0) -> bool:
 	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
 	while Time.get_ticks_msec() < end:
@@ -217,8 +227,9 @@ func _layout_refs() -> void:
 ## The kids' gate (docs/worlds.md, "The school"): only the feed's own theme opens a world in WorldTheme.THEME_ONLY, the
 ## school. An office.yaml that keeps the office's theme and names the classroom's layout, or names a layout of a pack
 ## a server serves that names the school as its world, draws the office: the office's scene, its HUD, its own studio.
-## A sport theme draws its own club. The school's theme opens the school (the server step's way in, later). Last of
-## the checks, as it mounts a made-up pack, as PackStore mounts a downloaded one, for the rest of the run.
+## A sport theme draws its own club. The school's theme opens the school (a server sends it for a world made as a
+## classroom). Last of the checks, as it mounts a made-up pack, as PackStore mounts a downloaded one, for the rest of
+## the run.
 func _school_gate() -> void:
 	_check(WorldTheme.THEME_ONLY == ["school"], "only its own theme opens the school")
 	var refs := PackedStringArray()
@@ -453,6 +464,18 @@ func _school_builds() -> void:
 			and WorldTheme.scene_path(office) == "res://app/office/office.tscn" and not (hud is WorldHud),
 			"in a build without the school's feature, %s is the office, its studio, scene and HUD" % [office])
 		hud.free()
+	# a hosted classroom's feed (its server names the classroom's layout and its teacher: docs/worlds.md) is the office
+	# in its own studio, also where the classroom's pack is not in the build to tell, as in a build for everyone
+	# ("faraway" stands for it here, where the project's own school pack is)
+	for ref: String in ["school:classroom", "faraway:classroom"]:
+		var hosted := {"world": {"theme": "school", "teacher": "ms_rose", "activity": false}, "layout": {"ref": ref}}
+		_check(WorldTheme.shut_world(hosted) and WorldTheme.kind_of(hosted) == "office"
+			and WorldTheme.layout_ref(hosted) == "default:studio" and WorldTheme.office_layout(hosted, ref) == "default:studio",
+			"in a build without the school's feature, a hosted classroom (layout %s) is the office in its own studio (%s, %s)"
+			% [ref, WorldTheme.layout_ref(hosted), WorldTheme.office_layout(hosted, ref)])
+	for other: Dictionary in [{"layout": {"ref": "faraway:room"}}, {"world": {"theme": "padel"}, "layout": {"ref": "faraway:room"}}]:
+		_check(not WorldTheme.shut_world(other) and WorldTheme.office_layout(other, "faraway:room") == "faraway:room",
+			"a world this build opens keeps a layout whose pack is on its way (%s)" % [other])
 	_check(WorldTheme.theme_of({"theme": "a-world-this-app-does-not-know"}) == "office",
 		"as a theme the app does not know")
 	_check(WorldTheme.demo_feed({"world": "school"}, OFFICE_DEMO) == OFFICE_DEMO
@@ -462,6 +485,11 @@ func _school_builds() -> void:
 	for office: Dictionary in forms:
 		_check(WorldTheme.theme_of(office) == "school" and WorldTheme.kind_of(office) == "school",
 			"in a build with the school's feature, %s is the school" % [office])
+	var classroom := {"world": {"theme": "school", "teacher": "ms_rose", "activity": false}, "layout": {"ref": "school:classroom"}}
+	_check(not WorldTheme.shut_world(classroom) and WorldTheme.kind_of(classroom) == "school"
+		and WorldTheme.scene_path(classroom) == "res://app/worlds/school/school_world.tscn"
+		and (WorldTheme.layout_ref(classroom) == "school:classroom" or not PackIndex.has_pack("school")),
+		"and a hosted classroom is the classroom (%s)" % WorldTheme.layout_ref(classroom))
 	var school_demo := String(WorldTheme.DEMOS["school"])
 	_check(WorldTheme.demo_feed({"world": "school"}, OFFICE_DEMO) == (school_demo if FileAccess.file_exists(school_demo)
 		else OFFICE_DEMO), "and --world=school opens the school's demo where the build has it")
@@ -867,16 +895,10 @@ func _builds() -> void:
 	for f in everything:
 		if f.get_extension() in WALKED:
 			uses[f] = _uses(f)
+	# every preset, the owner's builds with the school too (CI checks the school in a browser in the Web school build,
+	# client-builds.yml)
 	var presets := _presets()
 	var builds := presets.size()
-	# and CI's web build with the school, which it checks and never uploads (client-builds.yml): the Web preset without
-	# the kids' gate (its three school patterns, test_web.gd SCHOOL_GATE)
-	if presets.has("Web"):
-		var web := PackedStringArray()
-		for f: String in presets["Web"]:
-			if f not in ["packs/classmates/*", "packs/school/*", "demo/school.json"]:
-				web.append(f)
-		presets["Web, with the school (CI's check only)"] = web
 	var shipped := PackedStringArray()
 	var broken := PackedStringArray()
 	for n: String in presets:
@@ -889,7 +911,7 @@ func _builds() -> void:
 				for p: String in uses[f]:
 					if _left_out(p, out):
 						broken.append("%s needs %s (%s)" % [f.trim_prefix("res://"), p.trim_prefix("res://"), n])
-	_check(builds == 11 and unused.size() >= 17, "the eleven builds, and the files only the builders read (%d)" % unused.size())
+	_check(builds == 13 and unused.size() >= 17, "the thirteen builds, and the files only the builders read (%d)" % unused.size())
 	_check(shipped.is_empty(), "every build leaves those out (shipped: %s)" % ", ".join(shipped))
 	_check(uses.size() > 400 and broken.is_empty(),
 		"and every resource a build ships, of any pack or the app (%d), has the files it uses (%s)" % [uses.size(), ", ".join(broken)])
@@ -1052,6 +1074,7 @@ func _office_people() -> void:
 
 func _world() -> void:
 	_check(Feed.load_file(SOCCER_DEMO) == OK, "the soccer demo feed loads")
+	_life_off()
 	_check(WorldTheme.kind_of(Feed.office()) == "soccer", "its world is the soccer club")
 	var w := WorldTheme.instantiate(Feed.office())
 	_check(w is SoccerWorld, "the theme switch makes the soccer club's scene")
@@ -1163,6 +1186,7 @@ func _world() -> void:
 
 func _crowd() -> void:
 	_check(Feed.load_file(SOCCER_DEMO) == OK, "the soccer demo feed loads again")
+	_life_off()
 	var snap: Dictionary = Feed.snapshot.duplicate(true)
 	snap["office"]["layout"] = {"ref": "default:studio"}   # the setup wizard's, kept when the theme became soccer
 	var base: Array = snap["people"]

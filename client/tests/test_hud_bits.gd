@@ -80,6 +80,34 @@ func _ready() -> void:
 	t.add_event({"kind": "match_result", "actor": "bob", "targets": ["alice"], "at": "2030-01-07T09:00:00Z", "text": "Bob beat Alice 6–3"}, true)
 	_check((t.get_child(t.get_child_count() - 1).find_child("Who", true, false) as Label).text == "Bob",
 		"a challenge between two people: its winner's line, as before")
+	# a match's result that comes now: the office's tag is LIVE, as for all its news; a club's is Result, for LIVE read
+	# as if the match were still on there
+	_check(_text(drew_line).contains("LIVE") and not _text(drew_line).contains(Ticker.RESULT),
+		"the office: a match's result that comes now is tagged LIVE, as before (got %s)" % _text(drew_line))
+	var club := Ticker.new()
+	club.club = true
+	add_child(club)
+	club.add_event(drew, true)
+	var result := club.get_child(club.get_child_count() - 1)
+	_check(_text(result).contains(Ticker.RESULT) and not _text(result).contains("LIVE")
+		and (result.find_child("Who", true, false) as Label).text == "Game Master" and _text(result).contains("Reds and Blues drew 2–2"),
+		"a club: the result of its match that comes now is tagged Result, not LIVE (got %s)" % _text(result))
+	club.add_event({"kind": "match_result", "actor": "bob", "targets": ["alice"], "at": "2030-01-07T09:00:00Z", "text": "Bob beat Alice 6–3"}, true)
+	_check(_text(club.get_child(club.get_child_count() - 1)).contains(Ticker.RESULT)
+		and not _text(club.get_child(club.get_child_count() - 1)).contains("LIVE"), "a club: a challenge's result too")
+	club.add_event({"kind": "merged", "actor": "bob", "at": "2030-01-07T09:00:00Z", "text": "Merged web#4"}, true)
+	_check(_text(club.get_child(club.get_child_count() - 1)).contains("LIVE")
+		and not _text(club.get_child(club.get_child_count() - 1)).contains(Ticker.RESULT), "a club: other news that comes now keeps LIVE")
+	club.add_event(drew, false)
+	var aged := _text(club.get_child(club.get_child_count() - 1))
+	_check(not aged.contains(Ticker.RESULT) and not aged.contains("LIVE") and aged.contains("Reds and Blues drew 2–2"),
+		"a club: an older result has its age, as all older news (got %s)" % aged)
+	OfficeActions.local = true
+	club.add_event(drew, true)
+	_check(_text(club.get_child(club.get_child_count() - 1)).contains("demo")
+		and not _text(club.get_child(club.get_child_count() - 1)).contains(Ticker.RESULT), "a demo club: demo, as all its news that comes now")
+	OfficeActions.local = false
+	club.queue_free()
 	# the server's sentence starts with its person's name, which the line has already: it stands there once
 	t.add_event({"kind": "match_result", "actor": "bob", "targets": ["alice"], "at": "2030-01-07T09:00:00Z",
 		"text": "%s beat %s 6–3" % [WorldWords.name_in("Bob"), WorldWords.name_in("Alice")]}, true)

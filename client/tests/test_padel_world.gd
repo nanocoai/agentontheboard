@@ -200,6 +200,7 @@ func _world() -> void:
 	for p: Dictionary in snap0["people"]:
 		if String(p["id"]) == "alice":
 			(p["avatar"] as Dictionary)["companion"] = "default:robo-pup"
+	(snap0["office"]["features"] as Dictionary)["idle_trips"] = false   # the club's life off: places by presence (test_padel_life)
 	Feed.apply_snapshot(snap0)
 	var o := Feed.office()
 	_check(WorldTheme.kind_of(o) == "padel", "its world is the padel club")

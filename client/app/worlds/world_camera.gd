@@ -49,6 +49,7 @@ var _glide := false   ## the next framing glides there (a change of view); a res
 var _person_key: Array = []   ## what a followed person's room on the screen was worked out for (_person_frame)
 var _person_in := Rect2()     ## and that room (CameraFit's screen units)
 var _person_far := 0.0        ## and how far away they are seen from
+var _watching := false         ## a close-up of the watch camera is on (watch: the padel club's life)
 
 
 func _init() -> void:
@@ -303,4 +304,22 @@ func go_with(on: bool) -> bool:
 func follow(who: Node3D) -> void:
 	super(who)
 	_taken = _taken or who != null
+
+
+## The padel club's watch camera (LifeWatch): a soft close-up of a scene of the club's life at `at`, from `dist`, for
+## `hold` seconds; one after another glide from each to the next. False when the camera is not free for it: TV mode
+## (always the whole club), a panel open, someone followed or a court looked at. Only LifeWatch calls it.
+func watch(at: Vector3, dist: float, hold: float) -> bool:
+	if tv or following != null or not room_view.is_empty() or Sheet.any_open(get_tree()):
+		return false
+	close_up(at + Vector3(0, 0.9, 0), dist, 0.0, hold, SHOT_EASE_S if _watching else 0.0)
+	_watching = true
+	return true
+
+
+## Ends the watch camera's close-up at once (a touch): the camera eases back to its view.
+func stop_watch() -> void:
+	if _watching:
+		_watching = false
+		_want = {}
 

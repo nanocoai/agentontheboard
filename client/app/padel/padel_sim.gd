@@ -22,6 +22,11 @@ const WIN_SCORE := 7
 const CLOCK := 60.0
 const INTRO_S := 4.8
 const RUN_SPEED := 248.0
+const REACH := 46.0      ## how far from the racket a player takes the ball (reach_of: a coffee and a better racket add to it)
+const RACKET_AT := 14.0  ## the racket's place: this far in front of the player
+const TOO_HIGH := 80.0   ## a ball over this passes over the racket
+const SMASH_Z := 30.0    ## a ball over this can be smashed; a press under it is a power drive
+const EPS := 0.000001
 
 ## Commentary lines (the reference game's). {W} point or match winner, {L} point loser, {S} server, {Q} catchphrase,
 ## {R} racket, {WO}/{LO} the owners.
@@ -157,6 +162,7 @@ var lines: Dictionary = LINES       ## the commentary, by moment: the office's (
 var text_of := Callable()           ## the world's text for an office text and its values (the game's); none: as it is
 var name_in := Callable()           ## a name in a line, isolated (the game's: WorldWords.name_in); none: as it is
 var sentence_of := Callable()       ## a line with names in it, as the app shows it (the game's: WorldWords.sentence); none: as it is
+var tells_why := false              ## a word over the player who was too late ("2 bounces"): the game sets it
 var players: Array[Player] = []
 var ball := Ball.new()
 var fx: Array = []                ## effects since the last drain: [code, ...args]
@@ -211,6 +217,41 @@ static func ease_back(k: float) -> float:
 static func mk_ai(skill: float) -> Dictionary:
 	return {"skill": skill, "err": 0.06 + (1.0 - skill) * 0.3, "smash_p": 0.5, "glass_love": 0.55, "react": 0.0,
 		"plan": {}, "plan_hits": -1, "jx": 0.0, "jy": 0.0}
+
+
+## The computer that grows (grown), level by level: [skill (mk_ai's), pace (its shots' flight time, times), aim (-1 at
+## the person, 0 anywhere as mk_ai's, 1 away from them: into the corner away from them, deep while they are at the
+## net), miss (its misjudged balls and errors, times), smash_p (how often it smashes a high ball)].
+## Set with a small model of a person (these rules only, 40 matches a level; test_padel_grows has a smaller one): who
+## follows the ball only wins 70 % at level 1, 55 % at 2, 25 % at 3, 10 % at 4; who reads the marks (PadelMark) wins
+## nearly every match up to level 4, and then, reacting in 0.7 s, 70 % at 5, 58 % at 6, 28 % at 7; in 0.5 s 80 % at 7,
+## 62 % at 8, 15 % at 9; in 0.3 s 88 % at 9 and 42 % at 10. Each finds their own level, where they win about every second
+## match.
+const GROWN := [
+	[0.5, 1.15, -0.6, 1.6, 0.2],
+	[0.55, 1.12, -0.45, 1.48, 0.25],
+	[0.63, 1.06, -0.25, 1.28, 0.33],
+	[0.78, 0.94, 0.3, 0.88, 0.5],
+	[0.82, 0.91, 0.4, 0.8, 0.55],
+	[0.85, 0.89, 0.47, 0.73, 0.6],
+	[0.88, 0.87, 0.54, 0.66, 0.63],
+	[0.92, 0.85, 0.61, 0.6, 0.67],
+	[0.96, 0.82, 0.7, 0.52, 0.72],
+	[1.0, 0.79, 0.78, 0.45, 0.78],
+]
+const LEVELS := 10   ## GROWN's levels
+
+## The computer of a club's practice at a level, 1 to LEVELS: it grows with the person who plays it (PadelGame). Level 1
+## hits slowly, near the person, and misses often; each level hits a little faster, farther from the person, misses
+## less and smashes more (GROWN). The office and the matches that count play mk_ai.
+static func grown(level: int) -> Dictionary:
+	var row: Array = GROWN[clampi(level, 1, LEVELS) - 1]
+	var ai := mk_ai(float(row[0]))
+	ai["pace"] = float(row[1])
+	ai["aim"] = float(row[2])
+	ai["miss"] = float(row[3])
+	ai["smash_p"] = float(row[4])
+	return ai
 
 
 # --- a match -----------------------------------------------------------------------------------------------------
@@ -575,6 +616,7 @@ func _ai_plan(p: Player) -> void:
 	ai.jy = R(-1.0, 1.0) * err * 60.0
 	var whiff := 0.05 + (1.0 - float(ai.skill)) * 0.4 + mini(ball.hits, 14) * 0.012
 	whiff += {"smash": 0.35, "power": 0.15, "ps": 0.3}.get(ball.kind, 0.0)
+	whiff *= float(ai.get("miss", 1.0))
 	if rand() < whiff:
 		ai.jx = (-1.0 if rand() < 0.5 else 1.0) * R(55.0, 85.0)
 		ai.jy = (-1.0 if rand() < 0.5 else 1.0) * R(55.0, 85.0)
@@ -589,11 +631,10 @@ func _try_hits() -> void:
 		if ball.last == p.side or (ball.x < NX) != (p.side < 0) or ball.bounces >= 2 or p.hit_cd > 0.0:
 			continue
 		var face := p.face()
-		var rx := p.x + face * 14.0
+		var rx := p.x + face * RACKET_AT
 		var d := Vector2(ball.x - rx, (ball.y - p.y) * 1.1).length()
-		var base := 46.0 + (10.0 if p.coffee > 0.0 else 0.0)
-		var reach := base + float(p.gear.get("reach", 0.0))
-		if d > reach or ball.z > 80.0:
+		var reach := reach_of(p)
+		if d > reach or ball.z > TOO_HIGH:
 			continue
 		var kind := "drive"
 		if not p.ai.is_empty():
@@ -607,9 +648,9 @@ func _try_hits() -> void:
 			elif rand() < 0.15:
 				kind = "lob"
 		elif p.smash_buf > 0.0:
-			kind = "ps" if p.ps_ready else "smash" if ball.z > 30.0 else "power"
+			kind = "ps" if p.ps_ready else "smash" if ball.z > SMASH_Z else "power"
 			p.smash_buf = 0.0
-		if d > base:
+		if d > reach - float(p.gear.get("reach", 0.0)):
 			_fx("r", rx + 10.0 * face, ball.y, ball.z, _hex(p.gear.get("rim", Color.WHITE)), 44.0)
 			_fx("k", ball.x, ball.y, ball.z, "#bff3ff", 10, 200.0)
 			if real_t - p.sweet_at > 3.5:
@@ -660,6 +701,11 @@ func next_hit(p: Player, steps: int) -> Dictionary:
 	return {}
 
 
+## How far from p's racket p takes the ball now.
+func reach_of(p: Player) -> float:
+	return REACH + (10.0 if p.coffee > 0.0 else 0.0) + float(p.gear.get("reach", 0.0))
+
+
 ## Whether p may hit the ball within `steps` steps (next_hit's light run): the ball's flight (_phys) and p's run (its
 ## computer's plan, a person's keys or touch, a live guest's run) on copies, and the serve's toss, by the rules of
 ## step and _try_hits.
@@ -674,6 +720,7 @@ func _hit_within(p: Player, steps: int) -> bool:
 	g.vy = p.vy
 	g.speed = p.speed
 	g.coffee = p.coffee
+	g.gear = p.gear
 	g.hit_cd = p.hit_cd
 	g.fx = p.fx
 	g.in_dx = p.in_dx
@@ -714,9 +761,9 @@ func _hit_within(p: Player, steps: int) -> bool:
 		else:
 			_human(g, dt)
 		# the step's hit, as _try_hits takes it
-		if (b.x < NX) == (p.side < 0) and b.bounces < 2 and g.hit_cd <= 0.0 and b.z <= 80.0 and not (glass_wait and b.glass == 0):
-			var d := Vector2(b.x - (g.x + p.face() * 14.0), (b.y - g.y) * 1.1).length()
-			if d <= 46.0 + (10.0 if g.coffee > 0.0 else 0.0) + float(p.gear.get("reach", 0.0)):
+		if (b.x < NX) == (p.side < 0) and b.bounces < 2 and g.hit_cd <= 0.0 and b.z <= TOO_HIGH and not (glass_wait and b.glass == 0):
+			var d := Vector2(b.x - (g.x + p.face() * RACKET_AT), (b.y - g.y) * 1.1).length()
+			if d <= reach_of(g):
 				return true
 		if _phys(b, dt, false) == "dead":
 			return false
@@ -762,13 +809,32 @@ static func _copy_vars(from: Object, to: Object, skip: Array = []) -> void:
 		to.set(n, x)
 
 
+## Across the court, where a computer with aim (grown) puts its ball: from `ty` (at random) towards the side away from the
+## other player (aim > 0) or towards them (aim < 0).
+func _aimed_y(p: Player, ty: float, aim: float) -> float:
+	var o := players[1] if p == players[0] else players[0]
+	if aim < 0.0:
+		return lerpf(ty, clampf(o.y, CY0 + 36.0, CY1 - 36.0), -aim)
+	return lerpf(ty, CY0 + 36.0 if o.y > MIDY else CY1 - 36.0, aim)
+
+
+## How deep (0 at the net, 1 at the back) a ball goes away from the other player: deep while they stand nearer the net
+## than the middle of their half, short while they stand behind it.
+func _away_u(p: Player) -> float:
+	var o := players[1] if p == players[0] else players[0]
+	return 0.95 if absf(o.x - NX) < (NX - CX0) * 0.5 else 0.5
+
+
 func _hit(p: Player, kind: String) -> void:
 	var face := p.face()
 	var near := NX + face * 70.0
 	var far := CX1 - 34.0 if face > 0.0 else CX0 + 34.0
 	var ty := 0.0
+	var aim := float(p.ai.get("aim", 0.0))
 	if not p.ai.is_empty():
 		ty = R(CY0 + 36.0, CY1 - 36.0)
+		if aim != 0.0:
+			ty = _aimed_y(p, ty, aim)
 	else:
 		ty = clampf(MIDY + p.aim_in * 105.0 + R(-45.0, 45.0), CY0 + 34.0, CY1 - 34.0)
 	var speed_up := 1.0 + mini(ball.hits, 12) * 0.022 + (0.1 if ball.fire else 0.0)
@@ -794,9 +860,13 @@ func _hit(p: Player, kind: String) -> void:
 		_:
 			u = R(0.45, 0.95)
 			T = R(0.8, 1.02) / speed_up
+	if not p.ai.is_empty() and kind != "serve":
+		T *= float(p.ai.get("pace", 1.0))
+		if aim > 0.0 and kind == "drive":
+			u = lerpf(u, _away_u(p), aim)
 	var into_net := false
 	if not p.ai.is_empty() and kind != "serve" and kind != "ps":
-		var ep := (maxf(0.02, float(p.ai.err) - float(p.gear.get("ctl_err", 0.0))) + mini(ball.hits, 14) * 0.011 + (0.05 if kind == "smash" else 0.0)) * float(p.fx.errors)
+		var ep := (maxf(0.02, float(p.ai.err) - float(p.gear.get("ctl_err", 0.0))) + mini(ball.hits, 14) * 0.011 + (0.05 if kind == "smash" else 0.0)) * float(p.fx.errors) * float(p.ai.get("miss", 1.0))
 		if rand() < ep:
 			if rand() < 0.55:
 				u = R(1.12, 1.35)
@@ -987,6 +1057,141 @@ func _phys(b: Ball, dt: float, ev: bool) -> String:
 	return ""
 
 
+# --- what comes next (a view may ask in each frame: worked out from the steps the ball will take, nothing changes) -------
+
+## How slow the match's next steps run (as step sets it: slower at match point, and after the last point).
+func next_slow() -> float:
+	return 0.25 if slow_end > 0.0 else (0.7 if state == "play" and match_point else 1.0)
+
+
+## Where a ball in the air comes down first: {x, y, t: the match's seconds until then}. {} if that is not on the half it
+## flies to (the net takes it, or the back glass before the ground: it is out), or if it has come down already. A new
+## Dictionary each time: what asks in each frame asks landing_into.
+func landing(b: Ball) -> Dictionary:
+	var out := {}
+	return out if landing_into(b, out) else {}
+
+
+## landing, into `out` (its x, y and t), which the one who asks keeps: nothing new is made. False if the ball does not
+## come down on the half it flies to (out as it was).
+func landing_into(b: Ball, out: Dictionary) -> bool:
+	if not b.live or b.netted or b.last == 0 or b.bounces > 0:
+		return false
+	var dt := DT * next_slow()
+	var t := _falls_to(b, 0.0)
+	var before := b.x + b.vx * (ceilf(t / dt - EPS) - 1.0) * dt   # in the step before it comes down
+	if signf(before - NX) == float(b.last) or before < CX0 + 6.0 or before > CX1 - 6.0:
+		return false
+	if _netted(b):
+		return false
+	t += 0.5 * dt   # it comes down with a step of the match: half a step later on average
+	out["x"] = clampf(b.x + b.vx * t, CX0 + 6.0, CX1 - 6.0)
+	out["y"] = _across(b, t / dt).x
+	out["t"] = t
+	return true
+
+
+## The step in which a ball in the air comes to p's racket if they stand at (x, y), and how high it is then, as _try_hits
+## takes it: {t: the match's seconds until then, z}; {} if it comes down first. A new Dictionary each time: what asks in
+## each frame asks meets_into.
+func meets(b: Ball, p: Player, x: float, y: float) -> Dictionary:
+	var out := {}
+	return out if meets_into(b, p, x, y, out) else {}
+
+
+## meets, into `out` (its t and z), which the one who asks keeps: nothing new is made. False if the ball comes down first.
+func meets_into(b: Ball, p: Player, x: float, y: float, out: Dictionary) -> bool:
+	if _netted(b) or not _meets(b, p, x, y, reach_of(p), out):
+		return false
+	if p.coffee > 0.0 and float(out.t) >= p.coffee - EPS:   # the coffee is gone by then
+		return _meets(b, p, x, y, reach_of(p) - 10.0, out)
+	return true
+
+
+func _meets(b: Ball, p: Player, x: float, y: float, reach: float, out: Dictionary) -> bool:
+	var dt := DT * next_slow()
+	var rx := x + p.face() * RACKET_AT
+	var down := ceilf(_falls_to(b, 0.0) / dt - EPS)   # the step that brings it down
+	var mine := ceilf(p.hit_cd / dt - EPS)   # the first step p may hit in, on p's half
+	if (b.x < NX) != (p.side < 0):
+		if absf(b.vx) < 0.001 or (NX - b.x) / b.vx < 0.0:
+			return false
+		var s := (NX - b.x) / (b.vx * dt)
+		mine = maxf(mine, floorf(s + EPS) + 1.0 if p.side < 0 else ceilf(s - EPS))
+	var low := ceilf(_falls_to(b, TOO_HIGH) / dt - EPS)   # the first step under TOO_HIGH as it falls
+	# along the side glass, which turns it back: from step `from` on it goes on from y0 at the speed vy
+	var from := 0.0
+	var y0 := b.y
+	var vy := b.vy
+	for part in 4:
+		var wall := CY0 + 6.0 if vy < 0.0 else CY1 - 6.0
+		var at_wall := from + floorf((wall - y0) / (vy * dt)) + 1.0 if absf(vy) > 0.001 else INF
+		# the steps of this part in which the racket reaches it: |off + v k| <= reach, k steps after `from`
+		var off := Vector2(b.x + b.vx * from * dt - rx, (y0 - y) * 1.1)
+		var v := Vector2(b.vx, vy * 1.1) * dt
+		var a := v.length_squared()
+		var h := off.dot(v)
+		var d := h * h - a * (off.length_squared() - reach * reach)
+		if a > 0.0 and d >= 0.0:
+			var k := maxf(from + maxf(0.0, ceilf((-h - sqrt(d)) / a - EPS)), mine)
+			if _height(b, k * dt) > TOO_HIGH:
+				k = maxf(k, low)
+			if k <= minf(from + floorf((-h + sqrt(d)) / a + EPS), at_wall - 1.0) and k < down:
+				out["t"] = k * dt
+				out["z"] = _height(b, k * dt)
+				return true
+		if at_wall >= down:
+			break
+		y0 = wall
+		vy = -vy * 0.8
+		from = at_wall
+	return false
+
+
+## Whether the net takes a ball in the air: it is still before it, and too low in the step that takes it over.
+func _netted(b: Ball) -> bool:
+	if b.netted:
+		return true
+	if absf(b.vx) < 0.001 or (NX - b.x) / b.vx <= 0.0:
+		return false
+	return _height(b, ceilf((NX - b.x) / (b.vx * DT * next_slow()) - EPS) * DT * next_slow()) < NET_H
+
+
+## Where a ball in the air is across the court `k` steps of the match from now (a part of a step too), and how fast it goes
+## across then: the side glass turns it back a little slower, as _phys does.
+func _across(b: Ball, k: float) -> Vector2:
+	var y := b.y
+	var vy := b.vy
+	var dt := DT * next_slow()
+	for i in 4:
+		if absf(vy) < 0.001:
+			break
+		var wall := CY0 + 6.0 if vy < 0.0 else CY1 - 6.0
+		var at := floorf((wall - y) / (vy * dt)) + 1.0   # the step that would take it past the glass: _phys stops it there
+		if at > k:
+			break
+		y = wall
+		vy = -vy * 0.8
+		k -= at
+	return Vector2(y + vy * dt * k, vy)
+
+
+## How high a ball in the air is `t` seconds of the match from now (_phys adds the fall to the speed before it moves).
+func _height(b: Ball, t: float) -> float:
+	return b.z + b.vz * t - 0.5 * G * t * (t + DT * next_slow())
+
+
+## When it comes down to the height z.
+func _falls_to(b: Ball, z: float) -> float:
+	var up := b.vz - 0.5 * G * DT * next_slow()
+	return (up + sqrt(maxf(0.0, up * up + 2.0 * G * (b.z - z)))) / G
+
+
+## When it is over the net; 0 if it has passed it.
+func _over_net(b: Ball) -> float:
+	return maxf(0.0, (NX - b.x) / b.vx) if absf(b.vx) > 0.001 else 0.0
+
+
 # --- points and the end ----------------------------------------------------------------------------------------------
 
 func _point_to(side: int, why: String) -> void:
@@ -1022,6 +1227,8 @@ func _point_to(side: int, why: String) -> void:
 	else:
 		_line("win", names)
 	_bubble(_sentence("+1 " + _name(w.name)), w.x, w.y, 118.0, {"bg": "#dcefd6", "col": "#2f6b3a", "size": 0.8, "life": 1.1})
+	if tells_why and why == "dbl":
+		_bubble("2 bounces", l.x, l.y, 118.0, {"bg": "#fffaf2", "col": "#7a634d", "size": 0.8, "life": 1.5})
 	var ended := golden or w.score >= WIN_SCORE or (clock <= 0.0 and players[0].score != players[1].score)
 	if ended:
 		var a := players[0].score

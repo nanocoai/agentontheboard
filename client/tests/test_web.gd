@@ -6,15 +6,17 @@ extends Node
 ## in everything the demo office loads (the ground floor's files, and every res:// path the app's code names) and
 ## leaves out the school (SCHOOL_GATE). And the office floors' reflection boxes: from 5 mm above each floor
 ## (_floor_boxes). And a proof's photo from the browser's own chooser (WebPage.photo), with a stand-in for the page; the
-## page's side runs in headless Chrome (server/test/photo-page.test.ts).
+## page's side runs in headless Chrome (server/test/photo-page.test.ts). And a phone's keyboard's height, which the page
+## tells (WebPage.keyboard_px, Layout.keyboard_px); the page's side runs in tests/web_shell.test.mjs.
 ## A scene (the warm-up uses the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_web.tscn
 ## The page's script runs in tests/web_shell.test.mjs (Node, a stand-in page) and the page itself in
 ## tests/web_smoke.mjs (headless Chrome).
 
 ## Named by the app's code but left out of the web build on purpose: the shader baker's list (decision 82), which
-## only the tools and tests load (the web build bakes no shaders); the school's demo (SCHOOL_GATE).
-const LEFT_OUT := ["res://app/office/shader_catalogue.tres", "res://demo/school.json"]
+## only the tools and tests load (the web build bakes no shaders); the school demo and the garden floor (SCHOOL_GATE).
+const LEFT_OUT := ["res://app/office/shader_catalogue.tres", "res://demo/school.json",
+	"res://packs/school/butterfly_garden/layout.json"]
 ## The kids' gate (docs/worlds.md, "The school"): until the owner's OK the public web build (every world's /play, the
 ## server image's) leaves out the school's two packs (its class and its classroom) and its demo, the last three
 ## patterns of the Web preset's exclude filter (web.mjs fails a build that holds any of their files, by path or by
@@ -61,6 +63,10 @@ func _query() -> void:
 	_eq(q.call(""), {}, "no query")
 	_eq(q.call("?"), {}, "an empty query")
 	_eq(q.call("?demo=1"), {"demo": "1"}, "the demo office")
+	_eq(q.call("?worlds=1"), {"worlds": "1"}, "standalone gallery")
+	for id: String in ["skyline", "marina", "summit", "garden"]:
+		_eq(q.call("?world=" + id), {"world": id}, "standalone world " + id)
+		_eq(q.call("?worlds=1&world=" + id, true), {}, "a hosted world never switches to " + id)
 	_eq(q.call("?demo"), {"demo": "1"}, "a flag without a value")
 	_eq(q.call("demo=1"), {"demo": "1"}, "a query without its ?")
 	for off in ["0", "false", "no", "off", "OFF"]:
@@ -116,6 +122,9 @@ func _outside_browser() -> void:
 	WebPage.reload()
 	WebPage.go("/play/signin")
 	_eq(WebPage.takes_photos(), false, "outside a browser there is no browser's chooser")
+	_eq(WebPage.keyboard_px(), -1, "outside a browser no page tells a keyboard's height")
+	_eq(Layout.keyboard_px.call(), 0, "and the app asks the system: headless, no keyboard")
+	_eq(Layout.browser_keyboard, false, "outside a browser the engine's keyboard field of a phone's browser is off")
 	WebPage.photo(false, func(_state: String, _bytes: PackedByteArray) -> void: _ok(false, "and nobody answers"))
 	_ok(PipelineWarmer.off(), "no warm-up without a renderer (headless)")
 	_eq(PipelineWarmer.start([]), -1, "the warm-up starts nothing where it is off")
@@ -128,6 +137,7 @@ class PageStandIn:
 	var showed: Array = []
 	var asked: Array = []
 	var said: Callable
+	var keyboard_at := 0   ## how high the page says a phone's keyboard is now (the window's pixels)
 
 	func shown(what: String) -> void:
 		showed.append(what)
@@ -136,6 +146,9 @@ class PageStandIn:
 		asked.append([camera, bytes, side, pixels])
 		said = to
 
+	func keyboard() -> float:   # a JavaScript number
+		return keyboard_at
+
 
 func _photo() -> void:
 	var page := PageStandIn.new()
@@ -143,6 +156,13 @@ func _photo() -> void:
 	WebPage.shown("people")
 	_eq(page.showed, ["people"], "the page hears what the app shows")
 	_eq(WebPage.takes_photos(), true, "in a browser its own chooser gives photos")
+	_eq([WebPage.keyboard_px(), Layout.keyboard_px.call()], [0, 0], "in a browser without a keyboard up the page says 0")
+	page.keyboard_at = 873
+	_eq([WebPage.keyboard_px(), Layout.keyboard_px.call()], [873, 873], "and with one, its height: the app asks the page, not the engine")
+	page.keyboard_at = 0
+	WebPage.use(RefCounted.new())   # another test's page, which tells no keyboard
+	_eq(WebPage.keyboard_px(), 0, "a page that tells no keyboard: none")
+	WebPage.use(page)
 	var heard: Array = []
 	WebPage.photo(false, func(state: String, bytes: PackedByteArray) -> void: heard.append([state, bytes]))
 	_eq(page.asked, [[false, 3 * 1024 * 1024, 2048, 2048 * 2048]], "the chooser opens at once, with what every world takes")
@@ -181,18 +201,23 @@ func _shell() -> void:
 	_ok(html.contains("shown(what)") and html.contains("opening(world, line)"), "the shell hears what the app shows, and which world comes")
 	for want in ["photo(camera, bytes, side, pixels, said)", "'image/jpeg,image/png'", "'capture'", "fitPhoto(file,"]:
 		_ok(html.contains(want), "the shell gives a photo from the browser's chooser: %s" % want)
+	for want in ["keyboard()", "GODOT_CONFIG.experimentalVK = true", "(hover: none) and (pointer: coarse)", "window.visualViewport"]:
+		_ok(html.contains(want), "the shell turns on the engine's keyboard field on phones and says the keyboard's height: %s" % want)
+	_ok(html.find("GODOT_CONFIG.experimentalVK = true") < html.find("new Engine(GODOT_CONFIG)"), "before the engine starts")
 	# a start that never settles still ends "Loading…": the watchdog runs from before startGame()
 	_ok(html.find("const watchdog") >= 0 and html.find("const watchdog") < html.find("engine.startGame("),
 		"the shell's watchdog starts before the engine")
 	_ok(not html.contains("http://") and not html.contains("https://"), "the shell loads nothing from elsewhere")
 
 
+## The "Web" preset: the web build every world's /play serves ("Web school", the local copy's build with the school,
+## is the same with the school's three patterns taken out: web_holds.test.mjs).
 func _web_preset() -> Dictionary:
 	var cf := ConfigFile.new()
 	if cf.load("res://export_presets.cfg") != OK:
 		return {}
 	for s in cf.get_sections():
-		if s.ends_with(".options") or cf.get_value(s, "platform", "") != "Web":
+		if s.ends_with(".options") or cf.get_value(s, "platform", "") != "Web" or cf.get_value(s, "name", "") != "Web":
 			continue
 		var out := {"name": cf.get_value(s, "name", ""), "exclude": cf.get_value(s, "exclude_filter", ""),
 			"include": cf.get_value(s, "include_filter", ""), "options": {}}
@@ -204,12 +229,13 @@ func _web_preset() -> Dictionary:
 
 func _preset() -> void:
 	var p := _web_preset()
-	_eq(String(p.get("name", "")), "Web", "there is one web preset, named Web")
+	_eq(String(p.get("name", "")), "Web", "there is a web preset named Web")
 	if p.is_empty():
 		return
 	var o: Dictionary = p["options"]
 	_eq(o.get("variant/thread_support"), false, "the web build has no threads (any static host serves it)")
 	_eq(o.get("html/custom_html_shell"), "res://web/shell.html", "the web build uses the app's page")
+	_eq(o.get("html/experimental_virtual_keyboard"), false, "the engine's keyboard field is off in the preset: the page turns it on for phones")
 	_eq(o.get("vram_texture_compression/for_desktop"), true, "the web build has the computers' textures")
 	_eq(o.get("vram_texture_compression/for_mobile"), false, "and not the phones' too (they would double the download)")
 	for licence in ["fonts/emoji/OFL.txt", "fonts/signs/OFL.txt"]:
@@ -220,15 +246,19 @@ func _preset() -> void:
 	for font in ["fonts/emoji/NotoColorEmoji.ttf", "fonts/signs/AppSigns.ttf"]:
 		_ok(not _excluded(font, excludes), "the web build keeps the app's own font (no system fonts): %s" % font)
 	_ok(_excluded("packs/default/office/upper.tscn", excludes), "the web build leaves out the upper floor")
+	_ok(_excluded("packs/default/skyline/upper.tscn", excludes), "web omits the Skyline upper floor too")
 	_eq(Array(excludes.slice(excludes.size() - SCHOOL_GATE.size())), SCHOOL_GATE,
 		"the filter ends with the school's gate (CI's school build takes those three out)")
 	_ok(["packs/school/pack.json", "packs/school/classroom/classroom.tscn", "packs/school/classroom/layout.json",
+		"packs/school/butterfly_garden/layout.json", "packs/school/menu/garden.png",
 		"packs/classmates/pack.json", "packs/classmates/cast/student-bow/student-bow.glb", "demo/school.json"].all(
 		func(f: String) -> bool: return _excluded(f, excludes)),
 		"the public web build has no school: its two packs and its demo stay out")
 	# everything the ground floor loads, and every res:// path the app names, stays in
 	var needed := {}
 	_deps("res://packs/default/office/ground.tscn", needed)
+	for file: String in ["default/skyline/ground.tscn", "padel/marina/marina.tscn", "padel/marina/play.tscn", "soccer/summit/ground.tscn"]:
+		_deps("res://packs/" + file, needed)
 	_ok(needed.size() > 50, "the ground floor loads many files (%d)" % needed.size())
 	for path: String in _app_paths("res://app"):
 		needed[path] = true

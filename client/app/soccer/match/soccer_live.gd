@@ -6,15 +6,16 @@ extends Node
 ## the server's clock; no replays, no captions, no score of its own (the scoreboard's is LiveScore's).
 ##
 ## The players: their characters leave the crowd (WorldCrowd.hold) and stand where the pitch shows them, out of sight
-## (`model`), so their name pill, a press on them and the camera's Follow work as anywhere in the club. Who watches
-## cheers at a goal.
+## (`model`), so their name pill, a press on them and the camera's Follow work as anywhere in the club. At a goal, in
+## the frame in which the ball is in: "GOAL!" over it (GoalWord), who watches jumps, and the crowd is heard.
 ##   a match starts while the club is open: everyone there cheers at once, and its players run on from where they stand
 ##       (SoccerRunOn) as soon as the next part of it is planned (READY) and the players are made, a little each frame
 ##       (MAKE_MS, one player a frame); the rest is planned while it plays (REST_MS). With a goal in its first seconds
 ##       they drop in at their places instead, so it is seen
 ##   the club opens during a match: they come in on the pitch, at their places (person_in: never first at the warm-up)
-##   the match ends: they cheer, and HOME_AFTER later walk back from where they are, in the match's kit until they are
-##       at their places; the same at once when the feed loses the match
+##   the match ends: the winners come together and cheer (SoccerPlan.meeting), and HOME_AFTER later everyone walks back
+##       from where they are, in the match's kit until they are at their places; the same at once when the feed loses the
+##       match
 ##   another match starts: it is taken at once; who plays in both runs on from where they are
 ##
 ## The watch (SoccerWatch) takes the pitch over while it is open (take_over: this match as it is, with nothing to build
@@ -22,6 +23,9 @@ extends Node
 ##
 ## It costs nothing while no match is on, and next to nothing while nobody can see the match (seen): then nothing is
 ## drawn and nobody is moved; the next frame that shows the pitch has everyone where the clock has them.
+##
+## Once the app quits (AppQuit.quitting), the match does nothing more in a frame: no player is made in the app's last
+## frames, as in the padel club (ClubMatch).
 
 const READY := 15.0                ## the match goes on to the pitch once its next 15 s are planned: its players and the
                                    ## ball take up to 12 to join it
@@ -29,11 +33,13 @@ const MAKE_SHARE := 0.3            ## until then the plan gets this share of eac
 const MAKE_MS := [4.0, 30.0]       ## does not wait long for it: at least and at most this much (ms),
 const LOAD_MS := 100.0             ## and at most this while the club still loads: its frames are long then
 const REST_MS := 2.0               ## while the match plays, the rest of the plan gets this much of a frame
-const HOME_AFTER := 6.0            ## the players walk back this long after the end (the plan's own cheers are over then)
+const HOME_AFTER := 10.0           ## the players walk back this long after the end: the winners have come together
+                                   ## (SoccerPlan.meeting) and been glad for a while
 const CATCH_UP := 0.25             ## a clock that is behind goes this much faster until it is right
 const JUMP := 2.0                  ## and jumps when it is further off than this (s)
 const STAGGER := 0.09              ## the players set off one after the other, this far apart (s)
 const CHEER_WITHIN := 2.0          ## a goal the clock passed longer ago than this (it jumped) is not cheered any more
+const QUIET := 7.0                 ## after a goal nobody says "Zzz…" for this long at least (s)
 const BALL_GOES := 0.3             ## the ball shrinks away in the last of the match's time on the pitch (s)
 const ROOM := 3.0                  ## round the pitch and over it, for who runs out of it and who jumps (m)
 const AHEAD := 1.1                 ## the camera hears of the ball this much before its time, as it takes about as long to
@@ -45,9 +51,12 @@ var plan: SoccerPlan
 var view: SoccerMatchView          ## its players and the ball (a child of the club's pitch), once they are being made
 var on := false                    ## the match is on the pitch, and its players with it
 var watch: Node                    ## the watch that has the pitch now, or null
+var word: GoalWord                 ## "GOAL!" over a goal; made with the first match
 var _clock := NAN                  ## the server's time less this device's ticks (s), as the match follows it
 var _t := 0.0                      ## the plan's time of the last frame
 var _frame_us := 0                 ## when that frame began (µs)
+var _heard := 1                    ## the next of the match's moments whose whistle may come (_whistles; the first's apart)
+var _ball_in := -INF               ## a run-on's: when its ball comes into play, and the first whistle with it (match time)
 var _claimed: Dictionary = {}      ## a player's id -> the instance id of their character, held for the match
 var _dressed: Dictionary = {}      ## an id -> [the instance id of a character in a match's kit (until they are back), that
                                    ## match's id]
@@ -82,6 +91,7 @@ func look() -> void:
 	var m := match_now()
 	if tl != null:
 		if String(m.get("id", "")) == tl.id or (m.is_empty() and _over()):
+			_honour()
 			return   # the same one; or it is over, and its players cheer a little longer (_process)
 		_clear()
 	if m.is_empty():
@@ -92,12 +102,26 @@ func look() -> void:
 		return
 	plan = SoccerPlan.new()
 	plan.begin(tl, world.area)
+	_heard = 1
+	_ball_in = -INF
 	_clock = NAN
 	_t = now()
 	_frame_us = Time.get_ticks_usec()
 	set_process(true)
 	if world.is_crowd_ready():
 		cheer(world, [])   # in this very frame: on a slow device it takes a moment until the players come
+
+
+## The server's player of the match, once the feed has the match done: they go to the middle of who comes together
+## (SoccerPlan.honour), and the watch that takes the match over has them.
+func _honour() -> void:
+	if plan == null or not tl.best.is_empty():
+		return
+	var m := SoccerWatch.find_match(tl.id)
+	var best := String(m.get("best", ""))
+	if String(m.get("state", "")) == "done" and tl.has_player(best):
+		tl.best = best
+		plan.honour(best, now())
 
 
 ## The match's clock: the server's time since its start, in seconds (SoccerTimeline's t). Feed.now() can step back by up
@@ -121,6 +145,8 @@ func _over() -> bool:
 
 
 func _process(_delta: float) -> void:
+	if AppQuit.quitting:
+		return   # (once the app quits, the match would make its players in the app's last frames)
 	var t_us := Time.get_ticks_usec()
 	var delta := (t_us - _frame_us) / 1000000.0   # how long the frame was: Godot's own says 0.13 s of any longer one
 	_frame_us = t_us
@@ -131,7 +157,10 @@ func _process(_delta: float) -> void:
 		if _dressed.is_empty() and (world.camera_rig as WorldCamera).go_with(false):
 			set_process(false)   # everyone is home
 		return
+	var was := _t
 	_step(delta)
+	if tl != null and on:
+		_whistles(was, _t)
 	if _stats != null:
 		_stats.frame(delta, Time.get_ticks_usec() - t_us)
 
@@ -158,7 +187,7 @@ func _step(delta: float) -> void:
 	_dress_next()
 	var rig := world.camera_rig as WorldCamera
 	rig.show_play(PackedVector3Array([world.to_world(Vector3(-plan.L, 0.0, 0.0)), world.to_world(Vector3(plan.L, 0.0, 0.0))]),
-		world.to_world(plan.ball(t + AHEAD)))
+		world.to_world(plan.ball(t + AHEAD) if t < plan.end_at else Vector3(0.0, 0.0, plan.meet_front())))
 	if t < tl.duration:
 		rig.go_with(true)
 	if seen():
@@ -173,10 +202,38 @@ func _step(delta: float) -> void:
 		_place()
 	elif view.visible:
 		_show(false)
+	word.step(delta)
 	for m in tl.goals(t):
 		if m.t > _t and t - m.t < CHEER_WITHIN:
-			cheer(world, _claimed.keys())
+			cheer(world, _claimed.keys(), true)
+			Sfx.play("sc_cheer")
+			if view.visible and GoalWord.fresh(t - m.t):
+				word.say(tl, m, view.to_global(GoalWord.over(plan, m)), GoalWord.sights(plan, m, view))
+	if _t < plan.end_at and t >= plan.end_at and t - plan.end_at < CHEER_WITHIN:
+		cheer(world, _claimed.keys(), true)
+		Sfx.play("sc_cheer")
 	_t = t
+
+
+## The referee's whistles, heard in the club as in the watch (SoccerWatch._moment): one at a kickoff, three at half time
+## and at the end, as the clock passes them from `a` to `b`. The first kickoff's comes as its ball comes into play after
+## the run-on (SoccerRunOn.ball_t). None that the clock jumped past (CHEER_WITHIN: a tab that slept, a late start).
+func _whistles(a: float, b: float) -> void:
+	if tl.moments.is_empty():
+		return
+	var first := maxf(tl.moments[0].t, _ball_in)
+	if first > a and first <= b and b - first < CHEER_WITHIN:
+		Sfx.play("sc_whistle")
+	while _heard < tl.moments.size() and tl.moments[_heard].t <= b:
+		var m := tl.moments[_heard]
+		_heard += 1
+		if m.t <= a or b - m.t >= CHEER_WITHIN:
+			continue
+		match m.kind:
+			"kickoff":
+				Sfx.play("sc_whistle")
+			"half_time", "end":
+				Sfx.play("sc_whistle3")
 
 
 # --- on to the pitch -------------------------------------------------------------------------------------------------
@@ -195,6 +252,13 @@ func _make_next() -> bool:
 func _kick_off(t: float, coming := true) -> void:
 	on = true
 	_claim()
+	if word == null:
+		word = GoalWord.new()
+		word.name = "GoalWord"
+		word.keep_off = world.hud_boxes
+		word.names = world.name_boxes
+		world.float_text.add_sibling(word)   # over the names and the bubbles, under the HUD
+	word.warm(tl)
 	view.show_at(t, 0.0)
 	if coming:
 		_come_on(t)
@@ -220,6 +284,7 @@ func _come_on(t: float) -> void:
 		run_on.send(i, world.ways_on((world.characters[plan.players[i].id] as OfficeCharacter).global_position), t + STAGGER * k)
 	if not far.is_empty() and run_on.settle(t):
 		view.run_on = run_on
+		_ball_in = run_on.ball_t
 	for i in plan.players.size():
 		var c: OfficeCharacter = world.characters.get(plan.players[i].id)
 		if c == null:
@@ -275,13 +340,21 @@ func _place() -> void:
 			c.rotation.y = world.pitch.rotation.y + r.yaw
 
 
-## Everyone in the club cheers but those in `playing` (ids): a goal.
-static func cheer(club: Node, playing: Array) -> void:
+## Everyone in the club cheers but those in `playing` (ids): a match begins. At a `goal`, and at the final whistle, they jump
+## for joy, at once, but who dozes or is away sleeps on, and for a while nobody says "Zzz…".
+static func cheer(club: Node, playing: Array, goal := false) -> void:
 	var chars: Variant = club.get("characters")
+	var crowd := club.get("crowd") as WorldCrowd
 	for id: Variant in chars if chars is Dictionary else {}:
 		var c: Variant = chars[id]
-		if is_instance_valid(c) and c is OfficeCharacter and not playing.has(String(id)):
+		if not is_instance_valid(c) or not c is OfficeCharacter or playing.has(String(id)):
+			continue
+		if not goal:
 			(c as OfficeCharacter).do_act("cheer", randf_range(2.2, 3.4))
+		elif crowd == null or crowd.awake(String(id)):
+			(c as OfficeCharacter).do_act("jump", randf_range(2.6, 3.3))
+	if goal and crowd != null:
+		crowd.hush(QUIET)
 
 
 # --- off it again ----------------------------------------------------------------------------------------------------
@@ -299,6 +372,8 @@ func _clear() -> void:
 			c.model.visible = true
 			c.process_mode = Node.PROCESS_MODE_INHERIT
 	_show_pills()
+	if is_instance_valid(word):
+		word.clear()
 	world.pills.playing([])
 	world.pills.at_ball = ""
 	(world.camera_rig as WorldCamera).show_play()
@@ -335,6 +410,8 @@ func _change_back() -> void:
 		elif not world.crowd.is_held(id) and not c.is_walking():
 			_dressed.erase(id)
 			MatchKit.undress(c, {}, {})
+			if world.summit != null:
+				world.summit.club(c)
 
 
 # --- the watch -------------------------------------------------------------------------------------------------------
@@ -364,6 +441,7 @@ func take_over(by: Node, m: Dictionary) -> Dictionary:
 		pass
 	if not on:
 		_kick_off(_tick(0.0), false)
+	word.clear()   # the watch has its own
 	view.run_on = null
 	_show(true)
 	return {"tl": tl, "plan": plan, "view": view}

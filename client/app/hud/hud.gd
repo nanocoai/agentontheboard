@@ -10,7 +10,7 @@ extends CanvasLayer
 ## it at start (board:<filter>, board:new or board:<thread id> for the board).
 
 signal leave_requested
-signal sign_out_requested   ## the office in a browser: end its sign-in (the menu's Sign out)
+signal sign_out_requested   ## the office in a browser, or a hosted world: end its sign-in (the menu's Sign out)
 signal light_requested
 signal tv_requested
 signal padel_requested(opts: Dictionary)   ## open the padel game (PadelGame.open)
@@ -53,8 +53,11 @@ const START_GAP := 6.0      ## between the start and each part of the HUD it kee
 
 var office: Office
 var live := false
+var back_to_worlds := false   ## A local demo launched from the world picker returns there.
+var start_demo := false   ## main.gd: the demo the start opened by itself (--start-demo): the menu's way out (MenuPanel)
 var game_waits := false   ## main.gd: the padel game asked for waits for the people; the padel sheet says so
 var status_pill: Control = null   ## the connection pill ("Reconnecting…", main.gd): a pill at the top keeps under it
+var card_up: Control = null       ## a card over the world that waits for an answer, while it shows (a padel challenge: PadelOffice)
 
 var root: Control
 var leaderboard: Leaderboard
@@ -523,6 +526,14 @@ func pills_over_bar() -> float:
 	return 90.0
 
 
+## How far over the screen's bottom the card that waits for an answer ends (card_up): right over the ticker's top line, so it
+## never hides a line.
+func card_over() -> float:
+	if not ticker.visible or ticker.size.y <= 1.0:
+		return 96.0
+	return maxf(96.0, root.size.y - (ticker.get_global_rect().position.y - root.get_global_rect().position.y) + 10.0)
+
+
 func _feature(f: String) -> bool:
 	return bool((Feed.office().get("features", {}) as Dictionary).get(f, true))
 
@@ -772,6 +783,7 @@ func _process(_delta: float) -> void:
 			board.count()
 	if _proofs.has_news():
 		_say_proofs()
+	HudRoom.keep_pill(self)   # the connection pill clear of the mark and the cards on a phone, as they come and go
 	if toasts.get_child_count() > 0:
 		HudRoom.place_toasts(self)
 	var clear := help_clear(_help.get_global_rect(), ticker.get_children())
@@ -1071,17 +1083,21 @@ func starting() -> bool:
 ## its middle as it can be (start_spot), the HUD's edge from each side. The tries, in turn: one line, from START_SIZE
 ## down to START_SMALLEST (a name a little too wide); wrapped, from START_SIZE down to START_FLOOR, in at most
 ## START_LINES lines; at START_FLOOR, fewer lines, the last one ending in an ellipsis. With no clear place even so (a
-## screen too small for it), the start is in the middle of the safe area, still inside it. The line under the name
+## small phone on its side), try the space beside the match card before centring the start. The line under the name
 ## wraps where it is too wide.
 func _place_start() -> void:
 	if not is_instance_valid(_start) or _start.is_queued_for_deletion():
 		return
-	var t := _start.get_node("StartName") as Label
-	var sub := _start.get_node("StartLine") as Label
 	var vp := root.get_viewport_rect().size
 	var ins := Layout.insets
 	var edge := 8.0 if Layout.phone else 16.0
 	var area := Rect2(ins.x + edge, ins.y + edge, vp.x - ins.x - ins.z - 2.0 * edge, vp.y - ins.y - ins.w - 2.0 * edge)
+	_fit_start(area, _start_taken(), Layout.phone and Layout.landscape)
+
+
+func _fit_start(area: Rect2, taken: Array[Rect2], try_side: bool) -> void:
+	var t := _start.get_node("StartName") as Label
+	var sub := _start.get_node("StartLine") as Label
 	var most := area.size.x
 	sub.autowrap_mode = TextServer.AUTOWRAP_OFF
 	sub.custom_minimum_size.x = 0.0
@@ -1090,7 +1106,6 @@ func _place_start() -> void:
 		sub.custom_minimum_size.x = most
 		sub.size.x = most
 	sub.update_minimum_size()
-	var taken := _start_taken()
 	var tries: Array[Vector2i] = []   # (letters in px, the most lines: 0 for one line only)
 	for px in range(START_SIZE, START_SMALLEST - 1, -1):
 		tries.append(Vector2i(px, 0))
@@ -1105,6 +1120,22 @@ func _place_start() -> void:
 		if tries[i].y > 0 and need > tries[i].y and tries[i].x > START_FLOOR:   # too many lines: smaller letters first
 			continue
 		var at: Variant = start_spot(_start.get_combined_minimum_size(), area, taken)
+		if at == null and i == tries.size() - 1 and try_side:
+			# A Watch button leaves too little height below the score on a narrow landscape phone.
+			# Find the free column beside the cards and wrap both lines to its width.
+			var left := area.position.x
+			var right := area.end.x
+			var mid := area.get_center()
+			for rect: Rect2 in taken:
+				if rect.position.y > mid.y + 24 or rect.end.y < mid.y - 24:
+					continue
+				if rect.get_center().x < mid.x:
+					left = maxf(left, rect.end.x + START_GAP + 1.0)
+				else:
+					right = minf(right, rect.position.x - START_GAP - 1.0)
+			if right - left >= 160.0 and right - left < most:
+				_fit_start(Rect2(left, area.position.y, right - left, area.size.y), taken, false)
+				return
 		if at != null or i == tries.size() - 1:
 			_start.position = at if at != null else area.get_center() - _start.get_combined_minimum_size() / 2.0
 			_start.reset_size()

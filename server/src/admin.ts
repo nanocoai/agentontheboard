@@ -6,7 +6,7 @@
 // little script, no framework.
 import type { Office } from './office.ts';
 import { shell, TIME_FORMAT } from './pages.ts';
-import { brandLine, brandText, isSportWorld } from './brand.ts';
+import { brandLine, brandText, clubWord, speaksAsClub } from './brand.ts';
 import type { Viewer } from './types.ts';
 import { merge, type Overrides } from './config.ts';
 import { SERVER_VERSION } from './config.ts';
@@ -464,12 +464,13 @@ async function load() {
 `;
 
 /** The admin page: the office's page frame (pages.ts: its style, light and dark, and a script with the response's
- *  nonce). The script fills the page from /admin/api/state and sends the edits. A sport world's page names the world,
- *  not the product, and is the world's admin, not an office's (brand.ts). `hosted`: the world's people are kept at its
- *  hub (Runtime.peoplePage), and the page has the look of the hub's. */
+ *  nonce). The script fills the page from /admin/api/state and sends the edits. A club's or a classroom's page names
+ *  the world, not the product, and is the world's admin, not an office's (brand.ts); a classroom invites its class.
+ *  `hosted`: the world's people are kept at its hub (Runtime.peoplePage), and the page has the look of the hub's. */
 export function adminPage(nonce: string, world?: { office: { name: string }; world: { theme: string } }, hosted = false): string {
-  const sport = !!world && isSportWorld(world.world.theme);
+  const sport = !!world && speaksAsClub(world.world.theme);
+  const invite = world && clubWord(world.world.theme) === 'class' ? 'Invite your class' : 'Invite friends';
   // the world's name goes in as it is: a function's answer is never read for $& or $' (a string's would be)
-  const body = sport ? ADMIN_BODY.replace('<p class="brand">Agent Office</p>', () => brandLine(brandText(world))).replace('<h1>Office admin</h1>', '<h1>Admin</h1>').replace('<h2>Invite your team</h2>', '<h2>Invite friends</h2>') : ADMIN_BODY;
+  const body = sport ? ADMIN_BODY.replace('<p class="brand">Agent Office</p>', () => brandLine(brandText(world))).replace('<h1>Office admin</h1>', '<h1>Admin</h1>').replace('<h2>Invite your team</h2>', `<h2>${invite}</h2>`) : ADMIN_BODY;
   return shell({ title: sport ? `Admin · ${nameIn(world.office.name)}` : 'Office admin', nonce, look: hosted ? 'site' : undefined, css: ADMIN_CSS + WORLD_CSS, body, script: ADMIN_SCRIPT + WORLD_SCRIPT });
 }

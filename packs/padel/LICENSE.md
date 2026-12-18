@@ -1,11 +1,11 @@
 # Licence of the padel pack
 
-The padel pack is the open content of the padel world: the padel club (the layout `padel_club`) and the tool that builds it.
+The padel pack contains the original padel club (`padel_club`) and Marina Padel (`marina`).
 
 | Part | Licence |
 |---|---|
-| Code: `client/tools/build_padel_club.gd`, which builds the club, `client/tools/padel_art.gd`, which draws its own textures, and any script or shader in this pack | Apache-2.0 |
-| Our art: the club in `club/` (the scene, its meshes and materials, the textures drawn by code, the baked light, `layout.json`, `navigation.json`), `pack.json` | CC-BY-4.0 |
+| Code in `client/tools/build_padel_club.gd`, `client/tools/padel_art.gd`, `client/tools/build_marina.gd` and `client/tools/marina_art.gd`, plus any script or shader in this pack | Apache-2.0 |
+| Our art in `club/` and `marina/` (scenes, meshes, materials, textures drawn by code, baked light, layouts and navigation) and `pack.json` | CC-BY-4.0 |
 | Third-party inputs: `sources/` and `assets/` (see "CC0 inputs" below) | CC0-1.0 |
 
 `pack.json` says the same in `license` (default `CC-BY-4.0`, with `files` for the CC0 folders).
@@ -21,6 +21,10 @@ Licence texts: Apache-2.0 at https://www.apache.org/licenses/LICENSE-2.0, CC-BY-
 ## The club
 
 Two padel courts (glass at both ends, wire mesh at the sides, blue turf, lines, the net, LED floodlights), the terrace with its lounge under a pergola and string lights, the bar and the clubhouse, the club corner with the shop's kiosk and the club board, benches, the scoreboard, the players' bags by the benches, hedges, plants and trees. They are our own work: `client/tools/build_padel_club.gd` builds every model from code (boxes, cylinders, planes and leaf cards), draws its own textures from the CC0 inputs below (the turf from Grass 005's fibres in the courts' blue, the grass's grain, the courts' glass, the grain of the paints and the fabrics, the leaves' sprays cut from Island Tree 01's, the lit rooms behind the windows) or from nothing (the wire mesh, the net, the lamps' glow), and bakes the day's and the evening's light. The club uses no third-party meshes or fonts. The people in it are the default pack's cast (`packs/default`).
+
+## Marina Padel
+
+Marina Padel uses the original courts, club buildings, navigation and baked lighting. The waterfront, palm trees, striped parasols, yachts, lighthouse, hillside town, match arena, robot fans and wave texture are original work generated with `client/tools/build_marina.gd` and `client/tools/marina_art.gd`. The new layout has no additional third-party inputs.
 
 ## CC0 inputs
 

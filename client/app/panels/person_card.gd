@@ -94,6 +94,13 @@ func build() -> void:
 	prow.add_child(dot)
 	prow.add_child(pres)
 	body.add_child(prow)
+	# in a living club (the padel club's life; never the office): how sharp practice keeps them (ClubLife)
+	var sharp := ClubLife.card_line(person)
+	if not sharp.is_empty():
+		var sl := Ui.label(sharp, "Muted", true)
+		sl.name = "Sharpness"
+		sl.add_theme_font_size_override("font_size", 13)
+		body.add_child(sl)
 	# XP
 	var xp := int(s.get("xp", 0))
 	var next: Variant = lvl.get("next_xp")

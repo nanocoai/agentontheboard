@@ -14,6 +14,8 @@ uniform float lower_to = 0.0;
 uniform float lower_mix : hint_range(0.0, 1.0) = 1.0;
 uniform float roughness : hint_range(0.0, 1.0) = 0.3;
 uniform float feather = 0.02;
+// Self-lit displays can keep their painted highlights under a desk lamp or in shade.
+uniform float display_glow : hint_range(0.0, 1.0) = 0.0;
 
 vec4 tile(float idx, vec2 uv) {
 	float col = mod(idx, grid.x);
@@ -29,6 +31,7 @@ void fragment() {
 	float w = smoothstep(split_v - feather, split_v + feather, uv.y);
 	vec4 c = mix(up, lo, w);
 	ALBEDO = c.rgb;
+	EMISSION = c.rgb * display_glow;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = roughness;

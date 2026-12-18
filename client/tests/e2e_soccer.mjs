@@ -3,7 +3,7 @@
 // (server/src/main.ts; teams, bots and a calendar slot, spec/docs/matches.md), the test identity provider
 // (server/tools/dev-issuer.ts, here signing in Alice, an admin) and the app as Alice, headless, as a debug build (the
 // editor binary) with --e2e-soccer (SoccerE2E). After an import of the client project and `pnpm install` in server/:
-//   node client/tests/e2e_soccer.mjs [--godot path/to/Godot] [--keep]
+//   node client/tests/e2e_soccer.mjs [--godot path/to/Godot] [--summit] [--keep]
 //
 // The office has three people and 5 a side: a small world, so its second side is all bots. It checks, from the app's
 // milestones and the office's feed:
@@ -35,7 +35,7 @@ import { parseArgs } from 'node:util';
 
 const CLIENT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SERVER = resolve(CLIENT, '..', 'server');
-const { values: opt } = parseArgs({ options: { godot: { type: 'string' }, keep: { type: 'boolean', default: false } } });
+const { values: opt } = parseArgs({ options: { godot: { type: 'string' }, summit: { type: 'boolean' }, keep: { type: 'boolean', default: false } } });
 const GODOT = opt.godot || process.env.GODOT || 'godot';
 const SPEC = 'agent-office-feed/0.1';
 const TOTAL_LIMIT_MS = 11 * 60_000;
@@ -109,7 +109,8 @@ async function office(issuerUrl) {
   const day = DAYS[new Date(Date.now() + 2 * 86_400_000).getUTCDay()];
   const person = (id, name, cast, email) => ({ id, kind: 'human', name, avatar: { cast }, ...(email ? { identities: { email } } : {}) });
   writeFileSync(join(dir, 'office.yaml'), JSON.stringify({   // YAML reads JSON
-    office: { id: 'e2e-soccer', name: 'Test Club', timezone: 'UTC', theme: 'soccer' },
+    office: { id: 'e2e-soccer', name: 'Test Club', timezone: 'UTC', theme: 'soccer',
+      ...(opt.summit ? { layout: { ref: 'soccer:summit' } } : {}) },
     people: [person('alice', 'Alice Example', 'default:bot-mint', 'alice@example.com'),
       person('bob', 'Bob Example', 'default:bot-coral'), person('carol', 'Carol Example', 'default:bot-sky')],
     sources: [],
@@ -173,7 +174,7 @@ function app(name, args) {
   execFileSync('/usr/bin/security', ['unlock-keychain', '-p', pw, keychain]);
   keychains.push(keychain);
   const report = join(work, `${name}.jsonl`);
-  const p = start(GODOT, ['--headless', '--max-fps', '60', '--path', CLIENT, '--', ...args, '--test-browser',
+  const p = start(GODOT, ['--headless', '--max-fps', '60', '--path', CLIENT, '--', ...args, '--test-browser', ...(opt.summit ? ['--test-venue'] : []),
     `--keychain=${keychain}`, `--e2e-report=${report}`], { env: { ...process.env, HOME: home } }, `${name}.log`);
   const milestones = () => {
     const out = [];
@@ -283,6 +284,8 @@ async function main() {
   if (!check(card?.next === w0.next.id && card.at === w0.next.at && card.head === 'NEXT MATCH'
     && card.teams.join() === [w0.next.home.name, w0.next.away.name].join() && card.in_card === true,
   "the stadium's match card shows the server's next match, with the Watch button in it", JSON.stringify(card) + failed())) return;
+
+  if (opt.summit) check(!!(await alice.waitFor(named('venue_opened', m => m.layout === 'soccer:summit'))), 'Summit Stadium opened');
 
   // 2. Play now: the match is live on the server, and in the app
   const now = await act(url, aliceT, { type: 'play_now' });

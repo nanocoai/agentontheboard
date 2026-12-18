@@ -2,7 +2,8 @@
 class_name SchoolBoard
 extends Node3D
 ## The words the classroom shows on its walls (SchoolWorld), from the feed (SchoolFeed), at the layout's signs:
-##   whiteboard   the day's date, "Today's tasks" and the day's tasks in marker colours, each with its stars
+##   whiteboard   the day's date, "Today's tasks" and the day's tasks in marker colours, each with its stars; while the
+##                class lives (SchoolCrowd), at its foot what the class practised today (set_practised), with no number
 ##   star_chart   the children's names in the chart's left column, one a row, in the class's order
 ## The words are drawn as the office draws its signs (OfficeDressing): the app's own font, no light of their own; they
 ## dim with the room in the evening (set_evening), as the board under them does in its baked light.
@@ -14,6 +15,12 @@ const HEAD_INK := Color("#e2557f")
 const TASK_INKS := [Color("#7a4fc9"), Color("#2f9d63"), Color("#e07b28")]
 ## The star chart's ink.
 const CHART_INK := Color("#4a4458")
+## What the class practised, at the whiteboard's foot (set_practised): its ink, and its words for each practice
+## (LifePlan.CLASS_ORDER).
+const PRACTISED_INK := Color("#2f9d63")
+const PRACTICE_WORDS := {"read": "reading", "write": "writing", "explain": "explaining at the board", "paint": "painting",
+	"draw": "drawing", "plant": "looking after our plant", "bunny": "looking after the bunny", "keys": "music",
+	"jumps": "star jumps"}
 ## The star chart's grid (tools/school_art.gd _star_chart, a 512 px picture): its first row's top, the rows' height and
 ## count, and the names column's left and right, in the picture's pixels.
 const CHART_PX := 512.0
@@ -33,6 +40,7 @@ var _chart_size := Vector2(1.4, 1.4)
 var _inked: Array = []      ## [node, colour]: everything written, with its colour by day
 var _night := 0.0
 var _sig := ""              ## what was last written (to skip writing the same again)
+var _practised: Array = []  ## what the class practised today (set_practised), in LifePlan.CLASS_ORDER
 
 
 func build(layout: Dictionary) -> void:
@@ -63,7 +71,7 @@ func refresh() -> void:
 	var names := PackedStringArray()
 	for id in kids:
 		names.append(Words.name_of(id))
-	var sig := JSON.stringify([SchoolFeed.day_words(), tasks, names])
+	var sig := JSON.stringify([SchoolFeed.day_words(), tasks, names, _practised])
 	if sig == _sig:
 		return
 	_sig = sig
@@ -75,6 +83,28 @@ func refresh() -> void:
 		_clear(_chart)
 		_write_chart(names)
 	set_evening(_night)
+
+
+## What the class practised today, for the whiteboard's foot (SchoolCrowd: the practices the class spent the most time
+## on, in LifePlan.CLASS_ORDER): "Today we practised reading, music and star jumps". [] for none (before any practice
+## today, or with the class's life off).
+func set_practised(spots: Array) -> void:
+	if spots == _practised:
+		return
+	_practised = spots.duplicate()
+	refresh()
+
+
+## The line at the whiteboard's foot for these practices, or "" for none.
+static func practised_line(spots: Array) -> String:
+	var said := PackedStringArray()
+	for k: Variant in spots:
+		if PRACTICE_WORDS.has(String(k)):
+			said.append(String(PRACTICE_WORDS[String(k)]))
+	if said.is_empty():
+		return ""
+	var all := said[0] if said.size() == 1 else ", ".join(said.slice(0, said.size() - 1)) + " and " + said[said.size() - 1]
+	return "Today we practised " + all
 
 
 ## The evening comes or goes (EveningCycle: 0 by day, 1 in the evening): the words dim with the room.
@@ -120,6 +150,9 @@ func _write_board(tasks: Array[Dictionary]) -> void:
 		y -= h * 0.19
 	if tasks.is_empty():
 		_ink(_text(_board, "No tasks today: read a book you love!", h * 0.08, w * 0.9, Vector2(left, y), true), TASK_INKS[0])
+	var done := practised_line(_practised)
+	if not done.is_empty():
+		_ink(_text(_board, done, h * 0.06, w * 0.94, Vector2(left, -h * 0.455), true), PRACTISED_INK)
 
 
 func _write_chart(names: PackedStringArray) -> void:

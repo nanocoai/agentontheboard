@@ -373,6 +373,45 @@ test('without the pages\' client the office offers the apps only, as before', as
   } finally { await k.close(); }
 });
 
+test('the admin page connects to this office and to where it signs in only: the issuer, and the token endpoint the provider names', async () => {
+  const connect = async (k: Kit): Promise<string> => {
+    const r = await k.b.req(`${PUBLIC}/admin`);
+    assert.equal(r.status, 200);
+    return /connect-src ([^;]+);/.exec(r.headers.get('content-security-policy') || '')?.[1] || '';
+  };
+  for (const [tokenAt, want] of [['', `'self' ${LOGIN}`], ['https://tokens.example.test', `'self' ${LOGIN} https://tokens.example.test`]]) {
+    const k = await oidcOffice({ play: false });
+    try {
+      k.idp.tokenAt = tokenAt;   // a provider whose tokens come from another host: the page trades its code there
+      assert.equal(await connect(k), want);
+      assert.equal(await connect(k), want, 'with the document kept');
+    } finally { await k.close(); }
+  }
+  // the provider out of reach before the office read its document: the issuer, and the page says so when it signs in
+  const k = await oidcOffice({ play: false });
+  try {
+    await k.idp.stop();
+    assert.equal(await connect(k), `'self' ${LOGIN}`);
+  } finally { await k.close(); }
+  // a provider that does not answer: the page comes after 2 seconds, not after the whole read (10 seconds), with the
+  // issuer only; the read goes on, and the document that comes later is kept for the next load
+  const slow = await oidcOffice({ play: false });
+  let answer = (): void => {};
+  try {
+    slow.idp.tokenAt = 'https://tokens.example.test';
+    slow.idp.metaWait = new Promise<void>((ok) => { answer = ok; });
+    const t0 = Date.now();
+    assert.equal(await connect(slow), `'self' ${LOGIN}`);
+    assert.ok(Date.now() - t0 < 6_000, `the page came after ${Date.now() - t0} ms`);
+    answer();
+    const want = `'self' ${LOGIN} https://tokens.example.test`;
+    let got = '';
+    for (let i = 0; i < 50 && got !== want; i++) got = await connect(slow);
+    assert.equal(got, want, 'the document that came later');
+    assert.equal(slow.idp.calls.filter((c) => c === '/.well-known/openid-configuration').length, 1, 'one read');
+  } finally { answer(); await slow.close(); }
+});
+
 test('a confidential pages\' client says who it is with its secret, from the environment', async () => {
   process.env.TEST_WEB_SECRET = 'made-up-web-secret';
   const k = await oidcOffice({ auth: { web_client_secret_env: 'TEST_WEB_SECRET' } });

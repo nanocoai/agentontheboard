@@ -1,0 +1,96 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://packs/padel/marina/arena.res" id="1_ykowd"]
+[ext_resource type="ArrayMesh" path="res://packs/padel/marina/coast.res" id="2_3voxh"]
+[ext_resource type="ArrayMesh" path="res://packs/padel/marina/beacon.res" id="3_4vusr"]
+[ext_resource type="ArrayMesh" path="res://packs/padel/marina/arena_glints.res" id="4_xb277"]
+[ext_resource type="ArrayMesh" path="res://packs/padel/marina/palm.res" id="5_7b5bl"]
+[ext_resource type="ArrayMesh" path="res://packs/padel/marina/parasol.res" id="6_ckgg3"]
+[ext_resource type="ArrayMesh" path="res://packs/padel/marina/spinnaker.res" id="7_d80wu"]
+[ext_resource type="ArrayMesh" path="res://packs/padel/marina/sail.res" id="8_g5c33"]
+
+[node name="Arena_marina" type="Node3D" unique_id=265027695]
+
+[node name="Harbour" type="Node3D" parent="." unique_id=72445314]
+
+[node name="Terrace" type="MeshInstance3D" parent="Harbour" unique_id=410004953]
+gi_mode = 0
+mesh = ExtResource("1_ykowd")
+
+[node name="Village" type="MeshInstance3D" parent="Harbour" unique_id=859521561]
+transform = Transform3D(0.72, 0, 0, 0, 0.72, 0, 0, 0, 0.72, 8, -1.25, 0)
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("2_3voxh")
+
+[node name="Beacon" type="MeshInstance3D" parent="Harbour" unique_id=732141286]
+transform = Transform3D(0.4122834, 0, -0.08013978, 0, 0.42, 0, 0.08013978, 0, 0.4122834, 9.75, -1.25, -13.6)
+gi_mode = 0
+mesh = ExtResource("3_4vusr")
+
+[node name="Glints" type="MeshInstance3D" parent="Harbour" unique_id=396483949]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.25, 0)
+visible = false
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("4_xb277")
+
+[node name="Palm0" type="MeshInstance3D" parent="Harbour" unique_id=1036625073]
+transform = Transform3D(0.2154727, 0, 0.5920063, 0, 0.63, 0, -0.5920063, 0, 0.2154727, -8.1, 0, -2)
+gi_mode = 0
+mesh = ExtResource("5_7b5bl")
+
+[node name="Palm1" type="MeshInstance3D" parent="Harbour" unique_id=425673584]
+transform = Transform3D(-0.7583019, 0, -0.13370913, 0, 0.77, 0, 0.13370913, 0, -0.7583019, 8.05, 0, -3)
+gi_mode = 0
+mesh = ExtResource("5_7b5bl")
+
+[node name="Palm2" type="MeshInstance3D" parent="Harbour" unique_id=1429873553]
+transform = Transform3D(0.48034307, 0, -0.22398767, 0, 0.53, 0, 0.22398767, 0, 0.48034307, -9, 0, 3)
+gi_mode = 0
+mesh = ExtResource("5_7b5bl")
+
+[node name="Palm3" type="MeshInstance3D" parent="Harbour" unique_id=1427679882]
+transform = Transform3D(-2.4915492e-08, 0, -0.57, 0, 0.57, 0, 0.57, 0, -2.4915492e-08, 9, 0, 3)
+gi_mode = 0
+mesh = ExtResource("5_7b5bl")
+
+[node name="Shade4" type="MeshInstance3D" parent="Harbour" unique_id=1573902048]
+transform = Transform3D(0.4494329, 0, 0.5752478, 0, 0.73, 0, -0.5752478, 0, 0.4494329, -7.55, 0, -5.18)
+gi_mode = 0
+mesh = ExtResource("6_ckgg3")
+
+[node name="Shade5" type="MeshInstance3D" parent="Harbour" unique_id=81254832]
+transform = Transform3D(0.30851132, 0, 0.6616047, 0, 0.73, 0, -0.6616047, 0, 0.30851132, 7.55, 0, -5.18)
+gi_mode = 0
+mesh = ExtResource("6_ckgg3")
+
+[node name="Yacht6" type="MeshInstance3D" parent="Harbour" unique_id=506894403]
+transform = Transform3D(0.4800137, 0, 0.28842133, 0, 0.56, 0, -0.28842133, 0, 0.4800137, -6.3, -1.25, -12.9)
+gi_mode = 0
+mesh = ExtResource("7_d80wu")
+metadata/floating = true
+
+[node name="Yacht7" type="MeshInstance3D" parent="Harbour" unique_id=1130238385]
+transform = Transform3D(0.44946545, 0, -0.2808572, 0, 0.53, 0, 0.2808572, 0, 0.44946545, 5.4, -1.25, -14.2)
+gi_mode = 0
+mesh = ExtResource("8_g5c33")
+metadata/floating = true
+
+[node name="Yacht8" type="MeshInstance3D" parent="Harbour" unique_id=1641072618]
+transform = Transform3D(0.5444722, 0, 0.5444722, 0, 0.77, 0, -0.5444722, 0, 0.5444722, -13, -1.25, -18)
+gi_mode = 0
+mesh = ExtResource("8_g5c33")
+metadata/floating = true
+
+[node name="Yacht9" type="MeshInstance3D" parent="Harbour" unique_id=2132482069]
+transform = Transform3D(-0.22258438, 0, 0.8306962, 0, 0.86, 0, -0.8306962, 0, -0.22258438, 16, -1.25, -16)
+gi_mode = 0
+mesh = ExtResource("7_d80wu")
+metadata/floating = true
+
+[node name="Yacht10" type="MeshInstance3D" parent="Harbour" unique_id=1107756837]
+transform = Transform3D(-0.30853805, 0, 0.36770132, 0, 0.48, 0, -0.36770132, 0, -0.30853805, 0.5, -1.25, -21.2)
+gi_mode = 0
+mesh = ExtResource("7_d80wu")
+metadata/floating = true

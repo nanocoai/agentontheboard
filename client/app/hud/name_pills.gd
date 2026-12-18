@@ -31,6 +31,9 @@ const STATE_WORDS := {
 }
 
 var office: Node
+## A world can choose a quieter set of labels. The selected person and active speakers always keep theirs.
+var shows_name: Callable
+var style_name: Callable   ## optional world colours, applied after the standard state and wait indicators
 var apart := false                ## the names keep off each other (a sport world)
 var pressed := ""                 ## who was pressed last ("": nobody yet),
 var at_ball := ""                 ## and who has the ball in the match on the pitch, or had it last (SoccerLive): their
@@ -270,6 +273,8 @@ func refresh() -> void:
 		p["bot"] = id.begins_with("bot:") or String(Feed.person(id).get("kind", "")) == "agent"
 		var n: NamePlaces.Name = _places.names.get(id)
 		(p["root"] as Control).modulate.a = float(p["alpha"]) * (n.here if n != null and n.here > 0.0 else 1.0)
+		if style_name.is_valid():
+			style_name.call(p, you, col)
 		(p["root"] as Control).tooltip_text = _title(id, longest)
 		(p["root"] as Control).reset_size()
 
@@ -350,7 +355,8 @@ func _process(delta: float) -> void:
 		var p: Dictionary = _pills[id]
 		var root := p["root"] as Control
 		var c: Node3D = office.characters.get(id)
-		if c == null:
+		if c == null or (shows_name.is_valid() and (not c.visible or (id != pressed and not _talking.has(id)
+				and not shows_name.call(id)))):
 			root.visible = false
 			continue
 		var h := float(c.def.get("height_m", 1.4)) if "def" in c else 1.4

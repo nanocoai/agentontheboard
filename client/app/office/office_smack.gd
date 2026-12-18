@@ -293,7 +293,7 @@ func _approach(s: Dictionary, stand: Vector3) -> void:
 	a.rush = 1.0
 	s["ph"] = "wind"
 	s["t"] = 0.0
-	s["head"] = v.head_top()
+	s["head"] = v.head_top() * v.scale.y
 	var to := v.global_position - a.global_position
 	a.face_dir = atan2(to.x, to.z)
 	a.settle_turn = true
@@ -529,7 +529,7 @@ func _impact(s: Dictionary) -> void:
 		total += absi(int(e["points"]))
 		vis = vis and bool(e["vis"])
 	st["cd"] = _t + COOLDOWN_S
-	var head_y := float(s["head"]) if float(s["head"]) > 0.0 else v.head_top()
+	var head_y := float(s["head"]) if float(s["head"]) > 0.0 else v.head_top() * v.scale.y
 	var head := v.global_position + Vector3(0, head_y, 0)
 	var big := mini(4, n - 1)
 	var rig := office.camera_rig

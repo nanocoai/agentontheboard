@@ -420,6 +420,12 @@ func _start() -> void:
 	var page := InviteLink.parse(InviteLink.app_link("https://hub.example.com/i/AbCd-1234_5678xy"))
 	_eq(InviteLink.start_step(page, last, false), "ask", "a hub's invite in the app's link asks, and does not reopen the last")
 	_eq(InviteLink.start_step(page, {}, false), "ask", "and with no last office")
+	# an app that opens a world's demo at a start with no world (--start-demo: the owner's school app, the classroom's)
+	_eq(InviteLink.start_step(none, {}, false, true), "demo", "--start-demo, no link, no last office: the demo")
+	_eq(InviteLink.start_step(none, last, false, true), "reopen", "--start-demo with a last office: it reopens, no demo")
+	_eq(InviteLink.start_step(other, {}, false, true), "ask", "--start-demo with an invite link: the link asks, no demo")
+	_eq(InviteLink.start_step(bad, {}, false, true), "ask", "--start-demo with a bad link: it says why, no demo")
+	_eq(InviteLink.start_step(none, {}, true, true), "none", "--start-demo with --connect: the connect screen")
 	# a link while the app runs (main.gd on_link)
 	var here := "https://office.example.com"
 	var asked := "https://other.example.com"   # the office an open question asks about

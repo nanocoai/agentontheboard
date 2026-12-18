@@ -33,7 +33,7 @@ var world: SportWorld
 var _place: Dictionary = {}      ## person id -> the place they are in (or walking to)
 var _spot: Dictionary = {}       ## person id -> {position, facing, pose, key, turned (_facing)}
 var _taken: Dictionary = {}      ## spot key ("warmup:3") -> person id
-var _held: Dictionary = {}       ## person id -> true while the match view has them
+var _held: Dictionary = {}       ## person id -> who holds them ({"match": true}, {"life": true}): hold_for
 var _walking: Dictionary = {}    ## person id -> true while they walk to their place
 var _beat_in: Dictionary = {}    ## person id -> seconds to their next small beat
 var _zzz_in: Dictionary = {}
@@ -148,26 +148,51 @@ func remove(id: String) -> void:
 
 ## The match view takes these people (they leave the crowd's places; it moves them itself).
 func hold(ids: Array) -> void:
+	hold_for(ids, "match")
+
+
+## Who takes these people: "match" (a match view: hold), or "life" (court 2's practice in a club's life: LifeCrowd).
+## Each gives back only its own (release_for): a person goes back to their place once nobody holds them.
+func hold_for(ids: Array, by: String) -> void:
 	for id: Variant in ids:
 		var c := _char(String(id))
 		if c == null:
 			continue
-		_held[String(id)] = true
+		var h: Variant = _held.get(String(id))
+		var holders: Dictionary = h if h is Dictionary else {}
+		holders[by] = true
+		_held[String(id)] = holders
 		_free_spot(String(id))
 		_place.erase(String(id))
+		_walking.erase(String(id))   # their walk stops here
 		c.stop_act()
 		c.walk_to(PackedVector3Array())
 
 
-## The match view gives these people back: they walk to their places.
+## The match view gives these people back: they walk to their places (once nobody else holds them).
 func release(ids: Array) -> void:
+	release_for(ids, "match")
+
+
+## `by` gives these people back (hold_for): they walk to their places once nobody else holds them.
+func release_for(ids: Array, by: String) -> void:
 	for id: Variant in ids:
-		_held.erase(String(id))
+		var h: Variant = _held.get(String(id))
+		var holders: Dictionary = h if h is Dictionary else {}
+		holders.erase(by)
+		if holders.is_empty():
+			_held.erase(String(id))
 	refresh()
 
 
 func is_held(id: String) -> bool:
 	return _held.has(id)
+
+
+## Whether `by` ("match", "life") holds this person.
+func held_by(id: String, by: String) -> bool:
+	var h: Variant = _held.get(id)
+	return h is Dictionary and (h as Dictionary).has(by)
 
 
 ## A seat on a bench for the match view's substitutes: `team` 0 (home) or 1 (away), `i` the substitute's number;
@@ -514,6 +539,21 @@ func welcome(id: String) -> void:
 	await _wait(0.5)
 	if _ok(c) and not near.is_empty() and not _held.has(id):
 		_hello(id, c)
+
+
+## Whether someone is awake: they do not doze, nor stand there quietly while they are away.
+func awake(id: String) -> bool:
+	var c := _char(id)
+	return c != null and not c.asleep and (not _is_gone(id) or String(_place.get(id, "")) == "front")
+
+
+## Nobody who dozes says "Zzz…" for at least `seconds`, and one that shows now goes: something happens here.
+func hush(seconds: float) -> void:
+	for id: String in world.characters:
+		var c := _char(id)
+		if c != null and c.asleep:
+			_zzz_in[id] = maxf(float(_zzz_in.get(id, 0.0)), randf_range(seconds, seconds + 5.0))
+			world.float_text.unsay(c)
 
 
 ## One of the athletes' lines for a place or a moment (SportWorld.crowd_lines), or "" when there is none.

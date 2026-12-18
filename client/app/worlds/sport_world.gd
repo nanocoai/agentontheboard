@@ -60,9 +60,7 @@ func _ready() -> void:
 	await Packs.wait_for(_cast_packs())
 	var jobs := _viewer_first(_character_jobs(world_people()))
 	await _floors_loaded(floor_paths)
-	var primer := PipelineWarmer.prime(get_world_3d().scenario)
-	await _settle_shader_groups()
-	PipelineWarmer.unprime(primer)
+	await _prime_renderer()
 	if _warm_up:
 		floors_root.visible = false
 	_instance_floors(floor_paths)
@@ -86,6 +84,9 @@ func _ready() -> void:
 			extras.visible = true
 	await _settle_shader_groups()
 	await _before_shown()
+	for n: Node in find_children("NearLeaves", "", true, false):   # the plants' two kinds of materials, also lit
+		if n is NearLeaves:
+			await (n as NearLeaves).warm(camera_rig.camera, evening, _evening_lamps())
 	for job: Dictionary in jobs:
 		_request(job["path"])
 	Bench.milestone("characters_loading", {"count": jobs.size()})
@@ -140,6 +141,7 @@ func _ready() -> void:
 	Quality.watch(self)
 	_built = true
 	people_ready.emit()
+	_warm_people()   # (it goes on over the next frames)
 	sync_people()
 	crowd_ready.emit()
 	for then: Callable in _when_in.values():
@@ -151,6 +153,51 @@ func _ready() -> void:
 ## frames), after the floors and _build_world's extras are in: nothing here. SoccerWorld builds its evening's shaders.
 func _before_shown() -> void:
 	pass
+
+
+## The lamps the evening turns on besides the cycle's own (EveningCycle.warm_lamps' `more`): none here. SoccerWorld's
+## club lamps.
+func _evening_lamps() -> Array:
+	return []
+
+
+## The web build's shaders for the people under the evening's lamps, built once they have landed (they drop in from
+## above the view, where nothing of them is drawn), and not in the frame where the evening starts: one mesh at a time,
+## for the people in view (EveningCycle.warm_meshes: on screen, a frame that builds all of theirs would be a hitch).
+## Each person's mesh with its own materials: one mesh wears other materials on each person (their colours, their
+## racket's finish), and where they stand decides which lamps reach them, which the shader is built for too.
+## Every sport world does so (the soccer club, the padel club and the school); the office does not.
+func _warm_people() -> void:
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility" or DisplayServer.get_name() == "headless":
+		return   # (as warm_meshes: there it does nothing)
+	while _people_dropping():
+		await get_tree().process_frame
+	var cam := get_viewport().get_camera_3d()
+	var seen := {}
+	var meshes: Array = []   # of the people in view (a shader is built only where it is drawn)
+	for c: Variant in characters.values():
+		if not is_instance_valid(c) or (cam != null and not cam.is_position_in_frustum((c as Node3D).global_position)):
+			continue
+		for mi: MeshInstance3D in (c as Node).find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null or not mi.is_visible_in_tree():
+				continue
+			var key: Array = [mi.mesh]   # the mesh with the materials it wears here
+			for i in mi.mesh.get_surface_count():
+				key.append(mi.get_active_material(i))
+			if not seen.has(key):
+				seen[key] = true
+				meshes.append(mi)
+	await ($Evening as EveningCycle).warm_meshes(meshes, _evening_lamps())
+
+
+## Whether one of the people still drops in: _warm_people asks in each frame until they have landed, so this walks the
+## keys (characters.values() and a function to ask with would both be new in each frame).
+func _people_dropping() -> bool:
+	for id: Variant in characters:
+		var c: Variant = characters[id]
+		if is_instance_valid(c) and (c as OfficeCharacter).dropping():
+			return true
+	return false
 
 
 ## Whether everyone is in place (crowd_ready has been sent): a match view waits for it.
@@ -389,6 +436,17 @@ func take_line(who: Node3D, text: String, secs: float, height: float) -> bool:
 func hud_boxes() -> Array[Rect2]:
 	var none: Array[Rect2] = []
 	return world_hud.boxes() if is_instance_valid(world_hud) else none
+
+
+## The name pills of these people where they show now (global boxes): names that something big keeps clear of
+## (GoalWord.names).
+func name_boxes(ids: PackedStringArray) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var shown := pills.shown_rects() if pills != null else {}
+	for id in ids:
+		if shown.has(id):
+			out.append(shown[id])
+	return out
 
 
 ## Where the bubble of `who` saying `text` may go (FloatText.say's shift, in pixels), or null when no place is free:

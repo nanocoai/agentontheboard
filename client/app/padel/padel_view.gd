@@ -4,7 +4,8 @@ extends Control
 ## back glass, a mesh side wall and a low glass rail in front), on a wooden floor under string lights, with a crowd
 ## on both sides, a coffee machine, a water cooler, plants and the commentary desk (the reference game's room).
 ## The two players are the office's own characters, in what they wear, with their rackets; the ball has its shadow
-## and its trail (flames when it is on fire). Its own 3D world in a viewport the size of the window.
+## and its trail (flames when it is on fire), and where it comes down the court has a mark for who plays (PadelMark).
+## Its own 3D world in a viewport the size of the window.
 ##
 ## Court units → metres: x along the court (KX), y across it (KZ), z up (KY). The camera stands on the near side,
 ## so the court runs left to right on the screen, as in the reference game.
@@ -120,6 +121,7 @@ const TURN_KEEP := 0.4
 const TURN_RATE := 750.0 * PI / 180.0
 const BULBS := ["#ffd66b", "#f4b9a0", "#a9cde6", "#9cc39a"]
 const PackIndex := preload("res://app/office/pack_index.gd")
+const Marina := preload("res://app/worlds/padel/marina.gd")
 
 var vp: SubViewport
 var cam: Camera3D
@@ -127,12 +129,15 @@ var world: Node3D
 var crowd: PadelCrowd
 var particles: PadelParticles
 var players: Array[Dictionary] = []     ## per sim player: {rig, tilt, char, racket, fallback, swing, mood, kind}
+var club_light: EveningCycle   ## the waterfront follows the light of the club the match opened from
+var marina := false
 var _tex: TextureRect
 var _env: Environment
 var _ball: MeshInstance3D
 var _ball_mat: StandardMaterial3D
 var _ball_glow: MeshInstance3D
 var _shadow: MeshInstance3D
+var _marks: Array[PadelMark] = []
 var _trail: MultiMesh
 var _trail_pts: Array[Vector3] = []
 var _trail_fire: Array[bool] = []
@@ -182,10 +187,21 @@ func _ready() -> void:
 	world = Node3D.new()
 	world.name = "Arena"
 	vp.add_child(world)
+	var venue := Marina.match_scene()
+	marina = venue != null
 	_build_environment()
-	_build_room()
+	if marina:
+		world.add_child(venue)
+		var sea := Marina.new()
+		world.add_child(sea)
+		sea.install(venue.get_node("Harbour") as Node3D, club_light)
+	else:
+		_build_room()
 	_build_court()
 	_build_ball()
+	for i in 2:   # always there (the shader catalogue sees them), and drawn where a game asks: show_marks
+		_marks.append(PadelMark.new(i))
+		world.add_child(_marks[i])
 	particles = PadelParticles.new()
 	particles.kx = KX
 	particles.ky = KY
@@ -194,7 +210,8 @@ func _ready() -> void:
 	crowd = PadelCrowd.new()
 	world.add_child(crowd)
 	# the near row sits low, close to the camera: heads and signs at the bottom of the picture, the court clear
-	crowd.build(-HALF_Z - 1.15, HALF_Z + 2.9, func(x: float) -> float: return (x - NX) * KX)
+	crowd.build(-HALF_Z - 1.15, HALF_Z + 2.9, func(x: float) -> float: return (x - NX) * KX,
+		Marina.fans() if marina else {})
 	cam = Camera3D.new()
 	cam.fov = VFOV
 	cam.near = 0.1
@@ -224,9 +241,15 @@ func _frame_camera() -> void:
 	_cam_dist = clampf(half_w / tan_h, CAM_NEAR, CAM_FAR)
 	var elev := deg_to_rad(27.0)
 	var target := Vector3(0.0, 0.55, 0.55)
+	if marina and not _narrow:
+		# Include the strip of water behind the bleachers. Keep the near corners in view as the ball moves.
+		_cam_dist += 2.25
+		elev = deg_to_rad(26.0)
+		target = Vector3(0, 1.26, 0.15)
 	var pos := target + Vector3(0.0, sin(elev), cos(elev)) * _cam_dist
 	_cam_base = Transform3D(Basis.looking_at(target - pos, Vector3.UP), pos)
 	cam.transform = _cam_base
+	_fit_marks()
 
 
 static func at(x: float, y: float, z := 0.0) -> Vector3:
@@ -238,6 +261,7 @@ static func at(x: float, y: float, z := 0.0) -> Vector3:
 func _on_quality(_level: String) -> void:
 	Quality.apply_viewport(vp)
 	Quality.apply_env(_env)
+	_fit_marks()
 
 
 func _build_environment() -> void:
@@ -287,6 +311,9 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 40.0
 	sun.light_volumetric_fog_energy = 0.0
 	world.add_child(sun)
+	if marina:
+		Marina.match_light(_env, sun, club_light.m if club_light != null else 0.0)
+		return
 	# ceiling lamps over the court: soft pools of light and a little haze in the beams
 	for i in 3:
 		var s := SpotLight3D.new()
@@ -557,8 +584,8 @@ func _build_court() -> void:
 	turf.normal_scale = 0.35
 	turf.uv1_scale = Vector3(6, 3, 1)
 	var g := Gradient.new()
-	g.set_color(0, Color("74a9d2"))
-	g.set_color(1, Color("5f97c2"))
+	g.set_color(0, Color("008cb1") if marina else Color("74a9d2"))
+	g.set_color(1, Color("184a9b") if marina else Color("5f97c2"))
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	gt.fill_from = Vector2(0, 0)
@@ -593,6 +620,8 @@ func _build_court() -> void:
 		_box(Vector3(0.05, 0.004, HALF_Z * 2), Vector3(xx, 0.062, 0), line_m, false)
 	# the faint words on the turf (a club's own: WorldWords.PADEL_TURF)
 	var says: Array = WorldWords.PADEL_TURF if WorldWords.is_club() else ["AGENT", "OFFICE", "PADEL", "OPEN"]
+	if marina:
+		says = ["MARINA", "CLUB", "PADEL", "OPEN"]
 	for w: Array in [[says[0], -1, -0.3], [says[1], -1, 0.3], [says[2], 1, -0.3], [says[3], 1, 0.3]]:
 		var l := Label3D.new()
 		l.text = String(w[0])
@@ -653,7 +682,7 @@ void fragment() {
 
 func _glass_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.8, 0.92, 0.97, 0.16)
+	m.albedo_color = Color(0.4, 0.87, 0.94, 0.13) if marina else Color(0.8, 0.92, 0.97, 0.16)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.04
 	m.metallic = 0.1
@@ -669,7 +698,7 @@ func _glass_mat() -> StandardMaterial3D:
 
 
 func _build_walls() -> void:
-	var frame := _solid(Color("2f3e4a"), 0.35, 0.6)
+	var frame := _solid(Color("194757") if marina else Color("2f3e4a"), 0.35, 0.6)
 	# the back glass at both ends (it lights up where the ball hits it)
 	for side: float in [-1.0, 1.0]:
 		var gm := _glass_mat()
@@ -741,6 +770,15 @@ func _build_ball() -> void:
 	_ball_mat.emission_enabled = true
 	_ball_mat.emission = Color("9fbf10")
 	_ball_mat.emission_energy_multiplier = 0.55
+	if marina:
+		# A lob crosses white sails and the crowd. Give the ball a fine ink edge on those backgrounds.
+		var edge := StandardMaterial3D.new()
+		edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edge.cull_mode = BaseMaterial3D.CULL_FRONT
+		edge.albedo_color = Color("10314b")
+		edge.grow = true
+		edge.grow_amount = 0.013
+		_ball_mat.next_pass = edge
 	_ball.material_override = _ball_mat
 	_ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(_ball)
@@ -885,6 +923,25 @@ func setup_players(sim: PadelSim, office: Node = null) -> void:
 	_let_go_from(Vector3.ZERO, Vector3.ZERO, BALL_LET_GO)
 	_fx_wait.clear()
 	crowd.set_names(sim.players[0].name, sim.players[1].name)
+
+
+## Marks the court where the next ball comes down, for these players of the match (PadelGame.marks_for).
+func show_marks(of: Array[int]) -> void:
+	for m in _marks:
+		m.on = of.has(m.player)
+	_fit_marks()
+
+
+## The mark of a player of the match.
+func mark_of(i: int) -> PadelMark:
+	return _marks[i]
+
+
+## The marks' lines go by the picture's own pixels: fewer than the screen's where the graphics level draws fewer.
+func _fit_marks() -> void:
+	var tall := maxf(1.0, vp.size.y * vp.scaling_3d_scale)
+	for m in _marks:
+		m.fit(Layout.ratio() * vp.scaling_3d_scale, 2.0 * _cam_dist * tan(deg_to_rad(VFOV) * 0.5) / tall)
 
 
 ## A person's character, as the office shows it (its cast, or the office's stand-in; in a sport world an athlete, one
@@ -1180,8 +1237,9 @@ static func _rig_scale(c: OfficeCharacter) -> float:
 
 ## Draws the match as it is now. `real_dt`: seconds since the last frame (animations). `foresee`: strokes start ahead of
 ## their hits (_sync_player); not where this screen does not run the match's rules (a live match's guest: its ball
-## leaves as the host's word comes) or the match does not go on (the leave dialog).
-func sync(sim: PadelSim, real_dt: float, foresee := true) -> void:
+## leaves as the host's word comes) or the match does not go on (the leave dialog). `real_ball`: the ball the marks go by,
+## where it is not the one drawn (a live match's guest: PadelLive.ball).
+func sync(sim: PadelSim, real_dt: float, foresee := true, real_ball: PadelSim.Ball = null) -> void:
 	_t += real_dt
 	if sim.state != _last_state:
 		if sim.state == "end":
@@ -1221,6 +1279,8 @@ func sync(sim: PadelSim, real_dt: float, foresee := true) -> void:
 		_trail_fire.clear()
 		_trail.visible_instance_count = 0
 	_sparks(sim, show_ball)
+	for m in _marks:
+		m.follow(sim, real_ball if real_ball != null else b, real_dt)
 	# the coffee mug
 	_mug.visible = not sim.mug.is_empty()
 	if _mug.visible:
@@ -1826,6 +1886,14 @@ func to_screen(world_pos: Vector3) -> Vector2:
 
 func behind(world_pos: Vector3) -> bool:
 	return cam.is_position_behind(world_pos)
+
+
+## Where a court point shows on this control as the camera at rest shows it (_cam_base: no smash's shake, no step
+## closer), for what must hold still while the camera shakes (the finger pad of an upright phone: PadelPad).
+func at_rest(world_pos: Vector3) -> Vector2:
+	var eye := _cam_base.affine_inverse() * world_pos   # in the camera's own space
+	var clip := cam.get_camera_projection() * Vector4(eye.x, eye.y, eye.z, 1.0)
+	return Vector2(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5) * size
 
 
 ## The court point (reference-game units) under a point of this control, on the ground; null when it misses.

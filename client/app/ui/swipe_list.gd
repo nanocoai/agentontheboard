@@ -10,6 +10,8 @@ extends ScrollContainer
 ##   does not feel the finger until it lifts where it came down, and then gets a click there.
 ## - A box that is a button calls Sheet.on_tap.
 ## A finger that comes down while the list still runs on stops it, and presses nothing.
+## In a phone's browser a text field that waited takes the focus as the finger lifts, not a frame later: the browser opens
+## its keyboard only inside the touch (_type_now).
 ## A mouse changes nothing: only a finger's mouse copy (DEVICE_ID_EMULATION) is looked at.
 
 const SLOP := 12.0     ## how far a finger may stray in a tap (points); further is a swipe
@@ -37,9 +39,11 @@ func _input(event: InputEvent) -> void:
 	if mb == null or mb.device != InputEvent.DEVICE_ID_EMULATION or mb.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var press := _press
+	var waited := _waits.duplicate()
 	_feel()
 	if not mb.pressed:
-		if press != null and not _swiped and not mb.canceled and mb.position.distance_to(press.position) < SLOP:
+		if press != null and not _swiped and not mb.canceled and mb.position.distance_to(press.position) < SLOP \
+				and not _type_now(waited, press.position):
 			_click.call_deferred(press)
 	elif _meant(mb.position):
 		var on := runs()
@@ -95,6 +99,49 @@ func _feel() -> void:
 			c.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 	_waits.clear()
 	_press = null
+
+
+## A phone's browser opens its keyboard only for a field that takes the focus inside the touch (Layout.browser_keyboard;
+## an iPhone), and the click for what waited comes a frame later: a text field that waited under the finger (a number's
+## too, but not its arrows) takes the focus now, with its caret where the finger was (at the end of a one-line field), and
+## gets no click. True when one did.
+func _type_now(waited: Array[Control], at: Vector2) -> bool:
+	if not Layout.browser_keyboard:
+		return false
+	for w in waited:
+		if not is_instance_valid(w) or not w.is_visible_in_tree():
+			continue
+		var c: Control = (w as SpinBox).get_line_edit() if w is SpinBox else w
+		var line := c as LineEdit
+		var long := c as TextEdit
+		if not _over(c, at) or not (line != null and line.editable or long != null and long.editable):
+			continue
+		if line != null:
+			line.caret_column = line.text.length()
+		else:
+			var lc := long.get_line_column_at_pos(Vector2i(c.get_global_transform_with_canvas().affine_inverse() * at), true)
+			long.set_caret_line(lc.y)
+			long.set_caret_column(lc.x)
+		if not c.has_focus():
+			c.grab_focus()   # the field asks for the keyboard as it takes the focus
+		elif DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):   # it has the focus, its keyboard went
+			_show_keyboard(c)
+		return true
+	return false
+
+
+## What a text field asks for as it takes the focus: the keyboard, with the field's text and caret.
+static func _show_keyboard(c: Control) -> void:
+	var line := c as LineEdit
+	if line != null:
+		DisplayServer.virtual_keyboard_show(line.text, line.get_global_rect(),
+			int(line.virtual_keyboard_type) as DisplayServer.VirtualKeyboardType, line.max_length, line.caret_column)
+		return
+	var long := c as TextEdit
+	var caret := long.get_caret_column()
+	for i in long.get_caret_line():
+		caret += long.get_line(i).length() + 1
+	DisplayServer.virtual_keyboard_show(long.text, long.get_global_rect(), DisplayServer.KEYBOARD_TYPE_MULTILINE, -1, caret)
 
 
 ## A click where the finger tapped, as a mouse's, for what waited.

@@ -28,6 +28,9 @@ const ROOM_GAP := 6.0              ## points between a framed room and the HUD's
 
 @onready var camera: Camera3D = $Camera3D
 
+## Set before setup when the entrance has to stay on an open side of a room.
+var intro_distance := INTRO_DIST
+var intro_yaw := INTRO_YAW
 var tv := false
 var following: Node3D = null       ## the person the camera follows, or null
 var room_view := ""                ## a room close-up ("room_meeting", …), or ""
@@ -297,8 +300,8 @@ func _place(dt: float) -> void:
 		dist = float(at["dist"])
 	if now < _intro:
 		var k := _ease_io(now / _intro)
-		dist = lerpf(INTRO_DIST, dist, k)
-		yaw += (1.0 - k) * INTRO_YAW
+		dist = lerpf(intro_distance, dist, k)
+		yaw += (1.0 - k) * intro_yaw
 	if tv:
 		pass   # always the whole building: no close-ups
 	elif not room_view.is_empty() and following == null:

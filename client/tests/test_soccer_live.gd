@@ -4,11 +4,12 @@ extends Node
 ## (PitchWay) cross its rail once, high enough, and go through no goal and no dugout. A match that starts while the club
 ## is open: everyone cheers in that frame; its players leave the crowd and run on from where they stand (SoccerRunOn)
 ## before all of it is planned, with no jump, and from then on they are where the plan has them at the server's clock,
-## also when it jumps; their name pills, a press on them and Follow go with them; who watches cheers at a goal. The watch
+## also when it jumps; their name pills, a press on them and Follow go with them; who watches cheers at a goal; the
+## referee's whistles are heard at the kickoffs, at half time and at the end, none that the clock jumped past. The watch
 ## takes the match over as it is and gives it back, and another match watched meanwhile never shows two. At the end, when
 ## another match starts, when the feed loses it, when a player leaves the club: nobody is lost and nothing stays on the
 ## pitch. The club opened during a match looks at its pitch, and the players come in there. No work while the pitch is
-## not to be seen.
+## not to be seen, and none once the app quits.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_soccer_live.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -20,6 +21,7 @@ var _verbose := OS.get_environment("TEST_VERBOSE") == "1"
 var world: SoccerWorld
 var live: SoccerLive
 var _frame_at := 0.0   ## when the last frame was worked out (s): a busy computer's frames are long
+var _sounds: Array = []   ## what was heard (Sfx.played): [name, the club's match time then]
 
 
 func _process(_delta: float) -> void:
@@ -28,11 +30,16 @@ func _process(_delta: float) -> void:
 
 func _ready() -> void:
 	_check(Feed.load_file(SOCCER_DEMO) == OK, "the soccer demo feed loads")
+	_life_off()
+	var sound := Sfx.on
+	Sfx.on = true   # (the engine's dummy driver: nothing is heard)
+	Sfx.played.connect(func(n: String) -> void: _sounds.append([n, live._t if live != null and live.tl != null else NAN]))
 	_plan_in_pieces()
 	if await _open_club():
 		_ways()
 		_in_time()
 		await _starts()
+		await _quits()
 		await _people()
 		await _goal()
 		await _watched()
@@ -40,6 +47,7 @@ func _ready() -> void:
 		await _out_of_sight()
 		await _leaves()
 		await _next_one()
+		await _whistles()
 		await _ends()
 		await _again_at_once()
 		await _on_a_phone()
@@ -51,8 +59,19 @@ func _ready() -> void:
 		world.queue_free()
 		await _frames(3)
 	await _opened_during_it()
+	Sfx.on = sound
 	print("test_soccer_live: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])
 	AppQuit.quit(get_tree(), 1 if _failed > 0 else 0)
+
+
+## The club's life off (the feed's idle_trips false): everyone where presence puts them, as these checks expect
+## (test_soccer_life has the life, with a match and the watch).
+static func _life_off() -> void:
+	var s: Dictionary = Feed.snapshot.duplicate(true)
+	var f: Dictionary = s["office"].get("features", {})
+	f["idle_trips"] = false
+	s["office"]["features"] = f
+	Feed.apply_snapshot(s)
 
 
 func _check(ok: bool, what: String) -> bool:
@@ -321,6 +340,7 @@ func _starts() -> void:
 	var rig := world.camera_rig as WorldCamera
 	var views := {}   # the views while the match is being made
 	var stood := {}
+	_sounds.clear()
 	_feed_live(_match("wm_one", 0.0))
 	var cheers := world.characters.values().filter(func(c: OfficeCharacter) -> bool: return c.act == "cheer").size()
 	_check(cheers == world.characters.size(), "a match starts: everyone in the club cheers in that frame (%d of %d)" % [cheers, world.characters.size()])
@@ -362,10 +382,26 @@ func _starts() -> void:
 					who = live.plan.players[r.i].id
 			last[r.i] = p
 	_check(jump < 0.1, "nobody jumps on their way (%.2f m too far in a frame, %s)" % [jump, who])
+	var heard := _whistled()
+	_check(heard.size() == 1 and heard[0][0] == "sc_whistle" and float(heard[0][1]) >= ro.ball_t - 0.001 and float(heard[0][1]) < ro.ball_t + 0.25,
+		"the referee's whistle as its ball comes into play after the run-on (%s; its ball at %.2f)" % [heard, ro.ball_t])
 	await _frames(5)
 	_at_the_clock("on the pitch")
 	_check(await _until(func() -> bool: return live.plan.made, 30.0), "the rest of it is planned while it plays")
 	_check(views.keys() == ["default"] and rig.view_id == "broadcast" and rig.next_view() == "default", "the camera goes with them, from the overview to the broadcast view (%s), and the view button back" % [views.keys()])
+
+
+## Once the app quits, the match does nothing more in a frame (SoccerLive._process, AppQuit.quitting): its clock stands
+## and nothing more of it is planned or made. A test's own way back: it goes on as before.
+func _quits() -> void:
+	var t := live._t
+	var made_to := live.plan.made_to
+	AppQuit.quitting = true
+	await _frames(3)
+	var stood := live._t == t and live.plan.made_to == made_to
+	AppQuit.quitting = false
+	_check(stood, "an app that quits: the club's match does nothing more in a frame (its clock %.2f -> %.2f s)" % [t, live._t])
+	_check(await _until(func() -> bool: return live._t > t, 5.0), "and goes on when the app goes on")
 
 
 ## The run-on, worked out ahead: everyone's way, and the ball's.
@@ -454,21 +490,157 @@ func _people() -> void:
 		"the others stay in the crowd (%s)" % [watching])
 
 
-func _goal() -> void:
-	var goals := live.tl.goals()
-	var next := goals.filter(func(m: SoccerTimeline.Moment) -> bool: return m.t > _clock() + 2.0 + SoccerLive.JUMP)
-	if not _check(not next.is_empty(), "the match has a goal to come"):
-		return
-	var at: float = (next[0] as SoccerTimeline.Moment).t
-	var watching := world.characters.keys().filter(func(who: String) -> bool: return not _players().has(who))
-	_later(at - _clock() - 2.0)
+## The goal of this match that falls next: the clock is `before` seconds (and up to one more) short of it, the crowd idle.
+func _up_to_a_goal(before := 1.5) -> SoccerTimeline.Moment:
+	var goals := live.tl.goals().filter(func(m: SoccerTimeline.Moment) -> bool: return m.t > _clock() + before + 1.0 + SoccerLive.JUMP)
+	if not _check(not goals.is_empty(), "the match has a goal to come"):
+		return null
+	var m: SoccerTimeline.Moment = goals[0]
+	_later(m.t - _clock() - before - 1.0)
 	await _frames(2)
-	for id: String in watching:
+	for id: String in world.characters:
 		_person(id).stop_act()
-	await _until(func() -> bool: return live._t > at, 5.0)
-	await _frames(1)
-	_check(watching.all(func(id: String) -> bool: return _person(id).act == "cheer"), "a goal: everyone who watches cheers (%s)" % [watching])
+	return m
+
+
+## Where the middle of that goal's crossbar is on the screen.
+func _bar_on_screen(m: SoccerTimeline.Moment) -> Vector2:
+	var g := live.plan.goal_of(m.side, m.t)
+	return world.camera_rig.camera.unproject_position(live.view.to_global(Vector3(g.x, live.plan.goal_h, g.y)))
+
+
+func _plain(text: String) -> String:
+	for mark: String in [WorldWords.FSI, WorldWords.PDI, WorldWords.LRM]:
+		text = text.replace(mark, "")
+	return text
+
+
+## A goal, in the very frame in which the ball is in: "GOAL!" over that goal with the scorer and the score, whoever is
+## awake in the stand jumps, who dozes sleeps on and says nothing for a while, and the crowd is heard; and then the arms of
+## the whole side are up.
+func _goal() -> void:
+	var here: Dictionary = Feed.snapshot["presence"]
+	var watching: Array = world.characters.keys().filter(func(who: String) -> bool: return not _players().has(who))
+	if not _check(watching.size() >= 2, "some watch (%s)" % [watching]):
+		return
+	# one of them dozes in the stand, the others are awake
+	var dozes := String(watching[0])
+	var gone := here.duplicate(true)
+	for id: String in watching:
+		gone[id] = {"state": "offline" if id == dozes else "around"}
+	Feed.apply_update({"replace": {"presence": gone}})
+	_check(await _until(func() -> bool: return _person(dozes).asleep, 20.0), "%s is away and dozes in the stand" % dozes)
+	var rig := world.camera_rig as WorldCamera
+	var looked := rig.view_id
+	rig.view("broadcast")
+	await _frames(90)
+	var m := await _up_to_a_goal(3.0)
+	if m == null:
+		return
+	var sound := Sfx.on
+	Sfx.on = true
+	Sfx.play("open")
+	var voice := Sfx._next
+	world.crowd._zzz_in[dozes] = 60.0
+	_person(dozes).say("Zzz…", 9.0)
+	var before := _clock()
+	await _until(func() -> bool:
+		before = minf(before, live._t)
+		return live._t >= m.t or not live.word.now().is_empty(), 8.0)
+	var late := live._t - m.t
+	var n := live.word.now()
+	if _check(late >= 0.0 and not n.is_empty(), "\"GOAL!\" is there in the frame in which the ball is in (%.3f s after its time), not before" % late):
+		var by := live.tl.player(m.by)
+		var sc := live.tl.score_at(m.t)
+		_check([n.word, _plain(n.line)] == ["GOAL!", "%s  %d – %d" % ["You" if by.id == OfficeActions.me() else by.name.get_slice(" ", 0), sc[0], sc[1]]]
+			and n.colour == live.tl.teams[m.side].colour, "with the scorer, the new score and the side's colour (%s)" % _plain(n.line))
+		var bar := _bar_on_screen(m)
+		var r: Rect2 = n.rect
+		_check(r.end.y < bar.y and bar.y - r.end.y < 60.0 and bar.x > r.position.x and bar.x < r.end.x, "over that goal, its foot over the crossbar (%s, the crossbar at %s)" % [r, bar])
+		_check(world.hud_boxes().all(func(b: Rect2) -> bool: return not b.intersects(r)), "and clear of the cards and the buttons")
+		_word_lets_see(m)
+		_word_keeps_names(m)
+	var awake := watching.filter(func(id: String) -> bool: return id != dozes)
+	_check(awake.all(func(id: String) -> bool: return _person(id).act == "jump"), "who watches jumps, in that frame (%s)" % [awake])
+	_check(_person(dozes).act.is_empty() and _person(dozes).asleep, "who dozes sleeps on")
+	_check(Sfx._next == (voice + 1) % Sfx._players.size() and Sfx._players[voice].stream == Sfx._stream("sc_cheer"), "the crowd is heard")
+	Sfx.on = sound
+	var hops := {}
+	await _until(func() -> bool:
+		for r in live.view.rigs:
+			hops[r.i] = maxf(float(hops.get(r.i, 0.0)), r.tilt.position.y)
+		return live._t > m.t + 0.5, 5.0)
+	var down := PackedStringArray()
+	var away := PackedStringArray()
+	for r in live.view.rigs:
+		if live.plan.players[r.i].team == m.side and r.tree != null:
+			if live.plan.players[r.i].id != m.by and live.plan.vel(r.i, m.t).length() < 0.5 and live.plan.vel(r.i, m.t + 0.5).length() < 0.5 \
+					and (float(hops[r.i]) < 0.2 or cos(r.yaw) < 0.3):
+				away.append("%s: %.2f m, %.1f" % [live.plan.players[r.i].id, hops[r.i], cos(r.yaw)])
+			for arm: Array in [["armS", "hand"], ["cardS", "cards"]]:
+				var up := _bone_y(r.c, arm[1]) - _bone_y(r.c, arm[0])
+				if up < 0.1:   # (an arm is 0.24 m long)
+					down.append("%s's %s: %.2f" % [live.plan.players[r.i].id, arm[1], up])
+	_check(down.is_empty(), "0.5 s after it both arms of the whole side are up, the keeper's and the scorer's too (%s)" % [down])
+	_check(away.is_empty(), "who stood has jumped, their face half to the near side, where the cameras are (%s)" % [away])
+	_check(not world.float_text._items.any(func(it: Dictionary) -> bool: return it["follow"] == _person(dozes)), "the \"Zzz…\" over who dozes is gone")
+	world.crowd._zzz_in[dozes] = 0.5
+	SoccerLive.cheer(world, live._claimed.keys(), true)
+	_check(float(world.crowd._zzz_in[dozes]) >= SoccerLive.QUIET, "and the next one waits %.0f s at least" % SoccerLive.QUIET)
+	await _until(func() -> bool: return live.word.now().is_empty(), 5.0)
+	_check(live._t - m.t > 1.2 and live._t - m.t < 2.4 and not live.word.visible, "\"GOAL!\" is gone after %.1f s" % (live._t - m.t))
 	_at_the_clock("after a jump of the clock")
+	# a tab that slept: the clock is far past a goal at once
+	m = await _up_to_a_goal(3.0)
+	if m != null:
+		_later(m.t - _clock() + 4.0)
+		await _frames(1)
+		_check(live._t > m.t + 3.0 and live.word.now().is_empty() and not awake.any(func(id: String) -> bool: return _person(id).act == "jump"),
+			"a goal that fell while nobody looked (%.1f s ago): no \"GOAL!\", nobody jumps" % (live._t - m.t))
+	Feed.apply_update({"replace": {"presence": here}})
+	rig.view(looked)
+
+
+## "GOAL!" right after the goal `m`, wherever a card may be: the ball in the net and the scorer, now and while it is there,
+## are to be seen beside it.
+func _word_lets_see(m: SoccerTimeline.Moment) -> void:
+	var cam := world.camera_rig.camera
+	var by := live.plan.index_of(m.by)
+	var there := live.word.keep_off
+	var bad := PackedStringArray()
+	for card: bool in [false, true]:
+		var bar := _bar_on_screen(m)
+		live.word.keep_off = func() -> Array[Rect2]: return [Rect2(bar - Vector2(150, 400), Vector2(300, 392))] if card else []
+		live.word.say(live.tl, m, live.view.to_global(GoalWord.over(live.plan, m)), GoalWord.sights(live.plan, m, live.view))
+		var r: Rect2 = live.word.now().rect
+		for k in 4:
+			var t := m.t + k * 0.5
+			var p := live.plan.pos(by, t)
+			for c: Array in [["the scorer", Vector3(p.x, 0.9, p.y)], ["the ball", live.plan.ball(m.t)]]:
+				if r.has_point(cam.unproject_position(live.view.to_global(c[1]))):
+					bad.append("%s %.1f s after it%s" % [c[0], t - m.t, ", a card over the goal" if card else ""])
+	live.word.keep_off = there
+	live.word.say(live.tl, m, live.view.to_global(GoalWord.over(live.plan, m)), GoalWord.sights(live.plan, m, live.view))
+	_check(bad.is_empty(), "the ball in the net and the scorer are in sight beside it (%s)" % ", ".join(bad))
+
+
+## "GOAL!" keeps the scorer's name and the viewer's whole: the club tells it where their pills are (SportWorld.name_boxes).
+func _word_keeps_names(m: SoccerTimeline.Moment) -> void:
+	var me := OfficeActions.me()
+	var ids := PackedStringArray([m.by] if me.is_empty() or me == m.by else [m.by, me])
+	var shown := world.pills.shown_rects()
+	var want: Array[Rect2] = []
+	for id in ids:
+		if shown.has(id):
+			want.append(shown[id])
+	var r: Rect2 = live.word.now().rect
+	_check(shown.has(m.by) and live.word.names.is_valid() and live.word.names.call(ids) == want
+		and want.all(func(b: Rect2) -> bool: return not b.intersects(r)),
+		"and clear of the scorer's name and the viewer's (%s; the names at %s)" % [r, want])
+
+
+func _bone_y(c: OfficeCharacter, bone: String) -> float:
+	return c.skeleton.get_bone_global_pose(c.skeleton.find_bone(bone)).origin.y
 
 
 # --- the watch ------------------------------------------------------------------------------------------------------
@@ -495,6 +667,14 @@ func _watched() -> void:
 	await _frames(3)
 	_check(w._held.size() == _players().size() and _players().all(func(id: String) -> bool: return world.crowd.is_held(id) and not _person(id).visible),
 		"with its players (%d)" % w._held.size())
+	var tag: Dictionary = w.tags.drawn[0] if not w.tags.drawn.is_empty() else {}
+	var id := plan.players[int(tag.i)].id if not tag.is_empty() else ""
+	var want: Array[Rect2] = []
+	for t: Dictionary in w.tags.drawn:
+		if not tag.is_empty() and int(t.i) == int(tag.i):
+			want.append(t.rect)
+	_check(not want.is_empty() and w.word.names.call(PackedStringArray([id])) == want and w.word.names.call(PackedStringArray(["nobody"])).is_empty(),
+		"its \"GOAL!\" knows where its players' names are (%s)" % id)
 	await _close_watch(w)
 	_check(live.view == view and is_instance_valid(view) and live.watch == null, "it closes: the same match goes on in the club")
 	_at_the_clock("after the watch")
@@ -605,6 +785,30 @@ func _next_one() -> void:
 	var own := both.filter(func(id: String) -> bool: return Wear.worn_ref(_person(id), "shirt") == Wear.worn_ref(live.view.rigs[live.plan.index_of(id)].c, "shirt"))
 	var other := both.filter(func(id: String) -> bool: return Wear.worn_ref(_person(id), "shirt") != String(shirts[id]))
 	_check(both.size() >= 3 and own.size() == both.size() and other.size() >= 1, "who played in both gets this one's shirt to walk home in (%d of %d, %d not the same as before)" % [own.size(), both.size(), other.size()])
+
+
+## The whistles heard since _sounds was cleared: [name, match time].
+func _whistled() -> Array:
+	return _sounds.filter(func(s: Array) -> bool: return String(s[0]).begins_with("sc_whistle"))
+
+
+## The referee's whistles in the club, as in the watch: three at half time, one at the second half's kickoff and three at
+## the end, each in the frame in which the clock passes it; none for a moment that the clock jumped past.
+func _whistles() -> void:
+	for kind: String in ["half_time", "kickoff", "end"]:
+		var m: SoccerTimeline.Moment = null
+		for x in live.tl.moments:
+			if m == null and x.kind == kind and x.t > _clock() + 2.0:
+				m = x
+		if not _check(m != null, "%s is still to come" % {"half_time": "half time", "kickoff": "a kickoff", "end": "the end"}[kind]):
+			return
+		_sounds.clear()
+		_later(m.t - _clock() - 1.5)
+		await _until(func() -> bool: return live._t > m.t + 0.3, 6.0)
+		var want := "sc_whistle" if kind == "kickoff" else "sc_whistle3"
+		var heard := _whistled()
+		_check(heard.size() == 1 and heard[0][0] == want and float(heard[0][1]) >= m.t and float(heard[0][1]) < m.t + 0.25,
+			"%s: the whistle (%s) as the clock passes it at %.2f, and only that one (%s)" % [kind.replace("_", " "), want, m.t, heard])
 
 
 func _ends() -> void:

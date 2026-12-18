@@ -366,6 +366,15 @@ test('auth.github.add_members off: only people already in office.yaml get in', a
   } finally { await k.close(); }
 });
 
+test('the admin page of an office that is its own provider connects to itself only, at the address the apps sign in at', async () => {
+  const k = await appOffice();
+  try {
+    const r = await k.browser.req(`${k.base}/admin`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-security-policy') || '', new RegExp(`; connect-src 'self' ${k.base.replace(/[.]/g, '\\.')}; `));
+  } finally { await k.close(); }
+});
+
 test('auth.client_id names another app', async () => {
   const k = await appOffice({ auth: { client_id: 'northwind-office-app' } });
   try {

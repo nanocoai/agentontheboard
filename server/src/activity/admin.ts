@@ -66,7 +66,7 @@ const LABELS: Array<[string, string]> = [
 
 /** The card's script (in the admin page's script: el, act, api, msg and load are there). */
 export const WORLD_SCRIPT = `
-const WORLD_THEMES = { office: 'Office', soccer: 'Soccer', padel: 'Padel' };
+const WORLD_THEMES = { office: 'Office', soccer: 'Soccer', padel: 'Padel', school: 'Classroom' };
 const WORLD_LABELS = ${JSON.stringify(LABELS)};
 function renderWorld(s) {
   const w = s.world, card = $('worldcard');

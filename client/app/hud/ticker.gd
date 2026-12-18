@@ -1,20 +1,24 @@
 class_name Ticker
 extends VBoxContainer
-## The latest events at the bottom of the screen, newest last: LIVE (demo in the demo office, else how long ago),
-## who, what, and what it paid (+5 🪙); claps too (👏). Four lines at most (two on the phone layout, one on a phone
-## held sideways while a room is framed: HudRoom); each fades out after 10 s. While a room is framed, and on an upright
-## phone (fit: HudRoom), a line keeps to the ticker's width: its words are cut first, then a long name.
+## The latest events at the bottom of the screen, newest last: LIVE (demo in the demo office, else how long ago;
+## in a club a match's result that comes now says Result: the match is over), who, what, and what it paid (+5 🪙);
+## claps too (👏). Four lines at most (two on the phone layout, one on a phone held sideways while a room is framed:
+## HudRoom); each fades out after 10 s. While a room is framed, and on an upright phone (fit: HudRoom), a line keeps to
+## the ticker's width: its words are cut first, then a long name.
 
 const MAX := 4
 const SECONDS := 10.0
 const GIFT_RULES := ["welcome", "weekly", "hello", "match_won", "gift"]
 const NAME_MIN := 40.0     ## a name cut to fit (fit) keeps at least this wide (points)
+const RESULT := "Result"   ## a club's tag for a match's result that comes now, where other news has LIVE
 
 var max_lines := MAX
 var line_cap := 380.0      ## how wide a line's words may be before they are cut
 var align_left := false    ## lines keep to the left (the phone layout) instead of the middle
 var fit := false           ## lines keep to the ticker's width (width): a framed court keeps clear of it, and on an
                            ## upright phone a line ends inside the screen, and in a club beside the bar (HudRoom)
+var club := false          ## a club's ticker (WorldHud): a match's result that comes now is tagged RESULT, not LIVE,
+                           ## which read as if the match were still on (the office's lines keep LIVE)
 var _line_h := 28.0        ## a line's height: the tallest one so far (reserved_rect)
 
 
@@ -39,6 +43,8 @@ func add_event(ev: Dictionary, live: bool) -> void:
 	if not _shows(ev):
 		return
 	var tag := ("demo" if OfficeActions.local else "LIVE") if live else Words.since(String(ev.get("at", "")))
+	if tag == "LIVE" and club and String(ev.get("kind", "")) == "match_result":
+		tag = RESULT
 	var who := String(ev.get("actor", ""))
 	var text := Words.event_text(ev)
 	var targets: Variant = ev.get("targets", [])

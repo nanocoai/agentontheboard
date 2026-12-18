@@ -105,3 +105,23 @@ test('discovery: hub, the first page of the service that hosts the office, and i
     } finally { t.office.close(); }
   }
 });
+
+test('discovery: office.world.theme, the world\'s theme as the feed has it, for an invite\'s card before a sign-in', async () => {
+  const { discovery } = await import('../src/http.ts');
+  const { specErrors } = await import('./helpers.ts');
+  for (const [theme, want] of [
+    [undefined, 'office'],
+    ['padel', 'padel'],
+    ['soccer', 'soccer'],
+    [{ kind: 'soccer', accent: '#2e6fd8' }, 'soccer'],
+    [{ place: 'lab', seat: 'bench' }, 'office'],
+  ] as const) {
+    const t = testOffice(theme === undefined ? {} : { office: { theme } });
+    try {
+      const d = discovery(t.office, 'https://office.example.com') as { office: Record<string, unknown> };
+      assert.deepEqual(d.office.world, { theme: want }, JSON.stringify(theme));
+      assert.deepEqual(Object.keys(d.office).sort(), ['name', 'world'], 'nothing else of the world or its look');
+      assert.deepEqual(specErrors('discovery', d), [], JSON.stringify(theme));
+    } finally { t.office.close(); }
+  }
+});

@@ -136,6 +136,7 @@ func _form() -> void:
 	_minutes_box.max_value = ActivityApi.PROOF_MAX_MINUTES
 	_minutes_box.value = minutes
 	_minutes_box.suffix = "min"
+	_minutes_box.get_line_edit().virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER   # a phone's number pad
 	_minutes_box.custom_minimum_size.x = 120
 	_minutes_box.value_changed.connect(func(v: float) -> void: minutes = int(v))
 	mrow.add_child(_minutes_box)

@@ -51,8 +51,9 @@ var verbose := false
 
 const PEOPLE := ["ana", "ben", "cy", "dee", "eli", "fay", "gus", "hal", "ivy", "jo", "kit", "lu", "max", "ned"]
 ## Where the HUD's parts stand on a screen without a safe area, in its pixels (the 5-a-side match, seed 7, at play
-## and on its cards): where they stood before the HUD kept to a safe area (_safe_area). The score and the lines over
-## the controls are text: their height and their place across (the score's left edge, a line's middle) only.
+## and on its cards): where they stood before the HUD kept to a safe area (_safe_area); the end card beside who comes
+## together then (test_soccer_joy). The score and the lines over the controls are text: their height and their place
+## across (the score's left edge, a line's middle) only.
 const PLACES := {
 	Vector2i(1600, 900): {
 		"the score": Rect2(147.500, 22.500, 278.438, 92.812),
@@ -66,7 +67,7 @@ const PLACES := {
 		"the close button": Rect2(1334.375, 847.969, 118.125, 39.375),
 		"the lineups card": Rect2(335.938, 239.062, 928.125, 365.625),
 		"the half card": Rect2(364.062, 232.031, 871.875, 351.562),
-		"the end card": Rect2(364.062, 168.75, 871.875, 478.125),
+		"the end card": Rect2(885.625, 168.75, 675.0, 478.125),
 	},
 	Vector2i(844, 390): {
 		"the score": Rect2(139.250, 9.750, 120.656, 40.219),
@@ -80,7 +81,7 @@ const PLACES := {
 		"the close button": Rect2(653.562, 367.453, 51.188, 17.062),
 		"the lineups card": Rect2(220.906, 103.594, 402.188, 158.438),
 		"the half card": Rect2(233.094, 100.547, 377.812, 152.344),
-		"the end card": Rect2(233.094, 73.125, 377.812, 207.188),
+		"the end card": Rect2(534.438, 73.125, 292.5, 207.188),
 	},
 	Vector2i(412, 915): {
 		"the score": Rect2(9.694, 9.694, 119.965, 39.988),
@@ -94,7 +95,7 @@ const PLACES := {
 		"the close button": Rect2(351.412, 891.977, 50.894, 16.965),
 		"the lineups card": Rect2(6.059, 355.106, 399.882, 157.529),
 		"the half card": Rect2(18.176, 352.076, 375.647, 151.471),
-		"the end card": Rect2(18.176, 324.812, 375.647, 206.0),
+		"the end card": Rect2(18.176, 643.565, 375.647, 206.0),
 	},
 }
 
@@ -114,6 +115,7 @@ func _ready() -> void:
 		_watch({"size": size, "seed": 7}, "%d a side:" % size)
 	_watch({"match": engine}, "the engine's match:")
 	_no_athletes()
+	_goal_word(engine)
 	_live()
 	_step_back()
 	await _bar_tells_nothing()
@@ -121,8 +123,10 @@ func _ready() -> void:
 	_club()
 	_button(engine)
 	_tags()
+	_replay_names()
 	for n: String in ["sc_kick", "sc_whistle", "sc_whistle3", "sc_cheer"]:
 		_ok(ResourceLoader.exists("res://app/sound/wav/%s.wav" % n), "the match's sound %s is there" % n)
+	_loud()
 	await _closes_clean()
 	await _taps()
 	await _safe_area()
@@ -180,7 +184,8 @@ func _score_sign() -> void:
 	for c: Array in [["Home", "HOME"], ["Away", "AWAY"], ["Reds", "REDS"], ["Blues", "BLUES"], [" Lions ", "LIONS"],
 			["Millbrook", "MIL"], ["North End", "NE"], ["Team 1", "T1"], ["The  Old Boys", "TOB"]]:
 		_eq(SoccerTimeline.sign_name(c[0]), c[1], "the score sign: %s" % c[0])
-	var tl := SoccerTimeline.from_dict({"id": "m1", "home": {}, "away": {"name": "North End"}, "timeline": []})
+	var tl := SoccerTimeline.from_dict({"id": "m1", "home": {}, "away": {"name": "North End"}, "duration": 12.0,
+		"timeline": [{"t": 0.0, "minute": 0, "kind": "kickoff", "side": "home"}]})
 	_eq([tl.teams[0].short, tl.teams[1].short], ["HOME", "NE"], "the score sign: the match's teams")
 	var w := SoccerWatch.new()
 	w.tl = tl
@@ -526,8 +531,8 @@ func _watch(opts: Dictionary, tag: String) -> void:
 		w.seek(g.t)
 		score_ok = score_ok and w.hud.score_shown() == _count(tl, g.t)
 	_ok(score_ok, "%s the score shown is the goals up to the clock, each from its moment" % tag)
-	# play through the first goal: the crowd cheers, the scorer up close, then the slow replay while the clock waits,
-	# then on to the restart
+	# play through the first goal: "GOAL!" over it in the frame in which the ball is in, the crowd cheers, the scorer up
+	# close when the word is gone, then the slow replay while the clock waits, then on to the restart
 	if not goals.is_empty():
 		var g: SoccerTimeline.Moment = goals[0]
 		w.seek(g.t - 1.0)
@@ -538,6 +543,10 @@ func _watch(opts: Dictionary, tag: String) -> void:
 		var replay_shows := true
 		var held := true
 		var t_replay := -1.0
+		var said_at := -1.0
+		var said := ""
+		var said_secs := 0.0
+		var said_over := false   # the word over the close-up, or over a replay
 		var k_next := w._next_kickoff(g.t)
 		var steps := 0
 		while steps < 3000 and (w.t < k_next or w.in_replay()):
@@ -545,6 +554,13 @@ func _watch(opts: Dictionary, tag: String) -> void:
 			steps += 1
 			cheered = cheered or float(w.arena._cheer[g.side]) > 0.5
 			close = close or (w.director.shot == "close" and w.director.subject == w._plan_index(g.by))
+			var n := w.word.now()
+			if not n.is_empty():
+				if said_at < 0.0:
+					said_at = w.t
+					said = _plain(n.line)
+				said_secs += 1.0 / 30.0
+				said_over = said_over or w.in_replay() or w.director.shot == "close"
 			if w.in_replay():
 				if not replayed:
 					t_replay = w.t
@@ -552,6 +568,10 @@ func _watch(opts: Dictionary, tag: String) -> void:
 				held = held and absf(w.t - t_replay) < 0.001
 				replay_score = replay_score and w.hud.score_shown() == _count(tl, g.t)
 				replay_shows = replay_shows and w.shown >= g.t - SoccerWatch.REPLAY_BEFORE - 0.01 and w.shown <= g.t + SoccerWatch.REPLAY_AFTER + 0.01
+		var now := _count(tl, g.t)
+		_ok(said_at >= g.t and said_at < g.t + 1.0 / 30.0 + 0.001 and said.begins_with(_who(tl, g.by)) and said.ends_with("  %d – %d" % [now[0], now[1]]),
+			"%s a goal: \"GOAL!\" in the frame in which the ball is in, with the scorer and the score (%.3f s after it: %s)" % [tag, said_at - g.t, said])
+		_ok(said_secs > 1.3 and said_secs < 1.7 and not said_over, "%s for %.1f s, in the wide view, and not again in the replay" % [tag, said_secs])
 		_ok(cheered, "%s a goal: the scorer's fans cheer" % tag)
 		_ok(close, "%s the scorer up close" % tag)
 		_ok(replayed and replay_shows, "%s then the goal again, slower, from before it" % tag)
@@ -581,6 +601,81 @@ func _watch(opts: Dictionary, tag: String) -> void:
 		frames += 1
 		at += 0.25
 	_eq(frames, int(ceil((plan.t1 - plan.t0) / 0.25)), "%s the whole match draws" % tag)
+	w.queue_free()
+
+
+func _plain(text: String) -> String:
+	for mark: String in [WorldWords.FSI, WorldWords.PDI, WorldWords.LRM]:
+		text = text.replace(mark, "")
+	return text
+
+
+## How "GOAL!" names a player: "You", or their first name (the whole name starts with it too).
+func _who(tl: SoccerTimeline, id: String) -> String:
+	return "You" if id == OfficeActions.me() else tl.player(id).name.get_slice(" ", 0)
+
+
+## "GOAL!" in the watch on each kind of screen: over the goal, whole on the screen, clear of the score, the controls, the
+## lines and the caption; a pause holds it, a seek takes it away and brings none back, and who opens a live match just
+## after a goal gets none.
+func _goal_word(engine: Dictionary) -> void:
+	var w := SoccerWatch.new()
+	add_child(w)
+	w.open({"match": engine, "defer": false, "pause": true})
+	var goals := w.tl.goals()
+	for case: Array in [[Vector2(412, 915), 3, "an upright phone"], [Vector2(844, 390), 3, "a phone on its side"],
+			[Vector2(1600, 900), 1, "a desktop window"]]:
+		var sz: Vector2 = case[0]
+		w.vp.size = Vector2i(sz * float(case[1]))
+		for c: Control in [w.tags, w.word, w.captions, w.hud]:
+			_size(c, sz)
+		var off := 0.0
+		var bad := PackedStringArray()
+		for g in goals:
+			w.seek(g.t - 0.6)
+			w.paused = false
+			while w.t < g.t:
+				w._process(1.0 / 30.0)
+			w.paused = true
+			var held := w.word.now()
+			for i in 30:
+				w._process(0.1)
+			var n := w.word.now()
+			if n.is_empty() or n.age != held.age:
+				bad.append("%.1f: the pause does not hold it" % g.t)
+				continue
+			var r: Rect2 = n.rect
+			var at := w.plan.goal_of(g.side, g.t)
+			var bar := w.cam.unproject_position(w.view.to_global(Vector3(at.x, w.plan.goal_h, at.y))) * (sz.x / w.vp.size.x)
+			if not Rect2(Vector2.ZERO, sz).encloses(r):
+				bad.append("%.1f: not whole on the screen (%s)" % [g.t, r])
+			if Rect2(Vector2.ZERO, sz).has_point(bar):
+				off = maxf(off, (Vector2(clampf(bar.x, r.position.x, r.end.x), r.end.y) - bar).length() / minf(sz.x, sz.y))
+			for b in w._boxes():
+				if b.intersects(r):
+					bad.append("%.1f: over %s (%s)" % [g.t, b, r])
+		_ok(bad.is_empty() and off < 0.2, "\"GOAL!\" on %s, at %d goals: whole, clear of the score, the controls and the lines, and by its goal (%d %% of the shorter side away at most; %s)" % [
+			case[2], goals.size(), roundi(off * 100.0), "; ".join(bad)])
+	var g0: SoccerTimeline.Moment = goals[0]
+	w.seek(g0.t - 0.1)
+	_ok(w.word.now().is_empty(), "\"GOAL!\": a seek takes it away")
+	w.paused = false
+	w.seek(g0.t + 0.1)
+	for i in 5:
+		w._process(0.02)
+	_ok(w.word.now().is_empty(), "\"GOAL!\": a seek to just after a goal brings none")
+	w.queue_free()
+	w = SoccerWatch.new()
+	add_child(w)
+	w.open({"size": 5, "seed": 7, "defer": false, "pause": true})
+	g0 = w.tl.goals()[0]
+	w.queue_free()
+	w = SoccerWatch.new()
+	add_child(w)
+	w.open({"size": 5, "seed": 7, "live": true, "at": g0.t + 0.2, "defer": false})
+	for i in 5:
+		w._process(0.02)
+	_ok(w.word.now().is_empty() and w.t > g0.t, "\"GOAL!\": who comes in just after it gets none")
 	w.queue_free()
 
 
@@ -754,7 +849,7 @@ func _tags() -> void:
 				g = m
 				break
 		if g != null:
-			w.seek(g.t + 1.0)
+			w.seek(g.t + 2.0)
 			var close := w.tags.pills()
 			var named := 0
 			var right := not close.is_empty()
@@ -795,6 +890,43 @@ func _tags() -> void:
 	_eq(got, ["full", "first"], "tags at 5 a side: numbers and names in the wide view on a desktop window, first names on a phone")
 	_mine_in_the_watch(w5)
 	w5.queue_free()
+
+
+## In a goal's replay only the scorer keeps a name, so nothing lies over the shot and the ball; the others' come back with
+## the play.
+func _replay_names() -> void:
+	var w := SoccerWatch.new()
+	add_child(w)
+	w.open({"size": 5, "seed": 7, "defer": false, "pause": true})
+	var g: SoccerTimeline.Moment = w.tl.goals()[0]
+	for case: Array in [[Vector2(412, 915), 3, "an upright phone"], [Vector2(1600, 900), 1, "a desktop window"]]:
+		var sz: Vector2 = case[0]
+		w.vp.size = Vector2i(sz * float(case[1]))
+		_size(w.tags, sz)
+		_size(w.hud, sz)
+		w.seek(g.t + SoccerWatch.CELEBRATE - 0.2)
+		w.paused = false
+		var names := {}
+		var frames := 0
+		var with_name := 0
+		while frames < 600:
+			w._process(1.0 / 30.0)
+			if not w.in_replay():
+				if frames > 0:
+					break
+				continue
+			frames += 1
+			var pills := w.tags.pills()
+			for p: Dictionary in pills:
+				names[w.plan.players[int(p.i)].id] = String(p.text)
+			with_name += int(not pills.is_empty())
+		var pp: SoccerPlan.PlayerPlan = w.plan.players[w.plan.index_of(g.by)]
+		_ok(names.keys() == [g.by] and String(names[g.by]).begins_with(str(pp.number)) and with_name > frames * 0.8,   # (they may come into the picture a little later)
+			"a replay on %s: only the scorer has a name (%s, in %d of %d frames)" % [case[2], names, with_name, frames])
+		w.seek(w._next_kickoff(g.t) + 1.0)
+		_ok(w.tags.pills().size() > 1, "and then the others again (%d)" % w.tags.pills().size())
+		w.paused = true
+	w.queue_free()
 
 
 ## Whether no two of the pills that show a name (`names`: each player's) lie on each other by more than a hair.
@@ -1121,7 +1253,7 @@ func _club() -> void:
 		if not playing.has(id):
 			fan = club.characters[id]
 	w._cheer(0)
-	_ok(fan == null or fan.act == "cheer", "the club: the people who do not play cheer a goal")
+	_ok(fan == null or fan.act == "jump", "the club: the people who do not play jump at a goal")
 	var view := w.view
 	remove_child(w)
 	w.free()
@@ -1208,6 +1340,99 @@ static func shirt_look(c: OfficeCharacter) -> Dictionary:
 		return {}
 	var look: Variant = JSON.parse_string(ref.trim_prefix("match:"))
 	return look if look is Dictionary else {}
+
+
+## The match's sounds sit together, as a person hears them (the loudest 0.4 s of each): the referee's whistle, a pure
+## tone where the ear hears best, is no louder than the crowd at a goal, a kick is quieter than both, and a phone's small
+## speaker plays most of a kick (its thump alone is all under 200 Hz).
+func _loud() -> void:
+	var lu := {}
+	for n: String in ["sc_kick", "sc_whistle", "sc_whistle3", "sc_cheer"]:
+		lu[n] = loudest(samples("res://app/sound/wav/%s.wav" % n), 0.4)
+	_ok(lu["sc_whistle"] < lu["sc_cheer"] + 3.0 and lu["sc_whistle3"] < lu["sc_cheer"] + 3.0,
+		"the whistle is no louder than the crowd at a goal (%.1f, %.1f and %.1f LUFS)" % [lu["sc_whistle"], lu["sc_whistle3"], lu["sc_cheer"]])
+	_ok(lu["sc_kick"] < lu["sc_cheer"] - 4.0, "a kick is quieter (%.1f LUFS)" % lu["sc_kick"])
+	var phone := loudest(samples("res://app/sound/wav/sc_kick.wav"), 0.4, true)
+	_ok(phone > lu["sc_kick"] - 6.0, "a phone's small speaker plays most of a kick (%.1f LUFS of its %.1f)" % [phone, lu["sc_kick"]])
+
+
+## A 16-bit mono WAV file's samples and their rate: {s, rate}. The file itself, as the sound tool writes it
+## (client/tools/make-sounds.mjs): what the import keeps of it is compressed.
+static func samples(path: String) -> Dictionary:
+	var f := FileAccess.get_file_as_bytes(path)
+	var at := 12
+	var rate := 44100
+	var d := PackedByteArray()
+	while at + 8 <= f.size():
+		var size := f.decode_u32(at + 4)
+		var id := f.slice(at, at + 4).get_string_from_ascii()
+		if id == "fmt ":
+			rate = f.decode_u32(at + 12)
+		elif id == "data":
+			d = f.slice(at + 8, at + 8 + size)
+		at += 8 + size + (size & 1)
+	var s := PackedFloat64Array()
+	s.resize(d.size() / 2)
+	for i in s.size():
+		s[i] = d.decode_s16(i * 2) / 32768.0
+	return {"s": s, "rate": rate}
+
+
+## How loud the loudest `seconds` of a sound are as a person hears them: K-weighted (ITU-R BS.1770, the two filters for
+## any rate), in LUFS, a mono sound on both speakers. `phone`: through a phone's small speaker, which plays nothing
+## under about 400 Hz (two second-order high passes).
+static func loudest(sound: Dictionary, seconds: float, phone := false) -> float:
+	var rate := float(sound["rate"])
+	var n := int(roundf(seconds * rate))
+	var x := PackedFloat64Array()
+	x.resize(n)
+	x.append_array(sound["s"])
+	x.resize(x.size() + n)
+	if phone:
+		var w := TAU * 400.0 / rate
+		var al := sin(w) / 2.0 / 0.7071
+		var c := cos(w)
+		for _twice in 2:
+			x = _biquad(x, [(1.0 + c) / 2.0, -(1.0 + c), (1.0 + c) / 2.0], [1.0 + al, -2.0 * c, 1.0 - al])
+	var k := tan(PI * 1681.974450955533 / rate)
+	var q := 0.7071752369554196
+	var vh := pow(10.0, 3.999843853973347 / 20.0)
+	var vb := pow(vh, 0.4996667741545416)
+	x = _biquad(x, [vh + vb * k / q + k * k, 2.0 * (k * k - vh), vh - vb * k / q + k * k], [1.0 + k / q + k * k, 2.0 * (k * k - 1.0), 1.0 - k / q + k * k])
+	k = tan(PI * 38.13547087602444 / rate)
+	q = 0.5003270373238773
+	x = _biquad(x, [1.0 + k / q + k * k, -2.0 * (1.0 + k / q + k * k), 1.0 + k / q + k * k], [1.0 + k / q + k * k, 2.0 * (k * k - 1.0), 1.0 - k / q + k * k])
+	var e := 0.0
+	var most := 0.0
+	for i in x.size():
+		e += x[i] * x[i]
+		if i >= n:
+			e -= x[i - n] * x[i - n]
+		most = maxf(most, e)
+	return -0.691 + 10.0 * log(2.0 * most / n + 1e-12) / log(10.0)
+
+
+## A second-order filter: b and a as written, both divided by a[0] here.
+static func _biquad(x: PackedFloat64Array, b: Array, a: Array) -> PackedFloat64Array:
+	var b0: float = b[0] / a[0]
+	var b1: float = b[1] / a[0]
+	var b2: float = b[2] / a[0]
+	var a1: float = a[1] / a[0]
+	var a2: float = a[2] / a[0]
+	var y := PackedFloat64Array()
+	y.resize(x.size())
+	var x1 := 0.0
+	var x2 := 0.0
+	var y1 := 0.0
+	var y2 := 0.0
+	for i in x.size():
+		var v := b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+		x2 = x1
+		x1 = x[i]
+		y2 = y1
+		y1 = v
+		y[i] = v
+	return y
 
 
 func _ok(cond: bool, what: String) -> void:

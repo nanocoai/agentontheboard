@@ -26,7 +26,8 @@ const SAND := Color("e8d6bd")
 const PAPER := Color("fff4d6")
 const COINS := Color("a06d0c")
 const LINE := Color("e4d1b4")
-const SHADE := Color(0.168, 0.133, 0.106, 0.94)   ## under a screen that covers all: the court is a hint of itself
+const QUIET := Color("a8957e")   ## the words of a button that waits (a Rematch asked)
+const MARKS := "(marks)"   ## among the start's notes: the key to the marks on the court (PadelHud.mark_key)
 
 var hud: PadelHud
 var game: PadelGame
@@ -181,7 +182,7 @@ func _button(id: String, r: Rect2, title: String, sub := "", bg := CREAM, col :=
 
 
 func _shade() -> void:
-	hud.draw_rect(Rect2(hud._left(), hud._top(), hud._right() - hud._left(), hud._bottom() - hud._top()), SHADE)
+	hud.draw_rect(Rect2(hud._left(), hud._top(), hud._right() - hud._left(), hud._bottom() - hud._top()), Color(hud.shade, 0.94))
 
 
 ## The office's text for a key, without it ("O · challenge someone else", "← Office (Esc)").
@@ -271,7 +272,7 @@ func _menu() -> void:
 	var y := _head(keyless(hud._w("← Office (Esc)")), "PADEL CHALLENGE") + 4.0
 	var wide := w > h
 	var line := hud._w("Your agent vs a teammate's agent · %d coins each · winner takes the pot", [game.bet]) if game.bet > 0 else "Practice: no coins, nothing counts"
-	var rule := hud._w("Rule: only agents with a clean desk (0 waits on their owner) can play.")
+	var rule := hud._w("Rule: only agents with a clean desk (0 waits on their owner) can play.") if game.words.is_empty() else ""   # a club's practice has none
 	var modes := [["2p", "Two players", WorldWords.sentence("%s on the left, %s on the right" % [WorldWords.name_in(String(game.agent_of(game.me_id).get("name", "?"))),
 		WorldWords.name_in(String(game.agent_of(game.other_id("2p")).get("name", "?")))])],
 		["cpu", "Play vs CPU", WorldWords.sentence("You play %s" % WorldWords.name_in(String(game.agent_of(game.me_id).get("name", "?"))))],
@@ -282,7 +283,7 @@ func _menu() -> void:
 	if not wide:
 		y = _para(line, w * 0.5, y, w - 24.0, 13, 600, SAND) + 6.0
 	var rows := modes.size() + (1 if lends else 0)
-	var rule_h := hud._rows(rule, 12.5, 600, mid, 3).size() * 17.5 + 6.0
+	var rule_h := hud._rows(rule, 12.5, 600, mid, 3).size() * 17.5 + 6.0 if not rule.is_empty() else 0.0
 	# what is left for the cards (upright) or beside them (held sideways): the buttons with their second line, the rule
 	var under := 4.0 + TOUCH + APART   # the row under the cards that picks other players
 	var tall := 52.0
@@ -422,17 +423,25 @@ func _intro(sim: PadelSim) -> void:
 	var y := 8.0
 	_title("PADEL CHALLENGE", w * 0.5, y + 16.0, 26, w - 2.0 * (LEAVE_W + 2.0 * EDGE) if wide else w - 24.0)
 	y += 36.0
-	var rule := hud._w("Rule: you can only play with a clean desk (nobody is waiting on you)")
-	y = _para(rule, w * 0.5, y, w - 24.0 if not wide else w - 2.0 * (LEAVE_W + 2.0 * EDGE), 13, 600, SAND) + 6.0
+	if game.words.is_empty():   # in a club whoever plays may: its panel says the rest (PadelSheet.rule_text)
+		var rule := hud._w("Rule: you can only play with a clean desk (nobody is waiting on you)")
+		y = _para(rule, w * 0.5, y, w - 24.0 if not wide else w - 2.0 * (LEAVE_W + 2.0 * EDGE), 13, 600, SAND) + 6.0
 	y = maxf(y, TOUCH + 4.0) if wide else y
+	var grows := game.level_line()
+	if not grows.is_empty():   # the practice computer's level, where an office's card has its rule (a club's has none)
+		y = _para(grows, w * 0.5, y, w - 24.0, 13, 600, SAND) + 6.0
 	var notes: Array = [[game.intro_line(), 14, 700, PAPER]]
 	if game.bet > 0:
 		notes.append([hud._w("Loser's owner owes the winner's owner 1 PR review within 2h"), 13, 600, SAND])
 	if bool(sim.players[0].gear.get("loan", false)) or bool(sim.players[1].gear.get("loan", false)):
 		notes.append([hud._w("Nobody owns a racket yet: LOANERS for a try-out. Buy yours in the office shop to keep the edge."), 13, 600, PadelHud.GOLD])
+	if not game.marks_for().is_empty():
+		notes.insert(1, [MARKS, 13, 700, SAND])   # under the line that says how to play
+	elif game.helps and game.for_a_bet():
+		notes.insert(1, [PadelHud.NO_MARKS, 13, 700, SAND])
 	var under := 24.0   # "Tap to start"
 	for n: Array in notes:
-		under += _para_h(n[0], w - 24.0, n[1], n[2], 3) + 3.0
+		under += (float(n[1]) * 1.6 if n[0] == MARKS else _para_h(n[0], w - 24.0, n[1], n[2], 3)) + 3.0
 	var gap := 92.0 if wide else 48.0
 	var card := Vector2((w - 2.0 * EDGE - gap) * 0.5 if wide else w - 2.0 * EDGE, 0.0)
 	card.y = clampf((foot - y - under - 8.0 - (0.0 if wide else gap)) / (1.0 if wide else 2.0), 104.0, 168.0)
@@ -455,7 +464,11 @@ func _intro(sim: PadelSim) -> void:
 	y += card.y if wide else 2.0 * card.y + gap
 	y += 8.0
 	for n: Array in notes:
-		y = _para(n[0], w * 0.5, y, w - 24.0, n[1], n[2], n[3], 3) + 3.0
+		if n[0] == MARKS:
+			hud.mark_key(w * 0.5, y + float(n[1]) * 0.8, n[1], n[3], w - 24.0)
+			y += float(n[1]) * 1.6 + 3.0
+		else:
+			y = _para(n[0], w * 0.5, y, w - 24.0, n[1], n[2], n[3], 3) + 3.0
 	if t < 3.0 and game.can_skip_intro():
 		_t("Tap to start", w * 0.5, y + 10.0, 14, 800, Color("c9b394"))
 
@@ -535,6 +548,9 @@ func _result(sim: PadelSim) -> void:
 		for i in said.size():
 			said[i] = said[i].replace(" ", "\u00a0")   # a number stays on the line of its words
 		lines.append([" · ".join(said), 13, 600, BROWN, 3])
+	var next := game.next_line()   # after a club's practice: the next match's level
+	if not next.is_empty():
+		lines.append([next, 14, 800, COINS, 1])
 	var practice := not game.counts()
 	if not practice or game.mode == "demo":
 		lines.append([game.result_footer().trim_suffix(" · tap to go back"), 13, 700, BROWN, 2])
@@ -557,15 +573,18 @@ func _result(sim: PadelSim) -> void:
 	for l: Array in lines:
 		y = _para(l[0], x, y, room, l[1], l[2], l[3], l[4]) + 4.0
 	var buttons := [["menu", "Menu"], ["back", "Close"]]
-	if not practice:
+	if game.has_again():   # after a live match in a club: the same two again; while it waits for the other, quiet
+		buttons = [["again", "Asked" if game.again_waits() else "Rematch"], ["back", "Close"]]
+	elif not practice:
 		buttons = [["back", "Close"]]
 	elif game.mode != "demo":
 		buttons.push_front(["rematch", "Rematch"])
 	var bw := minf(150.0, (room - APART * (buttons.size() - 1)) / buttons.size())
 	var bx := x - (bw * buttons.size() + APART * (buttons.size() - 1)) * 0.5
 	for b: Array in buttons:
-		var first: bool = b[0] == "rematch"
-		_button(b[0], Rect2(bx, y + 2.0, bw, TOUCH), b[1], "", ACC if first else Color("f3e9db"), Color.WHITE if first else INK)
+		var first: bool = b[0] == "rematch" or b[0] == "again" and not game.again_waits()
+		_button(b[0], Rect2(bx, y + 2.0, bw, TOUCH), b[1], "", ACC if first else Color("f3e9db"),
+			Color.WHITE if first else (QUIET if b[0] == "again" else INK))
 		bx += bw + APART
 
 
@@ -574,7 +593,7 @@ func ask(q: Dictionary) -> void:
 	game = hud.game
 	hud._buttons.clear()
 	_points(_scale(), "ask")
-	hud.draw_rect(Rect2(hud._left(), hud._top(), hud._right() - hud._left(), hud._bottom() - hud._top()), PadelHud.SHADE)
+	hud.draw_rect(Rect2(hud._left(), hud._top(), hud._right() - hud._left(), hud._bottom() - hud._top()), hud.shade)
 	var cw := minf(w - 2.0 * EDGE, 340.0)
 	var room := cw - 28.0
 	var note := String(q.text)
@@ -623,8 +642,8 @@ func _score_bar(sim: PadelSim) -> void:
 	var l := hud._left()
 	var r := hud._right()
 	var low := _bar_height(hud._s)
-	hud.draw_rect(Rect2(l, hud._top(), r - l, low - hud._top()), Color("4a3a2c"))
-	hud.draw_rect(Rect2(l, low - 3.0, r - l, 3.0), Color("3b2f26"))
+	hud.draw_rect(Rect2(l, hud._top(), r - l, low - hud._top()), hud.bar_colour)
+	hud.draw_rect(Rect2(l, low - 3.0, r - l, 3.0), hud.bar_dark)
 	var top := low - BAR
 	var leave := (leave_place().position.x - hud._o.x) / hud._s   # its left side
 	var end := leave - 10.0
@@ -649,7 +668,7 @@ func _score_bar(sim: PadelSim) -> void:
 		var way := 1.0 if left else -1.0
 		var sx := mid - 74.0 * way
 		hud._score_at.append(Vector2(sx, top + BAR * 0.5) + hud._o / hud._s)
-		hud._txt(str(p.score), sx, top + BAR * 0.5 - 1.0, 30.0 * (1.0 + p.score_pop * 0.4), 900, PadelHud.GOLD, 0, 4.0, Color("3b2f26"))
+		hud._txt(str(p.score), sx, top + BAR * 0.5 - 1.0, 30.0 * (1.0 + p.score_pop * 0.4), 900, PadelHud.GOLD, 0, 4.0, hud.bar_dark)
 		var pic := Rect2(EDGE if left else end - 38.0, top + 2.0, 38.0, 38.0)
 		hud._portrait(pic, String(a.get("id", "")), p.mood == "happy")
 		var nx := pic.end.x + 6.0 if left else pic.position.x - 6.0
@@ -684,8 +703,8 @@ func _ticker() -> void:
 	var l := hud._left()
 	var r := hud._right()
 	var top := minf(h - TICKER, ((hud.size.y + PadelHud.H * float(_canvas[1])) * 0.5 - 36.0 * float(_canvas[1]) - hud._o.y) / hud._s)
-	hud.draw_rect(Rect2(l, top, r - l, hud._bottom() - top), Color("3b2f26"))
-	hud.draw_rect(Rect2(l, top, r - l, 2.5), ACC)
+	hud.draw_rect(Rect2(l, top, r - l, hud._bottom() - top), hud.bar_dark)
+	hud.draw_rect(Rect2(l, top, r - l, 2.5), hud.bar_trim)
 	if result_up():
 		return   # its card stands here
 	var y := top + 2.0 + (TICKER - 2.0) * 0.5

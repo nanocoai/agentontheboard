@@ -91,7 +91,6 @@ var _goto := ""                    ## where it goes next (move, wait)
 var _find := false                 ## it fades out to move, and where to is chosen once the look ahead is made
 var _out_s := OUT
 var _font: Font
-var _sb := StyleBoxFlat.new()
 var _wraps := {}
 var _lays := {}                    ## the caption's layout at each place, for _lays_for
 var _lays_for := ""                ## what the layouts are for: the text, the sizes, what they keep off
@@ -128,6 +127,7 @@ var _now_bodies := {}              ## and now
 var _sim_end := false              ## the samples got to the end of the match
 var _pill_w := {}                  ## a player's widest tag (number and name) at a text size -> its rect at (0, 0)
 static var _space: RegEx
+static var _marks := {}            ## "the mark's size in units and in pixels" -> its mesh (_mark_mesh)
 static var _ink: RegEx
 static var _cam_vars: PackedStringArray = []
 
@@ -136,9 +136,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = Ui.font(700)
-	_sb.anti_aliasing = true
-	_sb.anti_aliasing_size = 0.8
-	_sb.corner_detail = 10
 
 
 ## Draws again while a caption is up, and once more after it ends: a control keeps its last drawing until it draws
@@ -1146,16 +1143,17 @@ func _draw() -> void:
 	var r := _drawn_rect(lay)
 	var fs := float(lay.fs)
 	var isz := maxi(1, roundi(fs))
-	_sb.bg_color = Color(SoccerHud.DARK, SoccerHud.DARK.a * a)
-	_sb.border_color = Color(1, 1, 1, 0.13 * a)
-	_sb.set_border_width_all(maxi(1, roundi(fs / 18.0)))
-	_sb.set_corner_radius_all(roundi(fs * 0.62))
-	_sb.shadow_color = Color(0, 0, 0, 0.3 * a)
-	_sb.shadow_size = roundi(fs * 0.5)
-	_sb.shadow_offset = Vector2(0.0, fs * 0.15)
-	draw_style_box(_sb, r)
+	# the box: a soft shadow, a thin light border and the dark inside. The captions draw again in every frame while
+	# one shows, so these come from RoundShapes, which makes no new GL objects in a frame (a StyleBoxFlat does)
+	var px := RoundShapes.pixels(self)
+	var corner := float(roundi(fs * 0.62))
+	var line := float(maxi(1, roundi(fs / 18.0)))
+	RoundShapes.shadow(self, Transform2D.IDENTITY, Rect2(r.position + Vector2(0.0, fs * 0.15), r.size), corner,
+		float(roundi(fs * 0.5)), Color(0, 0, 0, 0.3 * a), px)
+	RoundShapes.frame(self, Transform2D.IDENTITY, r, corner, line, Color(1, 1, 1, 0.13 * a), px)
+	RoundShapes.box(self, Transform2D.IDENTITY, r.grow(-line), corner - line, Color(SoccerHud.DARK, SoccerHud.DARK.a * a), px)
 	var spots := _spots(lay, r)
-	_mark(spots.mark, a)
+	_mark(spots.mark, a, px)
 	var base := (_font.get_ascent(isz) - _font.get_descent(isz)) * 0.5
 	var para := _paragraph(lay)
 	for i in para.get_line_count():
@@ -1186,19 +1184,58 @@ func _spots(lay: Dictionary, r: Rect2) -> Dictionary:
 	return {"mark": Rect2(mx, my, mark, mark), "rows": out}
 
 
-## The Game Master's mark in a square: a gold hexagon with a star, as HexBadge.game_master draws it.
-func _mark(sq: Rect2, a: float) -> void:
-	var hex := PackedVector2Array()
-	for p: Vector2 in [Vector2(0.25, 0.04), Vector2(0.75, 0.04), Vector2(1.0, 0.5), Vector2(0.75, 0.96),
-			Vector2(0.25, 0.96), Vector2(0.0, 0.5)]:
-		hex.append(sq.position + p * sq.size)
-	draw_colored_polygon(hex, Color(Ui.GOLD, a))
-	var closed := hex.duplicate()
-	closed.append(hex[0])
-	draw_polyline(closed, Color(Ui.GOLD, a), 1.0, true)
-	var star := PackedVector2Array()
-	var c := sq.get_center()
+## The Game Master's mark in a square: a gold hexagon with a star, as HexBadge.game_master draws it. Its mesh is made
+## once for each size (_mark_mesh) and drawn with the caption's fade: no new GL objects in a frame.
+func _mark(sq: Rect2, a: float, px: float) -> void:
+	draw_mesh(_mark_mesh(sq.size.x, roundi(sq.size.x * px)), null, Transform2D(0.0, sq.size, 0.0, sq.position),
+		Color(1, 1, 1, a))
+
+
+## The mark in a square of side 1, for one `units` wide and `pixels` wide on the screen: the hexagon in gold, with its
+## gold line half a unit wide around it (the 1-unit line that draw_polyline drew on its edge) that fades to clear over
+## a pixel, and the star in its ink.
+static func _mark_mesh(units: float, pixels: int) -> ArrayMesh:
+	var key := "%.1f %d" % [units, pixels]
+	if _marks.has(key):
+		return _marks[key]
+	if _marks.size() > 32:
+		_marks.clear()
+	var hex: Array[Vector2] = [Vector2(0.25, 0.04), Vector2(0.75, 0.04), Vector2(1.0, 0.5), Vector2(0.75, 0.96),
+		Vector2(0.25, 0.96), Vector2(0.0, 0.5)]
+	var line := 0.5 / maxf(1.0, units)            # half the line, in the square's units
+	var soft := 1.0 / float(maxi(1, pixels))      # a pixel
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	# its points pushed out along their corners' bisectors, so that each side moves out by the line, then by a pixel
+	# more (the sides go round clockwise on the screen: a side's orthogonal() points out)
+	for by: float in [line, line + soft]:
+		for i in 6:
+			var n1 := (hex[i] - hex[(i + 5) % 6]).orthogonal().normalized()
+			var n2 := (hex[(i + 1) % 6] - hex[i]).orthogonal().normalized()
+			var m := (n1 + n2).normalized()
+			pts.append(hex[i] + m * by / maxf(0.3, m.dot(n1)))
+			cols.append(Ui.GOLD if by == line else Color(Ui.GOLD, 0.0))
+	for i in range(1, 5):
+		idx.append_array([0, i, i + 1])           # the gold hexagon with its line
+	for i in 6:
+		var j := (i + 1) % 6
+		idx.append_array([i, j, 6 + i, j, 6 + j, 6 + i])   # its soft edge
+	var c := pts.size()
+	pts.append(Vector2(0.5, 0.5))
+	cols.append(STAR_INK)
 	for i in 10:
 		var ang := -PI * 0.5 + i * PI / 5.0
-		star.append(c + Vector2(cos(ang), sin(ang)) * minf(sq.size.x, sq.size.y) * (0.34 if i % 2 == 0 else 0.14))
-	draw_colored_polygon(star, Color(STAR_INK, a))
+		pts.append(Vector2(0.5, 0.5) + Vector2(cos(ang), sin(ang)) * (0.34 if i % 2 == 0 else 0.14))
+		cols.append(STAR_INK)
+	for i in 10:
+		idx.append_array([c, c + 1 + i, c + 1 + (i + 1) % 10])   # the star, a fan from its middle
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	_marks[key] = mesh
+	return mesh

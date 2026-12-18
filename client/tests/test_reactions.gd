@@ -1,6 +1,7 @@
 extends Node
 ## Checks the office's small reactions: coins thrown up that fly into a person (the nearest, or the one named) and
-## fall when there is nobody, the coin chime's limit (one every 45 ms), the BONK! word, the ticker's hello lines (the
+## fall when there is nobody, the coin chime's limit (one every 45 ms), people landing all at once heard as a few (the
+## landing sound at most once in 80 ms), the BONK! word, the ticker's hello lines (the
 ## newcomer's, with the gift), and a character's faces: the move's own, a mood for a state (idle only, or typing
 ## too), a reaction first, and a pack's idle face. Frames are stepped by hand (60 a second).
 ## A scene, not a --script run (the app's autoloads). After an import:
@@ -18,6 +19,7 @@ func _ready() -> void:
 	_check(Feed.load_file("res://demo/feed.json") == OK, "the demo feed loads")
 	_coins()
 	_chime()
+	await _landings()
 	_bonk()
 	_hello_lines()
 	_faces()
@@ -86,6 +88,31 @@ func _chime() -> void:
 	var first: float = Sfx._last_chime
 	Sfx.chime()
 	_check(first > 0.0 and is_equal_approx(Sfx._last_chime, first), "a second chime within 45 ms is skipped")
+
+
+## Sixteen people who drop in together as a club opens: their landing is heard at most once in 80 ms, not sixteen
+## times on top of each other (that was the loudest moment of a visit).
+func _landings() -> void:
+	var was := Sfx.on
+	Sfx.on = true
+	var heard: Array[String] = []
+	var hear := func(n: String) -> void: heard.append(n)
+	Sfx.played.connect(hear)
+	await get_tree().create_timer(0.1).timeout
+	for i in 16:
+		Sfx.play("drop", randf_range(0.85, 1.15))
+	_check(heard.size() == 1, "16 landings at once are heard once (%d)" % heard.size())
+	await get_tree().create_timer(0.1).timeout
+	Sfx.play("drop")
+	Sfx.play("ok")
+	Sfx.play("ok")
+	_check(heard == ["drop", "drop", "ok", "ok"], "and again 80 ms later; other sounds as often as they come (%s)" % [heard])
+	Sfx.played.disconnect(hear)
+	Sfx.on = was
+	for p in Sfx._players:   # (nothing kept at the end: the test quits without AppQuit)
+		p.stop()
+		p.stream = null
+	Sfx._streams.clear()
 
 
 func _bonk() -> void:

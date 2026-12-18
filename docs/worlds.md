@@ -5,6 +5,23 @@ real-life activity counts, what the 3D place looks like, what its shop sells and
 office (work on GitHub, the board) is the first theme. This page is the design of phase 1, which adds two sport
 worlds for groups of friends.
 
+## More places to play
+
+The app's **Explore worlds** menu and the hub's **Create a world** page keep the original three places.
+Each new place uses the same rules, shop and scores as its game. To set one up on your own server, set the
+game in `office.theme` and the layout in `office.layout.ref` in `office.yaml`.
+
+| Place | Game | Layout | Try it |
+|---|---|---|---|
+| Skyline Office | `office` | `default:skyline` | Visit the team after dark. Look for the duck delivering coffee. |
+| Marina Padel | `padel` | `padel:marina` | Play on the second court or follow a rally on the first one. |
+| Summit Stadium | `soccer` | `soccer:summit` | Watch a match under the lights and switch to a pitch-side camera. |
+
+On a local visit, the app reads a bundled demo and keeps the chosen place, world name and nickname in
+`user://local-worlds.json`. The office and club demos reset at the next visit. A shared world keeps its real
+members, local time and match history on the server. The new clubs count in the same League as the originals.
+An older app can still join. It draws the original studio or club when it lacks the new layout.
+
 ## Phase 1
 
 - Themes: `office` (as today), `soccer` and `padel`. Padel is a world of its own, a padel club, not the court
@@ -206,6 +223,57 @@ checks it in both clubs and the class, on twelve screens from a computer to a lo
   finger each, on their own half of the court: hold where you want to run, tap twice to smash. There every screen of the
   game has a button that leaves it; in a match it asks first, the same question as Esc and Android's Back.
 
+## The club's life
+
+While people wait for a match, the padel club and the soccer club do not doze: they practise, talk and go around, so
+a club is fun to watch live. `client/app/worlds/life/`: `life_plan.gd` (the plan), `life_crowd.gd` (the padel club's
+crowd on it), `court_practice.gd` (court 2's practice), `soccer_life_crowd.gd` and `pitch_practice.gd` (the soccer
+club's crowd and its pitch's practice); `client/tests/test_life_plan.gd`, `test_padel_life.gd` and
+`test_soccer_life.gd` check it. The classroom lives on the same plan in a build that has the school (see "The
+classroom's life"). The clubs' second layouts live the same way: Marina Padel (`padel:marina`) and Summit Stadium
+(`soccer:summit`) keep the club's courts or pitch, seats and paths, and none of the life's places is under the
+harbour's palms and parasols or in the Summit's gala seats (the same two tests check both).
+
+- **One story for every screen.** Each app works the plan out by itself from the world's id, the server's clock (slots
+  of two minutes) and each person's id; chance is MD5 of these, never a random number. So two people who watch the
+  club see the same scenes: who practises which drill, who talks with whom, who goes for a drink. Nothing is stored and
+  the server sends nothing new. A scene lasts one to three slots, and people change at different times.
+- **The scenes.** Up to four practise on court 2 (rallies, serves, volleys, smashes), drawn by the match court's own code
+  (`ClubMatch`): they walk to the court's door, then play with rackets while their own robots wait hidden. Others do
+  footwork beside court 2, talk in twos and threes at the bar or on the terrace, get a drink, read the board, look
+  round the shop, collect the balls, stretch, walk round the courts or rest. At night (23:00 to 07:00, the world's
+  clock) the courts rest: people sit, talk quietly, and some nap.
+- **The soccer club** has the same plan, with its own drills, trips and talks. At the east goal a keeper and up to
+  three others take penalties in turn from a short queue (one alone asks a friend to keep goal): a goal, a save or
+  one off the post, as the plan says for each kick; the keeper fetches the ball from the net or holds it, and throws
+  it back to the spot. Two pairs at most pass the ball, two do keep-ups and two sprint along the far side line. The
+  club's own robots play the drills (`PitchPractice`), with the character kit's moves; the kit has no keep-up and no
+  pick-up, so a kick stands in for each touch and a lunge for picking the ball up. Others warm up at the warm-up, talk
+  outside the clubhouse, at the club board, by the stand or at the warm-up, get a drink at the kiosk, set out cones,
+  collect the balls by the goal, stretch or walk round the pitch. A match (the live one, or the watch) takes the pitch
+  and its players at once: the drills stop, and who was in one warms up beside the pitch until it is free again.
+- **Real events first.** A match takes its players at once and gives them back (`WorldCrowd.hold_for`, by its holder:
+  the match or the life). The viewer keeps their place in sight on their own screen. At most six walk at once.
+- **The line.** When the ticker has no news, a short line says what happens: the scene of the person the camera follows,
+  or else a scene in turn ("Dana practises volleys with Omer on court 2"). A practice's line ends with the person's
+  sharpness once they have a dot ("Gil takes penalties with Dana in goal · ●●●○○"). Names go through
+  `WorldWords.name_in`.
+- **Sharpness** (`club_life.gd`): practice in the last day gives 0 to 5 dots, worked out on each screen from the plan,
+  stored nowhere: a practice an hour ago counts in full, twelve hours ago half, a day ago not at all. A person's card
+  in the club says "Sharpness ●●●○○ · practised 3 times today". In a friendly padel game (no coins) the AI that plays
+  for a person (their ghost in a challenge, or when a friend drops from a live game) is 1 % better for each dot, read
+  at the challenge's own time, so both screens agree. A plain game against the computer plays nobody's ghost and gets
+  no help. It never pays, never helps in a game for coins, and bots have none. It shows in practice, the same on every
+  screen: a sharper server on court 2 has longer rallies and misses less; in the soccer club a sharper shooter hits the
+  post less, a sharper juggler keeps the ball up longer, and a sharper sprinter is a little quicker. The soccer club has
+  no game it helps.
+- **The watch camera** (`life_watch.gd`): after 45 s without a touch, a click, a key or an open card, the camera glides
+  to the liveliest scene (court 2's practice or the penalties first, then a pair, a talk), stays about 12 s and goes
+  on; the line tells that scene. Any touch ends it at once. On phones too; not in TV mode, whose camera always shows
+  the whole club.
+- **Off.** With `office.features.idle_trips` false the club is as before: everyone where their presence puts them.
+  The office (Skyline Office too) never runs any of it.
+
 ## The school (a place and a demo)
 
 The school is a classroom for a class of children and their teacher, made as a place and a demo only:
@@ -215,15 +283,19 @@ made by `client/tools/build_classroom.gd`; its students and teacher are the `cla
 the character kit. It speaks as a club does, with the class's nouns (the club is the class, a bot a helper), and in
 its own words where a club speaks of sport or games; it may say tasks and desks, as the office does.
 `client/tests/test_school_words.gd` reads its screens against the office's, a club's and a sport's words. Its theme,
-`school`, is the app's own, not the spec's (no server sends it yet): CI checks the demo feed against the spec's feed
-schema as the feed a build without the school reads, the same document with the office's theme
+`school`, is the spec's too ([model](../spec/docs/model.md#worlds-the-theme-and-the-worlds-settings)): a server sends
+it only for a world made as a classroom, with `office.world.teacher`, the teacher's person id (the world's owner),
+and the office's rules in the class's words; it gives everyone the default pack's robots, as in every world, and the
+app draws the class from their ids. CI checks the demo feed against the spec's feed schema as it is
 (`.github/workflows/server.yml`, where the file is).
 
 **The kids' gate.** Until the owner's OK, the school is held back from the open mirror and from every build that could
 go public (the web build, and the store and computer apps), and nothing a server sends opens it:
 
-- Only the feed's own theme opens it (`WorldTheme.THEME_ONLY`), and no server sends that theme (the Office Server's
-  and the hub's themes are office, soccer and padel). A layout does not: an office whose `layout.ref` names the
+- Only the feed's own theme opens it (`WorldTheme.THEME_ONLY`), and a server sends that theme only for a world made
+  as a classroom: an Office Server whose `office.yaml` says `office.theme: school`, and a hosting service's world made
+  as one. Only the accounts allowed by the host's private settings can create a classroom.
+  An invite card reads it as the office in a build without the school too (`OfficePeek.theme_in`). A layout does not: an office whose `layout.ref` names the
   classroom (an `office.yaml` can), or a layout of a pack a server serves that names the school as its world, draws
   the office's own studio, with the office's scene and HUD; a club draws its own ground (`client/tests/test_worlds.gd`,
   "the school's gate").
@@ -239,14 +311,15 @@ go public (the web build, and the store and computer apps), and nothing a server
   plain pack id (`PackIndex.is_pack_id`): `classmates/`, `./classmates`, `default/../classmates` or `Classmates` names
   no pack, in any world and any build, so no other spelling of a pack's name gets past this gate, or past the cleaning
   of a downloaded pack's scenes (`PackSafety`, for the packs `PackStore.downloaded` names by their id).
-- The open mirror has none of these: the school's two packs, `packs/school` (the classroom) and `packs/classmates`
-  (its students and teacher), and the client's links to them (`client/packs/school`, `client/packs/classmates`); its
-  demo feed (`client/demo/school.json`); the tools that make the classroom (`client/tools/build_classroom.gd`,
+- The open mirror has none of these: the school's two packs, `packs/school` (the classroom) and `packs/classmates` (its
+  students and teacher), and the client's links to them (`client/packs/school`, `client/packs/classmates`); its demo
+  feed (`client/demo/school.json`); the tools that make the classroom (`client/tools/build_classroom.gd`,
   `school_art.gd`, `make_school_demo.gd` and the light baker, `light_bake.mjs`) and the character kit's `school/`
-  folder; the school's own tests (`client/tests/test_school_words.*`, `test_classmates.*`, `test_class_fit.*`); and its
-  docs (`docs/school/`, `spec/docs/school/`). It has the app's code for the school (`client/app/worlds/school/`,
-  `client/app/cast/classmates.gd`, `classmate_fx.gd`), which makes nothing without the packs, the shared tests,
-  which run without them, the rig code the class shares with the other casts, and this section.
+  folder; the school's own tests (`client/tests/test_school_words.*`, `test_classmates.*`, `test_class_fit.*`,
+  `test_school_life.*`, `e2e_classroom.mjs`); and its docs (`docs/school/`, `spec/docs/school/`). It has the app's code
+  for the school (`client/app/worlds/school/`, `client/app/cast/classmates.gd`, `classmate_fx.gd`), which makes nothing
+  without the packs, the shared tests, which run without them, the rig code the class shares with the other casts, and
+  this section.
 - The public web build, which every world's `/play` and the server image serve, leaves out the same two packs and the
   demo: the Web preset's exclude filter in `client/export_presets.cfg` ends with their three patterns
   (`packs/classmates/*, packs/school/*, demo/school.json`; `client/tests/test_web.gd` checks it), and
@@ -254,31 +327,77 @@ go public (the web build, and the store and computer apps), and nothing a server
   path (the worlds' upload refuses such a build too). `?world=school` there opens the office's demo. CI checks the
   school in a browser in a web build of its own, made without those three patterns and with the school's feature,
   that it never uploads (`.github/workflows/client-builds.yml`; the check fails unless the classroom's class comes
-  in).
+  in). The owner's web build with the school is the `Web school` preset (the Web preset without the three patterns,
+  with the school's feature): `node client/tools/web.mjs --school` exports it into `client/build/web-school` (never
+  `build/web`) and fails a build without the classroom; it is served only by the local copy on this computer. The
+  worlds' upload refuses it, and with `--school` puts it only into a local store of its own (never uploaded, never
+  the local router's own store), which the local copy serves.
 - The apps that could go public leave the school out too, with the same three patterns at the end of their exclude
   filters, and none of them has the school's feature: `macOS`, `Windows Desktop`, `Android` and `iOS`, as `Web`. Only
   the internal and test builds keep the two packs and the demo, and have the feature: `macOS private bench` (the
   internal Mac build, which holds the private packs too), `Android tests` and `iOS tests` (the on-device checks), and
-  `Android school` (the app for the owner's own Android phones: it installs beside the public app, opens the
-  classroom's demo at start, and leaves invite links to the public app). The pack builds (`pack desktop`,
-  `pack mobile`) are tools: each builds the one pack it is given, and opens no world.
+  the owner's own apps: `Android school` and `macOS school`, and `Web school` (above). The owner's apps are the public
+  ones with the school: the same filters but for the three patterns, the same options but for their own name and id
+  (`dev.agentontheboard.client.school`), so each installs beside the public app, and no private pack. Each is a full
+  app: it signs in, takes invite links (`agentoffice://connect`, the worlds' `/join` pages: a phone with both apps asks
+  which one opens a link) and opens every kind of world. On a first launch without a saved world, link or sign-in,
+  `macOS school` opens **Explore worlds** with all eight places, including **Butterfly Garden**.
+  `Android school` opens the classroom's demo only at a start
+  with no world to open (`--start-demo=school`: no invite link, no world kept, no sign-in to go on with), and that
+  demo's menu has "Another class", the way to the connect screen (paste an invite link, type an address; a demo the
+  person opens there keeps its menu as before). The pack builds (`pack desktop`, `pack mobile`) are tools: each builds
+  the one pack it is given, and opens no world.
   `client/tests/web_holds.test.mjs` sorts every preset into these three kinds, checks each one's filter and features,
-  and fails on a preset it does not know; the phone builds check that the Android app holds none of the school, and
-  that `Android school` holds it, opens it and takes no invite links.
+  holds each owner's build to its public one, and fails on a preset it does not know; the phone builds check that the
+  Android app holds none of the school, and that `Android school` holds it, opens it, starts with its demo and takes
+  invite links.
+
+**A hosted classroom.** A world made as a classroom sends the school's theme, its teacher (`office.world.teacher`, the
+world's owner) and the class's level, with every person's cast as in any world. In a build with the school it opens
+the classroom: the teacher at the front, the others the class, each drawn as a classmate (`SchoolWorld`; the feed's
+cast is untouched, so a person keeps their own look in other worlds). A server sends no tasks and no stars (the demo's
+own): there the HUD shows no stars card and no tasks card, and the whiteboard says there are no tasks today
+(`client/tests/test_school_words.gd`). The class board is the office's board. `client/tests/e2e_classroom.mjs`
+checks a classroom with a real Office Server whose `office.yaml` says `theme: school`: a child and the teacher sign in,
+the app draws the class, and each works the class board in the app (an ask, its answer, and an Approve). In a build
+without the school the same feed is the office, in its own studio whatever layout the server names
+(`WorldTheme.shut_world`; `client/tests/test_worlds.gd`, "the school's builds").
+
+**The classroom's life.** In a build that has the school, the class lives on the clubs' plan ("The club's life":
+`LifePlan` with the sport `school`, `SchoolCrowd` on `LifeCrowd`, `SchoolRoom`; `client/tests/test_life_plan.gd` and
+`test_school_life.gd` check it), with `office.features.idle_trips` as in the clubs. Through the school day (08:00 to
+16:00 on the world's clock) the children practise: a book on a pouf in the reading corner, writing at their desks, one
+who explains at the whiteboard, the easel (who wants to paint while it is taken draws at the craft table), the plant,
+the bunny, the keyboard and star jumps on the rug, each place with room for so many. They talk in twos at the front, by
+the window or by the art corner (two twos a place at most), go to their cubby, the treasure chest, the window, the shelf
+or the teacher with a question, and rest at their desks. The teacher stays at the teacher's desk. On the viewer's own
+screen their child keeps their desk. After school hours the room is calm: a rest at the desk, a quiet talk or a book,
+and nobody dozes. Real events win at once: an ask or an answer on the class board (a hand up, a thank you), a hello (a
+wave, and one back), someone who comes or goes; the watch camera goes to it. The room changes a little each day, the
+same on every screen: the easel shows the day's painting, the class's sunflower grows, and the whiteboard says what the
+class practised most today ("Today we practised reading, writing and star jumps", in the class's own order). Nothing
+about a child is counted or ranked: no sharpness, no dots, no number, on the card or in the line, whose words are the
+class's own. The keyboard has no move of its own yet: a child stands at it with their hands going, and sings. The
+Butterfly Garden (`school:butterfly_garden`) keeps its own play (Poppy's flowers, wings and friends, with its close-up
+of the first desk, its walks and its camera): the class's life stays off there and the room is as it was
+(`ClubLife.lives`; `test_school_life.gd` checks it).
 
 To see the school on your own devices before then: on a computer, run the project from source, `godot --path client
--- --world=school` (the project run from source has every world), or export the `macOS private bench` preset and start
-it with `open -n "client/build/macos-bench/Agent Office.app" --args -- --world=school`. On an Android phone, export the
-`Android school` preset as `client/README.md` says for `Android` ("An Android build with baked shaders"), with
-`--export-debug "Android school" build/android/agent-office-school.apk`, and install that file. iOS is not in phase 1.
+-- --world=school` (the project run from source has every world), or export the `macOS school` preset (`--export-release
+"macOS school"`, into `client/build/macos-school/Agent Office school.app`) and open a classroom by its invite link, or
+its demo with `open -n "client/build/macos-school/Agent Office school.app" --args -- --world=school`. On an Android
+phone, export the `Android school` preset as `client/README.md` says for `Android` ("An Android build with baked
+shaders"), with `--export-debug "Android school" build/android/agent-office-school.apk`, and install that file. In a
+browser, only on this computer: `node client/tools/web.mjs --school`, then the worlds' upload with `--school` into a
+local store, which the local copy serves. iOS is not in phase 1.
 
 To open it later, after the owner's OK: one flag, `--with-school`, puts everything in the list above back when the
 open mirror is made, with the packs' licences and links; the three patterns come out of the exclude filters of the
-Web preset and the app presets (CI's own school build and `Android school` then go: the public builds have the
-school); the school comes out of `FeatureGate.FEATURE_ONLY` and the classmates out of `FeatureGate.FEATURE_CASTS`; in
+Web preset and the app presets (CI's own school build and the owner's builds, `Android school`, `macOS school` and
+`Web school`, then go: the public builds have the school); the school comes out of `FeatureGate.FEATURE_ONLY` and the classmates out of `FeatureGate.FEATURE_CASTS`; in
 the same pull request every check that holds the school back turns round (the client's tests of the builds and the
-gate, and the phone builds' check that the Android app has none of it); and the servers send the school's theme (the
-server step).
+gate, and the phone builds' check that the Android app has none of it); and a hosting service lets anyone make a
+classroom (the servers send its theme already).
 
 ## Not in phase 1
 

@@ -328,11 +328,12 @@ jobs:
           path: client/build/android/agent-office-tests.apk
           retention-days: 1
 
-      # The internal school app ("Android school"): the app with the school's two packs, its demo and its feature,
-      # which opens the classroom's demo at start, for the owner's own phones until the school is public
-      # (docs/worlds.md, "The kids' gate"). Exported only to check that it builds, holds the school and opens it, and
-      # takes no invite links; never uploaded. Without the school's pack (the open mirror leaves it out) there is
-      # nothing to check. No shader baking, as above; the preset file goes back as it was.
+      # The owner's school app ("Android school"): the app with the school's two packs, its demo and its feature, for
+      # the owner's own phones until the school is public (docs/worlds.md, "The kids' gate"): a full app (it signs in,
+      # takes invite links and opens any world, a classroom too), with the classroom's demo at a start with no world.
+      # Exported only to check that it builds, holds the school, starts with the classroom's demo option and takes
+      # invite links; never uploaded. Without the school's pack (the open mirror leaves it out) there is nothing to
+      # check. No shader baking, as above; the preset file goes back as it was.
       - name: Export the internal school app, for the check only (never uploaded)
         if: hashFiles('packs/school/pack.json') != ''
         timeout-minutes: 15
@@ -351,17 +352,16 @@ jobs:
             grep -q " $want\$" <<< "$listing" || { echo "::error::the school app has no $want"; exit 1; }
           done
           # its start options (Godot's assets/_cl_): the user arguments after --, so the app opens the classroom's demo
+          # at a start with no world to open (main.gd, --start-demo), and the world kept or linked at any other
           start=$(unzip -p "$apk" assets/_cl_ | tr -c '[:print:]' ' ')
-          grep -qE '(^| )-- +--world=school( |$)' <<< "$start" || { echo "::error::the school app does not open the classroom (start options: $start)"; exit 1; }
-          # it takes no invite links and no /join pages (the export plugin: they open the public app, so a phone with
-          # both apps does not ask which), only its own sign-in's return
+          grep -qE '(^| )-- +--start-demo=school( |$)' <<< "$start" || { echo "::error::the school app has no classroom demo at its start (start options: $start)"; exit 1; }
+          if grep -qE '(^| )--world=' <<< "$start"; then echo "::error::the school app always opens a demo (start options: $start)"; exit 1; fi
+          # it takes invite links and the /join pages, as the public app (the export plugin: a phone with both apps
+          # asks which one opens a link), and its own sign-in's return
           manifest=$("$ANDROID_HOME/build-tools/36.1.0/aapt2" dump xmltree --file AndroidManifest.xml "$apk")
-          grep -q '"dev.agentontheboard.client.school"' <<< "$manifest" || { echo "::error::the school app's manifest has no dev.agentontheboard.client.school"; exit 1; }
-          links=$(grep -E '"agentoffice"|autoVerify|"/join"' <<< "$manifest" || true)
-          if [ -n "$links" ]; then
-            echo "::error::the school app takes invite links: $(head -3 <<< "$links" | tr '\n' ' ')"
-            exit 1
-          fi
+          for want in '"dev.agentontheboard.client.school"' '"agentoffice"' autoVerify '"/join"'; do
+            grep -q -- "$want" <<< "$manifest" || { echo "::error::the school app's manifest has no $want"; exit 1; }
+          done
           rm "$apk"
 
       - name: Keep the export logs

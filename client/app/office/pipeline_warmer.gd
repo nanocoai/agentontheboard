@@ -39,10 +39,6 @@ static var _kept: Array[Material] = []
 ## Tasks of one start_pairs(): its first task id -> all of them.
 static var _groups: Dictionary = {}
 
-## What start() returns once the app quits (AppQuit.quitting): nothing is built any more, and done() stays false, so
-## what waits for those pipelines never appears.
-const NEVER := -2
-
 ## Where a start that built everything leaves its scene's note (note_path()): the things the caches depend on, as one
 ## line. In Godot's shader cache folder, so that whatever clears that cache (the user, a reinstall that drops the app's
 ## data, the benchmark's cold starts) brings the warm-up back with it.
@@ -183,24 +179,21 @@ static func unprime(rids: Array[RID]) -> void:
 
 
 ## Starts building the pipelines of the (surface, material) pairs under the roots that this run has not built yet.
-## Returns the task (see done()), or -1 when there is nothing to build or where off(), or NEVER. Call it on the
-## main thread, with the roots' materials as they will be drawn (the roots need not be in the tree).
+## Returns the task (see done()), or -1 when there is nothing to build, where off(), or once the app quits (the scene
+## stops then: Office._pipelines_built). Call it on the main thread, with the roots' materials as they will be drawn (the
+## roots need not be in the tree).
 static func start(roots: Array) -> int:
 	if off():
 		return -1
 	return start_pairs(pairs_of(roots))
 
 
-## Starts building the pipelines of these pairs (from pairs_of() or pair()). Returns the task, -1 for none, or NEVER.
-## Up to four pairs are built at once (on a quarter of the worker pool's threads): on a first start each waits a tenth
-## of a second or more for the system's shader compiler, and one at a time left most of the CPU idle. Never on all
-## threads: each also waits for the main thread, as a load does (AppQuit.request_load).
+## Starts building the pipelines of these pairs (from pairs_of() or pair()). Returns the task, or -1 for none. Up to
+## four pairs are built at once (on a quarter of the worker pool's threads): on a first start each waits a tenth of a
+## second or more for the system's shader compiler, and one at a time left most of the CPU idle. Never on all threads:
+## each also waits for the main thread, as a load does (AppQuit.request_load).
 static func start_pairs(pairs: Array) -> int:
-	if pairs.is_empty():
-		return -1
-	if AppQuit.quitting:
-		return NEVER
-	if off():
+	if pairs.is_empty() or AppQuit.quitting or off():
 		return -1
 	var n := mini(clampi(AppQuit.pool_threads() / 4, 1, 4), pairs.size())
 	var ids: Array[int] = []
@@ -216,7 +209,7 @@ static func start_pairs(pairs: Array) -> int:
 ## True when the task from start() has finished (or there was none).
 static func done(task: int) -> bool:
 	if task < 0:
-		return task != NEVER
+		return true
 	if not _groups.has(task):
 		return AppQuit.task_done(task)
 	for id: int in _groups[task]:
@@ -224,6 +217,18 @@ static func done(task: int) -> bool:
 			return false
 	_groups.erase(task)
 	return true
+
+
+## A phone can move between several large venues in a single session. Release the
+## previous scene's textures with its materials. Builders only have rendering handles,
+## so an early exit must leave every material alive until the last worker is done.
+## The next idle exit retries any skipped cleanup. On-disk caches are unchanged.
+static func release_if_idle() -> void:
+	for task: int in _groups.keys():
+		if not done(task):
+			return
+	_kept.clear()
+	_seen.clear()
 
 
 ## The (surface format, primitive, material) pairs under the roots that this run has not built yet, marked as built.

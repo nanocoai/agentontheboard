@@ -72,6 +72,10 @@ test('Node\'s runtime is the server as it always ran: intervals, 5 MB photos as 
     assert.equal(nodeRuntime(office, {}).peoplePage, undefined);
     assert.equal(nodeRuntime(office, { OFFICE_PEOPLE_PAGE: 'https://hub.example.com/w/test' }).peoplePage?.(), 'https://hub.example.com/w/test');
     for (const bad of ['', 'hub.example.com/w/test', 'javascript:alert(1)']) assert.equal(nodeRuntime(office, { OFFICE_PEOPLE_PAGE: bad }).peoplePage, undefined, bad);
+    // and the page of its League, the same way
+    assert.equal(nodeRuntime(office, {}).leaguePage, undefined);
+    assert.equal(nodeRuntime(office, { OFFICE_LEAGUE_PAGE: 'https://hub.example.com/league' }).leaguePage?.(), 'https://hub.example.com/league');
+    for (const bad of ['', 'javascript:alert(1)']) assert.equal(nodeRuntime(office, { OFFICE_LEAGUE_PAGE: bad }).leaguePage, undefined, bad);
   } finally { office.close(); }
 });
 

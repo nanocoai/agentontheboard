@@ -58,6 +58,7 @@ var _welcomed := false
 func _ready() -> void:
 	_kind = WorldTheme.kind_of(Feed.office())
 	super()
+	ticker.club = true   # a match's result that comes now says Result, not LIVE
 	_match_timer = LiveScore.timer(self, _refresh_match)
 	_build_world_cards()
 	_open_cards()
@@ -594,9 +595,10 @@ func _was_active() -> bool:
 	return proofs is Dictionary and (proofs as Dictionary).get("mine") is Array and not (proofs["mine"] as Array).is_empty()
 
 
-## While the first steps wait: in TV mode, while the world's name shows at the start, and while the camera frames a room.
+## While the first steps wait: in TV mode, while the world's name shows at the start, while the camera frames a room, and
+## while a card that waits for an answer stands in their place (card_over).
 func hides_steps() -> bool:
-	return _tv or starting() or HudRoom.framed(self)
+	return _tv or starting() or HudRoom.framed(self) or _card_low()
 
 
 ## Whether the first steps are one line: on a phone, where a card with three rows would cover the people.
@@ -683,9 +685,10 @@ func steps_moved() -> void:
 		greet.call()
 
 
-## While the first steps still say hello themselves: for the next new person after that there is the button again.
+## While the first steps still say hello themselves (also while they wait for a moment: the button would come and go): for
+## the next new person after that there is the button again.
 func _hello_elsewhere() -> bool:
-	return first != null and (first.visible or first.wanted and starting()) and first.has_open("hello")
+	return first != null and (first.visible or first.wanted and (starting() or _card_low())) and first.has_open("hello")
 
 
 ## Somebody to greet: who is here now first, then who was here today, then the others (each in the feed's order).
@@ -772,7 +775,10 @@ func _refresh_view_btn() -> void:
 	var cam := _camera()
 	if _view_btn == null:
 		return
-	_view_btn.visible = cam != null and cam.views.size() > 1 and not _tv
+	# In Marina the extra camera button would crowd a notched phone's ticker during Watch.
+	# The Centre court button still leaves Watch, which brings the camera choices back.
+	var watching := office is PadelWorld and Layout.phone and Layout.landscape and HudRoom.framed(self)
+	_view_btn.visible = cam != null and cam.views.size() > 1 and not _tv and not watching
 	if cam != null:
 		_view_btn.text = "🎥  " + cam.view_name()
 	if bar != null:
@@ -791,6 +797,31 @@ func pills_over_bar() -> float:
 	return super() if HudRoom.framed(self) else 8.0
 
 
+## On an upright phone a card that waits for an answer stands in the first steps' place, right over the bar, or over the
+## pill that leads back ("Following …", a framed room's). The news runs over it (place_news), so it keeps its place as a
+## line comes or goes: no button moves away under a finger.
+func card_over() -> float:
+	if not Layout.phone or Layout.landscape:
+		return super()
+	return Layout.bar() + pills_over_bar() + _mid_high()
+
+
+## How high the middle's pills stand that show now, other than the first steps, each with its gap (0 for none). It runs
+## in every frame on an upright phone (card_over, _help_shows): a loop over the children, so that a frame makes no list.
+func _mid_high() -> float:
+	var high := 0.0
+	for i in _mid.get_child_count():
+		var c := _mid.get_child(i) as Control
+		if c != null and c != first and c.visible:
+			high += c.get_combined_minimum_size().y + 8.0
+	return high
+
+
+## Whether such a card stands now where the first steps' one line has its place.
+func _card_low() -> bool:
+	return card_up != null and steps_small() and not Layout.landscape
+
+
 ## In a club the news always keeps to the ticker's width: it stands beside the bar, which has more buttons here.
 func news_fits() -> bool:
 	return true
@@ -799,15 +830,13 @@ func news_fits() -> bool:
 ## The news beside the bar, as wide as the bar is now (ClubBar.dress). Held sideways a phone gives it all that the bar
 ## leaves, up to a whole line. On a computer it stands in the middle, no wider than the bar lets it, and a row higher
 ## where that is less than a whole line. An upright phone has it across the screen, over the pills and the hint that show
-## now (_process), and around a framed room HudRoom places it.
+## now, or over the card that waits for an answer (_process), and around a framed room HudRoom places it.
 func place_news() -> void:
 	if HudRoom.framed(self):
 		return
 	if Layout.phone and not Layout.landscape:
-		var up := Layout.bar() + 8.0
-		for c: Control in [_mid, _help]:
-			var high := c.get_combined_minimum_size().y if c.is_visible_in_tree() and c.modulate.a > 0.0 else 0.0
-			up += high + 8.0 if high > 0.0 else 0.0
+		var up: float = card_over() + card_up.get_combined_minimum_size().y + 8.0 if card_up != null \
+			else Layout.bar() + 8.0 + _shown_high(_mid) + _shown_high(_help)
 		if not is_equal_approx(ticker.offset_bottom, -up):
 			ticker.offset_top = -up   # it grows up from there
 			ticker.offset_bottom = -up
@@ -837,8 +866,14 @@ func _fade_help() -> void:
 		super()
 
 
+## How high a part under the news stands while it shows, with its gap (place_news), 0 while it does not.
+func _shown_high(c: Control) -> float:
+	var high := c.get_combined_minimum_size().y if c.is_visible_in_tree() and c.modulate.a > 0.0 else 0.0
+	return high + 8.0 if high > 0.0 else 0.0
+
+
 ## The help line (HintLine): on a computer as the office's; on an upright phone that has the height for it, while the
-## middle has no other pill than the first steps.
+## middle has no other pill than the first steps, and no card waits for an answer.
 func _help_shows() -> bool:
 	if hints == null:
 		return super()
@@ -846,8 +881,7 @@ func _help_shows() -> bool:
 		return false
 	if not Layout.phone:
 		return super()
-	return not Layout.landscape and hints.fits() and not HudRoom.framed(self) \
-		and _mid.get_children().all(func(c: Node) -> bool: return c == first or not (c as Control).visible)
+	return not Layout.landscape and hints.fits() and not HudRoom.framed(self) and card_up == null and _mid_high() == 0.0
 
 
 func _process(delta: float) -> void:
@@ -900,7 +934,7 @@ func _apply_layout() -> void:
 		return
 	_ranks_btn.visible = phone and _has_ranks()
 	_fit_mark()
-	bar.dress()
+	_refresh_view_btn()
 	bar.dress.call_deferred()   # again when its buttons have the layout's text size (Ui.set_phone's reaches them a moment later)
 	_place_hello()
 	first.dress()

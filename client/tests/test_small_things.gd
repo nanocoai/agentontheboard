@@ -11,7 +11,8 @@ extends Node
 ##   first press on a card's "Collect", which asks for a second one, moves nothing: no other card comes under the finger.
 ## - The office's signs stand on the floors that show: none of a floor that this build leaves out (the web's upper
 ##   floor), and no "Focus rooms ↑" at the stairs then.
-## - A hosted world (its discovery names its hub): the menu's "My worlds" and "Invite friends" (_invites), and "Report a
+## - A hosted world (its discovery names its hub): the menu's "My worlds" and "Invite friends" (_invites), its "Sign out"
+##   in the app too (an office of its own has only "Another office" there), and "Report a
 ##   problem" in sight as the menu opens, on a phone and on a computer, without scrolling. When the world was deleted, the
 ##   app stops and says so, with the way to the person's other worlds, and a problem report says it too. An office whose
 ##   feed alone is missing is only offline.
@@ -340,10 +341,17 @@ func _my_worlds() -> void:
 		Link.discovery = c[1]
 		Link._auth = c[2]
 		_check(Link.hub() == (HUB if c[3] else ""), "%s: \"%s\"" % [c[0], Link.hub()])
-		_check((await _menu(true)).has("🌍  My worlds") == c[3], "%s: the menu %s it" % [c[0], "has" if c[3] else "does not have"])
+		var menu := await _menu(true)
+		_check(menu.has("🌍  My worlds") == c[3], "%s: the menu %s it" % [c[0], "has" if c[3] else "does not have"])
+		_check(menu.has("🚪  Sign out") == c[3] and menu.has(WorldWords.of("🔌  Another office")),
+			"%s: the app's menu %s Sign out, and has Another office (%s)" % [c[0], "has" if c[3] else "does not have", menu])
 	Link.discovery = {"hub": HUB}
+	Link._auth = {"type": "github", "issuer": "https://hub.example.com"}
+	_check(Link.hub() == HUB and not (await _menu(true)).has("🚪  Sign out"),
+		"a hub's page, and no sign-in of the app's own to end: no Sign out")
 	Link._auth = {"type": "oidc", "issuer": "https://hub.example.com"}
-	_check(not (await _menu(false)).has("🌍  My worlds"), "the demo world does not have it")
+	var demo := await _menu(false)
+	_check(not demo.has("🌍  My worlds") and not demo.has("🚪  Sign out"), "the demo world does not have them")
 	Link.discovery = {}
 	Link._auth = {}
 

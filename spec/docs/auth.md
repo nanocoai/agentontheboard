@@ -89,6 +89,18 @@ The app checks `state` and `iss` as for the loopback, and only it can trade the 
 - Tokens are renewed a minute before they end (at three quarters of a short lifetime), and the live socket is
   opened again with the new one. When the provider refuses the refresh token, the app forgets it and asks the
   person to sign in again.
+- An office that a hosting service runs (discovery names its `hub`, [transport.md](transport.md)): the app's menu has
+  **Sign out**. It forgets the app's sign-in for every office of that provider (`auth.issuer`) on this device, their
+  refresh tokens and nothing else, and goes back to its first screen. It also revokes the open office's refresh token
+  at the provider (RFC 7009, at the metadata's `revocation_endpoint`, the token in the request's body), without
+  waiting for the answer: a failure does not stop the sign-out, and the app's log never holds the token. The person's
+  browser may still be signed in at the provider, which would then answer for the same account at once; so the next
+  sign-in there carries `prompt=select_account` (OpenID Connect Core 3.1.2.1), until a sign-in goes through: the
+  provider asks which account to use. The same after the provider refused the account (`access_denied`, a person who
+  is not in that office, say): it may be the wrong one. That holds also when the refusal comes back to an app that the
+  phone ended behind the browser: the app's note of that sign-in names the provider, and the answer's `iss` must name
+  it too. Any other office has no Sign out in the app (Another office leaves it, and keeps its sign-in), and its
+  sign-ins never carry `prompt`.
 - Local tests: `server/tools/dev-issuer.ts` is a provider that signs one configured person in without a password,
   in the browser or with a code. It listens on 127.0.0.1 only and must never stand in for a real provider.
 

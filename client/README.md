@@ -9,8 +9,19 @@ Open this folder in Godot 4.7.2 and press Play, or start it from a shell (app op
 
     godot --path client                                    # the connect screen
     godot --path client -- --demo                          # the demo office, no server
+    godot --path client -- --worlds                        # browse and create local worlds
+    godot --path client -- --world=skyline                  # Skyline Office
+    godot --path client -- --world=marina                   # Marina Padel
+    godot --path client -- --world=summit                   # Summit Stadium
     godot --path client -- --server=https://office.example.com
     godot --path client -- --feed=spec/v0/examples/feed.sample.json   # a feed file (from the repository's top folder)
+
+Choose **Explore worlds** on the connect screen to try the bundled worlds. Choose **Play now** for a quick
+visit, or **Create world** to keep the name of a place and your player name on this device. **Saved** reopens
+these places. **Remove** asks before it clears a local entry. The bundled office and sports games start fresh each visit. The menu in a game takes you back
+to the gallery. For a shared world, use **Create online in browser** in an app that includes a hosting page.
+Joining with an invite still opens the invite first. A standalone local web export also takes `?worlds=1`,
+`?world=skyline`, `?world=marina` or `?world=summit`. A hosted `/play` always opens its own world.
 
 `app/main.gd` lists every option. `--phone` shows the phone layout on a computer.
 
@@ -65,8 +76,8 @@ invisible direction marks of a right-to-left chat, and one closing sign of its s
   has ended the app behind the browser meanwhile, the app that starts goes on with it (`app/net/sign_in_note.gd`). Hosted
   worlds' `/join` pages are App Links too, but Android opens the app for them only once it has verified the host
   (its `/.well-known/assetlinks.json` names the app's signing key): until then they open in the browser, whose
-  `/join` page links the app with `agentoffice:`. The internal school app (`Android school`) claims neither, only
-  its own sign-in's return: on a phone with both apps, invite links open the public app without asking which.
+  `/join` page links the app with `agentoffice:`. The owner's school app (`Android school`) claims the same links and
+  its own sign-in's return: on a phone with both apps, Android asks which one opens an invite link.
 - **iOS**: no scheme yet (it needs native code).
 - **Phones**: the connect screen's "Paste invite link" reads the clipboard when it is tapped. It also finds the link in
   a whole chat message, which is what Copy takes on a phone; with two different ones in it, it asks for one of them
@@ -87,6 +98,12 @@ app has only the words.
 
 To try a link without a browser: `godot --path client -- "--uri=agentoffice://connect?office=https%3A%2F%2Foffice.example.com"`
 (a start with a link follows no other app option).
+
+## Gallery pictures
+
+The pictures in `app/worlds/gallery/` show the bundled packs in Godot. The wide shots and the player close-ups
+are 1600 pixels across. Credit the screenshots and the art to Agent Office contributors under CC BY 4.0.
+For the source art and licences see `packs/default`, `packs/soccer`, `packs/padel` and `packs/athletes`.
 
 ## The office board
 
@@ -148,12 +165,25 @@ that passes, and ones that stop early, that do not parse, that have no final lin
 that never end (CI runs it before the tests).
 
 A test keeps the app's settings in memory (`AppSettings.is_test()`: its scene or script is in `res://tests/`), so a
-test run never reads or changes your own `user://settings.cfg`.
+test run never reads or changes your own `user://settings.cfg`. `tests/run.sh` also runs each test with a home folder
+of its own (a new empty one, gone after the test), so the test's other `user://` files are never the app's on this
+computer either: the recent offices (the app opens the last one at start), a sign-in that waits, logs. Run tests
+through it.
 
 The end-to-end tests (`tests/e2e_*.mjs`) start the app against a real Office Server and a test sign-in provider
 (`e2e_board.mjs`: the app's board panel posts, replies, resolves and approves while another person uses the web
 API; `e2e_soccer.mjs`: in a soccer club, the app watches a match the server plays, live and again). They need Node 24
-and `pnpm install` in `server/` first.
+and `pnpm install` in `server/` first. The following runs also check that the new layout reached each client.
+
+    node client/tests/e2e_board.mjs --skyline
+    node client/tests/e2e_padel.mjs --marina
+    node client/tests/e2e_soccer.mjs --summit
+
+To test the menu in a real window, run the following with a temporary home directory. It sends pointer events,
+creates and reopens a local office, then visits both sports clubs and returns through each menu.
+
+    godot --path client res://tests/test_world_gallery.tscn -- --gallery-tour
+
 
 `tests/first_start.mjs` opens the finished app as on a computer that never had it, and it draws (so it opens windows:
 CI's Mac job runs it). A start must load one thing at a time, or it can stand still for good (decision 98): the script
@@ -215,8 +245,9 @@ it.
 
 These and `Web` are the public builds: until the school is public, they leave out its two packs and its demo, and
 none has the `school` feature that opens it. The internal and test presets (`macOS private bench`, `Android tests`,
-`iOS tests`, and `Android school`, the app for the owner's own Android phones) keep the school and have the feature;
-`pack desktop` and `pack mobile` build one content pack each (`docs/worlds.md`, "The kids' gate").
+`iOS tests`) and the owner's own builds (`macOS school`, `Android school` and `Web school`: the public builds with the
+school, each with its own name and id beside the public app) keep the school and have the feature; `pack desktop` and
+`pack mobile` build one content pack each (`docs/worlds.md`, "The kids' gate").
 
 Every build of the app carries Godot's text data (`icudt_godot.dat`, 4.8 MB, 2.8 MB with gzip), which the export
 takes from the installed export templates (`project.godot`, `internationalization/locale/include_text_server_data`).
@@ -335,7 +366,9 @@ it and serves it on this computer:
 
 It exports with the `Web` preset into `client/build/web/` (git ignores it) and serves that folder on 127.0.0.1 only,
 at port 8486 or the next free one. `--no-export` serves the last build, `--no-serve` only exports, `--port <n>`
-starts at another port. Godot's 4.7.2 export templates must be installed (they include the web ones).
+starts at another port. Godot's 4.7.2 export templates must be installed (they include the web ones). `--school`
+does the same with the owner's `Web school` preset, into `client/build/web-school/` (open `?world=school` for the
+classroom's demo): a build that only this computer serves, never uploaded (`docs/worlds.md`, "The kids' gate").
 
 - **The page** (`web/shell.html`): a loading screen with the app's name and the download's progress, kept until the
   app shows its first screen, a short notice when the browser has no WebGL 2, and one when the app does not start
@@ -380,10 +413,21 @@ starts at another port. Godot's 4.7.2 export templates must be installed (they i
   and the check (CI runs it too).
 - **The loader**: Godot's `index.js` holds `index.pck` (about 190 MB) two to three times while the page loads it: the
   download's pieces, the whole file made of them, and the copy in the engine's file system. A phone's browser closes a
-  page that holds too much. So after each export `web.mjs` changes the two places in `index.js`, and the page holds the
-  pack once (`tools/web_loader.mjs`): in WebKit its highest went from about 1260 MB to 730 MB. An export whose
-  `index.js` has not exactly these two places (another version of Godot) fails, and the build is removed.
+  page that holds too much. So after each export `web.mjs` changes two places in `index.js`, and the page holds the
+  pack once (`tools/web_loader.mjs`): in WebKit its highest went from about 1260 MB to 730 MB. A third place is the
+  sound: each piece that the engine posts to its audio worklet (about 130 a second) took the whole 16 KB buffer it is
+  in along, which the browser frees only later, and now takes only its own samples. An export whose `index.js` has not
+  exactly these places (another version of Godot) fails, and the build is removed.
   `node --test client/tests/web_loader.test.mjs` tests it (CI runs it too).
+- **What draws in every frame**: in this Godot a StyleBoxFlat, a circle, an arc, a polygon or a set of triangles gets
+  new GL objects (a vertex array and its buffers) each time its control draws again, and a browser frees them only when
+  its garbage collector runs. In a soccer match the HUD and the players' tags drew again in every frame: about 900
+  vertex arrays and 1,700 buffers a second, and WebKit kept about 70 MB a minute of them. So a control that draws in
+  every frame takes its shapes from `app/ui/round_shapes.gd` (boxes with round corners, their borders and soft shadows,
+  dots and rings, from small textures made once), from meshes made once (`draw_mesh`) or from single triangles
+  (`draw_primitive`), which get no new GL objects; `client/tests/test_round_shapes.gd` tests the textures. The match's
+  captions and padel's marks over the office and the padel club (the champion's tag, a challenge, the TV line) draw
+  so too.
 - **Test**: `node --test client/tests/web_shell.test.mjs` runs the page's script with a stand-in page (the watchdog
   and its notices; no browser). `node client/tests/web_smoke.mjs` opens the build in headless Chrome (never a
   window), waits until the demo office is in and checks that the picture holds still; `--hidden 70` first loads it

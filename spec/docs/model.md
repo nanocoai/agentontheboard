@@ -78,7 +78,9 @@ a long wait, and canned lines (catchphrases, card brags, pets' lines, greetings)
   or a shipped fix also says it), a beat's `lines`, what the office tells (a smack's wait, the card of a knock at a
   focus room, an item tried on) and "Zzz…" over someone asleep. `idle_trips` (default true): false turns off the
   idle trips and the smacks for show; people still move for events, beats and what the feed itself shows (a meeting
-  about a long wait, a focus room, the shop).
+  about a long wait, a focus room, the shop). In the padel club, the soccer club and a classroom it also switches the
+  world's life (practice on court 2, on the pitch or in the classroom's corners, talks and trips while people wait):
+  false puts everyone where their presence says.
   `event_scenes` (default false): true stages events more: on an approval the reviewer walks to the author's desk
   for a high five (on changes requested, a talk there), a reply or a post is a visit to the person it answers, and a
   doc posted or a task created is a scene at the whiteboard.
@@ -204,9 +206,11 @@ the other one's silence, or its leaving, is no news then, and no screen says a w
 
 ## Worlds: the theme and the world's settings
 
-A **world** is one group's place: an office, a soccer club or a padel club. Its **theme** decides what real-life
-activity counts, which layout the apps draw and which rules pay. The office (work on GitHub, the board) is the
-first theme; `soccer` and `padel` are worlds for groups of friends who play sport ([activity](activity.md)).
+A **world** is one group's place: an office, a soccer club, a padel club or a classroom. Its **theme** decides what
+real-life activity counts, which layout the apps draw and which rules pay. The office (work on GitHub, the board) is
+the first theme; `soccer` and `padel` are worlds for groups of friends who play sport ([activity](activity.md));
+`school` is a classroom for a class and its teacher, on the office's rules (its board) in the class's own words. Only
+the apps made with the school open a classroom: every other app reads its theme as the office's.
 
 ### In the server's config (`office.yaml`)
 
@@ -215,7 +219,7 @@ office:
   id: fc-friends
   name: FC Friends
   timezone: Europe/Lisbon
-  theme: soccer            # office (the default), soccer or padel
+  theme: soccer            # office (the default), soccer, padel or school
   max_players: 12          # people who may be in the world; past it nobody new joins
   # layout: { ref: "default:soccer_stadium" }   # optional: the theme picks it
 world:
@@ -235,7 +239,7 @@ rules:
   sport: { daily_cap_minutes: 90 }   # the sport rules' values (activity.md)
 ```
 
-- `office.theme` is `office`, `soccer` or `padel`. The object form keeps the office's look as well:
+- `office.theme` is `office`, `soccer`, `padel` or `school`. The object form keeps the office's look as well:
   `theme: { kind: soccer, sign_text, accent, logo_url }`; an object without `kind` (an older config) is the office.
 - An office's object form can also carry its own words: `place` (its word for itself, such as `lab`), `place_icon`
   (`🧪`), `seat` (a person's seat, such as `bench`) and `upgrades_label` (`Lab upgrades`). The apps say them in the
@@ -259,6 +263,7 @@ rules:
   | `office` | `default:studio` | `office` | none | none | none |
   | `soccer` | `default:soccer_stadium` | `sport` | Home (`#d64541`) and Away (`#2e6fd8`), `balance` | 5 | Saturday 10:00 |
   | `padel` | `default:padel_club` | `sport` | Home and Away, `balance` | 2 | Saturday 10:00 |
+  | `school` | `school:classroom` | `office` | none | none | none |
 
 - `world.teams`: `mode` is `split` or `balance`; `list` holds exactly two teams, each with an `id`
   (`^[a-z0-9][a-z0-9_-]{0,23}$`, the two differ), a `name` (1 to 24 characters) and a `colour` (`#rrggbb`).
@@ -267,6 +272,14 @@ rules:
 - `world.calendar`: up to 14 entries, each a `day` (`mon` to `sun`) and a `time` (`HH:MM`, 00:00 to 23:59), no two
   the same. Times are the world's (`office.timezone`).
 - The server refuses a config outside these limits at start, with a message that names the field.
+- A classroom (`school`) has a **teacher**: `world.teacher`, a person's id (one of `people`, a human), else the first
+  of `admins` who is one (a hosting service writes the world's owner there). Everyone else in it is the class. Its
+  rules are the office's (a fast answer and an Approve on the board pay, an ask that waits costs), with the class's
+  names on the two ladders (a person's levels: Seedling, Sprout, Bud, Blossom, Sunflower, Rainbow, Shooting star; the
+  class's level: Seedlings, Busy bees, Little owls, Bright sparks, Rainbow class, Superstars) where the config names
+  none; `rules.preset: sport` is refused, and so is `world.teacher` in a world of another theme. Its features are on
+  as in an office but for cards to collect, games between people, focus rooms, smacks and Ask why, which are off unless
+  `office.features` turns one on. A classroom is never in the [League](league.md).
 - `rules.preset: sport` adds the sport rules (`rules/sport.yaml` in the server) over the default rules: pay for
   active minutes ([activity](activity.md#the-sport-rules)), its own levels, and no pay for work events or gifts
   (coins and XP come only from real activity and the games, and coins from the Game Master's weekly challenges,
@@ -290,13 +303,17 @@ rules:
 }
 ```
 
-- `theme` is always there (`office` for an office). `players` counts the people in the world now (humans);
+- `theme` is always there (`office` for an office). `teacher` is there in a classroom that has one: the apps draw
+  that person as the class's teacher and everyone else as the class. `players` counts the people in the world now (humans);
   `full` is true when `players` has reached `max_players`. `activity` is true when the world counts real
   activity (the `sport` rules): the apps then show the activity HUD (the feed's `activity`, see
   [activity](activity.md#in-the-feed)) and offer proof posts on the board.
 - `office.layout.ref` is the theme's layout unless the config names one, so an app picks the place from the
   layout as before. `office.theme` stays the office's look (`sign_text`, `accent`, `logo_url`) and its words
   (`place`, `place_icon`, `seat`, `upgrades_label`) when the config has them.
+- For a Skyline Office the server sends `office.layout.ref` as `default:studio` and
+  `office.layout.preferred_ref` as `default:skyline`. The two rooms share their seat and floor ids. An app with
+  that bundled layout draws Skyline. An older app draws the studio. No other pair of layouts uses this override.
 - A sport world never draws an office. When the config names a layout that names no world, or another world, the
   feed sends the theme's own layout instead (without the config's `floors` and `wings`). Such a layout is the office's
   `default:studio`, which the setup page writes into every `office.yaml` (so `theme: soccer` alone is enough), another

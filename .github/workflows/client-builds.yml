@@ -260,16 +260,20 @@ jobs:
       # Windows: Vulkan (the engine's default there; Direct3D 12 when Vulkan is missing). The shader baker makes
       # Vulkan shaders on any computer with a GPU, so this Mac bakes them; Direct3D 12 shaders could only be baked
       # on Windows, and are compiled on the player's computer the first time instead.
+      # The app is one file: the export puts the pack inside the program (export_presets.cfg, embed_pck), so it also
+      # runs when it is opened inside the zip (Windows then takes out only that file).
       - name: Export the Windows app
         run: |
           set -o pipefail
           mkdir -p client/build/windows
           "$GODOT" --path client --export-release "Windows Desktop" "build/windows/Agent Office.exe" 2>&1 | tee export-windows.log | tail -20
           grep -q "baking_shaders" export-windows.log || { echo "::error::the shader baker did not run for Windows"; exit 1; }
-          test -f "client/build/windows/Agent Office.exe"
-          test -f "client/build/windows/Agent Office.pck"
           cd client/build/windows
-          zip -q -9 agent-office-windows.zip "Agent Office.exe" "Agent Office.pck"
+          test -f "Agent Office.exe"
+          # the pack inside the program: Godot ends the file with the pack's size and "GDPC"
+          [ "$(tail -c 4 "Agent Office.exe")" = "GDPC" ] || { echo "::error::the Windows app has no pack inside"; exit 1; }
+          [ ! -e "Agent Office.pck" ] || { echo "::error::the Windows export put its pack beside the app"; exit 1; }
+          zip -q -9 agent-office-windows.zip "Agent Office.exe"
           ls -la
 
       - uses: actions/upload-artifact@v4
@@ -345,12 +349,23 @@ jobs:
           node --test client/tests/web_shell.test.mjs client/tests/release_apps.test.mjs client/tests/web_holds.test.mjs
           client/tests/web_loader.test.mjs
 
+      # The Windows checks write the pictures that an import extracts from the models, as their import imports no model
+      # again (windows-checks). After this job's fresh import, every picture the tool would write must be here, with
+      # the same bytes: the tool names them as Godot does.
+      - name: The models' extracted pictures, as the Windows checks write them
+        run: |
+          node --test client/tests/glb_pictures.test.mjs
+          node client/tools/glb_pictures.mjs --check packs
+
       # The kids' gate (docs/worlds.md, "The school"): until the owner's OK, the web build this job uploads (every
       # world's /play takes it) holds none of the school: web.mjs fails the export, and removes the build, when
       # index.pck holds anything the Web preset leaves out (the school's packs, packs/school and packs/classmates, and
       # its demo), by path or as a byte copy under another path (client/tools/web_holds.mjs; test_web.gd and the step
       # above check the preset's filter). The server image's web build is the same export (server-image.yml).
+      # It takes 7 to 9 seconds. Once the program stayed open after its last line (its checks had passed) until the
+      # job's limit, 70 minutes later: with 10 minutes such a hang fails fast, and the job can run again.
       - name: Export the web build
+        timeout-minutes: 10
         run: node client/tools/web.mjs --no-serve
 
       - name: Download sizes (as sent, and with a host's gzip)
@@ -412,32 +427,23 @@ jobs:
       - name: A browser without WebGL 2 gets the page's notice
         run: node client/tests/web_smoke.mjs --expect-notice --timeout 120 --quiet
 
-      # The school in a browser, in a web build of its own that no step uploads (the kids' gate: the uploaded build
-      # has no school). The Web preset without its last three patterns, the school's (packs/classmates/*,
-      # packs/school/*, demo/school.json: test_web.gd SCHOOL_GATE), and with the school's feature on (only a build
-      # with it opens the school: FeatureGate.FEATURE_ONLY), for this run only, so the build holds the classroom, its
-      # class and its demo, and opens them. Only the Web preset changes: the app presets leave the school out with the
-      # same patterns. Exported into its own folder (a few seconds: the project is imported). Without the school's
-      # pack (the open mirror leaves it out) there is nothing to check.
-      - name: A web build with the school, for the check below only (never uploaded)
+      # The school in a browser, in the owner's web build with the school, which no step uploads (the kids' gate: the
+      # uploaded build has no school): the `Web school` preset, the Web preset without its last three patterns, the
+      # school's (packs/classmates/*, packs/school/*, demo/school.json: test_web.gd SCHOOL_GATE), and with the
+      # school's feature (only a build with it opens the school: FeatureGate.FEATURE_ONLY), so the build holds the
+      # classroom, its class and its demo, and opens them (web_holds.test.mjs holds the two presets to that).
+      # Exported into its own folder (a few seconds: the project is imported). Without the school's pack (the open
+      # mirror leaves it out) there is nothing to check.
+      - name: The owner's web build with the school, for the check below only (never uploaded)
         if: hashFiles('packs/school/pack.json') != ''
         run: |
           set -euo pipefail
-          sed -i -e '/^name="Web"$/,/^\[preset\./ s#, packs/classmates/\*, packs/school/\*, demo/school\.json"$#"#' \
-            -e '/^name="Web"$/,/^\[preset\./ s/^custom_features=""$/custom_features="school"/' client/export_presets.cfg
-          web=$(sed -n '/^name="Web"$/,/^\[preset\./p' client/export_presets.cfg)
-          if git diff --quiet -- client/export_presets.cfg || grep -q -e 'packs/classmates/' -e 'packs/school/' -e 'demo/school' <<<"$web" \
-              || ! grep -qx 'custom_features="school"' <<<"$web"; then
-            echo "::error::the Web preset's filter does not end with the school's three patterns, or it has custom features"
-            exit 1
-          fi
           mkdir -p client/build/web-school
           set +e
-          perl -e 'alarm 1200; exec @ARGV' "$GODOT" --headless --path client --export-release Web build/web-school/index.html \
+          perl -e 'alarm 1200; exec @ARGV' "$GODOT" --headless --path client --export-release "Web school" build/web-school/index.html \
             > web-school-export.log 2>&1
           code=$?
           set -e
-          git checkout -- client/export_presets.cfg
           tail -5 web-school-export.log
           if [ "$code" -ne 0 ] || [ ! -f client/build/web-school/index.pck ]; then
             echo "::error::the web build with the school failed (exit $code)"
@@ -514,6 +520,19 @@ jobs:
           path: client/.godot/imported
           key: godot-imported-${{ env.GODOT_VERSION }}-windows-${{ hashFiles('client/project.godot', 'client/**/*.import', 'packs/default/**', 'packs/padel/**', 'packs/soccer/**', 'packs/school/**', 'packs/athletes/**', 'packs/classmates/**') }}
           restore-keys: godot-imported-${{ env.GODOT_VERSION }}-windows-
+
+      # The pictures that an import extracts from the packs' models (floor1.glb's floor1_0.jpg, the bots' faces and more,
+      # which git ignores) are not in that cache, and with the imported files restored the import imports no model
+      # again, so it does not extract them: the office's floors and its people then do not load in a check that opens
+      # the office ("referenced non-existent resource"). The tool writes them from the models' own bytes, under the
+      # names the import gives them, and the import then imports only them (seconds). The web job checks the tool
+      # against its fresh import. (A cache with the pictures too would be a new cache: a fresh import, which stalls.)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: The models' extracted pictures
+        run: node client/tools/glb_pictures.mjs packs
 
       # A fresh import takes about 13 minutes here. It used to hang at floor2.glb, whose materials used pictures that
       # floor1.glb's import extracts (packs/tools/test/office.test.mjs now keeps each model to its own). Some runs
@@ -601,6 +620,9 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive agent-office-windows.zip -DestinationPath app
+          # the app alone: it runs as Windows starts it from inside the zip, with no file beside it
+          $files = @(Get-ChildItem app -Recurse -File | ForEach-Object { $_.Name })
+          if (($files -join ",") -ne "Agent Office.exe") { Write-Host "::error::the zip holds $($files -join ', '), not the app alone"; exit 1 }
           $report = Join-Path $PWD "report.jsonl"
           $argv = @("--headless", "--", "--demo", "--quit-at=people_in", "--e2e-report=$report")
           $p = Start-Process -FilePath "app\Agent Office.exe" -ArgumentList $argv -PassThru

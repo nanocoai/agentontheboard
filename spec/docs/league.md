@@ -14,6 +14,8 @@ Authorization: Bearer <OFFICE_HUB_TOKEN>
   world's admin changed, so every world counts the same way. Only days since a person joined count, and only days
   from the first of last month (what the world keeps).
 - Only totals leave the world: no names, no person's numbers.
+- Only clubs (`soccer` and `padel`) rank: an office counts no activity, and a classroom (`school`) is never ranked or
+  shown, by design. A hosting service asks neither for numbers.
 
 The answer (`Cache-Control: no-store`, [`league.schema.json`](../v0/league.schema.json)):
 

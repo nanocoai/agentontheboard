@@ -11,10 +11,14 @@ extends Control
 ##
 ## Keys: one player: W A S D or the arrows, Space or Enter smashes (the power shot when ⚡ is lit). Two players:
 ## left W A S D + Space, right arrows + Enter. Mouse or touch: hold to run there, double-click or double-tap to smash; two
-## players on one touch screen have a finger each, on their own half of the court.
+## players on one touch screen have a finger each, on their own half of the court. On an upright phone a club's game
+## also has a finger pad under the ticker: a copy of my half of the court, where a finger hides nothing (PadelPad).
 ## Menu: 1 2 3 the modes, C / O pick an agent, T loaners. End: R rematch, M menu. Esc leaves (asks during a match).
 ## A phone has no keys: each of its screens has a button for what Esc does (go_back), and the end has buttons for a
 ## rematch and the menu (PadelPhone); a tablet's browser has the first too. Android's Back is a press of Esc (AppBack).
+## After a live match in a club the two friends can play again: each end card has Rematch (R) and Close (Esc), and only
+## those two act (has_again). Rematch takes the other's when they asked first, else it challenges them, and the live
+## match opens on both screens as the other says yes (_again_step).
 ##
 ## The game hides the club and its card. So while somebody plays against the computer, a friend who waits for them in a
 ## match of theirs, or challenges them now, comes as a question over the game (_hear_friend).
@@ -25,6 +29,12 @@ const STEP := PadelSim.DT
 const MAX_FRAME := 0.1
 const MOUSE := -1   ## the mouse among the fingers (_runs)
 const CALL_MS := 600   ## a press that was on its way as a friend's question came does not answer it
+const AGAIN_SETTLE_MS := 6000   ## a Rematch waits this long at most for the club to have the match's result, then says so
+const AGAIN_RACE_MS := 3000     ## both asked at once and the club took theirs: it is taken, if it comes this soon
+const AGAIN_GO_MS := 90000      ## a yes this soon after Rematch opens the match at once; a later one asks first
+## A club's practice: the start card's line on the computer's level (level_line), and the end card's on the next one's
+const LEVEL_LINE := "Level %d of %d: the computer gets stronger when you win and easier when you lose"
+const NEXT_LINE := "Next match: level %d of %d"
 
 var sim: PadelSim
 var view: PadelView
@@ -50,6 +60,14 @@ var friend := {}                  ## the friend's question that is up (PadelOffi
 var _later := {}                  ## the matches (their ids) whose question was answered with "Later": not asked again
 var _seen := {}                   ## and those the club's card was about before the game came: asked only once the other waits
 var _called_ms := 0               ## when it came up
+var again := ""                   ## the Rematch after a live match in a club (has_again): "" | wanted (till the club has the
+                                  ## result) | asked | declined | refused | late (the club had no result in time)
+var again_note := ""              ## a refusal's words
+var _again_ms := 0                ## when Rematch was pressed, or refused
+var _again_known := {}            ## the challenges' ids in the feed as it was pressed: the viewer's new one is none of them
+var _again_look := false          ## the club's challenges changed (the feed's matches), or the Rematch did: it reads them
+                                  ## only then (_again_step), so that a frame makes no new list
+var _again_reads := 0             ## how often it read them (tests)
 var reported := false
 var _over_said := false          ## the end of this match was noted (tests: the padel_over milestone)
 var report_state := ""            ## "" | sending | sent | refused
@@ -59,7 +77,8 @@ var last_word := ""               ## what the club says once the game has closed
 var _opts: Dictionary = {}
 var _acc := 0.0
 var _agents: Dictionary = {}
-var _runs := {}                   ## the fingers that play (a touch's index, or MOUSE): [where it is, the player it moves]
+var _runs := {}                   ## the fingers that play (a touch's index, or MOUSE): [where it is, the player it
+                                  ## moves, whether it came down on the finger pad (PadelPad): then it plays there]
 var _touch_down: bool:            ## one does
 	get:
 		return not _runs.is_empty()
@@ -70,7 +89,14 @@ var _last_press := [-1000, -1000] ## when a finger for each player came down las
 var _button_finger := -1
 var _button_id := ""
 var _bot := false                 ## tests: the computer plays my side too
+var _life_at := 0.0               ## the time sharpness is read at (ai_skill): the challenge's own, else the opening's
 var words := ""                   ## "" the office's words; "padel" in a club, which never sees them (WorldWords)
+## A club's game helps who is new to it: the court says where the ball comes down (marks_for, PadelMark), and a word over
+## the player who was too late says why the point was lost ("2 bounces"). An office's game stays as it is.
+var helps := false
+var level := 0                    ## the computer's level in a club's practice (grows), 0 where it does not grow
+var _level_line := ""             ## level_line's words, made in start()
+var _next_line := ""              ## next_line's words, made as the match ends (_grow)
 
 
 func _init() -> void:
@@ -85,6 +111,8 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	view = PadelView.new()
 	view.name = "View"
+	if office is PadelWorld:
+		view.club_light = office.get_node_or_null("Evening") as EveningCycle
 	add_child(view)
 	hud = PadelHud.new()
 	hud.name = "Hud"
@@ -103,6 +131,8 @@ func open(opts: Dictionary) -> void:
 	match_id = String(opts.get("match", ""))
 	ghost = bool(opts.get("ghost", false))
 	words = "padel" if WorldWords.is_club() else ""
+	helps = WorldWords.is_club()
+	sim.tells_why = helps
 	bet = clampi(int(opts.get("bet", 0 if match_id.is_empty() and not words.is_empty() else 20)), 0, 500)
 	sim.lines = PadelSim.LINES if words.is_empty() else WorldWords.PADEL_LINES
 	sim.text_of = world_text
@@ -112,6 +142,7 @@ func open(opts: Dictionary) -> void:
 		sim.reseed(int(opts["seed"]))
 	sim.bet = bet
 	sim.ghost = ghost
+	_life_at = life_time(match_id)
 	var viewer := OfficeActions.me()
 	me_known = not viewer.is_empty() and not Feed.person(viewer).is_empty()
 	roster = _roster()
@@ -187,9 +218,17 @@ func start(m: String) -> void:
 	note = ""
 	sim.loaners = loaners_on
 	sim.new_match(m, agent_of(left_id()), agent_of(right_id()), gear_of(left_id()), gear_of(right_id()))
+	if m == "cpu" and not sim.players[1].ai.is_empty():   # the AI that plays for the other: sharp from practice?
+		sim.players[1].ai = PadelSim.mk_ai(ai_skill(right_id(m), float(sim.players[1].ai["skill"])))
 	if _bot and m in ["cpu", "live"]:
 		sim.players[my_index()].ai = PadelSim.mk_ai(0.85)
+	level = clampi(int(AppSettings.get_value("padel", "level", 1)), 1, PadelSim.LEVELS) if grows() else 0
+	_level_line = LEVEL_LINE % [level, PadelSim.LEVELS] if level > 0 else ""
+	_next_line = ""
+	if level > 0:
+		sim.players[1].ai = PadelSim.grown(level)
 	view.setup_players(sim, office)
+	view.show_marks(marks_for())
 	hud.clear_ticker()
 	hud.match_started()
 	_play_fx()
@@ -220,19 +259,83 @@ func my_index() -> int:
 	return 1 if live != null and not live.is_host and mode == "live" else 0
 
 
+## The players whose next ball has its place marked on the court (PadelMark): who plays at this screen, not the computer;
+## nobody in a match against the computer for a bet (for_a_bet).
+func marks_for() -> Array[int]:
+	var out: Array[int] = []
+	if helps and mode != "demo" and not for_a_bet():
+		out.append(my_index())
+		if mode == "2p":
+			out.append(1)
+	return out
+
+
+## A match against the computer for a bet: a challenge, a ghost match, a live match that fell back. It has no marks: who
+## reads them beats the computer nearly every time, and the bet is paid by the other, who is not there.
+func for_a_bet() -> bool:
+	return mode == "cpu" and bet > 0
+
+
 func is_live() -> bool:
 	return live != null and (screen == "lobby" or mode == "live")
 
 
-## The result counts (a challenge, or a live match): after it there is no rematch and no menu.
+## The result counts (a challenge, or a live match): after it there is no menu, and a rematch only after a live match in
+## a club (has_again).
 func counts() -> bool:
 	return live != null or not match_id.is_empty()
+
+
+## The computer grows with the person who plays it: in a club's practice against it (PadelSim.grown), not in an office,
+## not in a match that counts, and not when the computer plays my side too (--padel-bot: tests, films and frame rates,
+## where nobody plays it; they keep the computer they had).
+func grows() -> bool:
+	return helps and mode == "cpu" and not counts() and not _bot
+
+
+## The start card's line on the computer that grows, where an office's card has its rule; "" where it does not grow.
+## Made once a match (start): the card draws it in every frame.
+func level_line() -> String:
+	return _level_line
+
+
+## The end card's line on the next match's level, after a practice match that grew the computer ("Next match: level 4 of
+## 10"); "" where nothing grows. Made once, as the match ends (_grow).
+func next_line() -> String:
+	return _next_line
+
+
+## After a practice match the computer is a level stronger if the person won, a level easier if they lost (1 to
+## PadelSim.LEVELS), from the next match on: this device remembers it.
+func _grow() -> void:
+	if level <= 0 or sim.winner == 0:
+		return
+	var won := sim.winner == sim.players[my_index()].side
+	var next := clampi(level + (1 if won else -1), 1, PadelSim.LEVELS)
+	AppSettings.set_value("padel", "level", next)
+	_next_line = NEXT_LINE % [next, PadelSim.LEVELS]
 
 
 # --- the people --------------------------------------------------------------------------------------------------------
 
 ## A player for the game: {id, name (the avatar's; a bot's own), owner (first name), colour, line (tagline), level,
 ## coins}.
+## The time sharpness is read at in a game (ai_skill): the challenge's own time, which both screens of a game see, else
+## now (a game against the computer, on one screen).
+static func life_time(id: String) -> float:
+	var ch := PadelOffice.challenge(id) if not id.is_empty() else {}
+	var at := Feed.parse_time(String(ch.get("at", ""))) if ch.get("at") is String else 0.0
+	return at if at > 0.0 else Feed.now()
+
+
+## The skill of the AI that plays for `id` in this game: `base`, a little more for someone sharp from practice in a
+## friendly game of the padel club: a challenge (their ghost) or a live game (a friend who drops), as counts() says
+## (ClubLife.ai_skill; never in a game for coins, nor in the office). A plain game against the computer plays nobody's
+## ghost: its computer keeps `base`. Read at the challenge's own time, so both screens of a live game give the same.
+func ai_skill(id: String, base: float) -> float:
+	return ClubLife.ai_skill(base, id, bet, _life_at) if counts() else base
+
+
 func agent_of(id: String) -> Dictionary:
 	if _agents.has(id):
 		return _agents[id]
@@ -253,9 +356,11 @@ func _refresh_agent(a: Dictionary) -> void:
 	a["stats"] = s.get("stats", WorldFeed.person(String(a.id)).get("stats", {}))
 
 
-func _on_feed(_sections: PackedStringArray) -> void:
+func _on_feed(sections: PackedStringArray) -> void:
 	for a: Dictionary in _agents.values():
 		_refresh_agent(a)
+	if sections.has("matches"):
+		_again_look = true
 
 
 ## A player's racket: the best one they own, else a loaner (left: the best edge, right: the best control), else the
@@ -291,6 +396,8 @@ func picture(id: String, face := "neutral") -> Texture2D:
 # --- each frame ----------------------------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if _again_step():
+		return
 	_hear_friend()
 	if asks() and not is_live():
 		view.sync(sim, 0.0, false)
@@ -308,7 +415,8 @@ func _process(delta: float) -> void:
 		if live != null:
 			live.after_step()
 		_play_fx()
-	view.sync(sim, delta, live == null or not live.drives_sim())   # a guest's sim does not hit: it foresees no hit
+	# (a guest's sim does not hit: it foresees no hit)
+	view.sync(sim, delta, live == null or not live.drives_sim(), live.ball() if live != null else sim.ball)
 	if live != null:
 		live.after_draw()
 	if sim.state == "end":
@@ -317,6 +425,7 @@ func _process(delta: float) -> void:
 			confirm_leave = false   # a live match went on under the question: there is nothing left to ask
 			if mode != "demo":
 				FirstSteps.did("play")
+			_grow()
 			Bench.milestone("padel_over", {"match": match_id, "mode": mode, "score": sim.score_text(),
 				"winner": String(sim.player_of(sim.winner).agent.get("id", "")) if sim.winner != 0 else "",
 				"role": ("host" if live.is_host else "guest") if live != null else ""})
@@ -324,13 +433,14 @@ func _process(delta: float) -> void:
 
 
 ## A friend waits for the viewer: their question comes over a game against the computer between two points, or at once
-## where nobody plays. It goes when they wait no more. After "Later" the club's card has it. What the card said before the
-## viewer opened the game does not come, but for a friend who waits in the live game now.
+## where nobody plays, and over the end of a live match (not over the match itself, nor about it). It goes when they wait
+## no more. After "Later" the club's card has it. What the card said before the viewer opened the game does not come, but
+## for a friend who waits in the live game now.
 func _hear_friend() -> void:
-	if not is_instance_valid(club) or live != null:
+	if not is_instance_valid(club) or live != null and not live.over():
 		return
 	var now := club.call_over(match_id)
-	if _seen.has(now.get("id")) and not now.waits:
+	if _seen.has(now.get("id")) and not now.waits or live != null and now.get("id") == match_id:
 		now = {}
 	if not friend.is_empty():
 		friend = now if now.get("id") == friend.id else {}
@@ -358,8 +468,152 @@ func question() -> Dictionary:
 	if friend.is_empty():
 		return {}
 	var on := screen == "match" and mode != "demo" and sim.state != "end"
+	if again_asks():
+		return {"title": WorldWords.sentence("🎾 %s wants a rematch" % WorldWords.name_in(String(agent_of(live.peer).owner))),
+			"text": friend.text, "yes": ["friend_yes", "Rematch"], "no": ["friend_no", "Not now"]}
 	return {"title": friend.title, "text": String(friend.text) + (" This game ends without a result." if on else ""),
 		"yes": ["friend_yes", friend.yes], "no": ["friend_no", "Later"]}
+
+
+# --- a rematch after a live match in a club -------------------------------------------------------------------------------
+
+## The end of a live match in a club, where the viewer may challenge: its card has Rematch and Close.
+func has_again() -> bool:
+	return live != null and mode == "live" and live.over() and is_instance_valid(club) and PadelOffice.hears_more() \
+		and OfficeActions.can("challenge")
+
+
+## Rematch was pressed, and the other's answer is still to come.
+func again_waits() -> bool:
+	return again == "wanted" or again == "asked"
+
+
+## The question up is the other player's rematch (an open challenge to the viewer, from the friend of this match): its
+## "Not now" declines it, so they hear it.
+func again_asks() -> bool:
+	return live != null and live.over() and String(friend.get("from", "")) == live.peer and bool(friend.get("open", false))
+
+
+## Rematch: the other's challenge to the viewer, where they asked first, is taken; else the viewer challenges them, once the
+## club has this match's result (till then both are still in it, and the club would refuse).
+func _ask_again() -> void:
+	var theirs := _their_again()
+	if not theirs.is_empty():
+		_play_again(theirs)
+		return
+	again = "wanted"
+	again_note = ""
+	_again_ms = Time.get_ticks_msec()
+	_again_known = {}
+	for c: Variant in PadelOffice.matches().get("challenges", []):
+		if c is Dictionary:
+			_again_known[String((c as Dictionary).get("id", ""))] = true
+	_again_look = true   # the club may have the result already
+	Sfx.play("open")
+
+
+## Each frame while a Rematch is on its way. The club's challenges are read only when they changed, or the Rematch did:
+## a frame makes no new list. The Rematch goes out once the club has the match's result (till then both are still in it,
+## and the club would refuse); where that is not in after AGAIN_SETTLE_MS, the card says so, and Rematch is back. True:
+## the game has closed.
+func _again_step() -> bool:
+	if again.is_empty() or not has_again():
+		return false
+	var now := Time.get_ticks_msec()
+	if _again_look:
+		_again_look = false
+		if _again_read(now):
+			return true
+	if again == "wanted" and now - _again_ms > AGAIN_SETTLE_MS:
+		again = "late"
+	return false
+
+
+## What the club's challenges say for the Rematch now: the other's yes opens the live match (the challenger's screen hosts
+## it), a later one is the club's question (_hear_friend); a no is said on the card. Where both asked at once and the club
+## took the other's, the viewer's Rematch takes theirs. True: the game has closed.
+func _again_read(now: int) -> bool:
+	var race := again == "refused" and now - _again_ms < AGAIN_RACE_MS
+	if not (again == "wanted" or again == "asked" or race):
+		return false
+	_again_reads += 1
+	if again == "wanted" or race:
+		var theirs := _their_again()
+		if not theirs.is_empty():
+			_play_again(theirs)
+			return true
+	if again == "wanted":
+		var held := String(PadelOffice.challenge(match_id).get("state", ""))
+		if held != "open" and held != "accepted":   # the club has its result
+			_send_again()
+	elif again == "asked":
+		var mine := _my_again()
+		match String(mine.get("state", "")):
+			"accepted":
+				if now - _again_ms <= AGAIN_GO_MS:
+					_play_again(mine)
+					return true
+				again = ""
+			"declined", "expired":
+				again = "declined"
+	return false
+
+
+## The viewer challenges the other again: for the same bet, or for none where one of them has too few coins now and the
+## club plays without (a friendly game).
+func _send_again() -> void:
+	again = "asked"
+	var stake := bet
+	if stake > 0 and PadelOffice.friendly() and mini(int(Feed.score(me_id).get("coins", 0)), int(Feed.score(live.peer).get("coins", 0))) < stake:
+		stake = 0
+	var r: Dictionary = await OfficeActions.send("challenge", {"person": live.peer, "stake": stake})
+	if not is_inside_tree() or again != "asked" or r.get("ok", false):
+		return
+	again = "refused"
+	again_note = String(r.get("message", ""))
+	_again_ms = Time.get_ticks_msec()
+	_again_look = true   # the other's may be in the club already: it is taken (_again_read)
+
+
+## The other's open challenge to the viewer ({} for none): after this match, as neither could have another during it.
+func _their_again() -> Dictionary:
+	for c: Dictionary in PadelOffice.challenges():
+		if String(c.get("from", "")) == live.peer and String(c.get("to", "")) == me_id and String(c.get("state", "")) == "open":
+			return c
+	return {}
+
+
+## The viewer's new challenge to the other, in any state ({} till the club has it).
+func _my_again() -> Dictionary:
+	for c: Variant in PadelOffice.matches().get("challenges", []):
+		var d := c as Dictionary if c is Dictionary else {}
+		if String(d.get("from", "")) == me_id and String(d.get("to", "")) == live.peer and not _again_known.has(String(d.get("id", ""))):
+			return d
+	return {}
+
+
+## Into the live match of this challenge: the game closes, and the club opens the match (accepting it first where it is
+## open), as the question's "Play live" does.
+func _play_again(c: Dictionary) -> void:
+	again = ""
+	var to := club
+	_leave()
+	to.play(String(c.get("id", "")))
+
+
+## What the end card says of the Rematch ("" for nothing).
+func again_words() -> String:
+	var other := WorldWords.name_in(String(agent_of(live.peer).owner)) if live != null else ""
+	match again:
+		"wanted", "asked":
+			return WorldWords.sentence("Waiting for %s…" % other)
+		"declined":
+			return WorldWords.sentence("%s can't play now. Ask again later." % other)
+		"refused":
+			return WorldWords.sentence(WorldWords.of(again_note))
+		"late":
+			return "The result isn't in the club yet. Try again in a moment."
+	return ""
 
 
 func _play_fx() -> void:
@@ -396,13 +650,14 @@ func _input_step() -> void:
 	_move(my_index(), clampf(_axis(KEY_D, KEY_A) + _axis(KEY_RIGHT, KEY_LEFT), -1.0, 1.0), clampf(_axis(KEY_S, KEY_W) + _axis(KEY_DOWN, KEY_UP), -1.0, 1.0))
 
 
-## What a player should do: run in a direction (the keys), or to where their finger is (the newest, of two).
+## What a player should do: run in a direction (the keys), or to where their finger is (the newest, of two): on the
+## court, or the place of the court it stands for on the finger pad.
 func _move(i: int, dx: float, dy: float) -> void:
 	var to := Vector2.ZERO
 	var runs := false
 	for run: Array in _runs.values():
 		if run[1] == i:
-			var c: Variant = view.court_at(run[0])
+			var c: Variant = view.court_at(hud.pad.on_court(run[0]) if run[2] else run[0])
 			to = c if c != null else Vector2(PadelSim.NX, PadelSim.MIDY)
 			runs = true
 	sim.set_input(i, dx, dy, runs, to.x, to.y)
@@ -461,6 +716,15 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## Where the newest finger that plays on the finger pad is (PadelPad), or null: the pad shows it.
+func pad_finger() -> Variant:
+	var at: Variant = null
+	for f: Variant in _runs:   # (its keys: values() would make a new array in each frame)
+		if _runs[f][2]:
+			at = _runs[f][0]
+	return at
+
+
 ## The match is over: its end screen is up, or comes up.
 func _over() -> bool:
 	return screen == "match" and sim.state == "end"
@@ -484,7 +748,7 @@ func _press(pos: Vector2, double: bool, finger := MOUSE) -> void:
 		# button does, and not while the last rally's taps still come
 		if not Layout.phone and sim.state_t > 2.6:
 			_end_tap()
-		elif Layout.phone and counts() and sim.state_t > PadelPhone.RESULT_AT + PadelPhone.RESULT_IN + 1.0:
+		elif Layout.phone and counts() and not has_again() and sim.state_t > PadelPhone.RESULT_AT + PadelPhone.RESULT_IN + 1.0:
 			_leave()
 		return
 	if mode == "demo":
@@ -497,7 +761,7 @@ func _press(pos: Vector2, double: bool, finger := MOUSE) -> void:
 	if double or now - _last_press[i] < 300:
 		smash(i)
 	_last_press[i] = now
-	_runs[finger] = [pos, i]
+	_runs[finger] = [pos, i, hud.pad.has_point(pos)]
 
 
 func _input(event: InputEvent) -> void:
@@ -574,6 +838,8 @@ func _match_key(code: Key) -> void:
 				start(mode)
 			elif code == KEY_M:
 				show_menu()
+		elif code == KEY_R and has_again() and sim.state_t > 2.6:
+			_on_button("again")
 		if code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and sim.state_t > 2.6:
 			_end_tap()
 		return
@@ -642,6 +908,9 @@ func _on_button(id: String) -> void:
 			go_back()
 		"rematch":
 			start(mode)
+		"again":
+			if has_again() and not again_waits():
+				_ask_again()
 		"menu":
 			show_menu()
 		"page:-1", "page:1":
@@ -661,6 +930,8 @@ func _on_button(id: String) -> void:
 				_leave()
 				club.play(live_match)
 		"friend_no":
+			if again_asks():
+				club._decline(String(friend.id))
 			_later[friend.id] = true
 			friend = {}
 		"result":
@@ -684,6 +955,8 @@ func _on_button(id: String) -> void:
 
 
 func _end_tap() -> void:
+	if has_again():
+		return   # its two buttons do what it offers
 	if live == null and match_id.is_empty() and mode != "demo":
 		start(mode)
 	elif not match_id.is_empty() or live != null:
@@ -738,10 +1011,14 @@ func _maybe_report() -> void:
 func result_footer() -> String:
 	if mode == "demo":
 		return "Rematch in %d…" % maxi(1, int(ceilf(11.0 - sim.state_t)))
+	var again_said := again_words() if has_again() else ""
+	if not again_said.is_empty():
+		return again_said
+	var tap := "" if has_again() else " · tap to go back"   # (its buttons: a tap beside them does nothing)
 	if live != null and mode == "live" and not live.is_host and live.result().is_empty():   # only the host reports it
-		return WorldWords.sentence("%s's screen sends the result · tap to go back" % WorldWords.name_in(String(agent_of(left_id()).owner)))
+		return WorldWords.sentence("%s's screen sends the result%s" % [WorldWords.name_in(String(agent_of(left_id()).owner)), tap])
 	if not match_id.is_empty():
-		return _report_words(world_text("the result is in the office")) + " · tap to go back"
+		return _report_words(world_text("the result is in the office")) + tap
 	return "R rematch · M menu · tap for rematch"
 
 

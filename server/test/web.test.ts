@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { safeEqual, cookies, clientIp, rateKey, hostCookie, pageCsp, esc, isLoopbackHost, originOf, readForm, HttpError, sendHtml, redirect, proxiedWithoutTrust, callersApart, deadline, type ProxyTrust } from '../src/web.ts';
+import { safeEqual, cookies, clientIp, rateKey, hostCookie, pageCsp, connectTo, esc, isLoopbackHost, originOf, readForm, HttpError, sendHtml, redirect, proxiedWithoutTrust, callersApart, deadline, type ProxyTrust } from '../src/web.ts';
 import { Readable } from 'node:stream';
 import { ROOT } from './helpers.ts';
 import { log } from '../src/log.ts';
@@ -97,6 +97,17 @@ test('the pages\' policy: nothing from elsewhere, scripts and styles by nonce, f
   const csp = pageCsp('N', { formAction: ['https://github.com'], img: ['https:'] });
   assert.equal(csp, "default-src 'none'; style-src 'nonce-N'; script-src 'nonce-N'; img-src 'self' data: https:; form-action 'self' https://github.com; frame-ancestors 'none'; base-uri 'none'");
   assert.equal(pageCsp('N'), "default-src 'none'; style-src 'nonce-N'; script-src 'nonce-N'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+});
+
+test('a page\'s connect-src: its own origin, then each origin once; none that a policy cannot name or that would add to it', () => {
+  assert.deepEqual(connectTo([]), ["'self'"]);
+  assert.deepEqual(connectTo(['https://id.example.test/', 'https://ID.example.test/oauth/token', undefined, null, '', 'https://tokens.example.test:8443/token']),
+    ["'self'", 'https://id.example.test', 'https://tokens.example.test:8443']);
+  // a URL's host may hold ; and , (a policy reads them as its own): an address from a provider's discovery document must
+  // not add a directive; and other schemes, an IPv6 address (a policy has no way to name it) and no address at all
+  for (const u of ['https://a;b.example.test', 'https://a,b.example.test', 'https://a.example.test; script-src *', 'javascript:alert(1)',
+    'data:text/plain,x', 'ftp://files.example.test', 'http://[::1]:5556/token', 'not a url']) assert.deepEqual(connectTo([u]), ["'self'"], u);
+  assert.match(pageCsp('N', { connect: connectTo(['https://id.example.test']) }), /; connect-src 'self' https:\/\/id\.example\.test; form-action/);
 });
 
 test('pages and redirects ask for Referrer-Policy: same-origin (with no-referrer Chrome posts the pages\' forms with Origin: null)', () => {

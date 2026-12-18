@@ -21,8 +21,9 @@ import { activityOn } from './activity/activity.ts';
 import { SPEC, SERVER_VERSION } from './config.ts';
 import { WebhookConnector } from './connectors/webhook.ts';
 import { WindowLimiter } from './limits.ts';
-import { HttpError, readBody, sendHtml, nonce, pageCsp, redirect, clientIp, rateKey, sha256, proxiedWithoutTrust } from './web.ts';
+import { HttpError, readBody, sendHtml, nonce, pageCsp, connectTo, redirect, clientIp, rateKey, sha256, proxiedWithoutTrust } from './web.ts';
 import { joinPage, messagePage } from './pages.ts';
+import { asksHomeIcon, sendHomeIcon } from './brand.ts';
 import { APP_CLIENT_ID, SCOPES, WEB_PAGE } from './oauth.ts';
 import { playRoutes, playLink, type PlayBuild } from './play.ts';
 import { APP_EVENTS, LOGIN, type GhUser } from './github-app.ts';
@@ -90,7 +91,9 @@ export function discovery(o: Office, base: string): Record<string, unknown> {
   return {
     spec_versions: [SPEC],
     server: { name: 'agent-office-server', version: SERVER_VERSION },
-    office: { name: o.cfg.office.name, ...(typeof o.cfg.office.theme === 'object' && o.cfg.office.theme.logo_url ? { logo_url: o.cfg.office.theme.logo_url } : {}) },
+    // the world's theme, as the feed's office.world.theme: an app's card for an invite link says a club's words before
+    // anyone signs in (the /join page shows the theme too)
+    office: { name: o.cfg.office.name, ...(typeof o.cfg.office.theme === 'object' && o.cfg.office.theme.logo_url ? { logo_url: o.cfg.office.theme.logo_url } : {}), world: { theme: o.cfg.world.theme } },
     auth,
     ...hubOf(o),
     endpoints: { feed: '/v0/feed', actions: '/v0/actions', live: `${ws}/v0/live`, packs: '/v0/packs', ...board },
@@ -106,6 +109,22 @@ export type OfficeApp = App & { live: LiveHub; memberChanged(subject: string, ch
 /** How long the admin page waits for the list of the office's people where they are kept (the people taken out, and
  *  the admins there). */
 const PEOPLE_LIST_MS = 5_000;
+
+/** How long the admin page waits for the provider's discovery document, which names the token endpoint that the page's
+ *  policy lets its script reach (tokenEndpoint). */
+const ADMIN_READ_MS = 2_000;
+
+/** The provider's token endpoint as this server read it (Auth.metadata, kept 10 minutes), for the admin page's policy;
+ *  undefined when the document cannot be read, or does not come within ADMIN_READ_MS: the read goes on then, and a
+ *  document that comes is kept for the next load. Before, the page came at once; a provider that does not answer must
+ *  not hold it for the whole read (10 seconds). */
+async function tokenEndpoint(auth: Auth): Promise<string | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const doc = await Promise.race([auth.metadata(true).catch(() => null), new Promise<null>((r) => { timer = setTimeout(() => r(null), ADMIN_READ_MS); timer.unref?.(); })]);
+    return doc?.token_endpoint;
+  } finally { clearTimeout(timer); }
+}
 
 /** Where the office's people are kept elsewhere (member-changes.ts reports), that place's list of them (Runtime.members
  *  people): the people taken out, and the admins there (by their value there); null when it does not hear the page's
@@ -247,6 +266,8 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
     cors(req, res);
     if (method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
+    // the icon that a phone puts on its home screen for these pages
+    if (asksHomeIcon(path, method)) { sendHomeIcon(res, method); return; }
     if (path === '/healthz' || path === '/health') {
       const sources = Object.fromEntries(office.cfg.sources.map((s) => { const st = office.store.sourceState(s.id); return [s.id, { ok: !st.last_error, last_ok: st.last_ok }]; }));
       json(res, 200, { ok: true, version: SERVER_VERSION, office: office.cfg.office.id, cursor: office.cursor(), sockets: live.size, sources });
@@ -376,9 +397,14 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
     }
 
     if (path === '/admin' || path === '/admin/') {
-      // the page's script reads the admin API here and, with an OpenID provider, the provider's endpoints
+      // the page's script reads the admin API here and, with an OpenID provider, signs in there: it reads the
+      // provider's discovery document at the issuer that /.well-known/agent-office names, and trades the code at the
+      // token endpoint that the document names (as this server read it: tokenEndpoint; a provider out of reach or
+      // slow: the issuer only). It may connect to these and nowhere else.
       const n = nonce();
-      sendHtml(res, 200, adminPage(n, office.cfg, !!office.runtime.peoplePage?.()), pageCsp(n, { connect: ['*'] }));
+      const at = discovery(office, base).auth as { type: string; issuer?: string };
+      const token = office.cfg.auth.type === 'oidc' ? await tokenEndpoint(auth) : undefined;
+      sendHtml(res, 200, adminPage(n, office.cfg, !!office.runtime.peoplePage?.()), pageCsp(n, { connect: connectTo(at.type === 'oidc' ? [at.issuer, token] : []) }));
       return;
     }
     m = /^\/admin\/api\/([a-z]+)$/.exec(path);

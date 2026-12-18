@@ -1,24 +1,27 @@
-// The board page of a club (every world but an office): its first screen and its look. Someone with an iPhone has no app
+// The board page of a club (a soccer or padel world: board.ts isClub): its first screen and its look. Someone with an iPhone has no app
 // yet and lives in this page, so it starts with what the app shows first, in the app's words (client/app/worlds/
-// world_hud.gd, world_feed.gd): the level, the coins, the minutes, the streak and the next match. Then the forms, two
-// buttons until they are pressed; the proofs that wait for this person's Approve, and what became of their own; then the
-// threads.
+// world_hud.gd, world_feed.gd): the level, the coins, the minutes and the streak. Then the forms, two buttons until they
+// are pressed; the proofs that wait for this person's Approve; the match (match-card.ts; on its day it is the first
+// thing on the page); how everybody's week goes (week-card.ts); the week's challenges and how far they are
+// (challenges-card.ts); what became of their own proofs; then the threads.
 import type { Office } from '../office.ts';
-import type { PersonConfig } from '../config.ts';
 import type { Viewer } from '../types.ts';
-import type { MatchSide } from '../matches/store.ts';
 import { esc, nameHtml } from '../web.ts';
 import { oneLineText } from '../one-line.ts';
-import { localDate, localParts } from '../time.ts';
 import { activityOn, type Summary } from '../activity/activity.ts';
 import { proofTag } from '../activity/page.ts';
-import { countedMinutes, dayName, daysBetween, kindWords, minutesWords } from '../activity/sport.ts';
+import { countedMinutes, dayName, kindWords, minutesWords } from '../activity/sport.ts';
 import { say } from '../words.ts';
 
-/** Over the pages' light look (pages.ts, look 'site'): the same family as the hub's, the invite and the sign-in pages. */
+/** Over the pages' light look (pages.ts, look 'site'): the same family as the hub's, the invite and the sign-in pages.
+ *  On a phone the page starts as far from the top as from the sides, the club's name gives way to the two links on its
+ *  line (it ends in "…" where they need the room), and the match's card speaks a size smaller: on a match's day the
+ *  forms' two buttons stay on a small iPhone's first screen, also in a wider font than the iPhone's, where a team's
+ *  names take a line more. */
 export const CLUB_CSS = `
 main{max-width:640px;padding:28px 20px 64px}
 .brand{margin-bottom:10px}
+.brandrow .brand{margin:0}
 .top h1{margin:0}
 .me a,.me button.link{font-weight:650}
 .me button.link{padding:8px 0;margin:-8px 0;box-shadow:none}
@@ -31,25 +34,52 @@ textarea:focus-visible,.prooff input[type=number]:focus-visible{outline:none;bor
 .my p{margin:0}
 .my .score{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:650;color:var(--ink-2)}
 .my .score b{font-size:min(1.45rem,6.2vw);font-weight:850;letter-spacing:-.02em;color:var(--fg);margin-right:3px}
-.my progress{display:block;width:100%;height:9px;margin:8px 0 5px;appearance:none;-webkit-appearance:none;border:0;border-radius:99px;overflow:hidden;background:var(--sand-2)}
-.my progress::-webkit-progress-bar{background:var(--sand-2)}
-.my progress::-webkit-progress-value{background:var(--mint-2);border-radius:99px}
-.my progress::-moz-progress-bar{background:var(--mint-2);border-radius:99px}
+.my progress,.challenges progress{display:block;width:100%;height:9px;margin:8px 0 5px;appearance:none;-webkit-appearance:none;border:0;border-radius:99px;overflow:hidden;background:var(--sand-2)}
+.my progress::-webkit-progress-bar,.challenges progress::-webkit-progress-bar{background:var(--sand-2)}
+.my progress::-webkit-progress-value,.challenges progress::-webkit-progress-value{background:var(--mint-2);border-radius:99px}
+.my progress::-moz-progress-bar,.challenges progress::-moz-progress-bar{background:var(--mint-2);border-radius:99px}
+.challenges progress{height:7px;margin:7px 0 4px}
 .my dl{display:flex;gap:8px;margin:14px 0 0}
 .my dl div{flex:1 1 0;min-width:0;padding:8px 2px 9px;border-radius:14px;background:var(--sand-2);text-align:center}
 .my dt{font-size:.8rem;font-weight:650;color:var(--ink-2)}
 .my dd{margin:0;font-size:min(1rem,3.9vw);font-weight:800}
 .my .why{margin-top:8px}
 .coin{width:1.02em;height:1.02em;vertical-align:-.14em}
-.match{margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
-.match .when{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:800}
-.match .when span{font-size:.8rem;letter-spacing:.08em;color:#7a5600}
+.top+.match{margin-top:16px}
+.match p,.week p{margin:8px 0 0}
+.match .when{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0}
+.match .when span{font-size:.8rem;font-weight:800;letter-spacing:.08em;color:#7a5600}
+.match .when small{margin-left:4px;font-size:.8rem;font-weight:650;letter-spacing:0;color:var(--muted)}
 .match .when.live span{color:var(--bad)}
-.match .side{display:flex;align-items:baseline;gap:8px;margin-top:5px}
+.match .when b{font-size:1.2rem;font-weight:850;letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.match .side{display:flex;align-items:baseline;gap:8px;margin-top:6px}
 .match .side svg{flex:none;width:11px;height:11px}
-.match .side span{min-width:0;color:var(--ink-2)}
+.match .side>span{min-width:0;color:var(--ink-2)}
+.match .side b{color:var(--fg)}
+.goals{display:block;font-weight:650;color:var(--fg)}
+.story{list-style:none;margin:10px 0 0;padding:0}
+.story li{padding:7px 0;border-top:1px solid var(--line)}
+.more-of{margin:10px 0 -8px;border-top:1px solid var(--line)}
+.more-of+.more-of{margin-top:8px}
+.more-of summary{padding:11px 0;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.more-of[open]{padding-bottom:10px}
+.more-of .story{margin:0}
 .asks{border-color:#f0d58c;background:#fff6dc}
-.asks h2,.own h2{font-size:1.06rem;margin:0}
+.week ol{list-style:none;margin:6px 0 0;padding:0}
+.week li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0}
+.week li span:first-child{min-width:0;font-weight:650}
+.week li span:last-child{flex:none;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.week .me span{font-weight:800;color:var(--fg)}
+.asks h2,.own h2,.week h2,.challenges h2{font-size:1.06rem;margin:0}
+.challenges>.muted{margin:6px 0 0}
+.challenges ol{list-style:none;margin:4px 0 0;padding:0}
+.challenges li{padding:10px 0 2px}
+.challenges li+li{border-top:1px solid var(--line)}
+.challenges p{margin:0}
+.challenges .what{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.challenges .what>span:first-child{min-width:0}
+.challenges .what>span:last-child{flex:none;font-weight:650;color:var(--ink-2)}
+.challenges .tag{margin-left:4px}
 .asks ul,.own ul{list-style:none;margin:0;padding:0}
 .asks li,.own li{position:relative;padding:9px 0 3px}
 .asks li a,.own li a{color:var(--fg)}
@@ -86,6 +116,7 @@ textarea:focus-visible,.prooff input[type=number]:focus-visible{outline:none;bor
 .post .meta .tag{margin-left:6px}
 .back{margin:14px 0 12px}
 .actions{align-items:flex-start}
+@media (max-width:480px){main{padding-top:20px}.brandrow{flex-wrap:nowrap}.brandrow .brand{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.brandrow .brand::before{display:inline-block;margin-right:9px;vertical-align:middle}.host{flex:none}.match{font-size:15px}}
 @media (prefers-reduced-motion:reduce){.forms summary{transition:none}}
 `;
 
@@ -96,30 +127,29 @@ const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle c
 const number = (n: number): string => n.toLocaleString('en-US');
 const link = (thread: string, html: string): string => `<a href="/board/t/${encodeURIComponent(thread)}">${html}</a>`;
 /** A name as it stands on the page; a match keeps its names as they were, so each is made one line first. */
-const named = (s: string): string => nameHtml(oneLineText(s));
-
-/** What a club's first screen starts with for a person who is signed in: their numbers and the next match. '' for anyone
- *  else (an agent, a guest). */
-export function clubNumbers(o: Office, v: Viewer): string {
-  const me = v.person && v.member ? o.ids.people.get(v.person) : undefined;
-  if (me?.kind !== 'human') return '';
-  const now = o.now(), mine = numbers(o, me, now), match = nextMatch(o, me.id, now);
-  return mine || match ? `<section class="card my" aria-label="Your numbers">${mine}${match}</section>` : '';
+export const named = (s: string): string => nameHtml(oneLineText(s));
+/** The reader in a club's page: a person in it. Null for anyone else (an agent, a guest): they have the threads alone. */
+export function clubPerson(o: Office, v: Viewer): string | null {
+  return v.person && v.member && o.ids.people.get(v.person)?.kind === 'human' ? v.person : null;
 }
+/** A part of a card that is a press away. */
+export const more = (what: string, html: string): string => `<details class="more-of"><summary>${what}</summary>${html}</details>`;
+/** A number of coins in a sentence, by the world's own name for them. */
+export const coins = (o: Office, n: number): string => `${number(n)} ${esc(o.cfg.office.currency?.name || 'coins')}`;
 
-/** Level, coins, XP, and in a world that counts activity the minutes and the streak: the app's own numbers (the feed's
- *  scores and activity). */
-function numbers(o: Office, me: PersonConfig, now: number): string {
-  const b = o.balances(now).get(me.id);
+/** The person's numbers: level, coins, XP, and in a world that counts activity the minutes and the streak: the app's own
+ *  (the feed's scores and activity). */
+export function clubNumbers(o: Office, me: string, now: number): string {
+  const b = o.balances(now).get(me);
   if (!b) return '';
   const c = o.cfg.office.currency, next = b.level.next_xp, name = o.cfg.rules.levels[b.level.n]?.name;
   const xp = `${number(b.xp)} XP${next === null ? '' : ` · ${number(next - b.xp)} to ${name ? named(name) : 'the next level'}`}`;
-  const a = activityOn(o) ? o.activity.summary(me.id, now) : null;
+  const a = activityOn(o) ? o.activity.summary(me, now) : null;
   // (a number stays with its unit: on a narrow phone "10 h 45 min" may break after the h only)
   const cell = (what: string, value: string): string => `<div><dt>${what}</dt><dd>${value.replace(/(\d) /g, '$1\u00a0')}</dd></div>`;
-  return `<p class="score"><span><b>Lv ${b.level.n}</b> ${named(b.level.name)}</span><span><b>${c?.symbol && c.symbol !== '🪙' ? esc(c.symbol) : COIN} ${number(b.coins)}</b> ${esc(c?.name || 'coins')}</span></p>
+  return `<section class="card my" aria-label="Your numbers"><p class="score"><span><b>Lv ${b.level.n}</b> ${named(b.level.name)}</span><span><b>${c?.symbol && c.symbol !== '🪙' ? esc(c.symbol) : COIN} ${number(b.coins)}</b> ${esc(c?.name || 'coins')}</span></p>
 <progress max="1" value="${b.level.progress}" aria-hidden="true"></progress><p class="muted">${xp}</p>`
-    + (a ? `<dl>${cell('today', minutesWords(a.today.minutes))}${cell('this week', minutesWords(a.week.minutes))}${cell('streak', `🔥 ${a.streak.days} ${a.streak.days === 1 ? 'day' : 'days'}`)}</dl>${fewer(o, me.id, a)}` : '');
+    + (a ? `<dl>${cell('today', minutesWords(a.today.minutes))}${cell('this week', minutesWords(a.week.minutes))}${cell('streak', `🔥 ${a.streak.days} ${a.streak.days === 1 ? 'day' : 'days'}`)}</dl>${fewer(o, me, a)}` : '') + '</section>';
 }
 
 /** Why fewer of this week's minutes count than were done, in one sentence (the XP above is of the counted ones); ''
@@ -134,33 +164,10 @@ function fewer(o: Office, me: string, { week, today }: Summary): string {
   return `<p class="muted why">${week.minutes} min this week, counted as ${week.counted}: ${why.filter(Boolean).join(', and ')}.</p>`;
 }
 
-/** The match that is on now, or the next one and its time, with who plays. */
-function nextMatch(o: Office, me: string, now: number): string {
-  const m = o.worldMatches.upNext(now);
-  if (!m) return '';
-  const players = (s: MatchSide): string => {   // four names of a team, the reader's always one of them
-    const mine = s.players.findIndex((p) => p.id === me);
-    const names = (mine > 3 ? [...s.players.slice(0, 3), s.players[mine]] : s.players.slice(0, 4)).map((p) => (p.id === me ? 'you' : `${p.bot ? '🤖 ' : ''}${named((p.name || o.ids.name(p.id)).split(/\s+/)[0])}`));
-    return names.join(', ') + (s.players.length > 4 ? `, +${s.players.length - 4}` : '');
-  };
-  const side = (s: MatchSide): string => `<p class="side"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill="${/^#[0-9a-f]{3,8}$/i.test(s.colour || '') ? s.colour : '#8a8f9f'}"/></svg><span><b>${named(s.name)}</b> ${players(s)}</span></p>`;
-  return `<div class="match"><p class="when${m.live ? ' live' : ''}"><span>${m.live ? 'LIVE NOW' : 'NEXT MATCH'}</span> ${m.live ? (m.sport === 'padel' ? 'on court' : 'on the pitch') : matchTime(m.at, now, o.cfg.office.timezone)}</p>${side(m.home)}${side(m.away)}</div>`;
-}
-
-/** When a match is, in the world's time: "Today 18:00", "Tomorrow 18:30", "Sat 10:00". */
-export function matchTime(at: number, now: number, tz: string): string {
-  const p = localParts(at, tz), days = daysBetween(localDate(now, tz), localDate(at, tz));
-  return `${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : p.wd[0].toUpperCase() + p.wd.slice(1)} ${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}`;
-}
-
-/** The proofs under a club's forms: those that wait for this person's Approve, then their own. '' for anyone who has none
- *  (an agent, a guest). */
-export const clubProofs = (o: Office, v: Viewer): string => (activityOn(o) ? toApprove(o, v) + ownProofs(o, v) : '');
-
 /** The proofs that wait for this person's Approve, the first posted first: each a link to its page, with the photo and
  *  the button. */
-function toApprove(o: Office, v: Viewer): string {
-  const list = o.activity.proofs.toApprove(v);
+export function toApprove(o: Office, v: Viewer): string {
+  const list = activityOn(o) ? o.activity.proofs.toApprove(v) : [];
   if (!list.length) return '';
   const rows = list.slice(0, SHOWN).map((p) => `<li>${link(p.thread, `${nameHtml(o.ids.name(p.person))}'s ${p.minutes} min of ${esc(kindWords(p.kind))}${p.source === 'peer' ? ', no photo: can you confirm it?' : ': look and approve'}`)}</li>`);
   if (list.length > SHOWN) rows.push(`<li><a href="/board?filter=waiting">All ${list.length}</a></li>`);
@@ -170,8 +177,8 @@ function toApprove(o: Office, v: Viewer): string {
 
 /** This person's own last proofs of the days that still pay, as the app's My activity lists them: each a link to its
  *  page, with where it stands. A decided one is in no other list of the first screen (board.ts, Open). */
-function ownProofs(o: Office, v: Viewer): string {
-  const list = o.activity.proofs.mine(v).slice(0, SHOWN);
+export function ownProofs(o: Office, v: Viewer): string {
+  const list = activityOn(o) ? o.activity.proofs.mine(v).slice(0, SHOWN) : [];
   if (!list.length) return '';
   const rows = list.map((p) => `<li>${link(p.thread, `${p.minutes} min of ${esc(kindWords(p.kind))}, ${dayName(p.date)}`)}${proofTag(o.cfg.world.theme, { proof: { state: p.state } }, false, true)}</li>`);
   return `<section class="card own"><h2>${say(o.cfg.world.theme, 'Your proofs')}</h2><ul>${rows.join('')}</ul></section>`;

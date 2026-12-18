@@ -189,13 +189,13 @@ test('health and admin', async () => {
   const page = await res.text();
   assert.ok(page.includes('Office admin'));
   // the office's page frame and policy: a fresh nonce for its one script and style, no inline code without it; the
-  // script may still reach an OpenID provider (connect-src) to sign in
+  // script connects to this office only (an office without a provider: oidc-pages.test.ts has one)
   const csp = res.headers.get('content-security-policy') || '';
   const n = /script-src 'nonce-([^']+)'/.exec(csp)?.[1] || '';
   assert.ok(n && page.includes(`<script nonce="${n}">`) && page.includes(`<style nonce="${n}">`), csp);
   assert.doesNotMatch(csp, /unsafe-inline/);
   assert.match(csp, /default-src 'none'/);
-  assert.match(csp, /connect-src \*/);
+  assert.match(csp, /connect-src 'self';/);
   assert.equal(res.headers.get('referrer-policy'), 'same-origin');
   const again = (await fetch(srv.url + '/admin')).headers.get('content-security-policy') || '';
   assert.notEqual(again, csp, 'a new nonce each time');

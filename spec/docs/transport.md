@@ -5,7 +5,7 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
 
 | method | path | auth | what |
 |---|---|---|---|
-| GET | `/.well-known/agent-office` | none | discovery: versions, office name, sign-in settings, endpoint URLs ([schema](../v0/discovery.schema.json)) |
+| GET | `/.well-known/agent-office` | none | discovery: versions, office name and world theme, sign-in settings, endpoint URLs ([schema](../v0/discovery.schema.json)) |
 | GET | `/v0/feed` | bearer | the viewer's snapshot ([schema](../v0/feed.schema.json)); supports `ETag` / `If-None-Match` |
 | GET | `/v0/feed?since=<cursor>` | bearer | what changed since a cursor: a `feed` message as on the socket (`replace` + `events`), or `304` |
 | POST | `/v0/actions` | bearer | one action ([schema](../v0/actions.schema.json)); answer `200` with a result, also for refused actions (`ok: false`) |
@@ -53,6 +53,10 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
   seconds is a failed try too, and after one of those they poll at once.
 - On a demo office without sign-in (`auth.type: none`), an anonymous socket gets `welcome` with `person: "guest"`;
   its snapshot has no `viewer` and it cannot act.
+- Discovery's `office.world.theme` is the world's theme, as the feed has it (`office`, `soccer`, `padel` or
+  `school`). An app's card for an invite link says the world's own words with it before anyone signs in: "Connect to
+  your club" in a sport world. Apps read any other value, or none (an older server), as an office, and so does an app
+  that does not open the school (a classroom is only for the apps made with it: [model](model.md#worlds-the-theme-and-the-worlds-settings)).
 - An office that a hosting service runs names that service's first page in its discovery document (`hub`): there a
   person finds all their offices, and an app's menu offers it. `invite` is the office's own page there, at the link
   that invites friends: an app's menu offers it too (Invite friends), and a person who is the only one in the office

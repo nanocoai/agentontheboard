@@ -29,6 +29,7 @@ var _verbose := OS.get_environment("TEST_VERBOSE") == "1"
 func _ready() -> void:
 	_sample()
 	_check(Feed.load_file(SOCCER_DEMO) == OK, "the soccer demo feed loads")
+	_life_off()
 	_stand_in()
 	await _waiting_open()
 	await _club()
@@ -297,6 +298,8 @@ func _club() -> void:
 
 ## A live match nobody watches: the stadium's board and the card have its score and its minute, and both change when a
 ## goal's moment comes, with no news from the feed. Before, the board stayed at 0 - 0 until somebody opened the watch.
+## Each of the two reads the clock for itself (LiveScore): when one looks just before the moment and the other just
+## after, the first has the goal one short wait later (LiveScore.wait_for's 0.05 s), so the card is given half a second.
 func _live_score(world: SoccerWorld, hud: WorldHud, m: Dictionary) -> void:
 	var tl := SoccerTimeline.from_dict(m)
 	var goals := tl.goals()
@@ -316,7 +319,9 @@ func _live_score(world: SoccerWorld, hud: WorldHud, m: Dictionary) -> void:
 	var at := Feed.now() - Feed.parse_time(String(m["at"]))
 	_check(came and at >= g.t and clock.text == "%d'" % g.minute, "the goal's moment: the board has it, with its minute, not before its time (%s %s, %.2f of %.2f)"
 		% [score.text, clock.text, at, g.t])
-	_check(hud._match_when.text == "%d – %d · %d'" % [after[0], after[1], g.minute], "and so has the card (%s)" % hud._match_when.text)
+	var card := "%d – %d · %d'" % [after[0], after[1], g.minute]
+	var has_it := await _until(func() -> bool: return hud._match_when.text == card, 0.5)
+	_check(has_it, "and so has the card, within half a second (%s)" % hud._match_when.text)
 
 
 ## A world with no match to come (one that plays only on Play now): the card stays for the button, with the last match,
@@ -556,6 +561,16 @@ func _gear_shop(shop: Dictionary, m: Dictionary) -> Dictionary:
 			k += 1
 	out["inventory"] = inv
 	return out
+
+
+## The club's life off (the feed's idle_trips false): everyone where presence puts them, as these checks expect
+## (test_soccer_life has the life, with a match and the watch).
+static func _life_off() -> void:
+	var s: Dictionary = Feed.snapshot.duplicate(true)
+	var f: Dictionary = s["office"].get("features", {})
+	f["idle_trips"] = false
+	s["office"]["features"] = f
+	Feed.apply_snapshot(s)
 
 
 ## The watch is open and its match built.

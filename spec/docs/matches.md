@@ -259,7 +259,8 @@ When a match ends the server:
 - posts a `match_result` event (not for practice): `actor` the player of the match, `targets` the other people who
   played, `subject` `{ "kind": "other", "ref": "<match id>", "title": "Reds 3–2 Blues" }`, and a text such as "Reds
   beat Blues 3–2" (padel: the games of a one-set match, else the sets). The text is the [Game Master](game-master.md)'s
-  news, not the player's words: the apps' line of it has his name and mark;
+  news, not the player's words: the apps' line of it has his name and mark. In a club the line that comes at the
+  match's end is tagged "Result", where other news that comes now has "LIVE": the match is over;
 - gives the match one line in What's new (not for practice): an item of `whats_new` with `kind` `match`, `id`
   `match:<match id>`, `at` the match's end, and the result with the player of the match as its `title`: "Reds beat
   Blues 3–2. Player of the match: Ana". The server makes these lines from the matches it keeps (the newest 20) each

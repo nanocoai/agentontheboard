@@ -11,9 +11,11 @@ extends Control
 ## SoccerWorld: `pitch`, `area`, `crowd`, `characters`; club_of) on its own pitch, with its stands, light and crowd
 ## (the players leave the crowd while the watch is open: crowd.hold and release). A live match is on that pitch already
 ## (SoccerLive): the watch takes it over as it is and gives it back when it closes. Anywhere else on a stand-in ground
-## of the club's size in a world of its own (SoccerArena with its SoccerPitch). After each goal: the scorer up close (through their celebration), then the goal again in slow motion from two angles while the
-## clock waits, then on to the kickoff (the walk back is skipped); a live match falls behind by the replay and wins it
-## back a little faster than real time (never ahead of live). The score shown is always the timeline's at the clock.
+## of the club's size in a world of its own (SoccerArena with its SoccerPitch). After each goal: the scorer up close (through
+## their celebration), then the goal again in slow motion from two angles while the clock waits, then on to the kickoff (the
+## walk back is skipped); a live match falls behind by the replay and wins it back a little faster than real time (never
+## ahead of live). After the final whistle the winners, who come together, with the full-time card beside them, for as long
+## as somebody looks. The score shown is always the timeline's at the clock.
 ##
 ## open(opts): match (a match in the contract's shape) or id (one of the feed's: when the feed no longer has it, the
 ## watch says so plainly); without either, the feed's match or else the stand-in with size (5, 7 or 11 a side),
@@ -28,11 +30,13 @@ signal finished
 const REPLAY_SLOW := 0.45
 const REPLAY_BEFORE := 3.0         ## the replay starts this long before the goal
 const REPLAY_AFTER := 1.0
-const CELEBRATE := 3.2             ## the scorer up close for this long before the replay, at least
+const GOAL_WIDE := GoalWord.LIFE   ## a goal stays in the wide view while "GOAL!" is over it, and then
+const CELEBRATE := 3.2             ## the scorer is up close until this long after it (and then the replay), at least,
 const CELEBRATE_MAX := 6.0         ## and to just after their celebration ends, at most
 const CATCH_UP := 0.25             ## live, after a replay: this much faster than real time until back where it was
 const BEFORE_KICKOFF := 1.6        ## after a replay the clock goes on from this long before the restart
 const SAVE_CLOSE := 2.2            ## the keeper up close after a save
+const JOY_AFTER := 0.9             ## this long after the final whistle the picture goes to who comes together
 const MAX_FRAME := 0.1
 const WARM_SLOW := 0.05            ## at the start, frames slower than this are still drawing things a first time
 
@@ -50,6 +54,8 @@ var behind := 0.0                  ## live: how far behind live the viewer is (c
 var catch := 0.0                   ## live: the part of `behind` that replays made, to win back
 var replay: Dictionary = {}        ## the goal replay on screen: {goal (Moment), from, to, played (seconds of it shown)}
 var shown := 0.0                   ## the time the 3D shows (the clock, or the replay's)
+var longer := 0.0                  ## and how long it has gone on since the clock stands at the plan's end (s): who reads
+                                   ## the full-time card still sees the people behind it move
 var vp: SubViewport
 var world: Node3D
 var club: Node3D                   ## the soccer club the match is drawn in (its pitch, light and crowd), or null
@@ -64,7 +70,17 @@ var view: SoccerMatchView
 var director: SoccerCamera
 var hud: SoccerHud
 var tags: SoccerTags
+var word: GoalWord                 ## "GOAL!" over the goal, as one falls
 var captions: SoccerCaptions       ## the Game Master's lines for the match's moments, when it has them
+var status_pill: Control           ## main.gd's connection pill ("Reconnecting…"; Hud.status_pill), or null: _keep_pill
+var _pill_moved := false           ## it stands under the score now
+var _pill_base := NAN              ## its own place where no HUD keeps it (HudRoom keeps it as the meta "home")
+var _pill_score := Rect2()         ## the score's corner as _keep_pill read it last (SoccerHud.kept_clear), read again
+var _pill_read_ms := -1            ## PILL_READ_MS after (-1: when the pill comes up), or at once when the match's size
+var _pill_read_size := Vector2.ZERO ## or its card changes: so a frame that shows the pill makes no dictionary
+var _pill_read_card := ""
+var _pill_reads := 0               ## how often it was read (tests)
+const PILL_READ_MS := 500
 var _tex: TextureRect
 var _opts: Dictionary = {}
 var kick_heard := -INF             ## the plan's time of the last kick heard
@@ -116,6 +132,12 @@ func _ready() -> void:
 	tags.name = "Tags"
 	tags.watch = self
 	add_child(tags)
+	word = GoalWord.new()
+	word.name = "GoalWord"
+	word.camera = cam
+	word.keep_off = _boxes
+	word.names = _names
+	add_child(word)
 	captions = SoccerCaptions.new()
 	captions.name = "Captions"
 	captions.watch = self
@@ -201,6 +223,8 @@ static func open_over(host: Node, office: Node, hud: Node, opts: Dictionary) -> 
 	var w := SoccerWatch.new()
 	w.name = "Soccer"
 	w.office = office
+	if hud != null and "status_pill" in hud:
+		w.status_pill = hud.get("status_pill")
 	layer.add_child(w)
 	if hud != null:
 		if hud.has_method("close_panel"):
@@ -337,6 +361,8 @@ func build_now() -> void:
 		origin = club.get("pitch")
 		if club.get("turf") is PitchTurf:
 			(club.get("turf") as PitchTurf).follow(cam)   # its blades near this camera
+		if club is SoccerWorld and (club as SoccerWorld).summit != null:
+			(club as SoccerWorld).summit.follow(cam)
 		_hold_players()
 	else:
 		vp.own_world_3d = true
@@ -362,6 +388,7 @@ func build_now() -> void:
 		# in the club its people play at their own size (the same as in the stands); the stand-in ground's a little bigger
 		view.setup(plan, office, pitch_node, 1.0 if club != null else SoccerMatchView.CHAR_SCALE)
 	director = SoccerCamera.new(plan)
+	director.still = Layout.less_motion.call()
 	captions.set_lines(match_dict)
 	if live:
 		behind = maxf(0.0, -float(_opts.get("behind", 0.0)))
@@ -378,6 +405,7 @@ func build_now() -> void:
 	if tl.state == "live":
 		Feed.changed.connect(_on_feed)
 	_frame(0.0, true)
+	word.warm(tl)
 	# the first frames draw everything a first time (slow in a browser, which compiles the shaders then): the clock
 	# waits for them under the "getting ready" card (not when the club has drawn the match already; and a headless run
 	# draws nothing, so nothing to wait for)
@@ -444,17 +472,42 @@ func _release_players() -> void:
 	_held.clear()
 
 
-## A goal: the stand-in stadium's fans jump and its people cheer; in the club, the people in its stands cheer.
+## What "GOAL!" keeps clear of: the score, the controls, a card, the lines over the controls and the Game Master's caption.
+func _boxes() -> Array[Rect2]:
+	var out := hud.lines_px(PackedStringArray(hud.lines.map(func(l: Dictionary) -> String: return String(l.text))))
+	for r: Rect2 in hud.kept_clear().values():
+		out.append(r)
+	var said := captions.caption()
+	if not said.is_empty():
+		out.append(said["rect"])
+	return out
+
+
+## The tags of these players where they show now: names that "GOAL!" keeps clear of (GoalWord.names).
+func _names(ids: PackedStringArray) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for p: Dictionary in tags.drawn:
+		var i := int(p.i)
+		if plan != null and i < plan.players.size() and ids.has(plan.players[i].id):
+			out.append(p.rect)
+	return out
+
+
+## A goal, or the final whistle: the stand-in stadium's fans jump and its people cheer; in the club, the people in its
+## stands jump.
 func _cheer(team: int) -> void:
 	if arena != null:
 		arena.cheer(team)
 	if club != null:
-		SoccerLive.cheer(club, _held)
+		SoccerLive.cheer(club, _held, true)
 
 
 func _exit_tree() -> void:
 	if Feed.changed.is_connected(_on_feed):
 		Feed.changed.disconnect(_on_feed)
+	if _pill_moved and is_instance_valid(status_pill):
+		_put_pill(_pill_home())
+		_pill_moved = false
 	if club != null and is_instance_valid(club) and club.has_method("show_on_board"):
 		club.call("show_on_board", {})
 	if is_instance_valid(lender) and lender.give_back(self, view):
@@ -548,6 +601,7 @@ func card_at(at: float) -> String:
 
 
 func _process(delta: float) -> void:
+	_keep_pill()
 	if plan == null:
 		hud.queue_redraw()
 		return
@@ -590,11 +644,14 @@ func _process(delta: float) -> void:
 		t = clampf(_live_now(), plan.t0, plan.t1)
 	elif not paused:
 		t = minf(t + dt * speed, plan.t1)
+	var more := dt if t >= plan.t1 and not paused and not in_replay() else 0.0
+	longer = longer + more if t >= plan.t1 else 0.0
 	if _opts.has("pause-at") and t >= float(_opts["pause-at"]) and not in_replay():
 		t = maxf(before, float(_opts["pause-at"]))
 		paused = true
 		_opts.erase("pause-at")
-	_frame(t - before, false)
+	word.step(0.0 if paused else dt)
+	_frame(t - before + more, false)
 	if not _said_you and card().is_empty() and hud.lines.is_empty():   # (a goal's line at this moment goes first)
 		_said_you = true
 		for l in lines_for_you():
@@ -633,10 +690,12 @@ func _frame(clock_dt: float, jumped: bool) -> void:
 		director.reset()
 	# the ring under the one on the ball in the wide views (the tags choose their own: SoccerTags.mode)
 	view.labels = replay.is_empty() and director.shot in ["wide", "high"]
-	view.show_at(shown, 0.0 if jumped else shot_dt)
+	view.show_at(shown + longer, 0.0 if jumped else shot_dt)
 	var aspect := float(vp.size.x) / maxf(1.0, float(vp.size.y))
 	director.near = SoccerCamera.PHONE_NEAR if Layout.phone else 1.0   # a phone's wide shot: closer
-	var f := director.frame(shown, 0.0 if jumped else shot_dt, aspect)
+	if t > tl.duration - SoccerCaptions.LOOK - 1.0:   # (the captions look ahead to it)
+		director.free = hud.beside_the_card()
+	var f := director.frame(shown + longer, 0.0 if jumped else shot_dt, aspect)
 	cam.transform = (view.get_parent() as Node3D).global_transform * (f.transform as Transform3D)
 	cam.fov = float(f.fov)
 	_last_shown = shown
@@ -668,16 +727,15 @@ func _shot_at(at: float) -> Array:
 	if ph == "half" and at > tl.half_s + 2.5:
 		return ["high", -1]
 	if ph == "end":
-		var e := tl.moments[tl.moments.size() - 1].t
-		if at > e + 2.5:
-			return ["high", -1]
+		if at > plan.end_at + JOY_AFTER:
+			return ["joy", -1]
 	for i in range(tl.moments.size() - 1, -1, -1):
 		var m := tl.moments[i]
 		if m.t > at:
 			continue
 		if at - m.t > CELEBRATE_MAX + 0.2:
 			break
-		if m.kind == "goal" and at - m.t >= 0.7 and at - m.t < close_for(m.t):
+		if m.kind == "goal" and at - m.t >= GOAL_WIDE and at - m.t < close_for(m.t):
 			return ["close", _plan_index(m.by)]
 		if m.kind == "save" and at - m.t >= 0.4 and at - m.t < SAVE_CLOSE:
 			return ["close", _plan_index(m.by)]
@@ -827,12 +885,18 @@ func _moment(m: SoccerTimeline.Moment) -> void:
 		hud.say(String(line[0]), line[1])
 	match m.kind:
 		"goal":
-			_cheer(m.side)
-			Sfx.play("sc_cheer")
+			if t - m.t < SoccerLive.CHEER_WITHIN:   # (not one that the clock jumped past: a tab that slept)
+				_cheer(m.side)
+				Sfx.play("sc_cheer")
+			if GoalWord.fresh(t - m.t):
+				word.say(tl, m, view.to_global(GoalWord.over(plan, m)))
 		"shot":
 			Sfx.play("sc_kick", 0.85)
 		"half_time", "end":
 			Sfx.play("sc_whistle3")
+			if m.kind == "end" and t - m.t < SoccerLive.CHEER_WITHIN:
+				_cheer(plan.winner)
+				Sfx.play("sc_cheer")
 		"kickoff":
 			Sfx.play("sc_whistle")
 	# live, `late`: how long after its time (the match's start + t, on the server's clock) the moment showed
@@ -850,12 +914,14 @@ func seek(at: float) -> void:
 		return
 	replay = {}
 	catch = 0.0
+	longer = 0.0
 	var to := bar_to()
 	var want := clampf(at, plan.t0, to)
 	if live:
 		behind = maxf(0.0, (Feed.now() - tl.starts_at) - want)
 	t = want
 	_skip_replays_before(t)
+	word.clear()
 	hud.clear_lines()
 	captions.clear()
 	_frame(0.0, true)
@@ -893,6 +959,50 @@ func watch_again() -> void:
 	seek(plan.t0)
 
 
+## The connection pill ("Reconnecting…", "Offline: updates every 15 s") stands in the middle at the top (main.gd). Where
+## the score's corner reaches it there (an upright phone), it stands under the score and its clock while it shows; at its
+## own place again once the score goes (a card over the match), and when the watch closes (_exit_tree).
+func _keep_pill() -> void:
+	if status_pill == null or not is_instance_valid(status_pill) or hud == null:
+		return
+	var home := _pill_home()
+	var y := home
+	if not status_pill.visible:
+		_pill_read_ms = -1
+	else:
+		var now := Time.get_ticks_msec()
+		var up := card()
+		if _pill_read_ms < 0 or now - _pill_read_ms >= PILL_READ_MS or hud.size != _pill_read_size or up != _pill_read_card:
+			_pill_score = hud.kept_clear().score
+			_pill_read_ms = now
+			_pill_read_size = hud.size
+			_pill_read_card = up
+			_pill_reads += 1
+		var score := _pill_score
+		var r := status_pill.get_global_rect()
+		r.position.y = home
+		if score.has_area() and r.intersects(score.grow(4.0)):
+			y = score.end.y + 8.0
+	if _pill_moved or not is_equal_approx(y, home):
+		_put_pill(y)
+		_pill_moved = not is_equal_approx(y, home)
+
+
+## The pill's own top: where the HUD keeps it (HudRoom: its "home" under the safe area's top), else where it was.
+func _pill_home() -> float:
+	if status_pill.has_meta("home"):
+		return float(status_pill.get_meta("home")) + Layout.insets.y
+	if is_nan(_pill_base):
+		_pill_base = status_pill.offset_top
+	return _pill_base
+
+
+func _put_pill(y: float) -> void:
+	if not is_equal_approx(status_pill.offset_top, y):
+		status_pill.offset_bottom += y - status_pill.offset_top
+		status_pill.offset_top = y
+
+
 func close() -> void:
 	if _closed:
 		return
@@ -925,6 +1035,8 @@ func read_result() -> void:
 	var best := String(m.get("best", ""))
 	if tl.has_player(best):
 		tl.best = best
+		if plan != null:
+			plan.honour(best, t)   # to the middle of who comes together
 
 
 ## Whether the full-time card offers another practice match: after one that the viewer played in, where they may start one.

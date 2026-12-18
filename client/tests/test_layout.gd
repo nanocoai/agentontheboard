@@ -7,7 +7,12 @@ extends Node
 ## the connect screen's card inside a phone's screen, with a sign-in code showing too; and at the top of the HUD in
 ## the office, the soccer club and the padel club, on phones, iPads and a desktop: the connection pill and the
 ## new-version banner under the safe area's top (a notch, an iPad's status bar; before, they stood under it) and at
-## their own places on a screen without one; the banner inside the screen, 8 points from each side, on two lines
+## their own places on a screen without one, but on the phone layout, where the pill's own place meets one of the
+## HUD's upper parts (on an upright phone the world's name; the banner where it shows), it stands right under those it
+## would meet (the mark, the cards, the menu, the banner), in the middle, clear of them all (before, "Reconnecting…" lay
+## over the club's name, and over the banner's words); there it follows them as they come and go, a message comes under
+## it, and it is back at its own place while the HUD hides (a match watched over it places it then) and while it is
+## gone; the banner inside the screen, 8 points from each side, on two lines
 ## where one is wider (an upright phone; before, it ran 4 points past each side of a 390-point phone), one line as
 ## before elsewhere; on an upright phone a long ticker line ends inside the screen, its words cut (before, it ended
 ## 16 points past the right edge); a phone held sideways and a desktop keep their lines as before.
@@ -65,6 +70,14 @@ func frames(n: int) -> void:
 
 
 func _ready() -> void:
+	for device in [[420, 1.35, 1.571667], [336, 1.08, 1.258]]:
+		var upright := Layout.display_ratio(device[1], device[0], "Android", true)
+		var sideways := Layout.display_ratio(device[2], device[0], "Android", true)
+		check(is_equal_approx(upright, sideways) and is_equal_approx(upright * 160.0, float(device[0])),
+			"Android uses the same density for touch controls in either orientation at %d dpi" % device[0])
+	check(Layout.display_ratio(1.35, 0, "Android", true) == 1.35, "a missing Android density keeps the reported scale")
+	check(Layout.display_ratio(3, 460, "iOS", true) == 3 and Layout.display_ratio(1, 144, "Windows", false) == 1.5,
+		"an iPhone keeps its device scale and Windows its DPI fallback")
 	check(Feed.load_file("res://demo/feed.json") == OK, "the demo feed loads")
 	check(not Layout.phone, "headless at 1600 x 900: the desktop layout")
 	var t := Ui.theme()
@@ -80,6 +93,7 @@ func _ready() -> void:
 	await _shop()
 	await _connect_card()
 	await _top()
+	await _pill_moves()
 	Layout.force(false)
 	check(not Ui.phone and t.default_font_size == 14 and is_equal_approx(t.get_stylebox("normal", "Button").content_margin_top, desk_top),
 		"back on the desktop layout: the desktop sizes")
@@ -259,9 +273,17 @@ func _top_checks(what: String, sc: Array, hud: Hud, status: Label) -> void:
 	var edge := 8.0 if phone else 16.0
 	var pill := status.get_global_rect()
 	var banner := hud._newv.get_global_rect()
-	check(is_equal_approx(pill.position.y, 16.0 + ins.y) and is_equal_approx(banner.position.y, 14.0 + ins.y),
-		"%s: the connection pill and the banner at their own places, under the safe area's top (%d): at %.0f and %.0f"
-		% [what, ins.y, pill.position.y, banner.position.y])
+	check(is_equal_approx(banner.position.y, 14.0 + ins.y),
+		"%s: the banner at its own place, under the safe area's top (%d): at %.0f" % [what, ins.y, banner.position.y])
+	var home := Rect2(pill.position.x, 16.0 + ins.y, pill.size.x, pill.size.y)
+	if upright and size.x < 600.0:
+		check(home.intersects(hud._mark_name.get_global_rect()), "%s: the connection pill's own place lies over the world's name (%s, %s)"
+			% [what, home, hud._mark_name.get_global_rect()])
+	if phone:
+		_check_pill_under(what, hud, status)
+	else:
+		check(is_equal_approx(pill.position.y, 16.0 + ins.y),
+			"%s: the connection pill at its own place, under the safe area's top (%d): at %.0f" % [what, ins.y, pill.position.y])
 	check(banner.position.x >= ins.x + edge - 0.01 and banner.end.x <= size.x - ins.z - edge + 0.01,
 		"%s: the banner inside the screen, %d points from each side (%s)" % [what, edge, banner])
 	var two := hud._newv.text.contains("\n")
@@ -294,6 +316,104 @@ func _top_checks(what: String, sc: Array, hud: Hud, status: Label) -> void:
 			check(is_equal_approx(words.custom_minimum_size.x, hud.ticker.line_cap) and not who.clip_text,
 				"%s: the long line as before, its words at the ticker's %.0f points, the name whole (%.0f)" % [what,
 					hud.ticker.line_cap, words.custom_minimum_size.x])
+
+
+## On the phone layout: the connection pill at its own place (in the middle, 16 points under the safe area's top) where
+## that meets none of the HUD's upper parts; else right under those it would meet there, in the middle, clear of them
+## all, the world's name too (an upright phone: there its own place lies over the name; the banner, where it shows).
+func _check_pill_under(what: String, hud: Hud, status: Label) -> void:
+	var pill := status.get_global_rect()
+	var home := Rect2(pill.position.x, 16.0 + Layout.insets.y, pill.size.x, pill.size.y)
+	var upper := _upper(hud)
+	var at_home := upper.filter(func(r: Rect2) -> bool: return r.intersects(home.grow(HudRoom.PILL_NEAR)))
+	if at_home.is_empty():
+		check(is_equal_approx(pill.position.y, home.position.y), "%s: the connection pill at its own place, clear of the upper parts (%s)"
+			% [what, pill])
+		return
+	var met := upper.filter(func(r: Rect2) -> bool: return r.intersects(pill.grow(HudRoom.PILL_NEAR - 0.01)))
+	var right_under := upper.any(func(r: Rect2) -> bool: return is_equal_approx(pill.position.y, r.end.y + HudRoom.PILL_GAP))
+	check(pill.position.y > home.position.y and met.is_empty() and right_under and not pill.intersects(hud._mark_name.get_global_rect())
+		and is_equal_approx(pill.get_center().x, hud.root.get_viewport_rect().size.x * 0.5),
+		"%s: its own place meets %d of the upper parts: the connection pill stands right under those, in the middle, clear of them all and of the name (%s%s)"
+		% [what, at_home.size(), pill, "" if met.is_empty() else "; it meets " + str(met)])
+
+
+## The HUD's upper parts that show, which the connection pill keeps clear of on a phone: the mark and the cards under it,
+## the menu's bar and the hello button, the new version's banner.
+func _upper(hud: Hud) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for box: Control in [hud._top_left, hud._top_right]:
+		for c in box.get_children():
+			if c is Control and (c as Control).visible and (c as Control).get_global_rect().has_area():
+				out.append((c as Control).get_global_rect())
+	if hud._newv.visible:
+		out.append(hud._newv.get_global_rect())
+	return out
+
+
+## The connection pill on an upright phone in the soccer club, where it stands under the upper parts (_check_pill_under): it
+## follows them as a card goes and comes, a message comes under it, and it is back at its own place while the HUD hides
+## (a match watched over the club places it then: the HUD leaves it there) and while it is gone.
+func _pill_moves() -> void:
+	check(Feed.load_file("res://demo/soccer.json") == OK, "the soccer club's demo feed")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(360, 800)
+	add_child(vp)
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	vp.add_child(layer)
+	var status := _status_pill()
+	layer.add_child(status)
+	var hud := WorldTheme.hud(Feed.office()) as WorldHud
+	hud.status_pill = status
+	vp.add_child(hud)
+	Layout.insets = Vector4.ZERO
+	Layout.force(true, false)
+	await frames(3)
+	status.visible = true
+	await frames(3)
+	var what := "the soccer club on a small upright phone"
+	_check_pill_under(what, hud, status)
+	var low := status.get_global_rect().position.y
+	check(hud.match_card.visible and is_equal_approx(low, hud.match_card.get_global_rect().end.y + HudRoom.PILL_GAP),
+		"%s: under the match card, the lowest card (%.0f)" % [what, low])
+	hud.match_card.visible = false
+	await frames(3)
+	_check_pill_under(what + ", the match card gone", hud, status)
+	check(status.get_global_rect().position.y < low, "%s: the match card goes: the pill comes up after it (%.0f)" % [what,
+		status.get_global_rect().position.y])
+	hud.match_card.visible = true
+	await frames(3)
+	check(is_equal_approx(status.get_global_rect().position.y, low), "%s: the match card back: the pill under it again" % what)
+	hud.toast("Saved")
+	await frames(3)
+	var toast := hud.toasts.get_global_rect()
+	var pill := status.get_global_rect()
+	check(hud.toasts.get_child_count() > 0 and toast.has_area() and toast.position.y >= pill.end.y and not toast.intersects(pill),
+		"%s: a message comes under the pill, not under it (%s, %s)" % [what, toast, pill])
+	for t in hud.toasts.get_children():
+		t.queue_free()
+	hud.visible = false   # a match watched over the club (SoccerWatch)
+	await frames(2)
+	check(is_equal_approx(status.offset_top, 16.0), "%s: the HUD hides: the pill is back at its own place (%.0f)" % [what,
+		status.offset_top])
+	status.offset_bottom += 300.0 - status.offset_top   # where the match places it
+	status.offset_top = 300.0
+	await frames(3)
+	check(is_equal_approx(status.offset_top, 300.0), "%s: while the HUD hides, it leaves the pill where the match has it" % what)
+	hud.visible = true
+	await frames(3)
+	check(is_equal_approx(status.get_global_rect().position.y, low), "%s: the HUD back: the pill under the cards again" % what)
+	status.visible = false
+	await frames(2)
+	check(is_equal_approx(status.offset_top, 16.0), "%s: the pill gone: back at its own place" % what)
+	status.visible = true
+	await frames(3)
+	check(is_equal_approx(status.get_global_rect().position.y, low), "%s: and under the cards when it comes again" % what)
+	hud.queue_free()
+	vp.queue_free()
+	await frames(2)
+	check(Feed.load_file("res://demo/feed.json") == OK, "the office's demo feed again")
 
 
 ## main.gd's connection pill (_status_pill), showing "Reconnecting…".

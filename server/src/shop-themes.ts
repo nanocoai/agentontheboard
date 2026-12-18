@@ -2,9 +2,10 @@
 // upgrade or a card may name the themes it is for (`themes`); without them it is for every world (outfits, pets).
 // A world's catalogue keeps what is for its theme, so the feed lists only that and the actions refuse the rest
 // (an item that is not for sale here is "not found"). Tabs that name the theme come first in that world. And two people
-// may play a match without a bet in every club (matches.friendly).
+// may play a match without a bet in every club (matches.friendly), not in an office or a classroom.
 import type { Catalog } from './config.ts';
 import { THEMES } from './world.ts';
+import { isSportWorld } from './brand.ts';
 
 /** Whether a thing is for a world of this theme: it names no themes (every world), or names this one. */
 export function forTheme(x: { themes?: string[] }, theme: string): boolean {
@@ -25,7 +26,7 @@ export function catalogForTheme(cat: Catalog, theme: string): Catalog {
     upgrades: (cat.upgrades || []).filter((u) => forTheme(u, theme)),
     collectibles: { ...cat.collectibles, cards: (cat.collectibles?.cards || []).filter((c) => forTheme(c, theme)) },
     rooms: theme === 'office' ? cat.rooms : { ...cat.rooms, list: [] },
-    matches: { ...cat.matches, friendly: cat.matches?.friendly ?? theme !== 'office' },
+    matches: { ...cat.matches, friendly: cat.matches?.friendly ?? isSportWorld(theme) },
   };
 }
 

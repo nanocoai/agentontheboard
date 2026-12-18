@@ -14,7 +14,7 @@
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string", "$ref": "#/$defs/oneLine" },
-        "theme": { "enum": ["office", "soccer", "padel"] },
+        "theme": { "enum": ["office", "soccer", "padel", "school"], "description": "The world's theme, as its feed has it. A server answers its own token for any world it runs, so an office and a classroom (school) answer too, with no activity counted; a hosting service asks neither, and its League ranks only soccer and padel (docs/league.md)." },
         "timezone": { "type": "string" },
         "players": { "type": "integer", "minimum": 0, "description": "People (humans) in the world now." },
         "max_players": { "type": "integer", "minimum": 1 }

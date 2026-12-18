@@ -196,6 +196,8 @@ func mark_people_in(count: int) -> void:
 ## Called by the office when the floors are in and the first frame is about to draw. Only the first office of a run
 ## counts here; a web page hears of each (its loading screen stands over every one that comes: WebPage.opening).
 func mark_office_ready(context: Dictionary = {}) -> void:
+	if args.has("test-venue") and args.has("e2e-report"):
+		milestone("venue_opened", {"layout": context.get("layout", "")})
 	if office_ready_ms >= 0.0:
 		await RenderingServer.frame_post_draw
 		WebPage.shown("office")

@@ -628,6 +628,15 @@ func _padel_game() -> void:
 		said.append(g.leave_note())
 	_clean("the padel game's Label3D (the crowd's signs, the court's words)", texts_of(g, PackedStringArray()))
 	var drawn := PackedStringArray(g.hud.drawn.keys())
+	# a phone held upright: its menu and a start card (PadelPhone)
+	g.hud.drawn.clear()
+	Layout.force(true)
+	g.show_menu()
+	await _frames(3)
+	g.start("cpu")
+	await _frames(3)
+	var on_phone := PackedStringArray(g.hud.drawn.keys())
+	Layout.force(false)
 	g.queue_free()
 	await _frames(2)
 	# a ghost match, and a challenge's match
@@ -649,8 +658,10 @@ func _padel_game() -> void:
 	_check(drawn.size() > 40, "the padel game drew its screens (%d texts)" % drawn.size())
 	for t in ["You vs a friend · 20 coins each · winner takes the pot", "← Club (Esc)", "WHICH ONE IS YOU?", "CHALLENGE WHO?"]:
 		_check(drawn.has(t), "the padel game says \"%s\"" % t)
-	_check(Array(drawn).any(func(t: String) -> bool: return t.begins_with("Rule: you can only play while nobody is waiting")),
-		"the intro says the club's rule")
+	# a club has no rule to say there: whoever plays may (the panel says who waits on the viewer: PadelSheet.rule_text)
+	var rules := Array(drawn + on_phone).filter(func(t: String) -> bool: return t.begins_with("Rule") or t.contains("waiting on you"))
+	_check(Array(on_phone).has("Two players") and Array(on_phone).has("PADEL CHALLENGE") and rules.is_empty(),
+		"the menu and the start card say no rule, on a computer and on a phone (got %s; the phone drew %d texts)" % [rules, on_phone.size()])
 	_check(Array(drawn).any(func(t: String) -> bool: return t.contains(" buys ") and t.contains("a coffee ☕")),
 		"the result card says who buys the coffee")
 	_clean("the padel game's screens, as drawn", drawn)

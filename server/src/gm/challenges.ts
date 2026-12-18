@@ -12,12 +12,14 @@ export interface Challenge { id: string; kind: ChallengeKind; title: string; goa
 
 const c = (id: string, kind: ChallengeKind, title: string, goal: number, coins: number): Challenge => ({ id, kind, title, goal, coins });
 
-const MINUTES: Record<Theme, Challenge[]> = {
+/** A theme that counts activity, or may (a classroom never does: config.ts). */
+type Active = Exclude<Theme, 'school'>;
+const MINUTES: Record<Active, Challenge[]> = {
   soccer: [c('training_week', 'active_minutes', 'Training week', 150, 30), c('extra_time', 'active_minutes', 'Extra time', 200, 40), c('warm_up', 'active_minutes', 'Warm-up', 90, 20)],
   padel: [c('court_time', 'active_minutes', 'Court time', 120, 25), c('long_rallies', 'active_minutes', 'Long rallies', 180, 40), c('warm_up', 'active_minutes', 'Warm-up', 90, 20)],
   office: [c('lunch_walks', 'active_minutes', 'Lunch walks', 90, 20), c('take_the_stairs', 'active_minutes', 'Take the stairs', 120, 25), c('away_from_the_desk', 'active_minutes', 'Away from the desk', 150, 30)],
 };
-const DAYS: Record<Theme, Challenge[]> = {
+const DAYS: Record<Active, Challenge[]> = {
   soccer: [c('three_sessions', 'active_days', 'Three sessions', 3, 20), c('match_fit', 'active_days', 'Match fit', 4, 30), c('every_day_counts', 'active_days', 'Every day counts', 5, 40)],
   padel: [c('three_on_court', 'active_days', 'Three days on court', 3, 20), c('steady_game', 'active_days', 'Steady game', 4, 30), c('five_a_week', 'active_days', 'Five a week', 5, 40)],
   office: [c('three_days', 'active_days', 'Three active days', 3, 20), c('four_days', 'active_days', 'Four active days', 4, 30), c('five_days', 'active_days', 'Five active days', 5, 40)],
@@ -39,6 +41,7 @@ const FIRST_WEEK = '2024-01-01';
 /** The challenges of the week that starts on `monday` (YYYY-MM-DD): one from each list, in turn. `matches`: the world
  *  plays matches. */
 export function weekChallenges(theme: Theme, monday: string, rules: SportRules, matches: boolean): Challenge[] {
+  if (theme === 'school') return []; // a classroom counts no activity: its rules are the office's (config.ts)
   const n = Math.floor(daysBetween(FIRST_WEEK, monday) / 7);
   const pick = (list: Challenge[], k: number): Challenge => list[(((n + k) % list.length) + list.length) % list.length];
   const third = theme === 'office' ? PROOFS.office : matches ? MATCHES[theme] : PROOFS.club;

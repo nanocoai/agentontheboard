@@ -40,6 +40,10 @@ const OFFICE_WORDS := {
 	"This office has no shop.": "This {place} has no shop.",
 	"Getting the office ready. The first time can take a minute.": "Getting the {place} ready. The first time can take a minute.",
 	"✨  New version of the office · ": "✨  New version of the {place} · ",
+	# an invite link over the open office (InviteAsk)
+	"Leave this office?": "Leave this {place}?",
+	"An invite link asks to open another office:": "An invite link asks to open another {place}:",
+	"Connect only to an office you know.": "Connect only to {a/an} {place} you know.",
 	# the office's moments: a gift to an upgrade, an upgrade done, the office's next level
 	"🏢 %s": "{place_icon} %s",
 	"The office": "The {place}",
@@ -123,14 +127,32 @@ const CLUB := {
 	"TV mode follows the office's own time": "TV mode follows the club's own time",
 	# the page's loading screen in a browser (main.gd)
 	"Getting the office ready. The first time can take a minute.": "Getting the club ready. The first time can take a minute.",
+	# the connect screen's card for an invite link, once the link's world answers with its theme (for_theme)
+	"Connect to your office": "Connect to your club",
+	"Only join an office you know.": "Only join a club you know.",
+	"Then come back here: the office opens by itself.": "Then come back here: the club opens by itself.",
+	# ... and while that club opens (the sign-in's box), and on its card when it does not open
+	"When the page says you are signed in, come back here: the office opens by itself.":
+		"When the page says you are signed in, come back here: the club opens by itself.",
+	"Your office": "Your club",
+	"Cannot open the office": "Cannot open the club",
+	"Other office": "Other club",
+	"Open the office": "Open the club",
+	"This office needs no sign-in.": "This club needs no sign-in.",
 	# the menu
 	"the office's own time": "the club's own time",
 	"🔌  Another office": "🔌  Another club",
 	"Demo office · read from a file": "Demo club · read from a file",
+	# an invite link over the open club (InviteAsk)
+	"Leave this office?": "Leave this club?",
+	"An invite link asks to open another office:": "An invite link asks to open another club:",
+	"Connect only to an office you know.": "Connect only to a club you know.",
 	# the padel game that waited will not open (main.gd): the club's game is on court 2 (a tap on court 1, the match
 	# court, only moves the camera)
 	"The game won't open now.\nTap the court to ask again.": {
 		"padel": "The game won't open now.\nTap court 2 to ask again."},
+	# the court's sign (PadelOffice.sign_text): a club has a game for everybody, also for somebody who is alone
+	"🎾 Tap the court to challenge": "🎾 Tap the court to play",
 	# a person's card and name pill
 	"This person left the office.": "This person left the club.",
 	"%s's agent": "{0}'s bot",
@@ -275,13 +297,11 @@ const CLUB := {
 	"player|%s's agent": "played by {0}",
 	"Your own agent, picked for you": "That's you, ready to play",
 	"C · not you? pick your agent": "C · not you? pick yourself",
-	"Rule: only agents with a clean desk (0 waits on their owner) can play.": "Rule: you can play while nobody is waiting on you.",
 	"← Office (Esc)": "← Club (Esc)",
 	"WHICH AGENT ARE YOU?": "WHICH ONE IS YOU?",
 	"CHALLENGE WHICH AGENT?": "CHALLENGE WHO?",
 	"We could not recognize you yet: pick your own agent once": "We don't know you yet: pick yourself once",
 	"%s challenges… (the loser's owner owes 1 PR review)": "{0} challenges… (the loser buys the coffee)",
-	"Rule: you can only play with a clean desk (nobody is waiting on you)": "Rule: you can only play while nobody is waiting on you",
 	"%s's agent · Lv %d %s · ": "Lv {1} {2} · ",
 	"%s · Lv %d %s · ": "Lv {1} {2} · ",
 	"Clean desk": "Ready to play",
@@ -319,8 +339,6 @@ const CLUB := {
 		"Welcome to the Club Open! Pot: {0} coins. Loser buys the coffee ☕",
 	"%s wins! %s owes %s 1 PR review. Clock starts now: 2 hours.": "{0} wins! {1} buys {2} a coffee ☕",
 	# the padel challenge sheet, the court's board
-	"Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done).":
-		"The club's rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot, and the loser buys the winner a coffee ☕",
 	"✓ clean desk": "✓ free to play",
 	"Sign in as a member of this office to play padel for coins. Practice is open to everyone.":
 		"Sign in as a member of this club to play padel for coins. Practice is open to everyone.",
@@ -330,6 +348,8 @@ const CLUB := {
 	# a friend plays as themselves: their name once
 	"🎾 You challenged %s (%s) · %s · %s": "🎾 You challenged {0} · {2} · {3}",
 	"%s Play %s's AI now: the result counts.": "{0} Play {1}'s ghost now: the result counts.",
+	"No answer from %s in %d min? Then you can play %s's AI in a ghost match: the result counts.":
+		"No answer from {0} in {1} min? Then you can play {0}'s ghost: the computer plays for {0}, and the result counts.",
 	" · ghost match vs %s's AI": " · ghost match vs {0}",
 	"%s owes %s a review": "{0} owes {1} a coffee ☕",
 	"%s reviewed %s's PR": "{0} bought {1} a coffee ☕",
@@ -429,6 +449,57 @@ const PADEL_SIGNS := {"top": {1: "Vamos!", 4: "Por tres!", 7: "Bandeja!", 10: "+
 const PADEL_SIGNS_GREEN := ["Vamos!", "Por tres!"]
 ## The faint words on a club's padel court (the office's say AGENT OFFICE · PADEL OPEN).
 const PADEL_TURF := ["FRIENDS", "CLUB", "PADEL", "OPEN"]
+## The club's life in the news line (LifeCrowd.line_now): what someone does now, said after their name ("Dana · rallies
+## with Omer on court 2"). {0} is who is with them (life_line: "Omer", "Omer and Ben", "Omer, Ben and Kai"). The padel
+## club's own words, short and friendly: nobody is laughed at, and nothing counts points or pays.
+const LIFE_LINES := {
+	"court_rally": "rallies with {0} on court 2",
+	"court_serve": "practises serves with {0} on court 2",
+	"court_volley": "practises volleys with {0} on court 2",
+	"court_smash": "practises lobs and smashes with {0} on court 2",
+	"footwork": "does footwork by court 2",
+	"talk_bar": "chats with {0} at the bar",
+	"talk_terrace_w": "chats with {0} on the terrace",
+	"talk_terrace_e": "chats with {0} on the terrace",
+	"talk_courtside": "chats with {0} between the courts",
+	"alone_bar": "has a drink at the bar",
+	"alone_terrace_w": "waits for a friend on the terrace",
+	"alone_terrace_e": "waits for a friend on the terrace",
+	"alone_courtside": "watches the courts",
+	"drink": "gets a drink at the bar",
+	"board": "reads the club board",
+	"shop": "looks around the club shop",
+	"balls": "collects the balls",
+	"stretch": "stretches by the centre court",
+	"walk": "walks round the courts",
+	"rest": "takes a rest",
+	"watch": "watches the practice on court 2",
+	"night_rest": "rests under the lights",
+	"night_talk": "talks quietly with {0}",
+	"nap": "naps on the terrace",
+	# the soccer club's own (SoccerLifeCrowd: its keys with "soccer_" in front; the others are the same as the padel club's)
+	"soccer_pen_keeper": "keeps goal for {0}",
+	"soccer_pen_shoot": "takes penalties with {0} in goal",
+	"soccer_pass": "passes the ball with {0}",
+	"soccer_keepup": "does keep-ups on the pitch",
+	"soccer_sprint": "sprints along the side line",
+	"soccer_footwork": "warms up by the pitch",
+	"soccer_talk_clubhouse": "chats with {0} outside the clubhouse",
+	"soccer_talk_board": "chats with {0} by the club board",
+	"soccer_talk_stands": "chats with {0} by the stand",
+	"soccer_talk_warmup": "chats with {0} at the warm-up",
+	"soccer_alone_clubhouse": "waits for a friend outside the clubhouse",
+	"soccer_alone_board": "reads the club board",
+	"soccer_alone_stands": "watches the pitch by the stand",
+	"soccer_alone_warmup": "waits for a friend at the warm-up",
+	"soccer_drink": "gets a drink at the kiosk",
+	"soccer_kit": "sets out the cones",
+	"soccer_balls": "collects the balls by the goal",
+	"soccer_stretch": "stretches at the warm-up",
+	"soccer_walk": "walks round the pitch",
+	"soccer_watch": "watches the practice on the pitch",
+	"soccer_nap": "naps in the stand",
+}
 
 static var _seen: Dictionary = {}
 static var _kind := ""
@@ -593,6 +664,24 @@ static func word_in(word: String) -> String:
 		if _rtl_letter(word.unicode_at(i)):
 			return LRM + name_in(word)
 	return word
+
+
+## A line of the club's life (LIFE_LINES) for `key`, with the names of who is with them ("Omer", "Omer and Ben",
+## "Omer, Ben and Kai"), each isolated (name_in); "" for a key it does not know, or a line that needs names and has none.
+## `lines`: another world's own lines in place of the clubs' (the classroom's: SchoolWorld.LIFE_LINES).
+static func life_line(key: String, names: Array = [], lines: Dictionary = LIFE_LINES) -> String:
+	var t := String(lines.get(key, ""))
+	if t.is_empty() or (t.contains("{0}") and names.is_empty()):
+		return ""
+	var parts := PackedStringArray()
+	for n: Variant in names:
+		parts.append(name_in(String(n)))
+	var who := ""
+	if parts.size() == 1:
+		who = parts[0]
+	elif parts.size() > 1:
+		who = ", ".join(parts.slice(0, parts.size() - 1)) + " and " + parts[parts.size() - 1]
+	return sentence(t.replace("{0}", who))
 
 
 ## A sentence for a label, as the app built it with its names (name_in) or as the server sent it: its isolates balanced
@@ -884,6 +973,14 @@ static func club_of(text: String, kind: String, args: Array = [], context := "")
 	if w == null:
 		return sentence(text % args) if not args.is_empty() else text
 	return sentence(fill(String(w), args))
+
+
+## A text in the words of a world that is not open yet, from its theme alone (the card that asks about an invite link:
+## the theme in the office's discovery document, OfficePeek.theme_in): a club's in a sport world (club_of), and the
+## office's text exactly in an office and where the theme is not known (""). An office's own words (its place, its
+## seats) come with its feed only.
+static func for_theme(text: String, theme: String) -> String:
+	return text if theme.is_empty() or theme == WorldTheme.OFFICE else club_of(text, theme)
 
 
 ## The school's text for an office text (`key`: the text, after its context word if it has one), with its values as

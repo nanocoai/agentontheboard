@@ -1,12 +1,11 @@
 # Licence of the soccer pack
 
-The soccer pack is the open content of the soccer club world: its club ground (the layout `soccer_stadium`) and the
-materials it uses.
+The soccer pack contains the original club ground (`soccer_stadium`), Summit Stadium (`summit`) and their materials.
 
 | Part | Licence |
 |---|---|
-| Code: the place kit and the ground's builder (`client/tools/place_kit.gd`, `client/tools/build_stadium.gd`, `client/tools/stadium_art.gd`, `client/tools/stadium_scenery.gd`, `client/tools/stadium_details.gd`) | Apache-2.0 |
-| Our art: the ground in `stadium/` (its parts, materials, the textures it draws, its light, layout and walking graph), `pack.json` | CC-BY-4.0 |
+| Code: the place kit and the ground's builder (`client/tools/place_kit.gd`, `client/tools/build_stadium.gd`, `client/tools/stadium_art.gd`, `client/tools/stadium_scenery.gd`, `client/tools/stadium_details.gd`, `client/tools/build_summit.gd`, `client/tools/summit_land.gd`, `client/app/soccer/summit/`) | Apache-2.0 |
+| Our art: both grounds in `stadium/` and `summit/` (their parts, materials, generated textures, lighting, layouts and walking graph), `pack.json` | CC-BY-4.0 |
 | Third-party inputs: `sources/`, `assets/` and `materials/` (see "CC0 inputs" below) | CC0-1.0 |
 
 `pack.json` says the same in `license` (default `CC-BY-4.0`, with `files` for the CC0 folders).
@@ -38,6 +37,14 @@ The textures the builder draws (`stadium/textures/`, by `client/tools/stadium_ar
   windows: drawn by code;
 - the advertising boards and the scoreboard's LED dots: drawn by code; their letters use a 5 x 7 dot font defined in
   `stadium_art.gd`. The businesses on the boards are made up (no real brands).
+
+## Summit Stadium
+
+`client/tools/build_summit.gd` builds Summit Stadium around the original lower stand, field, paths and baked lighting.
+It keeps the original club's walking graph and seat positions. The upper galleries, flags, canopies, lamps, goal nets,
+supporters, player helmet trim and alpine landscape are original procedural meshes. The lettering, crest, displays,
+ball, expressions, celebration and mountain sky are drawn by our shaders. They use the existing club's textures and
+the athletes pack's player-bot and expression atlas. There are no additional third-party assets.
 
 ## CC0 inputs
 

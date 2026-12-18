@@ -36,6 +36,7 @@ const MARK_POINT := 6.0                ## a mark's point under its pill (px)
 const MARK_END := 14.0                 ## how near the pill's ends its point may go
 const MARK_GAP := 4.0                  ## between two marks
 const MARK_STEP := 12.0                ## a step up this small keeps a mark over its place
+const SIGN_GAP := 6.0                  ## between the court's sign and a part of the HUD that it keeps off (off_parts)
 const HEARD_MS := 5000                 ## who waits in a match's lobby says so every 1.3 s (PadelLive.HI_EVERY_MS)
 
 var office: Office
@@ -46,6 +47,8 @@ var _crown: Node3D
 var _crown_light: OmniLight3D
 var _invite: PanelContainer
 var _invite_for := ""
+var _low: Array = []                    ## what the court's sign keeps off now (_low_parts), and the HUD's parts it
+var _hud_parts: Array = []              ## reads them from: kept, so that a frame makes no new array
 var _invite_c: Dictionary = {}          ## the challenge the card is about now
 var _invite_says: Label
 var _invite_told := ""                  ## the card a toast told of already, while a panel covered its place
@@ -64,6 +67,7 @@ var _lower: Dictionary = {}             ## TV mode: the newest line
 var _t := 0.0
 var _slow_t := 0.0
 var _font: Font
+var _px := 1.0                          ## the screen's pixels a unit while it draws (RoundShapes)
 var _font_small: Font
 
 
@@ -192,7 +196,7 @@ static func sign_text(me: String) -> String:
 		return "🔒 Answer %s to unlock padel" % plural(n, "wait")
 	var c := my_match(me)
 	if c.is_empty():
-		return "🎾 Tap the court to challenge"
+		return WorldWords.of("🎾 Tap the court to challenge")
 	if String(c.get("state", "")) == "accepted":
 		return WorldWords.sentence("🎾 Your match vs %s is on · tap to play" % WorldWords.name_in(
 			who(String(c.get("to", "")) if String(c.get("from", "")) == me else String(c.get("from", "")))))
@@ -352,6 +356,7 @@ func _exit_tree() -> void:
 		_crown.queue_free()
 	if is_instance_valid(_invite):
 		_invite.queue_free()
+		hud.card_up = null
 
 
 ## Builds what the marks say from the feed (their places follow the camera every frame).
@@ -423,6 +428,43 @@ func _screen() -> Rect2:
 static func inside(at: Vector2, size: Vector2, area: Rect2) -> Vector2:
 	return Vector2(clampf(at.x, area.position.x, maxf(area.position.x, area.end.x - size.x)),
 		clampf(at.y, area.position.y, maxf(area.position.y, area.end.y - size.y)))
+
+
+## Where a mark of this size stands when it would lie on one of `parts` (_low_parts: the HUD's at the bottom of a phone,
+## a challenge's card): right over it, and over the next one that it would lie on then, so the bar, the news, the pills
+## and the first steps over the bar stay readable, the card's buttons can be pressed, and so can the mark. Nowhere higher
+## than `top`.
+static func off_parts(at: Vector2, size: Vector2, parts: Array, top := 0.0) -> Vector2:
+	var r := Rect2(at, size)
+	for i in parts.size():
+		var over := r.position.y
+		for p: Rect2 in parts:
+			if p.grow(SIGN_GAP).intersects(r):
+				over = minf(over, p.position.y - SIGN_GAP - size.y)
+		if over >= r.position.y:
+			break
+		r.position.y = maxf(top, over)
+	return r.position
+
+
+## What the court's sign keeps off: the card of a challenge to the viewer while it is up (its buttons answer, and the
+## sign would lie on them), and on the phone layout the HUD's parts in the lower half of the screen (HudRoom.parts: the
+## bar, the ticker's room, the pills and the first steps over the bar, the help line). On a computer the court stands in
+## the middle, away from the HUD's parts. `reach`: how low the sign reaches, with its gap; while that is in the upper
+## half no part there can be in its way, and the HUD's are not read. It runs in every frame while the sign shows, so it
+## fills two kept arrays and makes no new one.
+func _low_parts(reach: float) -> Array:
+	_low.clear()
+	if is_instance_valid(_invite) and _invite.is_visible_in_tree():
+		_low.append(_invite.get_global_rect())
+	if Layout.phone and hud != null and hud.is_inside_tree():
+		var half := get_viewport_rect().size.y * 0.5
+		if reach > half:
+			HudRoom.parts_into(hud, _hud_parts)
+			for p: Rect2 in _hud_parts:
+				if p.position.y >= half and p.has_area():
+					_low.append(p)
+	return _low
 
 
 ## The court's sign on one line, or wrapped on two when it is wider than the screen (a narrow phone).
@@ -517,6 +559,7 @@ func _process(delta: float) -> void:
 	if office == null or office.camera_rig == null:
 		return
 	var cam := office.camera_rig.camera
+	_place_invite()   # first: the sign keeps off the card where it is in this frame (one that has just come up too)
 	# the sign over the court
 	if _sign.visible != _sign_shows():
 		_sign.visible = _sign_shows()
@@ -527,7 +570,9 @@ func _process(delta: float) -> void:
 		else:
 			_sign.modulate.a = 1.0
 			_fit_sign()
-			_sign.position = inside((cam.unproject_position(sp) - _sign.size * 0.5).round(), _sign.size, _screen())
+			var area := _screen()
+			var at := inside((cam.unproject_position(sp) - _sign.size * 0.5).round(), _sign.size, area)
+			_sign.position = off_parts(at, _sign.size, _low_parts(at.y + _sign.size.y + SIGN_GAP), area.position.y)
 	# the crown: over the champion, above their name pill, the same size on screen at any zoom (as the pill and the
 	# tag over it are); else over their desk, turning, bobbing
 	_crown_over = false
@@ -550,7 +595,6 @@ func _process(delta: float) -> void:
 			_crown.position = at + Vector3(0, CROWN_Y + sin(_t * 2.0) * 0.06, 0)
 			_crown.rotation = Vector3(0.0, _t * 0.8, 0.0)
 			_crown_light.light_energy = 1.6
-	_place_invite()
 	queue_redraw()
 
 
@@ -606,9 +650,12 @@ func _lift_of(who: String) -> float:
 
 # --- drawing the marks ------------------------------------------------------------------------------------------------
 
+## The marks draw again in every frame, as they follow their people: their boxes, shadows and points come from
+## RoundShapes and draw_primitive, which make no new GL objects in a frame (a StyleBoxFlat or a polygon does).
 func _draw() -> void:
 	if office == null or office.camera_rig == null:
 		return
+	_px = RoundShapes.pixels(self)
 	for m: Dictionary in _marks():
 		var id: String = m["id"]
 		_ways[id] = (_ways.get(id, m["way"]) as Vector2).lerp(m["way"], 0.25)
@@ -688,19 +735,11 @@ func _draw_mark(m: Dictionary, way: Vector2) -> void:
 	r.position = (r.position + way).round()
 	var at := (m["at"] as Vector2) + Vector2(0.0, way.y)
 	at.x = clampf(at.x, r.position.x + MARK_END, r.end.x - MARK_END)
-	var shadow := StyleBoxFlat.new()
-	shadow.bg_color = Color(0, 0, 0, 0.0)
-	shadow.shadow_color = Color(0, 0, 0, 0.35)
-	shadow.shadow_size = 8
-	shadow.shadow_offset = Vector2(0, 4)
-	shadow.set_corner_radius_all(14)
-	draw_style_box(shadow, r)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = m["bg"]
-	sb.set_corner_radius_all(14)
-	sb.anti_aliasing = true
-	draw_style_box(sb, r)
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -6.5), at + Vector2(6, -6.5), at]), m["bg"])
+	# a shadow 8 px soft, 4 px down, under a pill with corners of 14
+	RoundShapes.shadow(self, Transform2D.IDENTITY, Rect2(r.position + Vector2(0, 4), r.size), 14.0, 8.0, Color(0, 0, 0, 0.35), _px)
+	RoundShapes.box(self, Transform2D.IDENTITY, r, 14.0, m["bg"], _px)
+	draw_primitive(PackedVector2Array([at + Vector2(-6, -6.5), at + Vector2(6, -6.5), at]), PackedColorArray([m["bg"]]),
+		PackedVector2Array())
 	var base := r.position.y + (r.size.y + _font.get_ascent(MARK_FS) - _font.get_descent(MARK_FS)) * 0.5
 	draw_string(_font, Vector2(r.position.x + 9.0, base), m["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FS, NAVY)
 	if not String(m["small"]).is_empty():
@@ -723,17 +762,12 @@ func _lower_third() -> void:
 	if hud != null and hud.ticker != null and hud.ticker.visible and hud.ticker.size.y > 1.0:   # over the ticker's top line
 		y = minf(y, hud.ticker.get_global_rect().position.y - get_global_rect().position.y - 12.0 - h)
 	var total := minf(w0 + w1 + w2 + 32.0, size.x - 48.0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.055, 0.078, 0.149, 0.92)
-	sb.set_corner_radius_all(14)
-	sb.shadow_color = Color(0, 0, 0, 0.5)
-	sb.shadow_size = 12
-	draw_style_box(sb, Rect2(x, y, total, h))
-	var head := StyleBoxFlat.new()
-	head.bg_color = LIME
-	head.corner_radius_top_left = 14
-	head.corner_radius_bottom_left = 14
-	draw_style_box(head, Rect2(x, y, w0, h))
+	var bar := Rect2(x, y, total, h)
+	RoundShapes.shadow(self, Transform2D.IDENTITY, bar, 14.0, 12.0, Color(0, 0, 0, 0.5), _px)
+	RoundShapes.box(self, Transform2D.IDENTITY, bar, 14.0, Color(0.055, 0.078, 0.149, 0.92), _px)
+	# the head: round at its left only
+	RoundShapes.box(self, Transform2D.IDENTITY, Rect2(x, y, w0, h), 14.0, LIME, _px)
+	draw_rect(Rect2(x + w0 - minf(14.0, w0 * 0.5), y, minf(14.0, w0 * 0.5), h), LIME)
 	var base := y + (h + _font.get_ascent(fs) - _font.get_descent(fs)) * 0.5
 	draw_string(_font, Vector2(x + 14.0, base), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, NAVY)
 	var room := total - w0 - 32.0
@@ -896,15 +930,16 @@ func _invite_words(me: String) -> Array[String]:
 	return _match_on(_invite_c, me, _heard.has(String(_invite_c.get("id", ""))))
 
 
-## The card, for a game against the computer that hides the club: PadelGame asks its question. {id, title, text, yes,
-## waits: whether the other is in the live game now}, {} for none. In a game of that same match, where the computer plays in
-## the other's place, only while the other waits.
+## The card, for a game that hides the club: PadelGame asks its question. {id, title, text, yes, waits: whether the other
+## is in the live game now, from: who challenged, open: not accepted yet}, {} for none. In a game of that same match, where
+## the computer plays in the other's place, only while the other waits.
 func call_over(match_id: String) -> Dictionary:
 	var id := String(_invite_c.get("id", ""))
 	if id.is_empty() or not hears_more() or (id == match_id and not _heard.has(id)):
 		return {}
 	var says := _invite_words(OfficeActions.me())
-	return {"id": id, "title": says[0], "text": says[1].get_slice("\n", 0), "yes": says[2], "waits": _heard.has(id)}   # (the rest is of its "Not now")
+	return {"id": id, "title": says[0], "text": says[1].get_slice("\n", 0), "yes": says[2], "waits": _heard.has(id),   # (the rest is of its "Not now")
+		"from": String(_invite_c.get("from", "")), "open": String(_invite_c.get("state", "")) == "open"}
 
 
 ## The card's first button, and the question's: both play live; an open challenge is accepted first.
@@ -976,24 +1011,18 @@ func _say_declined(me: String) -> void:
 		_asked[id] = state
 
 
-## The invite shows while no panel is open (the padel panel has the same buttons) and outside TV mode, just over
-## the ticker's top line, so it never hides a line. It waits while the world's start shows (Hud.starting): it comes
-## with the people, after the start has its place, and would stand over the world's name.
+## The invite shows while no panel is open (the padel panel has the same buttons) and outside TV mode, where the HUD has the
+## place for it (Hud.card_over). It waits while the world's start shows (Hud.starting): it comes with the people, after the
+## start has its place, and would stand over the world's name.
 func _place_invite() -> void:
 	var show := _invite_want and hud.panel_kind().is_empty() and not _tv() and not hud.starting()
 	_invite.visible = show
+	hud.card_up = _invite if show else null
 	if not show:
 		return
-	var parent := _invite.get_parent() as Control
-	if parent == null:
-		return
 	_invite.custom_minimum_size.x = _invite_w()
-	var top := parent.size.y - 96.0
-	if hud.ticker != null and hud.ticker.visible and hud.ticker.size.y > 1.0:
-		top = minf(top, hud.ticker.get_global_rect().position.y - parent.get_global_rect().position.y - 10.0)
-	var h := _invite.get_combined_minimum_size().y
-	_invite.offset_bottom = roundf(top - parent.size.y)
-	_invite.offset_top = _invite.offset_bottom - h
+	_invite.offset_bottom = -roundf(hud.card_over())
+	_invite.offset_top = _invite.offset_bottom - _invite.get_combined_minimum_size().y
 
 
 ## The invite's width: 400, or the screen less its edges on a phone.

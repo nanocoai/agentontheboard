@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://packs/default/office/upper.tscn" id="1_studio"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/balcony.res" id="2_balcony"]
+[ext_resource type="ArrayMesh" path="res://packs/default/skyline/downtown.res" id="3_downtown"]
+
+[node name="SkylineUpper" instance=ExtResource("1_studio")]
+
+[node name="Balcony" type="MeshInstance3D" parent="."]
+gi_mode = 0
+mesh = ExtResource("2_balcony")
+
+[node name="Downtown" type="MeshInstance3D" parent="."]
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("3_downtown")

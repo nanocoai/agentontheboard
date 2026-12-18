@@ -41,7 +41,7 @@ import type { LiveHub } from './live.ts';
 import { cookies, setCookie, hostCookie, random, sha256, safeEqual, sendHtml, sendJson, redirect, nonce, pageCsp, clientIp, rateKey, originOf, esc, nameHtml, isLoopbackHost, REFERRER_POLICY } from './web.ts';
 import { nameIn } from './one-line.ts';
 import { shell, messagePage } from './pages.ts';
-import { brandLine, brandText, isSportWorld } from './brand.ts';
+import { brandLine, brandText, speaksAsClub } from './brand.ts';
 import { clientIdOf, WEB_PAGE } from './oauth.ts';
 import { hostRefusal } from './board/api.ts';
 import { PAGE_SESSION_S } from './rp.ts';
@@ -282,8 +282,8 @@ export async function playRoutes(d: PlayDeps, req: IncomingMessage, res: ServerR
 
   const b = d.build;
   if (!b) {
-    // a sport world: its players, not its admin, meet this page (a hosted world before its web build is live)
-    message(d, res, 404, 'Not in your browser yet', isSportWorld(o.cfg.world.theme) ? 'This world does not open in a browser yet. Open it in the app.'
+    // a club or a classroom: its players, not its admin, meet this page (a hosted world before its web build is live)
+    message(d, res, 404, 'Not in your browser yet', speaksAsClub(o.cfg.world.theme) ? 'This world does not open in a browser yet. Open it in the app.'
       : 'This office\'s server has no web build of the app. Open the office in the app.', [joinLink(d)]);
     return true;
   }
@@ -343,7 +343,7 @@ async function start(d: PlayDeps, req: IncomingMessage, res: ServerResponse, bas
     nonce: n, title: `Open ${nameIn(office)} in your browser`, look: 'site', body: `${brandLine(brandText(d.office.cfg))}
 <h1>Open ${nameHtml(office)} in your browser</h1>
 ${had ? '<p class="note bad">Your sign-in has ended. Sign in again.</p>' : ''}
-<p class="lead">${gh ? 'Sign in with GitHub as yourself' : 'Sign in'}, and ${isSportWorld(d.office.cfg.world.theme) ? 'the world' : 'the office'} opens in this tab. Nothing to install.</p>
+<p class="lead">${gh ? 'Sign in with GitHub as yourself' : 'Sign in'}, and ${speaksAsClub(d.office.cfg.world.theme) ? 'the world' : 'the office'} opens in this tab. Nothing to install.</p>
 <p><a class="button primary big" href="${esc(`/play/signin${opts}`)}">${gh ? 'Sign in with GitHub' : 'Sign in'}</a></p>
 <p class="muted center"><a href="/join">${joinLink(d)[0]}</a></p>`,
   }), pageCsp(n));

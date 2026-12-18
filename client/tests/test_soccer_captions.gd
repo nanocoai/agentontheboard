@@ -29,6 +29,8 @@ extends Node
 ##   gives them in the whole sentence, so no score turns around (3–2 never reads 2–3), also in a row that starts with
 ##   such a name or in the middle of one.
 ## - The look ahead past AHEAD is made a few steps a frame (BUDGET): never more in a frame of a whole match.
+## - A caption's box draws while it shows and none is left once it ends; its mark is one mesh a size, made once (the
+##   captions draw again in every frame: no new GL objects in a frame).
 ## After an import:
 ##   Godot --headless --path client res://tests/test_soccer_captions.tscn [-- --verbose]
 
@@ -1245,6 +1247,12 @@ func _redraw(md: Dictionary) -> void:
 	_ok(on and ended and not w.captions.drawn,
 		"a caption's box is drawn while it shows (%s) and none is left once it ends (%s)" % [on, not w.captions.drawn])
 	w.queue_free()
+	var mark := SoccerCaptions._mark_mesh(19.0, 57)
+	_ok(mark == SoccerCaptions._mark_mesh(19.0, 57) and mark != SoccerCaptions._mark_mesh(19.0, 38),
+		"the mark: one mesh for each size, made once")
+	var parts := mark.surface_get_arrays(0)
+	_ok((parts[Mesh.ARRAY_VERTEX] as PackedVector2Array).size() == 23 and (parts[Mesh.ARRAY_INDEX] as PackedInt32Array).size() == 78,
+		"the mark: the hexagon with its soft edge (12 points) and the star (11), in 26 triangles")
 
 
 ## A line's rows in the caption's place over the controls.

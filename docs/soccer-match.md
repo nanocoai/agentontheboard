@@ -9,7 +9,8 @@ looks the same on every screen and any moment can show at once.
 - Tests: `client/tests/test_soccer_match.gd`, with one match from the server's engine
   (`client/tests/soccer_engine_match.json`); `client/tests/test_soccer_club.gd` (the match in the soccer club);
   `client/tests/test_soccer_live.gd` (the live match on the club's pitch while nobody watches it);
-  `client/tests/test_full_time.gd` (what a club says from the final whistle on);
+  `client/tests/test_goal_word.gd` ("GOAL!" over a goal); `client/tests/test_full_time.gd` (what a club says from the
+  final whistle on); `client/tests/test_soccer_joy.gd` (the picture after it);
   `client/tests/test_soccer_moves.gd` (the moves and the celebrations); `client/tests/test_soccer_captions.gd` (the
   Game Master's captions); and `client/tests/e2e_soccer.mjs`, end to end with a real Office Server.
 - The moves: the match's own names ([Moves](#moves)), played with the clips a cast has (today the character kit's
@@ -24,6 +25,7 @@ looks the same on every screen and any moment can show at once.
 | `soccer_camera.gd` | the broadcast camera: wide and high views, close views, the replay angles |
 | `soccer_hud.gd` | the score, the clock, the lines for big moments, the cards and the controls |
 | `soccer_tags.gd` | the players' names and numbers over them, in dark pills like the office's name pills |
+| `goal_word.gd` | "GOAL!" over the goal that the ball has just gone into, in the club and in the watch ([A goal](#a-goal)) |
 | `soccer_captions.gd` | the Game Master's commentary as captions over the match ([Captions](#captions)) |
 | `soccer_watch.gd` | the watch: the clock (live or again), skip, seek, replays, the crowd; opens over the club |
 | `soccer_watch_button.gd` | "Watch the match" in the soccer club's HUD |
@@ -124,8 +126,9 @@ in short: its words' first letters (`North End`: `NE`), or the first three of a 
   players bunch up, their names make way for one another as the names over people in the club do (`NamePlaces`,
   `client/app/hud/name_places.gd`): a farther one goes up or aside a little and comes back when there is room, with a
   point down to its player. Who has no room for a name shows their number, and no pill when even that would hide under
-  another. The one on the ball always keeps the name. The pills are drawn in 2D at the HUD's size and never under 12
-  points of text, so they read on a phone. A ring marks the player on the ball in the wide views.
+  another. The one on the ball always keeps the name. In a goal's replay only the scorer has one, so nothing lies over
+  the shot. The pills are drawn in 2D at the HUD's size and never under 12 points of text, so they read on a phone. A
+  ring marks the player on the ball in the wide views.
 - **Your own player** is easy to find: the pill over them says **You** (`4  Ana (you)` where the numbers show), has the
   mint ring of your own pill in the club, never makes way and lies over all others. The line-up card marks your row. As
   the match starts, the lines over the controls say it once: "Your team plays by itself." and "You are number 4 in
@@ -138,14 +141,74 @@ in short: its words' first letters (`North End`: `NE`), or the first three of a 
   header); a pass reaches its player, a shot crosses the line at the goal's time or meets the keeper's hands at the
   save's. The players in between run at most 7.2 m/s.
 - **The camera**: a broadcast camera that follows the ball from the main stand, a high view now and then, close
-  views of the scorer (their celebration framed whole) and of the keeper after a save.
-- **Replays**: after each goal the scorer has the screen until just after their celebration (3.2 to 6 s), then the
-  clock waits for a slow replay (at 0.45 speed) from two angles: from the side, then from behind the goal, over the
-  advertising boards (they stay under the picture): the players whole, the stands behind them, then down on the ball in
-  the net. Then play goes on from just before the restart.
-- **The crowd** cheers at goals.
+  views of the scorer (their celebration framed whole) and of the keeper after a save, and at the end the winners
+  ([After the final whistle](#after-the-final-whistle)).
+- **Replays**: after each goal the wide view stays for 1.5 s ([A goal](#a-goal)), then the scorer has the screen until
+  just after their celebration (3.2 to 6 s after the goal), then the clock waits for a slow replay (at 0.45 speed) from
+  two angles: from the side, then from behind the goal, over the advertising boards (they stay under the picture): the
+  players whole, the stands behind them, then down on the ball in the net. Then play goes on from just before the
+  restart.
+- **The crowd** jumps at goals and at the final whistle.
 - **Sounds** (when sound is on): the whistle at each kickoff, at half time and at full time, the kicks, and the
-  crowd at a goal (`client/tools/make-sounds.mjs` makes them, as the office's other sounds).
+  crowd at a goal and at the end (`client/tools/make-sounds.mjs` makes them, as the office's other sounds).
+
+## A goal
+
+A goal shows in the very frame in which the ball is in, on the club's pitch as in the watch.
+
+- **"GOAL!"** stands over that goal, big and in the colour of the side that scored, with the scorer and the new score
+  under it (`Ana  1 – 0`), for a second and a half (`GoalWord`). The scorer goes by their first name, by the whole one
+  when another player shares it. Your own goal says **You**, as the tag over your player in the watch does, with the mint
+  rim of your own pill. An own goal says so (`Eli (own goal)  2 – 1`): the timeline tells it by a scorer who plays for
+  the other side (the server's engine has none today). A penalty is a goal like any other, since the timeline has no word
+  for one. The match's last goal says the score it ends with.
+- **Where.** Its foot is over the crossbar, so the ball in the net stays in sight, and it goes with the goal when the
+  camera moves. It is whole on the screen, inside its safe area, and clear of the cards and the buttons (in the watch:
+  the score, the controls, the lines over them and the caption), and of the scorer's name and yours (`GoalWord.names`:
+  a keeper's often stands before the crossbar). Where a card of the club has the place over the goal
+  (on a computer the leaderboard and the cards on the left do), it goes aside or up, beside the goal and the scorer
+  instead of over them (`GoalWord.sights`). With the goal out of the picture it is at the edge on that side. Thick
+  letters with a white edge (a dark one round a light colour) and a dark shade round them read on grass, in the evening
+  and before the sky, and it is drawn in 2D, so it is sharp at any quality.
+- **Less motion.** It comes in with a jump. For a person who asks their system for less motion it is there at once, at its
+  size (`Layout.less_motion`: a browser says it for every system, the apps on a Mac and on Windows know it; the engine
+  does not tell the phone apps).
+- **The side that scored.** Everybody has both arms up within 0.3 s, the keeper and the scorer too. Who is running runs
+  on under them, and who stands jumps, their face half to the near side, where the cameras are (`SoccerPlan._joy`). A
+  cast's own cheer has the arms level, the left one lower, and from the broadcast view nobody sees any joy in that, so
+  the view turns the arms' bones up beside the head (`SoccerMatchView.ARMS_UP`), in the scorer's plain celebration too.
+  That one starts 1.7 s after the goal ([The moves](#moves)).
+- **The stand.** Who is awake jumps, in that same frame. Who is away sleeps on, and nobody says "Zzz…" for seven
+  seconds at least. With sound on the crowd is heard, in the club too.
+- **No old goals.** One that the clock passed more than 0.6 s ago gets no word, and one of more than 2 s ago no cheer:
+  after a tab that slept, for who comes in late, after a seek.
+
+## After the final whistle
+
+- **They come together.** The winners' arms go up, and they run together in front of the main stand, a little past the
+  pitch's middle. About five seconds after the whistle they stand there in rows, each in a gap of the row in front,
+  with their faces to the near side, and cheer and dance. The others are down, and leave the middle to them. After a
+  draw both sides come together and take turns in the rows: each greets a neighbour of the other side with a high
+  five, then the other neighbour, and waves in between (`SoccerPlan.meeting`).
+- **The player of the match** (the server's) stands in the middle of the front row when they are one of the winners,
+  and the others round them. A live match hears who it is a few seconds after the whistle, when the server has the
+  match done: the others make room for them from then on, on their way there (`SoccerPlan.honour`); a word that comes
+  more than four seconds after the whistle moves nobody, for by then they nearly stand there (`HONOUR_BY`). From the
+  whistle on their name in the watch has a small gold star after it, wherever they stand, also after a draw and on the
+  losing side (where they do not come together: theirs is then the only name there of who stays out), and it always
+  shows. The full-time card's line has the same star: "★ Player of the match: Ana", and to the viewer who it is,
+  "★ Player of the match: you!".
+- **The picture.** 0.9 s after the whistle the watch's camera goes to them, from the near touchline, and along with them:
+  down and closer as they gather, to a place on the pitch in front of them. There it is two metres high, so the people in
+  the stand show over their heads, and it sways a little (a person who asks for less motion gets the last place at once,
+  and no sway). First they have the middle of the picture; it has made room for the full-time card when that comes, 2.5 s
+  after the whistle. It is as close as has all of them in what the card leaves of the picture, and a little round to a
+  side when one of the others would stand in between (`SoccerCamera`, "joy").
+- **The card leaves them in sight.** On an upright screen it stands at the foot, right over the controls, and they are over
+  it; on a wide one it stands at the right, and they are at its left (`SoccerHud.beside_the_card`). They have their names
+  there too, high enough for who jumps. The card says the score, so the score's corner is empty while it is up.
+- **For as long as you read it.** The match's clock stands 16 s after the whistle, and the people and the camera go on; a
+  pause holds them.
 
 ## Captions
 
@@ -232,10 +295,11 @@ moves them over the ground along the celebration's own run (`Celebrate.travel`) 
 character from the plan's time (`Celebrate.drive`: slow motion, seeks and replays show the same), over its base move
 (`Celebrate.base_move`: running, or the cheer). It fits the time before the restart: with a long one (over 9 s) a run
 to the corner (cut short so the celebration ends within 5.6 s of the goal), the celebration and the team's hug; with
-the server engine's 6 s, a short run first, or on the spot, or the plain cheer when even that does not fit. The plain
-cheer is the scorer's celebration too (one with no style): toward the corner, with the cheer's hop. The scorer faces
+the server engine's 6 s, a short run first, or on the spot, or the plain cheer when even that does not fit. After a run
+it starts 1.7 s after the goal at the earliest, so the goal itself comes first ([A goal](#a-goal)). The plain
+cheer is the scorer's celebration too (one with no style): toward the corner, with both arms up and jumps. They face
 the celebration's way from a second before it, while slowing into it, so they turn into it smoothly. The close view,
-from 0.7 s after the goal, is a camera in front of them for it (the one cut after the goal; they run into it on that
+from 1.5 s after the goal, is a camera in front of them for it (the one cut after the goal; they run into it on that
 camera, which turns toward them as far as keeps them in the picture, never more than half its lens's width, so a
 scorer coming from behind it would not turn it round): at most 25 degrees off their front from
 wherever they are in it (the airplane: where its loop starts and ends), turned 15 degrees toward the near side where
@@ -274,7 +338,8 @@ HUD of its own (the score is on the match card and on the scoreboard).
 - **The players** leave the club's crowd. Their own characters wait out of sight where the pitch shows them, so the name
   pill over a player, a press on them and Follow work as anywhere in the club. The name of a player who is away is as
   bright as the others' while they play, without 💤. While they run, names that meet make way for one another
-  (`NamePlaces`); yours and the one at the ball always show. Everyone else cheers at a goal.
+  (`NamePlaces`); yours and the one at the ball always show. Everyone else who is awake jumps at a goal ([A
+  goal](#a-goal)).
 - **The start.** Everyone in the club cheers in the frame that brings the match. Its players run on from where they
   stand (`SoccerRunOn`) as soon as its next 15 seconds are planned and they are made ([How soon](#how-soon)), the
   farthest first, over the rail round the pitch with a hop (`PitchWay`): five to six seconds later everyone is where the
@@ -284,13 +349,19 @@ HUD of its own (the score is on the match card and on the scoreboard).
   server's engine). When a goal falls before that, in about one match of ten, the players drop in at their places
   instead, as everyone does who comes into the club, so the goal is seen.
 - **Coming in later.** A player of the match who comes into the club while it plays comes in on the pitch.
-- **The end.** The players cheer as in the watch; six seconds after the end they walk back to their places, in the kit
-  of the last match they played until they are there. When the feed loses the match they go back at once, and when the
-  next one starts, whoever plays in it too runs on from where they are.
+- **The end.** The players come together as in the watch ([After the final whistle](#after-the-final-whistle)), and who is
+  awake in the stand jumps. Ten seconds after the end they walk back to their places, in the kit of the last match they
+  played until they are there. When the feed loses the match they go back at once, and when the next one starts, whoever
+  plays in it too runs on from where they are.
 - **The watch** takes this match over as it is, with nothing to make again, and gives it back when it closes: it goes on
   at the clock, with no jump. It opens on it at once, without the "getting ready" card, also in the match's first
   seconds while the rest of it is still being planned. While the watch shows another match, the live one waits out of
   sight, so there are never two on the pitch.
+- **Sounds** (when sound is on): the referee's whistles, as in the watch: one at each kickoff (the first as its ball
+  comes into play after the run-on), three at half time and at the end, none that the clock jumped past. Not the kicks:
+  the club hears its match from the stand. The whistle is about as loud as the crowd at a goal (it was 9 dB louder, a
+  pure tone where the ear hears best). A kick in the watch has a short knock over its thump, which is all under 200 Hz,
+  where a phone's speaker plays nothing.
 - **What it costs.** Nothing while no match is on. While one is, less than 1 ms of work a frame ([Frame
   rate](#frame-rate)), and next to none while nobody can see the pitch (it is out of the camera's view, or the shop or a
   panel on a phone covers the screen): then nothing is drawn and nobody is moved. Making it is spread over frames. The
@@ -324,7 +395,7 @@ the office's view waits (it draws nothing while the watch is open).
 - **The people.** The match's players leave the club's crowd while the watch is open and come back when it closes, from
   where they stood on the pitch (a live match goes on there: [Live in the club](#live-in-the-club)); meanwhile their
   characters in the club wait hidden and still (no process, no animation). Everyone else stays where they are (warming
-  up, at the clubhouse, in the stands) and cheers at goals. The players are the club's people's size; the stand-in
+  up, at the clubhouse, in the stands) and jumps at goals. The players are the club's people's size; the stand-in
   ground's are a little bigger, to read from its higher camera.
 - **The scoreboard** shows the match being watched: its teams, the score and the minute at the watch's clock, so a
   match watched again never shows its result before its end. When the watch closes it shows the feed's again: the live
@@ -469,21 +540,30 @@ a median of 0.52 to 0.61 ms a frame against 0.43 ms now).
 
 ## Tests
 
-`client/tests/test_soccer_match.gd` checks the timeline against the contract (the score at every moment, the end
-score, the moments' order), the plan (every key moment met, no player faster than a sprint, the ball in play), the
-match kit (every player in their side's shirt with their number, the keepers in two colours, neither side's), the
-watch at 5, 7 and 11 a side and on the engine's match (a goal plays through: the cheer, the close
-view, the replay and the clock that waits, the score after it, the restart), seek (forward and back, the replays
-again), live (never ahead, catching up, a clock that steps back fires no moment twice), the player of the match
-(the server's only; a live match reads it at the end), the score's sign (short names in full, longer ones in short,
-on an upright phone 360 wide), the club's pitch (the players leave the crowd and come back),
+`client/tests/test_soccer_match.gd` checks the timeline against the contract (the score at every moment, the end score,
+the moments' order), the plan (every key moment met, no player faster than a sprint, the ball in play), the match kit
+(every player in their side's shirt with their number, the keepers in two colours, neither side's), the watch at 5, 7
+and 11 a side and on the engine's match (a goal plays through: "GOAL!" in the frame in which the ball is in, with the
+scorer and the score, the cheer, the close view once the word is gone, the replay and the clock that waits, the score
+after it, the restart), "GOAL!" on a phone held both ways and on a computer at every goal of the engine's match (whole,
+by its goal, clear of the score, the controls and the lines; a pause holds it, a seek and coming in late bring none),
+seek (forward and back, the replays again), live (never ahead, catching up, a clock that steps back fires no moment
+twice), the player of the match (the server's only; a live match reads it at the end), the score's sign (short names in
+full, longer ones in short, on an upright phone 360 wide), the club's pitch (the players leave the crowd and come back),
 the controls on a wide window, a 4:3 one and an upright phone, the HUD inside the safe area of a notched phone held
-sideways and upright, an Android phone with a camera cutout and an iPad (every part, at play and on each card) and
-on screens without one every part where it always stood, taps through the input system (each acts once, also
-with the emulated mouse click), the tags (at least 12 points on a phone; numbers and names up close, and in the wide
-view when they fit, else first names; no two names on each other, none hidden; the viewer's own player's through the
-whole match, and the lines that say which one it is), a match gone from the feed, leaving the office while the watch is
-open, the button and the sounds.
+sideways and upright, an Android phone with a camera cutout and an iPad (every part, at play and on each card) and on
+screens without one every part where it always stood, taps through the input system (each acts once, also with the
+emulated mouse click), the tags (at least 12 points on a phone; numbers and names up close, and in the wide view when
+they fit, else first names; no two names on each other, none hidden; in a replay the scorer's only; the viewer's own
+player's through the whole match, and the lines that say which one it is), a match gone from the feed, leaving the
+office while the watch is open, the button and the sounds.
+
+`client/tests/test_goal_word.gd` checks "GOAL!" by itself: its words (the viewer's own goal, an own goal, the last one,
+a first name that two share, a name from right to left, a scorer nobody knows), twelve sides' colours apart from their
+edge and to be read on grass, at night and before the sky, its place (over the goal, whole on the screen, clear of
+cards and of the scorer's and the viewer's names but not of others, and then of the goal and the scorer too; a goal out
+of the picture or behind the camera) on four screens, how
+long it stays, its jump and none for who asks for less motion, and which goals are too old for it.
 
 `client/tests/test_names_apart.gd` checks the rule that keeps the names off each other, in the clubs and here: by
 itself, with up to 12 people and 8 bots in both clubs on 15 screens, with people who walk past each other, and through
@@ -507,6 +587,19 @@ so do the panel and its button, with no news from the feed (in padel too), and t
 match view shows no LIVE beside "Full time" in any frame, "Full time" at 90' and "Recorded" before it (behind, paused,
 watched again), with no way back to live; a match opened after its whistle starts at the line-ups.
 
+`client/tests/test_soccer_joy.gd` checks the picture after the final whistle: who comes together in 24 matches of 4 to
+11 a side (eight of them draws), that they are there six seconds after the whistle (eight when the server's word comes
+late), at a run a person can do, none in another, the others out of the middle, and that who greets each other stands
+side by side; that the player of the match among the winners stands in the middle of the front row, also when the
+server's word comes 2.7 s after the whistle (the same places, nothing before it changed, no jump), and that nobody moves
+for a word that comes more than four seconds after the whistle; that their name has the star from the whistle on, nobody
+else's, also on the losing side where they stand in the picture (on computers, in the first seconds of the camera's way
+to the winners; the others who stay out have no names there), and that the card names them and says "you!" to them, also
+with a right-to-left name; on two computers, a tablet and five phones that the camera goes to them at once, that from
+five seconds after the whistle on all of them are in sight, under neither the card, the score nor the controls, with
+nobody in front of them, and the card whole on the screen; that the people go on after the plan's end, and that a pause
+holds them.
+
 `client/tests/test_soccer_club.gd` checks the match in the soccer club on its demo feed: the button in the match card
 (on a computer and a phone), opening a played match and a live one from it; the stadium's scoreboard with a live
 match's score and minute while nobody watches; with no match to come, the card with
@@ -527,29 +620,34 @@ places, over the rail once and through nothing, the viewer's round the field; th
 frame, the players held before the
 whole match is planned, and run on from where they stood, the ball at its bringer's feet with no jump, nobody playing a
 ball that is not there) and a goal too early for it; the players and the ball where the plan has them at the server's
-clock, again after each step below; a press on a player's name pill and on the player, and the camera's Follow; the
-cheers at a goal; the watch taking the match over at once and giving it back, also after another match and in the first
-seconds; a pitch out of view or under a full-screen panel (no work); a player who leaves the club and comes back;
-another match right after, with its own shirts; the end and the walk home; a match the feed loses, also while it is
-being made; the club opened during a match (the first view, the players coming in on the pitch) and closed during one,
-also with the watch open; the camera that goes with a match, to the pitch and back, until the person takes it (a turn, a
-zoom, a view, someone followed), and that waits for an open panel and TV mode; the broadcast view on an upright phone
-(it goes along to each goal for who came to it during the match, and stays for who was in it before). After each: one
-match on the pitch or none, and nobody lost.
+clock, again after each step below; a press on a player's name pill and on the player, and the camera's Follow; a goal
+(in the frame in which the ball is in: "GOAL!" over that goal and clear of the cards, and of the scorer's name and the
+viewer's, who is awake in the stand jumps,
+who dozes sleeps on and their "Zzz…" goes, the crowd is heard; the ball in the net and the scorer in sight beside the
+word, also with a card over the goal; half a second later the whole side has both arms up, and who stood has jumped,
+half turned to the cameras) and one
+that fell while the clock slept (nothing of it); the watch taking the match over at once and giving it back, also after
+another match and in the first seconds; a pitch out of view or under a full-screen panel (no work); a player who leaves
+the club and comes back; another match right after, with its own shirts; the end and the walk home; a match the feed
+loses, also while it is being made; the club opened during a match (the first view, the players coming in on the pitch)
+and closed during one, also with the watch open; the camera that goes with a match, to the pitch and back, until the
+person takes it (a turn, a zoom, a view, someone followed), and that waits for an open panel and TV mode; the broadcast
+view on an upright phone (it goes along to each goal for who came to it during the match, and stays for who was in it
+before). After each: one match on the pitch or none, and nobody lost.
 
 `client/tests/test_soccer_moves.gd` checks the moves: each move's clip on today's casts and on a cast with football
 clips of those names; a celebration a match drives (its time the match's, the run over the ground the match's); the
 plan's acts all moves by name; each scorer in the celebration they wear (the plain cheer without one, and for bots),
-along its run exactly, at under 9 m/s, and ended before the restart, on the stand-in's long restarts and on the
-engine's quick ones; crosses headed at goal (in the air to the head from when the crosser kicks it, and heard then);
-every scorer of 30 stand-in matches, the engine's and the demo's two, frame by frame through the goal and the
-celebration: turning into it under 25 degrees a frame, and filmed from their front (at most 25 degrees off it from
-where they are, every frame of it, on a wide screen and an upright phone's; a backflip from the side, never from
-behind), and in its picture while they run into it; and the soccer demo's last match: the scorers' own celebrations
-played at the plan's time after any seek and in slow motion, all of their run in the picture with arms out wide (also
-when a phone turns upright while paused), close until just after the end, then the replay; and as the watch shows
-them, one cut after each goal of 6 stand-in matches, the engine's and the demo's two (to the celebration's camera,
-the scorer in its picture from then on); and the turn toward a scorer off the picture, never more than half the
+along its run exactly, at under 9 m/s, and ended before the restart, on the stand-in's long restarts and on the engine's
+quick ones; crosses headed at goal (in the air to the head from when the crosser kicks it, and heard then); every scorer
+of 30 stand-in matches, the engine's and the demo's two, frame by frame through the goal and the celebration: turning
+into it under 25 degrees a frame, and filmed from their front (at most 25 degrees off it from where they are, every
+frame of it, on a wide screen and an upright phone's; a backflip from the side, never from behind), and in its picture
+while they run into it; and the soccer demo's last match: the scorers' own celebrations played at the plan's time after
+any seek and in slow motion, all of their run in the picture with arms out wide (also when a phone turns upright while
+paused), close until just after the end, then the replay; and as the watch shows them, one cut after each goal of 6
+stand-in matches, the engine's and the demo's two (1.5 s after the goal and before the celebration starts, to its
+camera, the scorer in its picture from then on); and the turn toward a scorer off the picture, never more than half the
 lens's width (a scorer behind the camera does not turn it round), on a wide screen and an upright phone's. And the
 replay's second angle at every goal of nine stand-in matches, at both ends and on five shapes of screen: no board or
 rail behind the goal in its picture, the ball in it, above the watch's controls once it lies in the net, the scorer in

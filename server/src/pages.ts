@@ -4,7 +4,7 @@
 // project's light look (`look: 'site'`): sand and paper, navy ink, mint buttons, round corners.
 import { esc, nameHtml, REFERRER_POLICY } from './web.ts';
 import { nameIn } from './one-line.ts';
-import { brandLine, isSportWorld, PRODUCT, TAB_ICON } from './brand.ts';
+import { brandLine, clubWord, homeName, isSportWorld, HOME_ICON, PRODUCT, speaksAsClub, TAB_ICON } from './brand.ts';
 import { qrSvg } from './qr.ts';
 import { DEFAULT_CASTS } from './github-app.ts';
 
@@ -76,6 +76,8 @@ details.help li,ul.next li{margin:0 0 6px}
 details.help code{overflow-wrap:anywhere}
 .on-phone{display:none}
 @media (pointer:coarse){.on-computer{display:none}.on-phone{display:block}}
+.ios-only,.ios .no-ios{display:none}
+.ios .ios-only{display:block}
 `;
 
 /** The project's light look, over the pages' own style: the sand and paper theme with navy ink, the mint button, the
@@ -127,10 +129,11 @@ form.card>button.primary,.stack>.primary{margin-top:4px}
 `;
 
 /** A whole page. `script` runs with the response's nonce (the only script the page has); `css` is added to the pages'
- * own style; `look: 'site'` puts the project's light look over it. */
-export function shell(o: { title: string; nonce: string; body: string; script?: string; css?: string; look?: 'site' }): string {
+ * own style; `look: 'site'` puts the project's light look over it. `home`: the name under the page's icon on a phone's
+ * home screen (the world's name; without it, the phone takes the title). */
+export function shell(o: { title: string; nonce: string; body: string; script?: string; css?: string; look?: 'site'; home?: string }): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
-    + `<meta name="referrer" content="${REFERRER_POLICY}"><title>${esc(o.title)}</title>${TAB_ICON}<style nonce="${o.nonce}">${CSS}${o.look === 'site' ? SITE_CSS : ''}${o.css || ''}</style></head>`
+    + `<meta name="referrer" content="${REFERRER_POLICY}"><title>${esc(o.title)}</title>${TAB_ICON}${HOME_ICON}${o.home ? homeName(o.home) : ''}<style nonce="${o.nonce}">${CSS}${o.look === 'site' ? SITE_CSS : ''}${o.css || ''}</style></head>`
     + `<body><main>${o.body}</main>${o.script ? `<script nonce="${o.nonce}">${o.script}</script>` : ''}</body></html>`;
 }
 
@@ -143,6 +146,11 @@ export function localTime(at: string, tz: string): string {
 }
 
 /** Buttons with data-copy="<input id>" copy that field. */
+/** Marks a page on an iPhone or an iPad (an iPad's Safari says Mac: it is the one with a touch screen), where the
+ *  apps cannot open it: .ios-only and .no-ios show or hide by it. In the page, not by the request's User-Agent: a cache
+ *  in front of the server keeps one copy of the page for every device. */
+export const IOS_SCRIPT = `if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) document.documentElement.classList.add('ios');`;
+
 export const COPY_SCRIPT = `for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', async () => {
   const f = document.getElementById(b.dataset.copy); const was = b.textContent;
   try { await navigator.clipboard.writeText(f.value); } catch { f.select(); document.execCommand('copy'); }
@@ -183,30 +191,38 @@ export function messagePage(o: { nonce: string; title: string; text: string; lin
  * welcomes who is in, and says where to go: the game, the board, and that page, which has the invite link. `play`:
  * where "Open in your browser" goes, when the office opens in a browser (openButtons). */
 export function joinPage(o: { nonce: string; office: string; base: string; download?: string; play?: string | null; theme?: string; full?: string | null; home?: string | null }): string {
-  const join = `${o.base}/join`, home = safeHref(o.home || undefined), sport = isSportWorld(o.theme);
+  const join = `${o.base}/join`, home = safeHref(o.home || undefined), sport = isSportWorld(o.theme), club = speaksAsClub(o.theme);
   const qr = qrSvg(join, `QR code of ${join}`);
-  // a sport world is for friends who play; a full one says so before anyone installs anything
+  // a sport world is for friends who play; a classroom for a class and its teacher, on the office's board (world.ts);
+  // a full one says so before anyone installs anything
   const lead = sport ? `Your ${o.theme} club: move, log your active minutes and play matches with your friends.`
-    : home ? 'Your team\'s office: a fast answer on its board, and an approval you are asked for, earn points.'
-      : 'Your team\'s office: see who is working on what, and what is waiting for you.';
-  // a sport world's page names the world (its heading), not the product (brand.ts)
+    : club ? (home ? 'Your class: a fast answer on its board, and an approval you are asked for, earn points.'
+      : 'Your class: see who is here, and what is waiting for you.')
+      : home ? 'Your team\'s office: a fast answer on its board, and an approval you are asked for, earn points.'
+        : 'Your team\'s office: see who is working on what, and what is waiting for you.';
+  // the apps' buttons; at a hosted world's own address an iPhone or an iPad (which has no app) gets the board first
+  const apps = openButtons({ base: o.base, play: o.play, download: o.download, app: 'Open in Agent Office', downloadText: 'Download Agent Office' });
+  // a club's or a classroom's page names the world (its heading), not the product (brand.ts)
   const body = `<div class="join center">
-${sport ? '' : brandLine(PRODUCT)}
+${club ? '' : brandLine(PRODUCT)}
 <p class="eyebrow">${home ? 'Welcome to' : 'You are invited to'}</p>
 <h1>${nameHtml(o.office)}</h1>
 <p class="lead">${esc(lead)}</p>
 ${o.full && !home ? `<p class="note bad" role="status">${esc(o.full)}</p>` : ''}
-${openButtons({ base: o.base, play: o.play, download: o.download, app: 'Open in Agent Office', downloadText: 'Download Agent Office' })}
-${home ? `<div class="row"><a class="button" href="/board">Open the board</a>
+${home ? `<div class="ios-only"><div class="stack"><a class="button primary big" href="/board">Open the board</a>
 <a class="button" href="${esc(home)}">People and the invite link</a></div>
-<p class="muted">Not in it yet? ${esc(o.full || 'Ask someone in it for the invite link.')}</p>` : ''}
-<div class="card">
-<label for="addr">${sport ? 'Club' : 'Office'} address<span class="hint">For the app: paste it into the app's first screen and press Connect.</span></label>
+<p class="muted">There is no iPhone or iPad app yet: your ${club ? clubWord(o.theme) : 'office'} is on its board page. To keep the board at hand: open it, then choose Add to Home Screen in Safari's Share menu.</p></div>
+<div class="no-ios">${apps}
+<div class="row"><a class="button" href="/board">Open the board</a>
+<a class="button" href="${esc(home)}">People and the invite link</a></div></div>
+<p class="muted">Not in it yet? ${esc(o.full || 'Ask someone in it for the invite link.')}</p>` : apps}
+<div class="card${home ? ' no-ios' : ''}">
+<label for="addr">${club ? (clubWord(o.theme) === 'class' ? 'Class' : 'Club') : 'Office'} address<span class="hint">For the app: paste it into the app's first screen and press Connect.</span></label>
 <div class="copy"><input type="text" id="addr" readonly value="${esc(o.base)}"><button type="button" data-copy="addr">Copy</button></div>
 </div>
-${qr ? `<figure class="qr">${qr}<figcaption>Scan to open this page on your phone</figcaption></figure>` : ''}
+${qr ? `<figure class="qr${home ? ' no-ios' : ''}">${qr}<figcaption>Scan to open this page on your phone</figcaption></figure>` : ''}
 </div>`;
-  return shell({ nonce: o.nonce, title: home ? nameIn(o.office) : `Join ${nameIn(o.office)}`, body, script: COPY_SCRIPT, look: 'site' });
+  return shell({ nonce: o.nonce, title: home ? nameIn(o.office) : `Join ${nameIn(o.office)}`, body, script: `${IOS_SCRIPT}\n${COPY_SCRIPT}`, look: 'site', home: o.office });
 }
 
 /** The page of the sign-in with a code: the person checks (or types) the code, then signs in with GitHub. */

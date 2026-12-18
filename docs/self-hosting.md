@@ -112,6 +112,7 @@ proxy setting:
 - The proxy must set `X-Forwarded-Proto` and `X-Forwarded-Host`, and pass WebSocket upgrades (the apps' live
   connection, `/v0/live`).
 - `GET /healthz` answers `{"ok": true, ...}` when the server is up. The image's health check uses it.
+- `GET /apple-touch-icon.png` is the app's icon, for a phone's home screen (the pages name it).
 
 ### How the office finds each caller's address
 

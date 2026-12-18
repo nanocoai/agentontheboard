@@ -109,8 +109,11 @@ jobs:
           "$GODOT" --path client --export-release "Windows Desktop" "build/windows/Agent Office.exe" 2>&1 | tee export-windows.log | tail -20
           grep -q "baking_shaders" export-windows.log || { echo "::error::the shader baker did not run for Windows"; exit 1; }
           cd client/build/windows
-          test -f "Agent Office.exe" && test -f "Agent Office.pck"
-          zip -q -9 agent-office-windows.zip "Agent Office.exe" "Agent Office.pck"
+          test -f "Agent Office.exe"
+          # one file: the pack is inside the program (export_presets.cfg, embed_pck; client-builds.yml)
+          [ "$(tail -c 4 "Agent Office.exe")" = "GDPC" ] || { echo "::error::the Windows app has no pack inside"; exit 1; }
+          [ ! -e "Agent Office.pck" ] || { echo "::error::the Windows export put its pack beside the app"; exit 1; }
+          zip -q -9 agent-office-windows.zip "Agent Office.exe"
 
       # Signed and notarized with the secrets; without them, not signed (the script says which, and stops when only
       # some are there).

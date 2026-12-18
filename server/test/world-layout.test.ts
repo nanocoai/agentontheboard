@@ -77,3 +77,10 @@ test('a sport world keeps a custom layout that names it, or one the server canno
     assert.deepEqual(layoutOf(doc('soccer', { ref }), files), { ref }, ref);
   }
 });
+
+test('Skyline keeps the Studio floor and seat contract on previous app versions', () => {
+  const { office } = testOffice({ office: { theme: 'office', layout: { ref: 'default:skyline', floors: ['ground'] } } });
+  const feed = snapshot({ office, viewer: { person: 'alice', member: true, admin: true }, base: 'http://localhost', now: office.now() }) as any;
+  assert.deepEqual(feed.office.layout, { ref: 'default:studio', preferred_ref: 'default:skyline', floors: ['ground'] });
+  assert.equal(office.cfg.office.layout.ref, 'default:skyline');
+});

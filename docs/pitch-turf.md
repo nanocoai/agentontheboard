@@ -151,10 +151,13 @@ keep their bounds.
   in the first frame that draws it with one, and the evening turns on the floodlights and the club's lamps, so that
   frame built about two dozen shaders at once (a frame of 250 to 350 ms). The soccer club builds them while it loads
   (`EveningCycle.warm_lamps`, called by `SoccerWorld`): two frames with those lamps on at a strength that changes no
-  pixel, before the club shows (the web page's loading screen still covers it). The people's shaders are built once
-  they have landed, one mesh at a time (`EveningCycle.warm_meshes`: the lamps light that mesh alone through a render
-  layer of its own, 20), so no frame on screen builds more than one or two. The other renderers build their
-  pipelines ahead already (`PipelineWarmer`), so this runs on the web only.
+  pixel, before the club shows (the web page's loading screen still covers it). Then the plants wear each of their two
+  kinds of materials, the copies that fade and the pack's own, for two more such frames each (`NearLeaves.warm`, in the
+  padel club too), so neither that frame nor a turn of the view in the evening builds a plant's shader. The people's
+  shaders are built once they have landed, one mesh at a time, each person's with their own materials and lamps
+  (`EveningCycle.warm_meshes`, called by `SportWorld`, so in the padel club too: the lamps light that mesh alone
+  through a render layer of its own, 20), so no frame on screen builds more than one or two. The other renderers build
+  their pipelines ahead already (`PipelineWarmer`), so this runs on the web only.
 
 ## Tuning
 

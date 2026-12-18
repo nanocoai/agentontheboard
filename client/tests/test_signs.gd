@@ -220,7 +220,7 @@ func _presets() -> void:
 		var keeps := func(file: String) -> bool:
 			return not out.any(func(p: String) -> bool: return file.trim_prefix("res://").match(p))
 		check(keeps.call(Ui.BUNDLED_SIGNS) and inc.has("fonts/signs/OFL.txt"), "%s keeps the signs font and its licence" % name)
-		var page := name == "Web"
+		var page := String(cfg.get_value(sec, "platform", "")) == "Web"   # the Web preset, and the owner's Web school
 		check(Ui.BUNDLED_NAMES.all(func(f: String) -> bool: return keeps.call(f) == page) and inc.has("fonts/names/OFL.txt") == page,
 			"%s %s" % [name, "keeps the fonts for names and their licence" if page else "leaves out the web build's fonts for names"])
 	check(apps >= 9, "presets of the app (%d)" % apps)

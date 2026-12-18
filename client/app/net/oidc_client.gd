@@ -6,7 +6,8 @@ extends Node
 ## with a code instead (the device authorization grant, RFC 8628): nothing has to come back to the app.
 ##
 ## sign_in(), sign_in_with_code() and refresh() answer {ok, error, tokens}; tokens holds access_token, id_token,
-## refresh_token, expires_at and refresh_at (Unix seconds, this computer's clock).
+## refresh_token, expires_at and refresh_at (Unix seconds, this computer's clock). revoke() ends a sign-in at the
+## provider.
 
 ## A sign-in with a code has started: show `code` to the person. `page` is where they can type it on another device.
 signal code_ready(code: String, page: String)
@@ -62,8 +63,10 @@ func metadata(issuer: String) -> Dictionary:
 
 
 ## Signs in in the browser. `auth` is the office's discovery "auth" section (issuer, client_id, scopes, audience);
-## `office` names the office (its address: Link.office_where) on the page the browser shows at the end.
-func sign_in(auth: Dictionary, office := "") -> Dictionary:
+## `office` names the office (its address: Link.office_where) on the page the browser shows at the end. `prompt`, when
+## not "", goes with the request (OpenID Connect's prompt: "select_account" asks the provider to let the person choose
+## the account, Link._sign_in).
+func sign_in(auth: Dictionary, office := "", prompt := "") -> Dictionary:
 	var mine := _begin()
 	_office = office
 	var issuer := String(auth.get("issuer", ""))
@@ -87,6 +90,8 @@ func sign_in(auth: Dictionary, office := "") -> Dictionary:
 		"code_challenge": _b64url(_sha256(verifier.to_ascii_buffer())), "code_challenge_method": "S256"}
 	if auth.has("audience"):
 		q["audience"] = String(auth["audience"])
+	if not prompt.is_empty():
+		q["prompt"] = prompt
 	var endpoint := String(meta["authorization_endpoint"])
 	browser_page = endpoint + ("&" if endpoint.contains("?") else "?") + HttpJson.form_body(q)
 	open_browser.call(browser_page)
@@ -106,8 +111,8 @@ func sign_in(auth: Dictionary, office := "") -> Dictionary:
 ## address a private-use scheme of the app's package name, <package>:/oauth/callback (RFC 8252 7.1), which only this
 ## app takes (the app's plugin, PhoneKit; the link reaches the sign-in through InstanceLink). For offices whose
 ## provider takes that address for the apps' client: discovery says so with auth.app_redirect (spec/docs/auth.md).
-## Answers as sign_in().
-func sign_in_app(auth: Dictionary, kit: PhoneKit) -> Dictionary:
+## `prompt` and the answer: as sign_in()'s.
+func sign_in_app(auth: Dictionary, kit: PhoneKit, prompt := "") -> Dictionary:
 	var mine := _begin()
 	var issuer := String(auth.get("issuer", ""))
 	var client_id := String(auth.get("client_id", ""))
@@ -128,6 +133,8 @@ func sign_in_app(auth: Dictionary, kit: PhoneKit) -> Dictionary:
 		"code_challenge": _b64url(_sha256(verifier.to_ascii_buffer())), "code_challenge_method": "S256"}
 	if auth.has("audience"):
 		q["audience"] = String(auth["audience"])
+	if not prompt.is_empty():
+		q["prompt"] = prompt
 	var endpoint := String(meta["authorization_endpoint"])
 	browser_page = endpoint + ("&" if endpoint.contains("?") else "?") + HttpJson.form_body(q)
 	var links: Array = []
@@ -164,7 +171,8 @@ func sign_in_app(auth: Dictionary, kit: PhoneKit) -> Dictionary:
 
 
 ## The sign-in coming back to the app as a link (<package>:/oauth/callback?…), checked as the loopback's: {ok, error,
-## code}; other is true for a link of another sign-in (another state), which the app ignores.
+## code}; other is true for a link of another sign-in (another state), which the app ignores; denied, when the provider
+## said no to the person (access_denied: an account that may not open the office, perhaps the wrong one).
 static func app_return(link: String, redirect: String, state: String, issuer: String) -> Dictionary:
 	if not (link == redirect or link.begins_with(redirect + "?")):
 		return {"ok": false, "error": "Not a sign-in.", "other": true}
@@ -174,21 +182,31 @@ static func app_return(link: String, redirect: String, state: String, issuer: St
 	if q.has("iss") and String(q["iss"]).trim_suffix("/") != issuer.trim_suffix("/"):
 		return _fail("The sign-in came back from another provider (%s)." % String(q["iss"]).left(200))
 	if q.has("error"):
-		return _fail("The sign-in did not go through: %s" % String(q.get("error_description", q["error"])).left(200))
+		return _denied(q)
 	if String(q.get("code", "")).is_empty():
 		return _fail("The sign-in came back without a code. Try again.")
 	return {"ok": true, "error": "", "code": String(q["code"])}
 
 
-## The sign-in that `link` brings back to an app that waits for it no more (SignInNote): {state, error}. `error` says why
-## it did not go through ("" when it did). Its code is worth nothing any more: the verifier went with the app that waited.
-## Both "" for a link that is no sign-in coming back to `redirect`.
+## A sign-in that came back with an error (`q`, the return address's query): why, and denied as app_return() says.
+static func _denied(q: Dictionary) -> Dictionary:
+	var f := _fail("The sign-in did not go through: %s" % String(q.get("error_description", q["error"])).left(200))
+	f["denied"] = String(q["error"]) == "access_denied"
+	return f
+
+
+## The sign-in that `link` brings back to an app that waits for it no more (SignInNote): {state, error, iss, denied}.
+## `error` says why it did not go through ("" when it did); `iss`, the provider that answered (RFC 9207, without a "/"
+## at the end; "" when the link names none); `denied` as app_return() says. Its code is worth nothing any more: the
+## verifier went with the app that waited. All empty for a link that is no sign-in coming back to `redirect`.
 static func came_back(link: String, redirect: String) -> Dictionary:
 	if redirect.is_empty() or not link.begins_with(redirect + "?"):
-		return {"state": "", "error": ""}
+		return {"state": "", "error": "", "iss": "", "denied": false}
 	var q := _query(link.substr(redirect.length() + 1))
 	var state := String(q.get("state", ""))
-	return {"state": state, "error": app_return(link, redirect, state, String(q.get("iss", "")))["error"]}
+	var r := app_return(link, redirect, state, String(q.get("iss", "")))
+	return {"state": state, "error": r["error"], "iss": String(q.get("iss", "")).trim_suffix("/"),
+		"denied": bool(r.get("denied", false))}
 
 
 ## The `state` of the sign-in in the browser that waits (it is in its page's address), "" when none does.
@@ -270,6 +288,26 @@ func refresh(auth: Dictionary, refresh_token: String) -> Dictionary:
 	if t["ok"] and String(t["tokens"].get("refresh_token", "")).is_empty():
 		t["tokens"]["refresh_token"] = refresh_token   # providers that do not rotate it keep the old one valid
 	return t
+
+
+## Ends a sign-in at the provider (RFC 7009): `refresh_token` stops working there, and the sign-in that it belongs to
+## with it. Only where the provider's metadata names a revocation_endpoint; with none there is nothing to do (ok).
+## Answers {ok, error}. The token goes in the request's body only, never in the error.
+func revoke(auth: Dictionary, refresh_token: String) -> Dictionary:
+	var client_id := String(auth.get("client_id", ""))
+	var md: Dictionary = await metadata(String(auth.get("issuer", "")))
+	if not md["ok"]:
+		return md
+	var at := String(md["meta"].get("revocation_endpoint", ""))
+	if at.is_empty():
+		return {"ok": true, "error": ""}
+	if not _secure(at):
+		return _fail("The sign-in provider's revocation endpoint is not https.")
+	var r: Dictionary = await _post(at, {"token": refresh_token, "token_type_hint": "refresh_token",
+		"client_id": client_id})
+	if not r["ok"]:
+		return _fail(String(r["error"]) if not String(r["error"]).is_empty() else "It answered %d." % int(r["status"]))
+	return {"ok": true, "error": ""}
 
 
 ## Stops waiting for the browser (or for a sign-in with a code).
@@ -403,8 +441,7 @@ func _wait_for_callback(server: TCPServer, state: String, issuer: String, mine: 
 			if q.has("error"):
 				_answer(peer, 200, "The sign-in did not go through", "Go back to Agent Office: it says why, and you can"
 					+ " try again there. You can close this tab.")
-				var why := String(q.get("error_description", q["error"]))
-				return _fail("The sign-in did not go through: %s" % why.left(200))
+				return _denied(q)
 			if String(q.get("code", "")).is_empty():
 				_answer(peer, 400, "The sign-in did not go through", "It came back without a code. Go back to Agent"
 					+ " Office and try again.")

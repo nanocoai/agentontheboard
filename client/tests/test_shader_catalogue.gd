@@ -58,10 +58,11 @@ func _ready() -> void:
 		"the catalogue lists every kind the app's own cast and the athletes draw with (%d); %d missing (make it again):\n  %s"
 		% [cast.size(), cast_missing.size(), "\n  ".join(cast_missing)])
 	var clubs := Tool.clubs()
-	check(clubs.has("soccer") and clubs.has("padel"),
+	check(clubs.has("soccer") and clubs.has("padel") and clubs.has("marina") and clubs.has("summit") and not clubs.has("garden"),
 		"the clubs that every build opens are looked at (%s)" % ", ".join(clubs))
 	for world: String in clubs:
-		var club := await Tool.club_kinds(self, WorldTheme.DEMOS[world], 0, true, _as_built.bind("%s club" % world))
+		var data := Tool.Library.snapshot_for(Tool.Library.make(world))
+		var club := await Tool.club_kinds(self, data, 0, true, _as_built.bind("%s club" % world))
 		var club_missing := PackedStringArray()
 		for k: String in club:
 			if not listed.has(k):
@@ -103,7 +104,7 @@ func _as_built(office: Office, where: String) -> void:
 				var src := mi.mesh.surface_get_material(s)
 				var drawn := mi.get_active_material(s)
 				var built := {}
-				ShaderCatalogue.add_kinds(built, OfficeCharacter.drawn_materials(mi.name, src, c.info))
+				ShaderCatalogue.add_kinds(built, office._cast_materials(mi.name, src, c.info))
 				if drawn != src and not built.has(ShaderCatalogue.key(drawn)):
 					others["%s %s %s" % [c.def.get("id", ""), mi.name, src.resource_name]] = true
 	check(surfaces > 0 and others.is_empty(),

@@ -81,7 +81,10 @@ jobs:
         with:
           node-version: "24"
 
+      # Seconds as a rule; a hang after the export fails here after 10 minutes, not at the job's limit
+      # (client-builds.yml says more).
       - name: Export the web build
+        timeout-minutes: 10
         run: node client/tools/web.mjs --no-serve
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

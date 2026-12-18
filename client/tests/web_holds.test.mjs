@@ -36,14 +36,15 @@ test('the Web preset leaves out the private packs, and the school until it goes 
   assert.ok(holds.includes('app/office/shader_catalogue.tres'), 'a file it leaves out by name is in the list too');
 });
 
-test('every build that could go public leaves the school out; only the internal and test builds have it', () => {
+test('every build that could go public leaves the school out; only the internal, test and owner\'s builds have it', () => {
   // the kids' gate (docs/worlds.md): the store apps, the computer apps and the web build leave out the school's two
   // packs and its demo, with the same three patterns as the Web preset, and have no "school" feature; the internal and
-  // test builds keep them and have the feature, the only thing that opens the school (FeatureGate.FEATURE_ONLY); the
+  // test builds and the owner's own builds (Android school, macOS school, and Web school for the local copy only: never
+  // uploaded) keep them and have the feature, the only thing that opens the school (FeatureGate.FEATURE_ONLY); the
   // pack builds (tools: one pack each, packs/tools/build-pack.mjs) open no world. A new preset is sorted here first.
   // To publish the school: the public presets keep the school too (and this test turns round with the one above).
   const PUBLIC = ['macOS', 'Android', 'Windows Desktop', 'iOS', 'Web'];
-  const SCHOOL = ['macOS private bench', 'Android tests', 'iOS tests', 'Android school'];
+  const SCHOOL = ['macOS private bench', 'Android tests', 'iOS tests', 'Android school', 'macOS school', 'Web school'];
   const TOOLS = ['pack desktop', 'pack mobile'];
   const school = ['packs/classmates/', 'packs/school/', 'demo/school.json'];
   const features = {};
@@ -69,6 +70,46 @@ test('every build that could go public leaves the school out; only the internal 
     assert.ok(features[n].includes('school'), `${n} has the school feature`);
   }
   for (const n of TOOLS) assert.ok(!features[n].includes('school'), `${n} has no school feature`);
+});
+
+test("the owner's own builds are the public ones with the school, and the apps sit beside the public apps", () => {
+  // Android school, macOS school and Web school (docs/worlds.md, "The kids' gate"): the public build of the same
+  // platform with the school's two packs, its demo and its feature, for the owner's own phone and Mac and for the
+  // local copy's web build. The same files and options as the public build otherwise (no private pack: the internal
+  // bench build has them), so a change to a public preset is made to its school build too; the apps' id is their own,
+  // so each installs next to the public app instead of over it, and the Android app starts with the classroom's demo
+  // only when no world is set (--start-demo).
+  const school = ', packs/classmates/*, packs/school/*, demo/school.json';
+  const sections = {};
+  let section = null;
+  for (const line of presets.split('\n')) {
+    const head = line.match(/^\[(preset\.\d+(?:\.options)?)\]\s*$/);
+    if (head) section = head[1];
+    const kv = line.match(/^([\w/\[\]]+)=(.*)$/);
+    if (kv && section !== null) (sections[section] ??= {})[kv[1]] = kv[2];
+  }
+  const preset = (name) => {
+    const key = Object.keys(sections).find((k) => !k.endsWith('.options') && sections[k].name === `"${name}"`);
+    assert.ok(key, `a "${name}" preset`);
+    return { main: sections[key], options: sections[`${key}.options`] };
+  };
+  const own = { 'Android school': ['package/unique_name', 'package/name', 'command_line/extra_args'],
+    'macOS school': ['application/bundle_identifier'], 'Web school': [] };
+  for (const [name, pub] of [['Android school', 'Android'], ['macOS school', 'macOS'], ['Web school', 'Web']]) {
+    const a = preset(name), b = preset(pub);
+    assert.ok(webHolds(presets, name).includes('packs/private/'), `${name} leaves the private packs out`);
+    assert.equal(a.main.exclude_filter, b.main.exclude_filter.replace(`${school}"`, '"'), `${name}: ${pub}'s filter but the school's`);
+    assert.ok(b.main.exclude_filter.endsWith(`${school}"`), `${pub}'s filter ends with the school's three patterns`);
+    assert.equal(a.main.custom_features, '"school"', `${name} has the school's feature`);
+    for (const k of ['platform', 'include_filter', 'export_filter', 'script_export_mode']) assert.equal(a.main[k], b.main[k], `${name}: ${k} as ${pub}`);
+    for (const k of new Set([...Object.keys(a.options), ...Object.keys(b.options)])) {
+      if (!own[name].includes(k)) assert.equal(a.options[k], b.options[k], `${name}: ${k} as ${pub}`);
+    }
+    assert.notEqual(a.main.export_path, b.main.export_path, `${name} is exported to a folder of its own`);
+  }
+  assert.equal(preset('Android school').options['package/unique_name'], '"dev.agentontheboard.client.school"');
+  assert.equal(preset('macOS school').options['application/bundle_identifier'], '"dev.agentontheboard.client.school"');
+  assert.equal(preset('Android school').options['command_line/extra_args'], '"-- --start-demo=school"');
 });
 
 test("an export's files among those left out, and nothing else", () => {
