@@ -8,7 +8,8 @@ extends Node3D
 ##               and the waits that come in between land together later as one bigger hit (×N)
 ##   attacker    the waiting person if free, else someone free at their desk; with nobody free the hit lands anyway
 ##   close-ups   the camera comes close for the approach and the impact, at most once every 300 s
-##   ambient     open waits over 30 minutes are acted out now and then (every 40-70 s), for show only: no points
+##   ambient     open waits over 30 minutes are acted out now and then (every 40-70 s), for show only: no points,
+##               and only by a waiter who is not working (who works stays at the desk: the office's life)
 ## The director owns who is busy; this node plays the scene and tells the director when people are free again.
 ## Not here yet: the other smackers and their sounds (the shop, Phase 4) and Focus Room knocks (Phase 4).
 
@@ -961,7 +962,7 @@ func _desk_keyboard(a: OfficeCharacter) -> Node3D:
 	return null
 
 
-# ---- ambient smacks: open waits over 30 minutes, acted out now and then, for show ----
+# ---- ambient smacks: open waits over 30 minutes, acted out now and then, for show, by a waiter who is not working ----
 
 func _ambient() -> bool:
 	if not _smacks.is_empty() or Bench.args.has("no-trips"):
@@ -973,6 +974,9 @@ func _ambient() -> bool:
 		if age < AMBIENT_MIN_WAIT_S:
 			continue
 		var from := Feed.shown_for(String(w.get("from", "")))
+		# only a waiter who is not working swings the show: working people stay at their work
+		if String(Feed.presence(from).get("state", "around")) == "working":
+			continue
 		for to_raw: Variant in w.get("to", []):
 			var to := Feed.shown_for(String(to_raw))
 			if to.is_empty() or to == from or not _can_swing(from) or not _victim_ok(to):

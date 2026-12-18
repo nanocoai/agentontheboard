@@ -32,6 +32,15 @@ func _init() -> void:
 	OS.add_logger(_errors)
 
 
+## AppQuit.say holds a lambda of this script (_ready): it goes with this node. Left in AppQuit's static variable, the
+## lambda would hold the last reference to this script at Godot's end, and Godot 4.7.2 aborts the app as it quits: the
+## lambda lets go of its script before it takes itself off that script's list, whose lock is gone with the script
+## ("pthread_mutex_lock called on a destroyed mutex" on Android, in ScriptServer::finish_languages; fixed for Godot 4.8
+## by godotengine/godot#122533).
+func _exit_tree() -> void:
+	AppQuit.say = Callable()
+
+
 func _ready() -> void:
 	await get_tree().process_frame
 	var renderer := {"method": RenderingServer.get_current_rendering_method(),

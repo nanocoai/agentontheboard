@@ -10,7 +10,8 @@ extends Node
 ##   not its topic, while a beat the viewer may read says its lines;
 ## - a beat whose target is asleep waits, and after 20 s is dropped without playing;
 ## - ambient_banter off quiets the canned lines: an event says its own text, an idle trip and a wake-up nothing;
-## - idle_trips off holds an idle trip and a smack for show that are due; back on, the smack starts;
+## - idle_trips off holds the office's life and a smack for show that is due; back on, a waiter who works does not
+##   swing it, and once they are around they do;
 ## - what a server may get wrong: a beat's lines and topic with new lines, tabs or separators show on one line (the
 ##   meeting room's screen, the lines said); a beat whose play_at is not a time is dropped at the first look, with one
 ##   warning and no error from the engine (before: kept, and an error at each look; a play_at that is a number stopped
@@ -52,7 +53,7 @@ var _ev_n := 0
 
 func _ready() -> void:
 	Bench.args["no-demo"] = true    # no replay of the feed's events: only the events this test sends
-	Bench.args["no-trips"] = true   # no idle trips and no smacks for show (the director's own test switch)
+	Bench.args["no-trips"] = true   # no office life and no smacks for show (the director's own test switch)
 	Bench.args["no-intro"] = true   # people start at their desks
 	OfficeActions.local = true
 	_check(Feed.apply_snapshot(_feed()) == OK, "the test feed loads")
@@ -441,27 +442,34 @@ func _quiet() -> void:
 	_features({"ambient_banter": null})
 
 
-# --- idle_trips off: no idle trip and no smack for show, though both are due -----------------------------------------------
+# --- idle_trips off: no life and no smack for show, though one is due; on, only a waiter who is not working swings it -----
 
 func _still() -> void:
 	await _frames(1)
 	_check(await _until(func() -> bool: return _settled(), 20.0), "everyone is at their desk%s" % _unsettled())
 	_features({"idle_trips": false})
 	Bench.args.erase("no-trips")   # this test's switch off: only the flag holds them
+	_set_state("erin", "around")   # not working: she may swing the show (and with the flag on she joins the life)
 	var t0 := _d._t
-	_d._trip_in = 0.0              # an idle trip is due
-	_d.smack._amb_next = 0.0       # and a smack for show (erin has waited a day on frank)
+	_d.smack._amb_next = 0.0       # a smack for show is due (erin has waited a day on frank)
 	await _until(func() -> bool: return _d._t - t0 >= 1.5, 5.0)
 	var moved: Array = _office.characters.keys().filter(func(id: String) -> bool: return _first(id, "walk", t0) >= 0.0)
-	_check(moved.is_empty() and _d._trip_in == 0.0 and not _d.smack.busy("erin"),
-		"idle_trips off: no trip and no smack for show (walked: %s)" % [moved])
-	# the flag on again (absent): the smack for show that was held starts at once (no trip: none is due)
-	_d._trip_in = 1e9
+	_check(moved.is_empty() and not _d.life.on() and not _d.smack.busy("erin"),
+		"idle_trips off: no life and no smack for show (walked: %s)" % [moved])
+	# the flag on again (absent), erin working: a waiter who works does not swing the show, and stays at the desk
+	_set_state("erin", "working")
 	_d.smack._amb_next = 0.0       # the next look at once (while held, each look put the next one 6 s on)
 	_features({"idle_trips": null})
 	var t1 := _d._t
-	_check(await _until(func() -> bool: return _first("erin", "walk", t1) >= 0.0, 3.0) and _d.smack.busy("erin"),
-		"idle_trips back on: erin goes to smack frank")
+	await _until(func() -> bool: return _d._t - t1 >= 1.5, 5.0)
+	_check(_d.life.on() and _first("erin", "walk", t1) < 0.0 and not _d.smack.busy("erin") and not _d.life.has("erin"),
+		"idle_trips on: erin works, so she swings no show and stays at her desk")
+	# erin stops working: the show is hers to swing (the smack takes her from the office's life at once)
+	_set_state("erin", "around")
+	_d.smack._amb_next = 0.0
+	var t2 := _d._t
+	_check(await _until(func() -> bool: return _d.smack.busy("erin") and _first("erin", "walk", t2) >= 0.0, 3.0),
+		"idle_trips on: erin, around now, goes to smack frank")
 	Bench.args["no-trips"] = true   # the last scene: the test ends while she is on her way
 
 

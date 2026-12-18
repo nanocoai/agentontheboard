@@ -8,6 +8,10 @@ extends Node3D
 ## about their racket, and the loser grumbles. The court's own rackets and ball hide while a game is on.
 ## A game ends early when a player is pulled away: a smack, the shop, sleep, a walk elsewhere, leaving the office,
 ## or a real event for them (the director calls it off; they go back and the event plays at the desk).
+## The office's life plays its lounge games here too (start with `life`): the plan's two, who stay in the life (never
+## busy), start at their ends where the life put them (no walk on), stand where a game leaves them, and play again
+## while their scene lasts (OfficeLife._game); a real event for one of them calls the game off and plays where they
+## stand. Such a game's lines show only where they cover the name of nobody who works (_say).
 
 const BR := 0.05                          ## the ball's radius
 const TO := 3                             ## first to 3
@@ -112,40 +116,61 @@ func score() -> Array:
 
 
 ## Starts a game: `a` asks `b` (else someone else free, picked at random). False when there is no court, a game is
-## on, or either is not free.
-func start(a: String, b := "") -> bool:
+## on, or either is not free. A game of the office's life (`life`) is between the two it names, who stay in the life:
+## nobody is claimed, and nobody walks home after it. Its two stand at their ends already (the life's court places,
+## `a` at the first end), so it starts where they stand, with no walk on: the life's walks stay the life's own, at most
+## OfficeLife.WALK_MOST at once. False when either is not at their end.
+func start(a: String, b := "", life := false) -> bool:
 	if court.is_empty() or not _g.is_empty() or not director.can_swing(a):
+		return false
+	if life and (b.is_empty() or b == a or not director.can_swing(b)):
 		return false
 	if b.is_empty() or b == a or not director.can_swing(b):
 		var free := director.padel_partners(a)
 		if free.is_empty():
 			return false
 		b = free.pick_random()
-	director.trip_used(b)
+	if not life:
+		director.trip_used(b)
 	var ca: OfficeCharacter = office.characters.get(a)
 	var cb: OfficeCharacter = office.characters.get(b)
 	if ca == null or cb == null:
+		return false
+	if life and not (_at_end(ca, 0) and _at_end(cb, 1)):
 		return false
 	_n += 1
 	var g := {
 		"n": _n, "P": [ca, cb], "ids": [a, b], "ready": 0, "pts": [0, 0], "ph": "walk", "t": 0.0,
 		"serve": randi() % 2, "hit": {}, "left": 0, "speed": 1.0, "rk": [gear_of(a), gear_of(b)], "swing": [-1.0, -1.0],
+		"life": life,
 	}
 	_g = g
-	director.claim(a)
-	director.claim(b)
+	if not life:
+		director.claim(a)
+		director.claim(b)
 	for i in 2:
 		_make_racket(i, g["rk"][i])
-		_walk_on(g, i)
+		if life:
+			_ready_at_end(g)
+		else:
+			_walk_on(g, i)
 	var ra: Dictionary = g["rk"][0]
 	var rb: Dictionary = g["rk"][1]
 	if Feed.feature("ambient_banter", true):   # the office's canned lines (spec/docs/model.md, "Scenes")
-		ca.say(_line(START_RACKET if owns(ra) else START_PLAIN, ra), 2.6)
+		_say(g, ca, _line(START_RACKET if owns(ra) else START_PLAIN, ra), 2.6)
 		_later(g, 1.1, func() -> void:
 			var lines: Array = REPLY_OWN if owns(rb) else (REPLY_ENVY if owns(ra) else REPLY_PLAIN)
-			cb.say(_line(lines, rb, ra), 2.6))
+			_say(g, cb, _line(lines, rb, ra), 2.6))
 	Bench.trace("padel start %s %s" % [a, b])
 	return true
+
+
+## A line of the game: in a game of the office's life, only where its bubble covers the name of nobody who works
+## (OfficeLife.may_say).
+func _say(g: Dictionary, c: OfficeCharacter, text: String, secs: float) -> void:
+	if bool(g.get("life", false)) and director.life != null and not director.life.may_say(c, text):
+		return
+	c.say(text, secs)
 
 
 ## The director's word: a real event for a player calls the game off; both go back to their desks.
@@ -183,11 +208,22 @@ func _walk_on(g: Dictionary, i: int) -> void:
 	if Vector2(c.global_position.x - to.x, c.global_position.z - to.z).length() > 0.7:
 		_end(true)   # another scene took them elsewhere on the way
 		return
+	_ready_at_end(g)
+
+
+## A player stands at their end: when both do, the game begins.
+func _ready_at_end(g: Dictionary) -> void:
 	g["ready"] = int(g["ready"]) + 1
 	if int(g["ready"]) == 2:
 		g["ph"] = "play"
 		_props_on(true)
 		_later(g, 0.8, func() -> void: _serve(g))
+
+
+## At end i of the court: on its baseline, up to 1.2 m from its middle (a game's receiver slides up to 1.1 m along it,
+## and the next game of the life starts where the last one left them).
+func _at_end(c: OfficeCharacter, i: int) -> bool:
+	return absf(c.global_position.x - float(court.x)) <= 1.2 and absf(c.global_position.z - float(court.ends[i])) <= 0.7
 
 
 func _serve(g: Dictionary) -> void:
@@ -237,7 +273,7 @@ func _launch(g: Dictionary, i: int, swing: bool) -> void:
 	if glass and randf() < 0.3:
 		_later(g, 0.9, func() -> void:
 			if is_same(g["hit"], h) and Feed.feature("ambient_banter", true):
-				r.say(GLASS_LINES.pick_random(), 2.0))
+				_say(g, r, GLASS_LINES.pick_random(), 2.0))
 	_sound("pd_hit", 1.15 if swing else 1.0)
 
 
@@ -260,7 +296,7 @@ func _point(g: Dictionary, w: int) -> void:
 		cw.do_act("cheer", 1.3)
 		var talk := Feed.feature("ambient_banter", true)
 		if talk:
-			cw.say(_line(WIN_RACKET if owns(rw) else WIN_PLAIN, rw, {}, s), 2.6)
+			_say(g, cw, _line(WIN_RACKET if owns(rw) else WIN_PLAIN, rw, {}, s), 2.6)
 		_sound("pd_win", 1.0)
 		_later(g, 0.9, func() -> void:
 			cl.do_act("grump", 1.2)
@@ -268,12 +304,12 @@ func _point(g: Dictionary, w: int) -> void:
 				return
 			var lines: Array = LOSE_ENVY if owns(rw) and not owns(rl) else (LOSE_WORSE if owns(rl) and owns(rw)
 				and int(rl.get("edge", 0)) < int(rw.get("edge", 0)) else (LOSE_RACKET if owns(rl) else LOSE_PLAIN))
-			cl.say(_line(lines, rl, rw), 2.6))
+			_say(g, cl, _line(lines, rl, rw), 2.6))
 		_later(g, 2.8, func() -> void: _end(true))
 		return
 	if Feed.feature("ambient_banter", true):
 		var lines: Array = POINT_RACKET if owns(rw) and randf() < 0.4 else POINT_PLAIN
-		cw.say(_line(lines, rw, {}, s), 1.6)
+		_say(g, cw, _line(lines, rw, {}, s), 1.6)
 	_sound("pd_point", 1.0)
 	g["serve"] = 1 - int(g["serve"])
 	_later(g, 1.5, func() -> void:
@@ -409,7 +445,8 @@ static func _elbow(c: OfficeCharacter, hp: Vector3) -> Vector3:
 
 
 ## The game is over (or off): the ball and rackets go, the court's own come back, and the players walk back to their
-## desks (home) or stay where a scene that pulled them away put them.
+## desks (home) or stay where a scene that pulled them away put them. The life's players stay where they are: the
+## life has them (the next game, or their next place), or the scene that called the game off does.
 func _end(home: bool) -> void:
 	var g := _g
 	if g.is_empty():
@@ -422,6 +459,8 @@ func _end(home: bool) -> void:
 			continue
 		if c.act == "pong":
 			c.stop_act()
+		if bool(g.get("life", false)):
+			continue
 		var hit := director.smack != null and director.smack.busy(c.person_id)
 		if home and not hit and not c.is_walking():
 			director.send_home(c)

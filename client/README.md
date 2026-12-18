@@ -223,7 +223,10 @@ own emulator, after a build job that passes the tests build on, and starts the p
 checks. At its end the script lists the times the checks measured (a world's load, the soccer match's warm-up, the whole
 run), each with its soft line and its limit: a time past its soft line still passes, but gets a GitHub warning, and in
 CI every time goes into the job summary on every run, so a run twice as slow shows while the checks stay green (the
-soft lines: `SOFT_S` in `tests/world_checks.gd`, and `TEST_SOFT_S` for the whole run).
+soft lines: `SOFT_S` in `tests/world_checks.gd`, and `TEST_SOFT_S` for the whole run). After its result the app quits
+through Godot's own end, as a person's quit does, and the script waits for that end: a crash there fails the run too,
+with the device's crash log in `build/test-logs/on-device/crash.txt` (and a line in CI's job summary), and an app that
+has not ended a minute after its result (`TEST_END_S`) gets a warning and its threads.
 `tests/test_run_android.sh` checks all this with a stand-in for adb, without a device.
 A run where adb cannot reach the device or install or start the app ends with status 3 (CI tries it once more on a
 new emulator). The tests build turns off two things the app uses: Android's frame pacing, because with it the

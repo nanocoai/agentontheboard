@@ -485,7 +485,8 @@ jobs:
       # client/tests/run_android.sh installs the tests build as a first start (no data, no shader cache) and runs the
       # checks: the keychain, the plugin with Health Connect (the script taps its permission screen through adb), and
       # the sport worlds on the Mobile renderer. Any failed check, shader error or script error fails the step, and so
-      # does another renderer than Mobile (Godot falls back to OpenGL when Vulkan does not start). The first start
+      # does another renderer than Mobile (Godot falls back to OpenGL when Vulkan does not start), and a crash as the
+      # app quits after its result (its crash log in the artifact, and a line in the job summary). The first start
       # compiles every shader on the software GPU: minutes. An emulator that does not start, or a run where adb did not
       # reach it (run_android.sh's status 3), gets one more try on a new emulator (the first try's log and files stay,
       # as on_device-1.log and on-device-1). An app that writes no log line for 10 minutes froze (as in Godot's loading

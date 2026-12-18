@@ -1,7 +1,8 @@
 #!/bin/bash
 # Checks run_android.sh's watchdog (a frozen app fails the run, at its first freeze), the line a freeze gets in CI's job
 # summary, the warm second start (WARM_START), the times with their soft lines (a warning past one, and the job summary's
-# table on every run), and Android's Back (also with Android's box "<app> isn't responding" in front), with a stand-in for
+# table on every run), Android's Back (also with Android's box "<app> isn't responding" in front), and the app's end (a
+# crash as it quits fails the run, an app that does not end gets a warning), with a stand-in for
 # adb and one for the app: no device, about a minute. The
 # stand-in app prints what tests/on_device.gd prints, and stops printing (a freeze, as in Godot's loading deadlock,
 # decision 98) where a case says. Each case runs a copy of
@@ -39,8 +40,9 @@ case "$cmd" in
   install) echo Success ;;
   logcat)
     case "${1:-}" in
-      -c) : > "$dev/log" ;;
+      -c) : > "$dev/log" && rm -f "$dev/crash" ;;   # (its default buffers hold the crash log too)
       -d) cat "$dev/log" ;;
+      -b) [ "$*" = "-b crash -d" ] && cat "$dev/crash" 2> /dev/null ;;   # the crash log
       *) exec tail -n +1 -f "$dev/log" ;;
     esac ;;
   shell|exec-out)
@@ -213,6 +215,21 @@ say "on-device: worlds: $w_n checks, $w_failed failed"
 say "on-device: errors: 0 shader, 0 script, 0 other"
 echo "{\"checks\": $((n + w_n)), \"failed\": $((n_failed + w_failed))}" > "$dev/files/on-device.json"
 say "on-device: $((n + w_n)) checks, $((n_failed + w_failed)) failed"
+# its end: "crash end" aborts as it quits, as Godot 4.7.2 did (the system's lines in the device's crash log); "other
+# crash": another app crashes meanwhile; "hang end": Godot's own end waits for ever
+crash() {   # crash <pid> <name>: a crash's lines, as Android writes them
+  local c="12-09 10:00:01.000"
+  echo "$c  $1  4944 F libc    : FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x73c8afd647f0)"
+  echo "$c  $1  4944 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 4944 (VkThread), pid $1 (${2: -15})"
+  echo "$c  5001  5001 F DEBUG   : pid: $1, tid: 4944, name: VkThread  >>> $2 <<<"
+  echo "$c  5001  5001 F DEBUG   : Abort message: 'FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x73c8afd647f0)'"
+  echo "$c  5001  5001 F DEBUG   :       #00 pc 000000000005cb90  /apex/com.android.runtime/lib64/bionic/libc.so (abort+192) (BuildId: eb58b4d4)"
+  echo "$c  5001  5001 F DEBUG   :       #05 pc 0000000001604b1f  /data/app/~~C5Q==/$2-RyG==/lib/x86_64/libgodot_android.so (BuildId: f0c51381)"
+  echo "$c  5001  5001 F DEBUG   :       #13 pc 0000000001220849  /data/app/~~C5Q==/$2-RyG==/lib/x86_64/libgodot_android.so (Java_org_godotengine_godot_GodotLib_step+793) (BuildId: f0c51381)"
+}
+if grep -q -x "other crash" "$dev/case"; then crash 3100 com.google.android.apps.messaging >> "$dev/crash"; fi
+if grep -q -x "crash end" "$dev/case"; then crash 4914 dev.agentontheboard.client.tests >> "$dev/crash"; fi
+if grep -q -x "hang end" "$dev/case"; then exec sleep 600; fi
 APP
 chmod +x "$work/adb" "$work/app.sh"
 
@@ -240,7 +257,8 @@ run_warm() {
 }
 run_script() {
   out=$(ADB="$work/adb" APK="$work/tests.apk" TEST_QUIET_S=4 TEST_LIMIT_S=60 WORLDS="${WORLDS:-}" \
-    TEST_SOFT_S="${TEST_SOFT_S:-}" TEST_ANR_S="${TEST_ANR_S:-}" WANT_RENDERER=mobile GITHUB_STEP_SUMMARY="$work/summary.md" \
+    TEST_SOFT_S="${TEST_SOFT_S:-}" TEST_ANR_S="${TEST_ANR_S:-}" TEST_END_S="${TEST_END_S:-}" \
+    WANT_RENDERER=mobile GITHUB_STEP_SUMMARY="$work/summary.md" \
     bash "$work/client/tests/run_android.sh" 2>&1 < /dev/null)
   code=$?
   worlds_seen=$(grep -o -E "on-device: world [a-z]+" "$dev/log" 2>/dev/null | awk '{print $3}' | tr '\n' ' ')
@@ -270,6 +288,8 @@ ok 'grep -q "^### On-device times: the worlds: soccer padel school office$" <<< 
   "the job summary lists every time, with its soft line and its limit: both clubs' loads, and the whole run (no soft line without TEST_SOFT_S)"
 ok '! grep -q "Past a soft line" <<< "$summary" && grep -q -x "time: the soccer club.s first load: 1.0 s (soft line: 1200 s, limit: 2400 s)" <<< "$out"' \
   "and the run's own output says each time"
+ok 'grep -q -E "^the app ended [0-9]+ s after its result, without a crash$" <<< "$out" && [ ! -e "$work/client/build/test-logs/on-device/crash.txt" ]' \
+  "the app's end: it ended without a crash, and no crash log is kept"
 
 run_case "slow soccer"
 ok '[ $code -eq 0 ] && grep -q -x "::warning title=Slower than its soft line::the soccer club.s first load took 1300.0 s, over its soft line of 1200 s (its limit: 2400 s)\. .*" <<< "$out" && [ "$(grep -c "::warning" <<< "$out")" = 1 ]' \
@@ -362,6 +382,26 @@ ok '[ $code -eq 0 ] && [ ! -f "$dev/box" ] && [ ! -s "$dev/box-backs" ] && [ "$(
 TEST_ANR_S=1 run_case back "anr none"
 ok '[ $code -eq 0 ] && [ "$(grep -c . "$dev/backs")" = 2 ] && ! grep -q "^shell input tap" "$dev/adb.log"' \
   "an ANR with no box (TEST_ANR_S): Back goes after that time, and nothing is tapped"
+
+run_case "crash end"
+crash_log=$work/client/build/test-logs/on-device/crash.txt
+ok '[ $code -eq 1 ] && grep -q -x "FAIL the app crashed as it quit, after its result, in its thread VkThread: Abort message: .FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x73c8afd647f0)." <<< "$out"' \
+  "a crash as the app quits, after a result that passed: the run fails, and says how and in which thread"
+ok 'grep -q -x "    #05 pc 0000000001604b1f  libgodot_android.so" <<< "$out" && grep -q -x "    #13 pc 0000000001220849  libgodot_android.so (Java_org_godotengine_godot_GodotLib_step+793)" <<< "$out" && ! grep -q "#00 pc" <<< "$out"' \
+  "with its frames outside the C library, in short"
+ok 'grep -q "^its crash log: client/build/test-logs/on-device/crash.txt$" <<< "$out" && grep -q -F ">>> dev.agentontheboard.client.tests <<<" "$crash_log"' \
+  "and its crash log is kept"
+ok 'grep -q "^### The app crashed as it quit$" <<< "$summary" && grep -q -x -- "- After its result, in the padel club, in its thread VkThread: Abort message: .FORTIFY: pthread_mutex_lock called on a destroyed mutex (0x73c8afd647f0).\. Its crash log: client/build/test-logs/on-device/crash.txt\." <<< "$summary"' \
+  "the job summary says so"
+run_warm soccer "none"
+ok '[ $code -eq 0 ] && grep -q -E "^the app ended [0-9]+ s after its result, without a crash$" <<< "$out"' \
+  "the next start's end is its own: the crash before it is not counted again"
+run_case "other crash"
+ok '[ $code -eq 0 ] && grep -q -E "^the app ended [0-9]+ s after its result, without a crash$" <<< "$out" && [ ! -e "$crash_log" ]' \
+  "another app's crash is not the app's"
+TEST_END_S=2 run_case "hang end"
+ok '[ $code -eq 0 ] && grep -q "^::warning title=The app did not end::the app still runs 2 s after its result" <<< "$out" && [ "$threads" = "threads.txt " ]' \
+  "an app that does not end after its result (TEST_END_S): a warning and its threads, and the run passes"
 
 WORLDS="tennis" run_case
 ok '[ $code -eq 2 ] && [ "$starts" = 0 ] && grep -q "^FAIL WORLDS is soccer, padel, school, office or some of them, not tennis" <<< "$out"' \

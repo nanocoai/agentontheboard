@@ -8,13 +8,18 @@ extends Node
 ##   scores      a level-up (banner, rings, dance, confetti, a camera shot); a penalty: the smack (OfficeSmack)
 ##   waits       a long wait that ends: "Unblocked 🙌"; a meeting upstairs for a wait over a day, or for two
 ##               people who wait on each other (the meeting room's TV shows the topic; six lines)
-##   idle trips  each awake person at most every 45-90 s: a whiteboard sketch, a visit, coffee, the terrace (level 5
-##               and up; the others are turned back at the rope)
-##   ambient     small beats between (a look at the neighbour, a sip); the followed person sometimes says their line;
-##               now and then a smack for show over a wait older than 30 minutes (OfficeSmack)
-##   the server  office flags: ambient_banter off quiets the canned lines, idle_trips off the idle trips and the smacks
-##               for show; event_scenes on (or an event's own `scene` or `speech`) stages events more (act_event);
-##               scheduled scenes (`beats`), each played once at its time (_beat_tick). Off or absent: as above.
+##   the life    who does not work follows the office's plan (OfficeLife; LifePlan, sport "office"), the same on every
+##               screen: lounge padel, a sketch at the whiteboard, coffee, the terrace (level 5 and up; the others are
+##               turned back at the rope), a smoke break, talks in twos, a rest or a nap at the desk. Working people
+##               stay at their desks. The life never counts as busy: an event or a beat for someone in it plays at
+##               once, from where they stand, and the scene gives them back to the life at its end (_done)
+##   ambient     small beats between (a look at the neighbour, a sip) for who is not in the life; the followed person
+##               sometimes says their line; now and then a smack for show over a wait older than 30 minutes, swung by
+##               a waiter who is not working (OfficeSmack)
+##   the server  office flags: ambient_banter off quiets the canned lines, idle_trips off the life and the smacks for
+##               show (the test switch --no-trips too); event_scenes on (or an event's own `scene` or `speech`) stages
+##               events more (act_event); scheduled scenes (`beats`), each played once at its time (_beat_tick). Off or
+##               absent: as above.
 ## The feel (A Polished, the default; B Cinematic; C Crazy arcade; keys A, B and C) sets how big the moments are.
 ## Every scene waits on this node's own timers, so a scene in progress simply stops when the office closes.
 
@@ -28,8 +33,7 @@ const FEELS := {
 const SETTINGS := "user://settings.cfg"
 const MAX_QUEUED := 3
 const SAY_S := 3.2                         ## a speech bubble's time (the web's say())
-const TRIP_COOLDOWN := Vector2(45.0, 90.0) ## seconds between one person's idle trips
-const TRIP_WEIGHTS := {"whiteboard": 2.0, "visit": 2.0, "coffee": 3.0, "terrace": 1.5, "smoke": 1.6, "padel": 2.0}
+const TRIP_COOLDOWN := Vector2(45.0, 90.0) ## seconds before one asked along on a lounge game (--play) plays again
 const TERRACE_LEVEL := 5
 const RED_WAIT_H := 48.0                   ## a pill turns red when its person has waited this long
 const MEET_EVERY := Vector2(70.0, 130.0)
@@ -62,6 +66,7 @@ var office: Office
 var smack: OfficeSmack
 var smoke: OfficeSmoke                ## smoke breaks in the terrace's smoking corner
 var padel: OfficePadel                ## padel games on the lounge court between work
+var life: OfficeLife                  ## who does not work: the office's life (LifePlan's plan for the slot)
 var focus: FocusRooms               ## set by the office: the focus rooms (a person in one is shielded)
 var feel := "A"
 var _busy: Dictionary = {}          ## person id -> true while acting out a scene
@@ -75,8 +80,7 @@ var _demo_in := 4.5
 ## Events that arrived while their actor was busy: person id -> [event], played in order when the actor is free.
 var _queued: Dictionary = {}
 var _t := 0.0                       ## seconds since the office opened (slow motion slows it)
-var _trip_in := 1.5                 ## seconds to the next idle trip pick
-var _trip_ok_at: Dictionary = {}    ## person id -> _t when they may take another idle trip
+var _trip_ok_at: Dictionary = {}    ## person id -> _t when they may be asked along on a lounge game again (--play)
 var _levels: Dictionary = {}        ## person id -> level number last seen in the scores
 var _penalties: Dictionary = {}     ## person id -> penalty points last seen in the scores
 var _wait_h: Dictionary = {}        ## person id -> their longest open wait in hours, last seen
@@ -119,6 +123,9 @@ func start(o: Office) -> void:
 		padel = OfficePadel.new()
 		office.add_child(padel)
 		padel.setup(self)
+	life = OfficeLife.new()
+	office.add_child(life)
+	life.setup(self)
 	_dress_meeting_screen()
 	_play_from_args()
 	_shoppers_when_landed()
@@ -128,7 +135,7 @@ func start(o: Office) -> void:
 ## everyone has landed, for screenshots and checks: an event kind (merged, fast_answer, design_approved, level_up,
 ## penalty, hello, purchase, …), trip_<kind> (whiteboard, visit, coffee, terrace, padel), padel:<who>:<other> (a
 ## lounge game; --play-court=<metres> holds the camera on the court), meeting, shopping or focus. --play-follow makes
-## the camera follow the person; --no-trips keeps the others at their desks; --play-repeat=N plays an event N times
+## the camera follow the person; --no-trips keeps the others at their desks (no life); --play-repeat=N plays an event N times
 ## 0.3 s apart (three penalties at once land as one hit, ×3); smack_show:<late>:<waiter> plays an ambient smack;
 ## look:<x,y,z>:<metres> holds the camera on a point for a minute (close-ups for checks).
 func _play_from_args() -> void:
@@ -262,6 +269,8 @@ func remove(id: String) -> void:
 	_last_state.erase(id)
 	_queued.erase(id)
 	_trip_ok_at.erase(id)
+	if life:
+		life.forget(id)
 	if smack:
 		smack.forget(id)
 	if not _meet.is_empty() and (_meet["a"] == id or _meet["b"] == id):
@@ -275,7 +284,7 @@ func reseat(id: String) -> void:
 	var c: OfficeCharacter = office.characters.get(id)
 	if c == null:
 		return
-	_busy[id] = true
+	_take(id)
 	if await _walk(c, _home(c)):
 		_done(id)
 
@@ -405,6 +414,8 @@ func _on_clap(from: String, target: String) -> void:
 
 ## A person's character has arrived in the office: settle them and drop them in (staggered by roster order).
 func add(id: String, order: int) -> void:
+	if life:
+		life.presence_changed()   # someone new: the life places them once they have landed
 	_ambient_in[id] = randf_range(3.0, 9.0)
 	_zzz_in[id] = randf_range(1.0, 5.0)
 	_last_state[id] = _state(id)
@@ -423,7 +434,12 @@ func add(id: String, order: int) -> void:
 		c.do_act("wave", 1.1)
 
 
+## Presence changed: "Back! 👋" for who wakes up, "Logging off 💤" for who goes, and each one's base move at the
+## desk. Who is in the office's life stays with it while they still join it; who no longer does (they start working,
+## go offline) leaves it and walks straight back to the desk (OfficeLife.drop). Who joins it now gets a place there.
 func refresh_presence() -> void:
+	if life:
+		life.presence_changed()
 	for id: String in office.characters:
 		var st := _state(id)
 		var was := String(_last_state.get(id, st))
@@ -440,6 +456,10 @@ func refresh_presence() -> void:
 		elif asleep_now and not asleep_before:
 			if _banter():
 				c.say("Logging off 💤", 2.2)
+		if life and life.has(id):
+			if not life.joins(id):
+				life.drop(id)
+			continue
 		_settle(id)
 
 
@@ -449,12 +469,18 @@ func _state(id: String) -> String:
 
 ## Back to the base move for this person's presence, at their seat.
 func _settle(id: String) -> void:
+	settle_as(id, _state(id))
+
+
+## The base move at the seat for a presence `state` (working: typing; away, offline: asleep; else idle), whatever the
+## person's own presence is: the office's life rests a person at the desk ("around") or naps there ("away").
+func settle_as(id: String, state: String) -> void:
 	var c: OfficeCharacter = office.characters[id]
 	var seat: Dictionary = c.get_meta("seat", {})
 	c.face_dir = float(seat.get("facing", c.rotation.y))
 	c.settle_turn = true
 	c.at_desk = not seat.is_empty()
-	match _state(id):
+	match state:
 		"working":
 			c.asleep = false
 			c.set_base("stype")
@@ -466,6 +492,11 @@ func _settle(id: String) -> void:
 			c.set_base("idle")
 	_mood(id)
 	c.look_at_point(Vector3.ZERO, 0.0)
+
+
+## The face for what a person does now (_mood), for the office's life.
+func settle_mood(id: String) -> void:
+	_mood(id)
 
 
 ## The face layer (the web's): happy while shopping, tired while asleep, and tired at the desk too for someone who
@@ -529,11 +560,12 @@ func _process(delta: float) -> void:
 				line = line_of(c)
 			if not line.is_empty():
 				c.say(line, SAY_S)
+		if life and life.has(id):
+			continue   # the life has beats of its own, at its places
 		_ambient_in[id] = float(_ambient_in.get(id, 5.0)) - delta
 		if _ambient_in[id] <= 0.0:
 			_ambient_in[id] = randf_range(7.0, 16.0)
 			_ambient_beat(id)
-	_trip_tick(delta)
 	_beat_tick(delta)
 	_meet_tick()
 	_shop_tick()
@@ -577,11 +609,21 @@ func _neighbour(id: String) -> OfficeCharacter:
 	return best
 
 
+## A scene is over for this person: back to the office's life when they join it (it places them from where they
+## stand); else, with the life on, to the desk first when the scene left them elsewhere; then their presence's base
+## move at the seat. Their waiting events play.
 func _done(id: String) -> void:
 	if not office.characters.has(id):
 		return
 	_busy[id] = false
-	_settle(id)
+	if life and life.back(id):
+		pass
+	elif life and life.on() and _away_from_seat(id):
+		_take(id)
+		_go_home(office.characters[id])
+		return
+	else:
+		_settle(id)
 	var q: Array = _queued.get(id, [])
 	if not q.is_empty():
 		var ev: Dictionary = q.pop_front()
@@ -642,7 +684,8 @@ func act_event(ev: Dictionary) -> void:
 			await _wait(1.8)
 			_done(actor)
 		"fast_answer":
-			if tc == null or _busy.get(target, false):
+			# a target in a scene, or in the office's life (away from the desk), is not there: a plain reward
+			if tc == null or _busy.get(target, false) or (life and life.has(target)):
 				await _plain_reward(c, coins, xp, what)
 				return
 			_begin(c)
@@ -696,8 +739,9 @@ func act_event(ev: Dictionary) -> void:
 			_penalty(ev)
 		"approved", "changes_requested":
 			_begin(c)
-			# staged: over to the target's desk (a high five, or a talk there); else at their own desk, as ever
-			if staged and tc != null and _free(target):
+			# staged: over to the target's desk (a high five, or a talk there); else at their own desk, as ever (and so
+			# for a target in the office's life: away from the desk)
+			if staged and tc != null and _free(target) and not (life and life.has(target)):
 				if kind == "approved":
 					if not await _walk(c, _home(tc) + Vector3(0.75, 0, -0.1)):
 						return
@@ -939,7 +983,7 @@ func is_awake(id: String) -> bool:
 ## The scene has the person: busy, and awake for it (a sleeping person whose work lands still cheers; presence
 ## puts them back to sleep afterwards).
 func _begin(c: OfficeCharacter) -> void:
-	_busy[c.person_id] = true
+	_take(c.person_id)
 	if c.asleep:
 		c.asleep = false
 		c.set_base("idle")
@@ -1052,7 +1096,7 @@ func loss(c: OfficeCharacter, text: String, sub := "") -> void:
 func _high_five(a: OfficeCharacter, b: OfficeCharacter) -> void:
 	var held: bool = not _busy.get(b.person_id, false)
 	if held:
-		_busy[b.person_id] = true
+		_take(b.person_id)
 	_turn_to(b, a.global_position)
 	a.do_act("five", 1.2)
 	b.do_act("five", 1.2)
@@ -1179,85 +1223,15 @@ func _visit(c: OfficeCharacter, other: OfficeCharacter, act := "talk", seconds :
 		await _walk(c, _home(c))
 
 
-# ---- idle trips (the web's EVENTS): whiteboard 2, visit 2, coffee 3, terrace 1.5 ----
+# ---- trips: the scenes of --play=trip_<kind> (the office's life has its own places: OfficeLife) ----
 
-func _trip_tick(delta: float) -> void:
-	if not _idle_trips():
-		return
-	_trip_in -= delta
-	if _trip_in > 0.0 or Bench.args.has("no-trips"):
-		return
-	var pace: Vector2 = FEELS[feel]["idle"]
-	_trip_in = randf_range(pace.x, pace.y)
-	if randf() < 0.35:
-		return
-	var free: Array[String] = []
-	for id: String in office.characters:
-		if _free(id) and _t >= float(_trip_ok_at.get(id, 0.0)):
-			free.append(id)
-	if free.is_empty():
-		return
-	var id: String = free.pick_random()
-	var kind := _pick_trip(id)
-	if kind.is_empty():
-		return
-	_trip_ok_at[id] = _t + randf_range(TRIP_COOLDOWN.x, TRIP_COOLDOWN.y)
-	var c: OfficeCharacter = office.characters[id]
-	Bench.trace("trip %s %s" % [id, kind])
-	match kind:
-		"whiteboard":
-			_trip_whiteboard(c)
-		"visit":
-			_trip_visit(c)
-		"coffee":
-			_trip_coffee(c)
-		"terrace":
-			_trip_terrace(c)
-		"padel":
-			padel.start(id)
-		"smoke":
-			# smokers only: when the one picked has no smoke, another free smoker goes (the web's smoke event)
-			var who := id if not OfficeSmoke.smokes_of(id).is_empty() else _free_smoker(id)
-			if not who.is_empty() and smoke.start(who):
-				_trip_ok_at[who] = _t + randf_range(45.0, 90.0)
-
-
-## At the desk, awake and free for a trip, a meeting or a swing.
+## At the desk, awake and free for a trip, a meeting or a swing. Someone in the office's life counts as free wherever
+## they are, on their way or napping: the life never counts as busy, so a scene for them plays at once.
 func _free(id: String) -> bool:
 	var c: OfficeCharacter = office.characters.get(id)
-	return c != null and not _busy.get(id, false) and not c.asleep and not c.is_walking() and not c.dropping() \
-		and _state(id) not in ["away", "offline"] and not (smack and smack.busy(id))
-
-
-func _pick_trip(id: String) -> String:
-	var weights := {}
-	for k: String in TRIP_WEIGHTS:
-		var ok := true
-		match k:
-			"whiteboard":
-				ok = not _whiteboard().is_empty()
-			"visit":
-				ok = not _visit_partners(id).is_empty()
-			"coffee":
-				ok = not office.room("kitchen").get("spots", []).is_empty()
-			"terrace":
-				ok = not office.room("terrace").get("spots", []).is_empty()
-			"smoke":
-				ok = smoke != null and smoke.has_corner() and (not OfficeSmoke.smokes_of(id).is_empty()
-					or not _free_smoker(id).is_empty())
-			"padel":
-				ok = padel != null and padel.has_court() and not padel.on() and not padel_partners(id).is_empty()
-		if ok:
-			weights[k] = TRIP_WEIGHTS[k]
-	var total := 0.0
-	for k: String in weights:
-		total += float(weights[k])
-	var r := randf() * total
-	for k: String in weights:
-		r -= float(weights[k])
-		if r < 0.0:
-			return k
-	return ""
+	var lived := life != null and life.has(id)
+	return c != null and not _busy.get(id, false) and (lived or (not c.asleep and not c.is_walking())) \
+		and not c.dropping() and _state(id) not in ["away", "offline"] and not (smack and smack.busy(id))
 
 
 ## Who else could play padel with this person now: free, and not just back from a trip.
@@ -1274,15 +1248,6 @@ func trip_used(id: String) -> void:
 	_trip_ok_at[id] = _t + randf_range(TRIP_COOLDOWN.x, TRIP_COOLDOWN.y)
 
 
-## Someone else free for a trip who owns a smoke ("" for nobody).
-func _free_smoker(but: String) -> String:
-	var out: Array[String] = []
-	for oid: String in office.characters:
-		if oid != but and _free(oid) and _t >= float(_trip_ok_at.get(oid, 0.0)) and not OfficeSmoke.smokes_of(oid).is_empty():
-			out.append(oid)
-	return "" if out.is_empty() else out.pick_random()
-
-
 func _trip_padel(c: OfficeCharacter) -> void:
 	if padel != null:
 		padel.start(c.person_id)
@@ -1290,7 +1255,7 @@ func _trip_padel(c: OfficeCharacter) -> void:
 
 func _trip_whiteboard(c: OfficeCharacter) -> void:
 	var board := _whiteboard()
-	_busy[c.person_id] = true
+	_take(c.person_id)
 	if not await _walk(c, board["position"] + board["along"] * randf_range(-1.0, 1.0)):
 		return
 	c.rotation.y = board["facing"]
@@ -1314,7 +1279,7 @@ func _trip_visit(c: OfficeCharacter) -> void:
 	if partners.is_empty():
 		return
 	var o: OfficeCharacter = office.characters[partners.pick_random()]
-	_busy[c.person_id] = true
+	_take(c.person_id)
 	_trip_ok_at[o.person_id] = maxf(float(_trip_ok_at.get(o.person_id, 0.0)), _t + 12.0)   # stays for the chat
 	if not await _walk(c, _home(o) + Vector3(-0.75, 0, -0.1)):
 		return
@@ -1342,7 +1307,7 @@ func _trip_coffee(c: OfficeCharacter) -> void:
 	var spots: Array = kitchen.get("spots", [])
 	var spot := _v3(spots.pick_random()) + Vector3(randf_range(-0.2, 0.2), 0, 0)
 	var middle := _room_middle(kitchen, spot)
-	_busy[c.person_id] = true
+	_take(c.person_id)
 	if not await _walk(c, spot):
 		return
 	_turn_to(c, middle)
@@ -1358,7 +1323,7 @@ func _trip_terrace(c: OfficeCharacter) -> void:
 	var b: Array = terrace.get("bounds", [])
 	if (terrace.get("spots", []) as Array).is_empty():
 		return   # no terrace on the floors this office shows
-	_busy[c.person_id] = true
+	_take(c.person_id)
 	# level 5 and up, or a smoker: their smoke gets them past the rope
 	if _level(c.person_id) >= TERRACE_LEVEL or b.size() != 2 or not OfficeSmoke.smokes_of(c.person_id).is_empty():
 		var spots: Array = terrace.get("spots", [])
@@ -1475,7 +1440,7 @@ func _meeting_pairs() -> Array[Dictionary]:
 
 
 func _meet_walk(c: OfficeCharacter, seat: Dictionary, m: Dictionary) -> void:
-	_busy[c.person_id] = true
+	_take(c.person_id)
 	if not await _walk(c, seat["position"]):
 		return
 	if not is_same(_meet, m):
@@ -1625,7 +1590,7 @@ func shopping(id: String, on: bool) -> void:
 		await get_tree().process_frame
 	if spots.is_empty() or (smack and smack.busy(id)) or not _shopping.has(id) or not _ok(c):
 		return
-	_busy[id] = true
+	_take(id)
 	# the first free spot (they share the first one when there are more shoppers than spots)
 	var used := _shopping.values()
 	var i := 0
@@ -1650,7 +1615,21 @@ func is_shopping(id: String) -> bool:
 ## For OfficeSmack: holds a person for a scene without waking them (the victim keeps typing, or sleeping, until
 ## the hit lands).
 func claim(id: String) -> void:
+	_take(id)
+
+
+## A scene takes a person: busy, and out of the office's life while it plays (OfficeLife.let_go: a lounge game is
+## called off, a smoke break ends, a walk stops where they are).
+func _take(id: String) -> void:
 	_busy[id] = true
+	if life:
+		life.let_go(id)
+
+
+## In a scene now (an event, a beat, a meeting, a smack, a trip, the shop, a focus room): the office's life leaves
+## them alone.
+func is_busy(id: String) -> bool:
+	return _busy.get(id, false)
 
 
 ## For OfficeSmack: the scene is over for this person; back to their presence, and their waiting events play.
@@ -1659,10 +1638,12 @@ func release(id: String) -> void:
 		_done(id)
 
 
-## At their own desk and in no scene (asleep counts): a smack can land there and keep them for the daze.
+## At their own desk and in no scene (asleep counts): a smack can land there and keep them for the daze. Someone in
+## the office's life is at the desk only while they rest or nap there.
 func at_desk(id: String) -> bool:
 	var c: OfficeCharacter = office.characters.get(id)
-	return c != null and not _busy.get(id, false) and not c.is_walking() and not c.dropping() and not (smack and smack.busy(id))
+	return c != null and not _busy.get(id, false) and not c.is_walking() and not c.dropping() and not (smack and smack.busy(id)) \
+		and not (life and life.away_from_desk(id))
 
 
 ## Free to walk over and swing: at the desk, awake, around.
@@ -1765,8 +1746,8 @@ func _longest_wait_h(id: String) -> float:
 
 
 # ---- the office's flags, event lines and scheduled scenes (spec/docs/model.md, "Scenes") ----
-# office.features.ambient_banter (default on): the canned lines; idle_trips (default on): the idle trips and the
-# smacks for show; event_scenes (default off): the fuller staging of events (act_event). Beats: scenes the server
+# office.features.ambient_banter (default on): the canned lines; idle_trips (default on): the office's life (OfficeLife)
+# and the smacks for show; event_scenes (default off): the fuller staging of events (act_event). Beats: scenes the server
 # schedules (feed `beats`, spec/v0/feed.schema.json#/$defs/beat), each played once (_beat_tick).
 
 const BEAT_STALE_S := 30.0      ## a beat first found due more than this after its play_at is skipped
@@ -1778,10 +1759,6 @@ const BEAT_LINE_S := 3.8
 
 func _banter() -> bool:
 	return Feed.feature("ambient_banter", true)
-
-
-func _idle_trips() -> bool:
-	return Feed.feature("idle_trips", true)
 
 
 ## An event's own lines (`speech`: at most 4, each one line of at most 140 characters, said in turn by the actor and
@@ -2139,9 +2116,22 @@ func _walk(c: OfficeCharacter, to: Vector3) -> bool:
 	return _ok(c)
 
 
+## Back to the seat, then free. Someone who joins the office's life is free where they are: the life places them.
 func _go_home(c: OfficeCharacter) -> void:
+	if life and _ok(c) and life.joins(c.person_id):
+		_done(c.person_id)
+		return
 	if await _walk(c, _home(c)):
 		_done(c.person_id)
+
+
+## Farther than a step from their seat (a scene ended elsewhere).
+func _away_from_seat(id: String) -> bool:
+	var c: OfficeCharacter = office.characters.get(id)
+	if c == null:
+		return false
+	var d := c.global_position - _home(c)
+	return Vector2(d.x, d.z).length() > 0.3 or absf(d.y) > 1.0
 
 
 func _ok(c: OfficeCharacter) -> bool:
@@ -2185,6 +2175,11 @@ static func age_text(s: float) -> String:
 	if s < 86400.0:
 		return "%dh" % roundi(s / 3600.0)
 	return "%dd" % roundi(s / 86400.0)
+
+
+## Where to stand at the whiteboard (_whiteboard), for the office's life.
+func whiteboard() -> Dictionary:
+	return _whiteboard()
 
 
 ## Where to stand at the whiteboard: 1.4 m in front of its sign, on its floor, facing it; `along` runs along it.

@@ -4,8 +4,9 @@ extends RefCounted
 ## (lives), its plan (plan: one for the app, so the crowd, the card and the game share what they worked out), the
 ## sharpness line of a person's card (card_line) and the little help sharpness gives the AI that plays for a person in a
 ## friendly padel game (ai_skill). The padel club, the soccer club and the classroom live, with
-## office.features.idle_trips on (the classroom only in a build that opens the school: FeatureGate); the office and the
-## other worlds never do, so there all of this is nothing.
+## office.features.idle_trips on (the classroom only in a build that opens the school: FeatureGate). The office has a
+## life of its own on the same plan (OfficeLife, with the sport "office"), but no card line and no sharpness, so for it
+## all of this but plan is nothing; the other worlds never live.
 ## Sharpness is worked out from the world's id, the server's clock and the person's id only (LifePlan.sharpness): every
 ## screen has the same number at the same time. It never pays: no coins, no XP, no points, and no help in a game for
 ## coins (the soccer club has no game of its own that it helps). The classroom has none at all: no dots, no number and

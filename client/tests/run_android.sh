@@ -33,6 +33,10 @@
 # there); in CI ($GITHUB_STEP_SUMMARY) the freeze also gets a line in the job's summary: where, when, and its threads'
 # file. A frozen app gets no second start: a phone gives it none either. tests/test_run_android.sh checks this with a
 # stand-in for adb.
+# The app's end: once its result is out the app quits through Godot's own end, as a person's quit does. A crash there
+# fails the run too: its lines from the device's crash log go to on-device/crash.txt, its first lines to the output,
+# and in CI to the job summary. An app that has not ended TEST_END_S (60) seconds after its result gets a warning and a
+# dump of its threads (Godot's own end can wait for ever, app/app_quit.gd; on a phone the system ends the app).
 # WARM_START=soccer or padel: a second start of that world alone, after a run of this script on the same device: no
 # export, no install and no pm clear, so the app keeps that run's data (its shader cache, and the note that the world's
 # pipelines were built, decision 98). The world must start warm: no warm-up, and no frame between its loads, as
@@ -69,6 +73,7 @@ APK=${given:-build/android/agent-office-tests.apk}
 LIMIT=${TEST_LIMIT_S:-900}
 QUIET=${TEST_QUIET_S:-600}
 ANR_S=${TEST_ANR_S:-30}
+END_S=${TEST_END_S:-60}
 OUT=build/test-logs/on-device${WARM_START:+-warm}
 mkdir -p build/android build/test-logs
 rm -rf "$OUT" && mkdir -p "$OUT"
@@ -208,6 +213,39 @@ freeze_note() {
     "The app's log had no new line for $QUIET s, as in Godot's loading deadlock (godotengine/godot#125817, decision 98)." \
     "- The app froze $place at $(date -u +%H:%M:%S) UTC, $((SECONDS - start)) s after its start. Its threads: ${dumped:-none (the app had no process)}." \
     >> "$GITHUB_STEP_SUMMARY"
+}
+# app_end: after the result, the app's end (see the top): answers 1 when the app crashed as it quit. The crash log is
+# the run's own: logcat -c cleared it as the run began.
+app_end() {
+  local t0=$SECONDS f="$OUT/crash.txt" what thread world
+  until gone || [ $((SECONDS - t0)) -ge "$END_S" ]; do
+    sleep 1
+  done
+  "$ADB" logcat -b crash -d > "$f" 2>/dev/null
+  if grep -q -E "Fatal signal .*\(${PKG: -15}\)|>>> $PKG <<<" "$f"; then
+    what=$(grep -o -E "Abort message: '.*'" "$f" | head -1)
+    [ -n "$what" ] || what=$(grep -o -E "Fatal signal [0-9]+ \([A-Z]+\)" "$f" | head -1)
+    thread=$(grep -o -E "name: [^ ]+ +>>> $PKG <<<" "$f" | head -1 | awk '{print $2}')
+    echo "FAIL the app crashed as it quit, after its result${thread:+, in its thread $thread}: ${what:-a native crash}"
+    awk '/ #[0-9]+ pc / && !/bionic|libart/ && n < 12 {
+      sub(/^.* #/, "#"); sub(/ \(BuildId.*/, ""); sub(/\/data\/app\/.*\/lib\/[a-z0-9_]+\//, ""); print "    " $0; n++
+    }' "$f"
+    echo "its crash log: client/$f"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      world=$(grep -o -E "on-device: world [a-z]+" "$log" | tail -1 | awk '{print $3}')
+      printf '%s\n\n%s\n\n' "### The app crashed as it quit" \
+        "- After its result${world:+, in $(world_name "$world")}${thread:+, in its thread $thread}: ${what:-a native crash}. Its crash log: client/$f." \
+        >> "$GITHUB_STEP_SUMMARY"
+    fi
+    return 1
+  fi
+  rm -f "$f"
+  if gone; then
+    echo "the app ended $((SECONDS - t0)) s after its result, without a crash"
+  else
+    echo "::warning title=The app did not end::the app still runs $END_S s after its result: Godot's own end waits (its threads: client/$OUT/threads.txt)"
+    dump_threads
+  fi
 }
 # tell: a word for the app, in one of its files (tests/on_device.gd reads them as it starts): on-device-warm.txt, the
 # world of a warm second start, or on-device-worlds.txt, the worlds to check. Answers 0 when the app's file says so.
@@ -413,6 +451,7 @@ done
 echo "pictures in client/$OUT: $(ls "$OUT" | grep -c '\.png$')"
 "$ADB" shell rm -f /sdcard/agent-office-window.xml
 status=0
+app_end || status=1
 grep -q -E "on-device: [0-9]+ checks, 0 failed" "$log" || status=1
 # an error the app's own error log could not see (before its first scene, or in the engine's own messages); as
 # tests/run.sh, a script error fails the run even when the checks say 0 failed (it stops a check part way)

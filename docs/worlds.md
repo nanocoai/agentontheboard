@@ -272,7 +272,47 @@ harbour's palms and parasols or in the Summit's gala seats (the same two tests c
   on; the line tells that scene. Any touch ends it at once. On phones too; not in TV mode, whose camera always shows
   the whole club.
 - **Off.** With `office.features.idle_trips` false the club is as before: everyone where their presence puts them.
-  The office (Skyline Office too) never runs any of it.
+  The office (Skyline Office too) has its own life on the same plan (see "The office's life"), with no watch camera,
+  no line and no sharpness.
+
+## The office's life
+
+People in the office who are not working follow the same kind of plan (`LifePlan` with the sport `office`;
+`client/app/office/office_life.gd`, `OfficeLife`, which the director starts; `client/tests/test_life_plan.gd` and
+`test_office_life.gd` check it): a coffee, a talk in twos, lounge padel, a sketch at the whiteboard, the terrace, a
+smoke break, a rest at the desk. Who works stays at the desk and types, so real work stays in sight. Every screen
+works the plan out by itself from the office's id, the server's clock (slots of two minutes), each person's id and
+who is around or away; nothing is stored and the server sends nothing new. The local office and the Skyline Office
+run the same code, from the feed and the layout only.
+
+- **Who joins.** Who is `around` has the day's plan. Who is `away` has a calm one (`OfficeLife.AWAY`, the one place to
+  change it): mostly a rest or a nap at the desk, now and then a quiet talk or a coffee; their name stays dim with 💤.
+  Who is `working` or `offline` never joins: at the desk, typing or asleep. Nor does the viewer on their own screen
+  (they keep their desk), someone in a focus room or someone in the shop. Someone who starts working leaves at once:
+  a lounge game is called off, a smoke break ends, and they walk straight back to the desk and type.
+- **The scenes.** The plan's first two who practise play lounge padel on the court, game after game while the scene
+  lasts, and a third watches by the court's door. Talks are in twos only, on the lounge's bean bags, the sofa or the
+  window bench, the two facing each other; at most one two a place. A trip is a sketch at the whiteboard (two at most),
+  a coffee at the coffee bar, the terrace (level 5 and up, or a smoker; the others grump at the rope, then sit in the
+  sofa corner) or a smoke break (smokers only, in the smoking corner). A rest is at the own desk: idle, a sip, a look,
+  never typing; a nap is asleep with "Zzz…". At night (19:00 to 07:00 on the office's clock) only a rest, a quiet talk
+  or a nap. A place the office does not show (the local demo has no upper floor) or a full one gives a coffee, else a
+  rest at the desk. At most four walk at once (a lounge game starts where its two stand, with no walk onto the court).
+  No visits to desks: they would turn a working person from their work. Real work stays readable: a place right behind
+  the desk of someone who works is left out while they work (`OfficeLife.blocks`; in the studio the whiteboard and a
+  chair of the sofa corner stand behind desk 03, and on a phone held sideways their names would touch), and a line of
+  the life is said only where its bubble covers no working person's name on that screen, so the talk goes on without
+  words there (`OfficeLife.may_say`; on an upright phone that holds back most lines). `test_office_life.gd` measures
+  every place against every desk on a computer's screen and a phone's, upright and sideways.
+- **Real events first.** The life never counts as busy: an event, a beat, a meeting, a smack or a knock for someone in
+  it plays at once, from where they stand, and gives them back after. The smack for show over a long wait keeps its
+  own timing, but only a waiter who is not working swings it. Meetings about waits, focus rooms, the shop, hellos,
+  claps and the small beats at the desks are as before.
+- **No camera of its own.** The office has no watch camera and no line of the life: the front view and the phone's
+  corner view show the lounge, the coffee bar and the court already. TV mode is as before, with the life in it.
+- **Off.** With `office.features.idle_trips` false (or the test switch `--no-trips`) the office is as it was with the
+  flag off before the life: no life and no smack for show, everyone where their presence puts them. `ambient_banter`
+  false keeps the life's talks without words.
 
 ## The school (a place and a demo)
 

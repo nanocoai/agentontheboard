@@ -9,8 +9,8 @@ extends Control
 ## it says "(you)": a person finds themselves at once.
 ##
 ## There the names keep off each other too (apart): the people stand close together, on a phone closer still. A name that
-## would lie on another makes way a little (NamePlaces), with a point down to its head when it went up; when there is no
-## room for it, only its dot shows. The office's names stay over their heads.
+## would lie on another, or under someone else's speech bubble, makes way a little (NamePlaces), with a point down to its
+## head when it went up; when there is no room for it, only its dot shows. The office's names stay over their heads.
 
 signal pill_clicked(id: String)
 
@@ -133,18 +133,22 @@ func pill_shift(id: String) -> Vector2:
 
 
 ## The pills that show now, each one's box on screen (id -> Rect2, global) as the last frame placed it, or where it is
-## going: a world that keeps bubbles off the names can tell where they are (SportWorld.free_spot). `waiting`: also the
-## pills that wait while all the names are hidden for a moment (WorldHud: the world's start), and come back where they
-## are: a bubble said meanwhile is still up then.
-func shown_rects(waiting := false) -> Dictionary:
+## going: a world that keeps bubbles off the names can tell where they are (SportWorld.free_spot). A name that comes
+## back counts from its first frame on, though it is still see-through. `waiting`: also the pills that wait while all
+## the names are hidden for a moment (WorldHud: the world's start), and come back where they are: a bubble said
+## meanwhile is still up then. `ahead`: each box also over the way it goes in this long (s), as its person moves now.
+func shown_rects(waiting := false, ahead := 0.0) -> Dictionary:
 	var out := {}
 	for id: String in _pills:
 		var root := _pills[id]["root"] as Control
-		if (root.is_visible_in_tree() or waiting and root.visible and is_inside_tree()) and root.modulate.a > 0.5:
-			out[id] = root.get_global_rect()
-			var n: NamePlaces.Name = _places.names.get(id)
+		var n: NamePlaces.Name = _places.names.get(id)
+		var a := maxf(root.modulate.a, float(_pills[id]["alpha"])) if n != null and n.named else root.modulate.a
+		if (root.is_visible_in_tree() or waiting and root.visible and is_inside_tree()) and a > 0.5:
+			var box := root.get_global_rect()
 			if n != null:
-				out[id].position += (n.off - n.shift).round()
+				box.position += (n.off - n.shift).round()
+				box = box.merge(Rect2(box.position + n.speed * ahead, box.size))
+			out[id] = box
 	return out
 
 
@@ -400,8 +404,9 @@ func _keep_apart(delta: float) -> void:
 	_under = under
 
 
-## What a name that makes way does not go under when it can go elsewhere: the speech bubbles (each as [who says it, its
-## box]) and the HUD's cards.
+## What the names keep off, in this frame: the speech bubbles (each as [who says it, its box]), which no name but their
+## speaker's (and mine) stands under, and the HUD's cards, which a name that makes way does not go onto when it can go
+## elsewhere (NamePlaces.step).
 func _in_the_way() -> Array[Array]:
 	var from := get_global_rect().position
 	var now := Time.get_ticks_msec() / 1000.0

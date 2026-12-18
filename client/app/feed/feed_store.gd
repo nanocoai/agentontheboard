@@ -26,6 +26,9 @@ var _seen_ms := 0            ## the last frame, by the ticks
 var _seen_unix := 0.0        ## and by the device's own clock
 var _changed_ms := 0         ## when a snapshot, a section or an event last came in (ticks)
 var _odd_flags := {}         ## office.features names whose value was not true or false (feature(): said once)
+## The server's clock stands still at this time (unix s) while it is a number (now): a test plays a club's frames at one
+## moment, whatever the speed of the machine it runs on. NAN: it runs, as ever.
+var held := NAN
 
 
 func load_file(path: String) -> Error:
@@ -157,6 +160,8 @@ func score(id: String) -> Dictionary:
 ## Now, in unix seconds on the server's clock (the snapshot's generated_at plus the time since it arrived, also the time
 ## that the device slept). It never runs backwards before the next snapshot.
 func now() -> float:
+	if not is_nan(held):
+		return held
 	if _server_unix <= 0.0:
 		return Time.get_unix_time_from_system()
 	return _server_unix + (Time.get_ticks_msec() - _applied_ms) / 1000.0 + _slept

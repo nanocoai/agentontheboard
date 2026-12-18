@@ -6,15 +6,18 @@ extends RefCounted
 ## up, to the left or to the right, as near as it can, its own head still under it. Once a name has a place it keeps it
 ## while that place is free; it goes back, or to a nearer one, when there is room to spare there. It changes its side
 ## (side_of) once a second at most: while people walk past each other the two names may touch for a moment, they do not
-## jump about.
+## jump about. Nor does a name stand under someone else's speech bubble, which would hide it: it makes way for one as for
+## a name that has its place, also from its own place and as the bubble moves with its speaker, and the speaker's own
+## bubble is no matter; mine stays over its head whatever lies on it.
 ##
 ## When there is no room for all, the bots' names go first, then those of the people farthest away: the caller shows a
 ## dot, or the player's number, in their place. The ones that matter most (`must`: mine first, then the one at the ball,
 ## the one who is talking, the one pressed last) have the first choice and always stay.
 ##
 ## In each frame the caller says where every name on the screen would stand (of), then step() moves them. The places are
-## looked at again only when something has changed, LOOK_S apart at least; in between every name glides to its place. It
-## knows nothing of the world or its people, so a test can ask solve() about any crowd.
+## looked at again only when something has changed, LOOK_S apart at least (at once when a bubble lies on a name that
+## makes way for one: a person who starts to run gives no warning); in between every name glides to its place. It knows
+## nothing of the world or its people, so a test can ask solve() about any crowd.
 
 ## One person's name: what the caller says of it, and where it goes.
 class Name:
@@ -71,8 +74,7 @@ const AHEAD_S := 0.6       ## a new place is free now and for this long, as the 
 const FAR_STEP := 0.7      ## who is nearer changes only with this much (m)
 const TRIES := 4           ## how often the names are placed anew, the ones without room first
 const STICK := 0.5         ## what a way from the place it has now costs, against one from its own place
-const IN_THE_WAY := 14.0   ## what it costs to stand on something that may go again: another name's place, a card,
-const BUBBLE := 100.0      ## or a bubble, which would hide it: only when nothing else is free
+const IN_THE_WAY := 14.0   ## what it costs to stand on something that may go again: another name's place, a card
 const LOOK_S := 0.1        ## the places are looked at this often at most,
 const MOVED := 1.0         ## when a name's own place has moved this far (px)
 const PACE := 12.0         ## or goes this much faster or slower (px a second)
@@ -104,8 +106,8 @@ func of(id: String) -> Name:
 
 
 ## A frame later: every name nearer to its place (with no time gone, for a picture of one moment: at its place).
-## `screen`: what a name that makes way stays in; `soft`: gives the boxes that it does not go under when it can go
-## elsewhere, each as [whose bubble it is, or "" for a card, the box].
+## `screen`: what a name that makes way stays in; `soft`: gives the speech bubbles and the HUD's cards in this frame (as
+## solve() takes them), each as [whose bubble it is, or "" for a card, the box].
 func step(delta: float, screen: Rect2, soft := Callable()) -> void:
 	_clock += delta
 	var all: Array[Name] = []
@@ -133,13 +135,19 @@ func step(delta: float, screen: Rect2, soft := Callable()) -> void:
 				or n.speed.distance_to(n._seen_speed) > PACE:
 			_look = true
 	_frame += 1
-	if fresh or _clock >= _again or (_look and _clock - _looked >= LOOK_S):
+	var boxes: Array[Array] = []
+	if soft.is_valid():
+		boxes.assign(soft.call())
+	# someone else's bubble on a name that makes way for one (one that ran under it, or a bubble that came): at once
+	var covered := false
+	for n in all:
+		if n.named and n.must == 0 and _under(n, n.at(), boxes):
+			covered = true
+			break
+	if fresh or covered or _clock >= _again or (_look and _clock - _looked >= LOOK_S):
 		_looked = _clock
 		_look = false
 		_again = INF
-		var boxes: Array[Array] = []
-		if soft.is_valid():
-			boxes.assign(soft.call())
 		solve(all, boxes, screen, _clock)
 		for n in all:
 			n._seen = n.box
@@ -148,7 +156,17 @@ func step(delta: float, screen: Rect2, soft := Callable()) -> void:
 			if _clock - n.since < HOLD_S:
 				_again = minf(_again, n.since + HOLD_S)
 	for n in all:
+		if not n.named and n.here > 0.0 and (_under(n, n.at(), boxes) or _under(n, n.now(), boxes)):
+			n.here = 0.0   # a name that goes under a bubble on its way out goes at once: the bubble would hide it
 		_move(n, delta)
+
+
+## Whether someone else's bubble (one of `soft`, as step() gets them) lies on `box`, a place of `n`'s.
+static func _under(n: Name, box: Rect2, soft: Array[Array]) -> bool:
+	for o: Array in soft:
+		if o[0] != "" and o[0] != n.id and box.intersects(o[1]):
+			return true
+	return false
 
 
 ## A name glides to its place: it sets off and comes to rest softly (a spring that does not swing), and fades out and in.
@@ -202,13 +220,19 @@ static func draw_points(on: CanvasItem, names: Array) -> void:
 
 # --- the places -------------------------------------------------------------------------------------------------------
 
-## Gives each of `names` its place (off, named, since) at the time `now` (s). `soft` are boxes that a name does not move
-## onto when it can go elsewhere, each as [whose bubble it is, or "" for a card, the box]; `screen` is what a name that
-## makes way stays in.
+## Gives each of `names` its place (off, named, since) at the time `now` (s). `soft` are the speech bubbles, which no name
+## but their speaker's (and mine) stands under, and the cards, which a name does not move onto when it can go elsewhere:
+## each as [whose bubble it is, or "" for a card, the box]; `screen` is what a name that makes way stays in.
 static func solve(names: Array[Name], soft: Array[Array], screen: Rect2, now: float) -> void:
+	var by_id := {}
 	for n in names:
 		if absf(n.far - n._rank) > FAR_STEP:
 			n._rank = n.far
+		by_id[n.id] = n
+	var boxes: Array[Array] = []   # each also with how fast it moves: a bubble as its speaker's name
+	for o: Array in soft:
+		var whose: Name = by_id.get(o[0])
+		boxes.append([o[0], o[1], whose.speed if whose != null else Vector2.ZERO])
 	# One after the other: the ones that matter most, then the nearest people first, then the bots. Who finds no room
 	# goes before the others in another try; the try that leaves the fewest without a name counts.
 	var order := names.duplicate()
@@ -217,7 +241,7 @@ static func solve(names: Array[Name], soft: Array[Array], screen: Rect2, now: fl
 	var fewest := INF
 	for t in TRIES:
 		order.sort_custom(_before)
-		var without := _in_turn(order, soft, screen, now)
+		var without := _in_turn(order, boxes, screen, now)
 		if without.size() < fewest:
 			fewest = without.size()
 			best = _state(order)
@@ -293,17 +317,28 @@ static func _place(n: Name, taken: Array[Name], later: Array, soft: Array[Array]
 			near.append(box)
 			soon.append(box.merge(Rect2(box.position + by * SOON_S, box.size)))
 			ahead.append(way)
-	var stays := n.named and may.grow(1.0).has_point(n.off) and not _meets(n.at().grow(-TOUCH), soon)
+	var bubbles: Array[Rect2] = []    # the others' bubbles (but for mine) over the way they go in the next moment,
+	var bubbles_ahead: Array[Rect2] = []   # and in a little more than that: not even touched
+	for o: Array in soft:
+		if o[0] != "" and o[0] != n.id and n.must < 2:
+			var box: Rect2 = o[1]
+			var by: Vector2 = (o[2] if o.size() > 2 else Vector2.ZERO) - n.speed
+			var way := box.merge(Rect2(box.position + by * AHEAD_S, box.size))
+			if way.intersects(reach):
+				bubbles.append(box.merge(Rect2(box.position + by * SOON_S, box.size)))
+				bubbles_ahead.append(way)
+	var stays := n.named and may.grow(1.0).has_point(n.off) and not _meets(n.at().grow(-TOUCH), soon) \
+			and not _meets(n.at(), bubbles)
 	if stays and n.off == Vector2.ZERO:
 		return true
 	var loose: Array[Rect2] = []      # what may go again: the names that come later, at the places they have now
 	for o: Name in later:
 		if o.named and o.at().intersects(reach):
 			loose.append(o.at())
-	var cover: Array[Array] = []      # and bubbles and cards: [the box, what it costs to stand on it]
+	var cover: Array[Array] = []      # and the cards: [the box, what it costs to stand on it]
 	for o: Array in soft:
-		if o[0] != n.id and (o[1] as Rect2).intersects(reach):
-			cover.append([o[1], BUBBLE if o[0] != "" else IN_THE_WAY])
+		if o[0] == "" and (o[1] as Rect2).intersects(reach):
+			cover.append([o[1], IN_THE_WAY])
 	var held := now - n.since < HOLD_S
 	var pushes := n.must > 0 or n._first
 	if stays or not (n.named or pushes):
@@ -312,17 +347,21 @@ static func _place(n: Name, taken: Array[Name], later: Array, soft: Array[Array]
 			return false
 		var all := ahead.duplicate()
 		all.append_array(loose)
+		all.append_array(bubbles_ahead)
 		var nearer: Variant = _nearest(n, all, [], cover, may, screen, GAP + ROOM, _way(n.off) - NEARER if n.named else INF, held)
 		if nearer != null:
 			_go(n, nearer, now)
 		return n.named
 	held = held and n.named
+	ahead.append_array(bubbles_ahead)
+	near.append_array(bubbles)
 	for list: Array[Rect2] in [ahead, near]:   # free for a moment to come, or at least now
 		var to: Variant = _nearest(n, list, loose, cover, may, screen, GAP, INF, held)
 		if to != null:
 			_go(n, to, now)
 			return true
-	if held or n.must > 0:   # (a name that changed its side a moment ago stays, also on another, until it may again)
+	# (a name that changed its side a moment ago stays, also on another, until it may again; not under a bubble)
+	if n.must > 0 or held and not _meets(n.at(), bubbles):
 		n.named = true
 		return true
 	n.named = false
@@ -345,8 +384,8 @@ static func _way(off: Vector2) -> float:
 
 ## The nearest place for a name (how far from its own), `room` away from all of `hard`, or null: its own, or over, under
 ## or beside what is in the way; within `may`, on the screen, and nearer than `most`. A place on one of `loose` counts
-## as farther, and so does one under a bubble or a card (`cover`; not its own place), and one far from the place it has
-## now. With `held` it keeps to the side it is on.
+## as farther, and so does one on a card (`cover`; not its own place), and one far from the place it has now. With
+## `held` it keeps to the side it is on.
 static func _nearest(n: Name, hard: Array, loose: Array, cover: Array[Array], may: Rect2, screen: Rect2, room: float,
 		most: float, held: bool) -> Variant:
 	var xs := PackedFloat32Array([0.0, n.off.x])

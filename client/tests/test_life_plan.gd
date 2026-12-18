@@ -16,7 +16,11 @@ extends Node
 ## only the class's own places, each with its room, its seats each one child's; talks in twos only, two twos a place at
 ## most; the teacher (busy) out; after school hours the room calm (a rest, a quiet talk, a book) and nobody naps; no
 ## sharpness at all; what the class practised most, said in the class's own order, from school hours only; its lines
-## short and kind, with no number.
+## short and kind, with no number. The office's plan (for who does not work): the same on every screen, from a fresh
+## app, mid-slot and in another order, and as the second version has it; only the office's places; lounge padel with
+## two players and at most one who watches; talks in twos only, one two a place; who is away (calm) only rests, naps,
+## talks or has a coffee; outside office hours a rest, a quiet talk or a nap, with no padel and no trip; no sharpness;
+## the calm list changes nothing in other worlds; the plan is quick.
 ## A scene (test_life_plan.tscn): WorldWords reads the feed (an autoload). After an import:
 ##   Godot --headless --path client res://tests/test_life_plan.tscn
 
@@ -59,6 +63,36 @@ const CLASS_TALLY := {"bunny": 43, "draw": 2, "explain": 31, "jumps": 71, "keys"
 	"write": 114}
 const CLASS_PLACES := ["class", "talk", "trip", "rest"]
 const SCHOOL_NOT_SAID := ["coin", "xp ", "point", "score", "winner", "loser", "sharp", "rank", "first place", "office", "agent"]
+const OFFICE := "harbour-studio"
+const OFFICE_BASE := 1894010400 / 120      ## the slot of 2030-01-07T10:00:00Z (11:00 on the office's clock: OFFSET)
+const STAFF := ["ada", "ben", "cleo", "dov", "eve", "finn", "gus", "ivy", "jay", "kit", "lou", "mo"]
+const AWAY := ["eve", "lou"]                ## who is away there: the calm mix by day
+## The office's scenes from the second version: [who, slots after OFFICE_BASE, calm, kind, first slot after
+## OFFICE_BASE, length, key, trip, talk].
+const OFFICE_SCENES := [
+	["ada", 0, false, "rest", 0, 2, 21044562, "sketch", "lounge"],
+	["eve", 0, true, "rest", -2, 3, 21044560, "coffee", "nook"],
+	["eve", 5, false, "talk", 4, 2, 21044568, "terrace", "sofa"],
+	["eve", 12, true, "nap", 12, 2, 21044578, "sketch", "sofa"],
+	["ivy", 5, false, "practise", 4, 3, 21044570, "terrace", "sofa"],
+	["lou", 13, true, "nap", 12, 2, 21044578, "terrace", "lounge"],
+	["lou", 22, true, "rest", 20, 3, 21044592, "smoke", "sofa"],
+	["mo", 270, false, "talk", 270, 2, 21044923, "terrace", "sofa"],
+]
+## The office's places from the second version, with AWAY calm: [slots after OFFICE_BASE, the lounge padel (its two,
+## then who watches), everyone's place (id:court:seat, id:watch, id:talk_<place>:<pair>/<seat>, id:trip_<trip>, id:rest,
+## id:nap)]. +240 is 19:00 on the office's clock, after office hours.
+const OFFICE_PLANS := [
+	[0, "ben,gus", "ada:rest ben:court:0 cleo:rest dov:talk_sofa:0/1 eve:rest finn:trip_sketch gus:court:1 ivy:trip_terrace jay:rest kit:rest lou:talk_sofa:0/0 mo:trip_smoke"],
+	[1, "ben,gus,ivy", "ada:rest ben:court:0 cleo:rest dov:talk_sofa:0/1 eve:talk_lounge:0/1 finn:trip_sketch gus:court:1 ivy:watch jay:rest kit:talk_lounge:0/0 lou:talk_sofa:0/0 mo:trip_coffee"],
+	[2, "gus,ivy,ada", "ada:watch ben:trip_terrace cleo:trip_sketch dov:trip_smoke eve:talk_lounge:0/0 finn:rest gus:court:0 ivy:court:1 jay:rest kit:rest lou:rest mo:talk_lounge:0/1"],
+	[5, "ada,finn,ivy", "ada:court:0 ben:trip_sketch cleo:trip_terrace dov:trip_coffee eve:nap finn:court:1 gus:rest ivy:watch jay:trip_terrace kit:trip_smoke lou:trip_coffee mo:trip_coffee"],
+	[13, "ben,finn", "ada:talk_lounge:0/1 ben:court:0 cleo:rest dov:rest eve:nap finn:court:1 gus:rest ivy:trip_coffee jay:trip_sketch kit:talk_lounge:0/0 lou:nap mo:trip_coffee"],
+	[40, "finn,mo", "ada:trip_sketch ben:rest cleo:talk_sofa:0/1 dov:rest eve:rest finn:court:0 gus:talk_sofa:0/0 ivy:trip_sketch jay:trip_coffee kit:trip_terrace lou:rest mo:court:1"],
+	[240, "", "ada:rest ben:nap cleo:rest dov:nap eve:talk_sofa:0/1 finn:nap gus:rest ivy:nap jay:rest kit:talk_sofa:0/0 lou:rest mo:rest"],
+	[270, "", "ada:nap ben:nap cleo:talk_sofa:0/1 dov:nap eve:talk_nook:0/0 finn:rest gus:rest ivy:rest jay:talk_sofa:0/0 kit:nap lou:nap mo:talk_nook:0/1"],
+]
+const OFFICE_PLACES := ["court", "watch", "talk", "trip", "rest", "nap"]
 
 var checks := 0
 var failed := 0
@@ -84,6 +118,7 @@ func _run() -> void:
 	_speed()
 	_soccer()
 	_school()
+	_office()
 	_penalties()
 	_keepups_sprints()
 	print("test_life_plan: %d checks, %s" % [checks, "ok" if failed == 0 else "%d failed" % failed])
@@ -109,6 +144,10 @@ func _class_plan() -> LifePlan:
 	return LifePlan.new(CLASS, 0.0, "school")
 
 
+func _office_plan() -> LifePlan:
+	return LifePlan.new(OFFICE, OFFSET, "office")
+
+
 ## A plan's places as the second version writes them (CLASS_PLANS).
 static func _short(pl: Dictionary) -> String:
 	var people: Dictionary = pl["people"]
@@ -120,6 +159,8 @@ static func _short(pl: Dictionary) -> String:
 		match String(sc["place"]):
 			"class":
 				out.append("%s:%s:%d" % [id, sc["spot"], sc["seat"]])
+			"court":
+				out.append("%s:court:%d" % [id, sc["seat"]])
 			"talk":
 				out.append("%s:talk_%s:%d/%d" % [id, sc["talk"], sc["pair"], sc["seat"]])
 			"trip":
@@ -697,6 +738,128 @@ func _school() -> void:
 	var per_plan := (Time.get_ticks_usec() - t0) / 20.0 / 1000.0
 	print("class plan: %.2f ms a plan of 30 children" % per_plan)
 	_check(per_plan < 5.0, "the class's plan is quick (%.2f ms)" % per_plan)
+
+
+func _office() -> void:
+	var p := _office_plan()
+	for g: Array in OFFICE_SCENES:
+		var sc := p.scene_at(String(g[0]), OFFICE_BASE + int(g[1]), bool(g[2]))
+		_check(String(sc["kind"]) == g[3] and int(sc["first"]) == OFFICE_BASE + int(g[4]) and int(sc["length"]) == g[5]
+			and int(sc["key"]) == g[6] and String(sc["drill"]) == "padel" and String(sc["trip"]) == g[7]
+			and String(sc["talk"]) == g[8], "the office: %s at +%d: the second version's scene (got %s)" % [g[0], g[1], sc])
+	for g: Array in OFFICE_PLANS:
+		var pl := p.plan(STAFF, OFFICE_BASE + int(g[0]), [], AWAY)
+		var got := _short(pl)
+		_check(got == String(g[2]) and ",".join(PackedStringArray(pl["padel"])) == String(g[1]),
+			"the office at +%d: the second version's places (got %s; padel %s)" % [g[0], got, pl["padel"]])
+	_check(p.is_night(OFFICE_BASE - 121) and not p.is_night(OFFICE_BASE - 120) and not p.is_night(OFFICE_BASE + 239)
+		and p.is_night(OFFICE_BASE + 240), "the office's night is outside office hours: 07:00 to 19:00 on its clock")
+	# the same from a fresh app, mid-slot, with the people (and who is away) in another order
+	var shuffled: Array = STAFF.duplicate()
+	shuffled.reverse()
+	var away: Array = AWAY.duplicate()
+	away.reverse()
+	var differ := 0
+	for k in 90:
+		var s := OFFICE_BASE + k * 3
+		var late := LifePlan.slot_at(s * 120.0 + 61.5)
+		if var_to_str(p.plan(STAFF, s, [], AWAY)) != var_to_str(_office_plan().plan(shuffled, late, [], away)):
+			differ += 1
+	_check(differ == 0, "the office's plan is the same from a fresh app, mid-slot, in another order (%d differ)" % differ)
+	# many slots, two offices: only the office's places; two on the court and at most one who watches; twos only
+	var many: Array = []
+	for i in 28:
+		many.append("staff%02d" % i)
+	var many_away: Array = many.slice(20)
+	var bad := PackedStringArray()
+	var seen := {}
+	var calm_kinds := {}
+	var night_kinds := {}
+	for k in 720:
+		var s := OFFICE_BASE - 120 + k * 2
+		var big := k % 2 == 0
+		var pl := p.plan(many if big else STAFF, s, [], many_away if big else AWAY)
+		var people: Dictionary = pl["people"]
+		var padel: Array = pl["padel"]
+		var court := 0
+		var watch := 0
+		var at_talk := {}
+		if not (pl["court"] as Dictionary).is_empty():
+			bad.append("a club's court at %d" % s)
+		for id: Variant in people:
+			var sc: Dictionary = people[id]
+			var place := String(sc["place"])
+			var quiet := bool(sc["calm"])
+			seen[place + ("_" + String(sc["trip"]) if place == "trip" else "")] = true
+			if not OFFICE_PLACES.has(place):
+				bad.append("%s %s at %d" % [id, place, s])
+			if bool(sc["night"]):
+				night_kinds[String(sc["kind"])] = true
+				if place in ["court", "watch", "trip"]:
+					bad.append("%s %s after office hours at %d" % [id, place, s])
+			elif quiet:
+				calm_kinds[String(sc["kind"])] = true
+				if place in ["court", "watch"] or (place == "trip" and String(sc["trip"]) != "coffee"):
+					bad.append("%s is away but %s at %d" % [id, place, s])
+			if quiet != ((many_away if big else AWAY) as Array).has(id):
+				bad.append("%s's calm at %d" % [id, s])
+			match place:
+				"court":
+					court += 1
+					if padel.find(id) != int(sc["seat"]) or int(sc["seat"]) > 1 or sc["with"] != [padel[1 - int(sc["seat"])]]:
+						bad.append("%s on the court at %d: %s" % [id, s, sc])
+				"watch":
+					watch += 1
+					if padel.find(id) != 2 or int(sc["seat"]) != 2 or sc["with"] != padel.slice(0, 2):
+						bad.append("%s watches at %d: %s" % [id, s, sc])
+				"talk":
+					var with: Array = sc["with"]
+					var other: Dictionary = people.get(with[0], {}) if with.size() == 1 else {}
+					if with.size() != 1 or other.get("with", []) != [id] or other.get("talk") != sc["talk"] \
+							or int(other.get("seat", -1)) != 1 - int(sc["seat"]) or int(sc["pair"]) != 0 \
+							or not LifePlan.OFFICE_TALKS.has(String(sc["talk"])):
+						bad.append("%s talks with %s at %d" % [id, with, s])
+					at_talk[sc["talk"]] = int(at_talk.get(sc["talk"], 0)) + 1
+				"trip":
+					if not LifePlan.OFFICE_TRIPS.has(String(sc["trip"])):
+						bad.append("%s's trip %s at %d" % [id, sc["trip"], s])
+			if place != "court" and place != "watch" and place != "talk" and not (sc["with"] as Array).is_empty():
+				bad.append("%s with %s at %d" % [id, sc["with"], s])
+		if not (court == 0 and padel.is_empty() or court == 2 and padel.size() == 2 + watch) or watch > 1:
+			bad.append("padel of %d and %d who watch at %d: %s" % [court, watch, s, padel])
+		for t: Variant in at_talk:
+			if int(at_talk[t]) != 2:
+				bad.append("a talk of %d at %s at %d" % [at_talk[t], t, s])
+	_check(bad.is_empty(), "the office: its own places, two on the court and one who watches, twos only (%s)"
+		% ", ".join(bad.slice(0, 6)))
+	for want: String in ["court", "watch", "talk", "rest", "nap", "trip_sketch", "trip_coffee", "trip_terrace", "trip_smoke"]:
+		_check(seen.has(want), "the office's day has %s now and then" % want)
+	_check(calm_kinds.keys().all(func(k: String) -> bool: return LifePlan.OFFICE_CALM_KINDS.has(k))
+		and calm_kinds.size() == LifePlan.OFFICE_CALM_KINDS.size(),
+		"who is away rests, naps, talks or has a coffee, and nothing else by day (%s)" % [calm_kinds.keys()])
+	_check(night_kinds.keys().all(func(k: String) -> bool: return LifePlan.NIGHT_KINDS.has(k)) and night_kinds.has("nap"),
+		"outside office hours: a rest, a quiet talk or a nap (%s)" % [night_kinds.keys()])
+	# who is busy is out of it; the calm list changes nothing in other worlds; nothing in the office is counted
+	var busy_out := p.plan(STAFF, OFFICE_BASE + 5, ["ada", "ivy"], AWAY)
+	_check(not (busy_out["people"] as Dictionary).has("ada") and not var_to_str(busy_out["padel"]).contains('"ivy"'),
+		"who is busy is out of the office's plan")
+	var club := _plan()
+	var same := 0
+	for k in 30:
+		same += int(var_to_str(club.plan(PEOPLE, BASE + k)) == var_to_str(_plan().plan(PEOPLE, BASE + k, [], ["alice", "bob"])))
+		same += int(var_to_str(_class_plan().plan(KIDS, CLASS_BASE + k)) == var_to_str(_class_plan().plan(KIDS, CLASS_BASE + k, [], ["mia"])))
+	_check(same == 60, "a calm list changes nothing in a club or a classroom (%d of 60 the same)" % same)
+	var none := 0
+	for id: String in STAFF:
+		for at: float in [OFFICE_BASE * 120.0, (OFFICE_BASE + 400) * 120.0 + 59.0]:
+			none += int(p.sharpness(id, at) != 0.0) + p.dots(id, at) + p.practised_today(id, at)
+	_check(none == 0, "nobody in the office has sharpness, dots or a count of practice")
+	var t0 := Time.get_ticks_usec()
+	for k in 20:
+		p.plan(many, OFFICE_BASE + 1000 + k, [], many_away)
+	var per_plan := (Time.get_ticks_usec() - t0) / 20.0 / 1000.0
+	print("office plan: %.2f ms a plan of 28 people" % per_plan)
+	_check(per_plan < 5.0, "the office's plan is quick (%.2f ms)" % per_plan)
 
 
 func _penalties() -> void:

@@ -31,6 +31,12 @@ extends RefCounted
 ## night is after school hours (SCHOOL_FROM to SCHOOL_TO on the world's clock): the room is calm, with a rest at the
 ## desk, a quiet talk or a book (CALM_KINDS), and nobody naps. The class has no sharpness at all: nothing about a child
 ## is counted or ranked (sharpness, dots and practised_today are 0 there).
+## The office's plan (sport "office": _office_plan) is for who does not work (OfficeLife.joins): who practises plays
+## lounge padel (two, and a third watches), a trip is a sketch at the whiteboard, a coffee, the terrace or a smoke break
+## (OFFICE_TRIPS), and talks are in twos at the office's three corners (OFFICE_TALKS, one two each). Its night is outside
+## office hours (OFFICE_FROM to OFFICE_TO on its clock): a rest, a quiet talk or a nap. Who is calm (the plan's `calm`:
+## people away) has a quiet mix by day too (OFFICE_CALM_KINDS: mostly a rest or a nap at the desk, now and then a quiet
+## talk or a coffee). The office has no sharpness either: nothing there is counted.
 
 const SLOT_S := 120
 const DAY_S := 86400
@@ -79,6 +85,19 @@ const CALM_KINDS := ["rest", "talk", "read"]
 const CALM_WEIGHTS := [3, 2, 2]
 ## The class's practice places in the order the whiteboard says them (most_practised).
 const CLASS_ORDER := ["read", "write", "explain", "paint", "draw", "plant", "bunny", "keys", "jumps"]
+## The office's (sport "office"): its one practice (lounge padel), its trips (a sketch at the whiteboard, a coffee, the
+## terrace, a smoke break) and its places to talk (the lounge's bean bags, the sofa corner, the reading nook's bench).
+const OFFICE_DRILLS := ["padel"]
+const OFFICE_TRIPS := ["sketch", "coffee", "terrace", "smoke"]
+const OFFICE_TALKS := ["lounge", "sofa", "nook"]
+const OFFICE_PAIRS := 1           ## twos that talk at one of the office's places
+const PADEL_MOST := 2             ## two play lounge padel; the next one who wants to watches
+const OFFICE_FROM := 7 * 60       ## office hours, in minutes of the office's day: its night is the rest
+const OFFICE_TO := 19 * 60
+## By day, who is calm (people away: OfficeLife.AWAY) rests or naps at the desk, and now and then has a quiet talk or
+## a coffee.
+const OFFICE_CALM_KINDS := ["rest", "talk", "nap", "coffee"]
+const OFFICE_CALM_WEIGHTS := [3, 2, 2, 1]
 const DOT_SLOTS := 24             ## slots of fresh practice for one dot of sharpness
 const MOST := 5.0
 const MASK := 0x7fffffff
@@ -87,7 +106,7 @@ const M2 := 0x27d4eb2d
 
 var world_id := ""
 var offset_s := 0                  ## the world's clock: seconds ahead of UTC
-var sport := "padel"               ## the world's: its drills, trips and talks ("soccer", "school"; else the padel club's)
+var sport := "padel"               ## the world's: its drills, trips and talks ("soccer", "school", "office"; else the padel club's)
 var _seeds: Dictionary = {}        ## id -> its seed (seed_of)
 var _sharp: Dictionary = {}        ## "id@slot" -> sharpness
 var _today: Dictionary = {}        ## "id@slot" -> practices today (practised_today)
@@ -105,6 +124,8 @@ func _drills() -> Array:
 			return SOCCER_DRILLS
 		"school":
 			return SCHOOL_DRILLS
+		"office":
+			return OFFICE_DRILLS
 	return DRILLS
 
 
@@ -114,6 +135,8 @@ func _trips() -> Array:
 			return SOCCER_TRIPS
 		"school":
 			return SCHOOL_TRIPS
+		"office":
+			return OFFICE_TRIPS
 	return TRIPS
 
 
@@ -123,6 +146,8 @@ func _talks() -> Array:
 			return SOCCER_TALKS
 		"school":
 			return SCHOOL_TALKS
+		"office":
+			return OFFICE_TALKS
 	return TALKS
 
 
@@ -163,11 +188,13 @@ func day_of(slot: int) -> int:
 
 
 ## Whether a slot is in the world's night: 23:00 to 07:00 on its clock; in the classroom, after school hours (before
-## SCHOOL_FROM or from SCHOOL_TO), when the room is calm.
+## SCHOOL_FROM or from SCHOOL_TO), when the room is calm; in the office, outside office hours (OFFICE_FROM to OFFICE_TO).
 func is_night(slot: int) -> bool:
 	var m := minute_of_day(slot)
 	if sport == "school":
 		return m < SCHOOL_FROM or m >= SCHOOL_TO
+	if sport == "office":
+		return m < OFFICE_FROM or m >= OFFICE_TO
 	return m >= NIGHT_FROM or m < NIGHT_TO
 
 
@@ -177,9 +204,9 @@ func mood(id: String, slot: int) -> String:
 
 
 ## What a person does in a slot: {kind (practise, talk, around, rest; at night rest, talk, nap; in the classroom after
-## school rest, talk, read), first (the scene's first slot), length (slots), key (the scene's number), night, drill,
-## trip, talk (the place of a talk)}.
-func scene_at(id: String, slot: int) -> Dictionary:
+## school rest, talk, read; for who is `calm` in the office, by day rest, talk, nap, coffee), first (the scene's first
+## slot), length (slots), key (the scene's number), night, drill, trip, talk (the place of a talk)}.
+func scene_at(id: String, slot: int, calm := false) -> Dictionary:
 	var sd := seed_of(id)
 	var u := slot + sd % BLOCK
 	var block := floori(float(u) / BLOCK)
@@ -197,6 +224,8 @@ func scene_at(id: String, slot: int) -> Dictionary:
 		kind = String(CALM_KINDS[_weighted(CALM_WEIGHTS, mix(sd, key, 3))])
 	elif night:
 		kind = String(NIGHT_KINDS[_weighted(NIGHT_WEIGHTS, mix(sd, key, 3))])
+	elif calm and sport == "office":
+		kind = String(OFFICE_CALM_KINDS[_weighted(OFFICE_CALM_WEIGHTS, mix(sd, key, 3))])
 	else:
 		kind = String(DAY_KINDS[_weighted(WEIGHTS[mood(id, slot)], mix(sd, key, 4))])
 	var drills := _drills()
@@ -223,8 +252,9 @@ static func _weighted(weights: Array, r: int) -> int:
 ## rest, nap) and who is with them (with: the others on the court, or at the same talk), court: court_of}. `people` are
 ## the world's people and bots (their order does not matter); `busy` are left out (a match's players). In the soccer
 ## club who practises is on the pitch instead (pen, pass, keepup, sprint; or footwork), and the plan has its `pitch`
-## (pitch_of); its court is {}. The classroom's is _class_plan's.
-func plan(people: Array, slot: int, busy: Array = []) -> Dictionary:
+## (pitch_of); its court is {}. The classroom's is _class_plan's, the office's _office_plan's (`calm`: who of the people
+## is away there; in no other world does it change anything).
+func plan(people: Array, slot: int, busy: Array = [], calm: Array = []) -> Dictionary:
 	var ids: Array[String] = []
 	for p: Variant in people:
 		var id := String(p)
@@ -233,6 +263,8 @@ func plan(people: Array, slot: int, busy: Array = []) -> Dictionary:
 	ids.sort()
 	if sport == "school":
 		return _class_plan(ids, slot)
+	if sport == "office":
+		return _office_plan(ids, slot, calm)
 	var out := {}
 	var keen: Array[String] = []
 	var talks := {}   # talk place -> its people
@@ -346,15 +378,65 @@ static func _full(room: Dictionary, spot: String) -> bool:
 	return CLASS_MOST.has(spot) and (room.get(spot, []) as Array).size() >= int(CLASS_MOST[spot])
 
 
-## The class's talks, in twos only: at each place of SCHOOL_TALKS up to TALK_PAIRS twos. In the plan's order (`talkers`)
-## each one joins someone alone at the place they wish for, else starts a two there while it has room. Then those still
-## alone (and who wished for a full place) go to each other in the plan's order: the later one to the earlier one's
-## place (one with no place yet starts at the first place with room from their wish). Who is still alone rests at their
-## desk: nobody talks alone. Sets place "talk", talk (the place), pair (the two's number there), seat (0 or 1) and with
-## (the other).
-func _pairs(talkers: Array[String], out: Dictionary) -> void:
+## The office's places in a slot (plan, sport "office") for who is in its life (`ids`: who does not work,
+## OfficeLife.joins; `calm`: who of them is away, with the calm mix by day). Who practises plays lounge padel: the first
+## two in the plan's order (whose scene began first, then by id) on the court, and the next one watches (a scene of
+## padel needs two: one alone, and who comes after the third, take their trip). Who talks talks in twos at the office's
+## three places, one two each (_pairs; who stays alone rests at their desk); who goes around has a trip (a calm
+## person's coffee is one too); the others rest or nap at their desks. Sets each one's place (court, watch, talk, trip,
+## rest, nap), calm, and on the court and beside it their seat (0, 1; 2 who watches) and who is with them. {slot,
+## people, court: {}, padel: the court's two, then who watches; [] without a game}.
+func _office_plan(ids: Array[String], slot: int, calm: Array) -> Dictionary:
+	var out := {}
+	var keen: Array[String] = []
+	var talkers: Array[String] = []
+	for id in ids:
+		var quiet := calm.has(id)
+		var sc := scene_at(id, slot, quiet)
+		sc["with"] = []
+		sc["calm"] = quiet
+		sc["place"] = "rest"
+		out[id] = sc
+		match String(sc["kind"]):
+			"practise":
+				keen.append(id)
+			"talk":
+				talkers.append(id)
+			"around":
+				sc["place"] = "trip"
+			"coffee":
+				sc["place"] = "trip"
+				sc["trip"] = "coffee"
+			"nap":
+				sc["place"] = "nap"
+	var first := func(a: String, b: String) -> bool:
+		var fa := int(out[a]["first"])
+		var fb := int(out[b]["first"])
+		return fa < fb or (fa == fb and a < b)
+	keen.sort_custom(first)
+	talkers.sort_custom(first)
+	var padel: Array = keen.slice(0, PADEL_MOST + 1) if keen.size() >= PADEL_MOST else []
+	for i in keen.size():
+		var sc: Dictionary = out[keen[i]]
+		if i >= padel.size():
+			sc["place"] = "trip"
+			continue
+		sc["place"] = "court" if i < PADEL_MOST else "watch"
+		sc["seat"] = i
+		sc["with"] = _others(padel.slice(0, PADEL_MOST), keen[i])
+	_pairs(talkers, out, OFFICE_TALKS, OFFICE_PAIRS)
+	return {"slot": slot, "people": out, "court": {}, "padel": padel}
+
+
+## The talks, in twos only: at each of `places` (the class's SCHOOL_TALKS, the office's OFFICE_TALKS) up to `most`
+## twos. In the plan's order (`talkers`) each one joins someone alone at the place they wish for, else starts a two there
+## while it has room. Then those still alone (and who wished for a full place) go to each other in the plan's order: the
+## later one to the earlier one's place (one with no place yet starts at the first place with room from their wish). Who
+## is still alone rests at their desk: nobody talks alone. Sets place "talk", talk (the place), pair (the two's number
+## there), seat (0 or 1) and with (the other).
+func _pairs(talkers: Array[String], out: Dictionary, places: Array = SCHOOL_TALKS, most := TALK_PAIRS) -> void:
 	var twos := {}   # place -> its twos: [[id] or [id, id]]
-	for t: String in SCHOOL_TALKS:
+	for t: String in places:
 		twos[t] = []
 	var alone: Array[String] = []   # who wished for a full place
 	for id in talkers:
@@ -366,11 +448,11 @@ func _pairs(talkers: Array[String], out: Dictionary) -> void:
 				break
 		if not open.is_empty():
 			open.append(id)
-		elif list.size() < TALK_PAIRS:
+		elif list.size() < most:
 			list.append([id])
 		else:
 			alone.append(id)
-	for t: String in SCHOOL_TALKS:
+	for t: String in places:
 		for two: Array in twos[t]:
 			if two.size() == 1:
 				alone.append(String(two[0]))
@@ -383,7 +465,7 @@ func _pairs(talkers: Array[String], out: Dictionary) -> void:
 		_leave(twos, b)
 		var two := _two_of(twos, a)
 		if two.is_empty():
-			var t := _room_for(twos, String(out[a]["talk"]))
+			var t := _room_for(twos, String(out[a]["talk"]), places, most)
 			if t.is_empty():
 				continue
 			two = [a]
@@ -391,7 +473,7 @@ func _pairs(talkers: Array[String], out: Dictionary) -> void:
 		two.append(b)
 	if i < alone.size():
 		_leave(twos, alone[i])
-	for t: String in SCHOOL_TALKS:
+	for t: String in places:
 		var list: Array = twos[t]
 		for k in list.size():
 			var two: Array = list[k]
@@ -425,12 +507,12 @@ static func _leave(twos: Dictionary, id: String) -> void:
 				return
 
 
-## The first place from `wish` on (SCHOOL_TALKS' order) with room for one more two, or "".
-static func _room_for(twos: Dictionary, wish: String) -> String:
-	var k := maxi(0, SCHOOL_TALKS.find(wish))
-	for j in SCHOOL_TALKS.size():
-		var t := String(SCHOOL_TALKS[(k + j) % SCHOOL_TALKS.size()])
-		if (twos[t] as Array).size() < TALK_PAIRS:
+## The first place from `wish` on (in the order of `places`) with room for one more two (`most` a place), or "".
+static func _room_for(twos: Dictionary, wish: String, places: Array = SCHOOL_TALKS, most := TALK_PAIRS) -> String:
+	var k := maxi(0, places.find(wish))
+	for j in places.size():
+		var t := String(places[(k + j) % places.size()])
+		if (twos[t] as Array).size() < most:
 			return t
 	return ""
 
@@ -694,9 +776,9 @@ static func drill_point(drill: String, r: int, lift := 0) -> Array:
 ## How sharp a person is at a time: 0.0 to MOST, one for every DOT_SLOTS slots of fresh practice. A practice counts by
 ## what is left of its day: in full just now, half after 12 hours, nothing after a day. From the person's own scenes
 ## only, so every screen has the same number at the same time, however long its app was open. Bots have none, and
-## nobody in the classroom has any: nothing about a child is counted.
+## nobody in the classroom or the office has any: nothing about a child is counted, nor anything in the office.
 func sharpness(id: String, unix: float) -> float:
-	if id.is_empty() or id.begins_with("bot:") or sport == "school":
+	if id.is_empty() or id.begins_with("bot:") or sport in ["school", "office"]:
 		return 0.0
 	var now := slot_at(unix)
 	var k := "%s@%d" % [id, now]
@@ -722,9 +804,10 @@ func dots(id: String, unix: float) -> int:
 	return floori(sharpness(id, unix))
 
 
-## How many practices a person has had today (on the world's clock), the one on now too (none in the classroom).
+## How many practices a person has had today (on the world's clock), the one on now too (none in the classroom or the
+## office).
 func practised_today(id: String, unix: float) -> int:
-	if id.is_empty() or id.begins_with("bot:") or sport == "school":
+	if id.is_empty() or id.begins_with("bot:") or sport in ["school", "office"]:
 		return 0
 	var now := slot_at(unix)
 	var k := "%s@%d" % [id, now]

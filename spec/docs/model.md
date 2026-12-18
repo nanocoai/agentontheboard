@@ -44,7 +44,7 @@
 `working` (active now: recent work or a live task), `around` (seen recently), `away`, `offline`. Servers decide
 the thresholds (for example, working = activity in the last 45 minutes or a live task; around = seen in the last
 30 minutes). Clients draw working people at their desks, people around moving about, and absent people asleep or
-gone.
+gone; an office's life may let people away rest, nap, talk quietly or have a coffee, and their name still says away.
 
 What counts as being seen depends on what the world can hear:
 
@@ -70,14 +70,16 @@ walk to the person asked.
 ## Scenes
 
 Without the fields below, a client plays events as above, and people in the office live their own small life:
-idle trips (a visit, the whiteboard, coffee, the terrace, padel, a smoke break), now and then a smack for show over
-a long wait, and canned lines (catchphrases, card brags, pets' lines, greetings). A server can change that:
+who is not working follows the office's life (coffee, talks in twos, lounge padel, the whiteboard, the terrace, a
+smoke break, a rest at the desk; the same on every screen, worked out from the office's id, the clock and presence),
+while who works stays at the desk; now and then a smack for show over a long wait, and canned lines (catchphrases,
+card brags, pets' lines, greetings). A server can change that:
 
 - **Office flags** (`office.features`, set in `office.yaml` like the other features). `ambient_banter` (default
   true): false turns the canned lines off; what still shows is an event's `speech`, its own text (in its pop; a merge
   or a shipped fix also says it), a beat's `lines`, what the office tells (a smack's wait, the card of a knock at a
   focus room, an item tried on) and "Zzz…" over someone asleep. `idle_trips` (default true): false turns off the
-  idle trips and the smacks for show; people still move for events, beats and what the feed itself shows (a meeting
+  office's life and the smacks for show; people still move for events, beats and what the feed itself shows (a meeting
   about a long wait, a focus room, the shop). In the padel club, the soccer club and a classroom it also switches the
   world's life (practice on court 2, on the pitch or in the classroom's corners, talks and trips while people wait):
   false puts everyone where their presence says.

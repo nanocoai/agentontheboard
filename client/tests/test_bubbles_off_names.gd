@@ -15,6 +15,11 @@ extends Node
 ## - the names wait while the world's start shows, and come back where they are: a line said meanwhile keeps clear of
 ##   them too, so that no name comes back under a bubble (_names_wait), and is still up when they come back. The rounds
 ##   above measure what shows after it.
+## The test plays the rounds itself (_hold): the club's clock stands still at a moment of each round's own (seconds into
+## the demo feed's time, in the life plan's slot that the club shows), the drills on the court and the pitch, the names
+## and the bubbles move one frame (FRAME) at a time, and the lines are measured in each of the first frames after they
+## are said, past the names' next look at their places. So a round shows the same on any machine and at any time of day:
+## where a drill's players run, and when the names look again, do not depend on how fast the machine got there.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_bubbles_off_names.tscn
 ## TEST_VERBOSE=1 prints every check, the cards, and what is in the way of a line that finds no place. TEST_WATCH_S=60
@@ -44,6 +49,12 @@ const ALONE := 4      ## and each person for this many lines with no other bubbl
 const SHOW_ALONE := 0.33
 const SHOW_AT_ONCE := 0.33
 const LONG_S := 60.0  ## the lines of a round stay until the round ends
+const FRAME := 1.0 / 60.0   ## the rounds play the club a frame this long at a time (s)
+const FIRST_S := 2.0        ## the first round's moment: so many seconds into the club's clock (its demo time),
+const ROUND_S := 10.0       ## each next one this much later: the rounds of a screen span the life plan's slot (2 min)
+const WARM_S := 1.5         ## the club plays this long up to a round's moment, from where its clock puts everyone
+const LOOK_FRAMES := 8      ## the frames after the lines are said that are measured: past the names' next look,
+                            ## wherever it falls (NamePlaces.LOOK_S)
 
 var _checks := 0
 var _failed := 0
@@ -52,6 +63,9 @@ var _watch_s := OS.get_environment("TEST_WATCH_S").to_float()
 var _rng := RandomNumberGenerator.new()
 var _moved := 0       ## in this club, on all its screens: bubbles beside their speaker's name or over it, with a tail,
 var _up := 0          ## and bubbles that moved up, with a mark over their speaker (_marks)
+var _played: Array[Node] = []   ## what the test moves a frame at a time while it plays the club (_hold)
+var _now := 0.0       ## the club's clock then (unix s)
+var _idle := 0.0      ## the watch camera's wait, given back after
 
 
 func _ready() -> void:
@@ -200,7 +214,56 @@ func _clear(world: SportWorld) -> void:
 	for it: Dictionary in world.float_text._items:
 		it["t"] = it["life"]
 	world._chatter_until.clear()
+	if not _played.is_empty():
+		for i in 2:
+			_step()
+		return
 	await _frames(2)
+
+
+## From here on the test plays the club itself (on), or gives it back: the club's clock stands still where the test puts
+## it (Feed.held, _moment), and the drills on the court or the pitch, the names and the bubbles move only when the test
+## moves them a frame (_step), in the order the engine would. The watch camera waits meanwhile.
+func _hold(world: SportWorld, on: bool) -> void:
+	var crowd := world.crowd as LifeCrowd
+	if on:
+		_played.clear()
+		var pitch: Node = (crowd as SoccerLifeCrowd).pitch if crowd is SoccerLifeCrowd else null
+		for n: Node in [pitch, world.pills, world.float_text, crowd.practice if crowd != null else null]:
+			if n != null and n.is_processing():
+				_played.append(n)
+		if crowd != null and crowd.watch != null:
+			_idle = crowd.watch.idle_after
+			crowd.watch.idle_after = INF
+	else:
+		Feed.held = NAN
+		if crowd != null and crowd.watch != null:
+			crowd.watch.idle_after = _idle
+	for n in _played:
+		n.set_process(not on)
+	if not on:
+		_played.clear()
+
+
+## The club (as the test plays it) at `s` seconds into its clock from its demo time: the drills' players where the clock
+## puts them, all at once, the names placed anew, and WARM_S of the club played up to that moment.
+func _moment(world: SportWorld, s: float) -> void:
+	_now = Feed.parse_time(String(Feed.snapshot.get("generated_at", ""))) + s - WARM_S
+	Feed.held = _now
+	for n in _played:
+		if n is ClubMatch or n is PitchPractice:
+			n.call("_process", 30.0)   # (they run there in one frame)
+	world.pills._places = NamePlaces.new()
+	for i in roundi(WARM_S / FRAME):
+		_step()
+
+
+## One frame of the club as the test plays it: its clock FRAME later, then everything that moves.
+func _step() -> void:
+	_now += FRAME
+	Feed.held = _now
+	for n in _played:
+		n.call("_process", FRAME)
 
 
 ## What the bubble of `id` (one of `bubbles`) lies on: someone else's name, another bubble, a card of the HUD, or an
@@ -235,12 +298,14 @@ func _screen(what: String, world: SportWorld, hud: WorldHud) -> void:
 	for i in hud.ticker.max_lines:   # the news of a busy evening (a line fades after 10 s)
 		hud.ticker.add_line("now", ["Hana", "Gus", "Eli", "Fay"][i % 4], "60 min of training, Friday", "", Color.WHITE)
 	await get_tree().create_timer(0.5).timeout   # they fade in
-	var names := world.pills.shown_rects()
 	var cards := world.hud_boxes()
 	var screen := world.float_text.get_global_rect()
 	if _verbose:
 		print("%s: the cards are %s" % [what, cards])
 	_cards(what, hud, cards)
+	_hold(world, true)   # the club at the first round's moment, played frame by frame from here to the rounds' end
+	_moment(world, FIRST_S)
+	var names := world.pills.shown_rects()
 	var seen: Array[String] = []   # the people in view: the others' lines never show
 	for id: String in world.characters:
 		var c: OfficeCharacter = world.characters[id]
@@ -257,13 +322,18 @@ func _screen(what: String, world: SportWorld, hud: WorldHud) -> void:
 				alone += 1
 			elif _verbose and i == 0:
 				print("%s: no free place for %s: %s" % [what, id, _why(world, c, text, names, cards, screen)])
-	# a full club: in each round everyone is asked, so as many lines show as may (CHATTER_AT_ONCE) or find a place
+	# a full club: in each round everyone is asked, so as many lines show as may (CHATTER_AT_ONCE) or find a place; each
+	# round at a moment of its own, measured in each of its first frames (who talks has their name first: from the next
+	# frame on, others make way, and a drill's player runs on)
 	var before := 0         # the lines that showed before, each over its speaker
 	var covered := 0        # of these, the ones that lay on a name, a bubble, a card or an edge
 	var now := 0
 	var moved := 0          # of the ones now, those beside their speaker's name or over it, with a tail down to it
 	var wrong := PackedStringArray()
 	for r in ROUNDS:
+		if r > 0:
+			_moment(world, FIRST_S + ROUND_S * r)
+			names = world.pills.shown_rects()
 		var order := seen.duplicate()
 		for i in range(order.size() - 1, 0, -1):
 			var k := _rng.randi_range(0, i)
@@ -277,21 +347,28 @@ func _screen(what: String, world: SportWorld, hud: WorldHud) -> void:
 			if old.size() < SportWorld.CHATTER_AT_ONCE:
 				old[id] = world.float_text.say_box(c, text, _height(c))
 			world.crowd._talk(c, text, LONG_S)
-		await _frames(2)
-		var bubbles := _bubbles(world)
-		var round_names := world.pills.shown_rects()   # (who talks has their name first: others may have made way)
-		for id: String in bubbles:
-			var on := _lies_on(id, bubbles, round_names, cards, screen)
-			if not on.is_empty():
-				wrong.append("%s on %s" % [id, on])
+		await get_tree().process_frame   # (the new bubbles take their size)
+		var lies := {}   # each bubble that lay on something: on what, the first time
+		for f in LOOK_FRAMES:
+			_step()
+			var bubbles := _bubbles(world)
+			var round_names := world.pills.shown_rects()
+			for id: String in bubbles:
+				var on := _lies_on(id, bubbles, round_names, cards, screen)
+				if not on.is_empty() and not lies.has(id):
+					lies[id] = "%s on %s (%.0f s, frame %d)" % [id, on, FIRST_S + ROUND_S * r, f + 1]
+			if f == 1:   # the lines as they show two frames after
+				now += bubbles.size()
+				moved += world.float_text.tail_rects().size()
+				_check(bubbles.size() <= SportWorld.CHATTER_AT_ONCE, "%s: at most %d lines at once (%d)"
+					% [what, SportWorld.CHATTER_AT_ONCE, bubbles.size()])
+		for line: String in lies.values():
+			wrong.append(line)
 		for id: String in old:
 			covered += 0 if _lies_on(id, old, names, cards, screen).is_empty() else 1
 		before += old.size()
-		now += bubbles.size()
-		moved += world.float_text.tail_rects().size()
-		_check(bubbles.size() <= SportWorld.CHATTER_AT_ONCE, "%s: at most %d lines at once (%d)"
-			% [what, SportWorld.CHATTER_AT_ONCE, bubbles.size()])
 		await _clear(world)
+	_hold(world, false)
 	print("%s: %d in view; one at a time %d of %d lines show; at once %d (%d moved) where %d showed before (%d of those on something)"
 		% [what, seen.size(), alone, seen.size() * ALONE, now, moved, before, covered])
 	_check(wrong.is_empty(), "%s: no line of the crowd's lies on a name, a bubble, a card or an edge (%d of %d do: %s)"
@@ -310,11 +387,11 @@ func _screen(what: String, world: SportWorld, hud: WorldHud) -> void:
 ## then come back where they are: the crowd's lines said meanwhile keep clear of them too (SportWorld.free_spot), or a
 ## name comes back under a bubble that is still up. The lines are measured as they are said, against the names as they
 ## wait: from the next frame on, who talks has the first choice of a name's place (NamePlaces: must), the others make
-## way, and a bubble moves with its speaker's name (FloatText._say_at), so a few seconds later a bubble may lie on a name
-## that came beside it, at the start as when a full club talks at any time (the rounds measure two frames after, before
-## the names have moved far). The start is shown anew here, so that its few seconds do not depend on how fast this
-## machine got here (the club's own start may be over, or end in the middle of the rounds); the rounds after it measure
-## the club as it shows once the start has gone.
+## way, and a bubble moves with its speaker's name (FloatText._say_at), so a few seconds later a bubble may lie on a
+## name that came beside it, at the start as when a full club talks at any time (the rounds measure the first frames
+## after, LOOK_FRAMES, before the names have moved far). The start is shown anew here, so that its few seconds do not
+## depend on how fast this machine got here (the club's own start may be over, or end in the middle of the rounds); the
+## rounds after it measure the club as it shows once the start has gone.
 func _names_wait(what: String, world: SportWorld, hud: WorldHud) -> void:
 	hud._show_start(String(Feed.office().get("name", "")), "")
 	await _frames(2)

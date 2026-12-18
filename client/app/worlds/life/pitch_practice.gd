@@ -194,7 +194,8 @@ func _process(delta: float) -> void:
 
 
 ## The drills' clock: the server's time, smoothed so it never runs back (Feed.now can step back by up to a second when
-## a whole snapshot comes) and catches up softly; a jump of more than JUMP is taken at once.
+## a whole snapshot comes) and catches up softly; a jump of more than JUMP is taken at once. A clock that stands still
+## (Feed.held) is taken as it is.
 func _tick(delta: float) -> float:
 	var at := Feed.now() - Time.get_ticks_msec() / 1000.0
 	if is_nan(_clock) or absf(at - _clock) > JUMP:
@@ -205,6 +206,8 @@ func _tick(delta: float) -> float:
 
 
 func _clock_now() -> float:
+	if not is_nan(Feed.held):
+		return Feed.held
 	return (Time.get_ticks_msec() / 1000.0 + _clock) if not is_nan(_clock) else Feed.now()
 
 

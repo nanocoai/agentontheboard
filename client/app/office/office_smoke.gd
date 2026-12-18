@@ -5,6 +5,9 @@ extends Node3D
 ## few drags (the lit end flares, and a breath in the item's colour comes out after each) and goes back to work
 ## after 14-20 s. The corner has three spots. A break ends early when the person is pulled away: a smack, the
 ## shop, sleep, or someone leaving the office.
+## The office's life sends its smokers here too (start with `life`): such a break lasts until the life ends it (stop:
+## the scene is over, or a real event takes the smoker, which plays where they stand), nobody is claimed or sent home
+## (the life has them), and its first line shows only where it covers the name of nobody who works.
 
 const DRAG_EVERY := Vector2(4.2, 5.6)    ## seconds between drags
 const DRAG_S := 2.6
@@ -15,6 +18,7 @@ const RAINBOW := ["ff3d7f", "ffa53d", "ffe03d", "5ff5d2", "3dd6ff", "b388ff"]
 const START_LINES := ["{i} Smoke break.", "Five minutes, then back to the PRs.", "{i} Fresh air… sort of.",
 	"Who's got a light? {i}"]
 const END_LINES := ["Back to it 💪", "Okay. Reviews.", "That hit the spot."]
+const LIFE_S := 3600.0                    ## a break of the office's life: until the life ends it (stop)
 
 var director: OfficeDirector
 var office: Office
@@ -50,8 +54,8 @@ func smoking(id: String) -> bool:
 
 
 ## Sends a smoker on a break, lighting `item_id` when it is theirs (else one of theirs at random). False when they
-## own no smoke, are not free, or the corner's spots are all taken.
-func start(id: String, item_id := "") -> bool:
+## own no smoke, are not free, or the corner's spots are all taken. `life`: a break of the office's life (see the top).
+func start(id: String, item_id := "", life := false) -> bool:
 	var c: OfficeCharacter = office.characters.get(id)
 	var mine := smokes_of(id)
 	if c == null or mine.is_empty() or _on.has(id) or not director.can_swing(id):
@@ -80,10 +84,13 @@ func start(id: String, item_id := "") -> bool:
 		"colour": Color(String(look.get("colour", "#d6d6d6"))) if String(look.get("colour", "")).begins_with("#") \
 			else Color("d6d6d6"),
 		"cloud": float(stats.get("cloud", 1.0)), "lit_tip": float(stats.get("tip", 1.0)) > 0.0,
-		"rainbow": float(stats.get("rainbow", 0.0)) > 0.0,
+		"rainbow": float(stats.get("rainbow", 0.0)) > 0.0, "life": life,
 	}
+	if life:
+		s["dur"] = LIFE_S
 	_on[id] = s
-	director.claim(id)
+	if not life:
+		director.claim(id)
 	Bench.trace("smoke %s %s" % [id, it.get("id", "")])
 	_go(id, s, _v3(spots[spot]), _v3(room.get("ashtray", spots[spot])))
 	return true
@@ -104,9 +111,10 @@ func _go(id: String, s: Dictionary, spot: Vector3, ashtray: Vector3) -> void:
 	if not _light(s):
 		_end(id, true)
 		return
-	var icon := ItemArt.emoji(s["it"])
-	if Feed.feature("ambient_banter", true):
-		c.say(String(START_LINES.pick_random()).replace("{i}", icon), 2.6)
+	var line := String(START_LINES.pick_random()).replace("{i}", ItemArt.emoji(s["it"]))
+	# a break of the office's life says it only where it covers the name of nobody who works (OfficeLife.may_say)
+	if Feed.feature("ambient_banter", true) and (not bool(s["life"]) or director.life == null or director.life.may_say(c, line)):
+		c.say(line, 2.6)
 
 
 ## The prop in the hand, its glowing end, and the two smoke emitters (the lit end's thin curl, the breath).
@@ -194,8 +202,14 @@ func _process(delta: float) -> void:
 			_end(id, true)
 
 
+## Ends a break at once, where the smoker stands (the office's life: its scene is over, or a scene takes them).
+func stop(id: String) -> void:
+	_end(id, false)
+
+
 ## The break is over: the prop goes, the smoke drifts off, and the person walks back (home) or stays where a
-## scene that pulled them away put them.
+## scene that pulled them away put them. A break of the office's life leaves its smoker where they are: the life has
+## them, or the scene that ended it does.
 func _end(id: String, home: bool) -> void:
 	var s: Dictionary = _on.get(id, {})
 	if s.is_empty():
@@ -213,6 +227,8 @@ func _end(id: String, home: bool) -> void:
 		return
 	if c.act in ["smoke", "smokeH"]:
 		c.stop_act()
+	if bool(s.get("life", false)):
+		return
 	if home:
 		director.send_home(c)
 	elif not c.is_walking():

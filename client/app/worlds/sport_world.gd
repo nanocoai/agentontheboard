@@ -455,6 +455,8 @@ func name_boxes(ids: PackedStringArray) -> Array[Rect2]:
 ## no other bubble and no card (a tail passes under a name: the name stays whole), and, when it moved only sideways (its
 ## tail ends beside its speaker's name, where the next name may be), does not end on another name.
 ## The names that wait while the world's start shows count too: they come back where they are, under a bubble said now.
+## So does the way a name goes in a moment as its person runs (NamePlaces.SOON_S): a bubble said there would send the
+## name aside, or leave only its dot.
 func free_spot(who: Node3D, text: String, height: float) -> Variant:
 	if float_text == null or pills == null:
 		return Vector2.ZERO
@@ -472,7 +474,8 @@ func free_spot(who: Node3D, text: String, height: float) -> Variant:
 	var screen := float_text.get_global_rect().grow(-2.0)
 	var others := float_text.say_rects(id)
 	others.append_array(float_text.tail_rects(id))
-	var i := first_free(boxes, tails, screen, pills.shown_rects(true), id, others, hud_boxes(), tips)   # names that wait too
+	var names := pills.shown_rects(true, NamePlaces.SOON_S)   # names that wait too, and where they run to
+	var i := first_free(boxes, tails, screen, names, id, others, hud_boxes(), tips)
 	return SPOTS[i] * step if i >= 0 else null
 
 
