@@ -1,3 +1,4 @@
-work/
-dev/data/
-build/
+# from here only: three.js has a folder named build too (public/vendor/three/build), and it belongs to the page
+/work/
+/dev/data/
+/build/
