@@ -11,7 +11,7 @@ const grip = (pad, was = []) => { const on = i => !!pad.buttons[i]?.pressed; ret
 const typing = e => !!e.target?.closest?.('input, textarea, select, [contenteditable], [data-keys]')
 export class Hands {
   constructor(canvas, { stick = false, drag = true } = {}) {
-    Object.assign(this, { canvas, stick, drag, keys: new Set(), hit: new Set(), pointers: new Map(), turn: [0, 0], last: 'mouse', wheel: 0 })
+    Object.assign(this, { canvas, stick, drag, keys: new Set(), hit: new Set(), pointers: new Map(), turn: [0, 0], last: phone ? 'touch' : 'mouse', wheel: 0 })
     const place = e => [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]
     addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.wake?.(); this.last = 'keys'; this.keys.add(e.code); this.hit.add(e.code) })
     addEventListener('keyup', e => this.keys.delete(e.code))

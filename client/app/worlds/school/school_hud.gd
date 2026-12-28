@@ -9,8 +9,8 @@ extends WorldHud
 ##     counts them,
 ##   today's tasks: the tasks on the whiteboard, each with its stars and how mine stands: ✅ the teacher checked it,
 ##     ⏳ it waits for the teacher's check, ⬜ not done yet (SchoolFeed.tasks), only on a day with tasks.
-## A hosted classroom's server sends no tasks and no stars (docs/worlds.md): there neither card shows, and the
-## whiteboard says there are no tasks today.
+## A hosted classroom's server sends both (docs/worlds.md): a day without tasks has no tasks card, and the whiteboard
+## says so. An older server sends neither: there neither card shows.
 ## On the phone layout each card is one line, as the clubs' cards are. A press on my stars opens my score, one on the tasks
 ## the board. Board is the lower bar's loud button (a class adds no activity), nobody is ranked, and the first steps of a
 ## new child are a hello, a first task and a look into the treasure chest.
@@ -160,7 +160,7 @@ func refresh() -> void:
 	_act_week.text = "%d" % int(s["week"])
 	_act_streak.text = "🔥 %d %s" % [int(s["streak"]), Hebrew.say("day" if int(s["streak"]) == 1 else "days")]
 	_act_compact.text = Hebrew.say("⭐ %d today · %d this week · 🔥 %d") % [int(s["today"]), int(s["week"]), int(s["streak"])]
-	# only where the feed counts my stars (a server's classroom sends none: no card of zeros that never grow)
+	# only where the feed counts my stars (an older server sends none: no card of zeros that never grow)
 	activity_card.visible = bool(s["known"]) and not me.is_empty() and me != SchoolWorld.teacher() and not _tv
 	if not _said and not me.is_empty():   # the e2e report's "class_hud" (tests/e2e_classroom.mjs), once
 		_said = true

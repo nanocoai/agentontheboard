@@ -61,21 +61,42 @@ const DEFAULTS: Record<Theme, { teams?: WorldTeams; bots?: WorldBots; calendar?:
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** A classroom's names for the office's two ladders, as its demo has them (client/demo/school.json): a person's levels
- *  (rules.levels) and the class's level (rules.office_levels). Words only: the numbers stay the office's. */
+ *  (rules.levels) and the class's level (rules.office_levels, whose numbers stay the office's). A child's points are the
+ *  stars of checked tasks, a few a day: the first new name comes in the first week, the last one after some months. */
 export const CLASS_LEVEL_NAMES = ['Seedling', 'Sprout', 'Bud', 'Blossom', 'Sunflower', 'Rainbow', 'Shooting star'];
+export const CLASS_LEVEL_XP = [0, 8, 25, 60, 130, 260, 500];
 export const CLASS_OFFICE_LEVEL_NAMES = ['Seedlings', 'Busy bees', 'Little owls', 'Bright sparks', 'Rainbow class', 'Superstars'];
 
 /** A classroom's rules (config.ts): the office's, with the class's names on each ladder that `own` (office.yaml's
  *  rules and the admin page's) does not list itself, and that has as many steps as the class's names. */
-export function classLevels(rules: { levels: Array<{ name: string }>; office_levels?: { levels: Array<{ name: string }> } }, own: unknown[]): void {
+export function classLevels(rules: { levels: Array<{ xp: number; name: string }>; office_levels?: { levels: Array<{ name: string }> } }, own: unknown[]): void {
   const lists = (has: (r: Record<string, unknown>) => boolean): boolean => own.some((r) => isObj(r) && has(r));
   if (!lists((r) => Array.isArray(r.levels)) && rules.levels.length === CLASS_LEVEL_NAMES.length) {
-    rules.levels = rules.levels.map((l, i) => ({ ...l, name: CLASS_LEVEL_NAMES[i] }));
+    rules.levels = rules.levels.map((l, i) => ({ ...l, xp: CLASS_LEVEL_XP[i], name: CLASS_LEVEL_NAMES[i] }));
   }
   const ol = rules.office_levels;
   if (ol && !lists((r) => isObj(r.office_levels) && Array.isArray(r.office_levels.levels)) && ol.levels.length === CLASS_OFFICE_LEVEL_NAMES.length) {
     ol.levels = ol.levels.map((l, i) => ({ ...l, name: CLASS_OFFICE_LEVEL_NAMES[i] }));
   }
+}
+
+/** A classroom's coins, where `own` (office.yaml's rules and the admin page's) does not say so itself. A finished task pays
+ *  the stars the teacher gave it, a point each (class-tasks.ts). A surprise pack costs five coins, so the gifts are small:
+ *  two packs to begin with, one a week, and one on the day the whole class filled its jar (flight.ts). Then a star counts.
+ *  And waiting costs nobody a point there. */
+export function classEarn(rules: ClassRules, own: unknown[]): void {
+  const names = (part: string, key: string): boolean => own.some((r) => isObj(r) && isObj(r[part]) && key in (r[part] as Record<string, unknown>));
+  if (!names('earn', 'task_done')) rules.earn.task_done = { on: 'task_done', xp_from: 'stars', key: ['task', 'person'], text: 'Task checked: {title}' };
+  if (!names('waits', 'per_hour')) rules.waits = { ...rules.waits, per_hour: 0, cap: 0, cap_shared: 0 };
+  if (rules.gifts.welcome && !names('gifts', 'welcome')) rules.gifts.welcome = { ...rules.gifts.welcome, coins: 10, text: 'Welcome to the class' };
+  if (rules.gifts.weekly && !names('gifts', 'weekly')) rules.gifts.weekly = { ...rules.gifts.weekly, coins: 5 };
+  if (!names('flight', 'gift')) rules.flight.gift = 5;
+}
+interface ClassRules {
+  earn: Record<string, unknown>;
+  waits: { per_hour: number; cap: number; cap_shared: number };
+  gifts: { welcome?: { coins: number; text?: string } | null; weekly?: { coins: number } | null };
+  flight: { gift: number };
 }
 
 /** office.theme as written: a theme's name, or the object form (its kind and the office's look). */

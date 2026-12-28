@@ -167,19 +167,21 @@ export const appLink = (base: string): string => `agentoffice://connect?office=$
  * a browser (`play`: /play/signin, or /play without sign-in), the browser comes first and biggest, then the app and its
  * download. On a phone (a touch screen; the office in a browser is made for computers) and where the office does not
  * open in a browser, the app and its download as before: `app` and `download` say what those buttons say there.
- * `world`: where the Tower opens (world-page.ts worldLink), made for both: then it is the first button everywhere, and
- * the others follow. */
-export function openButtons(o: { base: string; play?: string | null; world?: string | null; download?: string; app: string; downloadText: string }): string {
+ * `world`: where the office's page at /world opens (world-page.ts worldLink), the Tower or in a classroom (`theme`) the
+ * class's, made for both: then it is the first button everywhere, and the others follow. */
+export function openButtons(o: { base: string; play?: string | null; world?: string | null; theme?: string; download?: string; app: string; downloadText: string }): string {
   const play = safeHref(o.play || undefined), world = safeHref(o.world || undefined), download = safeHref(o.download);
-  const tower = world ? `<a class="button primary big" href="${esc(world)}">Open the Tower</a>\n` : '', first = world ? 'button' : 'button primary big';
-  const phone = `${tower}<a class="${first}" href="${esc(appLink(o.base))}">${esc(o.app)}</a>
+  const own = world ? worldButton(world, o.theme) : '', first = world ? 'button' : 'button primary big';
+  const phone = `${own}<a class="${first}" href="${esc(appLink(o.base))}">${esc(o.app)}</a>
 ${download ? `<a class="button" href="${esc(download)}">${esc(o.downloadText)}</a>` : ''}`;
   if (!play) return `<div class="stack">${phone}</div>`;
-  return `<div class="stack on-computer">${tower}<a class="${first}" href="${esc(play)}">Open in your browser</a>
+  return `<div class="stack on-computer">${own}<a class="${first}" href="${esc(play)}">Open in your browser</a>
 <a class="button" href="${esc(appLink(o.base))}">Open in the app</a>
 ${download ? `<a class="button" href="${esc(download)}">Download the app</a>` : ''}</div>
 <div class="stack on-phone">${phone}</div>`;
 }
+
+const worldButton = (href: string, theme?: string): string => `<a class="button primary big" href="${esc(href)}">Open the ${clubWord(theme) === 'class' ? 'classroom' : 'Tower'}</a>\n`;
 
 /** A plain message page (errors, "already set up"). `links`: [text, href] pairs; `brand`: the line at the top
  * (brand.ts; the product's name when not given). */
@@ -192,7 +194,8 @@ export function messagePage(o: { nonce: string; title: string; text: string; lin
  * address only). It is the invite of an office that keeps its own people. `home`: where they are kept elsewhere, their
  * page there (Runtime.peoplePage: a hosted world's page at its hub). Nobody new comes in by this page then, so it
  * welcomes who is in, and says where to go: the game, the board, and that page, which has the invite link. `play` and
- * `world`: where "Open in your browser" and "Open the Tower" go, when the office opens there (openButtons). */
+ * `world`: where "Open in your browser" and "Open the Tower" (in a classroom "Open the classroom") go, when the office
+ * opens there (openButtons). */
 export function joinPage(o: { nonce: string; office: string; base: string; download?: string; play?: string | null; world?: string | null; theme?: string; full?: string | null; home?: string | null }): string {
   const join = `${o.base}/join`, home = safeHref(o.home || undefined), world = safeHref(o.world || undefined), sport = isSportWorld(o.theme), club = speaksAsClub(o.theme);
   const qr = qrSvg(join, `QR code of ${join}`);
@@ -203,9 +206,9 @@ export function joinPage(o: { nonce: string; office: string; base: string; downl
       : 'Your class: see who is here, and what is waiting for you.')
       : home ? 'Your team\'s office: a fast answer on its board, and an approval you are asked for, earn points.'
         : 'Your team\'s office: see who is working on what, and what is waiting for you.';
-  // the apps' buttons; at a hosted world's own address an iPhone or an iPad (which has no app) gets the Tower, or else the
-  // board, first
-  const apps = openButtons({ base: o.base, play: o.play, world, download: o.download, app: 'Open in Agent Office', downloadText: 'Download Agent Office' });
+  // the apps' buttons; at a hosted world's own address an iPhone or an iPad (which has no app) gets the page at /world, or
+  // else the board, first
+  const apps = openButtons({ base: o.base, play: o.play, world, theme: o.theme, download: o.download, app: 'Open in Agent Office', downloadText: 'Download Agent Office' });
   // a club's or a classroom's page names the world (its heading), not the product (brand.ts)
   const body = `<div class="join center">
 ${club ? '' : brandLine(PRODUCT)}
@@ -213,7 +216,7 @@ ${club ? '' : brandLine(PRODUCT)}
 <h1>${nameHtml(o.office)}</h1>
 <p class="lead">${esc(lead)}</p>
 ${o.full && !home ? `<p class="note bad" role="status">${esc(o.full)}</p>` : ''}
-${home ? `<div class="ios-only"><div class="stack">${world ? `<a class="button primary big" href="${esc(world)}">Open the Tower</a>\n` : ''}<a class="button${world ? '' : ' primary big'}" href="/board">Open the board</a>
+${home ? `<div class="ios-only"><div class="stack">${world ? worldButton(world, o.theme) : ''}<a class="button${world ? '' : ' primary big'}" href="/board">Open the board</a>
 <a class="button" href="${esc(home)}">People and the invite link</a></div>
 <p class="muted">There is no iPhone or iPad app yet: your ${club ? clubWord(o.theme) : 'office'} is ${world ? 'in your browser and ' : ''}on its board page. To keep the board at hand: open it, then choose Add to Home Screen in Safari's Share menu.</p></div>
 <div class="no-ios">${apps}

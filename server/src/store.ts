@@ -10,7 +10,7 @@ import { WORLD_LIMITS, chunks, marks, type SqlDriver, type SqlValue } from './db
 import { log, errMsg } from './log.ts';
 import type { LedgerEntry, NormalizedEvent, StoredEvent, WaitRecord } from './types.ts';
 
-export const SECTIONS = ['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight'] as const;
+export const SECTIONS = ['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight', 'tasks'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 const SCHEMA = `

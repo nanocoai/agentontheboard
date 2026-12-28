@@ -3,14 +3,15 @@
 // passes everything that belongs to the office on to an Office Server, so that page and office have one address as they
 // have in real life.
 //   PORT=4320 OFFICE=http://127.0.0.1:8080 node web/tools/serve.mjs      then http://localhost:4320/world/?as=alice
+// OVER=<folder>: another page that is made from this one's parts. Its own public/, tools/ and work/ are looked at first.
 // http://localhost:4320/tower/ is "Walk in" (demo/), as the web page has it: it needs no Office Server.
 import { createServer, request } from 'node:http'
 import { createReadStream, createWriteStream, readFileSync, statSync, mkdirSync } from 'node:fs'
 import { connect } from 'node:net'
-import { dirname, extname, join, normalize, sep } from 'node:path'
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { page } from '../demo/page.mjs'
-const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), port = +(process.env.PORT ?? 4320), office = new URL(process.env.OFFICE ?? 'http://127.0.0.1:8080')
+const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), over = process.env.OVER ? resolve(process.env.OVER) : null, roots = [...(over ? [over] : []), root], port = +(process.env.PORT ?? 4320), office = new URL(process.env.OFFICE ?? 'http://127.0.0.1:8080')
 export const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8' }
 const theirs = /^\/(v0|\.well-known|play|board|join|oauth|healthz|mcp|admin|packs)(\/|$|\?)/
 const pass = (req, res) => {
@@ -21,7 +22,7 @@ const server = createServer((req, res) => {
   if (theirs.test(req.url)) return pass(req, res); let file = ''
   try { file = normalize(decodeURIComponent(req.url.split('?')[0])) } catch { return res.writeHead(404).end() }
   if (req.method === 'PUT') {
-    const to = join(root, 'work', file); if (!to.startsWith(join(root, 'work') + sep) || !/^(127\.0\.0\.1|localhost)(:|$)/.test(req.headers.host ?? '')) return res.writeHead(403).end()
+    const to = join(roots[0], 'work', file); if (!to.startsWith(join(roots[0], 'work') + sep) || !/^(127\.0\.0\.1|localhost)(:|$)/.test(req.headers.host ?? '')) return res.writeHead(403).end()
     mkdirSync(dirname(to), { recursive: true }); return void req.pipe(createWriteStream(to)).on('finish', () => res.writeHead(200).end('ok')).on('error', () => res.writeHead(500).end())
   }
   // the page's address in real life is /world/<build>/: here the build is always the files as they are now
@@ -29,8 +30,8 @@ const server = createServer((req, res) => {
   if (file === '/tower/') return res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' }).end(page(readFileSync(join(root, 'public/index.html'), 'utf8'), { files: '/world/' }))
   // a tool that node reads too names the page's scripts by their place in the folders: ../../public/office/x.js
   if (file.startsWith('/public/')) file = file.slice(7)
-  for (const base of file.startsWith('/demo/') ? ['.'] : ['public', 'tools', 'work']) {
-    const at = join(root, base, file.endsWith('/') ? file + 'index.html' : file); if (!at.startsWith(join(root, base) + sep)) continue
+  for (const base of file.startsWith('/demo/') ? [root] : ['public', 'tools', 'work'].flatMap(b => roots.map(r => join(r, b)))) {
+    const at = join(base, file.endsWith('/') ? file + 'index.html' : file); if (!at.startsWith(base + sep)) continue
     let info; try { info = statSync(at) } catch { continue } if (!info.isFile()) continue
     res.writeHead(200, { 'content-type': TYPES[extname(at)] ?? 'application/octet-stream', 'content-length': info.size, 'cache-control': 'no-cache' }); return void createReadStream(at).pipe(res)
   }

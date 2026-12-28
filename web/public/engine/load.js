@@ -11,6 +11,8 @@ export const arrived = () => files ? done / files : 0
 // (a line that breaks for a moment is no reason to give up: twice more, then the next one who asks may try again)
 const get = (path, n = 0) => fetch(new URL(path, base)).then(r => { if (!r.ok) throw Object.assign(Error(`${path} did not arrive (${r.status}).`), { sure: r.status < 500 && r.status !== 429 }); return r.arrayBuffer() }).catch(e => { if (e.sure || n > 1) throw e; return new Promise(r => setTimeout(r, 700 * (n + 1))).then(() => get(path, n + 1)) })
 export const bytes = path => { if (!kept.has(path)) { files++; kept.set(path, get(path).then(b => { done++; return b }, e => { files--; kept.delete(path); throw e })) } return kept.get(path) }
+// the same for what is needed only one time: nobody keeps it afterwards
+export const once = path => bytes(path).finally(() => kept.delete(path))
 // something else that takes time and that the bar of the waiting picture should know
 export const counted = job => { files++; return job.then(v => { done++; return v }) }
 export const json = async path => JSON.parse(new TextDecoder().decode(await bytes(path)))

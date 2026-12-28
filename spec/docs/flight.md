@@ -4,8 +4,11 @@ Everybody's points fill one tank. A point (XP) that anybody of the office earns 
 goal, any person may launch: every open app counts down to the same moment, everybody who has the office open flies,
 and each of them gets a gift in coins. Then the next tank fills.
 
-A server that has it says `office.features.flight: true`. This repository's server has it on in an office and off in
-the other worlds, unless office.yaml says otherwise (`office.features.flight`).
+A server that has it says `office.features.flight: true`. This repository's server has it on in an office and in a
+classroom, and off in the other worlds, unless office.yaml says otherwise (`office.features.flight`). In a classroom only
+the teacher launches, and a child reads in `by` what they gave themselves ([model](model.md#a-classs-tasks)). There the
+flight is the class's Globe Day: everybody of the class is aboard, whoever has the app open at that moment, so that no
+child misses it.
 
 ## In the feed
 

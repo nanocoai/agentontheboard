@@ -12,7 +12,8 @@ import { log, errMsg } from './log.ts';
 import { text as postText } from './board/board.ts';
 import { nameIn, sentenceLineText } from './one-line.ts';
 import { friendlyGame } from './shop-themes.ts';
-import { SQUISHY_COUNT, SQUISHY_PRICE, shelfFor, shelfKey, unseal } from './squishies.ts';
+import { DIP_PRICES, SQUISHY_COUNT, SQUISHY_PRICE, shelfFor, shelfKey, unseal } from './squishies.ts';
+import { TASK_LIMITS, type Repeat } from './class-tasks.ts';
 
 type Req = Record<string, unknown> & { spec: string; id: string; type: string };
 export interface ActionResult { spec: string; id: string; ok: boolean; duplicate?: boolean; error?: { code: string; message?: string }; coins?: number; cursor?: string }
@@ -158,6 +159,45 @@ export class Actions {
         unseal(shelf);
         S.setKv(shelfKey(me), shelf);
         return { sections: ['shop'] };
+      }
+      case 'dip_squishy': {
+        if (cfg.world.theme !== 'school' || this.isAgent(me)) refuse('forbidden', 'Only classroom members collect squishies.');
+        const shelf = shelfFor(S, me), toy = Number(r.toy), had = shelf.dips?.[toy] ?? 0, step = Number(r.step);
+        if (!shelf.owned.includes(toy)) refuse('not_found', 'This squishy is not on your shelf.');
+        if (had >= DIP_PRICES.length) refuse('sold_out', 'This squishy has every look already.');
+        // the step is said too: a tap that comes late never buys the one after it
+        if (step !== had + 1) refuse('invalid', 'This squishy changed. Check your shelf.');
+        const price = DIP_PRICES[had];
+        this.need(me, price);
+        if (!S.appendLedger({ id: `spend:dip:${me}:${toy}:${step}`, person: me, at: iso(now), rule: 'dip_squishy',
+          kind: 'spend', xp: 0, coins: -price, text: 'A new look for a squishy', group_key: null, meta: { toy, step } }))
+          refuse('already_owned', 'This look is already paid for.');
+        S.setKv(shelfKey(me), { ...shelf, dips: { ...shelf.dips, [toy]: step } });
+        return { sections: ['shop', 'scores'], coinsChanged: true };
+      }
+      case 'set_task': case 'remove_task': case 'check_task': {
+        // a class's tasks (class-tasks.ts): the teacher's side
+        if (!o.tasks.teaches(me, admin)) refuse('forbidden', 'Only the teacher does this.');
+        if (r.type === 'remove_task') { if (!o.tasks.remove(r.task, now)) refuse('not_found', 'This task is no longer on the list.'); return { sections: ['tasks'] }; }
+        if (r.type === 'check_task') {
+          const done = o.tasks.check(r.hand, r.done === true, now);
+          if (done.refused) refuse(...done.refused);
+          return r.done === true ? { sections: ['tasks', 'scores', 'team'], events: done.events } : { sections: ['tasks'] };
+        }
+        const title = postText(r.title).replace(/\s+/g, ' ').trim();
+        if (!title || title.length > TASK_LIMITS.title) refuse('invalid', `Write 1 to ${TASK_LIMITS.title} characters.`);
+        const icon = typeof r.icon === 'string' && /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200d\ufe0f\p{Emoji_Modifier}]*$/u.test(r.icon) ? r.icon : undefined;
+        const set = o.tasks.set({ task: r.task, title, icon, stars: Number(r.stars ?? 1), repeat: (r.repeat ?? 'once') as Repeat }, 't_' + String(r.id).replace(/[^\w-]/g, '').slice(0, 40), now);
+        if (set.refused) refuse(...set.refused);
+        return { sections: ['tasks'], events: set.task ? this.gameEvent('task_created', me, `task:${set.task.id}`, `${this.name(me)} set a task: ${nameIn(title)}`, { subject: { kind: 'task', ref: set.task.id, title } }) : [] };
+      }
+      case 'send_task': {
+        if (!o.tasks.child(me)) refuse('forbidden', 'Only the children of the class hand in tasks.');
+        const text = postText(r.text ?? '').replace(/\s+/g, ' ').trim();
+        if (text.length > TASK_LIMITS.text) refuse('invalid', `Write at most ${TASK_LIMITS.text} characters.`);
+        const no = o.tasks.send(me, r.task, r.done !== false, text, now);
+        if (no) refuse(...no);
+        return { sections: ['tasks'] };
       }
       case 'buy': {
         const it = this.item(r.item);
@@ -358,6 +398,8 @@ export class Actions {
         return { sections: ['matches', 'scores'], events: this.gameEvent('match_result', winner, `result:${c.id}`, `${this.name(winner)} beat ${this.name(loser)}${score ? ' ' + score : ''}`, { targets: [loser] }), coinsChanged: true };
       }
       case 'launch': {
+        // in a class the teacher rings the bell, when the class is together: no child misses it because another was first
+        if (cfg.world.theme === 'school' && !o.tasks.teaches(me, admin)) refuse('forbidden', 'Your teacher rings the bell.');
         const f = o.flight.launch(me, now);
         if (f.refused) refuse('locked', f.refused);
         return { sections: f.pressed ? ['flight'] : [] };

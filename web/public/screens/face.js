@@ -14,7 +14,11 @@ const sheet = cast => `url("${new URL(`faces/${cast}.webp`, import.meta.url).hre
 const paint = (cast, mood) => ({ 'background-image': sheet(cast), 'background-position': `${Math.max(0, MOODS.indexOf(mood)) * 25}% 0` })
 // how somebody looks who does this right now
 export const moodOf = presence => ({ working: 'neutral', around: 'happy', away: 'asleep', offline: 'asleep' })[presence?.state] ?? 'neutral'
+// A page with other robots says how their faces look: fn(p, { mood, size, badge, state }) → an element with the class .face
+let other = null
+export const otherFaces = fn => { other = fn }
 export function face(p, { mood = 'neutral', size = '', badge = p?.kind === 'agent', state = null } = {}) {
+  if (other) return other(p, { mood, size, badge, state })
   if (!p) return h('span.face.none', { class: size }, h('span.disc', icon('people')))
   const cast = castOf(p), [x, y, z] = AT[cast]
   return h('span.face', { class: size, style: { '--hue': hueOf(p) }, 'aria-hidden': 'true' }, h('span.disc', h('i', { style: { ...paint(cast, mood), transform: `translate(${((0.5 - x) * z * 100).toFixed(1)}%, ${((0.52 - y) * z * 100).toFixed(1)}%) scale(${z})` } })), badge && h('span.agent', icon('bot')), state && h('span.live', { class: state }))

@@ -82,6 +82,10 @@ export class Flight {
   }
   /** Only people fly: agents watch the office. */
   private flies(person: string): boolean { return this.o.ids.people.get(person)?.kind === 'human'; }
+  /** A class's flight is its Globe Day: the teacher rings, and the whole class is in it, whoever is there at that moment.
+   *  Nobody may miss it because they were at the table or asleep: a child's page shows it when they come. */
+  private get school(): boolean { return this.o.cfg.world.theme === 'school'; }
+  private name(n: number): string { return this.school ? `Globe Day ${n}` : `Flight ${n}`; }
 
   /** What is in the tank, oldest first: what the last flight left over, then the ledger's lines since. Litres of nobody
    *  (person null) come from activity that its person deleted afterwards (activity/deleted.ts): they stay in the tank,
@@ -134,15 +138,15 @@ export class Flight {
     }
     const crew = f.crew.filter((p) => this.flies(p)), coins = this.o.cfg.rules.flight.gift;
     for (const p of crew) {
-      if (coins && this.o.ids.isPlayer(p)) S.appendLedger({ id: `gift:flight:${f.number}:${p}`, person: p, at: f.at, rule: 'flight_gift', kind: 'gift', xp: 0, coins, text: `Flight ${f.number}: crew bonus`, group_key: null });
+      if (coins && this.o.ids.isPlayer(p)) S.appendLedger({ id: `gift:flight:${f.number}:${p}`, person: p, at: f.at, rule: 'flight_gift', kind: 'gift', xp: 0, coins, text: this.school ? this.name(f.number) : `${this.name(f.number)}: crew bonus`, group_key: null });
     }
     this.keep({ number: f.number + 1, want: this.half(ms(f.at)), since: f.at, from: S.ledgerSeq(), carry: Object.fromEntries(carry), rest, next: null });
     S.setKv(FLOWN, [{ id: f.id, number: f.number, at: f.at, by: f.by, crew: crew.slice(0, KEPT_CREW), crew_count: crew.length, fuel: f.fuel }, ...S.kv<Flown[]>(FLOWN, [])].slice(0, KEPT));
     const by = this.flies(f.by) ? f.by : undefined;
     const aboard = crew.length > 1 ? ` with ${crew.length} aboard` : '';
     return this.o.gameEvent({
-      id: `launched:${f.number}`, kind: 'launched', at: f.at, actor: by, subject: { kind: 'other', ref: f.id, title: `Flight ${f.number}` },
-      text: by ? `${nameIn(this.o.ids.firstName(by))} launched flight ${f.number}${aboard}` : `Flight ${f.number} took off${aboard}`,
+      id: `launched:${f.number}`, kind: 'launched', at: f.at, actor: by, subject: { kind: 'other', ref: f.id, title: this.name(f.number) },
+      text: this.school ? `${this.name(f.number)}: the whole class floats` : by ? `${nameIn(this.o.ids.firstName(by))} launched flight ${f.number}${aboard}` : `Flight ${f.number} took off${aboard}`,
     });
   }
 
@@ -155,10 +159,10 @@ export class Flight {
     if (!t) throw new Error('the office has no tank yet');
     if (t.next && ms(t.next.at) <= second + FLIGHT_LIMITS.countdown_seconds[1] * 1000) { this.aboard(person, now); return {}; }
     const goal = this.goal(t.want), { fuel } = this.shown(t);
-    if (fuel < goal) return { refused: `The tank is not full yet: ${fuel} of ${goal}.` };
+    if (fuel < goal) return { refused: `${this.school ? 'The star jar' : 'The tank'} is not full yet: ${fuel} of ${goal}.` };
     // at a whole second, as every time in the feed, and never sooner than the countdown says
     const at = iso(second + this.o.cfg.rules.flight.countdown_seconds * 1000), id = `flight-${t.number}${t.next ? `-${ms(at) / 1000}` : ''}`;
-    const crew = [...new Set([person, ...this.o.watchers.keys()])].filter((p) => this.flies(p));
+    const crew = [...new Set([person, ...(this.school ? this.o.ids.people : this.o.watchers).keys()])].filter((p) => this.flies(p));
     this.keep({ ...t, next: { id, number: t.number, at, by: person, crew, fuel: goal } });
     return { pressed: true };
   }
@@ -208,10 +212,12 @@ export class Flight {
     if (!t) return null;
     const s = this.shown(t), goal = this.goal(t.want), f = t.next;
     const mine = me && !Object.hasOwn(s.by, me) ? s.litres.get(me) || 0 : 0;
+    // a child of a class hears what they gave themselves, and the rest in one number: nobody is measured against another
+    const child = this.o.cfg.world.theme === 'school' && !(v.member && this.o.tasks.teaches(me, v.admin)), gave = (me && s.litres.get(me)) || 0;
     const crewOf = (all: string[]): string[] => (all.length > NAMED_CREW && me && all.includes(me) ? [me, ...all.filter((p) => p !== me)] : all).slice(0, NAMED_CREW);
     return clean({
       number: t.number, goal, fuel: s.fuel, ready: s.fuel >= goal, since: t.since,
-      by: mine ? { ...s.by, [me!]: mine } : s.by, others: s.others - mine || undefined,
+      by: child ? (gave ? { [me!]: gave } : {}) : mine ? { ...s.by, [me!]: mine } : s.by, others: (child ? s.fuel - gave : s.others - mine) || undefined,
       next: f ? clean({ id: f.id, number: f.number, at: f.at, left_ms: Math.max(0, ms(f.at) - now), by: this.o.ids.people.has(f.by) ? f.by : undefined }) : null,
       flown: s.flown.map((x) => ({ ...x.doc, crew: crewOf(x.crew) })),
     });

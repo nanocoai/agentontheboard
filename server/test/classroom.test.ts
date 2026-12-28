@@ -4,6 +4,7 @@
 // people (test/helpers.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { BASE_CONFIG, testOffice, tempConfig, specErrors } from './helpers.ts';
 import { Browser } from './browser.ts';
 import { loadConfig, ConfigError } from '../src/config.ts';
@@ -12,7 +13,7 @@ import { discovery, serve, officeApp, startServer } from '../src/http.ts';
 import { joinPage } from '../src/pages.ts';
 import { adminPage } from '../src/admin.ts';
 import { brandText, clubWord, isSportWorld, speaksAsClub } from '../src/brand.ts';
-import { CLASS_LEVEL_NAMES, CLASS_OFFICE_LEVEL_NAMES } from '../src/world.ts';
+import { CLASS_LEVEL_NAMES, CLASS_LEVEL_XP, CLASS_OFFICE_LEVEL_NAMES } from '../src/world.ts';
 import { weekChallenges } from '../src/gm/challenges.ts';
 import { leagueDoc } from '../src/activity/league.ts';
 import type { Office } from '../src/office.ts';
@@ -31,21 +32,34 @@ test('a classroom draws the classroom, plays by the office\'s rules with the cla
   assert.equal(office.cfg.rules.preset, 'office');
   assert.equal(office.cfg.rules.sport, undefined);
   assert.deepEqual([office.cfg.world.teams, office.cfg.world.bots, office.cfg.world.calendar], [undefined, undefined, undefined]);
-  // the office's numbers with the class's names, on both ladders
+  // the class's names on both ladders: a child's steps are a few stars, the class's have the office's numbers
   const plain = testOffice().office.cfg.rules;
-  assert.deepEqual(office.cfg.rules.levels.map((l) => l.xp), plain.levels.map((l) => l.xp));
+  assert.deepEqual(office.cfg.rules.levels.map((l) => l.xp), CLASS_LEVEL_XP);
+  assert.equal(CLASS_LEVEL_XP.length, plain.levels.length);
   assert.deepEqual(office.cfg.rules.levels.map((l) => l.name), CLASS_LEVEL_NAMES);
   assert.deepEqual(office.cfg.rules.office_levels.levels.map((l) => l.score), plain.office_levels.levels.map((l) => l.score));
   assert.deepEqual(office.cfg.rules.office_levels.levels.map((l) => l.name), CLASS_OFFICE_LEVEL_NAMES);
-  assert.deepEqual(office.cfg.rules.waits, plain.waits, 'an ask waits as in an office');
+  assert.deepEqual(office.cfg.rules.waits, { ...plain.waits, per_hour: 0, cap: 0, cap_shared: 0 }, 'an ask waits as in an office, but it costs nobody a point');
+  assert.equal(office.cfg.rules.earn.task_done.xp_from, 'stars', 'a finished task gives the stars the teacher gave it');
   assert.equal(office.cfg.rules.earn.fast_answer.xp, plain.earn.fast_answer.xp);
+  // coins are few, so that a star counts: two packs to begin with, one a week, one on Globe Day. office.yaml's own win
+  const gifts = (o: Office): unknown[] => [o.cfg.rules.gifts.welcome?.coins, o.cfg.rules.gifts.welcome?.text, o.cfg.rules.gifts.weekly?.coins, o.cfg.rules.flight.gift];
+  const silent = (over: Record<string, unknown>): Office => { // the test config names its gifts: here it says nothing of rules
+    const file = tempConfig(over);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/^rules:\n(?: .*\n)+/m, ''));
+    return { cfg: loadConfig(file) } as Office;
+  };
+  assert.deepEqual(gifts(silent(CLASS)), [10, 'Welcome to the class', 5, 5]);
+  assert.deepEqual(gifts(silent({})), [100, 'Welcome to the office', 50, 15]);
+  const own = testOffice({ ...CLASS, sources: [], rules: { gifts: { welcome: { coins: 30 }, weekly: null }, flight: { gift: 0 }, levels: [{ xp: 0, name: 'One' }, { xp: 5, name: 'Two' }] } }).office;
+  assert.deepEqual([own.cfg.rules.gifts.welcome?.coins, own.cfg.rules.gifts.weekly, own.cfg.rules.flight.gift, own.cfg.rules.levels[1]], [30, null, 0, { xp: 5, name: 'Two' }]);
   // the feed: the world block with its teacher, the class's names, the demo's features, valid by the spec
   const f = feedOf(office);
   assert.deepEqual(f.office.world, { theme: 'school', players: 3, full: false, activity: false, teacher: 'alice' });
   assert.equal(f.office.layout.ref, 'school:classroom');
   assert.equal(f.office.levels[0].name, 'Seedling');
   assert.equal(f.office.rules.office_levels[1].name, 'Busy bees');
-  assert.deepEqual(f.office.features, { shop: true, collectibles: false, matches: false, focus_rooms: false, smack: false, hello: true, claps: true, replies: true, whats_new: true, ask_why: false, flight: false, walk: false, pull_requests: false });
+  assert.deepEqual(f.office.features, { shop: true, collectibles: false, matches: false, focus_rooms: false, smack: false, hello: true, claps: true, replies: true, whats_new: true, ask_why: false, flight: true, walk: true, tasks: true, pull_requests: false });
   assert.deepEqual(specErrors('feed', f), []);
   assert.equal(f.matches, undefined, 'no matches in a classroom');
   // a person's character is the server's as in every world (the apps draw the class): the default pack's

@@ -147,8 +147,8 @@ test('refused in plain words: not full, a guest, an agent, an office without fli
   } finally { off.office.close(); }
 });
 
-test('the other worlds have no flight unless their office.yaml says so', () => {
-  for (const [office, on] of [[{ theme: 'soccer' }, false], [{ theme: 'padel' }, false], [{ theme: 'school' }, false], [{ theme: 'padel', features: { flight: true } }, true], [{ theme: 'office' }, true]] as const) {
+test('an office and a classroom have the flight, a club only when its office.yaml says so', () => {
+  for (const [office, on] of [[{ theme: 'soccer' }, false], [{ theme: 'padel' }, false], [{ theme: 'school' }, true], [{ theme: 'padel', features: { flight: true } }, true], [{ theme: 'office' }, true]] as const) {
     const t = testOffice({ office }, NOON);
     try {
       const f = snapshot(ctx(t.office)) as any;

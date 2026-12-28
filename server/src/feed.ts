@@ -13,7 +13,8 @@ import { levelOf } from './rules/balances.ts';
 import { packList } from './packs.ts';
 import { activityOn } from './activity/activity.ts';
 import { GAME_MASTER } from './board/board.ts';
-import { SQUISHY_ACTIONS, SQUISHY_COUNT, SQUISHY_PRICE, shelfFor } from './squishies.ts';
+import { DIP_PRICES, SQUISHY_ACTIONS, SQUISHY_COUNT, SQUISHY_PRICE, shelfFor } from './squishies.ts';
+import { TASK_ACTIONS } from './class-tasks.ts';
 import { worldDoc, sportDoc, activityDoc } from './activity/feed.ts';
 import { nameIn, sentenceLineText, sentenceLinesText } from './one-line.ts';
 
@@ -32,12 +33,13 @@ export const ACTIONS_BY_FEATURE: Record<string, string[]> = {
   ask_why: ['ask_why'],
   matches: ['challenge', 'accept', 'decline', 'match_result', 'practice', 'play_now'],
   flight: ['launch'],
+  tasks: [...TASK_ACTIONS],
 };
 /** Actions that spend coins: an agent viewer never does them (agents watch the office; only people buy). */
-export const SPEND_ACTIONS = new Set(['buy', 'buy_squishy', 'buy_collectible', 'donate', 'rent_room', 'hello', 'challenge', 'accept']);
-/** Actions an agent viewer is not offered: those that spend coins, and the flight's button (only people fly). */
-const PEOPLE_ACTIONS: ReadonlySet<string> = new Set([...SPEND_ACTIONS, 'launch']);
-export const FEATURES = ['shop', 'collectibles', 'matches', 'focus_rooms', 'smack', 'hello', 'claps', 'replies', 'whats_new', 'ask_why', 'flight', 'walk'] as const;
+export const SPEND_ACTIONS = new Set(['buy', 'buy_squishy', 'dip_squishy', 'buy_collectible', 'donate', 'rent_room', 'hello', 'challenge', 'accept']);
+/** Actions an agent viewer is not offered: those that spend coins, the flight's button (only people fly), and a class's tasks. */
+const PEOPLE_ACTIONS: ReadonlySet<string> = new Set([...SPEND_ACTIONS, 'launch', ...TASK_ACTIONS]);
+export const FEATURES = ['shop', 'collectibles', 'matches', 'focus_rooms', 'smack', 'hello', 'claps', 'replies', 'whats_new', 'ask_why', 'flight', 'walk', 'tasks'] as const;
 /** Features a sport world (the sport preset) has off unless its office.yaml turns them on: Ask why answers about work
  *  (rules/why.ts: merges, reviews, tasks); a sport world's own answers are still to come. */
 const SPORT_OFF: ReadonlySet<string> = new Set(['ask_why']);
@@ -49,14 +51,18 @@ const OFF_UNLESS_NAMED: ReadonlySet<string> = new Set(['messages']);
  *  (client/demo/school.json): cards to collect, games between people, focus rooms, smacks and Ask why are an office's or
  *  a club's, not a class's. */
 const SCHOOL_OFF: ReadonlySet<string> = new Set(['collectibles', 'matches', 'focus_rooms', 'smack', 'ask_why']);
-/** Features of the Tower, the office in a browser: the flight (flight.ts) and walking together (walk.ts). The other
- *  worlds have them off unless their office.yaml turns them on: no page there shows them yet. */
-const TOWER: ReadonlySet<string> = new Set(['flight', 'walk']);
+/** Features of the pages an office and a classroom have in a browser: the flight (flight.ts) and walking together
+ *  (walk.ts). The clubs have them off unless their office.yaml turns them on: no page there shows them yet. */
+const PAGES: ReadonlySet<string> = new Set(['flight', 'walk']);
+/** Themes that have such a page. */
+const PAGED: ReadonlySet<string> = new Set(['office', 'school']);
 export function featureOn(office: Office, f: string): boolean {
   const set = office.cfg.office.features?.[f];
+  // a class's tasks: they need a teacher, which only a classroom has
+  if (f === 'tasks') return office.cfg.world.theme === 'school' && !!office.cfg.world.teacher && set !== false;
   if (OFF_UNLESS_NAMED.has(f)) return set === true;
   if (set !== undefined) return set !== false;
-  if (TOWER.has(f)) return office.cfg.world.theme === 'office';
+  if (PAGES.has(f)) return PAGED.has(office.cfg.world.theme);
   if (SPORT_OFF.has(f) && office.cfg.rules.preset === 'sport') return false;
   return !(SCHOOL_OFF.has(f) && office.cfg.world.theme === 'school');
 }
@@ -71,6 +77,9 @@ export function viewerDoc(ctx: FeedCtx): Doc | undefined {
   const agent = ctx.office.cfg.people.find((p) => p.id === v.person)?.kind === 'agent';
   const can = v.member ? Object.entries(ACTIONS_BY_FEATURE).filter(([f]) => featureOn(ctx.office, f)).flatMap(([, a]) => a).filter((a) => !(agent && PEOPLE_ACTIONS.has(a)))
     .filter(a => !SQUISHY_ACTIONS.includes(a) || (ctx.office.cfg.world.theme === 'school' && !agent))
+    // the teacher sets and checks, a child hands in; in a class the teacher rings the bell for the flight
+    .filter((a) => !TASK_ACTIONS.includes(a) || (a === 'send_task' ? ctx.office.tasks.child(v.person) : ctx.office.tasks.teaches(v.person, v.admin)))
+    .filter((a) => a !== 'launch' || ctx.office.cfg.world.theme !== 'school' || ctx.office.tasks.teaches(v.person, v.admin))
     .filter((a) => ctx.office.worldMatches.can(a, v.person!, v.admin)) : [];
   return { person: v.person, roles: [v.member ? 'member' : 'guest', ...(v.admin ? ['admin'] : [])], can };
 }
@@ -256,6 +265,11 @@ function scoresDoc(ctx: FeedCtx): Doc {
     (out[me] as Doc).asks = asks.map((a) => clean({ id: a.id, at: a.at, question: a.question, state: a.state, answer: a.answer == null ? undefined : sentenceLinesText(a.answer), answered_at: a.answered_at ?? undefined }));
     (out[me] as Doc).asks_left = asksLeft(o, me, ctx.now);
   }
+  // a class's stars: a child sees their own, the teacher every child's
+  if (me && ctx.viewer.member && o.tasks.on()) {
+    const all = o.tasks.teaches(me, ctx.viewer.admin);
+    for (const p of Object.keys(out)) if (o.tasks.child(p) && (all || p === me)) (out[p] as Doc).stars = o.tasks.stars(p, ctx.now);
+  }
   return out;
 }
 
@@ -309,6 +323,7 @@ export function teamDoc(ctx: FeedCtx): Doc {
     daily: [...daily.values()], hourly,
     office_level: { n: li + 1, name: L.levels[li].name, score },
     queue,
+    stars: o.tasks.on() ? o.tasks.classStars(now) : undefined,
   });
 }
 
@@ -348,7 +363,7 @@ function shopDoc(ctx: FeedCtx): Doc {
   const toys = cfg.world.theme === 'school' && me && ctx.viewer.member && featureOn(o, 'shop')
     && cfg.people.some(p => p.id === me && p.kind !== 'agent');
   return {
-    ...(toys ? { squishies: { price: SQUISHY_PRICE, size: SQUISHY_COUNT, ...shelfFor(o.store, me) } } : {}),
+    ...(toys ? { squishies: { price: SQUISHY_PRICE, size: SQUISHY_COUNT, dip_prices: DIP_PRICES, ...shelfFor(o.store, me) } } : {}),
     tabs: cfg.shop.tabs.map((t) => clean({ id: t.id, name: t.name, icon: t.icon })), catalog, inventory, upgrades,
     desk: clean({ spots: d.spots, big_spots: d.big_spots, big_desks: d.big_desks, floor_spots: d.floor_spots, shelf_spots: d.shelf_spots }), room_days_max: cfg.shop.rooms.max_days_ahead,
   };
@@ -448,6 +463,7 @@ export function section(ctx: FeedCtx, s: Section): unknown {
     case 'activity': return activityDoc(ctx.office, ctx.now, ctx.viewer);
     case 'game_master': return ctx.office.gm.doc(ctx.now);
     case 'flight': return ctx.office.flight.doc(ctx.viewer, ctx.now);
+    case 'tasks': return ctx.office.tasks.doc(ctx.viewer, ctx.now);
   }
 }
 
@@ -457,6 +473,7 @@ function sends(o: Office, s: Section): boolean {
     case 'activity': return activityOn(o);
     case 'game_master': return o.gm.on();
     case 'flight': return o.flight.shows();
+    case 'tasks': return o.tasks.on();
     case 'shop': case 'collectibles': case 'matches': case 'whats_new': return featureOn(o, s);
     case 'rooms': return featureOn(o, 'focus_rooms');
     default: return true;

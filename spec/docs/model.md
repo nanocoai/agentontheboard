@@ -184,6 +184,31 @@ affect the next one. Retrying the same action id uses the normal stored response
 The collection is complete at 24 toys. The server declines further purchases. The shelf belongs to the member
 within that world. A classmate's feed never includes it.
 
+- `dip_squishy` gives a toy of the shelf its next look: jelly, rainbow, moonlight, gold, galaxy, always one step after the
+  other. `toy` is its design number, `step` one more than the steps it has had (`dips`), and `dip_prices` says what each
+  step costs. A toy keeps every look it has had: the app may show any of them.
+
+## A class's tasks
+
+A classroom (`office.world.theme: school`) with a teacher has `office.features.tasks` and the section `tasks`: what the
+class does today, away from the screen. The teacher sets a task, a child says that it is done, and the teacher looks at
+it. Only then there are stars, and a star is a point: a class coin, and a litre of the class's tank ([flight](flight.md)).
+
+- `set_task` (the teacher): a title, one emoji, 1 to 3 stars, and how it repeats. `once` is open for a week, `daily` is
+  new every day, `school_days` is new on the days of `office.work_hours`. With `task` it changes one. At most 12 a day.
+- `remove_task` (the teacher) takes it off the list. Stars that were given stay.
+- `send_task` (a child): done, with a line for the teacher if they like. `done: false` takes it back while nobody has
+  looked at it.
+- `check_task` (the teacher) takes the `id` of `tasks.waiting`. `done: true` gives the stars once, in an event
+  `task_done` that the whole class hears of. `done: false` asks for one more try: nothing is lost, and the child hands it
+  in again. A late check counts for the day the child did it.
+
+Nothing here has a clock, and nobody loses anything: in a classroom waiting costs no points either, unless its
+`office.yaml` says so. A child's feed has their own part only: `checked`, `sent` and `again` name nobody else, `waiting` is
+the teacher's, and `scores.<id>.stars` is there for the viewer alone (`today`, `week`, `streak`, `total`; a day off does
+not end the streak). The class hears of itself in one number, `team.stars`, and a child reads of the tank what they gave
+themselves and the rest as `others`. In a classroom the teacher rings the bell (`launch`), when the class is together.
+
 ## Matches
 
 Small games between people (padel today): challenges, results, a champion, review debts; live 1-vs-1 runs over the

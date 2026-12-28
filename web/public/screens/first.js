@@ -43,6 +43,8 @@ export const stepsOf = s => { const { link, settings } = s; return link.feed && 
 // ---- the small line
 export class FirstSteps {
   constructor(s) { this.s = s; this.el = h('div.first'); this.from = performance.now(); this.key = '' }
+  // which steps there are, what stands on one ({ sign, title, say, go }), its picture, and the kind word at the end: another page has its own
+  steps() { return three(stepsOf(this.s)) } words(t) { return wordsOf(this.s, t) } mark(name) { return icon(name) } get end() { return ['That is all you need to know', 'Have a good first day!'] }
   // somebody did it: the world says so, or a panel that was opened
   did(what) { const { s } = this, was = !s.settings.did(what); if (was) { s.settings.do(what); s.soon() } }
   get gone() { return this.s.settings.did('first') }
@@ -52,13 +54,13 @@ export class FirstSteps {
   // a new step waits until one has looked around, and until nothing is offered here
   get may() { return this.free && !this.gone && !this.s.near && performance.now() - this.from > 3200 }
   draw() {
-    const { s, el } = this; if (!this.ready) { this.ready = true; setTimeout(() => s.soon(), 3300) } const l = three(stepsOf(s)), open = l.filter(t => !t.seen), next = open[0] ?? null, was = this.now
+    const { s, el } = this; if (!this.ready) { this.ready = true; setTimeout(() => s.soon(), 3300) } const l = this.steps(), open = l.filter(t => !t.seen), next = open[0] ?? null, was = this.now
     // one of them was done just now: it gets its check mark first, and at the end a kind word. Both wait until one can see them
     if (was && !this.cheer && !this.gone && l.some(t => t.id === was.id && t.seen)) { this.cheer = was; this.timer = 0 } if (!next && !this.cheer) { if (this.gone && !this.bye) return this.clear(); if (!this.shown) { s.settings.do('first'); return this.clear() } this.bye = true }
     if (this.cheer || this.bye ? !this.free : !this.may) return this.clear(); const t = this.cheer ?? next; this.shown = true; if (!this.cheer) this.now = t
     if (this.cheer && !this.timer) { s.sound('done'); this.timer = setTimeout(() => { this.cheer = this.now = null; this.timer = 0; s.soon() }, 1500) } else if (!this.cheer && this.bye && !this.timer) this.timer = setTimeout(() => { this.bye = false; s.settings.do('first'); s.soon() }, 3600)
-    const w = t && wordsOf(s, t), done = l.filter(q => q.seen).length, key = this.bye && !this.cheer ? 'bye' : `${t.id} ${this.cheer ? 'done' : ''}`, ring = h('span.trio-ring', { 'aria-hidden': 'true' }, this.arcs(l), icon(key === 'bye' ? 'star' : this.cheer ? 'yes' : w.sign))
-    fill(el, h('div.step-line.glass', { key: 'line', class: this.cheer || key === 'bye' ? 'done' : '', role: 'status' }, key === 'bye' ? h('span.step', { key }, ring, h('span.main', h('b', 'That is all you need to know'), h('small', 'Have a good first day!'))) : h('button.step', { key: t.id, 'aria-label': `First steps, ${done + 1} of ${l.length}`, onclick: () => { if (this.cheer) return; s.sound('tap'); w.go() } }, ring, h('span.main', h('b', w.title), h('small', this.cheer ? 'Done!' : w.say))), key !== 'bye' && !this.cheer && h('button.knob.shut', { key: 'away', 'aria-label': 'Put the first steps away', title: 'Put this away', onclick: () => this.away() }, icon('close'))))
+    const w = t && this.words(t), done = l.filter(q => q.seen).length, key = this.bye && !this.cheer ? 'bye' : `${t.id} ${this.cheer ? 'done' : ''}`, ring = h('span.trio-ring', { 'aria-hidden': 'true' }, this.arcs(l), this.mark(key === 'bye' ? 'star' : this.cheer ? 'yes' : w.sign))
+    fill(el, h('div.step-line.glass', { key: 'line', class: this.cheer || key === 'bye' ? 'done' : '', role: 'status' }, key === 'bye' ? h('span.step', { key }, ring, h('span.main', h('b', this.end[0]), h('small', this.end[1]))) : h('button.step', { key: t.id, 'aria-label': `First steps, ${done + 1} of ${l.length}`, onclick: () => { if (this.cheer) return; s.sound('tap'); w.go() } }, ring, h('span.main', h('b', w.title), h('small', this.cheer ? 'Done!' : w.say))), key !== 'bye' && !this.cheer && h('button.knob.shut', { key: 'away', 'aria-label': 'Put the first steps away', title: 'Put this away', onclick: () => this.away() }, icon('close'))))
     if (key !== this.key) { const box = el.firstChild; if (!this.key) move(box, [{ opacity: 0, transform: 'translateY(30px) scale(.9)' }, { opacity: 1, transform: 'none' }], { ms: 560 }); else { move(box.querySelector('.main'), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { ms: 420 }); move(box.querySelector('.trio-ring'), [{ transform: 'scale(1.35)' }, { transform: 'none' }], { ms: 520 }); if (this.cheer || key === 'bye') this.sparks(box) } this.key = key }
   }
   clear() { if (this.key) { this.key = ''; fill(this.el) } }

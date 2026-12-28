@@ -8,6 +8,8 @@
 //   image has one in /app/play; for local work the export's folder, client/build/web)
 //   --world <dir> (or OFFICE_WORLD_DIR): the Tower to serve at /world, the office's page in a browser (world-page.ts;
 //   the image has it in /app/world; for local work web/public)
+//   --class <dir> (or OFFICE_CLASS_DIR): the page that a classroom serves at /world in its place, to its signed-in
+//   members only (world-page.ts; the image has none)
 // The config is --config (or OFFICE_CONFIG) when that file exists, else ./office.yaml when no config was named,
 // else the one the setup page wrote (<data>/office.yaml). With none of them the server starts in setup mode: it
 // prints one link with a one-time code (OFFICE_PUBLIC_URL, else this computer's address), the first admin sets the
@@ -15,13 +17,14 @@
 import { parseArgs } from 'node:util';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadConfig, ConfigError } from './config.ts';
+import { loadConfig, ConfigError, type OfficeConfig } from './config.ts';
 import { Office } from './office.ts';
 import { startServer, officeApp, serve, warnNoPublicUrl, PROXY_WARNING } from './http.ts';
 import { proxiedWithoutTrust, isLoopbackHost } from './web.ts';
 import { createSetup } from './setup.ts';
 import { loadPlay } from './play.ts';
-import { loadWorld } from './world-page.ts';
+import { loadClassPage, loadWorld, type WorldBuild } from './world-page.ts';
+import { clubWord } from './brand.ts';
 import { watchReach } from './reach.ts';
 import { startSeeder } from './demo.ts';
 import { log, errMsg } from './log.ts';
@@ -30,11 +33,11 @@ const { values: a } = parseArgs({
   options: {
     config: { type: 'string', short: 'c' }, port: { type: 'string', short: 'p' }, host: { type: 'string' },
     data: { type: 'string' }, check: { type: 'boolean' }, once: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
-    play: { type: 'string' }, world: { type: 'string' },
+    play: { type: 'string' }, world: { type: 'string' }, class: { type: 'string' },
   },
 });
 if (a.help) {
-  process.stdout.write('Usage: node src/main.ts [--config office.yaml] [--port N] [--host H] [--data DIR] [--play DIR] [--world DIR] [--check] [--once]\n'
+  process.stdout.write('Usage: node src/main.ts [--config office.yaml] [--port N] [--host H] [--data DIR] [--play DIR] [--world DIR] [--class DIR] [--check] [--once]\n'
     + 'Without a config the server starts in setup mode and prints a link to set the office up in the browser.\n');
   process.exit(0);
 }
@@ -70,7 +73,7 @@ async function officeMode(file: string): Promise<void> {
     process.exit(0);
   }
   if (cfg.auth.type === 'github' && !office.githubApp()) log.warn('auth github: no installed GitHub App in the data folder (secrets/github-app.json); nobody can sign in', { data: office.dataDir });
-  const srv = await startServer(office, { port, host: a.host, play: loadPlay(playDir()), world: loadWorld(worldDir()) });
+  const srv = await startServer(office, { port, host: a.host, play: loadPlay(playDir()), world: worldPage(cfg) });
   office.start();
   log.info('office server started', { office: cfg.office.id, url: srv.url, sources: cfg.sources.length, auth: cfg.auth.type });
   const stopSeeder = cfg.demo?.seeder ? startSeeder(cfg, srv.url, () => office.now()) : () => {};
@@ -96,6 +99,7 @@ async function setupMode(): Promise<void> {
   if ((clientIpHeader || hops) && !trustProxy) throw new ConfigError('OFFICE_CLIENT_IP_HEADER and OFFICE_PROXY_HOPS are for a proxy the office trusts: set OFFICE_TRUST_PROXY=1 too');
   if (clientIpHeader && hops) throw new ConfigError('Set OFFICE_CLIENT_IP_HEADER or OFFICE_PROXY_HOPS, not both');
   if (publicUrl && proxiedWithoutTrust(publicUrl, trustProxy)) log.warn(PROXY_WARNING, { public_url: publicUrl });
+  // (the setup page makes an office, never a classroom)
   const play = loadPlay(playDir()), world = loadWorld(worldDir());
   const setup = createSetup({
     dataDir, configPath: written, publicUrl, trustProxy, clientIpHeader, proxyHops,
@@ -132,6 +136,10 @@ function playDir(): string | undefined {
 /** The Tower's folder: --world, else OFFICE_WORLD_DIR (the image sets /app/world), else none. */
 function worldDir(): string | undefined {
   return a.world || process.env.OFFICE_WORLD_DIR?.trim() || undefined;
+}
+/** The page at /world: a classroom's from --class, else OFFICE_CLASS_DIR, else none; every other office's is the Tower. */
+function worldPage(cfg: OfficeConfig): WorldBuild | null {
+  return clubWord(cfg.world.theme) === 'class' ? loadClassPage(a.class || process.env.OFFICE_CLASS_DIR?.trim() || undefined) : loadWorld(worldDir());
 }
 
 function onStop(fn: () => Promise<void>): void {

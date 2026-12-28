@@ -16,18 +16,20 @@ function setup(theme = 'school', shop = true) {
   let n = 0;
   const send = (type: string, pack: number, person = 'alice', id = 'squishy-action-' + (++n), member = true) =>
     a.apply(viewer(person, member), { spec: 'agent-office-feed/0.1', type, id, pack });
+  const dip = (toy: number, step: number, person = 'alice', id = 'squishy-action-' + (++n)) =>
+    a.apply(viewer(person), { spec: 'agent-office-feed/0.1', type: 'dip_squishy', id, toy, step });
   const read = (person = 'alice', member = true) => {
     const data = snapshot({ office, viewer: viewer(person, member), base: 'http://localhost', now: office.now() }) as Record<string, any>;
     assert.deepEqual(specErrors('feed', data), []);
     return data;
   };
-  return { ...h, send, read };
+  return { ...h, send, dip, read };
 }
 
 test('sealed packs cost once, opening is free, and reconnecting preserves the surprise', async () => {
   const { office, read, send } = setup();
   const initial = read().shop.squishies;
-  assert.deepEqual(initial, { price: 5, size: 24, sealed: false, owned: [] });
+  assert.deepEqual(initial, { price: 5, size: 24, dip_prices: [3, 4, 5, 6, 8], sealed: false, owned: [] });
   assert.ok(read().viewer.can.includes('buy_squishy'));
   assert.ok(read().viewer.can.includes('open_squishy'));
   assert.equal((await send('open_squishy', 1)).ok, false);
@@ -88,4 +90,33 @@ test('only classroom members with a shop have a personal shelf', async () => {
       assert.equal((await send(type, 1, person, undefined, member)).ok, false);
     }
   }
+});
+
+test('a toy gets its looks one after the other, each paid once', async () => {
+  const { office, read, send, dip } = setup();
+  assert.equal((await dip(3, 1)).error?.code, 'not_found', 'only a toy of one\'s own shelf');
+  await send('buy_squishy', 1);
+  await send('open_squishy', 1);
+  const [toy] = read().shop.squishies.owned, coins = () => office.balances().get('alice')!.coins;
+  assert.ok(read().viewer.can.includes('dip_squishy'));
+  assert.equal((await dip(toy, 2)).error?.code, 'invalid', 'no step is left out');
+  const race = await Promise.all([dip(toy, 1), dip(toy, 1)]);
+  assert.equal(race.filter((r) => r.ok).length, 1);
+  assert.deepEqual([coins(), read().shop.squishies.dips], [132, { [toy]: 1 }]);
+  assert.equal((await dip(toy, 2, 'alice', 'test-dip-000002')).coins, 128);
+  assert.equal((await dip(toy, 2, 'alice', 'test-dip-000002')).duplicate, true);
+  for (const step of [3, 4, 5]) assert.equal((await dip(toy, step)).ok, true);
+  assert.deepEqual([coins(), read().shop.squishies.dips], [109, { [toy]: 5 }]);
+  assert.equal((await dip(toy, 5)).error?.code, 'sold_out');
+  // the next pack keeps the looks, no points were spent, and nobody else hears of it
+  await send('buy_squishy', 2);
+  await send('open_squishy', 2);
+  assert.deepEqual([read().shop.squishies.dips, office.balances().get('alice')!.xp], [{ [toy]: 5 }, 140]);
+  assert.equal(read('bob').shop.squishies.dips, undefined);
+  // not without the coins for it, and never outside a classroom
+  await send('buy_squishy', 1, 'bob');
+  await send('open_squishy', 1, 'bob');
+  assert.equal((await dip(read('bob').shop.squishies.owned[0], 1, 'bob')).error?.code, 'not_enough_coins');
+  const other = setup('office');
+  assert.equal((await other.dip(0, 1)).error?.code, 'forbidden');
 });

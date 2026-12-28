@@ -1,7 +1,8 @@
 // A packed page's folder and the policy its page runs under: what /play (play.ts) and /world (world-page.ts) share of
-// it, and the Tower's own rules: which files a build may hold, the hashes of its page, its policy. It imports nothing
-// but Node, so the Tower's packer (web/tools/pack.mjs) packs by these very rules with plain node, and the packer's test
-// (web/test/pack.test.mjs) holds the real page to this policy.
+// it, and the Tower's own rules: which files a build may hold, the hashes of its page, its policy. A page for a class has
+// the same rules, and an id that says what it is. It imports nothing but Node, so the Tower's packer (web/tools/pack.mjs)
+// packs by these very rules with plain node, and the packer's test (web/test/pack.test.mjs) holds the real page to this
+// policy.
 import { createHash } from 'node:crypto';
 
 /** The build's id, written by the packers (docker/pack-play.ts, web/tools/pack.mjs) from its files' contents. */
@@ -10,6 +11,14 @@ export const ID_FILE = 'build-id';
 export const PLAIN_ORIGIN = /^https?:\/\/(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:\d{1,5})?$/i;
 /** An inline block's hash, as a policy names it ('sha256-<this>'). */
 export const hashOf = (text: string): string => createHash('sha256').update(text, 'utf8').digest('base64');
+
+// ---- a page for a class ----
+
+/** The page that the signed-in members of a class get at /world, and nobody else (world-page.ts). Its id has a shape of its
+ * own, "class" and then the packer's 16 of 0-9 and a-f, so it never stands in for the Tower, nor the Tower for it, whoever
+ * mixes up two folders or two manifests. The folder itself has the packer's id. */
+export const isClassPage = (id: string): boolean => /^class[a-f0-9]{16}$/.test(id);
+export const classPageId = (packed: string): string => `class${packed}`;
 
 // ---- the Tower ----
 

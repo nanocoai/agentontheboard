@@ -1,9 +1,9 @@
 // HTTP routes (spec/docs/transport.md) on node:http: discovery, feed, actions, live socket, packs, webhooks,
 // health, the admin page, and the office's board (board/: its web API at /v0/board, its MCP endpoint at /mcp and its
 // page at /board); with auth.type github also the sign-in endpoints (oauth.ts), the GitHub App's webhook and the
-// invite page; with a web build the office in a browser at /play (play.ts), and with the Tower's at /world
-// (world-page.ts). One server answers one app at a time: the setup page first when there is no office.yaml (setup.ts),
-// then the office, without a restart.
+// invite page; with a web build the office in a browser at /play (play.ts), and with the Tower's, or a class's page, at
+// /world (world-page.ts). One server answers one app at a time: the setup page first when there is no office.yaml
+// (setup.ts), then the office, without a restart.
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
 import { createReadStream } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -197,9 +197,9 @@ async function placeRule(o: Office, viewer: Viewer, person: string | null): Prom
 
 /** The office's routes, as an app a server can answer with. `play`: the web build the office serves at /play (play.ts
  * loadPlay), or none; or a function that gives the build of now, read at each request that uses it (/play, /world and
- * /join), for a host whose build can change while it runs. `world`: the Tower's build at /world (world-page.ts
- * loadWorld), in the same two ways. `live`: the live hub's options (a host without timers of its own:
- * timers false). */
+ * /join), for a host whose build can change while it runs. `world`: the build at /world, the Tower's or in a classroom the
+ * page for a class (world-page.ts loadWorld, loadClassPage), in the same two ways. `live`: the live hub's options (a host
+ * without timers of its own: timers false). */
 export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() => PlayBuild | null); world?: WorldBuild | null | (() => WorldBuild | null); live?: LiveOptions } = {}): OfficeApp {
   const auth = new Auth(office);
   const actions = new Actions(office);
@@ -256,8 +256,8 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
   const board = new Board(office);
   const tokens = new AgentTokens(office);
   const deps: BoardDeps = { office, board, tokens, person: viewerOf, limited, over: (key, max) => limits.over(key, max) };
-  // the office in a browser: the web build at /play, its sign-in and its tokens, and the Tower at /world (the builds as
-  // they are at each request)
+  // the office in a browser: the web build at /play, its sign-in and its tokens, and the page at /world (the builds as they
+  // are at each request)
   const now = (given: PlayBuild | null | undefined | (() => PlayBuild | null)): (() => PlayBuild | null) => (typeof given === 'function' ? given : () => given || null);
   const playNow = now(opts.play), worldNow = now(opts.world);
   const inBrowser = (): PlayDeps => ({ office, live, build: playNow(), world: worldNow(), limited });

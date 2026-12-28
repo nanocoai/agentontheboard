@@ -12,12 +12,30 @@
         "spec": { "const": "agent-office-feed/0.1" },
         "id": { "type": "string", "minLength": 8, "maxLength": 100, "description": "Client-chosen idempotency key. The same id is applied at most once." },
         "type": {
-          "enum": ["buy", "buy_squishy", "open_squishy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "message", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why", "practice", "play_now", "launch"]
+          "enum": ["buy", "buy_squishy", "open_squishy", "dip_squishy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "message", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why", "practice", "play_now", "launch", "set_task", "remove_task", "send_task", "check_task"]
         }
       },
       "allOf": [
         { "if": { "properties": { "type": { "enum": ["buy_squishy", "open_squishy"] } } }, "then": { "required": ["pack"], "properties": { "pack": { "type": "integer", "minimum": 1, "maximum": 24, "description": "One plus the number of opened packs, for the same pack at purchase and opening." } } } },
+        { "if": { "properties": { "type": { "const": "dip_squishy" } } }, "then": { "required": ["toy", "step"], "properties": { "toy": { "type": "integer", "minimum": 0, "maximum": 23, "description": "A design number of shop.squishies.owned." }, "step": { "type": "integer", "minimum": 1, "maximum": 5, "description": "One more than the steps this toy has had." } } } },
         { "if": { "properties": { "type": { "const": "buy" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" } } } },
+        {
+          "if": { "properties": { "type": { "const": "set_task" } } },
+          "then": {
+            "required": ["title"],
+            "description": "A class's teacher sets a task for the class, or changes one (task).",
+            "properties": {
+              "task": { "type": "string", "maxLength": 64, "description": "The task to change. Absent: a new one." },
+              "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "icon": { "type": "string", "maxLength": 16, "description": "One emoji." },
+              "stars": { "type": "integer", "minimum": 1, "maximum": 3, "description": "Default 1." },
+              "repeat": { "enum": ["once", "daily", "school_days"], "description": "once (default): open for a week. daily: new every day. school_days: new on the days of office.work_hours." }
+            }
+          }
+        },
+        { "if": { "properties": { "type": { "const": "remove_task" } } }, "then": { "required": ["task"], "properties": { "task": { "type": "string", "maxLength": 64 } } } },
+        { "if": { "properties": { "type": { "const": "send_task" } } }, "then": { "required": ["task"], "properties": { "task": { "type": "string", "maxLength": 64 }, "done": { "type": "boolean", "description": "Default true. false takes it back." }, "text": { "type": "string", "maxLength": 200, "description": "A line for the teacher. Nobody else sees it." } } } },
+        { "if": { "properties": { "type": { "const": "check_task" } } }, "then": { "required": ["hand", "done"], "properties": { "hand": { "type": "string", "maxLength": 200, "description": "The id of what a child handed in (the feed's tasks.waiting)." }, "done": { "type": "boolean", "description": "true: it is done, and gives its stars. false: one more try." } } } },
         { "if": { "properties": { "type": { "const": "wear" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" }, "slot": { "type": "string" } } } },
         { "if": { "properties": { "type": { "const": "unwear" } } }, "then": { "required": ["slot"], "properties": { "slot": { "type": "string" } } } },
         { "if": { "properties": { "type": { "enum": ["show", "hide"] } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" } } } },

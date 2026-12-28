@@ -376,6 +376,8 @@ go public (the web build, and the store and computer apps), and nothing a server
   `build/web`) and fails a build without the classroom. The uploader's `--school` mode is only for a local demo.
   A closed hub can serve a separate private build to signed-in members of each classroom. The private build has its
   own manifest and requires a current classroom session to read each file. Neither classroom is in the public build.
+  The same goes for a page made for a class, which a host can give a classroom at `/world` (`OFFICE_CLASS_DIR` in
+  `server/README.md`): only the class's signed-in members get it and its files, and no open folder or image holds one.
 - The apps that could go public leave the school out too, with the same three patterns at the end of their exclude
   filters, and none of them has the school's feature: `macOS`, `Windows Desktop`, `Android` and `iOS`, as `Web`. Only
   the internal and test builds keep the two packs and the demo, and have the feature: `macOS private bench` (the
@@ -399,9 +401,9 @@ go public (the web build, and the store and computer apps), and nothing a server
 **A hosted classroom.** A world made as a classroom sends the school's theme, its teacher (`office.world.teacher`, the
 world's owner) and the class's level, with every person's cast as in any world. In a build with the school it opens
 the classroom: the teacher at the front, the others the class, each drawn as a classmate (`SchoolWorld`; the feed's
-cast is untouched, so a person keeps their own look in other worlds). A server sends no tasks and no stars (the demo's
-own): there the HUD shows no stars card and no tasks card, and the whiteboard says there are no tasks today
-(`client/tests/test_school_words.gd`). The class board is the office's board. `client/tests/e2e_classroom.mjs`
+cast is untouched, so a person keeps their own look in other worlds). The teacher's tasks of today and the stars are the
+server's ([model](../spec/docs/model.md#a-classs-tasks)): a child sees their own, and on a day without tasks the
+whiteboard says so (`client/tests/test_school_words.gd`). The class board is the office's board. `client/tests/e2e_classroom.mjs`
 checks a classroom with a real Office Server whose `office.yaml` says `theme: school`: a child and the teacher sign in,
 the app draws the class, and each works the class board in the app (an ask, its answer, and an Approve). In a build
 without the school the same feed is the office, in its own studio whatever layout the server names

@@ -2,10 +2,10 @@
 class_name SchoolFeed
 extends RefCounted
 ## The school's own numbers from the feed (docs/worlds.md), read here only, so the HUD, the whiteboard and the star
-## chart never parse the feed themselves. A server's classroom (theme school) sends the teacher and the class's level
-## (team.office_level), but no tasks and no stars; only the demo feed (res://demo/school.json, made by
-## tools/make_school_demo.gd) carries all these shapes, and the classroom shows well without the ones a server does not
-## send (SchoolHud, SchoolBoard):
+## chart never parse the feed themselves. A server's classroom (theme school) sends them, to a child with their own part
+## only (nobody else in checked and sent, no other child's stars); the demo feed (res://demo/school.json, made by
+## tools/make_school_demo.gd) shows the whole class's. The classroom shows well without tasks and stars too, as an older
+## server sends it (SchoolHud, SchoolBoard):
 ##   tasks          the feed's `tasks` section: {date (the class's day, YYYY-MM-DD), today: [{id, title, icon, stars,
 ##                  checked: [person ids], sent: [person ids]}]}: today's tasks on the whiteboard, each with the stars
 ##                  it gives, the children whose work the teacher checked and those whose work waits for the

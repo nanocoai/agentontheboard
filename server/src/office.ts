@@ -34,6 +34,7 @@ import './connectors/plugins.ts';
 import './board/connector.ts';
 import { WorldMatches } from './matches/world.ts';
 import { Flight } from './flight.ts';
+import { ClassTasks } from './class-tasks.ts';
 import { takenIds } from './board/agent-ids.ts';
 import { nodeRuntime, type Runtime } from './runtime.ts';
 
@@ -59,6 +60,8 @@ export class Office {
   worldMatches: WorldMatches;
   /** The tank everybody's points fill, and the flights (spec/docs/flight.md). */
   readonly flight: Flight;
+  /** A class's tasks and stars (theme school; spec/docs/model.md, "A class's tasks"). */
+  readonly tasks: ClassTasks;
   connectors = new Map<string, Connector>();
   /** Real activity in a sport world: records, points, the HUD's numbers and proof posts (src/activity/). */
   readonly activity: Activity;
@@ -103,6 +106,7 @@ export class Office {
     this.memberChanges = new MemberChanges(this.store);
     this.worldMatches = new WorldMatches(this);
     this.flight = new Flight(this);
+    this.tasks = new ClassTasks(this);
     this.ids = new IdentityMap(cfg, this.store);
     this.here = new Here(this);
     this.engine = new RulesEngine(cfg, this.store, this.ids);
@@ -593,6 +597,8 @@ export class Office {
     // the open penalty amounts grow with time
     const waitKey = this.openWaits().map((w) => `${w.id}:${this.engine.waitStatus(w, w.toIdentities.slice(0, this.cfg.rules.waits.max_targets).length, now).now}`).join('|');
     if (waitKey !== this.store.kv('tick:waits', '')) { this.store.setKv('tick:waits', waitKey); sections.add('waits'); }
+    // a class's new day: its tasks begin again, and the stars of today at none
+    if (this.tasks.moved(now)) for (const s of ['tasks', 'scores', 'team'] as const) sections.add(s);
     // the world's manager: a token whose admin left ends, and its proofs whose time ended go to people
     this.manager.sync();
     if (this.activity.proofs.expire(now)) sections.add('activity');
@@ -758,7 +764,7 @@ export class Office {
     this.notPaidCache = null;
     this.store.tx(() => { this.engine.applyOpening(); this.syncNews(); });
     this.rescore();
-    this.changed(['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight']);
+    this.changed(['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight', 'tasks']);
     // the manager's admin may have left the world or its list of admins: its token ends, and its proofs go to people
     this.manager.sync();
   }

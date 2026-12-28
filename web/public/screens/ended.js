@@ -8,9 +8,10 @@ const SAY = {
 }
 export class Ended {
   constructor(s) { this.s = s; this.el = h('div.ended', { hidden: true }) }
+  get words() { return SAY } // state → [title, text, what the button says, sign]
   get holds() { return !!this.is } focus() { this.el.querySelector('button')?.focus({ preventScroll: true }) }
   draw() {
-    const { s, el } = this, { state } = s.link, say = SAY[state], was = this.is; this.is = say ? state : null; if (!!was !== !!say) for (const e of s.el.children) if (e !== el) e.inert = !!say
+    const { s, el } = this, { state } = s.link, say = this.words[state], was = this.is; this.is = say ? state : null; if (!!was !== !!say) for (const e of s.el.children) if (e !== el) e.inert = !!say
     el.hidden = !say; if (!say) return fill(el); const [title, text, act, sign] = say
     fill(el, h('section.card.glass', { key: state, role: 'alertdialog', 'aria-labelledby': 'ended-title', 'aria-describedby': 'ended-text' }, h('span.medal', icon(sign)), h('h2#ended-title', title), h('p#ended-text', text), h('button.btn.big.wide', { 'data-first': true, onclick: () => state === 'signed-out' ? s.link.signIn() : location.reload() }, act)))
     if (was !== state) { s.shut(); s.waitCard.hide(); if (!calm()) move(el.firstChild, [{ opacity: 0, transform: 'translateY(30px) scale(.9)' }, { opacity: 1, transform: 'none' }], { ms: 620 }); this.focus() }

@@ -11,7 +11,7 @@ import * as validators from './generated/validators.js';
 import { defaults } from './defaults.ts';
 import type { Privacy } from './types.ts';
 import { isWeekday, type Weekday, type WorkHours } from './time.ts';
-import { themeOf, worldOf, worldProblem, classLevels, THEME_PRESET, type ThemeLook, type WorldConfig } from './world.ts';
+import { themeOf, worldOf, worldProblem, classEarn, classLevels, THEME_PRESET, type ThemeLook, type WorldConfig } from './world.ts';
 import { feedLayout, layoutWorld, type LayoutRef, type LayoutWing } from './world-layout.ts';
 import { sportPreset, sportProblem, type SportRules } from './activity/sport.ts';
 import { DIRECTION, ONE_LINE_PATTERN, fitsOneLine, oneLineName } from './one-line.ts';
@@ -513,7 +513,7 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<s
   if (world.theme === 'school' && preset === 'sport') throw new ConfigError('rules.preset: a classroom (theme school) plays by the office\'s rules: leave rules.preset out, or set it to office');
   const rules = merge(merge(merge(defaultRules(), preset === 'sport' ? sportPreset() : {}), r.rules), ov.rules);
   rules.preset = preset;
-  if (world.theme === 'school') classLevels(rules, [r.rules, ov.rules]);
+  if (world.theme === 'school') { classLevels(rules, [r.rules, ov.rules]); classEarn(rules, [r.rules, ov.rules]); }
   // the admin page's settings win over office.yaml's (office.id stays: it names the office's data)
   const wh = (isObj(oo.work_hours) ? oo.work_hours : null) || r.office.work_hours || { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' };
   const { theme: _theme, ...rawOffice } = r.office as Record<string, unknown>;

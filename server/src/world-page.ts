@@ -1,6 +1,7 @@
 // The Tower (/world): the office as a page of its own (web/, no engine to download), served by the office itself beside
 // the app's page (/play, play.ts). It is for offices of the theme office: every other theme, and a server without this
-// build, goes on to /play.
+// build, goes on to /play. A classroom has a place here too, for a page of the same form that is made for a class; this
+// server has none of its own, its host gives it one or --class names its folder (below).
 //   GET  /world                  signed in (or an office without sign-in): on to the page; else a page to sign in from
 //   GET  /world/<build>/         the page (no-store; a CSP from its own inline blocks, the import map too)
 //   GET  /world/<build>/<path>   its files: kept a year by the browser, brotli or gzip as the browser takes them; in an
@@ -14,17 +15,23 @@
 // list of its objects). web/public itself works too. A server whose build files another server sends (a hosted world's
 // router) takes the manifest (fromWorldManifest), and officeApp takes a function when the build can change while it runs,
 // as for /play.
+//
+// The page for a class: OFFICE_CLASS_DIR or --class (a folder as the Tower's), or a manifest. Its build's id begins with
+// "class" (page-files.ts isClassPage), and an office opens it only when it is a classroom, as it opens the Tower only when
+// it is an office (play.ts hasWorld). The page and each of its files go to signed-in members of the class and to nobody
+// else: every request is checked, the browser asks again each time, and no other cache keeps them. A class without a
+// sign-in (a made-up one, for tests) opens it on its own computer only.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import type { Office } from './office.ts';
 import {
-  browserCanRun, buildFile, builtFrom, hasWorld, joinLink, message, noPages, notSecure, pagesSignIn, PLAY_PER_MINUTE, playManifest,
-  playQuery, sessionOf, start, worldQuery, type Encoding, type PlayBuild, type PlayDeps, type PlayFile, type PlayManifest,
+  browserCanRun, buildFile, builtFrom, hasWorld, joinLink, message, noPages, notSecure, opens, pagesSignIn, PLAY_PER_MINUTE,
+  playManifest, playQuery, sessionOf, start, worldQuery, type Encoding, type PlayBuild, type PlayDeps, type PlayFile, type PlayManifest,
 } from './play.ts';
-import { ID_FILE, WORLD_FOLDERS, WORLD_PART, worldCsp, worldHashes, worldType } from './page-files.ts';
-import { clientIp, rateKey, redirect, sendHtml, sendJson } from './web.ts';
+import { classPageId, ID_FILE, isClassPage, WORLD_FOLDERS, WORLD_PART, worldCsp, worldHashes, worldType } from './page-files.ts';
+import { callersApart, clientIp, isLoopbackHost, originOf, rateKey, redirect, sendHtml, sendJson } from './web.ts';
 import { log, errMsg } from './log.ts';
 
 /** The page's files a minute per address: a first visit, and the first one after an update, loads about 230, and a
@@ -37,8 +44,11 @@ export const WORLD_FILES_PER_MINUTE = 60_000;
 export type WorldBuild = PlayBuild;
 export type WorldManifest = PlayManifest;
 
+/** The log's words for the two pages. */
+const TOWER = 'the Tower', CLASS = 'the page for a class';
+
 /** Every file under `root`, by its path, sorted; no deeper than a path may be. (A link counts as what it leads to.) */
-function filesUnder(root: string): Array<{ path: string; size: number; at: number }> {
+function filesUnder(root: string, what: string): Array<{ path: string; size: number; at: number }> {
   const out: Array<{ path: string; size: number; at: number }> = [];
   const walk = (folder: string, depth: number): void => {
     for (const n of readdirSync(join(root, folder)).sort()) {
@@ -46,7 +56,7 @@ function filesUnder(root: string): Array<{ path: string; size: number; at: numbe
       const path = folder ? `${folder}/${n}` : n;
       let st: ReturnType<typeof statSync>;
       // a local folder may hold a broken link, or a file that goes away meanwhile: left out, the rest is served
-      try { st = statSync(join(root, path)); } catch (e) { log.warn('the Tower: a file of the build cannot be read, so it is left out', { file: path, error: errMsg(e) }); continue; }
+      try { st = statSync(join(root, path)); } catch (e) { log.warn(`${what}: a file of the build cannot be read, so it is left out`, { file: path, error: errMsg(e) }); continue; }
       if (st.isDirectory()) { if (depth < WORLD_FOLDERS) walk(path, depth + 1); } else if (st.isFile()) out.push({ path, size: st.size, at: Math.floor(st.mtimeMs) });
     }
   };
@@ -56,15 +66,18 @@ function filesUnder(root: string): Array<{ path: string; size: number; at: numbe
 
 /** The page's build in `dir` (read once, at the start), or null when there is none: no folder named, no index.html in
  * it, or a file that the page names is missing. Each file may come as it is and as <name>.br and <name>.gz. */
-export function loadWorld(dir: string | undefined): WorldBuild | null {
+export const loadWorld = (dir: string | undefined): WorldBuild | null => load(dir, TOWER);
+/** The same for the page for a class: its id says so. */
+export const loadClassPage = (dir: string | undefined): WorldBuild | null => load(dir, CLASS);
+function load(dir: string | undefined, what: string): WorldBuild | null {
   if (!dir) return null;
   const root = resolve(dir), off = 'so /world leads to /play';
   let html: Buffer, found: ReturnType<typeof filesUnder>;
   try {
-    if (!readdirSync(root).includes('index.html')) { log.info(`the Tower: no build here, ${off}`, { dir: root }); return null; }
+    if (!readdirSync(root).includes('index.html')) { log.info(`${what}: no build here, ${off}`, { dir: root }); return null; }
     html = readFileSync(join(root, 'index.html'));
-    found = filesUnder(root);
-  } catch (e) { log.warn(`the Tower: the build's folder cannot be read, ${off}`, { dir: root, error: errMsg(e) }); return null; }
+    found = filesUnder(root, what);
+  } catch (e) { log.warn(`${what}: the build's folder cannot be read, ${off}`, { dir: root, error: errMsg(e) }); return null; }
   const files = new Map<string, PlayFile>(), seen: string[] = [];
   let id = '';
   for (const f of found) {
@@ -79,11 +92,12 @@ export function loadWorld(dir: string | undefined): WorldBuild | null {
   }
   // the scripts and styles that the page itself names: without one of them it stays empty
   const missing = [...html.toString('utf8').matchAll(/\b(?:src|href)="\.\/([^"?#]+)"/g)].map((m) => m[1]).filter((p) => !files.has(p));
-  if (missing.length) { log.warn(`the Tower: the build is not whole, ${off}`, { dir: root, missing }); return null; }
+  if (missing.length) { log.warn(`${what}: the build is not whole, ${off}`, { dir: root, missing }); return null; }
   // the id: from the files' contents when the packer wrote it, else from their paths, sizes and times (web/public)
   if (!/^[a-f0-9]{16,64}$/.test(id)) id = createHash('sha256').update(html).update(seen.join('\n')).digest('hex');
-  const b: WorldBuild = { dir: root, id: id.slice(0, 16), html, ...worldHashes(html), files };
-  log.info('the Tower: /world serves the build', { dir: root, build: b.id, files: files.size });
+  id = id.slice(0, 16);
+  const b: WorldBuild = { dir: root, id: what === CLASS ? classPageId(id) : id, html, ...worldHashes(html), files };
+  log.info(`${what}: /world serves the build`, { dir: root, build: b.id, files: files.size });
   return b;
 }
 
@@ -91,14 +105,30 @@ export function loadWorld(dir: string | undefined): WorldBuild | null {
  * for a server whose build files another server sends: the same page, CSP and redirects, and no files of its own. Null
  * when it is not one (play.ts fromManifest). */
 export const worldManifest = (b: WorldBuild): WorldManifest => playManifest(b);
-export const fromWorldManifest = (m: unknown): WorldBuild | null => builtFrom(m, worldHashes, 'the Tower', '/world');
+export const fromWorldManifest = (m: unknown): WorldBuild | null => builtFrom(m, worldHashes, TOWER, '/world');
+/** The page for a class from its manifest, or null: a Tower's is none, whose id has another shape. */
+export function fromClassManifest(m: unknown): WorldBuild | null {
+  const b = builtFrom(m, worldHashes, CLASS, '/world');
+  return b && isClassPage(b.id) ? b : null;
+}
 
-/** Whether the office opens as the Tower, and where the button goes: /play/signin?go=world (the pages sign in), /world
- * (auth none), or null (another theme, no build, an address browsers do not run it at, or an identity provider without
- * the pages' client). */
+/** Whether the office opens at /world (as the Tower, or as the page for a class), and where the button goes:
+ * /play/signin?go=world (the pages sign in), /world (auth none), or null (another theme, no build, an address browsers do
+ * not run it at, or an identity provider without the pages' client). */
 export function worldLink(o: Office, build: WorldBuild | null, base: string): string | null {
   if (!hasWorld(o, build) || !browserCanRun(base)) return null;
-  return pagesSignIn(o) ? '/play/signin?go=world' : o.cfg.auth.type === 'none' ? '/world' : null;
+  if (pagesSignIn(o)) return '/play/signin?go=world';
+  return o.cfg.auth.type === 'none' && !(isClassPage(build.id) && !onLoopback(base)) ? '/world' : null;
+}
+
+const onLoopback = (base: string): boolean => { const at = originOf(base); return !!at && isLoopbackHost(new URL(at).hostname); };
+/** The page for a class in a class without a sign-in, asked for by another computer: nobody can tell who that is. True when
+ * it is so, and answered. (This computer: by the address asked for, and by the connection, which no proxy passed on.) */
+function notHere(d: PlayDeps, req: IncomingMessage, res: ServerResponse, base: string, b: WorldBuild): boolean {
+  if (!isClassPage(b.id) || pagesSignIn(d.office)) return false;
+  if (onLoopback(base) && isLoopbackHost((req.socket.remoteAddress || '').replace(/^::ffff:/i, '')) && callersApart(req, undefined, false)) return false;
+  message(d, res, 403, 'Not from here', 'This class has no sign-in, so its page opens only on the computer that runs it.', [joinLink(d)]);
+  return true;
 }
 
 /** Answers /world requests; false for other paths. `d.world`: the build of now. */
@@ -118,14 +148,14 @@ export async function worldPageRoutes(d: PlayDeps, req: IncomingMessage, res: Se
     else redirect(res, `/play${playQuery(url.search)}`, 302);
     return true;
   }
-  if (notSecure(d, res, base, b) || noPages(d, res)) return true;
+  if (notSecure(d, res, base, b) || noPages(d, res) || notHere(d, req, res, base, b)) return true;
   if (name) { await buildFile(d, req, res, base, b, m![1], name); return true; }
   const opts = worldQuery(url.search), page = `/world/${b.id}/${opts}`;
-  if (path === '/world' || path === '/world/') { await start(d, req, res, base, page, opts ? `${opts}&go=world` : '?go=world'); return true; }
-  if (!m) { message(d, res, 404, 'Not found', 'There is nothing at this address.', [['Open the office', '/world'], joinLink(d)]); return true; }
+  if (path === '/world' || path === '/world/') { await start(d, req, res, base, b, page, opts ? `${opts}&go=world` : '?go=world'); return true; }
+  if (!m) { message(d, res, 404, 'Not found', 'There is nothing at this address.', [[isClassPage(b.id) ? 'Open the classroom' : 'Open the office', '/world'], joinLink(d)]); return true; }
   // the page: of this build only (a page of an older build goes to the new one), with the slash its files need
   if (m[1] !== b.id || !m[2]) { redirect(res, m[1] === b.id ? page : `/world${opts}`, 302); return true; }
-  if (pagesSignIn(o) && !(await sessionOf(d, req, base)).may) { redirect(res, `/world${opts}`, 302); return true; }
+  if (pagesSignIn(o) && !opens(b, await sessionOf(d, req, base))) { redirect(res, `/world${opts}`, 302); return true; }
   sendHtml(res, 200, b.html.toString('utf8'), worldCsp(b, base), { 'cross-origin-opener-policy': 'same-origin' });
   return true;
 }

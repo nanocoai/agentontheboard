@@ -28,21 +28,26 @@ import { News } from './news.js'
 import { Prefs } from './prefs.js'
 import { Ended } from './ended.js'
 import { num, said } from './words.js'
+// Another page that is made from these parts (its own class on top of Screens) says its own panels, parts and styles: the `get` lines
+// at the top of the class. What it does not say is the Office's.
 export const PANELS = { people: People, person: Person, places: Places, flight: Flight, trip: Trip, score: Score, why: Why, market: Market, ware: Ware, card: Card, board: Board, thread: Thread, ask: Ask, news: News, settings: Prefs, steps: Steps }
-const STYLES = ['look.css', 'hud.css', 'panels.css'], TYPES = 'input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable]'
-const styled = () => Promise.all(STYLES.map(name => { const href = new URL(name, import.meta.url).href; let l = [...document.querySelectorAll('link[rel=stylesheet]')].find(l => l.href === href); if (l?.sheet) return 0; return new Promise(ok => { const seen = l; l ??= h('link', { rel: 'stylesheet', href }); l.addEventListener('load', ok); l.addEventListener('error', ok); if (!seen) document.head.append(l); setTimeout(ok, 4000) }) }))
+export const PARTS = { FirstSteps, Hud, Ended, Toasts, Moments, WaitCard, Countdown, Landing, ItemCard, Pad }
+export const STYLES = ['look.css', 'hud.css', 'panels.css'].map(name => new URL(name, import.meta.url).href)
+const TYPES = 'input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable]'
+const styled = styles => Promise.all(styles.map(href => { let l = [...document.querySelectorAll('link[rel=stylesheet]')].find(l => l.href === href); if (l?.sheet) return 0; return new Promise(ok => { const seen = l; l ??= h('link', { rel: 'stylesheet', href }); l.addEventListener('load', ok); l.addEventListener('error', ok); if (!seen) document.head.append(l); setTimeout(ok, 4000) }) }))
 // what a button of a list belongs to, whatever stands on it now
 const idOf = e => e._key ?? e.dataset?.id ?? e.closest('li')?._key ?? null
 export class Screens {
+  get panels() { return PANELS } get parts() { return PARTS } get styles() { return STYLES }
   constructor(office, { root = document.body, ask = new URLSearchParams(location.search) } = {}) {
     Object.assign(this, { office, link: office.link, root, ask, near: null, stack: [], drafts: {}, tv: ask.has('tv') && ask.get('tv') !== '0', loudly: ask.has('sound') }); this.folk = new Folk(this.link, !this.tv); this.settings = new Settings(this); this.threads = new Threads(this); this.once = new Once(); this.broken = new Set(); this.ways = new WeakMap() /* a panel → where one was in it when one went deeper */; office.screens = this; this.input = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
   }
   open() {
-    const { link, office, root } = this; this.settings.start(); itemPictures(office.items ?? null)
-    this.el = h('div.scr#screens', { class: this.tv ? 'tv' : '', lang: 'en', dir: 'ltr' }); this.first = new FirstSteps(this); this.hud = new Hud(this); this.ended = new Ended(this); this.toasts = new Toasts(this); this.moments = new Moments(this); this.waitCard = new WaitCard(this); this.countdown = new Countdown(this); this.landing = new Landing(this); this.itemCard = new ItemCard(this); this.pad = new Pad(this)
+    const { link, office, root, parts: P } = this; this.settings.start(); itemPictures(office.items ?? null)
+    this.el = h('div.scr#screens', { class: this.tv ? 'tv' : '', lang: 'en', dir: 'ltr' }); this.first = new P.FirstSteps(this); this.hud = new P.Hud(this); this.ended = new P.Ended(this); this.toasts = new P.Toasts(this); this.moments = new P.Moments(this); this.waitCard = new P.WaitCard(this); this.countdown = new P.Countdown(this); this.landing = new P.Landing(this); this.itemCard = new P.ItemCard(this); this.pad = new P.Pad(this)
     this.veil = h('div.veil', { hidden: true, onpointerdown: () => this.shut() }); this.fx = h('div.fx', { 'aria-hidden': 'true' })
     this.el.append(this.hud.el, this.itemCard.el, this.veil, this.sides = h('div.sides'), this.waitCard.el, this.countdown.el, this.toasts.el, this.moments.el, this.fx, this.ended.el, this.voice = h('p.vh', { role: 'status', 'aria-live': 'polite' })); this.colours(); this.el.classList.add('wait')
-    styled().then(() => { this.el.classList.remove('wait'); this.draw(); this.hud.enter() }); root.append(this.el)
+    styled(this.styles).then(() => { this.el.classList.remove('wait'); this.draw(); this.hud.enter() }); root.append(this.el)
     // what we listen to
     this.offs = [link.on('feed', names => { this.folk.look(); if (names.has('office')) this.colours(); this.hud.news(names); this.soon() }), link.on('event', e => { this.toasts.happened(e); this.stack.at(-1)?.happened?.(e) }), link.on('state', () => this.soon()), office.waits?.on('change', () => this.soon()), office.on('near', n => { this.near = n; if (n?.kind === 'sit') this.first.did('desk'); this.soon() }), office.on('seated', on => { if (on) this.first.did('desk') }), office.on('menu', () => this.panel ? this.back() : this.show('settings', {}, { root: true })), this.settings.on(k => this.tune(k)), office.on('use', n => this.use(n)), office.on('toast', t => this.toasts.add(t.icon === 'hello' && t.who && office.wave ? { ...t, back: true, long: 11_000 } : t)), office.on('where', w => { if (w?.shop) this.first.did('shop'); this.soon() }), office.on('flight', () => this.soon()), office.on('trying', i => { this.panel?.chosen?.(i); this.soon() })]
     this.keys = e => this.key(e); addEventListener('keydown', this.keys, true); for (const t of ['keydown', 'keyup', 'keypress']) listen(this.el, t, e => this.inside(e)); listen(this.el, 'click', e => { if (e.target.closest('button, a')) this.touched = performance.now() })
@@ -80,7 +85,7 @@ export class Screens {
   // ---- panels, one at a time: the newest on top, and the way back
   get panel() { return this.stack.at(-1) ?? null }
   show(name, data = {}, { root = false } = {}) {
-    if (name === 'market' && data.shop === 'scoredesk') [name, data] = ['score', {}]; const P = PANELS[name]; if (!P) return null; if (name === 'market' && !stalls(this.link.feed).length) { this.toast({ icon: 'market', text: 'The shops are closed in this office.' }); return null } const was = this.panel, p = new P(this, data); p.name = name; if (was && was.key === p.key && was.name === name) { was.again?.(data); this.redraw(); return was }
+    if (name === 'market' && data.shop === 'scoredesk') [name, data] = ['score', {}]; const P = this.panels[name]; if (!P) return null; if (name === 'market' && !stalls(this.link.feed).length) { this.toast({ icon: 'market', text: 'The shops are closed in this office.' }); return null } const was = this.panel, p = new P(this, data); p.name = name; if (was && was.key === p.key && was.name === name) { was.again?.(data); this.redraw(); return was }
     if (was) this.ways.set(was, { scroll: this.body?.scrollTop ?? 0, stop: this.stopOf(document.activeElement) }); if (root || !was) { for (const q of this.stack) q.close?.(); this.stack = [p]; const a = document.activeElement; this.opener ??= { to: a?.matches?.(':focus-visible') ? a : null } } else this.stack.push(p)
     this.waitCard.hide(); if (['market', 'ware', 'card'].includes(name)) this.first.did('shop'); if (name === 'flight') this.first.did('tank'); if (name === 'person' && data.id !== this.link.me) this.first.did('hello'); p.open?.(); this.sound('open'); this.put(was ? (root ? 'other' : 'deeper') : 'new'); return p
   }

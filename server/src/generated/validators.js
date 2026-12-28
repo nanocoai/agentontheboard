@@ -6664,8 +6664,8 @@ return errors === 0;
 validate25.evaluated = {"dynamicProps":true,"dynamicItems":false};
 
 export const actions = validate36;
-const schema66 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://agentontheboard.dev/spec/v0/actions.schema.json","title":"Office actions","description":"POST /v0/actions with a bearer token. The server checks the viewer may do it, applies it once (by id) and answers with a result. Clients show the result and wait for the next feed for the new state.","oneOf":[{"$ref":"#/$defs/request"},{"$ref":"#/$defs/result"}],"$defs":{"request":{"type":"object","required":["spec","id","type"],"properties":{"spec":{"const":"agent-office-feed/0.1"},"id":{"type":"string","minLength":8,"maxLength":100,"description":"Client-chosen idempotency key. The same id is applied at most once."},"type":{"enum":["buy","buy_squishy","open_squishy","wear","unwear","show","hide","donate","rent_room","hello","clap","reply","message","request","challenge","accept","decline","match_result","buy_collectible","ask_why","practice","play_now","launch"]}},"allOf":[{"if":{"properties":{"type":{"enum":["buy_squishy","open_squishy"]}}},"then":{"required":["pack"],"properties":{"pack":{"type":"integer","minimum":1,"maximum":24,"description":"One plus the number of opened packs, for the same pack at purchase and opening."}}}},{"if":{"properties":{"type":{"const":"buy"}}},"then":{"required":["item"],"properties":{"item":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"wear"}}},"then":{"required":["item"],"properties":{"item":{"type":"string"},"slot":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"unwear"}}},"then":{"required":["slot"],"properties":{"slot":{"type":"string"}}}},{"if":{"properties":{"type":{"enum":["show","hide"]}}},"then":{"required":["item"],"properties":{"item":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"donate"}}},"then":{"required":["upgrade","coins"],"properties":{"upgrade":{"type":"string"},"coins":{"type":"integer","minimum":1}}}},{"if":{"properties":{"type":{"const":"rent_room"}}},"then":{"required":["room"],"properties":{"room":{"type":"string"},"days":{"type":"integer","minimum":1}}}},{"if":{"properties":{"type":{"const":"hello"}}},"then":{"required":["person"],"properties":{"person":{"type":"string"},"coins":{"type":"integer","minimum":0}}}},{"if":{"properties":{"type":{"const":"clap"}}},"then":{"properties":{"person":{"type":"string"},"event":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"reply"}}},"then":{"required":["wait","choice"],"properties":{"wait":{"type":"string"},"choice":{"enum":["yes","no","message"]},"text":{"type":"string","maxLength":4000}}}},{"if":{"properties":{"type":{"const":"message"}}},"then":{"required":["person","text"],"description":"A message from the viewer to one person of the office (a human or an agent), from their card. Only where the server offers it (viewer.can): no server does yet, and one that does takes on the duties in docs/transport.md (Messages) first.","properties":{"person":{"type":"string","minLength":1,"maxLength":128},"text":{"type":"string","minLength":1,"maxLength":2000}}}},{"if":{"properties":{"type":{"const":"request"}}},"then":{"required":["text"],"properties":{"kind":{"enum":["feature","bug","other"]},"text":{"type":"string","maxLength":2000}}}},{"if":{"properties":{"type":{"const":"challenge"}}},"then":{"required":["person"],"properties":{"person":{"type":"string"},"stake":{"type":"integer","minimum":0,"description":"Coins each player bets. 0: a friendly game, where the feed's matches.rules.friendly says so."}}}},{"if":{"properties":{"type":{"enum":["accept","decline"]}}},"then":{"required":["challenge"],"properties":{"challenge":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"match_result"}}},"then":{"required":["match","winner"],"properties":{"match":{"type":"string"},"winner":{"type":"string"},"score":{"type":"string","description":"Winner first, e.g. \"7–3\" (en dash)."},"mode":{"enum":["live","ai","ghost"],"description":"How it was played: live (both players, one screen reports), ai (the reporter played the other's agent run by the computer; never disputes, the first report settles), ghost (the challenger's ghost match)."}}}},{"if":{"properties":{"type":{"const":"buy_collectible"}}},"then":{"required":["card"],"properties":{"card":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"practice"}}},"then":{"properties":{"level":{"enum":["easy","normal","hard"],"description":"How good the team of bots is next to the player's own team: easy (a little weaker), normal (the same, the default) or hard (better), up to the level's own number. A practice match against bots, now (spec/docs/matches.md)."}}}},{"if":{"properties":{"type":{"const":"ask_why"}}},"then":{"required":["text"],"description":"A question about the viewer's own coins and XP (the score's Ask why). The answer comes in the viewer's own score (scores[person].asks).","properties":{"text":{"type":"string","minLength":1,"maxLength":300}}}}]},"result":{"type":"object","required":["spec","id","ok"],"properties":{"spec":{"const":"agent-office-feed/0.1"},"id":{"type":"string","description":"The request id."},"ok":{"type":"boolean"},"duplicate":{"type":"boolean","description":"This id was already applied; this is the earlier result."},"error":{"type":"object","required":["code"],"properties":{"code":{"enum":["unauthorized","forbidden","not_found","invalid","not_enough_coins","level_too_low","sold_out","locked","season_locked","room_taken","already_owned","rate_limited","source_failed","server_error"]},"message":{"type":"string","description":"Plain-language reason a client may show."}}},"coins":{"type":"integer","description":"The viewer's coins after the action, when it changed them."},"cursor":{"type":"string","description":"Feed cursor that already contains this action's effect."}}}}};
-const schema67 = {"type":"object","required":["spec","id","type"],"properties":{"spec":{"const":"agent-office-feed/0.1"},"id":{"type":"string","minLength":8,"maxLength":100,"description":"Client-chosen idempotency key. The same id is applied at most once."},"type":{"enum":["buy","buy_squishy","open_squishy","wear","unwear","show","hide","donate","rent_room","hello","clap","reply","message","request","challenge","accept","decline","match_result","buy_collectible","ask_why","practice","play_now","launch"]}},"allOf":[{"if":{"properties":{"type":{"enum":["buy_squishy","open_squishy"]}}},"then":{"required":["pack"],"properties":{"pack":{"type":"integer","minimum":1,"maximum":24,"description":"One plus the number of opened packs, for the same pack at purchase and opening."}}}},{"if":{"properties":{"type":{"const":"buy"}}},"then":{"required":["item"],"properties":{"item":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"wear"}}},"then":{"required":["item"],"properties":{"item":{"type":"string"},"slot":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"unwear"}}},"then":{"required":["slot"],"properties":{"slot":{"type":"string"}}}},{"if":{"properties":{"type":{"enum":["show","hide"]}}},"then":{"required":["item"],"properties":{"item":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"donate"}}},"then":{"required":["upgrade","coins"],"properties":{"upgrade":{"type":"string"},"coins":{"type":"integer","minimum":1}}}},{"if":{"properties":{"type":{"const":"rent_room"}}},"then":{"required":["room"],"properties":{"room":{"type":"string"},"days":{"type":"integer","minimum":1}}}},{"if":{"properties":{"type":{"const":"hello"}}},"then":{"required":["person"],"properties":{"person":{"type":"string"},"coins":{"type":"integer","minimum":0}}}},{"if":{"properties":{"type":{"const":"clap"}}},"then":{"properties":{"person":{"type":"string"},"event":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"reply"}}},"then":{"required":["wait","choice"],"properties":{"wait":{"type":"string"},"choice":{"enum":["yes","no","message"]},"text":{"type":"string","maxLength":4000}}}},{"if":{"properties":{"type":{"const":"message"}}},"then":{"required":["person","text"],"description":"A message from the viewer to one person of the office (a human or an agent), from their card. Only where the server offers it (viewer.can): no server does yet, and one that does takes on the duties in docs/transport.md (Messages) first.","properties":{"person":{"type":"string","minLength":1,"maxLength":128},"text":{"type":"string","minLength":1,"maxLength":2000}}}},{"if":{"properties":{"type":{"const":"request"}}},"then":{"required":["text"],"properties":{"kind":{"enum":["feature","bug","other"]},"text":{"type":"string","maxLength":2000}}}},{"if":{"properties":{"type":{"const":"challenge"}}},"then":{"required":["person"],"properties":{"person":{"type":"string"},"stake":{"type":"integer","minimum":0,"description":"Coins each player bets. 0: a friendly game, where the feed's matches.rules.friendly says so."}}}},{"if":{"properties":{"type":{"enum":["accept","decline"]}}},"then":{"required":["challenge"],"properties":{"challenge":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"match_result"}}},"then":{"required":["match","winner"],"properties":{"match":{"type":"string"},"winner":{"type":"string"},"score":{"type":"string","description":"Winner first, e.g. \"7–3\" (en dash)."},"mode":{"enum":["live","ai","ghost"],"description":"How it was played: live (both players, one screen reports), ai (the reporter played the other's agent run by the computer; never disputes, the first report settles), ghost (the challenger's ghost match)."}}}},{"if":{"properties":{"type":{"const":"buy_collectible"}}},"then":{"required":["card"],"properties":{"card":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"practice"}}},"then":{"properties":{"level":{"enum":["easy","normal","hard"],"description":"How good the team of bots is next to the player's own team: easy (a little weaker), normal (the same, the default) or hard (better), up to the level's own number. A practice match against bots, now (spec/docs/matches.md)."}}}},{"if":{"properties":{"type":{"const":"ask_why"}}},"then":{"required":["text"],"description":"A question about the viewer's own coins and XP (the score's Ask why). The answer comes in the viewer's own score (scores[person].asks).","properties":{"text":{"type":"string","minLength":1,"maxLength":300}}}}]};
+const schema66 = {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://agentontheboard.dev/spec/v0/actions.schema.json","title":"Office actions","description":"POST /v0/actions with a bearer token. The server checks the viewer may do it, applies it once (by id) and answers with a result. Clients show the result and wait for the next feed for the new state.","oneOf":[{"$ref":"#/$defs/request"},{"$ref":"#/$defs/result"}],"$defs":{"request":{"type":"object","required":["spec","id","type"],"properties":{"spec":{"const":"agent-office-feed/0.1"},"id":{"type":"string","minLength":8,"maxLength":100,"description":"Client-chosen idempotency key. The same id is applied at most once."},"type":{"enum":["buy","buy_squishy","open_squishy","dip_squishy","wear","unwear","show","hide","donate","rent_room","hello","clap","reply","message","request","challenge","accept","decline","match_result","buy_collectible","ask_why","practice","play_now","launch","set_task","remove_task","send_task","check_task"]}},"allOf":[{"if":{"properties":{"type":{"enum":["buy_squishy","open_squishy"]}}},"then":{"required":["pack"],"properties":{"pack":{"type":"integer","minimum":1,"maximum":24,"description":"One plus the number of opened packs, for the same pack at purchase and opening."}}}},{"if":{"properties":{"type":{"const":"dip_squishy"}}},"then":{"required":["toy","step"],"properties":{"toy":{"type":"integer","minimum":0,"maximum":23,"description":"A design number of shop.squishies.owned."},"step":{"type":"integer","minimum":1,"maximum":5,"description":"One more than the steps this toy has had."}}}},{"if":{"properties":{"type":{"const":"buy"}}},"then":{"required":["item"],"properties":{"item":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"set_task"}}},"then":{"required":["title"],"description":"A class's teacher sets a task for the class, or changes one (task).","properties":{"task":{"type":"string","maxLength":64,"description":"The task to change. Absent: a new one."},"title":{"type":"string","minLength":1,"maxLength":80},"icon":{"type":"string","maxLength":16,"description":"One emoji."},"stars":{"type":"integer","minimum":1,"maximum":3,"description":"Default 1."},"repeat":{"enum":["once","daily","school_days"],"description":"once (default): open for a week. daily: new every day. school_days: new on the days of office.work_hours."}}}},{"if":{"properties":{"type":{"const":"remove_task"}}},"then":{"required":["task"],"properties":{"task":{"type":"string","maxLength":64}}}},{"if":{"properties":{"type":{"const":"send_task"}}},"then":{"required":["task"],"properties":{"task":{"type":"string","maxLength":64},"done":{"type":"boolean","description":"Default true. false takes it back."},"text":{"type":"string","maxLength":200,"description":"A line for the teacher. Nobody else sees it."}}}},{"if":{"properties":{"type":{"const":"check_task"}}},"then":{"required":["hand","done"],"properties":{"hand":{"type":"string","maxLength":200,"description":"The id of what a child handed in (the feed's tasks.waiting)."},"done":{"type":"boolean","description":"true: it is done, and gives its stars. false: one more try."}}}},{"if":{"properties":{"type":{"const":"wear"}}},"then":{"required":["item"],"properties":{"item":{"type":"string"},"slot":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"unwear"}}},"then":{"required":["slot"],"properties":{"slot":{"type":"string"}}}},{"if":{"properties":{"type":{"enum":["show","hide"]}}},"then":{"required":["item"],"properties":{"item":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"donate"}}},"then":{"required":["upgrade","coins"],"properties":{"upgrade":{"type":"string"},"coins":{"type":"integer","minimum":1}}}},{"if":{"properties":{"type":{"const":"rent_room"}}},"then":{"required":["room"],"properties":{"room":{"type":"string"},"days":{"type":"integer","minimum":1}}}},{"if":{"properties":{"type":{"const":"hello"}}},"then":{"required":["person"],"properties":{"person":{"type":"string"},"coins":{"type":"integer","minimum":0}}}},{"if":{"properties":{"type":{"const":"clap"}}},"then":{"properties":{"person":{"type":"string"},"event":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"reply"}}},"then":{"required":["wait","choice"],"properties":{"wait":{"type":"string"},"choice":{"enum":["yes","no","message"]},"text":{"type":"string","maxLength":4000}}}},{"if":{"properties":{"type":{"const":"message"}}},"then":{"required":["person","text"],"description":"A message from the viewer to one person of the office (a human or an agent), from their card. Only where the server offers it (viewer.can): no server does yet, and one that does takes on the duties in docs/transport.md (Messages) first.","properties":{"person":{"type":"string","minLength":1,"maxLength":128},"text":{"type":"string","minLength":1,"maxLength":2000}}}},{"if":{"properties":{"type":{"const":"request"}}},"then":{"required":["text"],"properties":{"kind":{"enum":["feature","bug","other"]},"text":{"type":"string","maxLength":2000}}}},{"if":{"properties":{"type":{"const":"challenge"}}},"then":{"required":["person"],"properties":{"person":{"type":"string"},"stake":{"type":"integer","minimum":0,"description":"Coins each player bets. 0: a friendly game, where the feed's matches.rules.friendly says so."}}}},{"if":{"properties":{"type":{"enum":["accept","decline"]}}},"then":{"required":["challenge"],"properties":{"challenge":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"match_result"}}},"then":{"required":["match","winner"],"properties":{"match":{"type":"string"},"winner":{"type":"string"},"score":{"type":"string","description":"Winner first, e.g. \"7–3\" (en dash)."},"mode":{"enum":["live","ai","ghost"],"description":"How it was played: live (both players, one screen reports), ai (the reporter played the other's agent run by the computer; never disputes, the first report settles), ghost (the challenger's ghost match)."}}}},{"if":{"properties":{"type":{"const":"buy_collectible"}}},"then":{"required":["card"],"properties":{"card":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"practice"}}},"then":{"properties":{"level":{"enum":["easy","normal","hard"],"description":"How good the team of bots is next to the player's own team: easy (a little weaker), normal (the same, the default) or hard (better), up to the level's own number. A practice match against bots, now (spec/docs/matches.md)."}}}},{"if":{"properties":{"type":{"const":"ask_why"}}},"then":{"required":["text"],"description":"A question about the viewer's own coins and XP (the score's Ask why). The answer comes in the viewer's own score (scores[person].asks).","properties":{"text":{"type":"string","minLength":1,"maxLength":300}}}}]},"result":{"type":"object","required":["spec","id","ok"],"properties":{"spec":{"const":"agent-office-feed/0.1"},"id":{"type":"string","description":"The request id."},"ok":{"type":"boolean"},"duplicate":{"type":"boolean","description":"This id was already applied; this is the earlier result."},"error":{"type":"object","required":["code"],"properties":{"code":{"enum":["unauthorized","forbidden","not_found","invalid","not_enough_coins","level_too_low","sold_out","locked","season_locked","room_taken","already_owned","rate_limited","source_failed","server_error"]},"message":{"type":"string","description":"Plain-language reason a client may show."}}},"coins":{"type":"integer","description":"The viewer's coins after the action, when it changed them."},"cursor":{"type":"string","description":"Feed cursor that already contains this action's effect."}}}}};
+const schema67 = {"type":"object","required":["spec","id","type"],"properties":{"spec":{"const":"agent-office-feed/0.1"},"id":{"type":"string","minLength":8,"maxLength":100,"description":"Client-chosen idempotency key. The same id is applied at most once."},"type":{"enum":["buy","buy_squishy","open_squishy","dip_squishy","wear","unwear","show","hide","donate","rent_room","hello","clap","reply","message","request","challenge","accept","decline","match_result","buy_collectible","ask_why","practice","play_now","launch","set_task","remove_task","send_task","check_task"]}},"allOf":[{"if":{"properties":{"type":{"enum":["buy_squishy","open_squishy"]}}},"then":{"required":["pack"],"properties":{"pack":{"type":"integer","minimum":1,"maximum":24,"description":"One plus the number of opened packs, for the same pack at purchase and opening."}}}},{"if":{"properties":{"type":{"const":"dip_squishy"}}},"then":{"required":["toy","step"],"properties":{"toy":{"type":"integer","minimum":0,"maximum":23,"description":"A design number of shop.squishies.owned."},"step":{"type":"integer","minimum":1,"maximum":5,"description":"One more than the steps this toy has had."}}}},{"if":{"properties":{"type":{"const":"buy"}}},"then":{"required":["item"],"properties":{"item":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"set_task"}}},"then":{"required":["title"],"description":"A class's teacher sets a task for the class, or changes one (task).","properties":{"task":{"type":"string","maxLength":64,"description":"The task to change. Absent: a new one."},"title":{"type":"string","minLength":1,"maxLength":80},"icon":{"type":"string","maxLength":16,"description":"One emoji."},"stars":{"type":"integer","minimum":1,"maximum":3,"description":"Default 1."},"repeat":{"enum":["once","daily","school_days"],"description":"once (default): open for a week. daily: new every day. school_days: new on the days of office.work_hours."}}}},{"if":{"properties":{"type":{"const":"remove_task"}}},"then":{"required":["task"],"properties":{"task":{"type":"string","maxLength":64}}}},{"if":{"properties":{"type":{"const":"send_task"}}},"then":{"required":["task"],"properties":{"task":{"type":"string","maxLength":64},"done":{"type":"boolean","description":"Default true. false takes it back."},"text":{"type":"string","maxLength":200,"description":"A line for the teacher. Nobody else sees it."}}}},{"if":{"properties":{"type":{"const":"check_task"}}},"then":{"required":["hand","done"],"properties":{"hand":{"type":"string","maxLength":200,"description":"The id of what a child handed in (the feed's tasks.waiting)."},"done":{"type":"boolean","description":"true: it is done, and gives its stars. false: one more try."}}}},{"if":{"properties":{"type":{"const":"wear"}}},"then":{"required":["item"],"properties":{"item":{"type":"string"},"slot":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"unwear"}}},"then":{"required":["slot"],"properties":{"slot":{"type":"string"}}}},{"if":{"properties":{"type":{"enum":["show","hide"]}}},"then":{"required":["item"],"properties":{"item":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"donate"}}},"then":{"required":["upgrade","coins"],"properties":{"upgrade":{"type":"string"},"coins":{"type":"integer","minimum":1}}}},{"if":{"properties":{"type":{"const":"rent_room"}}},"then":{"required":["room"],"properties":{"room":{"type":"string"},"days":{"type":"integer","minimum":1}}}},{"if":{"properties":{"type":{"const":"hello"}}},"then":{"required":["person"],"properties":{"person":{"type":"string"},"coins":{"type":"integer","minimum":0}}}},{"if":{"properties":{"type":{"const":"clap"}}},"then":{"properties":{"person":{"type":"string"},"event":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"reply"}}},"then":{"required":["wait","choice"],"properties":{"wait":{"type":"string"},"choice":{"enum":["yes","no","message"]},"text":{"type":"string","maxLength":4000}}}},{"if":{"properties":{"type":{"const":"message"}}},"then":{"required":["person","text"],"description":"A message from the viewer to one person of the office (a human or an agent), from their card. Only where the server offers it (viewer.can): no server does yet, and one that does takes on the duties in docs/transport.md (Messages) first.","properties":{"person":{"type":"string","minLength":1,"maxLength":128},"text":{"type":"string","minLength":1,"maxLength":2000}}}},{"if":{"properties":{"type":{"const":"request"}}},"then":{"required":["text"],"properties":{"kind":{"enum":["feature","bug","other"]},"text":{"type":"string","maxLength":2000}}}},{"if":{"properties":{"type":{"const":"challenge"}}},"then":{"required":["person"],"properties":{"person":{"type":"string"},"stake":{"type":"integer","minimum":0,"description":"Coins each player bets. 0: a friendly game, where the feed's matches.rules.friendly says so."}}}},{"if":{"properties":{"type":{"enum":["accept","decline"]}}},"then":{"required":["challenge"],"properties":{"challenge":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"match_result"}}},"then":{"required":["match","winner"],"properties":{"match":{"type":"string"},"winner":{"type":"string"},"score":{"type":"string","description":"Winner first, e.g. \"7–3\" (en dash)."},"mode":{"enum":["live","ai","ghost"],"description":"How it was played: live (both players, one screen reports), ai (the reporter played the other's agent run by the computer; never disputes, the first report settles), ghost (the challenger's ghost match)."}}}},{"if":{"properties":{"type":{"const":"buy_collectible"}}},"then":{"required":["card"],"properties":{"card":{"type":"string"}}}},{"if":{"properties":{"type":{"const":"practice"}}},"then":{"properties":{"level":{"enum":["easy","normal","hard"],"description":"How good the team of bots is next to the player's own team: easy (a little weaker), normal (the same, the default) or hard (better), up to the level's own number. A practice match against bots, now (spec/docs/matches.md)."}}}},{"if":{"properties":{"type":{"const":"ask_why"}}},"then":{"required":["text"],"description":"A question about the viewer's own coins and XP (the score's Ask why). The answer comes in the viewer's own score (scores[person].asks).","properties":{"text":{"type":"string","minLength":1,"maxLength":300}}}}]};
 const schema68 = {"type":"object","required":["spec","id","ok"],"properties":{"spec":{"const":"agent-office-feed/0.1"},"id":{"type":"string","description":"The request id."},"ok":{"type":"boolean"},"duplicate":{"type":"boolean","description":"This id was already applied; this is the earlier result."},"error":{"type":"object","required":["code"],"properties":{"code":{"enum":["unauthorized","forbidden","not_found","invalid","not_enough_coins","level_too_low","sold_out","locked","season_locked","room_taken","already_owned","rate_limited","source_failed","server_error"]},"message":{"type":"string","description":"Plain-language reason a client may show."}}},"coins":{"type":"integer","description":"The viewer's coins after the action, when it changed them."},"cursor":{"type":"string","description":"Feed cursor that already contains this action's effect."}}};
 
 function validate36(data, {instancePath="", parentData, parentDataProperty, rootData=data, dynamicAnchors={}}={}){
@@ -6783,7 +6783,7 @@ let valid6 = true;
 const _errs13 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("buy" !== data.type){
+if("dip_squishy" !== data.type){
 const err6 = {};
 if(vErrors === null){
 vErrors = [err6];
@@ -6808,8 +6808,8 @@ vErrors = null;
 if(_valid2){
 const _errs15 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.item === undefined){
-const err7 = {instancePath,schemaPath:"#/$defs/request/allOf/1/then/required",keyword:"required",params:{missingProperty: "item"},message:"must have required property '"+"item"+"'"};
+if(data.toy === undefined){
+const err7 = {instancePath,schemaPath:"#/$defs/request/allOf/1/then/required",keyword:"required",params:{missingProperty: "toy"},message:"must have required property '"+"toy"+"'"};
 if(vErrors === null){
 vErrors = [err7];
 }
@@ -6818,9 +6818,8 @@ vErrors.push(err7);
 }
 errors++;
 }
-if(data.item !== undefined){
-if(typeof data.item !== "string"){
-const err8 = {instancePath:instancePath+"/item",schemaPath:"#/$defs/request/allOf/1/then/properties/item/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.step === undefined){
+const err8 = {instancePath,schemaPath:"#/$defs/request/allOf/1/then/required",keyword:"required",params:{missingProperty: "step"},message:"must have required property '"+"step"+"'"};
 if(vErrors === null){
 vErrors = [err8];
 }
@@ -6829,23 +6828,93 @@ vErrors.push(err8);
 }
 errors++;
 }
+if(data.toy !== undefined){
+let data3 = data.toy;
+if(!((typeof data3 == "number") && (!(data3 % 1) && !isNaN(data3)))){
+const err9 = {instancePath:instancePath+"/toy",schemaPath:"#/$defs/request/allOf/1/then/properties/toy/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err9];
+}
+else {
+vErrors.push(err9);
+}
+errors++;
+}
+if(typeof data3 == "number"){
+if(data3 > 23 || isNaN(data3)){
+const err10 = {instancePath:instancePath+"/toy",schemaPath:"#/$defs/request/allOf/1/then/properties/toy/maximum",keyword:"maximum",params:{comparison: "<=", limit: 23},message:"must be <= 23"};
+if(vErrors === null){
+vErrors = [err10];
+}
+else {
+vErrors.push(err10);
+}
+errors++;
+}
+if(data3 < 0 || isNaN(data3)){
+const err11 = {instancePath:instancePath+"/toy",schemaPath:"#/$defs/request/allOf/1/then/properties/toy/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err11];
+}
+else {
+vErrors.push(err11);
+}
+errors++;
+}
+}
+}
+if(data.step !== undefined){
+let data4 = data.step;
+if(!((typeof data4 == "number") && (!(data4 % 1) && !isNaN(data4)))){
+const err12 = {instancePath:instancePath+"/step",schemaPath:"#/$defs/request/allOf/1/then/properties/step/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err12];
+}
+else {
+vErrors.push(err12);
+}
+errors++;
+}
+if(typeof data4 == "number"){
+if(data4 > 5 || isNaN(data4)){
+const err13 = {instancePath:instancePath+"/step",schemaPath:"#/$defs/request/allOf/1/then/properties/step/maximum",keyword:"maximum",params:{comparison: "<=", limit: 5},message:"must be <= 5"};
+if(vErrors === null){
+vErrors = [err13];
+}
+else {
+vErrors.push(err13);
+}
+errors++;
+}
+if(data4 < 1 || isNaN(data4)){
+const err14 = {instancePath:instancePath+"/step",schemaPath:"#/$defs/request/allOf/1/then/properties/step/minimum",keyword:"minimum",params:{comparison: ">=", limit: 1},message:"must be >= 1"};
+if(vErrors === null){
+vErrors = [err14];
+}
+else {
+vErrors.push(err14);
+}
+errors++;
+}
+}
 }
 }
 var _valid2 = _errs15 === errors;
 valid6 = _valid2;
 if(valid6){
 var props1 = {};
-props1.item = true;
+props1.toy = true;
+props1.step = true;
 props1.type = true;
 }
 }
 if(!valid6){
-const err9 = {instancePath,schemaPath:"#/$defs/request/allOf/1/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err15 = {instancePath,schemaPath:"#/$defs/request/allOf/1/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err9];
+vErrors = [err15];
 }
 else {
-vErrors.push(err9);
+vErrors.push(err15);
 }
 errors++;
 }
@@ -6858,87 +6927,74 @@ props0 = props0 || {};
 Object.assign(props0, props1);
 }
 }
-const _errs19 = errors;
+const _errs21 = errors;
 let valid9 = true;
-const _errs20 = errors;
-if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.type !== undefined){
-if("wear" !== data.type){
-const err10 = {};
-if(vErrors === null){
-vErrors = [err10];
-}
-else {
-vErrors.push(err10);
-}
-errors++;
-}
-}
-}
-var _valid3 = _errs20 === errors;
-errors = _errs19;
-if(vErrors !== null){
-if(_errs19){
-vErrors.length = _errs19;
-}
-else {
-vErrors = null;
-}
-}
-if(_valid3){
 const _errs22 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.item === undefined){
-const err11 = {instancePath,schemaPath:"#/$defs/request/allOf/2/then/required",keyword:"required",params:{missingProperty: "item"},message:"must have required property '"+"item"+"'"};
+if(data.type !== undefined){
+if("buy" !== data.type){
+const err16 = {};
 if(vErrors === null){
-vErrors = [err11];
+vErrors = [err16];
 }
 else {
-vErrors.push(err11);
-}
-errors++;
-}
-if(data.item !== undefined){
-if(typeof data.item !== "string"){
-const err12 = {instancePath:instancePath+"/item",schemaPath:"#/$defs/request/allOf/2/then/properties/item/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err12];
-}
-else {
-vErrors.push(err12);
-}
-errors++;
-}
-}
-if(data.slot !== undefined){
-if(typeof data.slot !== "string"){
-const err13 = {instancePath:instancePath+"/slot",schemaPath:"#/$defs/request/allOf/2/then/properties/slot/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err13];
-}
-else {
-vErrors.push(err13);
+vErrors.push(err16);
 }
 errors++;
 }
 }
 }
 var _valid3 = _errs22 === errors;
+errors = _errs21;
+if(vErrors !== null){
+if(_errs21){
+vErrors.length = _errs21;
+}
+else {
+vErrors = null;
+}
+}
+if(_valid3){
+const _errs24 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.item === undefined){
+const err17 = {instancePath,schemaPath:"#/$defs/request/allOf/2/then/required",keyword:"required",params:{missingProperty: "item"},message:"must have required property '"+"item"+"'"};
+if(vErrors === null){
+vErrors = [err17];
+}
+else {
+vErrors.push(err17);
+}
+errors++;
+}
+if(data.item !== undefined){
+if(typeof data.item !== "string"){
+const err18 = {instancePath:instancePath+"/item",schemaPath:"#/$defs/request/allOf/2/then/properties/item/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err18];
+}
+else {
+vErrors.push(err18);
+}
+errors++;
+}
+}
+}
+var _valid3 = _errs24 === errors;
 valid9 = _valid3;
 if(valid9){
 var props2 = {};
 props2.item = true;
-props2.slot = true;
 props2.type = true;
 }
 }
 if(!valid9){
-const err14 = {instancePath,schemaPath:"#/$defs/request/allOf/2/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err19 = {instancePath,schemaPath:"#/$defs/request/allOf/2/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err14];
+vErrors = [err19];
 }
 else {
-vErrors.push(err14);
+vErrors.push(err19);
 }
 errors++;
 }
@@ -6956,13 +7012,13 @@ let valid12 = true;
 const _errs29 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("unwear" !== data.type){
-const err15 = {};
+if("set_task" !== data.type){
+const err20 = {};
 if(vErrors === null){
-vErrors = [err15];
+vErrors = [err20];
 }
 else {
-vErrors.push(err15);
+vErrors.push(err20);
 }
 errors++;
 }
@@ -6981,24 +7037,145 @@ vErrors = null;
 if(_valid4){
 const _errs31 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.slot === undefined){
-const err16 = {instancePath,schemaPath:"#/$defs/request/allOf/3/then/required",keyword:"required",params:{missingProperty: "slot"},message:"must have required property '"+"slot"+"'"};
+if(data.title === undefined){
+const err21 = {instancePath,schemaPath:"#/$defs/request/allOf/3/then/required",keyword:"required",params:{missingProperty: "title"},message:"must have required property '"+"title"+"'"};
 if(vErrors === null){
-vErrors = [err16];
+vErrors = [err21];
 }
 else {
-vErrors.push(err16);
+vErrors.push(err21);
 }
 errors++;
 }
-if(data.slot !== undefined){
-if(typeof data.slot !== "string"){
-const err17 = {instancePath:instancePath+"/slot",schemaPath:"#/$defs/request/allOf/3/then/properties/slot/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.task !== undefined){
+let data8 = data.task;
+if(typeof data8 === "string"){
+if(func3(data8) > 64){
+const err22 = {instancePath:instancePath+"/task",schemaPath:"#/$defs/request/allOf/3/then/properties/task/maxLength",keyword:"maxLength",params:{limit: 64},message:"must NOT have more than 64 characters"};
 if(vErrors === null){
-vErrors = [err17];
+vErrors = [err22];
 }
 else {
-vErrors.push(err17);
+vErrors.push(err22);
+}
+errors++;
+}
+}
+else {
+const err23 = {instancePath:instancePath+"/task",schemaPath:"#/$defs/request/allOf/3/then/properties/task/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err23];
+}
+else {
+vErrors.push(err23);
+}
+errors++;
+}
+}
+if(data.title !== undefined){
+let data9 = data.title;
+if(typeof data9 === "string"){
+if(func3(data9) > 80){
+const err24 = {instancePath:instancePath+"/title",schemaPath:"#/$defs/request/allOf/3/then/properties/title/maxLength",keyword:"maxLength",params:{limit: 80},message:"must NOT have more than 80 characters"};
+if(vErrors === null){
+vErrors = [err24];
+}
+else {
+vErrors.push(err24);
+}
+errors++;
+}
+if(func3(data9) < 1){
+const err25 = {instancePath:instancePath+"/title",schemaPath:"#/$defs/request/allOf/3/then/properties/title/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
+if(vErrors === null){
+vErrors = [err25];
+}
+else {
+vErrors.push(err25);
+}
+errors++;
+}
+}
+else {
+const err26 = {instancePath:instancePath+"/title",schemaPath:"#/$defs/request/allOf/3/then/properties/title/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err26];
+}
+else {
+vErrors.push(err26);
+}
+errors++;
+}
+}
+if(data.icon !== undefined){
+let data10 = data.icon;
+if(typeof data10 === "string"){
+if(func3(data10) > 16){
+const err27 = {instancePath:instancePath+"/icon",schemaPath:"#/$defs/request/allOf/3/then/properties/icon/maxLength",keyword:"maxLength",params:{limit: 16},message:"must NOT have more than 16 characters"};
+if(vErrors === null){
+vErrors = [err27];
+}
+else {
+vErrors.push(err27);
+}
+errors++;
+}
+}
+else {
+const err28 = {instancePath:instancePath+"/icon",schemaPath:"#/$defs/request/allOf/3/then/properties/icon/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err28];
+}
+else {
+vErrors.push(err28);
+}
+errors++;
+}
+}
+if(data.stars !== undefined){
+let data11 = data.stars;
+if(!((typeof data11 == "number") && (!(data11 % 1) && !isNaN(data11)))){
+const err29 = {instancePath:instancePath+"/stars",schemaPath:"#/$defs/request/allOf/3/then/properties/stars/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(vErrors === null){
+vErrors = [err29];
+}
+else {
+vErrors.push(err29);
+}
+errors++;
+}
+if(typeof data11 == "number"){
+if(data11 > 3 || isNaN(data11)){
+const err30 = {instancePath:instancePath+"/stars",schemaPath:"#/$defs/request/allOf/3/then/properties/stars/maximum",keyword:"maximum",params:{comparison: "<=", limit: 3},message:"must be <= 3"};
+if(vErrors === null){
+vErrors = [err30];
+}
+else {
+vErrors.push(err30);
+}
+errors++;
+}
+if(data11 < 1 || isNaN(data11)){
+const err31 = {instancePath:instancePath+"/stars",schemaPath:"#/$defs/request/allOf/3/then/properties/stars/minimum",keyword:"minimum",params:{comparison: ">=", limit: 1},message:"must be >= 1"};
+if(vErrors === null){
+vErrors = [err31];
+}
+else {
+vErrors.push(err31);
+}
+errors++;
+}
+}
+}
+if(data.repeat !== undefined){
+let data12 = data.repeat;
+if(!(((data12 === "once") || (data12 === "daily")) || (data12 === "school_days"))){
+const err32 = {instancePath:instancePath+"/repeat",schemaPath:"#/$defs/request/allOf/3/then/properties/repeat/enum",keyword:"enum",params:{allowedValues: schema67.allOf[3].then.properties.repeat.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err32];
+}
+else {
+vErrors.push(err32);
 }
 errors++;
 }
@@ -7008,17 +7185,21 @@ var _valid4 = _errs31 === errors;
 valid12 = _valid4;
 if(valid12){
 var props3 = {};
-props3.slot = true;
+props3.task = true;
+props3.title = true;
+props3.icon = true;
+props3.stars = true;
+props3.repeat = true;
 props3.type = true;
 }
 }
 if(!valid12){
-const err18 = {instancePath,schemaPath:"#/$defs/request/allOf/3/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err33 = {instancePath,schemaPath:"#/$defs/request/allOf/3/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err18];
+vErrors = [err33];
 }
 else {
-vErrors.push(err18);
+vErrors.push(err33);
 }
 errors++;
 }
@@ -7031,75 +7212,87 @@ props0 = props0 || {};
 Object.assign(props0, props3);
 }
 }
-const _errs35 = errors;
+const _errs42 = errors;
 let valid15 = true;
-const _errs36 = errors;
+const _errs43 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-let data9 = data.type;
-if(!((data9 === "show") || (data9 === "hide"))){
-const err19 = {};
+if("remove_task" !== data.type){
+const err34 = {};
 if(vErrors === null){
-vErrors = [err19];
+vErrors = [err34];
 }
 else {
-vErrors.push(err19);
+vErrors.push(err34);
 }
 errors++;
 }
 }
 }
-var _valid5 = _errs36 === errors;
-errors = _errs35;
+var _valid5 = _errs43 === errors;
+errors = _errs42;
 if(vErrors !== null){
-if(_errs35){
-vErrors.length = _errs35;
+if(_errs42){
+vErrors.length = _errs42;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid5){
-const _errs38 = errors;
+const _errs45 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.item === undefined){
-const err20 = {instancePath,schemaPath:"#/$defs/request/allOf/4/then/required",keyword:"required",params:{missingProperty: "item"},message:"must have required property '"+"item"+"'"};
+if(data.task === undefined){
+const err35 = {instancePath,schemaPath:"#/$defs/request/allOf/4/then/required",keyword:"required",params:{missingProperty: "task"},message:"must have required property '"+"task"+"'"};
 if(vErrors === null){
-vErrors = [err20];
+vErrors = [err35];
 }
 else {
-vErrors.push(err20);
+vErrors.push(err35);
 }
 errors++;
 }
-if(data.item !== undefined){
-if(typeof data.item !== "string"){
-const err21 = {instancePath:instancePath+"/item",schemaPath:"#/$defs/request/allOf/4/then/properties/item/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.task !== undefined){
+let data14 = data.task;
+if(typeof data14 === "string"){
+if(func3(data14) > 64){
+const err36 = {instancePath:instancePath+"/task",schemaPath:"#/$defs/request/allOf/4/then/properties/task/maxLength",keyword:"maxLength",params:{limit: 64},message:"must NOT have more than 64 characters"};
 if(vErrors === null){
-vErrors = [err21];
+vErrors = [err36];
 }
 else {
-vErrors.push(err21);
+vErrors.push(err36);
+}
+errors++;
+}
+}
+else {
+const err37 = {instancePath:instancePath+"/task",schemaPath:"#/$defs/request/allOf/4/then/properties/task/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err37];
+}
+else {
+vErrors.push(err37);
 }
 errors++;
 }
 }
 }
-var _valid5 = _errs38 === errors;
+var _valid5 = _errs45 === errors;
 valid15 = _valid5;
 if(valid15){
 var props4 = {};
-props4.item = true;
+props4.task = true;
 props4.type = true;
 }
 }
 if(!valid15){
-const err22 = {instancePath,schemaPath:"#/$defs/request/allOf/4/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err38 = {instancePath,schemaPath:"#/$defs/request/allOf/4/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err22];
+vErrors = [err38];
 }
 else {
-vErrors.push(err22);
+vErrors.push(err38);
 }
 errors++;
 }
@@ -7112,110 +7305,126 @@ props0 = props0 || {};
 Object.assign(props0, props4);
 }
 }
-const _errs42 = errors;
+const _errs49 = errors;
 let valid18 = true;
-const _errs43 = errors;
+const _errs50 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("donate" !== data.type){
-const err23 = {};
+if("send_task" !== data.type){
+const err39 = {};
 if(vErrors === null){
-vErrors = [err23];
+vErrors = [err39];
 }
 else {
-vErrors.push(err23);
+vErrors.push(err39);
 }
 errors++;
 }
 }
 }
-var _valid6 = _errs43 === errors;
-errors = _errs42;
+var _valid6 = _errs50 === errors;
+errors = _errs49;
 if(vErrors !== null){
-if(_errs42){
-vErrors.length = _errs42;
+if(_errs49){
+vErrors.length = _errs49;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid6){
-const _errs45 = errors;
+const _errs52 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.upgrade === undefined){
-const err24 = {instancePath,schemaPath:"#/$defs/request/allOf/5/then/required",keyword:"required",params:{missingProperty: "upgrade"},message:"must have required property '"+"upgrade"+"'"};
+if(data.task === undefined){
+const err40 = {instancePath,schemaPath:"#/$defs/request/allOf/5/then/required",keyword:"required",params:{missingProperty: "task"},message:"must have required property '"+"task"+"'"};
 if(vErrors === null){
-vErrors = [err24];
+vErrors = [err40];
 }
 else {
-vErrors.push(err24);
+vErrors.push(err40);
 }
 errors++;
 }
-if(data.coins === undefined){
-const err25 = {instancePath,schemaPath:"#/$defs/request/allOf/5/then/required",keyword:"required",params:{missingProperty: "coins"},message:"must have required property '"+"coins"+"'"};
+if(data.task !== undefined){
+let data16 = data.task;
+if(typeof data16 === "string"){
+if(func3(data16) > 64){
+const err41 = {instancePath:instancePath+"/task",schemaPath:"#/$defs/request/allOf/5/then/properties/task/maxLength",keyword:"maxLength",params:{limit: 64},message:"must NOT have more than 64 characters"};
 if(vErrors === null){
-vErrors = [err25];
+vErrors = [err41];
 }
 else {
-vErrors.push(err25);
-}
-errors++;
-}
-if(data.upgrade !== undefined){
-if(typeof data.upgrade !== "string"){
-const err26 = {instancePath:instancePath+"/upgrade",schemaPath:"#/$defs/request/allOf/5/then/properties/upgrade/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err26];
-}
-else {
-vErrors.push(err26);
+vErrors.push(err41);
 }
 errors++;
 }
 }
-if(data.coins !== undefined){
-let data13 = data.coins;
-if(!((typeof data13 == "number") && (!(data13 % 1) && !isNaN(data13)))){
-const err27 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/request/allOf/5/then/properties/coins/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+else {
+const err42 = {instancePath:instancePath+"/task",schemaPath:"#/$defs/request/allOf/5/then/properties/task/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err27];
+vErrors = [err42];
 }
 else {
-vErrors.push(err27);
-}
-errors++;
-}
-if(typeof data13 == "number"){
-if(data13 < 1 || isNaN(data13)){
-const err28 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/request/allOf/5/then/properties/coins/minimum",keyword:"minimum",params:{comparison: ">=", limit: 1},message:"must be >= 1"};
-if(vErrors === null){
-vErrors = [err28];
-}
-else {
-vErrors.push(err28);
+vErrors.push(err42);
 }
 errors++;
 }
 }
+if(data.done !== undefined){
+if(typeof data.done !== "boolean"){
+const err43 = {instancePath:instancePath+"/done",schemaPath:"#/$defs/request/allOf/5/then/properties/done/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
+if(vErrors === null){
+vErrors = [err43];
+}
+else {
+vErrors.push(err43);
+}
+errors++;
 }
 }
-var _valid6 = _errs45 === errors;
+if(data.text !== undefined){
+let data18 = data.text;
+if(typeof data18 === "string"){
+if(func3(data18) > 200){
+const err44 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/5/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 200},message:"must NOT have more than 200 characters"};
+if(vErrors === null){
+vErrors = [err44];
+}
+else {
+vErrors.push(err44);
+}
+errors++;
+}
+}
+else {
+const err45 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/5/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err45];
+}
+else {
+vErrors.push(err45);
+}
+errors++;
+}
+}
+}
+var _valid6 = _errs52 === errors;
 valid18 = _valid6;
 if(valid18){
 var props5 = {};
-props5.upgrade = true;
-props5.coins = true;
+props5.task = true;
+props5.done = true;
+props5.text = true;
 props5.type = true;
 }
 }
 if(!valid18){
-const err29 = {instancePath,schemaPath:"#/$defs/request/allOf/5/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err46 = {instancePath,schemaPath:"#/$defs/request/allOf/5/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err29];
+vErrors = [err46];
 }
 else {
-vErrors.push(err29);
+vErrors.push(err46);
 }
 errors++;
 }
@@ -7228,100 +7437,110 @@ props0 = props0 || {};
 Object.assign(props0, props5);
 }
 }
-const _errs51 = errors;
+const _errs60 = errors;
 let valid21 = true;
-const _errs52 = errors;
+const _errs61 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("rent_room" !== data.type){
-const err30 = {};
+if("check_task" !== data.type){
+const err47 = {};
 if(vErrors === null){
-vErrors = [err30];
+vErrors = [err47];
 }
 else {
-vErrors.push(err30);
+vErrors.push(err47);
 }
 errors++;
 }
 }
 }
-var _valid7 = _errs52 === errors;
-errors = _errs51;
+var _valid7 = _errs61 === errors;
+errors = _errs60;
 if(vErrors !== null){
-if(_errs51){
-vErrors.length = _errs51;
+if(_errs60){
+vErrors.length = _errs60;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid7){
-const _errs54 = errors;
+const _errs63 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.room === undefined){
-const err31 = {instancePath,schemaPath:"#/$defs/request/allOf/6/then/required",keyword:"required",params:{missingProperty: "room"},message:"must have required property '"+"room"+"'"};
+if(data.hand === undefined){
+const err48 = {instancePath,schemaPath:"#/$defs/request/allOf/6/then/required",keyword:"required",params:{missingProperty: "hand"},message:"must have required property '"+"hand"+"'"};
 if(vErrors === null){
-vErrors = [err31];
+vErrors = [err48];
 }
 else {
-vErrors.push(err31);
+vErrors.push(err48);
 }
 errors++;
 }
-if(data.room !== undefined){
-if(typeof data.room !== "string"){
-const err32 = {instancePath:instancePath+"/room",schemaPath:"#/$defs/request/allOf/6/then/properties/room/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.done === undefined){
+const err49 = {instancePath,schemaPath:"#/$defs/request/allOf/6/then/required",keyword:"required",params:{missingProperty: "done"},message:"must have required property '"+"done"+"'"};
 if(vErrors === null){
-vErrors = [err32];
+vErrors = [err49];
 }
 else {
-vErrors.push(err32);
+vErrors.push(err49);
 }
 errors++;
 }
-}
-if(data.days !== undefined){
-let data16 = data.days;
-if(!((typeof data16 == "number") && (!(data16 % 1) && !isNaN(data16)))){
-const err33 = {instancePath:instancePath+"/days",schemaPath:"#/$defs/request/allOf/6/then/properties/days/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(data.hand !== undefined){
+let data20 = data.hand;
+if(typeof data20 === "string"){
+if(func3(data20) > 200){
+const err50 = {instancePath:instancePath+"/hand",schemaPath:"#/$defs/request/allOf/6/then/properties/hand/maxLength",keyword:"maxLength",params:{limit: 200},message:"must NOT have more than 200 characters"};
 if(vErrors === null){
-vErrors = [err33];
+vErrors = [err50];
 }
 else {
-vErrors.push(err33);
-}
-errors++;
-}
-if(typeof data16 == "number"){
-if(data16 < 1 || isNaN(data16)){
-const err34 = {instancePath:instancePath+"/days",schemaPath:"#/$defs/request/allOf/6/then/properties/days/minimum",keyword:"minimum",params:{comparison: ">=", limit: 1},message:"must be >= 1"};
-if(vErrors === null){
-vErrors = [err34];
-}
-else {
-vErrors.push(err34);
+vErrors.push(err50);
 }
 errors++;
 }
 }
+else {
+const err51 = {instancePath:instancePath+"/hand",schemaPath:"#/$defs/request/allOf/6/then/properties/hand/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err51];
+}
+else {
+vErrors.push(err51);
+}
+errors++;
 }
 }
-var _valid7 = _errs54 === errors;
+if(data.done !== undefined){
+if(typeof data.done !== "boolean"){
+const err52 = {instancePath:instancePath+"/done",schemaPath:"#/$defs/request/allOf/6/then/properties/done/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
+if(vErrors === null){
+vErrors = [err52];
+}
+else {
+vErrors.push(err52);
+}
+errors++;
+}
+}
+}
+var _valid7 = _errs63 === errors;
 valid21 = _valid7;
 if(valid21){
 var props6 = {};
-props6.room = true;
-props6.days = true;
+props6.hand = true;
+props6.done = true;
 props6.type = true;
 }
 }
 if(!valid21){
-const err35 = {instancePath,schemaPath:"#/$defs/request/allOf/6/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err53 = {instancePath,schemaPath:"#/$defs/request/allOf/6/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err35];
+vErrors = [err53];
 }
 else {
-vErrors.push(err35);
+vErrors.push(err53);
 }
 errors++;
 }
@@ -7334,100 +7553,87 @@ props0 = props0 || {};
 Object.assign(props0, props6);
 }
 }
-const _errs60 = errors;
+const _errs69 = errors;
 let valid24 = true;
-const _errs61 = errors;
+const _errs70 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("hello" !== data.type){
-const err36 = {};
+if("wear" !== data.type){
+const err54 = {};
 if(vErrors === null){
-vErrors = [err36];
+vErrors = [err54];
 }
 else {
-vErrors.push(err36);
+vErrors.push(err54);
 }
 errors++;
 }
 }
 }
-var _valid8 = _errs61 === errors;
-errors = _errs60;
+var _valid8 = _errs70 === errors;
+errors = _errs69;
 if(vErrors !== null){
-if(_errs60){
-vErrors.length = _errs60;
+if(_errs69){
+vErrors.length = _errs69;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid8){
-const _errs63 = errors;
+const _errs72 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.person === undefined){
-const err37 = {instancePath,schemaPath:"#/$defs/request/allOf/7/then/required",keyword:"required",params:{missingProperty: "person"},message:"must have required property '"+"person"+"'"};
+if(data.item === undefined){
+const err55 = {instancePath,schemaPath:"#/$defs/request/allOf/7/then/required",keyword:"required",params:{missingProperty: "item"},message:"must have required property '"+"item"+"'"};
 if(vErrors === null){
-vErrors = [err37];
+vErrors = [err55];
 }
 else {
-vErrors.push(err37);
+vErrors.push(err55);
 }
 errors++;
 }
-if(data.person !== undefined){
-if(typeof data.person !== "string"){
-const err38 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/7/then/properties/person/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.item !== undefined){
+if(typeof data.item !== "string"){
+const err56 = {instancePath:instancePath+"/item",schemaPath:"#/$defs/request/allOf/7/then/properties/item/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err38];
+vErrors = [err56];
 }
 else {
-vErrors.push(err38);
+vErrors.push(err56);
 }
 errors++;
 }
 }
-if(data.coins !== undefined){
-let data19 = data.coins;
-if(!((typeof data19 == "number") && (!(data19 % 1) && !isNaN(data19)))){
-const err39 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/request/allOf/7/then/properties/coins/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(data.slot !== undefined){
+if(typeof data.slot !== "string"){
+const err57 = {instancePath:instancePath+"/slot",schemaPath:"#/$defs/request/allOf/7/then/properties/slot/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err39];
+vErrors = [err57];
 }
 else {
-vErrors.push(err39);
-}
-errors++;
-}
-if(typeof data19 == "number"){
-if(data19 < 0 || isNaN(data19)){
-const err40 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/request/allOf/7/then/properties/coins/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
-if(vErrors === null){
-vErrors = [err40];
-}
-else {
-vErrors.push(err40);
+vErrors.push(err57);
 }
 errors++;
 }
 }
 }
-}
-var _valid8 = _errs63 === errors;
+var _valid8 = _errs72 === errors;
 valid24 = _valid8;
 if(valid24){
 var props7 = {};
-props7.person = true;
-props7.coins = true;
+props7.item = true;
+props7.slot = true;
 props7.type = true;
 }
 }
 if(!valid24){
-const err41 = {instancePath,schemaPath:"#/$defs/request/allOf/7/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err58 = {instancePath,schemaPath:"#/$defs/request/allOf/7/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err41];
+vErrors = [err58];
 }
 else {
-vErrors.push(err41);
+vErrors.push(err58);
 }
 errors++;
 }
@@ -7440,77 +7646,74 @@ props0 = props0 || {};
 Object.assign(props0, props7);
 }
 }
-const _errs69 = errors;
+const _errs78 = errors;
 let valid27 = true;
-const _errs70 = errors;
+const _errs79 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("clap" !== data.type){
-const err42 = {};
+if("unwear" !== data.type){
+const err59 = {};
 if(vErrors === null){
-vErrors = [err42];
+vErrors = [err59];
 }
 else {
-vErrors.push(err42);
+vErrors.push(err59);
 }
 errors++;
 }
 }
 }
-var _valid9 = _errs70 === errors;
-errors = _errs69;
+var _valid9 = _errs79 === errors;
+errors = _errs78;
 if(vErrors !== null){
-if(_errs69){
-vErrors.length = _errs69;
+if(_errs78){
+vErrors.length = _errs78;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid9){
-const _errs72 = errors;
+const _errs81 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.person !== undefined){
-if(typeof data.person !== "string"){
-const err43 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/8/then/properties/person/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.slot === undefined){
+const err60 = {instancePath,schemaPath:"#/$defs/request/allOf/8/then/required",keyword:"required",params:{missingProperty: "slot"},message:"must have required property '"+"slot"+"'"};
 if(vErrors === null){
-vErrors = [err43];
+vErrors = [err60];
 }
 else {
-vErrors.push(err43);
+vErrors.push(err60);
+}
+errors++;
+}
+if(data.slot !== undefined){
+if(typeof data.slot !== "string"){
+const err61 = {instancePath:instancePath+"/slot",schemaPath:"#/$defs/request/allOf/8/then/properties/slot/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err61];
+}
+else {
+vErrors.push(err61);
 }
 errors++;
 }
 }
-if(data.event !== undefined){
-if(typeof data.event !== "string"){
-const err44 = {instancePath:instancePath+"/event",schemaPath:"#/$defs/request/allOf/8/then/properties/event/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err44];
 }
-else {
-vErrors.push(err44);
-}
-errors++;
-}
-}
-}
-var _valid9 = _errs72 === errors;
+var _valid9 = _errs81 === errors;
 valid27 = _valid9;
 if(valid27){
 var props8 = {};
-props8.person = true;
-props8.event = true;
+props8.slot = true;
 props8.type = true;
 }
 }
 if(!valid27){
-const err45 = {instancePath,schemaPath:"#/$defs/request/allOf/8/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err62 = {instancePath,schemaPath:"#/$defs/request/allOf/8/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err45];
+vErrors = [err62];
 }
 else {
-vErrors.push(err45);
+vErrors.push(err62);
 }
 errors++;
 }
@@ -7523,124 +7726,75 @@ props0 = props0 || {};
 Object.assign(props0, props8);
 }
 }
-const _errs78 = errors;
+const _errs85 = errors;
 let valid30 = true;
-const _errs79 = errors;
+const _errs86 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("reply" !== data.type){
-const err46 = {};
+let data27 = data.type;
+if(!((data27 === "show") || (data27 === "hide"))){
+const err63 = {};
 if(vErrors === null){
-vErrors = [err46];
+vErrors = [err63];
 }
 else {
-vErrors.push(err46);
+vErrors.push(err63);
 }
 errors++;
 }
 }
 }
-var _valid10 = _errs79 === errors;
-errors = _errs78;
+var _valid10 = _errs86 === errors;
+errors = _errs85;
 if(vErrors !== null){
-if(_errs78){
-vErrors.length = _errs78;
+if(_errs85){
+vErrors.length = _errs85;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid10){
-const _errs81 = errors;
+const _errs88 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.wait === undefined){
-const err47 = {instancePath,schemaPath:"#/$defs/request/allOf/9/then/required",keyword:"required",params:{missingProperty: "wait"},message:"must have required property '"+"wait"+"'"};
+if(data.item === undefined){
+const err64 = {instancePath,schemaPath:"#/$defs/request/allOf/9/then/required",keyword:"required",params:{missingProperty: "item"},message:"must have required property '"+"item"+"'"};
 if(vErrors === null){
-vErrors = [err47];
+vErrors = [err64];
 }
 else {
-vErrors.push(err47);
+vErrors.push(err64);
 }
 errors++;
 }
-if(data.choice === undefined){
-const err48 = {instancePath,schemaPath:"#/$defs/request/allOf/9/then/required",keyword:"required",params:{missingProperty: "choice"},message:"must have required property '"+"choice"+"'"};
+if(data.item !== undefined){
+if(typeof data.item !== "string"){
+const err65 = {instancePath:instancePath+"/item",schemaPath:"#/$defs/request/allOf/9/then/properties/item/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err48];
+vErrors = [err65];
 }
 else {
-vErrors.push(err48);
-}
-errors++;
-}
-if(data.wait !== undefined){
-if(typeof data.wait !== "string"){
-const err49 = {instancePath:instancePath+"/wait",schemaPath:"#/$defs/request/allOf/9/then/properties/wait/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err49];
-}
-else {
-vErrors.push(err49);
-}
-errors++;
-}
-}
-if(data.choice !== undefined){
-let data25 = data.choice;
-if(!(((data25 === "yes") || (data25 === "no")) || (data25 === "message"))){
-const err50 = {instancePath:instancePath+"/choice",schemaPath:"#/$defs/request/allOf/9/then/properties/choice/enum",keyword:"enum",params:{allowedValues: schema67.allOf[9].then.properties.choice.enum},message:"must be equal to one of the allowed values"};
-if(vErrors === null){
-vErrors = [err50];
-}
-else {
-vErrors.push(err50);
-}
-errors++;
-}
-}
-if(data.text !== undefined){
-let data26 = data.text;
-if(typeof data26 === "string"){
-if(func3(data26) > 4000){
-const err51 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/9/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 4000},message:"must NOT have more than 4000 characters"};
-if(vErrors === null){
-vErrors = [err51];
-}
-else {
-vErrors.push(err51);
-}
-errors++;
-}
-}
-else {
-const err52 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/9/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err52];
-}
-else {
-vErrors.push(err52);
+vErrors.push(err65);
 }
 errors++;
 }
 }
 }
-var _valid10 = _errs81 === errors;
+var _valid10 = _errs88 === errors;
 valid30 = _valid10;
 if(valid30){
 var props9 = {};
-props9.wait = true;
-props9.choice = true;
-props9.text = true;
+props9.item = true;
 props9.type = true;
 }
 }
 if(!valid30){
-const err53 = {instancePath,schemaPath:"#/$defs/request/allOf/9/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err66 = {instancePath,schemaPath:"#/$defs/request/allOf/9/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err53];
+vErrors = [err66];
 }
 else {
-vErrors.push(err53);
+vErrors.push(err66);
 }
 errors++;
 }
@@ -7653,143 +7807,110 @@ props0 = props0 || {};
 Object.assign(props0, props9);
 }
 }
-const _errs88 = errors;
+const _errs92 = errors;
 let valid33 = true;
-const _errs89 = errors;
+const _errs93 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("message" !== data.type){
-const err54 = {};
+if("donate" !== data.type){
+const err67 = {};
 if(vErrors === null){
-vErrors = [err54];
+vErrors = [err67];
 }
 else {
-vErrors.push(err54);
+vErrors.push(err67);
 }
 errors++;
 }
 }
 }
-var _valid11 = _errs89 === errors;
-errors = _errs88;
+var _valid11 = _errs93 === errors;
+errors = _errs92;
 if(vErrors !== null){
-if(_errs88){
-vErrors.length = _errs88;
+if(_errs92){
+vErrors.length = _errs92;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid11){
-const _errs91 = errors;
+const _errs95 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.person === undefined){
-const err55 = {instancePath,schemaPath:"#/$defs/request/allOf/10/then/required",keyword:"required",params:{missingProperty: "person"},message:"must have required property '"+"person"+"'"};
+if(data.upgrade === undefined){
+const err68 = {instancePath,schemaPath:"#/$defs/request/allOf/10/then/required",keyword:"required",params:{missingProperty: "upgrade"},message:"must have required property '"+"upgrade"+"'"};
 if(vErrors === null){
-vErrors = [err55];
+vErrors = [err68];
 }
 else {
-vErrors.push(err55);
+vErrors.push(err68);
 }
 errors++;
 }
-if(data.text === undefined){
-const err56 = {instancePath,schemaPath:"#/$defs/request/allOf/10/then/required",keyword:"required",params:{missingProperty: "text"},message:"must have required property '"+"text"+"'"};
+if(data.coins === undefined){
+const err69 = {instancePath,schemaPath:"#/$defs/request/allOf/10/then/required",keyword:"required",params:{missingProperty: "coins"},message:"must have required property '"+"coins"+"'"};
 if(vErrors === null){
-vErrors = [err56];
+vErrors = [err69];
 }
 else {
-vErrors.push(err56);
+vErrors.push(err69);
 }
 errors++;
 }
-if(data.person !== undefined){
-let data28 = data.person;
-if(typeof data28 === "string"){
-if(func3(data28) > 128){
-const err57 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/10/then/properties/person/maxLength",keyword:"maxLength",params:{limit: 128},message:"must NOT have more than 128 characters"};
+if(data.upgrade !== undefined){
+if(typeof data.upgrade !== "string"){
+const err70 = {instancePath:instancePath+"/upgrade",schemaPath:"#/$defs/request/allOf/10/then/properties/upgrade/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err57];
+vErrors = [err70];
 }
 else {
-vErrors.push(err57);
-}
-errors++;
-}
-if(func3(data28) < 1){
-const err58 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/10/then/properties/person/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
-if(vErrors === null){
-vErrors = [err58];
-}
-else {
-vErrors.push(err58);
+vErrors.push(err70);
 }
 errors++;
 }
 }
-else {
-const err59 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/10/then/properties/person/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.coins !== undefined){
+let data31 = data.coins;
+if(!((typeof data31 == "number") && (!(data31 % 1) && !isNaN(data31)))){
+const err71 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/request/allOf/10/then/properties/coins/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err59];
+vErrors = [err71];
 }
 else {
-vErrors.push(err59);
+vErrors.push(err71);
 }
 errors++;
 }
-}
-if(data.text !== undefined){
-let data29 = data.text;
-if(typeof data29 === "string"){
-if(func3(data29) > 2000){
-const err60 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/10/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 2000},message:"must NOT have more than 2000 characters"};
+if(typeof data31 == "number"){
+if(data31 < 1 || isNaN(data31)){
+const err72 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/request/allOf/10/then/properties/coins/minimum",keyword:"minimum",params:{comparison: ">=", limit: 1},message:"must be >= 1"};
 if(vErrors === null){
-vErrors = [err60];
+vErrors = [err72];
 }
 else {
-vErrors.push(err60);
-}
-errors++;
-}
-if(func3(data29) < 1){
-const err61 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/10/then/properties/text/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
-if(vErrors === null){
-vErrors = [err61];
-}
-else {
-vErrors.push(err61);
-}
-errors++;
-}
-}
-else {
-const err62 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/10/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err62];
-}
-else {
-vErrors.push(err62);
+vErrors.push(err72);
 }
 errors++;
 }
 }
 }
-var _valid11 = _errs91 === errors;
+}
+var _valid11 = _errs95 === errors;
 valid33 = _valid11;
 if(valid33){
 var props10 = {};
-props10.person = true;
-props10.text = true;
+props10.upgrade = true;
+props10.coins = true;
 props10.type = true;
 }
 }
 if(!valid33){
-const err63 = {instancePath,schemaPath:"#/$defs/request/allOf/10/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err73 = {instancePath,schemaPath:"#/$defs/request/allOf/10/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err63];
+vErrors = [err73];
 }
 else {
-vErrors.push(err63);
+vErrors.push(err73);
 }
 errors++;
 }
@@ -7802,101 +7923,100 @@ props0 = props0 || {};
 Object.assign(props0, props10);
 }
 }
-const _errs97 = errors;
+const _errs101 = errors;
 let valid36 = true;
-const _errs98 = errors;
+const _errs102 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("request" !== data.type){
-const err64 = {};
+if("rent_room" !== data.type){
+const err74 = {};
 if(vErrors === null){
-vErrors = [err64];
+vErrors = [err74];
 }
 else {
-vErrors.push(err64);
+vErrors.push(err74);
 }
 errors++;
 }
 }
 }
-var _valid12 = _errs98 === errors;
-errors = _errs97;
+var _valid12 = _errs102 === errors;
+errors = _errs101;
 if(vErrors !== null){
-if(_errs97){
-vErrors.length = _errs97;
+if(_errs101){
+vErrors.length = _errs101;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid12){
-const _errs100 = errors;
+const _errs104 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.text === undefined){
-const err65 = {instancePath,schemaPath:"#/$defs/request/allOf/11/then/required",keyword:"required",params:{missingProperty: "text"},message:"must have required property '"+"text"+"'"};
+if(data.room === undefined){
+const err75 = {instancePath,schemaPath:"#/$defs/request/allOf/11/then/required",keyword:"required",params:{missingProperty: "room"},message:"must have required property '"+"room"+"'"};
 if(vErrors === null){
-vErrors = [err65];
+vErrors = [err75];
 }
 else {
-vErrors.push(err65);
+vErrors.push(err75);
 }
 errors++;
 }
-if(data.kind !== undefined){
-let data31 = data.kind;
-if(!(((data31 === "feature") || (data31 === "bug")) || (data31 === "other"))){
-const err66 = {instancePath:instancePath+"/kind",schemaPath:"#/$defs/request/allOf/11/then/properties/kind/enum",keyword:"enum",params:{allowedValues: schema67.allOf[11].then.properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(data.room !== undefined){
+if(typeof data.room !== "string"){
+const err76 = {instancePath:instancePath+"/room",schemaPath:"#/$defs/request/allOf/11/then/properties/room/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err66];
+vErrors = [err76];
 }
 else {
-vErrors.push(err66);
-}
-errors++;
-}
-}
-if(data.text !== undefined){
-let data32 = data.text;
-if(typeof data32 === "string"){
-if(func3(data32) > 2000){
-const err67 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/11/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 2000},message:"must NOT have more than 2000 characters"};
-if(vErrors === null){
-vErrors = [err67];
-}
-else {
-vErrors.push(err67);
+vErrors.push(err76);
 }
 errors++;
 }
 }
-else {
-const err68 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/11/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.days !== undefined){
+let data34 = data.days;
+if(!((typeof data34 == "number") && (!(data34 % 1) && !isNaN(data34)))){
+const err77 = {instancePath:instancePath+"/days",schemaPath:"#/$defs/request/allOf/11/then/properties/days/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err68];
+vErrors = [err77];
 }
 else {
-vErrors.push(err68);
+vErrors.push(err77);
+}
+errors++;
+}
+if(typeof data34 == "number"){
+if(data34 < 1 || isNaN(data34)){
+const err78 = {instancePath:instancePath+"/days",schemaPath:"#/$defs/request/allOf/11/then/properties/days/minimum",keyword:"minimum",params:{comparison: ">=", limit: 1},message:"must be >= 1"};
+if(vErrors === null){
+vErrors = [err78];
+}
+else {
+vErrors.push(err78);
 }
 errors++;
 }
 }
 }
-var _valid12 = _errs100 === errors;
+}
+var _valid12 = _errs104 === errors;
 valid36 = _valid12;
 if(valid36){
 var props11 = {};
-props11.kind = true;
-props11.text = true;
+props11.room = true;
+props11.days = true;
 props11.type = true;
 }
 }
 if(!valid36){
-const err69 = {instancePath,schemaPath:"#/$defs/request/allOf/11/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err79 = {instancePath,schemaPath:"#/$defs/request/allOf/11/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err69];
+vErrors = [err79];
 }
 else {
-vErrors.push(err69);
+vErrors.push(err79);
 }
 errors++;
 }
@@ -7909,100 +8029,100 @@ props0 = props0 || {};
 Object.assign(props0, props11);
 }
 }
-const _errs105 = errors;
+const _errs110 = errors;
 let valid39 = true;
-const _errs106 = errors;
+const _errs111 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("challenge" !== data.type){
-const err70 = {};
+if("hello" !== data.type){
+const err80 = {};
 if(vErrors === null){
-vErrors = [err70];
+vErrors = [err80];
 }
 else {
-vErrors.push(err70);
+vErrors.push(err80);
 }
 errors++;
 }
 }
 }
-var _valid13 = _errs106 === errors;
-errors = _errs105;
+var _valid13 = _errs111 === errors;
+errors = _errs110;
 if(vErrors !== null){
-if(_errs105){
-vErrors.length = _errs105;
+if(_errs110){
+vErrors.length = _errs110;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid13){
-const _errs108 = errors;
+const _errs113 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.person === undefined){
-const err71 = {instancePath,schemaPath:"#/$defs/request/allOf/12/then/required",keyword:"required",params:{missingProperty: "person"},message:"must have required property '"+"person"+"'"};
+const err81 = {instancePath,schemaPath:"#/$defs/request/allOf/12/then/required",keyword:"required",params:{missingProperty: "person"},message:"must have required property '"+"person"+"'"};
 if(vErrors === null){
-vErrors = [err71];
+vErrors = [err81];
 }
 else {
-vErrors.push(err71);
+vErrors.push(err81);
 }
 errors++;
 }
 if(data.person !== undefined){
 if(typeof data.person !== "string"){
-const err72 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/12/then/properties/person/type",keyword:"type",params:{type: "string"},message:"must be string"};
+const err82 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/12/then/properties/person/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err72];
+vErrors = [err82];
 }
 else {
-vErrors.push(err72);
+vErrors.push(err82);
 }
 errors++;
 }
 }
-if(data.stake !== undefined){
-let data35 = data.stake;
-if(!((typeof data35 == "number") && (!(data35 % 1) && !isNaN(data35)))){
-const err73 = {instancePath:instancePath+"/stake",schemaPath:"#/$defs/request/allOf/12/then/properties/stake/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+if(data.coins !== undefined){
+let data37 = data.coins;
+if(!((typeof data37 == "number") && (!(data37 % 1) && !isNaN(data37)))){
+const err83 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/request/allOf/12/then/properties/coins/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err73];
+vErrors = [err83];
 }
 else {
-vErrors.push(err73);
+vErrors.push(err83);
 }
 errors++;
 }
-if(typeof data35 == "number"){
-if(data35 < 0 || isNaN(data35)){
-const err74 = {instancePath:instancePath+"/stake",schemaPath:"#/$defs/request/allOf/12/then/properties/stake/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(typeof data37 == "number"){
+if(data37 < 0 || isNaN(data37)){
+const err84 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/request/allOf/12/then/properties/coins/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
 if(vErrors === null){
-vErrors = [err74];
+vErrors = [err84];
 }
 else {
-vErrors.push(err74);
+vErrors.push(err84);
 }
 errors++;
 }
 }
 }
 }
-var _valid13 = _errs108 === errors;
+var _valid13 = _errs113 === errors;
 valid39 = _valid13;
 if(valid39){
 var props12 = {};
 props12.person = true;
-props12.stake = true;
+props12.coins = true;
 props12.type = true;
 }
 }
 if(!valid39){
-const err75 = {instancePath,schemaPath:"#/$defs/request/allOf/12/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err85 = {instancePath,schemaPath:"#/$defs/request/allOf/12/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err75];
+vErrors = [err85];
 }
 else {
-vErrors.push(err75);
+vErrors.push(err85);
 }
 errors++;
 }
@@ -8015,75 +8135,77 @@ props0 = props0 || {};
 Object.assign(props0, props12);
 }
 }
-const _errs114 = errors;
+const _errs119 = errors;
 let valid42 = true;
-const _errs115 = errors;
+const _errs120 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-let data36 = data.type;
-if(!((data36 === "accept") || (data36 === "decline"))){
-const err76 = {};
+if("clap" !== data.type){
+const err86 = {};
 if(vErrors === null){
-vErrors = [err76];
+vErrors = [err86];
 }
 else {
-vErrors.push(err76);
+vErrors.push(err86);
 }
 errors++;
 }
 }
 }
-var _valid14 = _errs115 === errors;
-errors = _errs114;
+var _valid14 = _errs120 === errors;
+errors = _errs119;
 if(vErrors !== null){
-if(_errs114){
-vErrors.length = _errs114;
+if(_errs119){
+vErrors.length = _errs119;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid14){
-const _errs117 = errors;
+const _errs122 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.challenge === undefined){
-const err77 = {instancePath,schemaPath:"#/$defs/request/allOf/13/then/required",keyword:"required",params:{missingProperty: "challenge"},message:"must have required property '"+"challenge"+"'"};
+if(data.person !== undefined){
+if(typeof data.person !== "string"){
+const err87 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/13/then/properties/person/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err77];
+vErrors = [err87];
 }
 else {
-vErrors.push(err77);
-}
-errors++;
-}
-if(data.challenge !== undefined){
-if(typeof data.challenge !== "string"){
-const err78 = {instancePath:instancePath+"/challenge",schemaPath:"#/$defs/request/allOf/13/then/properties/challenge/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err78];
-}
-else {
-vErrors.push(err78);
+vErrors.push(err87);
 }
 errors++;
 }
 }
+if(data.event !== undefined){
+if(typeof data.event !== "string"){
+const err88 = {instancePath:instancePath+"/event",schemaPath:"#/$defs/request/allOf/13/then/properties/event/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err88];
 }
-var _valid14 = _errs117 === errors;
+else {
+vErrors.push(err88);
+}
+errors++;
+}
+}
+}
+var _valid14 = _errs122 === errors;
 valid42 = _valid14;
 if(valid42){
 var props13 = {};
-props13.challenge = true;
+props13.person = true;
+props13.event = true;
 props13.type = true;
 }
 }
 if(!valid42){
-const err79 = {instancePath,schemaPath:"#/$defs/request/allOf/13/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err89 = {instancePath,schemaPath:"#/$defs/request/allOf/13/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err79];
+vErrors = [err89];
 }
 else {
-vErrors.push(err79);
+vErrors.push(err89);
 }
 errors++;
 }
@@ -8096,124 +8218,124 @@ props0 = props0 || {};
 Object.assign(props0, props13);
 }
 }
-const _errs121 = errors;
+const _errs128 = errors;
 let valid45 = true;
-const _errs122 = errors;
+const _errs129 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("match_result" !== data.type){
-const err80 = {};
+if("reply" !== data.type){
+const err90 = {};
 if(vErrors === null){
-vErrors = [err80];
+vErrors = [err90];
 }
 else {
-vErrors.push(err80);
+vErrors.push(err90);
 }
 errors++;
 }
 }
 }
-var _valid15 = _errs122 === errors;
-errors = _errs121;
+var _valid15 = _errs129 === errors;
+errors = _errs128;
 if(vErrors !== null){
-if(_errs121){
-vErrors.length = _errs121;
+if(_errs128){
+vErrors.length = _errs128;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid15){
-const _errs124 = errors;
+const _errs131 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.match === undefined){
-const err81 = {instancePath,schemaPath:"#/$defs/request/allOf/14/then/required",keyword:"required",params:{missingProperty: "match"},message:"must have required property '"+"match"+"'"};
+if(data.wait === undefined){
+const err91 = {instancePath,schemaPath:"#/$defs/request/allOf/14/then/required",keyword:"required",params:{missingProperty: "wait"},message:"must have required property '"+"wait"+"'"};
 if(vErrors === null){
-vErrors = [err81];
+vErrors = [err91];
 }
 else {
-vErrors.push(err81);
+vErrors.push(err91);
 }
 errors++;
 }
-if(data.winner === undefined){
-const err82 = {instancePath,schemaPath:"#/$defs/request/allOf/14/then/required",keyword:"required",params:{missingProperty: "winner"},message:"must have required property '"+"winner"+"'"};
+if(data.choice === undefined){
+const err92 = {instancePath,schemaPath:"#/$defs/request/allOf/14/then/required",keyword:"required",params:{missingProperty: "choice"},message:"must have required property '"+"choice"+"'"};
 if(vErrors === null){
-vErrors = [err82];
+vErrors = [err92];
 }
 else {
-vErrors.push(err82);
+vErrors.push(err92);
 }
 errors++;
 }
-if(data.match !== undefined){
-if(typeof data.match !== "string"){
-const err83 = {instancePath:instancePath+"/match",schemaPath:"#/$defs/request/allOf/14/then/properties/match/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.wait !== undefined){
+if(typeof data.wait !== "string"){
+const err93 = {instancePath:instancePath+"/wait",schemaPath:"#/$defs/request/allOf/14/then/properties/wait/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err83];
+vErrors = [err93];
 }
 else {
-vErrors.push(err83);
-}
-errors++;
-}
-}
-if(data.winner !== undefined){
-if(typeof data.winner !== "string"){
-const err84 = {instancePath:instancePath+"/winner",schemaPath:"#/$defs/request/allOf/14/then/properties/winner/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err84];
-}
-else {
-vErrors.push(err84);
+vErrors.push(err93);
 }
 errors++;
 }
 }
-if(data.score !== undefined){
-if(typeof data.score !== "string"){
-const err85 = {instancePath:instancePath+"/score",schemaPath:"#/$defs/request/allOf/14/then/properties/score/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.choice !== undefined){
+let data43 = data.choice;
+if(!(((data43 === "yes") || (data43 === "no")) || (data43 === "message"))){
+const err94 = {instancePath:instancePath+"/choice",schemaPath:"#/$defs/request/allOf/14/then/properties/choice/enum",keyword:"enum",params:{allowedValues: schema67.allOf[14].then.properties.choice.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err85];
+vErrors = [err94];
 }
 else {
-vErrors.push(err85);
+vErrors.push(err94);
 }
 errors++;
 }
 }
-if(data.mode !== undefined){
-let data42 = data.mode;
-if(!(((data42 === "live") || (data42 === "ai")) || (data42 === "ghost"))){
-const err86 = {instancePath:instancePath+"/mode",schemaPath:"#/$defs/request/allOf/14/then/properties/mode/enum",keyword:"enum",params:{allowedValues: schema67.allOf[14].then.properties.mode.enum},message:"must be equal to one of the allowed values"};
+if(data.text !== undefined){
+let data44 = data.text;
+if(typeof data44 === "string"){
+if(func3(data44) > 4000){
+const err95 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/14/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 4000},message:"must NOT have more than 4000 characters"};
 if(vErrors === null){
-vErrors = [err86];
+vErrors = [err95];
 }
 else {
-vErrors.push(err86);
+vErrors.push(err95);
+}
+errors++;
+}
+}
+else {
+const err96 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/14/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err96];
+}
+else {
+vErrors.push(err96);
 }
 errors++;
 }
 }
 }
-var _valid15 = _errs124 === errors;
+var _valid15 = _errs131 === errors;
 valid45 = _valid15;
 if(valid45){
 var props14 = {};
-props14.match = true;
-props14.winner = true;
-props14.score = true;
-props14.mode = true;
+props14.wait = true;
+props14.choice = true;
+props14.text = true;
 props14.type = true;
 }
 }
 if(!valid45){
-const err87 = {instancePath,schemaPath:"#/$defs/request/allOf/14/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err97 = {instancePath,schemaPath:"#/$defs/request/allOf/14/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err87];
+vErrors = [err97];
 }
 else {
-vErrors.push(err87);
+vErrors.push(err97);
 }
 errors++;
 }
@@ -8226,74 +8348,143 @@ props0 = props0 || {};
 Object.assign(props0, props14);
 }
 }
-const _errs133 = errors;
+const _errs138 = errors;
 let valid48 = true;
-const _errs134 = errors;
+const _errs139 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("buy_collectible" !== data.type){
-const err88 = {};
+if("message" !== data.type){
+const err98 = {};
 if(vErrors === null){
-vErrors = [err88];
+vErrors = [err98];
 }
 else {
-vErrors.push(err88);
+vErrors.push(err98);
 }
 errors++;
 }
 }
 }
-var _valid16 = _errs134 === errors;
-errors = _errs133;
+var _valid16 = _errs139 === errors;
+errors = _errs138;
 if(vErrors !== null){
-if(_errs133){
-vErrors.length = _errs133;
+if(_errs138){
+vErrors.length = _errs138;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid16){
-const _errs136 = errors;
+const _errs141 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.card === undefined){
-const err89 = {instancePath,schemaPath:"#/$defs/request/allOf/15/then/required",keyword:"required",params:{missingProperty: "card"},message:"must have required property '"+"card"+"'"};
+if(data.person === undefined){
+const err99 = {instancePath,schemaPath:"#/$defs/request/allOf/15/then/required",keyword:"required",params:{missingProperty: "person"},message:"must have required property '"+"person"+"'"};
 if(vErrors === null){
-vErrors = [err89];
+vErrors = [err99];
 }
 else {
-vErrors.push(err89);
+vErrors.push(err99);
 }
 errors++;
 }
-if(data.card !== undefined){
-if(typeof data.card !== "string"){
-const err90 = {instancePath:instancePath+"/card",schemaPath:"#/$defs/request/allOf/15/then/properties/card/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.text === undefined){
+const err100 = {instancePath,schemaPath:"#/$defs/request/allOf/15/then/required",keyword:"required",params:{missingProperty: "text"},message:"must have required property '"+"text"+"'"};
 if(vErrors === null){
-vErrors = [err90];
+vErrors = [err100];
 }
 else {
-vErrors.push(err90);
+vErrors.push(err100);
+}
+errors++;
+}
+if(data.person !== undefined){
+let data46 = data.person;
+if(typeof data46 === "string"){
+if(func3(data46) > 128){
+const err101 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/15/then/properties/person/maxLength",keyword:"maxLength",params:{limit: 128},message:"must NOT have more than 128 characters"};
+if(vErrors === null){
+vErrors = [err101];
+}
+else {
+vErrors.push(err101);
+}
+errors++;
+}
+if(func3(data46) < 1){
+const err102 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/15/then/properties/person/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
+if(vErrors === null){
+vErrors = [err102];
+}
+else {
+vErrors.push(err102);
+}
+errors++;
+}
+}
+else {
+const err103 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/15/then/properties/person/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err103];
+}
+else {
+vErrors.push(err103);
+}
+errors++;
+}
+}
+if(data.text !== undefined){
+let data47 = data.text;
+if(typeof data47 === "string"){
+if(func3(data47) > 2000){
+const err104 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/15/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 2000},message:"must NOT have more than 2000 characters"};
+if(vErrors === null){
+vErrors = [err104];
+}
+else {
+vErrors.push(err104);
+}
+errors++;
+}
+if(func3(data47) < 1){
+const err105 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/15/then/properties/text/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
+if(vErrors === null){
+vErrors = [err105];
+}
+else {
+vErrors.push(err105);
+}
+errors++;
+}
+}
+else {
+const err106 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/15/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err106];
+}
+else {
+vErrors.push(err106);
 }
 errors++;
 }
 }
 }
-var _valid16 = _errs136 === errors;
+var _valid16 = _errs141 === errors;
 valid48 = _valid16;
 if(valid48){
 var props15 = {};
-props15.card = true;
+props15.person = true;
+props15.text = true;
 props15.type = true;
 }
 }
 if(!valid48){
-const err91 = {instancePath,schemaPath:"#/$defs/request/allOf/15/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err107 = {instancePath,schemaPath:"#/$defs/request/allOf/15/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err91];
+vErrors = [err107];
 }
 else {
-vErrors.push(err91);
+vErrors.push(err107);
 }
 errors++;
 }
@@ -8306,65 +8497,101 @@ props0 = props0 || {};
 Object.assign(props0, props15);
 }
 }
-const _errs140 = errors;
+const _errs147 = errors;
 let valid51 = true;
-const _errs141 = errors;
+const _errs148 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("practice" !== data.type){
-const err92 = {};
+if("request" !== data.type){
+const err108 = {};
 if(vErrors === null){
-vErrors = [err92];
+vErrors = [err108];
 }
 else {
-vErrors.push(err92);
+vErrors.push(err108);
 }
 errors++;
 }
 }
 }
-var _valid17 = _errs141 === errors;
-errors = _errs140;
+var _valid17 = _errs148 === errors;
+errors = _errs147;
 if(vErrors !== null){
-if(_errs140){
-vErrors.length = _errs140;
+if(_errs147){
+vErrors.length = _errs147;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid17){
-const _errs143 = errors;
+const _errs150 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.level !== undefined){
-let data46 = data.level;
-if(!(((data46 === "easy") || (data46 === "normal")) || (data46 === "hard"))){
-const err93 = {instancePath:instancePath+"/level",schemaPath:"#/$defs/request/allOf/16/then/properties/level/enum",keyword:"enum",params:{allowedValues: schema67.allOf[16].then.properties.level.enum},message:"must be equal to one of the allowed values"};
+if(data.text === undefined){
+const err109 = {instancePath,schemaPath:"#/$defs/request/allOf/16/then/required",keyword:"required",params:{missingProperty: "text"},message:"must have required property '"+"text"+"'"};
 if(vErrors === null){
-vErrors = [err93];
+vErrors = [err109];
 }
 else {
-vErrors.push(err93);
+vErrors.push(err109);
+}
+errors++;
+}
+if(data.kind !== undefined){
+let data49 = data.kind;
+if(!(((data49 === "feature") || (data49 === "bug")) || (data49 === "other"))){
+const err110 = {instancePath:instancePath+"/kind",schemaPath:"#/$defs/request/allOf/16/then/properties/kind/enum",keyword:"enum",params:{allowedValues: schema67.allOf[16].then.properties.kind.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err110];
+}
+else {
+vErrors.push(err110);
+}
+errors++;
+}
+}
+if(data.text !== undefined){
+let data50 = data.text;
+if(typeof data50 === "string"){
+if(func3(data50) > 2000){
+const err111 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/16/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 2000},message:"must NOT have more than 2000 characters"};
+if(vErrors === null){
+vErrors = [err111];
+}
+else {
+vErrors.push(err111);
+}
+errors++;
+}
+}
+else {
+const err112 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/16/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err112];
+}
+else {
+vErrors.push(err112);
 }
 errors++;
 }
 }
 }
-var _valid17 = _errs143 === errors;
+var _valid17 = _errs150 === errors;
 valid51 = _valid17;
 if(valid51){
 var props16 = {};
-props16.level = true;
+props16.kind = true;
+props16.text = true;
 props16.type = true;
 }
 }
 if(!valid51){
-const err94 = {instancePath,schemaPath:"#/$defs/request/allOf/16/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err113 = {instancePath,schemaPath:"#/$defs/request/allOf/16/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err94];
+vErrors = [err113];
 }
 else {
-vErrors.push(err94);
+vErrors.push(err113);
 }
 errors++;
 }
@@ -8377,97 +8604,100 @@ props0 = props0 || {};
 Object.assign(props0, props16);
 }
 }
-const _errs146 = errors;
+const _errs155 = errors;
 let valid54 = true;
-const _errs147 = errors;
+const _errs156 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.type !== undefined){
-if("ask_why" !== data.type){
-const err95 = {};
+if("challenge" !== data.type){
+const err114 = {};
 if(vErrors === null){
-vErrors = [err95];
+vErrors = [err114];
 }
 else {
-vErrors.push(err95);
+vErrors.push(err114);
 }
 errors++;
 }
 }
 }
-var _valid18 = _errs147 === errors;
-errors = _errs146;
+var _valid18 = _errs156 === errors;
+errors = _errs155;
 if(vErrors !== null){
-if(_errs146){
-vErrors.length = _errs146;
+if(_errs155){
+vErrors.length = _errs155;
 }
 else {
 vErrors = null;
 }
 }
 if(_valid18){
-const _errs149 = errors;
+const _errs158 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.text === undefined){
-const err96 = {instancePath,schemaPath:"#/$defs/request/allOf/17/then/required",keyword:"required",params:{missingProperty: "text"},message:"must have required property '"+"text"+"'"};
+if(data.person === undefined){
+const err115 = {instancePath,schemaPath:"#/$defs/request/allOf/17/then/required",keyword:"required",params:{missingProperty: "person"},message:"must have required property '"+"person"+"'"};
 if(vErrors === null){
-vErrors = [err96];
+vErrors = [err115];
 }
 else {
-vErrors.push(err96);
+vErrors.push(err115);
 }
 errors++;
 }
-if(data.text !== undefined){
-let data48 = data.text;
-if(typeof data48 === "string"){
-if(func3(data48) > 300){
-const err97 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/17/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 300},message:"must NOT have more than 300 characters"};
+if(data.person !== undefined){
+if(typeof data.person !== "string"){
+const err116 = {instancePath:instancePath+"/person",schemaPath:"#/$defs/request/allOf/17/then/properties/person/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err97];
+vErrors = [err116];
 }
 else {
-vErrors.push(err97);
-}
-errors++;
-}
-if(func3(data48) < 1){
-const err98 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/17/then/properties/text/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
-if(vErrors === null){
-vErrors = [err98];
-}
-else {
-vErrors.push(err98);
+vErrors.push(err116);
 }
 errors++;
 }
 }
-else {
-const err99 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/17/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(data.stake !== undefined){
+let data53 = data.stake;
+if(!((typeof data53 == "number") && (!(data53 % 1) && !isNaN(data53)))){
+const err117 = {instancePath:instancePath+"/stake",schemaPath:"#/$defs/request/allOf/17/then/properties/stake/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err99];
+vErrors = [err117];
 }
 else {
-vErrors.push(err99);
+vErrors.push(err117);
+}
+errors++;
+}
+if(typeof data53 == "number"){
+if(data53 < 0 || isNaN(data53)){
+const err118 = {instancePath:instancePath+"/stake",schemaPath:"#/$defs/request/allOf/17/then/properties/stake/minimum",keyword:"minimum",params:{comparison: ">=", limit: 0},message:"must be >= 0"};
+if(vErrors === null){
+vErrors = [err118];
+}
+else {
+vErrors.push(err118);
 }
 errors++;
 }
 }
 }
-var _valid18 = _errs149 === errors;
+}
+var _valid18 = _errs158 === errors;
 valid54 = _valid18;
 if(valid54){
 var props17 = {};
-props17.text = true;
+props17.person = true;
+props17.stake = true;
 props17.type = true;
 }
 }
 if(!valid54){
-const err100 = {instancePath,schemaPath:"#/$defs/request/allOf/17/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+const err119 = {instancePath,schemaPath:"#/$defs/request/allOf/17/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
 if(vErrors === null){
-vErrors = [err100];
+vErrors = [err119];
 }
 else {
-vErrors.push(err100);
+vErrors.push(err119);
 }
 errors++;
 }
@@ -8480,34 +8710,499 @@ props0 = props0 || {};
 Object.assign(props0, props17);
 }
 }
+const _errs164 = errors;
+let valid57 = true;
+const _errs165 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
-if(data.spec === undefined){
-const err101 = {instancePath,schemaPath:"#/$defs/request/required",keyword:"required",params:{missingProperty: "spec"},message:"must have required property '"+"spec"+"'"};
+if(data.type !== undefined){
+let data54 = data.type;
+if(!((data54 === "accept") || (data54 === "decline"))){
+const err120 = {};
 if(vErrors === null){
-vErrors = [err101];
+vErrors = [err120];
 }
 else {
-vErrors.push(err101);
+vErrors.push(err120);
+}
+errors++;
+}
+}
+}
+var _valid19 = _errs165 === errors;
+errors = _errs164;
+if(vErrors !== null){
+if(_errs164){
+vErrors.length = _errs164;
+}
+else {
+vErrors = null;
+}
+}
+if(_valid19){
+const _errs167 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.challenge === undefined){
+const err121 = {instancePath,schemaPath:"#/$defs/request/allOf/18/then/required",keyword:"required",params:{missingProperty: "challenge"},message:"must have required property '"+"challenge"+"'"};
+if(vErrors === null){
+vErrors = [err121];
+}
+else {
+vErrors.push(err121);
+}
+errors++;
+}
+if(data.challenge !== undefined){
+if(typeof data.challenge !== "string"){
+const err122 = {instancePath:instancePath+"/challenge",schemaPath:"#/$defs/request/allOf/18/then/properties/challenge/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err122];
+}
+else {
+vErrors.push(err122);
+}
+errors++;
+}
+}
+}
+var _valid19 = _errs167 === errors;
+valid57 = _valid19;
+if(valid57){
+var props18 = {};
+props18.challenge = true;
+props18.type = true;
+}
+}
+if(!valid57){
+const err123 = {instancePath,schemaPath:"#/$defs/request/allOf/18/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+if(vErrors === null){
+vErrors = [err123];
+}
+else {
+vErrors.push(err123);
+}
+errors++;
+}
+if(props0 !== true && props18 !== undefined){
+if(props18 === true){
+props0 = true;
+}
+else {
+props0 = props0 || {};
+Object.assign(props0, props18);
+}
+}
+const _errs171 = errors;
+let valid60 = true;
+const _errs172 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.type !== undefined){
+if("match_result" !== data.type){
+const err124 = {};
+if(vErrors === null){
+vErrors = [err124];
+}
+else {
+vErrors.push(err124);
+}
+errors++;
+}
+}
+}
+var _valid20 = _errs172 === errors;
+errors = _errs171;
+if(vErrors !== null){
+if(_errs171){
+vErrors.length = _errs171;
+}
+else {
+vErrors = null;
+}
+}
+if(_valid20){
+const _errs174 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.match === undefined){
+const err125 = {instancePath,schemaPath:"#/$defs/request/allOf/19/then/required",keyword:"required",params:{missingProperty: "match"},message:"must have required property '"+"match"+"'"};
+if(vErrors === null){
+vErrors = [err125];
+}
+else {
+vErrors.push(err125);
+}
+errors++;
+}
+if(data.winner === undefined){
+const err126 = {instancePath,schemaPath:"#/$defs/request/allOf/19/then/required",keyword:"required",params:{missingProperty: "winner"},message:"must have required property '"+"winner"+"'"};
+if(vErrors === null){
+vErrors = [err126];
+}
+else {
+vErrors.push(err126);
+}
+errors++;
+}
+if(data.match !== undefined){
+if(typeof data.match !== "string"){
+const err127 = {instancePath:instancePath+"/match",schemaPath:"#/$defs/request/allOf/19/then/properties/match/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err127];
+}
+else {
+vErrors.push(err127);
+}
+errors++;
+}
+}
+if(data.winner !== undefined){
+if(typeof data.winner !== "string"){
+const err128 = {instancePath:instancePath+"/winner",schemaPath:"#/$defs/request/allOf/19/then/properties/winner/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err128];
+}
+else {
+vErrors.push(err128);
+}
+errors++;
+}
+}
+if(data.score !== undefined){
+if(typeof data.score !== "string"){
+const err129 = {instancePath:instancePath+"/score",schemaPath:"#/$defs/request/allOf/19/then/properties/score/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err129];
+}
+else {
+vErrors.push(err129);
+}
+errors++;
+}
+}
+if(data.mode !== undefined){
+let data60 = data.mode;
+if(!(((data60 === "live") || (data60 === "ai")) || (data60 === "ghost"))){
+const err130 = {instancePath:instancePath+"/mode",schemaPath:"#/$defs/request/allOf/19/then/properties/mode/enum",keyword:"enum",params:{allowedValues: schema67.allOf[19].then.properties.mode.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err130];
+}
+else {
+vErrors.push(err130);
+}
+errors++;
+}
+}
+}
+var _valid20 = _errs174 === errors;
+valid60 = _valid20;
+if(valid60){
+var props19 = {};
+props19.match = true;
+props19.winner = true;
+props19.score = true;
+props19.mode = true;
+props19.type = true;
+}
+}
+if(!valid60){
+const err131 = {instancePath,schemaPath:"#/$defs/request/allOf/19/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+if(vErrors === null){
+vErrors = [err131];
+}
+else {
+vErrors.push(err131);
+}
+errors++;
+}
+if(props0 !== true && props19 !== undefined){
+if(props19 === true){
+props0 = true;
+}
+else {
+props0 = props0 || {};
+Object.assign(props0, props19);
+}
+}
+const _errs183 = errors;
+let valid63 = true;
+const _errs184 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.type !== undefined){
+if("buy_collectible" !== data.type){
+const err132 = {};
+if(vErrors === null){
+vErrors = [err132];
+}
+else {
+vErrors.push(err132);
+}
+errors++;
+}
+}
+}
+var _valid21 = _errs184 === errors;
+errors = _errs183;
+if(vErrors !== null){
+if(_errs183){
+vErrors.length = _errs183;
+}
+else {
+vErrors = null;
+}
+}
+if(_valid21){
+const _errs186 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.card === undefined){
+const err133 = {instancePath,schemaPath:"#/$defs/request/allOf/20/then/required",keyword:"required",params:{missingProperty: "card"},message:"must have required property '"+"card"+"'"};
+if(vErrors === null){
+vErrors = [err133];
+}
+else {
+vErrors.push(err133);
+}
+errors++;
+}
+if(data.card !== undefined){
+if(typeof data.card !== "string"){
+const err134 = {instancePath:instancePath+"/card",schemaPath:"#/$defs/request/allOf/20/then/properties/card/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err134];
+}
+else {
+vErrors.push(err134);
+}
+errors++;
+}
+}
+}
+var _valid21 = _errs186 === errors;
+valid63 = _valid21;
+if(valid63){
+var props20 = {};
+props20.card = true;
+props20.type = true;
+}
+}
+if(!valid63){
+const err135 = {instancePath,schemaPath:"#/$defs/request/allOf/20/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+if(vErrors === null){
+vErrors = [err135];
+}
+else {
+vErrors.push(err135);
+}
+errors++;
+}
+if(props0 !== true && props20 !== undefined){
+if(props20 === true){
+props0 = true;
+}
+else {
+props0 = props0 || {};
+Object.assign(props0, props20);
+}
+}
+const _errs190 = errors;
+let valid66 = true;
+const _errs191 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.type !== undefined){
+if("practice" !== data.type){
+const err136 = {};
+if(vErrors === null){
+vErrors = [err136];
+}
+else {
+vErrors.push(err136);
+}
+errors++;
+}
+}
+}
+var _valid22 = _errs191 === errors;
+errors = _errs190;
+if(vErrors !== null){
+if(_errs190){
+vErrors.length = _errs190;
+}
+else {
+vErrors = null;
+}
+}
+if(_valid22){
+const _errs193 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.level !== undefined){
+let data64 = data.level;
+if(!(((data64 === "easy") || (data64 === "normal")) || (data64 === "hard"))){
+const err137 = {instancePath:instancePath+"/level",schemaPath:"#/$defs/request/allOf/21/then/properties/level/enum",keyword:"enum",params:{allowedValues: schema67.allOf[21].then.properties.level.enum},message:"must be equal to one of the allowed values"};
+if(vErrors === null){
+vErrors = [err137];
+}
+else {
+vErrors.push(err137);
+}
+errors++;
+}
+}
+}
+var _valid22 = _errs193 === errors;
+valid66 = _valid22;
+if(valid66){
+var props21 = {};
+props21.level = true;
+props21.type = true;
+}
+}
+if(!valid66){
+const err138 = {instancePath,schemaPath:"#/$defs/request/allOf/21/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+if(vErrors === null){
+vErrors = [err138];
+}
+else {
+vErrors.push(err138);
+}
+errors++;
+}
+if(props0 !== true && props21 !== undefined){
+if(props21 === true){
+props0 = true;
+}
+else {
+props0 = props0 || {};
+Object.assign(props0, props21);
+}
+}
+const _errs196 = errors;
+let valid69 = true;
+const _errs197 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.type !== undefined){
+if("ask_why" !== data.type){
+const err139 = {};
+if(vErrors === null){
+vErrors = [err139];
+}
+else {
+vErrors.push(err139);
+}
+errors++;
+}
+}
+}
+var _valid23 = _errs197 === errors;
+errors = _errs196;
+if(vErrors !== null){
+if(_errs196){
+vErrors.length = _errs196;
+}
+else {
+vErrors = null;
+}
+}
+if(_valid23){
+const _errs199 = errors;
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.text === undefined){
+const err140 = {instancePath,schemaPath:"#/$defs/request/allOf/22/then/required",keyword:"required",params:{missingProperty: "text"},message:"must have required property '"+"text"+"'"};
+if(vErrors === null){
+vErrors = [err140];
+}
+else {
+vErrors.push(err140);
+}
+errors++;
+}
+if(data.text !== undefined){
+let data66 = data.text;
+if(typeof data66 === "string"){
+if(func3(data66) > 300){
+const err141 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/22/then/properties/text/maxLength",keyword:"maxLength",params:{limit: 300},message:"must NOT have more than 300 characters"};
+if(vErrors === null){
+vErrors = [err141];
+}
+else {
+vErrors.push(err141);
+}
+errors++;
+}
+if(func3(data66) < 1){
+const err142 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/22/then/properties/text/minLength",keyword:"minLength",params:{limit: 1},message:"must NOT have fewer than 1 characters"};
+if(vErrors === null){
+vErrors = [err142];
+}
+else {
+vErrors.push(err142);
+}
+errors++;
+}
+}
+else {
+const err143 = {instancePath:instancePath+"/text",schemaPath:"#/$defs/request/allOf/22/then/properties/text/type",keyword:"type",params:{type: "string"},message:"must be string"};
+if(vErrors === null){
+vErrors = [err143];
+}
+else {
+vErrors.push(err143);
+}
+errors++;
+}
+}
+}
+var _valid23 = _errs199 === errors;
+valid69 = _valid23;
+if(valid69){
+var props22 = {};
+props22.text = true;
+props22.type = true;
+}
+}
+if(!valid69){
+const err144 = {instancePath,schemaPath:"#/$defs/request/allOf/22/if",keyword:"if",params:{failingKeyword: "then"},message:"must match \"then\" schema"};
+if(vErrors === null){
+vErrors = [err144];
+}
+else {
+vErrors.push(err144);
+}
+errors++;
+}
+if(props0 !== true && props22 !== undefined){
+if(props22 === true){
+props0 = true;
+}
+else {
+props0 = props0 || {};
+Object.assign(props0, props22);
+}
+}
+if(data && typeof data == "object" && !Array.isArray(data)){
+if(data.spec === undefined){
+const err145 = {instancePath,schemaPath:"#/$defs/request/required",keyword:"required",params:{missingProperty: "spec"},message:"must have required property '"+"spec"+"'"};
+if(vErrors === null){
+vErrors = [err145];
+}
+else {
+vErrors.push(err145);
 }
 errors++;
 }
 if(data.id === undefined){
-const err102 = {instancePath,schemaPath:"#/$defs/request/required",keyword:"required",params:{missingProperty: "id"},message:"must have required property '"+"id"+"'"};
+const err146 = {instancePath,schemaPath:"#/$defs/request/required",keyword:"required",params:{missingProperty: "id"},message:"must have required property '"+"id"+"'"};
 if(vErrors === null){
-vErrors = [err102];
+vErrors = [err146];
 }
 else {
-vErrors.push(err102);
+vErrors.push(err146);
 }
 errors++;
 }
 if(data.type === undefined){
-const err103 = {instancePath,schemaPath:"#/$defs/request/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
+const err147 = {instancePath,schemaPath:"#/$defs/request/required",keyword:"required",params:{missingProperty: "type"},message:"must have required property '"+"type"+"'"};
 if(vErrors === null){
-vErrors = [err103];
+vErrors = [err147];
 }
 else {
-vErrors.push(err103);
+vErrors.push(err147);
 }
 errors++;
 }
@@ -8519,72 +9214,72 @@ props0.type = true;
 }
 if(data.spec !== undefined){
 if("agent-office-feed/0.1" !== data.spec){
-const err104 = {instancePath:instancePath+"/spec",schemaPath:"#/$defs/request/properties/spec/const",keyword:"const",params:{allowedValue: "agent-office-feed/0.1"},message:"must be equal to constant"};
+const err148 = {instancePath:instancePath+"/spec",schemaPath:"#/$defs/request/properties/spec/const",keyword:"const",params:{allowedValue: "agent-office-feed/0.1"},message:"must be equal to constant"};
 if(vErrors === null){
-vErrors = [err104];
+vErrors = [err148];
 }
 else {
-vErrors.push(err104);
+vErrors.push(err148);
 }
 errors++;
 }
 }
 if(data.id !== undefined){
-let data50 = data.id;
-if(typeof data50 === "string"){
-if(func3(data50) > 100){
-const err105 = {instancePath:instancePath+"/id",schemaPath:"#/$defs/request/properties/id/maxLength",keyword:"maxLength",params:{limit: 100},message:"must NOT have more than 100 characters"};
+let data68 = data.id;
+if(typeof data68 === "string"){
+if(func3(data68) > 100){
+const err149 = {instancePath:instancePath+"/id",schemaPath:"#/$defs/request/properties/id/maxLength",keyword:"maxLength",params:{limit: 100},message:"must NOT have more than 100 characters"};
 if(vErrors === null){
-vErrors = [err105];
+vErrors = [err149];
 }
 else {
-vErrors.push(err105);
+vErrors.push(err149);
 }
 errors++;
 }
-if(func3(data50) < 8){
-const err106 = {instancePath:instancePath+"/id",schemaPath:"#/$defs/request/properties/id/minLength",keyword:"minLength",params:{limit: 8},message:"must NOT have fewer than 8 characters"};
+if(func3(data68) < 8){
+const err150 = {instancePath:instancePath+"/id",schemaPath:"#/$defs/request/properties/id/minLength",keyword:"minLength",params:{limit: 8},message:"must NOT have fewer than 8 characters"};
 if(vErrors === null){
-vErrors = [err106];
+vErrors = [err150];
 }
 else {
-vErrors.push(err106);
+vErrors.push(err150);
 }
 errors++;
 }
 }
 else {
-const err107 = {instancePath:instancePath+"/id",schemaPath:"#/$defs/request/properties/id/type",keyword:"type",params:{type: "string"},message:"must be string"};
+const err151 = {instancePath:instancePath+"/id",schemaPath:"#/$defs/request/properties/id/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err107];
+vErrors = [err151];
 }
 else {
-vErrors.push(err107);
+vErrors.push(err151);
 }
 errors++;
 }
 }
 if(data.type !== undefined){
-let data51 = data.type;
-if(!(((((((((((((((((((((((data51 === "buy") || (data51 === "buy_squishy")) || (data51 === "open_squishy")) || (data51 === "wear")) || (data51 === "unwear")) || (data51 === "show")) || (data51 === "hide")) || (data51 === "donate")) || (data51 === "rent_room")) || (data51 === "hello")) || (data51 === "clap")) || (data51 === "reply")) || (data51 === "message")) || (data51 === "request")) || (data51 === "challenge")) || (data51 === "accept")) || (data51 === "decline")) || (data51 === "match_result")) || (data51 === "buy_collectible")) || (data51 === "ask_why")) || (data51 === "practice")) || (data51 === "play_now")) || (data51 === "launch"))){
-const err108 = {instancePath:instancePath+"/type",schemaPath:"#/$defs/request/properties/type/enum",keyword:"enum",params:{allowedValues: schema67.properties.type.enum},message:"must be equal to one of the allowed values"};
+let data69 = data.type;
+if(!((((((((((((((((((((((((((((data69 === "buy") || (data69 === "buy_squishy")) || (data69 === "open_squishy")) || (data69 === "dip_squishy")) || (data69 === "wear")) || (data69 === "unwear")) || (data69 === "show")) || (data69 === "hide")) || (data69 === "donate")) || (data69 === "rent_room")) || (data69 === "hello")) || (data69 === "clap")) || (data69 === "reply")) || (data69 === "message")) || (data69 === "request")) || (data69 === "challenge")) || (data69 === "accept")) || (data69 === "decline")) || (data69 === "match_result")) || (data69 === "buy_collectible")) || (data69 === "ask_why")) || (data69 === "practice")) || (data69 === "play_now")) || (data69 === "launch")) || (data69 === "set_task")) || (data69 === "remove_task")) || (data69 === "send_task")) || (data69 === "check_task"))){
+const err152 = {instancePath:instancePath+"/type",schemaPath:"#/$defs/request/properties/type/enum",keyword:"enum",params:{allowedValues: schema67.properties.type.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err108];
+vErrors = [err152];
 }
 else {
-vErrors.push(err108);
+vErrors.push(err152);
 }
 errors++;
 }
 }
 }
 else {
-const err109 = {instancePath,schemaPath:"#/$defs/request/type",keyword:"type",params:{type: "object"},message:"must be object"};
+const err153 = {instancePath,schemaPath:"#/$defs/request/type",keyword:"type",params:{type: "object"},message:"must be object"};
 if(vErrors === null){
-vErrors = [err109];
+vErrors = [err153];
 }
 else {
-vErrors.push(err109);
+vErrors.push(err153);
 }
 errors++;
 }
@@ -8593,173 +9288,173 @@ if(_valid0){
 valid0 = true;
 passing0 = 0;
 }
-const _errs156 = errors;
+const _errs206 = errors;
 if(data && typeof data == "object" && !Array.isArray(data)){
 if(data.spec === undefined){
-const err110 = {instancePath,schemaPath:"#/$defs/result/required",keyword:"required",params:{missingProperty: "spec"},message:"must have required property '"+"spec"+"'"};
+const err154 = {instancePath,schemaPath:"#/$defs/result/required",keyword:"required",params:{missingProperty: "spec"},message:"must have required property '"+"spec"+"'"};
 if(vErrors === null){
-vErrors = [err110];
+vErrors = [err154];
 }
 else {
-vErrors.push(err110);
+vErrors.push(err154);
 }
 errors++;
 }
 if(data.id === undefined){
-const err111 = {instancePath,schemaPath:"#/$defs/result/required",keyword:"required",params:{missingProperty: "id"},message:"must have required property '"+"id"+"'"};
+const err155 = {instancePath,schemaPath:"#/$defs/result/required",keyword:"required",params:{missingProperty: "id"},message:"must have required property '"+"id"+"'"};
 if(vErrors === null){
-vErrors = [err111];
+vErrors = [err155];
 }
 else {
-vErrors.push(err111);
+vErrors.push(err155);
 }
 errors++;
 }
 if(data.ok === undefined){
-const err112 = {instancePath,schemaPath:"#/$defs/result/required",keyword:"required",params:{missingProperty: "ok"},message:"must have required property '"+"ok"+"'"};
+const err156 = {instancePath,schemaPath:"#/$defs/result/required",keyword:"required",params:{missingProperty: "ok"},message:"must have required property '"+"ok"+"'"};
 if(vErrors === null){
-vErrors = [err112];
+vErrors = [err156];
 }
 else {
-vErrors.push(err112);
+vErrors.push(err156);
 }
 errors++;
 }
 if(data.spec !== undefined){
 if("agent-office-feed/0.1" !== data.spec){
-const err113 = {instancePath:instancePath+"/spec",schemaPath:"#/$defs/result/properties/spec/const",keyword:"const",params:{allowedValue: "agent-office-feed/0.1"},message:"must be equal to constant"};
+const err157 = {instancePath:instancePath+"/spec",schemaPath:"#/$defs/result/properties/spec/const",keyword:"const",params:{allowedValue: "agent-office-feed/0.1"},message:"must be equal to constant"};
 if(vErrors === null){
-vErrors = [err113];
+vErrors = [err157];
 }
 else {
-vErrors.push(err113);
+vErrors.push(err157);
 }
 errors++;
 }
 }
 if(data.id !== undefined){
 if(typeof data.id !== "string"){
-const err114 = {instancePath:instancePath+"/id",schemaPath:"#/$defs/result/properties/id/type",keyword:"type",params:{type: "string"},message:"must be string"};
+const err158 = {instancePath:instancePath+"/id",schemaPath:"#/$defs/result/properties/id/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err114];
+vErrors = [err158];
 }
 else {
-vErrors.push(err114);
+vErrors.push(err158);
 }
 errors++;
 }
 }
 if(data.ok !== undefined){
 if(typeof data.ok !== "boolean"){
-const err115 = {instancePath:instancePath+"/ok",schemaPath:"#/$defs/result/properties/ok/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
+const err159 = {instancePath:instancePath+"/ok",schemaPath:"#/$defs/result/properties/ok/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
 if(vErrors === null){
-vErrors = [err115];
+vErrors = [err159];
 }
 else {
-vErrors.push(err115);
+vErrors.push(err159);
 }
 errors++;
 }
 }
 if(data.duplicate !== undefined){
 if(typeof data.duplicate !== "boolean"){
-const err116 = {instancePath:instancePath+"/duplicate",schemaPath:"#/$defs/result/properties/duplicate/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
+const err160 = {instancePath:instancePath+"/duplicate",schemaPath:"#/$defs/result/properties/duplicate/type",keyword:"type",params:{type: "boolean"},message:"must be boolean"};
 if(vErrors === null){
-vErrors = [err116];
+vErrors = [err160];
 }
 else {
-vErrors.push(err116);
+vErrors.push(err160);
 }
 errors++;
 }
 }
 if(data.error !== undefined){
-let data56 = data.error;
-if(data56 && typeof data56 == "object" && !Array.isArray(data56)){
-if(data56.code === undefined){
-const err117 = {instancePath:instancePath+"/error",schemaPath:"#/$defs/result/properties/error/required",keyword:"required",params:{missingProperty: "code"},message:"must have required property '"+"code"+"'"};
+let data74 = data.error;
+if(data74 && typeof data74 == "object" && !Array.isArray(data74)){
+if(data74.code === undefined){
+const err161 = {instancePath:instancePath+"/error",schemaPath:"#/$defs/result/properties/error/required",keyword:"required",params:{missingProperty: "code"},message:"must have required property '"+"code"+"'"};
 if(vErrors === null){
-vErrors = [err117];
+vErrors = [err161];
 }
 else {
-vErrors.push(err117);
+vErrors.push(err161);
 }
 errors++;
 }
-if(data56.code !== undefined){
-let data57 = data56.code;
-if(!((((((((((((((data57 === "unauthorized") || (data57 === "forbidden")) || (data57 === "not_found")) || (data57 === "invalid")) || (data57 === "not_enough_coins")) || (data57 === "level_too_low")) || (data57 === "sold_out")) || (data57 === "locked")) || (data57 === "season_locked")) || (data57 === "room_taken")) || (data57 === "already_owned")) || (data57 === "rate_limited")) || (data57 === "source_failed")) || (data57 === "server_error"))){
-const err118 = {instancePath:instancePath+"/error/code",schemaPath:"#/$defs/result/properties/error/properties/code/enum",keyword:"enum",params:{allowedValues: schema68.properties.error.properties.code.enum},message:"must be equal to one of the allowed values"};
+if(data74.code !== undefined){
+let data75 = data74.code;
+if(!((((((((((((((data75 === "unauthorized") || (data75 === "forbidden")) || (data75 === "not_found")) || (data75 === "invalid")) || (data75 === "not_enough_coins")) || (data75 === "level_too_low")) || (data75 === "sold_out")) || (data75 === "locked")) || (data75 === "season_locked")) || (data75 === "room_taken")) || (data75 === "already_owned")) || (data75 === "rate_limited")) || (data75 === "source_failed")) || (data75 === "server_error"))){
+const err162 = {instancePath:instancePath+"/error/code",schemaPath:"#/$defs/result/properties/error/properties/code/enum",keyword:"enum",params:{allowedValues: schema68.properties.error.properties.code.enum},message:"must be equal to one of the allowed values"};
 if(vErrors === null){
-vErrors = [err118];
+vErrors = [err162];
 }
 else {
-vErrors.push(err118);
-}
-errors++;
-}
-}
-if(data56.message !== undefined){
-if(typeof data56.message !== "string"){
-const err119 = {instancePath:instancePath+"/error/message",schemaPath:"#/$defs/result/properties/error/properties/message/type",keyword:"type",params:{type: "string"},message:"must be string"};
-if(vErrors === null){
-vErrors = [err119];
-}
-else {
-vErrors.push(err119);
+vErrors.push(err162);
 }
 errors++;
 }
 }
-}
-else {
-const err120 = {instancePath:instancePath+"/error",schemaPath:"#/$defs/result/properties/error/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(data74.message !== undefined){
+if(typeof data74.message !== "string"){
+const err163 = {instancePath:instancePath+"/error/message",schemaPath:"#/$defs/result/properties/error/properties/message/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err120];
+vErrors = [err163];
 }
 else {
-vErrors.push(err120);
+vErrors.push(err163);
+}
+errors++;
+}
+}
+}
+else {
+const err164 = {instancePath:instancePath+"/error",schemaPath:"#/$defs/result/properties/error/type",keyword:"type",params:{type: "object"},message:"must be object"};
+if(vErrors === null){
+vErrors = [err164];
+}
+else {
+vErrors.push(err164);
 }
 errors++;
 }
 }
 if(data.coins !== undefined){
-let data59 = data.coins;
-if(!((typeof data59 == "number") && (!(data59 % 1) && !isNaN(data59)))){
-const err121 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/result/properties/coins/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
+let data77 = data.coins;
+if(!((typeof data77 == "number") && (!(data77 % 1) && !isNaN(data77)))){
+const err165 = {instancePath:instancePath+"/coins",schemaPath:"#/$defs/result/properties/coins/type",keyword:"type",params:{type: "integer"},message:"must be integer"};
 if(vErrors === null){
-vErrors = [err121];
+vErrors = [err165];
 }
 else {
-vErrors.push(err121);
+vErrors.push(err165);
 }
 errors++;
 }
 }
 if(data.cursor !== undefined){
 if(typeof data.cursor !== "string"){
-const err122 = {instancePath:instancePath+"/cursor",schemaPath:"#/$defs/result/properties/cursor/type",keyword:"type",params:{type: "string"},message:"must be string"};
+const err166 = {instancePath:instancePath+"/cursor",schemaPath:"#/$defs/result/properties/cursor/type",keyword:"type",params:{type: "string"},message:"must be string"};
 if(vErrors === null){
-vErrors = [err122];
+vErrors = [err166];
 }
 else {
-vErrors.push(err122);
+vErrors.push(err166);
 }
 errors++;
 }
 }
 }
 else {
-const err123 = {instancePath,schemaPath:"#/$defs/result/type",keyword:"type",params:{type: "object"},message:"must be object"};
+const err167 = {instancePath,schemaPath:"#/$defs/result/type",keyword:"type",params:{type: "object"},message:"must be object"};
 if(vErrors === null){
-vErrors = [err123];
+vErrors = [err167];
 }
 else {
-vErrors.push(err123);
+vErrors.push(err167);
 }
 errors++;
 }
-var _valid0 = _errs156 === errors;
+var _valid0 = _errs206 === errors;
 if(_valid0 && valid0){
 valid0 = false;
 passing0 = [passing0, 1];
@@ -8781,12 +9476,12 @@ props0.cursor = true;
 }
 }
 if(!valid0){
-const err124 = {instancePath,schemaPath:"#/oneOf",keyword:"oneOf",params:{passingSchemas: passing0},message:"must match exactly one schema in oneOf"};
+const err168 = {instancePath,schemaPath:"#/oneOf",keyword:"oneOf",params:{passingSchemas: passing0},message:"must match exactly one schema in oneOf"};
 if(vErrors === null){
-vErrors = [err124];
+vErrors = [err168];
 }
 else {
-vErrors.push(err124);
+vErrors.push(err168);
 }
 errors++;
 }
