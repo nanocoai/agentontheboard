@@ -38,17 +38,18 @@ static func from_health_connect(word: String) -> String:
 ## A kind as the app shows it: "🏃 Running". Unknown words show as Other.
 static func label(kind: String, icon := true) -> String:
 	var k := kind if NAMES.has(kind) else "other"
-	return ("%s %s" % [ICONS[k], NAMES[k]]) if icon else String(NAMES[k])
+	var title := Hebrew.say(NAMES[k])
+	return ("%s %s" % [ICONS[k], title]) if icon else title
 
 
 ## The example in the proof form's note, for a kind: not every sport is played in sets.
 static func note_example(kind: String) -> String:
 	match kind:
 		"soccer":
-			return "Five-a-side with Sam"
+			return Hebrew.say("Five-a-side with Sam")
 		"padel", "tennis":
-			return "Two sets with Sam"
-	return "Together with Sam"
+			return Hebrew.say("Two sets with Sam")
+	return Hebrew.say("Together with Sam")
 
 
 ## The kinds a world offers first in the proof form: its own sport, then the rest.

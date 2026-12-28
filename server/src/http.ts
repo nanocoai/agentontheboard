@@ -1,8 +1,9 @@
 // HTTP routes (spec/docs/transport.md) on node:http: discovery, feed, actions, live socket, packs, webhooks,
 // health, the admin page, and the office's board (board/: its web API at /v0/board, its MCP endpoint at /mcp and its
 // page at /board); with auth.type github also the sign-in endpoints (oauth.ts), the GitHub App's webhook and the
-// invite page; with a web build the office in a browser at /play (play.ts). One server answers one app at a time: the
-// setup page first when there is no office.yaml (setup.ts), then the office, without a restart.
+// invite page; with a web build the office in a browser at /play (play.ts), and with the Tower's at /world
+// (world-page.ts). One server answers one app at a time: the setup page first when there is no office.yaml (setup.ts),
+// then the office, without a restart.
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
 import { createReadStream } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -25,7 +26,8 @@ import { HttpError, readBody, sendHtml, nonce, pageCsp, connectTo, redirect, cli
 import { joinPage, messagePage } from './pages.ts';
 import { asksHomeIcon, sendHomeIcon } from './brand.ts';
 import { APP_CLIENT_ID, SCOPES, WEB_PAGE } from './oauth.ts';
-import { playRoutes, playLink, type PlayBuild } from './play.ts';
+import { playRoutes, playLink, type PlayBuild, type PlayDeps } from './play.ts';
+import { worldLink, worldPageRoutes, type WorldBuild } from './world-page.ts';
 import { APP_EVENTS, LOGIN, type GhUser } from './github-app.ts';
 import type { Viewer } from './types.ts';
 import { log, errMsg, plainError, LogThrottle } from './log.ts';
@@ -194,10 +196,11 @@ async function placeRule(o: Office, viewer: Viewer, person: string | null): Prom
 }
 
 /** The office's routes, as an app a server can answer with. `play`: the web build the office serves at /play (play.ts
- * loadPlay), or none; or a function that gives the build of now, read at each request that uses it (/play and /join),
- * for a host whose build can change while it runs. `live`: the live hub's options (a host without timers of its own:
+ * loadPlay), or none; or a function that gives the build of now, read at each request that uses it (/play, /world and
+ * /join), for a host whose build can change while it runs. `world`: the Tower's build at /world (world-page.ts
+ * loadWorld), in the same two ways. `live`: the live hub's options (a host without timers of its own:
  * timers false). */
-export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() => PlayBuild | null); live?: LiveOptions } = {}): OfficeApp {
+export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() => PlayBuild | null); world?: WorldBuild | null | (() => WorldBuild | null); live?: LiveOptions } = {}): OfficeApp {
   const auth = new Auth(office);
   const actions = new Actions(office);
   const live = new LiveHub(office, auth, opts.live);
@@ -253,16 +256,19 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
   const board = new Board(office);
   const tokens = new AgentTokens(office);
   const deps: BoardDeps = { office, board, tokens, person: viewerOf, limited, over: (key, max) => limits.over(key, max) };
-  // the office in a browser: the web build at /play, its sign-in and its tokens (the build as it is at each request)
-  const given = opts.play;
-  const playNow = typeof given === 'function' ? given : (): PlayBuild | null => given || null;
+  // the office in a browser: the web build at /play, its sign-in and its tokens, and the Tower at /world (the builds as
+  // they are at each request)
+  const now = (given: PlayBuild | null | undefined | (() => PlayBuild | null)): (() => PlayBuild | null) => (typeof given === 'function' ? given : () => given || null);
+  const playNow = now(opts.play), worldNow = now(opts.world);
+  const inBrowser = (): PlayDeps => ({ office, live, build: playNow(), world: worldNow(), limited });
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url || '/', 'http://x');
     const path = url.pathname, method = req.method || 'GET';
     const base = baseUrl(office, req);
-    // the office in a browser answers its own page only: no CORS there, whatever cors_origins says
-    if (path === '/play' || path.startsWith('/play/')) { await playRoutes({ office, live, build: playNow(), limited }, req, res, url, base); return; }
+    // the office in a browser answers its own pages only: no CORS there, whatever cors_origins says
+    if (path === '/play' || path.startsWith('/play/')) { await playRoutes(inBrowser(), req, res, url, base); return; }
+    if (path === '/world' || path.startsWith('/world/')) { await worldPageRoutes(inBrowser(), req, res, url, base); return; }
     cors(req, res);
     if (method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
@@ -285,7 +291,7 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
       // public and secret-free: the office's name and address; cacheable when the address is fixed
       // a full world says so before anyone installs anything (people already in still get in)
       const full = office.full();
-      sendHtml(res, 200, joinPage({ nonce: n, office: office.cfg.office.name, base, download: office.cfg.server.download_url, play: playLink(office, playNow(), base), theme: office.cfg.world.theme, full: full ? fullText(full.players, full.max) : null, home: office.runtime.peoplePage?.() }), pageCsp(n),
+      sendHtml(res, 200, joinPage({ nonce: n, office: office.cfg.office.name, base, download: office.cfg.server.download_url, play: playLink(office, playNow(), base), world: worldLink(office, worldNow(), base), theme: office.cfg.world.theme, full: full ? fullText(full.players, full.max) : null, home: office.runtime.peoplePage?.() }), pageCsp(n),
         office.cfg.server.public_url ? { 'cache-control': 'public, max-age=60' } : {});
       return;
     }
@@ -655,8 +661,8 @@ function json(res: ServerResponse, status: number, body: unknown, headers: Recor
   res.end(JSON.stringify(body));
 }
 
-export async function startServer(office: Office, opts: { port?: number; host?: string; play?: PlayBuild | null } = {}): Promise<OfficeServer> {
-  const app = officeApp(office, { play: opts.play });
+export async function startServer(office: Office, opts: { port?: number; host?: string; play?: PlayBuild | null; world?: WorldBuild | null } = {}): Promise<OfficeServer> {
+  const app = officeApp(office, { play: opts.play, world: opts.world });
   const s = await serve(app, { port: opts.port ?? office.cfg.server.port ?? 8080, host: opts.host ?? office.cfg.server.host ?? '0.0.0.0' });
   warnNoPublicUrl(office);
   return { server: s.server, office, live: app.live, url: s.url, memberChanged: app.memberChanged, passOnMembers: app.passOnMembers, close: s.close };

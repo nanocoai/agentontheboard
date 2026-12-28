@@ -396,7 +396,7 @@ func _result() -> void:
 	card.add_theme_stylebox_override("panel", Ui.box(Color("131d3a"), 14, Color(said["colour"], 0.6), 1,
 		Vector4(14, 12, 14, 12)))
 	body.add_child(card)
-	var facts := PackedStringArray([ActivityKinds.label(String(p.get("kind", kind))), "%d min" % int(p.get("minutes", minutes)),
+	var facts := PackedStringArray([ActivityKinds.label(String(p.get("kind", kind))), Hebrew.say("%d min") % int(p.get("minutes", minutes)),
 		ActivityPanel._day_name(String(p.get("date", day)))])
 	body.add_child(Ui.label("  ·  ".join(facts), "Muted", true))
 	var row := Ui.hbox(8)

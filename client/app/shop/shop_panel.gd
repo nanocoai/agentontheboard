@@ -55,6 +55,8 @@ var _list: VBoxContainer
 var _list_scroll: ScrollContainer
 var _dock: PanelContainer
 var _queued_refresh := false
+var _shelf: SquishyShelf
+var _sample := -1
 
 
 func _init() -> void:
@@ -65,6 +67,10 @@ func _init() -> void:
 ## arg: a tab id, a person id (opened from their card: the stage shows them), or "try:<person>:<tab>:<item>" (back
 ## after "▶ Try the hit", on the same item).
 func setup(arg: String) -> void:
+	if OfficeActions.local and arg in ["sample:mochi", "sample:boba"]:
+		_sample = 0 if arg == "sample:mochi" else 1
+		_tab = "squishies"
+		return
 	if arg.begins_with("try:"):
 		var parts := arg.split(":")
 		if parts.size() >= 4:
@@ -123,7 +129,7 @@ func _exit_tree() -> void:
 
 
 func foot() -> Control:
-	return _dock
+	return _shelf.action if _shelf != null and _shelf.visible else _dock
 
 
 ## The viewer's character walks to the shop while the shop is open (others see "🛍️ Shopping").
@@ -422,7 +428,7 @@ func _fill_people() -> void:
 			continue
 		_people_ids.append(id)
 		var yours := id == OfficeActions.me() or (not OfficeActions.me().is_empty() and String(p.get("owner", "")) == OfficeActions.me())
-		_people.add_item(WorldWords.sentence("★ " + WorldWords.name_in(Words.full_name(id)) + ("  (you)" if id == OfficeActions.me() else ""))
+		_people.add_item(WorldWords.sentence("★ " + WorldWords.name_in(Words.full_name(id)) + (Hebrew.say("  (you)") if id == OfficeActions.me() else ""))
 			if yours else Words.full_name(id))
 
 
@@ -448,14 +454,42 @@ func _stage_worn() -> Dictionary:
 
 # --- the locker ----------------------------------------------------------------------------------------------------
 
+func _show_squishies(on: bool) -> void:
+	if on:
+		_split.hide()
+		frame.add_theme_stylebox_override("panel", Ui.box(SquishyShelf.SHELL, 0 if Layout.phone else 32))
+		if _shelf == null:
+			_shelf = SquishyShelf.new()
+			_shelf.closed.connect(close)
+			_shelf.back.connect(func() -> void:
+				_tab = "all"
+				_refresh())
+			frame.add_child(_shelf)
+			if _sample >= 0:
+				_shelf.try_sample(_sample)
+				_sample = -1
+		else:
+			_shelf.sync()
+	elif _shelf != null:
+		_shelf.hide()
+		_shelf.queue_free()
+		_shelf = null
+		_split.show()
+		_apply_layout(false)
+
+
 func _refresh() -> void:
+	if _tab == "squishies" and Squishies.available():
+		_show_squishies(true)
+		return
+	_show_squishies(false)
 	var me := OfficeActions.me()
 	var p := Feed.person(me)
 	if me.is_empty():
 		_title_lbl.text = "🛍️  Shop"
 		_coins_lbl.text = "👀 Guest"
 	else:
-		_title_lbl.text = WorldWords.sentence("🛍️  %s's Locker · Lv %d" % [WorldWords.name_in(Ui.first_name(p)), _level()])
+		_title_lbl.text = WorldWords.sentence(Hebrew.say("🛍️  %s's Locker · Lv %d") % [WorldWords.name_in(Ui.first_name(p)), _level()])
 		_coins_lbl.text = Ui.coins(_coins())
 	_owner_line()
 	_fill_acting()
@@ -479,6 +513,8 @@ func _tab_list() -> Array:
 	var cat: Array = _shop().get("catalog", [])
 	var has_cards := _feature("collectibles") and not _cards().is_empty()
 	var out := [_tab_entry("all", named.get("all", {}), "All")]
+	if Squishies.available():
+		out.append(_tab_entry("squishies", {"icon": "🎁"}, "Squishies"))
 	var tab_ids: Array = []
 	if feed_tabs.is_empty():   # an office that sends no tabs: the tabs its items name
 		for it: Dictionary in cat:
@@ -520,7 +556,7 @@ func _build_tabs() -> void:
 		c.queue_free()
 	for t: Array in _tab_list():
 		var id := String(t[0])
-		var b := Ui.button("%s %s" % [t[2], t[1]], "TabTight")
+		var b := Ui.button("%s %s" % [t[2], Hebrew.say(String(t[1]))], "TabTight")
 		b.add_theme_font_size_override("font_size", 14)
 		b.toggle_mode = true
 		b.button_pressed = _tab == id
@@ -550,14 +586,15 @@ func _build_list() -> void:
 			_cards_list()
 		"owned":
 			var mine := cat.filter(func(it: Dictionary) -> bool: return _owned(String(it.get("id", ""))) or int(it.get("price", 0)) == 0)
-			_info.text = "%s yours. %s" % [Words.count(mine.size(), "thing is", "things are"), _desk_words()]
+			_info.text = "פריטים שלך · %d %s" % [mine.size(), _desk_words()] if Hebrew.enabled else \
+				"%s yours. %s" % [Words.count(mine.size(), "thing is", "things are"), _desk_words()]
 			_section("", mine)
 		"all":
-			_info.text = "Pick anything to try it on. " + _desk_words()
+			_info.text = Hebrew.say("Pick anything to try it on. ") + _desk_words()
 			for t: Array in _tab_list():
-				if t[0] in ["all", "office", "cards", "owned"]:
+				if t[0] in ["all", "office", "cards", "owned", "squishies"]:
 					continue
-				_section("%s %s" % [t[2], t[1]], cat.filter(func(it: Dictionary) -> bool: return String(it.get("tab", "")) == t[0]))
+				_section("%s %s" % [t[2], Hebrew.say(String(t[1]))], cat.filter(func(it: Dictionary) -> bool: return String(it.get("tab", "")) == t[0]))
 		_:
 			_info.text = _desk_words() if _tab == "desk" else (_shelf_words() if _tab == "trophies" else "")
 			_info.visible = not _info.text.is_empty()
@@ -602,7 +639,7 @@ func _shelf_words() -> String:
 	var on := 0
 	for id: String in _shown():
 		on += 1 if String((cat.get(id, {}) as Dictionary).get("slot", "")) == "shelf" else 0
-	return "On the trophy shelf %d of %d." % [on, int((d as Dictionary).get("shelf_spots", 3)) if d is Dictionary else 3]
+	return Hebrew.say("On the trophy shelf %d of %d.") % [on, int((d as Dictionary).get("shelf_spots", 3)) if d is Dictionary else 3]
 
 
 func _desk_spots() -> int:
@@ -676,7 +713,7 @@ static func kind_line(it: Dictionary) -> String:
 
 ## "Common · racket"; the first words alone when there are no others.
 static func _dotted(first: String, more: String) -> String:
-	return "%s · %s" % [first, more] if not more.is_empty() else first
+	return "%s · %s" % [Hebrew.say(first), Hebrew.say(more)] if not more.is_empty() else Hebrew.say(first)
 
 
 ## The item's picture: its pack icon, else a big emoji.
@@ -720,7 +757,7 @@ func _badge(it: Dictionary) -> Control:
 		text = "FREE"
 		colour = Ui.MINT
 	elif it.get("locked", false):
-		text = "🔒 Lv %d" % int(it.get("level_min", 1)) if String(it.get("lock_reason", "")).begins_with("Level") else "🔒"
+		text = Hebrew.say("🔒 Lv %d") % int(it.get("level_min", 1)) if String(it.get("lock_reason", "")).begins_with("Level") else "🔒"
 		colour = Ui.DIM
 	else:
 		text = "%s %s" % [Ui.coin_symbol(), Ui.number(int(it.get("price", 0)))]
@@ -851,7 +888,7 @@ func _status_line(it: Dictionary) -> String:
 	if it.get("locked", false):
 		return String(it.get("lock_reason", "Locked."))
 	var short := int(it.get("price", 0)) - _coins()
-	return "You have %s." % Ui.coins(_coins()) if short <= 0 else "You need %s more." % Ui.coins(short)
+	return Hebrew.say("You have %s.") % Ui.coins(_coins()) if short <= 0 else Hebrew.say("You need %s more.") % Ui.coins(short)
 
 
 ## Whether the viewer can buy something now: a thing for sale that is not theirs yet, not locked, and within their coins
@@ -865,6 +902,10 @@ static func can_buy() -> bool:
 	var mine: Variant = (inv as Dictionary).get(me) if inv is Dictionary else null
 	var owned: Array = (mine as Dictionary).get("owned", []) if mine is Dictionary else []
 	var coins := int(Feed.score(me).get("coins", 0))
+	if Squishies.available():
+		var state := Squishies.shelf()
+		if not state.sealed and state.owned.size() < Squishies.COUNT and int(state.price) <= coins:
+			return true
 	for it: Dictionary in (shop as Dictionary).get("catalog", []):
 		var price := int(it.get("price", 0))
 		if price > 0 and price <= coins and not it.get("locked", false) and not owned.has(String(it.get("id", ""))):
@@ -895,17 +936,17 @@ func _actions(it: Dictionary) -> Array[Button]:
 		if it.get("locked", false):
 			var lv := int(it.get("level_min", 1))
 			var why := String(it.get("lock_reason", ""))
-			var b := Ui.button("Unlocks at level %d" % lv if lv > _level() else (
-				WorldWords.sentence("🔒 Only %s can buy" % why.trim_prefix("Only for ")) if why.begins_with("Only for ") else "🔒 Locked"), "Ghost")
+			var b := Ui.button(Hebrew.say("Unlocks at level %d") % lv if lv > _level() else (
+				WorldWords.sentence(Hebrew.say("🔒 Only %s can buy") % why.trim_prefix("Only for ")) if why.begins_with("Only for ") else "🔒 Locked"), "Ghost")
 			b.disabled = true
 			out.append(b)
 		elif price > _coins():
-			var b := Ui.button("Need %s more" % Ui.coins(price - _coins()), "Ghost")
+			var b := Ui.button(Hebrew.say("Need %s more") % Ui.coins(price - _coins()), "Ghost")
 			b.disabled = true
 			out.append(b)
 		else:
 			var verb := "Buy & wear" if slot in ItemArt.WORN or slot == "pet" else ("Buy & place" if slot in ["desk", "floor", "shelf"] else ("Buy & use" if slot == "celebration" else "Buy"))
-			out.append(Ui.button("%s · %s" % [verb, Ui.coins(price)], "Mint", func() -> void: _buy(it)))
+			out.append(Ui.button("%s · %s" % [Hebrew.say(verb), Ui.coins(price)], "Mint", func() -> void: _buy(it)))
 		return out
 	if slot in ["desk", "floor", "shelf"]:
 		if _shown().has(id):
@@ -963,7 +1004,7 @@ func _owner_line() -> void:
 		_owner_lbl.text = "✓ You · buy and wear"
 		colour = Ui.MINT
 	else:
-		_owner_lbl.text = WorldWords.sentence("👀 Trying on %s · what you buy is yours" % WorldWords.name_in(Words.name_of(_who)))
+		_owner_lbl.text = WorldWords.sentence(Hebrew.say("👀 Trying on %s · what you buy is yours") % WorldWords.name_in(Words.name_of(_who)))
 	_owner_lbl.add_theme_color_override("font_color", colour)
 	# a phone: at most as wide as the stage under it, a long name ends in "…" (the row over it ends at the screen's edge)
 	var wide := _owner_lbl.get_theme_font("font").get_string_size(_owner_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
@@ -983,8 +1024,8 @@ func _stage_w() -> float:
 func _fill_acting() -> void:
 	if _acting == null:
 		return
-	_acting.visible = OfficeActions.local
-	if not OfficeActions.local:
+	_acting.visible = OfficeActions.local and not Squishies.save_to_garden.is_valid()
+	if not _acting.visible:
 		return
 	_acting.clear()
 	if OfficeActions.me().is_empty():   # a guest: nobody yet
@@ -995,14 +1036,14 @@ func _fill_acting() -> void:
 		if String(p.get("kind", "human")) == "agent":
 			continue
 		var id := String(p.get("id", ""))
-		_acting.add_item(WorldWords.sentence("Acting as %s" % WorldWords.name_in(Words.full_name(id))))
+		_acting.add_item(WorldWords.sentence(Hebrew.say("Acting as %s") % WorldWords.name_in(Words.full_name(id))))
 		_acting.set_item_metadata(_acting.item_count - 1, id)
 		if id == OfficeActions.me():
 			_acting.select(_acting.item_count - 1)
 
 
 func _act_as(id: String) -> void:
-	if not OfficeActions.local or id.is_empty() or id == OfficeActions.me():
+	if not OfficeActions.local or Squishies.save_to_garden.is_valid() or id.is_empty() or id == OfficeActions.me():
 		return
 	var v := OfficeActions.viewer().duplicate(true)
 	v["person"] = id
@@ -1010,7 +1051,11 @@ func _act_as(id: String) -> void:
 		v["roles"] = ["member"]
 		v["can"] = DEMO_CAN.duplicate()
 	_shopping(false)
-	Feed.apply_update({"replace": {"viewer": v}})
+	var updates := {"viewer": v}
+	if WorldWords.is_school() and _shop().has("squishies"):
+		updates["shop"] = _shop().duplicate(true)
+		Squishies.restore(updates.shop, id)
+	Feed.apply_update({"replace": updates})
 	_want_who = id
 	_who = id
 	_tried.clear()
@@ -1088,7 +1133,7 @@ func _buy(it: Dictionary) -> void:
 		_tried.erase(slot)
 		_stage.celebrate()
 		Sfx.play("coin")
-	hud.answer(res, WorldWords.sentence("🎉 %s is yours!" % WorldWords.name_in(String(it.get("name", id)))))
+	hud.answer(res, WorldWords.sentence(Hebrew.say("🎉 %s is yours!") % WorldWords.name_in(Hebrew.say(String(it.get("name", id))))))
 	_refresh()
 	_dress_stage()
 
@@ -1320,7 +1365,7 @@ func _collectible(c: Dictionary) -> Control:
 			_collect(c))
 		b.disabled = _sending or price > _coins()
 		if price > _coins():
-			b.text = "Need %s more" % Ui.number(price - _coins())
+			b.text = Hebrew.say("Need %s more") % Ui.number(price - _coins())
 			b.add_theme_font_size_override("font_size", 13)   # as wide as the card's face: three to a row on a phone held sideways
 		v.add_child(b)
 	box.add_child(v)

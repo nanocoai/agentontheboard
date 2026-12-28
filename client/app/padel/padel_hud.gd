@@ -134,7 +134,7 @@ func play_fx(e: Array) -> void:
 	match String(e[0]):
 		"b":
 			var o: Dictionary = e[5] if e.size() > 5 and typeof(e[5]) == TYPE_DICTIONARY else {}
-			bubbles.append({"text": String(e[1]), "x": float(e[2]), "y": float(e[3]), "h": float(e[4]), "age": 0.0,
+			bubbles.append({"text": Hebrew.say(String(e[1])), "x": float(e[2]), "y": float(e[3]), "h": float(e[4]), "age": 0.0,
 				"life": float(o.get("life", 0.95)), "size": float(o.get("size", 1.0)), "bg": Color(String(o.get("bg", "#fff36b"))),
 				"col": Color(String(o.get("col", "#e2462f"))), "tilt": _rng.randf_range(-0.22, 0.22)})
 			while bubbles.size() > 8:
@@ -363,6 +363,7 @@ func _rec(text: String, at := Rect2(), shown := "") -> void:
 ## phone): one too wide even then is cut, after a whole character, and ends in an ellipsis (Ui.cut).
 func _txt(text: String, x: float, y: float, fs: float, weight: int, col: Color, align := 0, outline := 0.0,
 		ocol := INK, max_w := 0.0, least := 0.0) -> float:
+	text = Hebrew.say(text)
 	var f := _font(weight)
 	var isz := maxi(1, roundi(fs))
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, isz).x
@@ -387,7 +388,7 @@ func _txt(text: String, x: float, y: float, fs: float, weight: int, col: Color, 
 
 
 func _tw(text: String, fs: float, weight: int) -> float:
-	return _font(weight).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, roundi(fs))).x
+	return _font(weight).get_string_size(Hebrew.say(text), HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(1, roundi(fs))).x
 
 
 func _rr(r: Rect2, rad: float, fill: Color, border := Color(0, 0, 0, 0), bw := 0.0) -> void:
@@ -682,7 +683,7 @@ func _draw_bar(sim: PadelSim) -> void:
 		var al := -1 if left else 1
 		_txt(String(a.get("name", "?")).to_upper(), nx, 20, 18, 800, Color("fff4d6"), al, 0.0, INK, 200.0)
 		var lv: Dictionary = a.get("level", {})
-		var line := _w("%s · Lv %d %s · ", [WorldWords.name_in(String(a.get("owner", ""))), int(lv.get("n", 1)), WorldWords.name_in(String(lv.get("name", "")))])
+		var line := _w("%s · Lv %d %s · ", [WorldWords.name_in(String(a.get("owner", ""))), int(lv.get("n", 1)), WorldWords.name_in(Hebrew.say(String(lv.get("name", ""))))])
 		var coins := Ui.number(int(a.get("coins", 0)))
 		var w1 := _tw(line, 12, 600)
 		var w2 := _tw(coins, 12, 900)
@@ -881,7 +882,7 @@ func _draw_ticker_up(lw: float, top: float, safe: Rect2) -> void:
 ## next row opens again there.
 func _rows(text: String, fs: float, weight: int, max_w: float, most: int) -> PackedStringArray:
 	var rows := PackedStringArray()
-	var words := text.split(" ", false)
+	var words := Hebrew.say(text).split(" ", false)
 	var row := ""
 	var i := 0
 	while i < words.size():
@@ -966,7 +967,7 @@ func _menu_card(x: float, y: float, id: String, label: String) -> void:
 	if not _owner(a).is_empty():
 		_txt(_w("%s's agent", [WorldWords.name_in(_owner(a))], "player"), cx, y + 182, 13, 700, Color("7a634d"))
 	var lv: Dictionary = a.get("level", {})
-	var line := WorldWords.sentence("Lv %d %s · " % [int(lv.get("n", 1)), WorldWords.name_in(String(lv.get("name", "")))])
+	var line := WorldWords.sentence(Hebrew.say("Lv %d %s · ") % [int(lv.get("n", 1)), WorldWords.name_in(Hebrew.say(String(lv.get("name", ""))))])
 	var coins := Ui.number(int(a.get("coins", 0)))
 	var tw := _tw(line, 13, 600) + 16 + _tw(coins, 13, 800)
 	var x0 := cx - tw * 0.5
@@ -981,7 +982,7 @@ func _gear_box(x: float, y: float, w: float, g: Dictionary) -> void:
 	_rr(Rect2(x, y, w, 62), 14, Color.WHITE, rc, 2.5)
 	_racket_icon(Vector2(x + 26, y + 36), 1.25, g.get("face", Color("8a6a4a")), g.get("rim", Color("e8d6bd")))
 	_txt(String(g.get("name", "Club racket")), x + 50, y + 17, 15, 800, INK, -1, 0.0, INK, w - 130)
-	var tier := String(g.get("tier", "CLUB"))
+	var tier := Hebrew.say(String(g.get("tier", "CLUB")))
 	var price := int(g.get("price", 0))
 	var pill := tier + (" · %d" % price if price > 0 else "")
 	var pw := _tw(pill, 10, 900) + (26.0 if price > 0 else 14.0)
@@ -1013,12 +1014,12 @@ func _draw_menu() -> void:
 	var b := game.agent_of(game.other_id("2p"))
 	_button("2p", Rect2(320, 160, 320, 76), "1 · Two players", WorldWords.sentence(("%s on the left, %s on the right" if finger else "%s W A S D + Space · %s arrows + Enter")
 		% [WorldWords.name_in(String(a.get("name", "?"))), WorldWords.name_in(String(b.get("name", "?")))]), CREAM, INK, Color("7a634d"), 22.0, 22.0)
-	_button("cpu", Rect2(320, 252, 320, 76), "2 · Play vs CPU", WorldWords.sentence("You play %s (touch: double-tap = smash)" % WorldWords.name_in(String(a.get("name", "?")))),
+	_button("cpu", Rect2(320, 252, 320, 76), "2 · Play vs CPU", WorldWords.sentence(Hebrew.say("You play %s (touch: double-tap = smash)") % WorldWords.name_in(String(a.get("name", "?")))),
 		CREAM, INK, Color("7a634d"), 22.0, 22.0)
 	_button("demo", Rect2(320, 344, 320, 76), "3 · Watch AI vs AI", "Sit back. Grab a mystery coffee.", ACC, Color.WHITE, Color("ffe9dc"), 22.0, 22.0)
 	if game.sells_rackets():
 		var on := game.loaners_on
-		_button("loaners", Rect2(320, 442, 320, 44), "T · Loaner rackets: " + ("ON" if on else "OFF"), "", Color("ffe9b0") if on else CREAM,
+		_button("loaners", Rect2(320, 442, 320, 44), Hebrew.say("T · Loaner rackets: ") + (Hebrew.say("ON") if on else Hebrew.say("OFF")), "", Color("ffe9b0") if on else CREAM,
 			Color("8a5a00") if on else INK, Color(), 16.0, 17.0, Color("f59e0b") if on else Color("e4d1b4"))
 		_txt("Shop rackets give small edges: Pro = bigger sweet spot · Carbon = harder smash, +speed · Legendary = 1 power shot per point", 480, 512, 12.5, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
 	if game.words.is_empty():   # a club's practice has no rule (its panel says who waits on the viewer: PadelSheet.rule_text)
@@ -1054,7 +1055,7 @@ func _draw_picker(me_step: bool) -> void:
 		_txt(String(a.get("name", "?")), rect.position.x + 72, rect.position.y + 30, 15, 900, Color(INK, alpha), -1, 0.0, INK, rect.size.x - 78)
 		_txt(_owner(a), rect.position.x + 72, rect.position.y + 50, 12, 700, Color(Color("7a634d"), alpha), -1, 0.0, INK, rect.size.x - 78)
 		var lv: Dictionary = a.get("level", {})
-		_txt(WorldWords.sentence("Lv %d %s" % [int(lv.get("n", 1)), WorldWords.name_in(String(lv.get("name", "")))]), rect.position.x + 72, rect.position.y + 67, 11, 600, Color(Color("7a634d"), alpha), -1, 0.0, INK, rect.size.x - 78)
+		_txt(WorldWords.sentence(Hebrew.say("Lv %d %s") % [int(lv.get("n", 1)), WorldWords.name_in(Hebrew.say(String(lv.get("name", ""))))]), rect.position.x + 72, rect.position.y + 67, 11, 600, Color(Color("7a634d"), alpha), -1, 0.0, INK, rect.size.x - 78)
 		_coin(Vector2(rect.position.x + 78, rect.position.y + 84), 5.5)
 		_txt(Ui.number(int(a.get("coins", 0))), rect.position.x + 87, rect.position.y + 84, 11, 800, Color(Color("a06d0c"), alpha), -1)
 		if mine:
@@ -1091,7 +1092,7 @@ func _draw_intro(sim: PadelSim) -> void:
 		var cx := x + w * 0.5
 		_txt(String(a.get("name", "?")), cx, y + 160, 26, 900, INK, 0, 0.0, INK, w - 24)
 		var lv: Dictionary = a.get("level", {})
-		var line := _w("%s's agent · Lv %d %s · ", [WorldWords.name_in(String(a.get("owner", ""))), int(lv.get("n", 1)), WorldWords.name_in(String(lv.get("name", "")))])
+		var line := _w("%s's agent · Lv %d %s · ", [WorldWords.name_in(String(a.get("owner", ""))), int(lv.get("n", 1)), WorldWords.name_in(Hebrew.say(String(lv.get("name", ""))))])
 		var coins := Ui.number(int(a.get("coins", 0)))
 		var tw := _tw(line, 13, 600) + 16 + _tw(coins, 13, 800)
 		_txt(line, cx - tw * 0.5, y + 184, 13, 600, Color("7a634d"), -1)
@@ -1181,10 +1182,10 @@ func _draw_result(sim: PadelSim) -> void:
 	_crown(Vector2(480, y + 2), 1.25)
 	var w := sim.player_of(sim.winner)
 	var l := sim.player_of(sim.loser)
-	_txt(WorldWords.sentence("%s wins %d–%d" % [WorldWords.name_in(w.name), w.score, l.score]), 480, y + 58, 36, 900, INK, 0, 0.0, INK, 600)
+	_txt(WorldWords.sentence(Hebrew.say("%s wins %d–%d") % [WorldWords.name_in(w.name), w.score, l.score]), 480, y + 58, 36, 900, INK, 0, 0.0, INK, 600)
 	if game.bet > 0:
 		var pre := "+%d" % (game.bet * 2)
-		var post := (" · ghost match" if game.ghost and not game.is_live() else "") + _w(" · %s owes %s 1 PR review (2h)", [WorldWords.name_in(String(l.agent.get("owner", ""))),
+		var post := (Hebrew.say(" · ghost match") if game.ghost and not game.is_live() else "") + _w(" · %s owes %s 1 PR review (2h)", [WorldWords.name_in(String(l.agent.get("owner", ""))),
 			WorldWords.name_in(String(w.agent.get("owner", "")))])
 		var w1 := _tw(pre, 21, 900)
 		var w2 := _tw(post, 21, 800)
@@ -1196,10 +1197,10 @@ func _draw_result(sim: PadelSim) -> void:
 		_txt(post, -tot * 0.5 + w1 + 24, 0, 21, 800, INK, -1)
 		draw_set_transform(_o, 0.0, Vector2(_s, _s))
 	else:
-		_txt(WorldWords.sentence("Well played, %s!" % WorldWords.name_in(String(l.agent.get("owner", "")))), 480, y + 106, 21, 800, INK, 0, 0.0, INK, 600)
+		_txt(WorldWords.sentence(Hebrew.say("Well played, %s!") % WorldWords.name_in(String(l.agent.get("owner", "")))), 480, y + 106, 21, 800, INK, 0, 0.0, INK, 600)
 	var s: Dictionary = sim.stats
-	var line := "Longest rally %d · Smashes %d · Glass %d" % [int(s.get("max_rally", 0)), int(s.get("smash", 0)), int(s.get("glass", 0))]
-	for kv: Array in [["power", "Power shots"], ["sweet", "Sweet spots"], ["carbon", "Carbon smashes"]]:
+	var line := Hebrew.say("Longest rally %d · Smashes %d · Glass %d") % [int(s.get("max_rally", 0)), int(s.get("smash", 0)), int(s.get("glass", 0))]
+	for kv: Array in [["power", Hebrew.say("Power shots")], ["sweet", Hebrew.say("Sweet spots")], ["carbon", Hebrew.say("Carbon smashes")]]:
 		if int(s.get(kv[0], 0)) > 0:
 			line += " · %s %d" % [kv[1], int(s.get(kv[0], 0))]
 	if int(s.get("max_rally", 0)) > 0:   # a guest who took the end from the feed has no numbers (PadelLive._end_by_result)
@@ -1210,7 +1211,7 @@ func _draw_result(sim: PadelSim) -> void:
 	if again:
 		var waits := game.again_waits()
 		if game.again.is_empty() and not finger:
-			foot += " · R rematch · Esc close"
+			foot += Hebrew.say(" · R rematch · Esc close")
 		_txt(foot, 480, y + 176, 14, 700, Color("7a634d"), 0, 0.0, INK, 600)
 		_button("again", Rect2(314, y + 196, 160, 48), "Asked" if waits else "Rematch", "", Color("f3e9db") if waits else ACC,
 			PadelPhone.QUIET if waits else Color.WHITE, Color(), 19.0)
@@ -1227,14 +1228,14 @@ func _draw_lobby() -> void:
 	var me := game.agent_of(game.me_id)
 	var opp := game.agent_of(game.vs_id)
 	_title("LIVE PADEL MATCH", 94)
-	_txt(WorldWords.sentence("%s vs %s · each on your own screen · %s" % [WorldWords.name_in(String(me.get("owner", "?"))), WorldWords.name_in(String(opp.get("owner", "?"))),
-		"%d coins each · winner takes the pot" % game.bet if game.bet > 0 else "a friendly game"]), 480, 130, 16, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
+	_txt(WorldWords.sentence(Hebrew.say("%s vs %s · each on your own screen · %s") % [WorldWords.name_in(String(me.get("owner", "?"))), WorldWords.name_in(String(opp.get("owner", "?"))),
+		Hebrew.say("%d coins each · winner takes the pot") % game.bet if game.bet > 0 else Hebrew.say("a friendly game")]), 480, 130, 16, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
 	var host := game.live != null and game.live.is_host
 	_menu_card(36, 150, game.vs_id if not host else game.me_id, "YOU" if host else "OPPONENT")
 	_menu_card(660, 150, game.me_id if not host else game.vs_id, "OPPONENT" if host else "YOU")
 	_rr(Rect2(320, 160, 320, 170), 22, CREAM)
 	var dots := ".".repeat(1 + int(_t * 2.0) % 3)
-	_txt(WorldWords.sentence("Waiting for %s%s" % [WorldWords.name_in(String(opp.get("owner", "?"))), dots]), 480, 196, 22, 900, INK, 0, 0.0, INK, 300)
+	_txt(WorldWords.sentence(Hebrew.say("Waiting for %s%s") % [WorldWords.name_in(String(opp.get("owner", "?"))), dots]), 480, 196, 22, 900, INK, 0, 0.0, INK, 300)
 	_txt("They open the same challenge and press \"Play live\"", 480, 226, 13, 600, Color("7a634d"), 0, 0.0, INK, 300)
 	var left := game.lobby_left()
 	_txt("%d:%02d" % [int(left) / 60, int(left) % 60], 480, 270, 34, 900, ACC)
@@ -1242,7 +1243,7 @@ func _draw_lobby() -> void:
 	_button("lobby_ai", Rect2(320, 346, 320, 64), _w("Play %s's AI now", [WorldWords.name_in(String(opp.get("name", "?")))]), "no waiting · the result counts the same", CREAM, INK, Color("7a634d"), 19.0, 22.0)
 	_txt("Move: arrows or W A S D · Smash: Space or Enter · Touch: drag to move, double-tap to smash", 480, 476, 13.5, 600, Color("e8d6bd"), 0, 0.0, INK, 900)
 	_txt("Your screen runs the match and sends the result. Keep this window open." if host else
-		WorldWords.sentence("%s's screen runs the match and sends the result. Keep this window open." % WorldWords.name_in(String(opp.get("owner", "?")))), 480, 500, 12.5, 600, Color("c9b394"), 0, 0.0, INK, 900)
+		WorldWords.sentence(Hebrew.say("%s's screen runs the match and sends the result. Keep this window open.") % WorldWords.name_in(String(opp.get("owner", "?")))), 480, 500, 12.5, 600, Color("c9b394"), 0, 0.0, INK, 900)
 
 
 ## A question over everything (PadelGame.question): only its buttons take a press.

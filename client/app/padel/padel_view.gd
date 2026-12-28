@@ -509,7 +509,7 @@ func _props() -> void:
 	_box(Vector3(2.4, 0.9, 0.8), Vector3(0, 0.45, 0), _solid(Color("8f623d"), 0.55), true, desk)
 	_box(Vector3(2.5, 0.06, 0.9), Vector3(0, 0.93, 0), _solid(Color("a9764b"), 0.5), true, desk)
 	var l := Label3D.new()
-	l.text = "COMMENTARY"
+	l.text = Hebrew.say("COMMENTARY")
 	l.font = Ui.font(800)
 	l.font_size = 96
 	l.pixel_size = 0.0028
@@ -624,7 +624,7 @@ func _build_court() -> void:
 		says = ["MARINA", "CLUB", "PADEL", "OPEN"]
 	for w: Array in [[says[0], -1, -0.3], [says[1], -1, 0.3], [says[2], 1, -0.3], [says[3], 1, 0.3]]:
 		var l := Label3D.new()
-		l.text = String(w[0])
+		l.text = Hebrew.say(String(w[0]))
 		l.font = Ui.font(900)
 		l.font_size = 160
 		l.pixel_size = 0.0034

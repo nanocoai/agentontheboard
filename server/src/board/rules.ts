@@ -442,7 +442,8 @@ export function threadRules<X = unknown>(S: ThreadInput, O: Rules) {
         }
       }
       if (p === m && ((O.askMark && O.askMark.test(body)) || explicitAsk)) k = 'ask';
-      ev({ ...base, id: `${p.id}:${k === 'approve' || k === 'changes' || k === 'merge' ? (p === m ? 'post' : 'reply') : k}`, kind: k === 'ask' ? 'ask' : p === m ? 'post' : 'reply',
+      // an ask names the people on the thread's list, as its wait does later
+      ev({ ...base, ...(p === m && explicitAsk ? { targets: m.ask!.map((h) => id(h)) } : {}), id: `${p.id}:${k === 'approve' || k === 'changes' || k === 'merge' ? (p === m ? 'post' : 'reply') : k}`, kind: k === 'ask' ? 'ask' : p === m ? 'post' : 'reply',
         subject: { kind: 'thread', ref: threadRef(m), title: th, url: linkOf(m) }, text: p === m ? th : title(body), data: { thread: threadRef(m), post: p.id, flag: k } });
     }
     // first answer and fast answers

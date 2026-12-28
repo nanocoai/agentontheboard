@@ -9,11 +9,9 @@
 // export, and before an old build is served, index.pck must hold nothing the preset leaves out whole or by name, nor
 // a byte copy of it under another path (web_holds.mjs; Node 22.18 or later), and must hold the text server's break
 // data (holdsTextData), else it fails and the build is removed.
-// --school: the web build with the school, for the local copy on this computer only (docs/worlds.md, "The kids'
-// gate"): the "Web school" preset (the Web preset with the school's two packs, its demo and its feature) into
-// client/build/web-school, never client/build/web, held to that preset the same way, and it must hold the classroom
-// (SCHOOL_FILES). The worlds' upload refuses it; with its own --school it puts it into a local store of its own for
-// the local copy, and never into the bucket the worlds serve.
+// --school: use the private "Web school" preset with the classroom packs, demo and feature (docs/worlds.md).
+// Write to client/build/web-school, never client/build/web, and require the classroom files (SCHOOL_FILES).
+// The regular upload refuses this export. Only local demos and a separate member-only service can use it.
 // Each export also changes the loader in index.js, so that the page holds index.pck once, not two to three times, and
 // a piece of sound goes to the audio worklet without the rest of its buffer (web_loader.mjs); when the places to change
 // are not there, it fails and the build is removed.
@@ -116,5 +114,10 @@ if (!existsSync(join(out, 'index.html'))) {
 }
 if (has('no-export')) checkBuild();
 const { url } = await serveDir(out, { port: Number(opt('port', 8486)), tries: 20 });
-console.log(`web: serving ${out}\n  the demo office:  ${url}?demo=1\n` + (school ? `  the classroom's demo:  ${url}?world=school\n` : '') +
-  `  the connect screen: ${url}\nCtrl+C stops it.`);
+console.log(`web: serving ${out}\n  the demo office:  ${url}?demo=1`);
+if (school) {
+  console.log(`  the classroom's demo:  ${url}?world=school`);
+  console.log(`  Butterfly Garden:  ${url}?world=garden&quality=medium`);
+  console.log(`  Explore worlds:  ${url}?worlds=1`);
+}
+console.log(`  the connect screen: ${url}\nCtrl+C stops it.`);

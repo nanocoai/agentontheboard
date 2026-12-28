@@ -35,8 +35,8 @@ export const HISTORY: readonly HistoryColumn[] = [
   ...cols('gm_weeks', 'facts', 'json'), ...cols('gm_replies', 'done', 'json'), ...cols('news', 'by'),
   ...cols('waits', 'from_person from_identity'), ...cols('waits', 'to_identities', 'json'),
   // a few values keep people by id: presence (each source's, the states, and who was here by their open app), the room
-  // queue, the world matches' teams
-  ...cols('kv', 'value', 'json', "(key LIKE 'presence:%' OR key IN ('rooms:queue', 'wm:teams', 'wm:split'))"),
+  // queue, the world matches' teams, the flight's tank and the crews (flight.ts)
+  ...cols('kv', 'value', 'json', "(key LIKE 'presence:%' OR key IN ('rooms:queue', 'wm:teams', 'wm:split', 'flight', 'flight:flown'))"),
   // the office's own events name people by id (a source's name them by identity, github:<login>): the biggest table
   ...cols('events', 'actor'), ...cols('events', 'targets', 'json'),
 ];

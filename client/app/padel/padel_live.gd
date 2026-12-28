@@ -97,7 +97,7 @@ func start(g: PadelGame, host: String, wait_min: float) -> void:
 			return
 		Link.match_message.connect(_on_message)
 	g.hud.clear_ticker()
-	g.hud.say(WorldWords.sentence("Live match! Waiting for %s to open the game…" % WorldWords.name_in(String(g.agent_of(peer).owner))))
+	g.hud.say(WorldWords.sentence(Hebrew.say("Live match! Waiting for %s to open the game…") % WorldWords.name_in(String(g.agent_of(peer).owner))))
 	Bench.milestone("padel_lobby", {"match": match_id, "role": "host" if is_host else "guest", "peer": peer})
 	_hi()
 
@@ -203,7 +203,7 @@ func _on_message(m: Dictionary) -> void:
 				fallback(game.world_text("%s chose the AI match. You play %s's AI instead.", [WorldWords.name_in(String(game.agent_of(peer).owner)),
 					WorldWords.name_in(String(game.agent_of(peer).name))]))
 			elif not over():
-				game.note = "%s left the live match" % WorldWords.name_in(String(game.agent_of(peer).owner))
+				game.note = Hebrew.say("%s left the live match") % WorldWords.name_in(String(game.agent_of(peer).owner))
 		"i":
 			if is_host:
 				_input = s
@@ -293,7 +293,7 @@ func _host_net(now: int) -> void:
 		p.ai = {}
 		p.remote = true
 		_dropped = false
-		game.hud.say(WorldWords.sentence("%s is back!" % WorldWords.name_in(String(game.agent_of(peer).owner))))
+		game.hud.say(WorldWords.sentence(Hebrew.say("%s is back!") % WorldWords.name_in(String(game.agent_of(peer).owner))))
 		game.note = ""
 	if p.remote:
 		_remote_move(p, now)
@@ -436,7 +436,7 @@ func _guest_net(now: int) -> void:
 		if not _lost:
 			_lost = true
 			if not peer_left:   # they left: the note says so already
-				game.note = "Lost %s's screen. Waiting…" % WorldWords.name_in(String(game.agent_of(peer).owner))
+				game.note = Hebrew.say("Lost %s's screen. Waiting…") % WorldWords.name_in(String(game.agent_of(peer).owner))
 	elif _lost and now - _snap_at_ms < LOST_MS:
 		_lost = false
 		game.note = ""

@@ -80,7 +80,7 @@ func refresh() -> void:
 		var coins := int(s.get("coins", 0))
 		# a new club, where nobody has a coin yet, has no champion
 		(r["rank"] as Label).text = "👑" if i == 0 and (coins > 0 or not WorldWords.is_club()) else str(i + 1)
-		(r["lv"] as Label).text = "Lv %d" % int((s.get("level", {}) as Dictionary).get("n", 1))
+		(r["lv"] as Label).text = Hebrew.say("Lv %d") % int((s.get("level", {}) as Dictionary).get("n", 1))
 		if coins != int(r["target"]):
 			if coins > int(r["target"]) and int(r["target"]) >= 0:
 				_flash(root)

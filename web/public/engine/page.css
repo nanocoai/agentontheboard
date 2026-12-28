@@ -1,0 +1,27 @@
+* { margin: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent }
+html, body { height: 100%; overflow: hidden; background: #f7e3ee; color: #fff; font: 600 16px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; touch-action: none; opacity: 0; transition: opacity 1.1s ease .1s }
+.open #view { opacity: 1 }
+#curtain { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; color: var(--ink, #7a4068); transition: opacity .8s; pointer-events: none }
+.open #curtain { opacity: 0 }
+#first, #first img { position: fixed; inset: 0; width: 100%; height: 100% } #first { background-position: center; background-size: cover } #first img { object-fit: cover; opacity: 0; transition: opacity .5s linear }
+#first ~ #curtain { color: #fff; text-shadow: 0 2px 22px #0009, 0 0 3px #0006; background: radial-gradient(56% 46% at 50% 50%, #0000006b, #0000) } #first ~ #curtain div { box-shadow: 0 2px 18px #0007 }
+#curtain h1 { font-size: clamp(26px, 5vw, 46px); font-weight: 800; letter-spacing: -.01em; text-align: center; padding: 0 6vw }
+#curtain div { width: min(260px, 60vw); height: 8px; border-radius: 8px; background: color-mix(in srgb, currentColor 18%, transparent); overflow: hidden }
+#bar { display: block; width: 100%; height: 100%; border-radius: 8px; background: currentColor; transform: scaleX(.04); transform-origin: left; transition: transform .35s }
+#oops { max-width: 520px; padding: 0 24px; text-align: center }
+#words { position: fixed; left: 50%; top: max(7vh, env(safe-area-inset-top)); transform: translate(-50%, -14px) scale(.96); max-width: min(720px, 88vw); padding: .5em 1.05em; border-radius: 999px; font-size: clamp(16px, 2.3vw, 23px); font-weight: 700; text-align: center; text-wrap: balance; background: color-mix(in srgb, var(--ink, #5b2f52) 62%, transparent); box-shadow: 0 6px 24px #0002; opacity: 0; transition: opacity .35s, transform .45s cubic-bezier(.2, 1.5, .4, 1); pointer-events: none }
+.open #words.on { opacity: 1; transform: translate(-50%, 0) scale(1) }
+#hint { position: fixed; left: 50%; bottom: max(3.6vh, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; width: max-content; max-width: 92vw; font-size: 14.5px; text-shadow: 0 1px 6px #0006, 0 0 2px #0005; opacity: 0; transition: opacity .6s; pointer-events: none }
+.open #hint.on { opacity: .96 }
+#hint b { display: inline-block; margin-right: 7px; padding: 1px 9px 2px; border-radius: 8px; background: #fffd; color: #5b3a55; text-shadow: none; font-weight: 800 }
+#home { position: fixed; left: max(16px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); padding: 7px 15px 8px; border-radius: 99px; background: #fff3; color: #fff; text-decoration: none; font-size: 14px; text-shadow: 0 1px 4px #0004; opacity: 0; transition: opacity .5s, background .2s } .open #home { opacity: .9 } #home:hover { background: #fff6 }
+#stopped { position: fixed; inset: 0; display: grid; place-content: center; font-size: 34px; font-weight: 800; background: #2a163050; opacity: 0; pointer-events: none; transition: opacity .25s } .paused #stopped { opacity: 1 }
+.failed #curtain div, .failed #home { display: none }
+.meter { position: fixed; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); display: flex; gap: 9px; opacity: 0; transition: opacity .6s; pointer-events: none } .open .meter { opacity: 1 }
+.meter i { display: block; width: 17px; height: 17px; border-radius: 50%; border: 2.5px solid #fffc; background: #fff2; box-shadow: 0 1px 6px #0003; transition: background .5s, transform .5s cubic-bezier(.2, 2, .4, 1), border-color .5s } .meter i.on { background: var(--c, #ffd76a); border-color: #fff; transform: scale(1.22) }
+.nub { position: fixed; width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 2.5px solid #fff6; background: #fff1; opacity: 0; transition: opacity .2s; pointer-events: none } .nub.on { opacity: 1 } .nub::after { content: ""; position: absolute; left: 31px; top: 31px; width: 50px; height: 50px; border-radius: 50%; background: #fffa; transform: translate(var(--x, 0), var(--y, 0)) }
+.round { position: fixed; right: max(26px, env(safe-area-inset-right)); bottom: max(30px, env(safe-area-inset-bottom)); display: none; gap: 14px; flex-direction: column-reverse; align-items: center } .touch .round { display: flex }
+.round button { width: 78px; height: 78px; border: 2.5px solid #fff9; border-radius: 50%; background: #fff3; color: #fff; font: 800 13px/1.1 inherit; font-family: inherit; text-shadow: 0 1px 5px #0006; touch-action: none; transition: transform .15s, background .15s } .round button.down { background: #fff7; transform: scale(.93) }
+.round button + button { width: 62px; height: 62px; font-size: 12px }
+@media (max-width: 640px) { #hint { font-size: 13px; gap: 6px 14px } .meter i { width: 14px; height: 14px } }

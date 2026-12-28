@@ -71,7 +71,7 @@ func refresh() -> void:
 	var names := PackedStringArray()
 	for id in kids:
 		names.append(Words.name_of(id))
-	var sig := JSON.stringify([SchoolFeed.day_words(), tasks, names, _practised])
+	var sig := JSON.stringify([SchoolFeed.day_words(), tasks, names, _practised, Hebrew.enabled])
 	if sig == _sig:
 		return
 	_sig = sig
@@ -100,11 +100,11 @@ static func practised_line(spots: Array) -> String:
 	var said := PackedStringArray()
 	for k: Variant in spots:
 		if PRACTICE_WORDS.has(String(k)):
-			said.append(String(PRACTICE_WORDS[String(k)]))
+			said.append(Hebrew.say(PRACTICE_WORDS[String(k)]))
 	if said.is_empty():
 		return ""
-	var all := said[0] if said.size() == 1 else ", ".join(said.slice(0, said.size() - 1)) + " and " + said[said.size() - 1]
-	return "Today we practised " + all
+	var all := said[0] if said.size() == 1 else ", ".join(said.slice(0, said.size() - 1)) + Hebrew.pick(" and ", " ו") + said[said.size() - 1]
+	return Hebrew.say("Today we practised ") + all
 
 
 ## The evening comes or goes (EveningCycle: 0 by day, 1 in the evening): the words dim with the room.
@@ -128,7 +128,7 @@ func _write_board(tasks: Array[Dictionary]) -> void:
 	var h := _board_size.y
 	var left := -w * 0.5 + 0.02
 	_ink(_text(_board, SchoolFeed.day_words(), h * 0.085, w * 0.6, Vector2(left, h * 0.42), true), DATE_INK)
-	_ink(_text(_board, "Today's tasks", h * 0.13, w * 0.7, Vector2(left, h * 0.25), true), HEAD_INK)
+	_ink(_text(_board, Hebrew.say("Today's tasks"), h * 0.13, w * 0.7, Vector2(left, h * 0.25), true), HEAD_INK)
 	var y := h * 0.04
 	for i in tasks.size():
 		var t: Dictionary = tasks[i]
@@ -140,6 +140,8 @@ func _write_board(tasks: Array[Dictionary]) -> void:
 			st.texture = _star_tex
 			st.pixel_size = h * 0.1 / float(_star_tex.get_width())
 			st.position = Vector3(w * 0.5 - 0.06 - (n - 1 - s) * h * 0.11, y, 0.004)
+			if Hebrew.enabled:
+				st.position.x *= -1.0
 			st.shaded = false
 			st.double_sided = false
 			st.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -149,7 +151,7 @@ func _write_board(tasks: Array[Dictionary]) -> void:
 			_ink(st, Color.WHITE)
 		y -= h * 0.19
 	if tasks.is_empty():
-		_ink(_text(_board, "No tasks today: read a book you love!", h * 0.08, w * 0.9, Vector2(left, y), true), TASK_INKS[0])
+		_ink(_text(_board, Hebrew.say("No tasks today: read a book you love!"), h * 0.08, w * 0.9, Vector2(left, y), true), TASK_INKS[0])
 	var done := practised_line(_practised)
 	if not done.is_empty():
 		_ink(_text(_board, done, h * 0.06, w * 0.94, Vector2(left, -h * 0.455), true), PRACTISED_INK)
@@ -174,6 +176,7 @@ func _ink(n: Node3D, colour: Color) -> void:
 ## otherwise), at `at` (its middle, or with `left` its left end).
 func _text(parent: Node3D, text: String, height: float, max_w: float, at: Vector2, left := false) -> Label3D:
 	var l := Label3D.new()
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	l.text = text
 	l.font = _font
 	l.font_size = 96
@@ -188,7 +191,8 @@ func _text(parent: Node3D, text: String, height: float, max_w: float, at: Vector
 	l.alpha_cut = Label3D.ALPHA_CUT_DISCARD
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	l.position = Vector3(at.x + (widest * px * 0.5 if left else 0.0), at.y, 0.004)
+	var x := at.x + (widest * px * 0.5 if left else 0.0)
+	l.position = Vector3(-x if Hebrew.enabled and parent == _board else x, at.y, 0.004)
 	parent.add_child(l)
 	return l
 

@@ -23,7 +23,9 @@ node src/main.ts --config office.yaml --check    # validate the config and exit
 node src/main.ts --config office.yaml --once     # sync every source once, print balances, exit
 ```
 
-Flags: `--config/-c` (or `OFFICE_CONFIG`), `--port/-p` (or `PORT`), `--host`, `--data` (or `OFFICE_DATA_DIR`).
+Flags: `--config/-c` (or `OFFICE_CONFIG`), `--port/-p` (or `PORT`), `--host`, `--data` (or `OFFICE_DATA_DIR`), and the
+office in a browser: `--world` (or `OFFICE_WORLD_DIR`) for the Tower, `--play` (or `OFFICE_PLAY_DIR`) for the app's web
+build.
 `OFFICE_OVERRIDES_FILE` moves the admin page's edits out of the config's folder (the image keeps them in
 `/data/office.overrides.yaml`, so `office.yaml` can be mounted read-only).
 
@@ -55,6 +57,7 @@ The first admin opens it and clicks through (a phone works too):
 4. **Sign in**: the admin signs in with GitHub and becomes the first admin (they must be a member).
 5. **Done**: the invite link (`/join`), "Open the office in the app" and "Download Agent Office"
    (`OFFICE_DOWNLOAD_URL`); with a web build (the image has one), "Open in your browser" comes first on a computer.
+   With the Tower (the office in a browser, `/world`), "Open the Tower" is the first button, on a phone too.
    Then what comes next: the admin page, the invite page and the board. The page is at `/setup/done`: after GitHub's
    sign-in the browser goes there (a `303`), so GitHub's one-time code is not left in the address bar or the history,
    and a reload shows the page again.
@@ -77,6 +80,7 @@ another address the GitHub step says so and offers to start over).
 | `OFFICE_DOWNLOAD_URL` | where people download the apps; the invite page and the done page link it (`server.download_url`). The image sets `https://agentontheboard.dev/#apps` (the list of the apps); an empty value leaves the button out. |
 | `OFFICE_GITHUB_URL`, `OFFICE_GITHUB_API_URL` | GitHub Enterprise Server's web and API addresses (default github.com) |
 | `OFFICE_PLAY_DIR` | the app's web build that the office serves at `/play`, the office in a browser (`--play`). The image sets `/app/play` (packed when the image is built); for local work the export's folder, `client/build/web`. Without one `/play` is off and the invite page offers the apps only. |
+| `OFFICE_WORLD_DIR` | the Tower that the office serves at `/world`, the office as a page made for the browser (`web/`, no engine to download) (`--world`). The image sets `/app/world` (packed when the image is built); for local work the page's own folder, `web/public`, or one that `web/tools/pack.mjs` packed. Only an office with the theme `office` has it; in every other world, and without a build, `/world` leads to `/play`. |
 | `OFFICE_REACH_CHECK=0` | turns off the setup's check of its own public address (below) |
 | `OFFICE_AI_URL`, `OFFICE_AI_TOKEN` | a sport world's photo check: the service that reads proof photos on the board (`spec/docs/board.md`, The checker). Without it, every proof waits for an admin's or a teammate's Approve |
 | `OFFICE_AI_COLOUR` | the sports whose match colour the world's manager (an admin's own AI agent) writes, as `soccer,padel` (`spec/docs/game-master.md`, Match commentary). Without it, off: turn a sport on only after reading real answers for it. A world with a manager never asks the AI service for colour |
@@ -125,6 +129,12 @@ The image's web build (the office in a browser, `/play`) is the app's "Web" expo
 `play`. `docker/pack-play.ts` packs it while the image is built: brotli and gzip copies of the scripts and the
 engine, gzip of the office's files, and the build's id from their contents. CI builds the image with it; a build
 without it (the deploy templates build from source) has no `/play`.
+
+The image's Tower (the office as a page of its own, `/world`) is `web/public` of the same commit, so every build has it.
+`web/tools/pack.mjs` packs it with plain Node while the image is built: brotli and gzip copies where they save something,
+the build's id from the files' contents, its manifest and the list of its files. It stops the build when the page names a
+file that is not there, has one that nobody names, or would need what the office's policy blocks, and when the light that
+was worked out for a room (`web/public/assets/light`) is missing or older than the room.
 
 The image runs as the unprivileged `node` user, keeps state in `/data`, and has a health check on `/healthz`. Its
 start, `docker/start.ts`, does two things for hosting platforms before the server starts: started as root (Railway's
@@ -279,13 +289,14 @@ The server follows `../spec/docs/privacy.md`:
 |------|------|
 | `GET /.well-known/agent-office` | discovery |
 | `GET /v0/feed`, `GET /v0/feed?since=<cursor>` | the viewer's snapshot / what changed (ETag, 304) |
-| `POST /v0/actions` | one of the 17 actions (buy, wear, unwear, show, hide, donate, rent_room, hello, clap, reply, request, challenge, accept, decline, match_result, buy_collectible, ask_why) |
-| `GET /v0/live` (WebSocket) | hello → welcome + feed, then per-viewer `feed` pushes; watch, clap, match relays (limited, decision 27) |
+| `POST /v0/actions` | one of the 23 actions (buy, buy_squishy, open_squishy, wear, unwear, show, hide, donate, rent_room, hello, clap, reply, message, request, challenge, accept, decline, match_result, buy_collectible, ask_why, practice, play_now, launch) |
+| `GET /v0/live` (WebSocket) | hello → welcome + feed, then per-viewer `feed` pushes; watch, clap, match and walk relays (limited, decision 27) |
 | `GET /v0/packs/<id>/<version>/<file>` | pack files with sha256 (folders get a generated `manifest.json`) |
 | `POST /v0/hooks/<source>` | webhook input |
 | `GET /admin` | admin page: the invite link, people (add a person, admins, sign-ins), agents, settings, sources, unmapped identities, rules |
-| `GET /join` | the invite page: the office's name, "Open in Agent Office" (`agentoffice://connect?office=<address>`), the download link, the address to copy and a QR code of the page. With a web build, a computer gets "Open in your browser" first (then "Open in the app" and "Download the app"); a phone keeps the app's buttons. For an office whose people are kept elsewhere (`OFFICE_PEOPLE_PAGE`) it welcomes who is in, and leads to the board and to the page that has the invite link. Public, nothing secret. `GET /` goes there. |
+| `GET /join` | the invite page: the office's name, "Open in Agent Office" (`agentoffice://connect?office=<address>`), the download link, the address to copy and a QR code of the page. With a web build, a computer gets "Open in your browser" first (then "Open in the app" and "Download the app"); a phone keeps the app's buttons. With the Tower, "Open the Tower" is the first button on both. For an office whose people are kept elsewhere (`OFFICE_PEOPLE_PAGE`) it welcomes who is in, and leads to the board and to the page that has the invite link. Public, nothing secret. `GET /` goes there. |
 | `GET /play`, `/play/<build>/…`, `/play/signin`, `/play/callback`, `POST /play/token`, `POST /play/signout` | the office in a browser (`src/play.ts`): the app's web build on the office's own origin. The page signs in as the board page does (a cookie of its own); the app gets 10-minute access tokens from `/play/token` (from this office's own page only: `Origin`, `Sec-Fetch-Site` and an `X-Agent-Office: play` header; never CORS), keeps them in memory and uses them as the apps do. The answer also names the token's person, so the app sees when the browser is signed in as someone else now. The tokens do not work on the admin page's API. Sign-out ends the sign-in and its live sockets. The page's CSP allows its own files and inline script by hash, WebAssembly (`'wasm-unsafe-eval'`, no `'unsafe-eval'`) and this office only; the files are pre-compressed and kept a year (their address has the build's id). Browsers run it only on https or on this computer: on plain http elsewhere `/play` says so and the invite page offers the apps only. The address's own options (`tv`, `quality`, `evening`) go through its redirects and the sign-in. |
+| `GET /world`, `/world/<build>/`, `/world/<build>/<path>` | the Tower (`src/world-page.ts`): the office as a page of many small files (`web/`), in an office with the theme `office`. It has `/play`'s sign-in, cookie, tokens and sign-out (`/play/signin?go=world` comes back to `/world`). A file's address is its path in the build, up to six folders deep, of ten types (`src/page-files.ts`); files are pre-compressed and kept a year, and only a signed-in browser gets them (in an office without sign-in, everybody). The page's CSP lets scripts and styles come from this build's folder only, and the page's inline blocks by hash (the import map too). The address's own options (`tv`, `quality`, `lang`, `floor`) go through its redirects and the sign-in. |
 | `GET /.well-known/openid-configuration`, `/oauth/*` | sign-in with GitHub (`auth.type github`): the office is the apps' OpenID Connect provider, see `../spec/docs/auth.md` |
 | `POST /hooks/github` | the GitHub App's webhook (`X-Hub-Signature-256` checked first, with its secret; at most 30 badly signed posts a minute from one address, and they never use up the limit signed deliveries have; a delivery id, and a signed body, are taken once) |
 | `GET /board`, `/board/t/<id>`, `POST /board/…` | the board page: threads, a thread, the forms (post, reply, approve, resolve), sign-in with GitHub |
@@ -367,7 +378,7 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     the store for those 5 minutes, so a captured delivery cannot be replayed (a repeat gets `duplicate: true`).
     The id is recorded in the same transaction as what the delivery brings, so a delivery that failed can be sent
     again. A body-only signature (the first protocol) is refused.
-27. **Live relay limits.** Watch, clap and match messages are sent on to every socket, so they have limits per
+27. **Live relay limits.** Watch, clap, match and walk messages are sent on to other sockets, so they have limits per
     socket and per person (one budget for all of a person's sockets). They are token buckets: a burst, then a
     steady rate (`RELAY_LIMITS` in `src/live.ts`):
 
@@ -376,10 +387,13 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     | `match` | 60, then 30 a second | 90, then 45 a second |
     | `watch` | 10, then 1 every 2 seconds | 20, then 1 a second |
     | `clap` | | 1 every `claps.min_interval_seconds` (2 seconds) |
+    | `walk`: a step | 16, then 8 a second | 24, then 12 a second |
+    | `walk`: `on` | 10, then 1 every 2 seconds | 20, then 1 a second |
 
-    A `match` message over 8 KiB is not sent on. Extra messages are dropped, and the sender gets a `rate_limited`
-    error at most every 5 seconds. A socket that piles up 50 dropped messages (2 a second are forgiven) is closed
-    with code 4429. A live match sends about 20 `match` messages a second from each player, inside the limits.
+    A `match` message over 8 KiB and a `walk` message over 512 bytes are not sent on. Extra messages are dropped, and
+    the sender gets a `rate_limited` error at most every 5 seconds. A socket that piles up 50 dropped messages (2 a
+    second are forgiven) is closed with code 4429. A live match sends about 20 `match` messages a second from each
+    player, inside the limits.
 28. **An action commits with its kept result.** The action's changes, its feed change and the result kept under
     its id are one transaction, so a crash can never leave an applied action without the result that makes a retry
     answer `duplicate`. The exception is `reply`: its effect is a post in another system that no transaction here
@@ -597,6 +611,27 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     document adds nothing else to the policy. So a script that is not the page's own, as one that a proxy adds to the
     page, sends nothing to another site. The page cannot sign in at a provider that a policy cannot name: one at an IPv6
     address, or at a host name with `_` or a final dot (development set-ups; a name or an IPv4 address works).
+60. **The flight's tank is worked out from the ledger, in the ledger's order** (`src/flight.ts`,
+    `../spec/docs/flight.md`). A point counts for the tank that fills when it is written, whatever the time of its
+    work: with the time of the work, a merge that is scored after a take-off would belong to a tank that has flown
+    already, and be lost. So the litres of all flights and of the tank together are always the points earned since
+    the first tank began. The store keeps two values (the tank and the flights that are over), no table. A flight
+    that somebody pressed is kept with who is aboard, so a server that stops during the countdown finishes it when
+    it is back.
+61. **Steps are passed on, never kept** (`src/walk.ts`, `../spec/docs/transport.md`). Where people walk is in no
+    feed, no store and no log; a socket's own record has whether its person walks along and where they rest, for a
+    host whose sockets outlive the process's memory. Everybody who sees the others is seen as well. Up to 24 sockets
+    everybody gets every step. In a bigger crowd the steps of people who only move on are thinned, first for the
+    people on other floors, because each step goes to everybody else; what somebody does (a wave, a throw, a stop)
+    always goes at once.
+62. **One module says which files the Tower has** (`src/page-files.ts`). The packer (`web/tools/pack.mjs`), this
+    server and a host that serves the files itself use the same rules for a file's name, its type and the page's
+    policy, and the packer's test holds the real page to that policy. So what the office would refuse is found when
+    the page is packed.
+63. **An ask names the people it asks, outside its hash.** An event that changed at its source is told again; the
+    hash of its fields says whether it did. The office's own board first stored its asks without their targets, so
+    for them the hash leaves the targets out: else every ask of the last days would have been told again when the
+    server was updated.
 
 ### Reference behaviour rebuilt without its code
 

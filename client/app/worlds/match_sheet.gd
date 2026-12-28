@@ -48,7 +48,7 @@ func build() -> void:
 		var me := OfficeActions.me()
 		_teams(m, me)
 		_score.text = _score_now(says)
-		_score.add_theme_color_override("font_color", Color.WHITE if _score.text != "v" else Ui.MUTED)
+		_score.add_theme_color_override("font_color", Color.WHITE if _score.text != Hebrew.pick("v", "מול") else Ui.MUTED)
 		if _state == "over" and not String(says["note"]).is_empty():
 			var got := Ui.label(String(says["note"]), "Heading", true)
 			got.name = "Got"
@@ -88,17 +88,17 @@ func _show_now(says: Dictionary) -> void:
 	var sub := ""
 	if _state == "live":
 		var clock := String(says["end"])
-		sub = "🔴 Live now" + (" · " + clock if not clock.is_empty() else "")
+		sub = Hebrew.say("🔴 Live now") + (" · " + clock if not clock.is_empty() else "")
 	elif not says.is_empty():
 		sub = WorldFeed.when(says["match"])
-	set_titles("%s  %s" % [icon, club.sport_word("over") if _state == "over" else TITLES.get(_state, TITLES["next"])], sub)
+	set_titles("%s  %s" % [icon, club.sport_word("over") if _state == "over" else Hebrew.say(TITLES.get(_state, TITLES["next"]))], sub)
 	LiveScore.wait_for(_moment, float(says.get("next", 0.0)))
 
 
 ## The score between the teams: a live match's so far (in padel each set's games), a played one's result; "v" before it.
 func _score_now(says: Dictionary) -> String:
 	var score := String(LiveScore.of(says["match"]).get("text", "")) if _state == "live" else String(says["score"])
-	return score if not score.is_empty() else "v"
+	return score if not score.is_empty() else Hebrew.pick("v", "מול")
 
 
 ## The two teams side by side, with the score's place between them.
@@ -136,8 +136,8 @@ func _team(side: Dictionary, me: String) -> Control:
 	if not bench.is_empty():
 		var names := PackedStringArray()
 		for id in bench:
-			names.append("you" if id == me else WorldWords.name_in(Words.name_of(id)))
-		v.add_child(Ui.label(WorldWords.sentence("On the bench: " + ", ".join(names)), "Small", true))
+			names.append(Hebrew.say("you") if id == me else WorldWords.name_in(Words.name_of(id)))
+		v.add_child(Ui.label(WorldWords.sentence(Hebrew.say("On the bench: ") + ", ".join(names)), "Small", true))
 	var box := Ui.panel("Tile", v)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.custom_minimum_size.x = 60
@@ -150,7 +150,7 @@ func _line(p: Dictionary, me: String) -> Control:
 	var h := Ui.hbox(8)
 	var name := String(p["name"])
 	h.add_child(HexBadge.make(Color("33405f") if bot else Ui.colour_of(Feed.person(String(p["id"]))), "🤖" if bot else name.left(1), 24))
-	var l := _cut(Ui.label(WorldWords.sentence("%s (you)" % WorldWords.name_in(name)) if you else name, "Heading"))
+	var l := _cut(Ui.label(WorldWords.sentence(Hebrew.say("%s (you)") % WorldWords.name_in(name)) if you else name, "Heading"))
 	l.add_theme_font_size_override("font_size", 14)
 	l.add_theme_color_override("font_color", Ui.MINT if you else (Ui.MUTED if bot else Ui.TEXT))
 	h.add_child(l)
@@ -202,11 +202,11 @@ func _player(m: Dictionary, me: String) -> void:
 func _last(m: Dictionary) -> void:
 	var sides := WorldFeed.sides_of(m)
 	var score := WorldFeed.result(m)
-	var says := "%s %s %s" % [WorldWords.name_in(String(sides[0]["name"])), score if not score.is_empty() else "v",
+	var says := "%s %s %s" % [WorldWords.name_in(String(sides[0]["name"])), score if not score.is_empty() else Hebrew.pick("v", "מול"),
 		WorldWords.name_in(String(sides[1]["name"]))]
 	for p: Dictionary in sides[0]["players"] + sides[1]["players"]:
 		if String(p["id"]) == String(m.get("best", "")) and not String(p["name"]).is_empty():
-			says += " · best player: %s" % WorldWords.name_in(String(p["name"]))
+			says += Hebrew.say(" · best player: %s") % WorldWords.name_in(String(p["name"]))
 	body.add_child(Sheet.caption("The last match"))
 	var l := Ui.label(WorldWords.sentence(says), "", true)
 	l.name = "Last"

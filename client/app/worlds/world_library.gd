@@ -11,7 +11,7 @@ const VENUES := {
 	"marina": {"base": "padel", "ref": "padel:marina", "name": "Marina Padel",
 		"label": "PADEL", "text": "Tap court 2 for a game by the sea. Watch a rally on court 1 from the terrace."},
 	"summit": {"base": "soccer", "ref": "soccer:summit", "name": "Summit Stadium",
-		"label": "SOCCER", "text": "Watch the last match under the floodlights at the foot of the mountains."},
+		"label": "SOCCER", "text": "Play 4v4 under the floodlights. Pass, shoot and cheer with your team in the mountains."},
 	"garden": {"base": "school", "ref": "school:butterfly_garden", "name": "Butterfly Garden",
 		"label": "CLASSROOM", "text": "Grow flowers and paint wings with Poppy. Earn nine stars to start the dance."},
 	"office": {"base": "office", "name": "Office", "label": "OFFICE",
@@ -19,7 +19,7 @@ const VENUES := {
 	"padel": {"base": "padel", "name": "Padel Club", "label": "PADEL",
 		"text": "Play on the club courts. Practice your serve and look for the perfect chance to smash."},
 	"soccer": {"base": "soccer", "name": "Soccer Stadium", "label": "SOCCER",
-		"text": "Find your team in the stands and watch the match from the first kick."},
+		"text": "Take the field in a 4v4 game, or enter the club to watch the league match."},
 	"school": {"base": "school", "name": "Classroom", "label": "CLASSROOM",
 		"text": "Visit the original classroom. Meet your classmates and explore the reading corner."},
 }

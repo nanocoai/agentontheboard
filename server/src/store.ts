@@ -10,7 +10,7 @@ import { WORLD_LIMITS, chunks, marks, type SqlDriver, type SqlValue } from './db
 import { log, errMsg } from './log.ts';
 import type { LedgerEntry, NormalizedEvent, StoredEvent, WaitRecord } from './types.ts';
 
-export const SECTIONS = ['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master'] as const;
+export const SECTIONS = ['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 const SCHEMA = `
@@ -119,6 +119,8 @@ export class Store {
     if (!this.meta('created_at')) this.setMeta('created_at', new Date().toISOString());
   }
   close(): void { this.sql.close(); }
+  /** Whether a transaction is open: what is read now may still be undone, so nothing is kept in memory from it. */
+  get inTransaction(): boolean { return this.inTx > 0; }
 
   /** Adds the columns that `table` does not have yet: a store an older version made gets the ones added since. Its
    *  CREATE TABLE has them too, with the same type, NOT NULL and default, so an older store that opens matches a fresh

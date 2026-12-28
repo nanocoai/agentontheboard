@@ -1,7 +1,10 @@
-# Build context is the repository root: send only the server and the spec schemas, without tests.
+# Build context is the repository root: send only the server, the spec schemas and the Tower's page with its packer,
+# without tests.
 *
 !server/
 !spec/v0/
+!web/public/
+!web/tools/pack.mjs
 **/node_modules
 server/test
 # tests and their helpers inside connector plugin folders (src/connectors/<name>/)

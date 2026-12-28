@@ -6,8 +6,9 @@
 //   GET  /play/<build>/         the app's page (no-store; a CSP from its own inline script and style)
 //   GET  /play/<build>/<file>   the app's files: kept a year by the browser (another build has another id), brotli
 //                               or gzip as the browser takes them; with auth github only for a signed-in browser
-//   GET  /play/signin           the sign-in: PKCE and a state, then the office's /oauth/authorize
-//   GET  /play/callback         back from the sign-in: the page session (a cookie), then /play
+//   GET  /play/signin           the sign-in: PKCE and a state, then the office's /oauth/authorize; with ?go=world it
+//                               comes back to the Tower (/world, world-page.ts), which shares all that follows
+//   GET  /play/callback         back from the sign-in: the page session (a cookie), then /play (or /world)
 //   POST /play/token            a short access token for the app (10 minutes at most), from the page session
 //   POST /play/signout          ends this browser's sign-in, and its live sockets at once
 // The page session is a sign-in of its own (oauth.ts WEB_PAGE: its own client id, cookie and sign-in family), in an
@@ -43,28 +44,36 @@ import { nameIn } from './one-line.ts';
 import { shell, messagePage } from './pages.ts';
 import { brandLine, brandText, speaksAsClub } from './brand.ts';
 import { clientIdOf, WEB_PAGE } from './oauth.ts';
+import { hashOf, ID_FILE, PLAIN_ORIGIN } from './page-files.ts';
 import { hostRefusal } from './board/api.ts';
 import { PAGE_SESSION_S } from './rp.ts';
 import { log, errMsg } from './log.ts';
 
-/** Page views, file downloads and sign-ins a minute per address (a team behind one address loads the app together:
- * about ten requests each). */
-export const PLAY_PER_MINUTE = 300;
-/** Tokens a minute per address (one page asks every 8 to 10 minutes, and once more on each reconnect). */
-export const TOKENS_PER_MINUTE = 60;
+/** Page views and file downloads a minute per address: a company behind one address, signed in already, comes in at the
+ * same minute (about ten requests each for the app's page, three for the Tower's). A first sign-in has a limit of its own
+ * besides: 30 a minute per address, here (signIn) and at the office's own sign-in (oauth.ts). So a company whose people
+ * all come for the first time needs some minutes; who is signed in never meets that one. */
+export const PLAY_PER_MINUTE = 1200;
+/** Tokens a minute per address: one page asks every 8 to 10 minutes, and once more on each reconnect (after a restart of
+ * the office every page behind one address asks at once, and one that is refused stays off the live line). */
+export const TOKENS_PER_MINUTE = 600;
 /** The header the app sends with its POSTs: a page elsewhere cannot send it without asking first (CORS), and this
  * office never says yes. */
 export const PLAY_HEADER = 'x-agent-office';
 const SIGNIN_TTL_S = 600;
 const YEAR_S = 31_536_000;
 /** The app's own options that /play keeps (client/app/web/web_page.gd's safe list, without demo, connect, server and
- * world, which the office's page never takes): a flag, and three choices (view: a sport world's camera view). */
+ * world and the demo shop shortcut, which the office's page never takes): a flag and four choices (view: a sport world's camera view). */
 const OFF = ['0', 'false', 'no', 'off'];
 const CHOICES: Record<string, string[]> = {
   quality: ['auto', 'high', 'medium', 'low'], evening: ['day', 'evening', 'auto'],
   view: ['overview', 'broadcast', 'stands', 'bench', 'warmup', 'clubhouse'],
+  lang: ['en', 'he'],
 };
-const PLAIN_ORIGIN = /^https?:\/\/(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:\d{1,5})?$/i;
+/** The Tower's own options that /world keeps (world-page.ts): the flag, two of the choices, and the floor to start at. */
+const WORLD_CHOICES: Record<string, string[]> = { quality: CHOICES.quality, lang: CHOICES.lang };
+/** The floors an address may name: the walk's own range (live.ts). */
+const FLOORS = { least: -2, most: 400 };
 const NOT_SECURE = 'Browsers open the office only on a secure address (https) or on this computer, and this office\'s address is plain http. Open it in the app, or ask an admin to put the office behind https.';
 
 const TYPES: Record<string, string> = {
@@ -74,11 +83,9 @@ const TYPES: Record<string, string> = {
 /** What a build must have besides its page (index.html). */
 const NEEDED = ['index.js', 'index.wasm', 'index.pck'];
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/;
-/** The build's id, written by pack-play.ts from its files' contents. */
-export const ID_FILE = 'build-id';
 
-type Encoding = 'identity' | 'br' | 'gzip';
-interface PlayFile { type: string; variants: Partial<Record<Encoding, { path: string; size: number }>> }
+export type Encoding = 'identity' | 'br' | 'gzip';
+export interface PlayFile { type: string; variants: Partial<Record<Encoding, { path: string; size: number }>> }
 
 /** A web build ready to serve: its id (in its files' addresses), its page and the hashes of the page's inline script
  * and style (its CSP), and its files with their pre-compressed copies (none from a manifest: they are elsewhere). */
@@ -92,7 +99,6 @@ export interface PlayBuild {
   files: Map<string, PlayFile>;
 }
 
-const hashOf = (text: string): string => createHash('sha256').update(text, 'utf8').digest('base64');
 /** The hashes of a page's own inline blocks (a <script> or <style> with no attributes): the CSP allows exactly these.
  * A browser reads CR LF (and a lone CR) as LF before it hashes an inline block: the hashes are of that text. */
 function pageHashes(html: Buffer): { scripts: string[]; styles: string[] } {
@@ -162,19 +168,21 @@ export const playManifest = (b: PlayBuild): PlayManifest => ({ id: b.id, html: b
 /** The web build of a manifest, for a server whose build files another server sends: the page and its CSP as from the
  * build's folder, and no files (/play/<build>/<file> that reaches this server is 404). Null when it is not one: no id
  * (letters and digits, as in the build's addresses), no page, or hashes that are not its page's. */
-export function fromManifest(m: unknown): PlayBuild | null {
+export function fromManifest(m: unknown): PlayBuild | null { return builtFrom(m, pageHashes, 'the office in a browser', '/play'); }
+/** fromManifest for one of the two pages: `hashes` as its folder's are made, `what` and `at` for the log's lines. */
+export function builtFrom(m: unknown, hashes: (html: Buffer) => { scripts: string[]; styles: string[] }, what: string, at: string): PlayBuild | null {
   const x = (m && typeof m === 'object' ? m : {}) as Partial<Record<keyof PlayManifest, unknown>>;
   const list = (v: unknown): v is string[] => Array.isArray(v) && v.every((h) => typeof h === 'string');
   if (typeof x.id !== 'string' || !/^[A-Za-z0-9]{1,64}$/.test(x.id) || typeof x.html !== 'string' || !x.html || !list(x.scripts) || !list(x.styles)) {
-    log.warn('the office in a browser: the web build\'s manifest is not one, so /play is off');
+    log.warn(`${what}: the web build's manifest is not one, so ${at} is off`);
     return null;
   }
-  const html = Buffer.from(x.html, 'utf8'), h = pageHashes(html);
+  const html = Buffer.from(x.html, 'utf8'), h = hashes(html);
   if (h.scripts.join(' ') !== x.scripts.join(' ') || h.styles.join(' ') !== x.styles.join(' ')) {
-    log.warn('the office in a browser: the manifest\'s hashes are not its page\'s, so /play is off', { build: x.id });
+    log.warn(`${what}: the manifest's hashes are not its page's, so ${at} is off`, { build: x.id });
     return null;
   }
-  log.info('the office in a browser: /play serves the web build of a manifest', { build: x.id });
+  log.info(`${what}: ${at} serves the web build of a manifest`, { build: x.id });
   return { dir: null, id: x.id, html, ...h, files: new Map() };
 }
 
@@ -196,9 +204,16 @@ export function playCsp(b: PlayBuild, base: string, packs: string[] = []): strin
   ].join('; ');
 }
 
-export interface PlayDeps { office: Office; live: LiveHub; build: PlayBuild | null; limited(key: string, max: number): boolean }
+/** `build`: the app's web build (/play); `world`: the Tower's (/world, world-page.ts), of the same form. */
+export interface PlayDeps { office: Office; live: LiveHub; build: PlayBuild | null; world?: PlayBuild | null; limited(key: string, max: number): boolean }
 
 const sessionCookie = (base: string): { name: string; path: string; secure: boolean } => hostCookie(base, 'ao_play', '/play');
+/** Keeps this browser's page session, or drops it (an empty value). Over plain http (an office on this computer) the
+ * cookie is on /play only (hostCookie), so an office with the Tower sets it on /world too. */
+function keepSession(d: PlayDeps, res: ServerResponse, base: string, value: string, maxAge: number): void {
+  const c = sessionCookie(base);
+  for (const path of c.path !== '/' && d.world ? [c.path, '/world'] : [c.path]) setCookie(res, c.name, value, { path, maxAge, secure: c.secure });
+}
 const signinCookie = (base: string): { name: string; path: string; secure: boolean } => hostCookie(base, 'ao_play_signin', '/play/callback');
 
 /** The origins of the packs the office lists from elsewhere (office.packs' url and builds: a CDN), which the app
@@ -235,26 +250,45 @@ export function playLink(o: Office, build: PlayBuild | null, base: string): stri
   return pagesSignIn(o) ? '/play/signin' : o.cfg.auth.type === 'none' ? '/play' : null;
 }
 
-/** The app's own options of an address's query, as /play keeps them: "" or "?tv=1&quality=low&view=broadcast". The
- * first of a name counts, a flag that is 0, false, no or off is left out, a choice must be on its list; anything else
- * (the demo, another office or world, unknown names) is dropped. */
-export function playQuery(search: string): string {
-  const q = new URLSearchParams(search), out = new URLSearchParams();
-  const tv = q.get('tv');
+/** Whether the office has the Tower (/world, world-page.ts): a build of it, and the theme office. A club, a classroom
+ * and every other theme open in the app's page. */
+export const hasWorld = (o: Office, world: PlayBuild | null | undefined): world is PlayBuild => !!world && o.cfg.world.theme === 'office';
+
+function options(q: URLSearchParams, choices: Record<string, string[]>): URLSearchParams {
+  const out = new URLSearchParams(), tv = q.get('tv');
   if (tv !== null && !OFF.includes(tv.toLowerCase())) out.set('tv', '1');
-  for (const [name, allowed] of Object.entries(CHOICES)) {
+  for (const [name, allowed] of Object.entries(choices)) {
     const v = q.get(name);
     if (v !== null && allowed.includes(v)) out.set(name, v);
   }
-  const s = out.toString();
-  return s ? `?${s}` : '';
+  return out;
+}
+const asQuery = (q: URLSearchParams): string => { const s = q.toString(); return s ? `?${s}` : ''; };
+/** The app's own options of an address's query, as /play keeps them: "" or "?tv=1&quality=low&view=broadcast". The
+ * first of a name counts, a flag that is 0, false, no or off is left out, a choice must be on its list; anything else
+ * (the demo, another office or world, unknown names) is dropped. */
+export const playQuery = (search: string): string => asQuery(options(new URLSearchParams(search), CHOICES));
+/** The Tower's own options, as /world keeps them (playQuery's rules): tv, quality, lang, and floor, a whole number. */
+export function worldQuery(search: string): string {
+  const q = new URLSearchParams(search), out = options(q, WORLD_CHOICES), floor = q.get('floor');
+  if (floor !== null && /^-?\d{1,3}$/.test(floor) && Number(floor) >= FLOORS.least && Number(floor) <= FLOORS.most) out.set('floor', String(Number(floor)));
+  return asQuery(out);
+}
+
+/** Where a sign-in leads, from its address's options: the app's page (/play), or with go=world the Tower (/world) of an
+ * office that has it, each with its own options. `opts`: the same choice, as /play/signin takes it. */
+interface Way { world: boolean; to: string; opts: string }
+function wayOf(d: PlayDeps, search: string): Way {
+  const world = new URLSearchParams(search).get('go') === 'world' && hasWorld(d.office, d.world);
+  const opts = world ? worldQuery(search) : playQuery(search);
+  return world ? { world, to: `/world${opts}`, opts: opts ? `${opts}&go=world` : '?go=world' } : { world, to: `/play${opts}`, opts };
 }
 
 /** Answers /play requests; false for other paths. */
 export async function playRoutes(d: PlayDeps, req: IncomingMessage, res: ServerResponse, url: URL, base: string): Promise<boolean> {
   const path = url.pathname, method = req.method || 'GET';
   if (path !== '/play' && !path.startsWith('/play/')) return false;
-  const o = d.office, auth = o.cfg.auth.type;
+  const o = d.office;
   const from = rateKey(clientIp(req, o.cfg.server));
   if (d.limited('play:' + from, PLAY_PER_MINUTE)) {
     if (method === 'POST') sendJson(res, 429, { error: 'rate_limited', message: 'Too many requests. Wait a minute.' }, { 'retry-after': '60' });
@@ -273,33 +307,45 @@ export async function playRoutes(d: PlayDeps, req: IncomingMessage, res: ServerR
     return true;
   }
   if (!read) { message(d, res, 405, 'Not here', 'This address takes no such request.'); return true; }
-  // an identity provider without the pages' client (auth.web_client_id): the apps only
-  const appsOnly = auth === 'oidc' && !o.pages.on();
-  // plain http elsewhere than this computer: browsers would not run the app (and no sign-in cookie over plain http)
-  if (!browserCanRun(base) && d.build && !appsOnly) { message(d, res, 404, 'Open the office in the app', NOT_SECURE, [joinLink(d)]); return true; }
-  if (path === '/play/signin') { await signIn(d, req, res, base, from, opts); return true; }
+  if (notSecure(d, res, base, d.build || (hasWorld(o, d.world) ? d.world : null))) return true;
+  if (path === '/play/signin') { await signIn(d, req, res, base, from, wayOf(d, url.search)); return true; }
   if (path === '/play/callback') { await callback(d, req, res, url, base); return true; }
 
   const b = d.build;
   if (!b) {
+    // a server with the Tower only: the office is there
+    if (hasWorld(o, d.world) && !appsOnly(o)) { redirect(res, `/world${worldQuery(url.search)}`, 302); return true; }
     // a club or a classroom: its players, not its admin, meet this page (a hosted world before its web build is live)
     message(d, res, 404, 'Not in your browser yet', speaksAsClub(o.cfg.world.theme) ? 'This world does not open in a browser yet. Open it in the app.'
       : 'This office\'s server has no web build of the app. Open the office in the app.', [joinLink(d)]);
     return true;
   }
-  if (appsOnly) {
-    message(d, res, 404, 'Open the office in the app', 'This office signs people in through its identity provider, and the office in a browser cannot do that yet. Open the office in the app.', [joinLink(d)]);
-    return true;
-  }
+  if (noPages(d, res)) return true;
   const m = /^\/play\/([A-Za-z0-9]{1,64})(\/(.*))?$/.exec(path);
-  if (path === '/play' || path === '/play/') { await start(d, req, res, base, b, opts); return true; }
+  if (path === '/play' || path === '/play/') { await start(d, req, res, base, `/play/${b.id}/${opts}`, opts); return true; }
   if (!m) { message(d, res, 404, 'Not found', 'There is nothing at this address.', [['Open the office', '/play']]); return true; }
   const [, id, slash, name] = m;
-  if (name) { await file(d, req, res, base, b, id, name); return true; }
+  if (name) { await buildFile(d, req, res, base, b, id, name); return true; }
   // the page: of this build only (a page of an older build goes to the new one), with the slash its files need
   if (id !== b.id || !slash) { redirect(res, id === b.id ? `/play/${b.id}/${opts}` : `/play${opts}`, 302); return true; }
   if (pagesSignIn(o) && !(await sessionOf(d, req, base)).may) { redirect(res, `/play${opts}`, 302); return true; }
   sendHtml(res, 200, b.html.toString('utf8'), playCsp(b, base, packOrigins(o)), { 'cross-origin-opener-policy': 'same-origin' });
+  return true;
+}
+
+/** An identity provider without the pages' client (auth.web_client_id): the apps only. */
+const appsOnly = (o: Office): boolean => o.cfg.auth.type === 'oidc' && !o.pages.on();
+/** Plain http elsewhere than this computer: browsers would not run a build there (and no sign-in cookie goes over plain
+ * http). True when that is so, and answered. */
+export function notSecure(d: PlayDeps, res: ServerResponse, base: string, build: PlayBuild | null | undefined): boolean {
+  if (browserCanRun(base) || !build || appsOnly(d.office)) return false;
+  message(d, res, 404, 'Open the office in the app', NOT_SECURE, [joinLink(d)]);
+  return true;
+}
+/** An office whose pages sign nobody in (appsOnly). True when that is so, and answered. */
+export function noPages(d: PlayDeps, res: ServerResponse): boolean {
+  if (!appsOnly(d.office)) return false;
+  message(d, res, 404, 'Open the office in the app', 'This office signs people in through its identity provider, and the office in a browser cannot do that yet. Open the office in the app.', [joinLink(d)]);
   return true;
 }
 
@@ -318,26 +364,26 @@ function guard(d: PlayDeps, req: IncomingMessage, base: string): string | null {
 /** This browser's page session: `s` when it is signed in (with auth github; with oidc `may` says it); `down` when the
  * sign-in service (GitHub, or the identity provider) did not answer whether the person may still sign in and the last
  * answer is over a day old (the sign-in is kept: no token now, the app says why); `may`: either (the page and its
- * files, which hold nothing of the office's). */
-async function sessionOf(d: PlayDeps, req: IncomingMessage, base: string): Promise<{ had: boolean; s: PageSession | null; down: boolean; may: boolean }> {
+ * files, which hold nothing of the office's). `ask` false: without a question to GitHub (pageCheck). */
+export async function sessionOf(d: PlayDeps, req: IncomingMessage, base: string, ask = true): Promise<{ had: boolean; s: PageSession | null; down: boolean; may: boolean }> {
   const v = cookies(req)[sessionCookie(base).name];
   if (v && d.office.cfg.auth.type === 'oidc') {
     const r = await d.office.pages.check('play', v);
     return { had: true, s: null, down: r === 'unknown', may: !!r };
   }
-  const r = v ? await d.office.issuer.pageCheck(WEB_PAGE, v) : null;
+  const r = v ? await d.office.issuer.pageCheck(WEB_PAGE, v, ask) : null;
   const s = r === 'unknown' ? null : r, down = r === 'unknown';
   return { had: !!v, s, down, may: !!s || down };
 }
 type PageSession = NonNullable<Awaited<ReturnType<Office['issuer']['pageSession']>>>;
 
-/** /play: on to this build's app when the browser may open it; else the page to sign in from (and a cookie of a
- * sign-in that has ended is dropped: the page says so). */
-async function start(d: PlayDeps, req: IncomingMessage, res: ServerResponse, base: string, b: PlayBuild, opts: string): Promise<void> {
-  if (!pagesSignIn(d.office)) { redirect(res, `/play/${b.id}/${opts}`, 302); return; }
+/** /play (and /world): on to the page of this build (`page`) when the browser may open it; else the page to sign in from,
+ * with the sign-in's options `opts` (and a cookie of a sign-in that has ended is dropped: the page says so). */
+export async function start(d: PlayDeps, req: IncomingMessage, res: ServerResponse, base: string, page: string, opts: string): Promise<void> {
+  if (!pagesSignIn(d.office)) { redirect(res, page, 302); return; }
   const { had, may } = await sessionOf(d, req, base);
-  if (may) { redirect(res, `/play/${b.id}/${opts}`, 302); return; }
-  if (had) { const c = sessionCookie(base); setCookie(res, c.name, '', { path: c.path, maxAge: 0, secure: c.secure }); }
+  if (may) { redirect(res, page, 302); return; }
+  if (had) keepSession(d, res, base, '', 0);
   const n = nonce(), office = d.office.cfg.office.name, gh = d.office.cfg.auth.type === 'github';
   sendHtml(res, 200, shell({
     nonce: n, title: `Open ${nameIn(office)} in your browser`, look: 'site', body: `${brandLine(brandText(d.office.cfg))}
@@ -352,11 +398,13 @@ ${had ? '<p class="note bad">Your sign-in has ended. Sign in again.</p>' : ''}
 /** One of the build's files. A browser keeps it a year (its address changes with the build); with auth github only a
  * signed-in browser gets it (and no shared cache keeps it). Brotli or gzip as the browser takes them; a browser that
  * takes neither gets the file unpacked as it goes. */
-async function file(d: PlayDeps, req: IncomingMessage, res: ServerResponse, base: string, b: PlayBuild, id: string, name: string): Promise<void> {
+export async function buildFile(d: PlayDeps, req: IncomingMessage, res: ServerResponse, base: string, b: PlayBuild, id: string, name: string): Promise<void> {
   const f = id === b.id ? b.files.get(name) : undefined;
   if (!f) { sendJson(res, 404, { error: 'not_found', message: 'No such file in this build. Reload the page.' }); return; }
   const signed = pagesSignIn(d.office);
-  if (signed && !(await sessionOf(d, req, base)).may) { sendJson(res, 401, { error: 'signed_out', message: 'Sign in again.' }); return; }
+  // as the office knows the sign-in: the Tower asks for two hundred files at once, and while GitHub is slow or down each
+  // of them would wait for a question of its own. The page itself asks, and so does each token.
+  if (signed && !(await sessionOf(d, req, base, false)).may) { sendJson(res, 401, { error: 'signed_out', message: 'Sign in again.' }); return; }
   const takes = accepted(String(req.headers['accept-encoding'] || ''));
   const v = f.variants;
   const enc: Encoding | null = v.br && takes.has('br') ? 'br' : v.gzip && takes.has('gzip') ? 'gzip' : v.identity ? 'identity' : null;
@@ -393,10 +441,14 @@ export function accepted(header: string): Set<string> {
 
 // ---- sign-in (auth.type github: the office's own sign-in; oidc with web_client_id: the provider's, rp.ts) ----
 
-async function signIn(d: PlayDeps, req: IncomingMessage, res: ServerResponse, base: string, from: string, opts: string): Promise<void> {
-  if (!pagesSignIn(d.office)) { redirect(res, `/play${opts}`, 302); return; }
-  if (!d.build) { redirect(res, `/play${opts}`, 302); return; }
-  if ((await sessionOf(d, req, base)).may) { redirect(res, `/play${opts}`, 303); return; }
+async function signIn(d: PlayDeps, req: IncomingMessage, res: ServerResponse, base: string, from: string, way: Way): Promise<void> {
+  if (!pagesSignIn(d.office) || !(way.world || d.build)) { redirect(res, way.to, 302); return; }
+  if ((await sessionOf(d, req, base)).may) {
+    // signed in before the office had the Tower, over plain http: its cookie goes on /world too
+    if (way.world && !base.startsWith('https:')) keepSession(d, res, base, cookies(req)[sessionCookie(base).name] || '', PAGE_SESSION_S);
+    redirect(res, way.to, 303);
+    return;
+  }
   if (d.limited('playin:' + from, 30)) { message(d, res, 429, 'Too many sign-ins', 'Too many sign-ins from here. Wait a minute and try again.', [], { 'retry-after': '60' }); return; }
   // PKCE, a state and the address's own options, kept in a cookie of this browser until it comes back from the sign-in
   const verifier = random(32), state = random(18), c = signinCookie(base);
@@ -405,7 +457,7 @@ async function signIn(d: PlayDeps, req: IncomingMessage, res: ServerResponse, ba
     try { to = await d.office.pages.authorizeUrl('play', base, state, verifier); }
     catch (e) {
       log.warn('the office in a browser: the identity provider did not answer', { error: errMsg(e) });
-      return message(d, res, 503, 'The sign-in did not start', 'The sign-in service did not answer. Try again in a minute.', [['Try again', `/play/signin${opts}`], joinLink(d)], { 'retry-after': '60' });
+      return message(d, res, 503, 'The sign-in did not start', 'The sign-in service did not answer. Try again in a minute.', [['Try again', `/play/signin${way.opts}`], joinLink(d)], { 'retry-after': '60' });
     }
   } else {
     to = `/oauth/authorize?${new URLSearchParams({
@@ -413,7 +465,7 @@ async function signIn(d: PlayDeps, req: IncomingMessage, res: ServerResponse, ba
       state, code_challenge: sha256(verifier), code_challenge_method: 'S256',
     })}`;
   }
-  setCookie(res, c.name, `${state}.${verifier}.${opts.slice(1)}`, { path: c.path, maxAge: SIGNIN_TTL_S, secure: c.secure });
+  setCookie(res, c.name, `${state}.${verifier}.${way.opts.slice(1)}`, { path: c.path, maxAge: SIGNIN_TTL_S, secure: c.secure });
   redirect(res, to, 302);
 }
 
@@ -422,8 +474,8 @@ async function callback(d: PlayDeps, req: IncomingMessage, res: ServerResponse, 
   const c = signinCookie(base), kept = cookies(req)[c.name] || '';
   setCookie(res, c.name, '', { path: c.path, maxAge: 0, secure: c.secure });
   const [state, verifier, wanted = ''] = kept.split('.');
-  const opts = playQuery(wanted), q = url.searchParams;
-  const again: Array<[string, string]> = [['Sign in again', `/play/signin${opts}`], joinLink(d)];
+  const way = wayOf(d, wanted), q = url.searchParams;
+  const again: Array<[string, string]> = [['Sign in again', `/play/signin${way.opts}`], joinLink(d)];
   const ours = !!state && !!verifier && safeEqual(state, q.get('state') || '');
   if (!ours) return message(d, res, 400, 'The sign-in did not go through', 'This sign-in was started in another browser, or it is too old.', again);
   // RFC 9207: the answer names its sign-in service (the office itself, or the identity provider)
@@ -435,17 +487,15 @@ async function callback(d: PlayDeps, req: IncomingMessage, res: ServerResponse, 
     try { r = await d.office.pages.finish('play', base, q.get('code') || '', verifier); }
     catch (e) { log.warn('the office in a browser: the sign-in failed', { error: errMsg(e) }); return message(d, res, 500, 'The sign-in did not go through', 'Something went wrong. Try again.', again); }
     if ('error' in r) return message(d, res, 400, 'The sign-in did not go through', r.error, again);
-    const s = sessionCookie(base);
-    setCookie(res, s.name, r.cookie, { path: s.path, maxAge: PAGE_SESSION_S, secure: s.secure });
-    return redirect(res, `/play${opts}`);
+    keepSession(d, res, base, r.cookie, PAGE_SESSION_S);
+    return redirect(res, way.to);
   }
   let r: Awaited<ReturnType<Office['issuer']['pageSignIn']>>;
   try { r = await d.office.issuer.pageSignIn(WEB_PAGE, q.get('code') || '', `${base}/play/callback`, verifier); }
   catch (e) { log.warn('the office in a browser: the sign-in failed', { error: errMsg(e) }); return message(d, res, 500, 'The sign-in did not go through', 'Something went wrong. Try again.', again); }
   if ('error' in r) return message(d, res, 400, 'The sign-in did not go through', r.error, again);
-  const s = sessionCookie(base);
-  setCookie(res, s.name, r.cookie, { path: s.path, maxAge: WEB_PAGE.maxAgeS, secure: s.secure });
-  redirect(res, `/play${opts}`);
+  keepSession(d, res, base, r.cookie, WEB_PAGE.maxAgeS);
+  redirect(res, way.to);
 }
 
 /** POST /play/token: an access token for the app, from this browser's page session (the answer is the only place it
@@ -479,16 +529,16 @@ async function signOut(d: PlayDeps, req: IncomingMessage, res: ServerResponse, b
     const family = await d.office.pages.end('play', v);
     if (family) sockets = d.live.endFamily(family);
   }
-  setCookie(res, c.name, '', { path: c.path, maxAge: 0, secure: c.secure });
+  keepSession(d, res, base, '', 0);
   if (v) log.info('the office in a browser: signed out', { sockets });
   sendJson(res, 200, { ok: true });
 }
 
 /** The way back to the office's own page (/join). A hosted world's is no invite: its people are kept at its hub, which
  * has the invite link (pages.ts joinPage). */
-const joinLink = (d: PlayDeps): [string, string] => [d.office.runtime.peoplePage?.() ? 'Start page' : 'Invite page', '/join'];
+export const joinLink = (d: PlayDeps): [string, string] => [d.office.runtime.peoplePage?.() ? 'Start page' : 'Invite page', '/join'];
 
-function message(d: PlayDeps, res: ServerResponse, status: number, title: string, text: string, links: Array<[string, string]> = [], headers: Record<string, string> = {}): void {
+export function message(d: PlayDeps, res: ServerResponse, status: number, title: string, text: string, links: Array<[string, string]> = [], headers: Record<string, string> = {}): void {
   const n = nonce();
   sendHtml(res, status, messagePage({ nonce: n, title, text, links, bad: status >= 400, brand: brandText(d.office.cfg) }), pageCsp(n), headers);
 }

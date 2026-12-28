@@ -39,6 +39,8 @@ static func _id_ok(id: String) -> bool:
 static func _valid(page: Dictionary, id: String) -> bool:
 	if page.get("version") != 1 or page.get("id") != id or not _id_ok(id) or not page.get("evening") is bool:
 		return false
+	if page.has("squishies") and not Squishies.valid(page.squishies):
+		return false
 	for key: String in ["title", "player"]:
 		if not page.get(key) is String or String(page[key]).is_empty() or clean(page[key], LIMIT if key == "title" else 18) != page[key]:
 			return false
@@ -86,11 +88,11 @@ func next_title() -> String:
 	var taken := {}
 	for page in pages():
 		taken[page["title"]] = true
-	var candidate := TITLE
+	var candidate := Hebrew.say(TITLE)
 	var index := 1
 	while taken.has(candidate):
 		index += 1
-		candidate = "%s %d" % [TITLE, index]
+		candidate = "%s %d" % [Hebrew.say(TITLE), index]
 	return candidate
 
 
@@ -137,7 +139,7 @@ static func stars(page: Dictionary) -> int:
 
 static func stars_text(page: Dictionary) -> String:
 	var total := stars(page)
-	return "1 star" if total == 1 else "%d stars" % total
+	return Hebrew.say("1 star") if total == 1 else Hebrew.say("%d stars") % total
 
 
 ## Derive the local world from the bundled classroom, keeping its child-only theme, navigation and actions.
@@ -166,6 +168,15 @@ static func snapshot_for(page: Dictionary) -> Dictionary:
 	data["tasks"] = {"date": Time.get_date_string_from_system(), "today": []}
 	# Garden stars span all rounds. Keep them separate from daily, teacher-checked scores.
 	data["scores"][viewer].erase("stars")
+	var shelf := Squishies.fresh()
+	if Squishies.valid(page.get("squishies")):
+		shelf.owned = page.squishies.owned.duplicate()
+		shelf.sealed = page.squishies.sealed
+	data.shop.squishies = shelf
+	# Garden stars are never spent. Each new star also earns two local coins.
+	var balance: Dictionary = data.scores[viewer]
+	balance.coins = maxi(0, int(balance.coins) + stars(page) * Squishies.PER_STAR - Squishies.paid(shelf))
+	balance.spent = int(balance.get("spent", 0)) + Squishies.paid(shelf)
 	apply_progress(data, page)
 	return data
 

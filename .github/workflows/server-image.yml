@@ -4,6 +4,7 @@
 # The image carries the app's web build from the same commit (the office in a browser): the web job exports it once
 # (Godot, its web templates, a fresh import), and the image builds and the browser test take it from there. The
 # browser test (server/test/play.e2e.ts) opens the invite page in headless Chrome, signs in and checks the office.
+# The Tower (/world) needs no job of its own: the Dockerfile packs it from web/public with plain node.
 # Publishing is off. The publish job runs only when the repository variable PUBLISH_IMAGE is 'true' and the run is a
 # push to main or a version tag (v*): it then pushes ghcr.io/<owner>/agentontheboard-server. The variable stays
 # unset until the launch. Every other job reads the repository only.
@@ -13,9 +14,9 @@ on:
   push:
     branches: ["main", "office-native"]
     tags: ["v*"]
-    paths: ["server/**", "spec/v0/**", "client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", ".github/workflows/server-image.yml"]
+    paths: ["server/**", "spec/v0/**", "web/public/**", "web/tools/pack.mjs", "client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", ".github/workflows/server-image.yml"]
   pull_request:
-    paths: ["server/**", "spec/v0/**", "client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", ".github/workflows/server-image.yml"]
+    paths: ["server/**", "spec/v0/**", "web/public/**", "web/tools/pack.mjs", "client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", ".github/workflows/server-image.yml"]
 
 permissions:
   contents: read

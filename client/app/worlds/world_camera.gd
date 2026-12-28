@@ -137,7 +137,7 @@ func next_view() -> String:
 ## The name of the view now, for people.
 func view_name(id := "") -> String:
 	var v := view_id if id.is_empty() else id
-	return String(view_names.get(v, v.capitalize()))
+	return Hebrew.say(String(view_names.get(v, v.capitalize())))
 
 
 ## The framing for this screen: TV mode as the office's (the whole ground, fitted); otherwise the view, with its phone

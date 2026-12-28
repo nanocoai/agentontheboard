@@ -13,6 +13,7 @@ import { levelOf } from './rules/balances.ts';
 import { packList } from './packs.ts';
 import { activityOn } from './activity/activity.ts';
 import { GAME_MASTER } from './board/board.ts';
+import { SQUISHY_ACTIONS, SQUISHY_COUNT, SQUISHY_PRICE, shelfFor } from './squishies.ts';
 import { worldDoc, sportDoc, activityDoc } from './activity/feed.ts';
 import { nameIn, sentenceLineText, sentenceLinesText } from './one-line.ts';
 
@@ -21,7 +22,7 @@ export interface FeedCtx { office: Office; viewer: Viewer; base: string; now: nu
 
 const FEED_SET = new Set<string>(FEED_KINDS);
 export const ACTIONS_BY_FEATURE: Record<string, string[]> = {
-  shop: ['buy', 'wear', 'unwear', 'show', 'hide', 'donate'],
+  shop: ['buy', 'wear', 'unwear', 'show', 'hide', 'donate', ...SQUISHY_ACTIONS],
   collectibles: ['buy_collectible'],
   focus_rooms: ['rent_room'],
   hello: ['hello'],
@@ -30,10 +31,13 @@ export const ACTIONS_BY_FEATURE: Record<string, string[]> = {
   whats_new: ['request'],
   ask_why: ['ask_why'],
   matches: ['challenge', 'accept', 'decline', 'match_result', 'practice', 'play_now'],
+  flight: ['launch'],
 };
 /** Actions that spend coins: an agent viewer never does them (agents watch the office; only people buy). */
-export const SPEND_ACTIONS = new Set(['buy', 'buy_collectible', 'donate', 'rent_room', 'hello', 'challenge', 'accept']);
-export const FEATURES = ['shop', 'collectibles', 'matches', 'focus_rooms', 'smack', 'hello', 'claps', 'replies', 'whats_new', 'ask_why'] as const;
+export const SPEND_ACTIONS = new Set(['buy', 'buy_squishy', 'buy_collectible', 'donate', 'rent_room', 'hello', 'challenge', 'accept']);
+/** Actions an agent viewer is not offered: those that spend coins, and the flight's button (only people fly). */
+const PEOPLE_ACTIONS: ReadonlySet<string> = new Set([...SPEND_ACTIONS, 'launch']);
+export const FEATURES = ['shop', 'collectibles', 'matches', 'focus_rooms', 'smack', 'hello', 'claps', 'replies', 'whats_new', 'ask_why', 'flight', 'walk'] as const;
 /** Features a sport world (the sport preset) has off unless its office.yaml turns them on: Ask why answers about work
  *  (rules/why.ts: merges, reviews, tasks); a sport world's own answers are still to come. */
 const SPORT_OFF: ReadonlySet<string> = new Set(['ask_why']);
@@ -45,10 +49,14 @@ const OFF_UNLESS_NAMED: ReadonlySet<string> = new Set(['messages']);
  *  (client/demo/school.json): cards to collect, games between people, focus rooms, smacks and Ask why are an office's or
  *  a club's, not a class's. */
 const SCHOOL_OFF: ReadonlySet<string> = new Set(['collectibles', 'matches', 'focus_rooms', 'smack', 'ask_why']);
+/** Features of the Tower, the office in a browser: the flight (flight.ts) and walking together (walk.ts). The other
+ *  worlds have them off unless their office.yaml turns them on: no page there shows them yet. */
+const TOWER: ReadonlySet<string> = new Set(['flight', 'walk']);
 export function featureOn(office: Office, f: string): boolean {
   const set = office.cfg.office.features?.[f];
   if (OFF_UNLESS_NAMED.has(f)) return set === true;
   if (set !== undefined) return set !== false;
+  if (TOWER.has(f)) return office.cfg.world.theme === 'office';
   if (SPORT_OFF.has(f) && office.cfg.rules.preset === 'sport') return false;
   return !(SCHOOL_OFF.has(f) && office.cfg.world.theme === 'school');
 }
@@ -61,7 +69,8 @@ export function viewerDoc(ctx: FeedCtx): Doc | undefined {
   const v = ctx.viewer;
   if (!v.person) return undefined;
   const agent = ctx.office.cfg.people.find((p) => p.id === v.person)?.kind === 'agent';
-  const can = v.member ? Object.entries(ACTIONS_BY_FEATURE).filter(([f]) => featureOn(ctx.office, f)).flatMap(([, a]) => a).filter((a) => !(agent && SPEND_ACTIONS.has(a)))
+  const can = v.member ? Object.entries(ACTIONS_BY_FEATURE).filter(([f]) => featureOn(ctx.office, f)).flatMap(([, a]) => a).filter((a) => !(agent && PEOPLE_ACTIONS.has(a)))
+    .filter(a => !SQUISHY_ACTIONS.includes(a) || (ctx.office.cfg.world.theme === 'school' && !agent))
     .filter((a) => ctx.office.worldMatches.can(a, v.person!, v.admin)) : [];
   return { person: v.person, roles: [v.member ? 'member' : 'guest', ...(v.admin ? ['admin'] : [])], can };
 }
@@ -82,13 +91,13 @@ function officeDoc(ctx: FeedCtx): Doc {
       ? { ...o.layout, ref: 'default:studio', preferred_ref: o.layout.ref } : o.layout,
     packs: packList(cfg, ctx.base),
     levels: cfg.rules.levels.map((l) => ({ xp: l.xp, name: l.name })),
-    currency: o.currency, features, links: o.links, rules: rulesDoc(cfg),
+    currency: o.currency, features, links: o.links, rules: rulesDoc(cfg, features.flight),
   });
 }
 
-/** office.rules: what pays, what waiting costs, the gifts, the office levels and the presence windows, in the words
- * of the config. */
-export function rulesDoc(cfg: OfficeConfig): Doc {
+/** office.rules: what pays, what waiting costs, the gifts, the office levels, the presence windows and, where the office
+ * flies, the flight's numbers, in the words of the config. */
+export function rulesDoc(cfg: OfficeConfig, flight = false): Doc {
   const r = cfg.rules;
   const earn = Object.entries(r.earn).filter(([, e]) => e.enabled !== false).map(([id, e]) => clean({
     id, on: e.on, to: e.to === 'author' ? 'author' : undefined,
@@ -107,6 +116,7 @@ export function rulesDoc(cfg: OfficeConfig): Doc {
     office_levels: r.office_levels.levels.map((l) => ({ score: l.score, name: l.name })),
     presence: { working_minutes: r.presence.working_minutes, around_minutes: r.presence.around_minutes, away_hours: r.presence.away_hours },
     sport: sportDoc(cfg),
+    flight: flight ? { ...r.flight } : undefined,
   });
 }
 
@@ -224,7 +234,7 @@ function scoresDoc(ctx: FeedCtx): Doc {
   const stats = o.worldMatches.statsAll(ctx.now);
   for (const [p, b] of o.balances(ctx.now)) {
     out[p] = clean({
-      xp: b.xp, coins: b.coins, level: b.level, earned: b.earned, penalties: b.penalties, gifts: Math.max(0, b.gifts), spent: b.spent, stats: stats.get(p),
+      xp: b.xp, coins: b.coins, level: b.level, earned: b.earned, penalties: b.penalties, gifts: Math.max(0, b.gifts), spent: b.spent, week: b.week, stats: stats.get(p),
       history: b.history.map((h) => {
         const readable = !h.source || o.canRead(ctx.viewer, h.source, h.scope);
         const ev = h.event && seqOf.has(h.event) ? 'e' + seqOf.get(h.event) : undefined;
@@ -335,7 +345,10 @@ function shopDoc(ctx: FeedCtx): Doc {
     return clean({ id: u.id, item: u.item, name: u.name, goal: u.goal, funded: Number(f?.funded || 0), done: f?.done_at ? true : undefined, donors: donors.get(u.id) });
   });
   const d = cfg.shop.desk;
+  const toys = cfg.world.theme === 'school' && me && ctx.viewer.member && featureOn(o, 'shop')
+    && cfg.people.some(p => p.id === me && p.kind !== 'agent');
   return {
+    ...(toys ? { squishies: { price: SQUISHY_PRICE, size: SQUISHY_COUNT, ...shelfFor(o.store, me) } } : {}),
     tabs: cfg.shop.tabs.map((t) => clean({ id: t.id, name: t.name, icon: t.icon })), catalog, inventory, upgrades,
     desk: clean({ spots: d.spots, big_spots: d.big_spots, big_desks: d.big_desks, floor_spots: d.floor_spots, shelf_spots: d.shelf_spots }), room_days_max: cfg.shop.rooms.max_days_ahead,
   };
@@ -434,6 +447,7 @@ export function section(ctx: FeedCtx, s: Section): unknown {
     case 'live': return liveDoc(ctx);
     case 'activity': return activityDoc(ctx.office, ctx.now, ctx.viewer);
     case 'game_master': return ctx.office.gm.doc(ctx.now);
+    case 'flight': return ctx.office.flight.doc(ctx.viewer, ctx.now);
   }
 }
 
@@ -442,14 +456,18 @@ function sends(o: Office, s: Section): boolean {
   switch (s) {
     case 'activity': return activityOn(o);
     case 'game_master': return o.gm.on();
+    case 'flight': return o.flight.shows();
     case 'shop': case 'collectibles': case 'matches': case 'whats_new': return featureOn(o, s);
     case 'rooms': return featureOn(o, 'focus_rooms');
     default: return true;
   }
 }
 
+/** The whole feed. As before every read, a flight whose time came takes off first (flight.ts settle), so that what is
+ *  sent has it, and its cursor too. */
 export function snapshot(ctx: FeedCtx): Doc {
   const o = ctx.office;
+  o.flight.settle(ctx.now);
   const doc: Doc = { spec: SPEC, generated_at: iso(ctx.now), cursor: o.cursor() };
   const v = viewerDoc(ctx);
   if (v) doc.viewer = v;
@@ -471,6 +489,7 @@ const DELTA_MAX_EVENTS = 500, DELTA_MAX_CHANGES = 2000;
 
 /** What changed since a cursor, as a live `feed` message; null when nothing did; `full` when the cursor is too old. */
 export function delta(ctx: FeedCtx, cursor: string): Doc | null {
+  ctx.office.flight.settle(ctx.now);
   const o = ctx.office, c = parseCursor(cursor), now = o.cursor();
   if (!c) return { t: 'feed', cursor: now, full: snapshot(ctx) };
   // a cursor from the future, or too far behind to be worth a delta (or made up, like "<v>.0"): the snapshot, so a
@@ -491,6 +510,7 @@ export function delta(ctx: FeedCtx, cursor: string): Doc | null {
 }
 
 export function etag(ctx: FeedCtx): string {
+  ctx.office.flight.settle(ctx.now);
   return '"' + createHash('sha1').update(`${ctx.viewer.person}|${ctx.viewer.admin}|${ctx.office.cursor()}|${ctx.office.cfg.hash}|${ctx.base}`).digest('hex').slice(0, 24) + '"';
 }
 

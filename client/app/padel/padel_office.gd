@@ -105,7 +105,7 @@ static func friendly() -> bool:
 
 ## A challenge's stake, as its mark, its row and the TV say it: "20 ¢ each", or a game without a bet.
 static func stake_text(stake: int) -> String:
-	return "%d %s each" % [stake, Ui.coin_symbol()] if stake > 0 else "a friendly game"
+	return Hebrew.say("%d %s each") % [stake, Ui.coin_symbol()] if stake > 0 else Hebrew.say("a friendly game")
 
 
 ## Challenges still in play (open or accepted), newest first.
@@ -174,15 +174,17 @@ static func agent_name(p: String) -> String:
 ## The reference game's short ages: "4 min", "3h".
 static func ago(seconds: float) -> String:
 	var m := maxi(0, roundi(seconds / 60.0))
-	return "%d min" % m if m < 60 else "%dh" % roundi(m / 60.0)
+	return Hebrew.say("%d min") % m if m < 60 else Hebrew.say("%dh") % roundi(m / 60.0)
 
 
 ## How long ago, in a sentence: "just now", "4 min ago", "3h ago".
 static func when(seconds: float) -> String:
-	return "just now" if seconds < 30.0 else ago(seconds) + " ago"
+	return Hebrew.say("just now") if seconds < 30.0 else Hebrew.pick("%s ago", "לפני %s") % ago(seconds)
 
 
 static func plural(n: int, word: String) -> String:
+	if Hebrew.enabled and word == "wait":
+		return "בקשה אחת" if n == 1 else "%d בקשות" % n
 	return "%d %s%s" % [n, word, "" if n == 1 else "s"]
 
 
@@ -193,14 +195,14 @@ static func sign_text(me: String) -> String:
 		return "🎾 Padel · tap the court"
 	var n := waits_on(me)
 	if n > 0:
-		return "🔒 Answer %s to unlock padel" % plural(n, "wait")
+		return Hebrew.say("🔒 Answer %s to unlock padel") % plural(n, "wait")
 	var c := my_match(me)
 	if c.is_empty():
 		return WorldWords.of("🎾 Tap the court to challenge")
 	if String(c.get("state", "")) == "accepted":
-		return WorldWords.sentence("🎾 Your match vs %s is on · tap to play" % WorldWords.name_in(
+		return WorldWords.sentence(Hebrew.say("🎾 Your match vs %s is on · tap to play") % WorldWords.name_in(
 			who(String(c.get("to", "")) if String(c.get("from", "")) == me else String(c.get("from", "")))))
-	return WorldWords.sentence("👻 Your ghost match vs %s is ready · tap to play" % WorldWords.name_in(agent_name(String(c.get("to", "")))))
+	return WorldWords.sentence(Hebrew.say("👻 Your ghost match vs %s is ready · tap to play") % WorldWords.name_in(agent_name(String(c.get("to", "")))))
 
 
 ## A challenge of the viewer's that they can play now: an accepted one, or theirs that nobody answered (ghost_ok). {}
@@ -221,13 +223,13 @@ static func bubble(c: Dictionary, me: String) -> Dictionary:
 	var b := String(c.get("to", ""))
 	var stake := int(c.get("stake", 0))
 	if String(c.get("state", "")) == "accepted":
-		return {"text": WorldWords.sentence("🎾 vs %s · match on" % WorldWords.name_in(who(a))), "small": "", "kind": "accepted"}
+		return {"text": WorldWords.sentence(Hebrew.say("🎾 vs %s · match on") % WorldWords.name_in(who(a))), "small": "", "kind": "accepted"}
 	if b == me:
-		return {"text": WorldWords.sentence("🎾 %s challenged you" % WorldWords.name_in(who(a))),
+		return {"text": WorldWords.sentence(Hebrew.say("🎾 %s challenged you") % WorldWords.name_in(who(a))),
 			"small": "%d %s" % [stake, Ui.coin_symbol()] if stake > 0 else stake_text(0), "kind": ""}
 	if a == me and ghost_ok(c):
 		return {"text": "👻 ghost match ready", "small": agent_name(b), "kind": "ghost"}
-	return {"text": WorldWords.sentence("🎾 challenged by %s" % WorldWords.name_in(who(a))), "small": stake_text(stake), "kind": ""}
+	return {"text": WorldWords.sentence(Hebrew.say("🎾 challenged by %s") % WorldWords.name_in(who(a))), "small": stake_text(stake), "kind": ""}
 
 
 ## The courtside TV's lines, newest first: the last 3 results, 3 challenges in play, 2 open review debts and the
@@ -252,11 +254,11 @@ static func tv_lines() -> Array:
 			sub += WorldWords.of(" · ghost match vs %s's AI", [WorldWords.name_in(agent_name(l))])
 		sub += " · " + when(now - Feed.parse_time(String(res.get("at", ""))))
 		var score := String(res.get("score", ""))
-		out.append({"icon": "👻" if ghost else "🏆", "text": WorldWords.sentence("%s beat %s%s" % [WorldWords.name_in(who(String(res.get("winner", "")))), WorldWords.name_in(who(l)),
+		out.append({"icon": "👻" if ghost else "🏆", "text": WorldWords.sentence(Hebrew.say("%s beat %s%s") % [WorldWords.name_in(who(String(res.get("winner", "")))), WorldWords.name_in(who(l)),
 			" " + score if not score.is_empty() else ""]), "sub": sub, "colour": CROWN})
 	for c: Dictionary in challenges().slice(0, 3):
-		var state := "match on" if String(c.get("state", "")) == "accepted" else \
-			("ghost match ready" if ghost_ok(c) else "waiting " + ago(now - Feed.parse_time(String(c.get("at", "")))))
+		var state := Hebrew.say("match on") if String(c.get("state", "")) == "accepted" else \
+			(Hebrew.say("ghost match ready") if ghost_ok(c) else Hebrew.say("waiting ") + ago(now - Feed.parse_time(String(c.get("at", "")))))
 		out.append({"icon": "🎾", "text": WorldWords.sentence("%s → %s" % [WorldWords.name_in(who(String(c.get("from", "")))), WorldWords.name_in(who(String(c.get("to", ""))))]),
 			"sub": "%s · %s" % [stake_text(int(c.get("stake", 0))), state], "colour": LIME})
 	var owes: Array = (m.get("owes", []) as Array).filter(func(o: Variant) -> bool: return typeof(o) == TYPE_DICTIONARY)
@@ -270,12 +272,12 @@ static func tv_lines() -> Array:
 		var title := String((pr as Dictionary).get("title", "")) if typeof(pr) == TYPE_DICTIONARY else ""
 		# the pull request's title is isolated as a name is: the line keeps its own direction
 		out.append({"icon": "📝", "text": WorldWords.of("%s owes %s a review", [WorldWords.name_in(who(String(o.get("person", "")))), WorldWords.name_in(who(String(o.get("to", ""))))]),
-			"sub": WorldWords.sentence("%s%s left%s" % [WorldWords.name_in(title) + " · " if not title.is_empty() else "", ago(until - now),
+			"sub": WorldWords.sentence(Hebrew.say("%s%s left%s") % [WorldWords.name_in(title) + " · " if not title.is_empty() else "", ago(until - now),
 				" · +%d %s" % [reward, coin] if pays else ""]), "colour": DEBT})
 	for o: Dictionary in owes:
 		if String(o.get("state", "")) == "paid":
 			out.append({"icon": "✅", "text": WorldWords.of("%s reviewed %s's PR", [WorldWords.name_in(who(String(o.get("person", "")))), WorldWords.name_in(who(String(o.get("to", ""))))]),
-				"sub": ("+%d %s · " % [reward, coin] if pays else "") + "debt paid", "colour": ACCEPTED})
+				"sub": ("+%d %s · " % [reward, coin] if pays else "") + Hebrew.say("debt paid"), "colour": ACCEPTED})
 			break
 	return out.slice(0, 5)
 
@@ -381,7 +383,7 @@ func refresh() -> void:
 	_tag = ""
 	if cp != null:
 		_tag_pos = (cp as Vector3) + Vector3(0, CROWN_Y + 0.62, 0)
-		_tag = "👑 Padel champion · %dh left" % maxi(1, roundi((float(champ.until) - Feed.now()) / 3600.0))
+		_tag = Hebrew.say("👑 Padel champion · %dh left") % maxi(1, roundi((float(champ.until) - Feed.now()) / 3600.0))
 		_crown.set_meta("at", cp)
 	var text := sign_text(me) if on else ""
 	if text != _sign_key:
@@ -751,7 +753,7 @@ func _lower_third() -> void:
 	var champ := champion()
 	var label := "🎾 PADEL"
 	var line := WorldWords.sentence("%s %s · %s" % [_lower.icon, _lower.text, _lower.sub])
-	var crown := WorldWords.sentence("👑 %s is champion" % WorldWords.name_in(who(String(champ.id)))) if not champ.is_empty() else ""
+	var crown := WorldWords.sentence(Hebrew.say("👑 %s is champion") % WorldWords.name_in(who(String(champ.id)))) if not champ.is_empty() else ""
 	var fs := 18
 	var w0 := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 28.0
 	var w1 := _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -959,7 +961,7 @@ func _challenged(c: Dictionary, me: String) -> Array[String]:
 	var coin := Ui.coin_symbol()
 	var names := [WorldWords.name_in(agent_name(a)), WorldWords.name_in(agent_name(me))]
 	var later := [int(r.ghost_after_minutes), WorldWords.name_in(who(a))]
-	return [WorldWords.sentence("🎾 %s challenged you to padel" % WorldWords.name_in(who(a))),
+	return [WorldWords.sentence(Hebrew.say("🎾 %s challenged you to padel") % WorldWords.name_in(who(a))),
 		WorldWords.of("%s vs %s · %d %s each, winner takes %d. Loser reviews the winner's PR within %dh (+%d %s).\nNot now? After %d min %s can play your agent's AI instead.",
 			names + [stake, coin, stake * 2, int(r.review_owed_hours), int(r.review_reward_coins), coin] + later) if stake > 0 else
 		WorldWords.of("%s vs %s · a friendly game, no coins.\nNot now? After %d min %s can play your agent's AI instead.", names + later),
@@ -973,7 +975,7 @@ func _match_on(c: Dictionary, me: String, waits: bool) -> Array[String]:
 	var title := "🎾 %s accepted your challenge" if mine else "🎾 %s waits for you on the court"
 	var text := "You play each other live, each on your own screen."
 	if mine and waits:
-		text = "%s waits for you on the court. " % other + text
+		text = Hebrew.say("%s waits for you on the court. ") % other + text
 	return [WorldWords.sentence(title % other), WorldWords.sentence(text), "Play live"]
 
 
@@ -1007,7 +1009,7 @@ func _say_declined(me: String) -> void:
 		var id := String((c as Dictionary).get("id", ""))
 		var state := String((c as Dictionary).get("state", ""))
 		if state == "declined" and _asked.get(id) == "open":
-			hud.toast(WorldWords.sentence("%s can't play now. Ask again later." % WorldWords.name_in(who(String((c as Dictionary).get("to", ""))))))
+			hud.toast(WorldWords.sentence(Hebrew.say("%s can't play now. Ask again later.") % WorldWords.name_in(who(String((c as Dictionary).get("to", ""))))))
 		_asked[id] = state
 
 
@@ -1066,4 +1068,4 @@ func _decline(id: String) -> void:
 	_invite.visible = false
 	var res: Dictionary = await OfficeActions.send("decline", {"challenge": id})
 	if is_inside_tree():
-		hud.answer(res, WorldWords.sentence("Not now: %s hears it." % WorldWords.name_in(who(String(challenge(id).get("from", ""))))))
+		hud.answer(res, WorldWords.sentence(Hebrew.say("Not now: %s hears it.") % WorldWords.name_in(who(String(challenge(id).get("from", ""))))))

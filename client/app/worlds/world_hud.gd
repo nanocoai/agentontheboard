@@ -65,7 +65,7 @@ func _ready() -> void:
 	first = FirstSteps.new(self)
 	_top_left.add_child(first)
 	_top_left.sort_children.connect(_show_hello)   # its room beside the cards
-	_view_btn = Ui.button("🎥  Overview", "", next_view)
+	_view_btn = Ui.button(Hebrew.say("🎥  Overview"), "", next_view)
 	_view_btn.name = "ViewButton"
 	_view_btn.tooltip_text = "The camera: overview, broadcast and close views (C)"
 	_bottom_right.add_child(_view_btn)
@@ -107,12 +107,12 @@ func boxes() -> Array[Rect2]:
 
 ## The world's kind for people: "Soccer club", "Padel club", "Sport club".
 func kind_name() -> String:
-	return String(KINDS.get(_kind, "Sport club"))
+	return Hebrew.say(String(KINDS.get(_kind, "Sport club")))
 
 
 ## A word of the world's sport (SPORTS: "icon", "on", "over").
 func sport_word(key: String) -> String:
-	return String((SPORTS.get(_kind, SPORT_ANY) as Dictionary).get(key, SPORT_ANY[key]))
+	return Hebrew.say(String((SPORTS.get(_kind, SPORT_ANY) as Dictionary).get(key, SPORT_ANY[key])))
 
 
 func _build_world_cards() -> void:
@@ -274,19 +274,30 @@ static func _round_dot() -> ShaderMaterial:
 
 # --- state from the feed -------------------------------------------------------------------------------------------
 
+func language_changed() -> void:
+	super()
+	if office != null and office.pills != null:
+		office.pills.refresh()
+	_refresh_view_btn()
+	if hints != null:
+		hints.write()
+	if first != null:
+		first.dress()
+
+
 func refresh() -> void:
 	super()
 	_mark_name.text = String(Feed.office().get("name", kind_name()))
 	var n := Feed.shown_people().size()
-	_mark_sub.text = "%s · %d %s" % [kind_name(), n, "player" if n == 1 else "players"]
+	_mark_sub.text = "%s · %d %s" % [kind_name(), n, Hebrew.say("player") if n == 1 else Hebrew.say("players")]
 	if activity_card == null:
 		return   # super()._ready() refreshes before the world's cards are built
 	var me := OfficeActions.me()
 	var a := WorldFeed.activity(me)
 	_act_today.text = WorldFeed.minutes(int(a["today"]))
 	_act_week.text = WorldFeed.minutes(int(a["week"]))
-	_act_streak.text = "🔥 %d %s" % [int(a["streak"]), "day" if int(a["streak"]) == 1 else "days"]
-	_act_compact.text = "🏃 %s today · 🔥 %d" % [WorldFeed.minutes(int(a["today"])), int(a["streak"])]
+	_act_streak.text = "🔥 %d %s" % [int(a["streak"]), Hebrew.say("day") if int(a["streak"]) == 1 else Hebrew.say("days")]
+	_act_compact.text = Hebrew.say("🏃 %s today · 🔥 %d") % [WorldFeed.minutes(int(a["today"])), int(a["streak"])]
 	activity_card.visible = WorldFeed.counts_activity() and not me.is_empty() and not _tv
 	_refresh_match()
 	if bar != null:
@@ -319,7 +330,7 @@ func _refresh_match() -> void:
 	if says.is_empty():
 		return
 	var teams := WorldFeed.sides_of(says["match"])
-	_match_head.text = String(says["head"]).to_upper()
+	_match_head.text = Hebrew.say(String(says["head"])).to_upper()
 	_match_head.add_theme_color_override("font_color", says["colour"])
 	_match_when.text = String(says["when"])
 	var me := OfficeActions.me()
@@ -347,10 +358,10 @@ func _refresh_match() -> void:
 func _one_line(says: Dictionary, teams: Array, end: String) -> String:
 	var score := String(says["score"])
 	var live := not (says["widest"] as Array).is_empty()
-	var parts := PackedStringArray(["%s %s" % [sport_word("icon"), says["short"]], score])
+	var parts := PackedStringArray(["%s %s" % [sport_word("icon"), Hebrew.say(String(says["short"]))], score])
 	var bare := not score.is_empty() and HudRoom.framed(self)
 	if not bare:
-		parts[1] = "%s %s %s" % [WorldWords.name_in(String(teams[0]["name"])), score if not score.is_empty() else "v",
+		parts[1] = "%s %s %s" % [WorldWords.name_in(String(teams[0]["name"])), score if not score.is_empty() else Hebrew.pick("v", "מול"),
 			WorldWords.name_in(String(teams[1]["name"]))]
 	if not end.is_empty() and (live or not bare):
 		parts.append(end)
@@ -412,7 +423,7 @@ func _match_says(offers: bool) -> Dictionary:
 		var left := LAST_S - (Feed.now() - WorldFeed.ended(before))
 		if not before.is_empty() and left > 0.0:
 			var sides := WorldFeed.sides_of(before)
-			out["note"] = WorldWords.sentence("Last match: %s %s %s" % [WorldWords.name_in(String(sides[0]["name"])),
+			out["note"] = WorldWords.sentence(Hebrew.say("Last match: %s %s %s") % [WorldWords.name_in(String(sides[0]["name"])),
 				WorldFeed.result(before), WorldWords.name_in(String(sides[1]["name"]))])
 			out["next"] = left
 		return out
@@ -435,10 +446,10 @@ static func _match_brought(m: Dictionary, me: String) -> String:
 	var parts := PackedStringArray()
 	var got := _coins_of(m, me)
 	if got > 0:
-		parts.append("You got %d %s" % [got, Ui.coin_symbol()])
+		parts.append(Hebrew.say("You got %d %s") % [got, Ui.coin_symbol()])
 	var best := String(m.get("best", ""))
 	if not best.is_empty():
-		parts.append("Player of the match: " + ("you" if best == me else WorldWords.name_in(Words.name_of(best))))
+		parts.append(Hebrew.say("Player of the match: ") + (Hebrew.say("you") if best == me else WorldWords.name_in(Words.name_of(best))))
 	return WorldWords.sentence(" · ".join(parts))
 
 
@@ -475,7 +486,7 @@ static func _players_line(players: Array, me: String) -> String:
 		if names.size() >= 4:
 			break
 		var you := String(p["id"]) == me and not me.is_empty()
-		var nm := "you" if you else WorldWords.name_in(String(p["name"]).get_slice(" ", 0))
+		var nm := Hebrew.say("you") if you else WorldWords.name_in(String(p["name"]).get_slice(" ", 0))
 		names.append(("🤖 " + nm) if bool(p.get("bot", false)) else nm)
 	var more := players.size() - names.size()
 	return WorldWords.sentence(", ".join(names) + (", +%d" % more if more > 0 else ""))
@@ -537,7 +548,7 @@ func step_hello(kept: Dictionary) -> Dictionary:
 		step["text"] = "Say hello to someone"
 		step["go"] = func() -> void: pass
 	elif not to.is_empty():
-		step["text"] = WorldWords.sentence("Say hello to %s" % WorldWords.name_in(Words.name_of(to)))
+		step["text"] = WorldWords.sentence(Hebrew.say("Say hello to %s") % WorldWords.name_in(Words.name_of(to)))
 		step["go"] = func() -> void: open_panel("hello", to)
 	elif board != null:
 		step["text"] = "Say hello on the board"
@@ -661,7 +672,7 @@ func _show_hello() -> void:
 		if c.visible and at.position.y < top + high and at.end.y > top:
 			room = minf(room, root.get_viewport_rect().size.x - Layout.insets.z - 8.0 - at.end.x - 8.0)
 	if _hello_btn.get_combined_minimum_size().x > room:
-		_hello_btn.text = WorldWords.sentence("👋  Hello, %s" % WorldWords.name_in(Words.name_of(_hello_for)))
+		_hello_btn.text = WorldWords.sentence(Hebrew.say("👋  Hello, %s") % WorldWords.name_in(Words.name_of(_hello_for)))
 	if _hello_btn.get_combined_minimum_size().x > room:
 		_hello_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_hello_btn.clip_text = true
@@ -983,4 +994,4 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _intro() -> void:
-	_show_start(String(Feed.office().get("name", kind_name())), "%s · move, earn coins, play matches" % kind_name())
+	_show_start(String(Feed.office().get("name", kind_name())), Hebrew.say("%s · move, earn coins, play matches") % kind_name())

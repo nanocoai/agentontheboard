@@ -62,14 +62,14 @@ func build() -> void:
 ## The consent screen: in plain words, before anything is read.
 func _consent() -> void:
 	var name := String(Feed.office().get("name", ""))
-	var world := WorldWords.name_in(name) if not name.is_empty() else "this world"   # in sentences only
-	var head := Ui.label(WorldWords.sentence("Send your activity to %s?" % world), "Heading", true)
+	var world := WorldWords.name_in(name) if not name.is_empty() else Hebrew.say("this world")   # in sentences only
+	var head := Ui.label(WorldWords.sentence(Hebrew.say("Send your activity to %s?") % world), "Heading", true)
 	head.add_theme_font_size_override("font_size", 18)
 	body.add_child(head)
-	_point("📖", "What the app reads", "Your exercise sessions in Health Connect: their kind, start and end. If you allow it, also their distance and average heart rate%s." % (
-		", and your active time" if sync.intensity else ""))
+	_point("📖", "What the app reads", Hebrew.say("Your exercise sessions in Health Connect: their kind, start and end. If you allow it, also their distance and average heart rate%s.") % (
+		Hebrew.say(", and your active time") if sync.intensity else ""))
 	_point("🗂️", "What it keeps and sends", "One line a day for the last 7 days: your active minutes, and each session's kind, minutes, distance and heart rate. Never your health records.")
-	_point("📤", "When", WorldWords.sentence("Only when you open the app or tap Sync now, and only to %s. Nothing runs in the background." % world))
+	_point("📤", "When", WorldWords.sentence(Hebrew.say("Only when you open the app or tap Sync now, and only to %s. Nothing runs in the background.") % world))
 	_point("✋", "You decide", "Stop at any time, here or in Health Connect. Delete my activity removes all of it from the world.")
 	var row := Ui.hbox(8)
 	var go := Ui.button("Continue to Health Connect", "Mint", func() -> void:
@@ -116,13 +116,13 @@ func _card() -> void:
 	var streak: Dictionary = mine.get("streak", {}) if typeof(mine.get("streak")) == TYPE_DICTIONARY else {}
 	var tiles := Ui.hbox(8)
 	var phone_today := int((days.back() as Dictionary).get("active_minutes", 0)) if not days.is_empty() else 0
-	tiles.add_child(_tile("%d min" % int(today.get("minutes", phone_today)), "today"))
+	tiles.add_child(_tile(Hebrew.say("%d min") % int(today.get("minutes", phone_today)), "today"))
 	var active := 0
 	for d: Dictionary in days:
 		if int(d.get("active_minutes", 0)) >= threshold:
 			active += 1
 	if not week.is_empty():
-		tiles.add_child(_tile("%d of %d" % [int(week.get("active_days", 0)), int(week.get("goal_days", 4))], "active days this week"))
+		tiles.add_child(_tile(Hebrew.say("%d of %d") % [int(week.get("active_days", 0)), int(week.get("goal_days", 4))], "active days this week"))
 	else:
 		tiles.add_child(_tile("%d" % active, "active days of 7"))
 	tiles.add_child(_tile("%d" % int(streak.get("days", 0)) if not streak.is_empty() else "—", "days in a row"))
@@ -190,7 +190,7 @@ func _before_joining(days: Array) -> void:
 	var today := ActivityApi.world_today(Feed.office(), Time.get_unix_time_from_system())
 	var joined := ActivityApi.joined_day(today)
 	if days.any(func(d: Dictionary) -> bool: return String(d.get("date", "")) < joined and int(d.get("active_minutes", 0)) > 0):
-		var l := Ui.label("You joined %s: the days before earn no points." % ("today" if joined == today else "on " + ActivityApi.day_name(joined)), "Small", true)
+		var l := Ui.label(Hebrew.say("You joined %s: the days before earn no points.") % ("today" if joined == today else "on " + ActivityApi.day_name(joined)), "Small", true)
 		l.name = "Joined"
 		body.add_child(l)
 
@@ -213,7 +213,7 @@ func _proofs() -> void:
 	for i in n:
 		body.add_child(_proof_row(list[i]))
 	if list.size() > n:
-		var more := Ui.button("+%d more" % (list.size() - n), "Ghost", func() -> void:
+		var more := Ui.button(Hebrew.say("+%d more") % (list.size() - n), "Ghost", func() -> void:
 			_all_proofs = true
 			rebuild())
 		more.name = "MoreProofs"
@@ -231,7 +231,7 @@ func _proof_row(p: Dictionary) -> Control:
 	v.add_child(top)
 	var words := String(said["title"])
 	if p.has("approved_by"):
-		words = WorldWords.sentence("%s  ·  approved by %s" % [words, WorldWords.name_in(Words.name_of(String(p["approved_by"])))])
+		words = WorldWords.sentence(Hebrew.say("%s  ·  approved by %s") % [words, WorldWords.name_in(Words.name_of(String(p["approved_by"])))])
 	var state := Ui.label(words, "", true)
 	state.name = "State"
 	state.add_theme_font_size_override("font_size", 13)
@@ -275,7 +275,7 @@ func _synced_words() -> String:
 		return "Sending your days…"
 	if sync.synced_at <= 0.0:
 		return "Not sent yet."
-	return "Sent %s." % Ui.ago_text(Time.get_unix_time_from_system() - sync.synced_at)
+	return Hebrew.say("Sent %s.") % Ui.ago_text(Time.get_unix_time_from_system() - sync.synced_at)
 
 
 func _footer_words() -> void:
@@ -296,16 +296,16 @@ func _day_rows(d: Dictionary, sessions: Array) -> Control:
 	day_l.add_theme_font_size_override("font_size", 13)
 	day_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(day_l)
-	head.add_child(Ui.label("%d min active" % int(d.get("active_minutes", 0)), "MintLabel"))
+	head.add_child(Ui.label(Hebrew.say("%d min active") % int(d.get("active_minutes", 0)), "MintLabel"))
 	v.add_child(head)
 	for s: Variant in sessions:
 		if typeof(s) != TYPE_DICTIONARY:
 			continue
 		var kind := ActivityKinds.from_health_connect(String((s as Dictionary).get("kind", "")))
-		var parts := PackedStringArray(["%d min" % int((s as Dictionary).get("minutes", 0))])
+		var parts := PackedStringArray([Hebrew.say("%d min") % int((s as Dictionary).get("minutes", 0))])
 		var dist: Variant = (s as Dictionary).get("distance_m")
 		if dist != null and float(dist) > 0.0:
-			parts.append(("%.1f km" % (float(dist) / 1000.0)) if float(dist) >= 1000.0 else ("%d m" % roundi(float(dist))))
+			parts.append((Hebrew.say("%.1f km") % (float(dist) / 1000.0)) if float(dist) >= 1000.0 else (Hebrew.say("%d m") % roundi(float(dist))))
 		var hr: Variant = (s as Dictionary).get("avg_hr")
 		if hr != null and float(hr) > 0.0:
 			parts.append("♥ %d" % roundi(float(hr)))

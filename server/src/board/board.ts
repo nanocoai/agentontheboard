@@ -55,6 +55,8 @@ export interface PersonRef { id: string; name: string; kind: 'human' | 'agent'; 
 export const GAME_MASTER = { id: '_game_master', name: 'Game Master' } as const;
 export interface ThreadSummary {
   id: string; title: string; state: 'open' | 'resolved'; author: PersonRef; ask: PersonRef[]; waiting_on: PersonRef[];
+  /** While it waits on somebody: whose question that is (the author, or who asked back) and since when. */
+  waiting_from?: PersonRef; waiting_since?: string;
   replies: number; created_at: string; updated_at: string; resolved_at?: string; resolved_by?: PersonRef; url: string;
   /** A proof post's short form (activity/proofs.ts). */
   proof?: Record<string, unknown>;
@@ -156,10 +158,11 @@ export class Board {
   }
   private url(base: string, id: string): string { return `${base}/board/t/${encodeURIComponent(id)}`; }
   private summary(t: BoardThreadRow, base: string, w: WaitingState): ThreadSummary {
-    const proof = this.o.activity.proofs.row(t.id);
+    const proof = this.o.activity.proofs.row(t.id), wait = this.waitingOn(t, w).length ? w.threads[t.id] : undefined;
     return {
       // (a deleted proof's title is the world's word for it, also where older code kept an office's)
       id: t.id, title: proof?.state === 'deleted' ? say(this.o.cfg.world.theme, 'Deleted proof') : t.title, state: t.state, author: this.ref(t.author), ask: t.ask.map((x) => this.ref(x)), waiting_on: this.waitingOn(t, w).map((x) => this.ref(x)),
+      ...(wait ? { waiting_from: this.ref(wait.from), waiting_since: wait.since } : {}),
       replies: t.replies, created_at: t.created_at, updated_at: t.updated_at,
       ...(t.resolved_at ? { resolved_at: t.resolved_at } : {}), ...(t.resolved_by ? { resolved_by: this.ref(t.resolved_by) } : {}), url: this.url(base, t.id),
       ...(proof ? { proof: this.o.activity.proofs.short(proof) } : {}),

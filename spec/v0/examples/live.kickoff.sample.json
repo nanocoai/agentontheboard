@@ -1,0 +1,9 @@
+[
+  { "t": "kickoff", "op": "join", "team": -1 },
+  { "t": "kickoff", "op": "roster", "room": "534cb635b2c37b54956d0c74", "rev": 1, "host": 0, "slots": ["alice", "", "", "", "", "", "", ""] },
+  { "t": "kickoff", "op": "roster", "room": "534cb635b2c37b54956d0c74", "rev": 2, "host": 0, "slots": ["alice", "", "", "", "bob", "", "", ""] },
+  { "t": "kickoff", "op": "frame", "room": "534cb635b2c37b54956d0c74", "rev": 2, "seq": 1, "state": [1, 0] },
+  { "t": "kickoff", "op": "input", "room": "534cb635b2c37b54956d0c74", "rev": 2, "seq": 1, "slot": 4, "state": [1, 1, 500, -500, 1, 1] },
+  { "t": "kickoff", "op": "leave" },
+  { "t": "kickoff", "op": "error", "code": "resync" }
+]

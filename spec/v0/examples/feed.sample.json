@@ -16,7 +16,8 @@
       "hello",
       "donate",
       "rent_room",
-      "request"
+      "request",
+      "launch"
     ]
   },
   "office": {
@@ -120,7 +121,9 @@
       "hello": true,
       "claps": true,
       "replies": true,
-      "whats_new": true
+      "whats_new": true,
+      "flight": true,
+      "walk": true
     }
   },
   "people": [
@@ -507,5 +510,45 @@
       "alice"
     ],
     "claps": 3
+  },
+  "flight": {
+    "number": 4,
+    "goal": 210,
+    "fuel": 134,
+    "ready": false,
+    "since": "2030-01-04T15:20:12Z",
+    "by": {
+      "bob": 71,
+      "alice": 48,
+      "carol": 15
+    },
+    "next": null,
+    "flown": [
+      {
+        "id": "flight-3",
+        "number": 3,
+        "at": "2030-01-04T15:20:12Z",
+        "by": "carol",
+        "crew": [
+          "carol",
+          "alice",
+          "bob"
+        ],
+        "crew_count": 3,
+        "fuel": 190
+      },
+      {
+        "id": "flight-2",
+        "number": 2,
+        "at": "2029-12-19T16:01:33Z",
+        "by": "bob",
+        "crew": [
+          "bob",
+          "alice"
+        ],
+        "crew_count": 2,
+        "fuel": 160
+      }
+    ]
   }
 }

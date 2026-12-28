@@ -23,7 +23,7 @@ var _said := false                       ## the cards' first state went into the
 
 
 func kind_name() -> String:
-	return "Butterfly Garden" if WorldTheme.is_garden(Feed.office()) else "Classroom"
+	return Hebrew.say("Butterfly Garden" if WorldTheme.is_garden(Feed.office()) else "Classroom")
 
 
 func _build_world_cards() -> void:
@@ -83,6 +83,7 @@ func _build_world_cards() -> void:
 		mark.add_theme_font_size_override("font_size", 13)
 		tr.add_child(mark)
 		var title := Ui.label("", "Heading")
+		title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		title.add_theme_font_size_override("font_size", 14)
 		tr.add_child(title)
 		var st := Ui.label("", "Small")
@@ -141,18 +142,24 @@ func open_panel(kind: String, arg := "") -> void:
 
 # --- state from the feed -------------------------------------------------------------------------------------------
 
+func language_changed() -> void:
+	super()
+	if office is SchoolWorld and (office as SchoolWorld).board != null:
+		(office as SchoolWorld).board.refresh()
+
+
 func refresh() -> void:
 	super()
 	var lv := SchoolFeed.class_level()
-	_mark_sub.text = WorldWords.sentence("%s · Level %d · %s" % [kind_name(), int(lv["n"]), WorldWords.name_in(String(lv["name"]))]) if int(lv["n"]) > 0 else kind_name()
+	_mark_sub.text = WorldWords.sentence(Hebrew.say("%s · Level %d · %s") % [kind_name(), int(lv["n"]), WorldWords.name_in(Hebrew.say(lv["name"]))]) if int(lv["n"]) > 0 else kind_name()
 	if activity_card == null:
 		return
 	var me := OfficeActions.me()
 	var s := SchoolFeed.stars(me)
 	_act_today.text = "⭐ %d" % int(s["today"])
 	_act_week.text = "%d" % int(s["week"])
-	_act_streak.text = "🔥 %d %s" % [int(s["streak"]), "day" if int(s["streak"]) == 1 else "days"]
-	_act_compact.text = "⭐ %d today · %d this week · 🔥 %d" % [int(s["today"]), int(s["week"]), int(s["streak"])]
+	_act_streak.text = "🔥 %d %s" % [int(s["streak"]), Hebrew.say("day" if int(s["streak"]) == 1 else "days")]
+	_act_compact.text = Hebrew.say("⭐ %d today · %d this week · 🔥 %d") % [int(s["today"]), int(s["week"]), int(s["streak"])]
 	# only where the feed counts my stars (a server's classroom sends none: no card of zeros that never grow)
 	activity_card.visible = bool(s["known"]) and not me.is_empty() and me != SchoolWorld.teacher() and not _tv
 	if not _said and not me.is_empty():   # the e2e report's "class_hud" (tests/e2e_classroom.mjs), once
@@ -186,8 +193,8 @@ func _refresh_match() -> void:
 		(row["title"] as Label).text = String(t["title"])
 		(row["title"] as Label).add_theme_color_override("font_color", Ui.MUTED if checked else Ui.TEXT)
 		(row["stars"] as Label).text = "⭐".repeat(int(t["stars"]))
-	_match_compact.text = "📋 %d of %d tasks done today" % [done, tasks.size()] if not me.is_empty() \
-		else "📋 %d tasks today" % tasks.size()
+	_match_compact.text = Hebrew.say("📋 %d of %d tasks done today") % [done, tasks.size()] if not me.is_empty() \
+		else Hebrew.say("📋 %d tasks today") % tasks.size()
 
 
 ## "Mon 7 Jan" for YYYY-MM-DD ("" for anything else).
@@ -196,8 +203,8 @@ static func _short_day(d: String) -> String:
 	if t <= 0:
 		return ""
 	var dt := Time.get_datetime_dict_from_unix_time(int(t))
-	return "%s %d %s" % [DAYS[int(dt["weekday"]) % 7], int(dt["day"]), MONTHS[(int(dt["month"]) - 1) % 12]]
+	return "%s %d %s" % [Hebrew.say(DAYS[int(dt["weekday"]) % 7]), int(dt["day"]), Hebrew.say(MONTHS[(int(dt["month"]) - 1) % 12])]
 
 
 func _intro() -> void:
-	_show_start(String(Feed.office().get("name", kind_name())), "%s · learn, earn stars, grow the class" % kind_name())
+	_show_start(String(Feed.office().get("name", kind_name())), Hebrew.say("%s · learn, earn stars, grow the class") % kind_name())

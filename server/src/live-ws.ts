@@ -14,6 +14,7 @@ class WsSock implements Sock {
   record: string | null = null;
   constructor(ws: WebSocket) { this.ws = ws; }
   get state(): Sock['state'] { return STATES[this.ws.readyState]; }
+  get bufferedAmount(): number { return this.ws.bufferedAmount; }
   send(text: string): void { this.ws.send(text); }
   close(code?: number, reason?: string): void { this.ws.close(code, reason); }
   keep(record: string): void { this.record = record; }

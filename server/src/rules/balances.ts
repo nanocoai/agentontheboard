@@ -14,11 +14,14 @@ import { deletedHistory, isDeletedLine, type DeleteMark } from '../activity/dele
 export interface HistoryLine { at: string; rule: string; xp?: number; coins?: number; text?: string; event?: string; open?: boolean; source?: string | null; scope?: string | null }
 export interface Balance {
   person: string; xp: number; coins: number; earned: number; penalties: number; gifts: number; spent: number;
+  /** The XP of the last seven days: earned less penalties, without what an office started with and deleted activity. */
+  week: number;
   level: { n: number; name: string; progress: number; next_xp: number | null };
   history: HistoryLine[];
 }
 
 const ITEM_RULES = new Set(['buy', 'buy_collectible']);
+const WEEK = 7 * 86_400_000;
 
 export function levelOf(cfg: OfficeConfig, xp: number): Balance['level'] {
   const L = cfg.rules.levels;
@@ -47,24 +50,27 @@ export function itemsValue(cfg: OfficeConfig, store: Store, person: string): num
 export function deriveBalance(cfg: OfficeConfig, store: Store, ids: IdentityMap, person: string, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null, deleted: DeleteMark | null = null): Balance {
   const entries = store.ledgerOf(person);
   const cancelled = new Set(entries.filter((e) => e.rule === 'wait_refund' && e.meta?.cancels).map((e) => String(e.meta!.cancels)));
-  let xp = 0, earned = 0, penalties = 0, gifts = 0, spentLedger = 0;
+  let xp = 0, earned = 0, penalties = 0, gifts = 0, spentLedger = 0, week = 0;
+  const from = now - WEEK, tz = cfg.office.timezone || 'UTC';
   const reprice = cfg.rules.spend.reprice;
   const applied = new Map<string, number>();
   for (const e of entries) {
     if (cancelled.has(e.id)) continue;
+    const before = xp;
     if (e.xp > 0) { xp += e.xp; earned += e.xp; }
     else if (e.xp < 0) {
       const a = Math.min(xp, -e.xp);
       xp -= a; penalties += a;
       if (e.group_key) applied.set(e.group_key, (applied.get(e.group_key) || 0) + a);
     }
+    if (xp !== before && e.rule !== 'opening' && ms(e.at) >= from && !isDeletedLine(e, deleted, tz)) week += xp - before;
     if (e.kind === 'gift') gifts += e.coins;
     else if (e.kind === 'spend' && !(reprice && ITEM_RULES.has(e.rule))) spentLedger += -e.coins;
     else if (e.kind === 'earn' && e.coins) gifts += e.coins;
   }
   const spent = Math.max(0, spentLedger + itemsValue(cfg, store, person));
   const coins = Math.max(0, xp + gifts - spent);
-  return { person, xp, coins, earned, penalties, gifts, spent, level: levelOf(cfg, xp), history: historyOf(cfg, ids, entries, cancelled, applied, now, waitOpen, deleted) };
+  return { person, xp, coins, earned, penalties, gifts, spent, week, level: levelOf(cfg, xp), history: historyOf(cfg, ids, entries, cancelled, applied, now, waitOpen, deleted) };
 }
 
 /** History lines, newest first: one line per wait (its steps summed), one per other entry. */

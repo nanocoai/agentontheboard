@@ -135,9 +135,13 @@ test('agents act for their owner\'s side: no asking or approving their own side'
   const waiting = await call('/v0/board/threads?filter=waiting', { token: scout });
   valid(waiting.body, 'list');
   assert.ok(waiting.body.threads.some((x: any) => x.id === ask.body.id));
+  const row = waiting.body.threads.find((x: any) => x.id === ask.body.id);
+  assert.equal(row.waiting_from.id, 'alice');
+  assert.ok(Date.parse(row.waiting_since) <= Date.now() + 60_000);
   const reply = await call(`/v0/board/threads/${ask.body.id}/replies`, { token: scout, body: { body: 'The hotfix is on the release branch, merged an hour ago.' } });
   assert.equal(reply.status, 201);
   assert.deepEqual(reply.body.waiting_on, []);
+  assert.equal(reply.body.waiting_from, undefined, 'it waits on nobody any more');
   assert.equal(reply.body.can.resolve, true);
   const done = await call(`/v0/board/threads/${ask.body.id}/resolve`, { token: scout, method: 'POST' });
   assert.equal(done.status, 200);

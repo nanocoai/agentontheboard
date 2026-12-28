@@ -337,7 +337,8 @@ test('a proof in a club, from the app in a browser: "Add a photo" opens the brow
     const open = async (): Promise<number[]> => { await press(tab, 'm'); return settled(tab, menu, 'at.length >= 8', 'the menu\'s rows'); };
     const before = checks();
     let rows = await open();
-    for (const i of [5, 4]) {   // after Waiting, Board, What's new, Leaderboard and My activity, as the menu is now
+    await shot(tab, 'proof-menu.png');
+    for (const i of [6, 5]) {   // Language, Waiting, Board, optional What's new, Leaderboard, My activity, then Add activity
       await tap(tab, menu, rows[i]);
       for (const end = Date.now() + (SOFTWARE ? 90_000 : 3000); checks() === before && Date.now() < end;) await sleep(100);
       if (checks() > before) break;

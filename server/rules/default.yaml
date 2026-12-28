@@ -140,6 +140,14 @@ waits:
 spend:
   reprice: true
 
+# The flight (spec/docs/flight.md): every point anybody earns is a litre in the team's one tank. When it is full, anybody
+# may launch, and everybody whose app is open flies along.
+#   min, max:          the goal's limits, in litres. The goal itself is half of the points of the last 14 days, to the
+#                      nearest 10, worked out when a flight takes off: about what the team earns in a week
+#   countdown_seconds: from the press to lift-off, so that the others can come along
+#   gift:              coins for everybody who flew
+flight: { min: 40, max: 5000, countdown_seconds: 12, gift: 15 }
+
 # Working: a live task, or work in the last working_minutes. Around: seen in the last around_minutes. Away: seen in
 # the last away_hours. Offline: not seen for longer. Apps show these windows on the name pills.
 presence:

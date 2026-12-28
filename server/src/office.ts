@@ -33,6 +33,7 @@ import './connectors/webhook.ts';
 import './connectors/plugins.ts';
 import './board/connector.ts';
 import { WorldMatches } from './matches/world.ts';
+import { Flight } from './flight.ts';
 import { takenIds } from './board/agent-ids.ts';
 import { nodeRuntime, type Runtime } from './runtime.ts';
 
@@ -56,6 +57,8 @@ export class Office {
   clock: Clock;
   /** The world's team matches (spec/docs/matches.md). */
   worldMatches: WorldMatches;
+  /** The tank everybody's points fill, and the flights (spec/docs/flight.md). */
+  readonly flight: Flight;
   connectors = new Map<string, Connector>();
   /** Real activity in a sport world: records, points, the HUD's numbers and proof posts (src/activity/). */
   readonly activity: Activity;
@@ -99,6 +102,7 @@ export class Office {
     this.store = opts.store || new Store(openNodeSqlite(join(dir, `${cfg.office.id}.sqlite`)));
     this.memberChanges = new MemberChanges(this.store);
     this.worldMatches = new WorldMatches(this);
+    this.flight = new Flight(this);
     this.ids = new IdentityMap(cfg, this.store);
     this.here = new Here(this);
     this.engine = new RulesEngine(cfg, this.store, this.ids);
@@ -228,7 +232,12 @@ export class Office {
   changed(sections: Iterable<Section>, events: StoredEvent[] = []): void {
     const set = new Set(sections);
     if (!set.size && !events.length) return;
-    if (set.has('scores')) { this.balanceCache = null; this.notPaidCache = null; }
+    if (set.has('scores')) {
+      this.balanceCache = null;
+      this.notPaidCache = null;
+      // points are fuel too
+      if (this.flight.moved()) set.add('flight');
+    }
     this.store.touch(set.size ? set : ['live']);
     const note = { sections: set, events, cursor: this.cursor() };
     for (const fn of this.listeners) { try { fn(note); } catch (e) { log.warn('listener failed', { error: errMsg(e) }); } }
@@ -247,7 +256,7 @@ export class Office {
       this.timers.push(this.runtime.scheduler.every(every, () => void this.syncSource(id)));
     }
     this.timers.push(this.runtime.scheduler.every(30_000, () => { try { this.tick(); } catch (e) { log.error('tick failed', { error: errMsg(e) }); } }));
-    this.timers.push(this.runtime.scheduler.every(5_000, () => this.worldMatches.poll()));
+    this.timers.push(this.runtime.scheduler.every(5_000, () => { this.worldMatches.poll(); this.flight.settle(); }));
     // the first tick too: one that fails (on stored data that a restart would only read again) must not stop the start
     if (now) try { this.tick(); } catch (e) { log.error('tick failed', { error: errMsg(e) }); }
   }
@@ -317,7 +326,10 @@ export class Office {
     this.store.tx(() => {
       for (const e of out.events) {
         if (!KNOWN_KINDS.has(e.kind) || !e.id || !Number.isFinite(ms(e.at))) continue;
-        const hash = createHash('sha1').update(JSON.stringify([e.kind, e.at, e.actor, e.targets, e.subject, e.text, e.scope, e.data])).digest('hex');
+        // whom an ask on the office's own board asks never changes, and stays out of the hash: the asks that were stored
+        // before asks had targets would all count as changed once, and be told to everybody again
+        const targets = c?.type === 'board' && e.kind === 'ask' ? undefined : e.targets;
+        const hash = createHash('sha1').update(JSON.stringify([e.kind, e.at, e.actor, targets, e.subject, e.text, e.scope, e.data])).digest('hex');
         const r = this.store.putEvent(sourceId, e, hash);
         if (r !== 'same') { const se = this.store.event(sourceId + ':' + e.id); if (se) fresh.push(se); }
       }
@@ -548,21 +560,22 @@ export class Office {
 
   // ---- time ----
   /** When the office's timed work is next due after `now`, for a runtime that wakes at one time instead of running
-   *  intervals (runtime.ts, Scheduler): it runs its jobs then (start()'s: tick(), worldMatches.poll() and each polling
-   *  source's sync, such as the board's) and asks again. The earliest of: `live`, when the live sockets are next due
-   *  (the live hub's time: 30 seconds while a socket is open, for presence and the sweep, or a hello time or a
-   *  sign-in's expiry; null without sockets); the end of a world match that is on, plus its grace; the next weekly
-   *  match; the next local midnight (the day's and the month's turn); the Game Master's next weekly thread; when the
-   *  next proof that waits for the world's manager goes to people; when the admin page's next change of its people may
-   *  be passed on (member-changes.ts, while where they are kept hears it: one that waited counts as due now, so it goes
-   *  as soon as it hears). Never later than 10 minutes from now (challenge, room and wait expiries, and what a source's
-   *  sync finds as time goes by, such as an ask on the board that waits long enough to count, come a little late) and
-   *  never sooner than 5 seconds (the world-match poll's interval). A time that is already past is asked for after the
-   *  jobs ran at it, so they could not move it (a match that does not end, say): it is tried again as long after now as
-   *  it is overdue (5 seconds, then 10, 20, 40 and so on up to 10 minutes), never in a loop. */
+   *  intervals (runtime.ts, Scheduler): it runs its jobs then (start()'s: tick(), worldMatches.poll() with the flight's
+   *  settle(), and each polling source's sync, such as the board's) and asks again. The earliest of: `live`, when the
+   *  live sockets are next due (the live hub's time: 30 seconds while a socket is open, for presence and the sweep, or a
+   *  hello time or a sign-in's expiry; null without sockets); the end of a world match that is on, plus its grace; the
+   *  next weekly match; the lift-off of a flight that somebody pressed; the next local midnight (the day's and the
+   *  month's turn); the Game Master's next weekly thread; when the next proof that waits for the world's manager goes to
+   *  people; when the admin page's next change of its people may be passed on (member-changes.ts, while where they are
+   *  kept hears it: one that waited counts as due now, so it goes as soon as it hears). Never later than 10 minutes from
+   *  now (challenge, room and wait expiries, and what a source's sync finds as time goes by, such as an ask on the board
+   *  that waits long enough to count, come a little late) and never sooner than 5 seconds (the world-match poll's
+   *  interval). A time that is already past is asked for after the jobs ran at it, so they could not move it (a match
+   *  that does not end, say): it is tried again as long after now as it is overdue (5 seconds, then 10, 20, 40 and so on
+   *  up to 10 minutes), never in a loop. */
   nextDue(now = this.now(), live: number | null = null): number {
     const times = [now + NEXT_DUE.most, nextMidnight(now, this.cfg.office.timezone)];
-    for (const t of [live, this.worldMatches.nextDue(now), this.gm.nextPost(now), this.activity.proofs.nextDue()]) {
+    for (const t of [live, this.worldMatches.nextDue(now), this.flight.nextDue(), this.gm.nextPost(now), this.activity.proofs.nextDue()]) {
       if (t !== null) times.push(t >= now ? t : now + Math.min(NEXT_DUE.most, now - t));
     }
     const report = this.runtime.members?.hears() ? this.memberChanges.nextReport() : null;
@@ -571,6 +584,7 @@ export class Office {
   }
   /** Penalties, gifts, expiries, match timers. Call about every 30 seconds. */
   tick(now = this.now()): void {
+    this.flight.settle(now);
     const sections = new Set<Section>();
     this.tickInner(now, sections);
     // presence states move with time, and by who is here
@@ -658,9 +672,9 @@ export class Office {
     return true;
   }
 
-  // ---- balances (derived, cached until the ledger or inventory changes) ----
+  // ---- balances (derived, cached until the ledger or inventory changes; the week's points move on with the hours) ----
   balances(now = this.now()): Map<string, Balance> {
-    const key = `${this.store.ledgerSeq()}:${this.store.get('SELECT COUNT(*) AS n, MAX(at) AS m FROM inventory')?.n}:${this.store.kv('tick:waits', '')}:${this.cfg.hash}`;
+    const key = `${this.store.ledgerSeq()}:${this.store.get('SELECT COUNT(*) AS n, MAX(at) AS m FROM inventory')?.n}:${this.store.kv('tick:waits', '')}:${this.cfg.hash}:${Math.floor(now / HOUR)}`;
     if (this.balanceCache && this.balanceCache.key === key) return this.balanceCache.map;
     const map = new Map<string, Balance>();
     const waits = new Map(this.store.waitRows().map((w) => [w.id, w]));
@@ -744,7 +758,7 @@ export class Office {
     this.notPaidCache = null;
     this.store.tx(() => { this.engine.applyOpening(); this.syncNews(); });
     this.rescore();
-    this.changed(['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master']);
+    this.changed(['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight']);
     // the manager's admin may have left the world or its list of admins: its token ends, and its proofs go to people
     this.manager.sync();
   }

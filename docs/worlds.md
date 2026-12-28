@@ -15,7 +15,11 @@ game in `office.theme` and the layout in `office.layout.ref` in `office.yaml`.
 |---|---|---|---|
 | Skyline Office | `office` | `default:skyline` | Visit the team after dark. Look for the duck delivering coffee. |
 | Marina Padel | `padel` | `padel:marina` | Play on the second court or follow a rally on the first one. |
-| Summit Stadium | `soccer` | `soccer:summit` | Watch a match under the lights and switch to a pitch-side camera. |
+| Summit Stadium | `soccer` | `soccer:summit` | Play 4v4 under the lights or watch the league match from the sideline. |
+
+At either soccer stadium, **Play 4v4** opens [Kickoff](kickoff.md). One person controls one robot.
+Play solo, or join other members of the same club. Robots fill empty places. **Enter club** still
+opens the grounds where people can watch the scheduled game. Friendly scores stay out of the League.
 
 On a local visit, the app reads a bundled demo and keeps the chosen place, world name and nickname in
 `user://local-worlds.json`. The office and club demos reset at the next visit. A shared world keeps its real
@@ -360,18 +364,18 @@ go public (the web build, and the store and computer apps), and nothing a server
   for the school (`client/app/worlds/school/`, `client/app/cast/classmates.gd`, `classmate_fx.gd`), which makes nothing
   without the packs, the shared tests, which run without them, the rig code the class shares with the other casts, and
   this section.
-- The public web build, which every world's `/play` and the server image serve, leaves out the same two packs and the
+- The regular web build for `/play` and the server image leaves out the same two packs and the
   demo: the Web preset's exclude filter in `client/export_presets.cfg` ends with their three patterns
   (`packs/classmates/*, packs/school/*, demo/school.json`; `client/tests/test_web.gd` checks it), and
   `client/tools/web.mjs` fails an export that holds any of their files, by path or as the same bytes under another
-  path (the worlds' upload refuses such a build too). `?world=school` there opens the office's demo. CI checks the
+  path (the regular upload refuses such a build too). `?world=school` there opens the office's demo. CI checks the
   school in a browser in a web build of its own, made without those three patterns and with the school's feature,
   that it never uploads (`.github/workflows/client-builds.yml`; the check fails unless the classroom's class comes
   in). The owner's web build with the school is the `Web school` preset (the Web preset without the three patterns,
   with the school's feature): `node client/tools/web.mjs --school` exports it into `client/build/web-school` (never
-  `build/web`) and fails a build without the classroom; it is served only by the local copy on this computer. The
-  worlds' upload refuses it, and with `--school` puts it only into a local store of its own (never uploaded, never
-  the local router's own store), which the local copy serves.
+  `build/web`) and fails a build without the classroom. The uploader's `--school` mode is only for a local demo.
+  A closed hub can serve a separate private build to signed-in members of each classroom. The private build has its
+  own manifest and requires a current classroom session to read each file. Neither classroom is in the public build.
 - The apps that could go public leave the school out too, with the same three patterns at the end of their exclude
   filters, and none of them has the school's feature: `macOS`, `Windows Desktop`, `Android` and `iOS`, as `Web`. Only
   the internal and test builds keep the two packs and the demo, and have the feature: `macOS private bench` (the

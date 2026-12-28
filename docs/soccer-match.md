@@ -1,5 +1,7 @@
 # Soccer match
 
+For a game you can control, see [Kickoff 4v4](kickoff.md). This page covers watching a scheduled club match.
+
 The soccer club's match view: a world's soccer match drawn from its timeline, live while it plays or again later.
 The server decides each match and sends its key moments ([spec/docs/matches.md](../spec/docs/matches.md)); the app
 draws the players, the ball and the camera between them. The plan is made once from the timeline, so the same match

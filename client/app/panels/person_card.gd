@@ -56,7 +56,7 @@ func build() -> void:
 	top.add_child(HexBadge.make(Ui.colour_of(p), Ui.first_name(p).left(1), 46, true))
 	var names := Ui.vbox(2)
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var n := Ui.label(WorldWords.sentence(WorldWords.name_in(String(p.get("name", person))) + "  (you)") if person == me else String(p.get("name", person)), "Title")
+	var n := Ui.label(WorldWords.sentence(WorldWords.name_in(String(p.get("name", person))) + Hebrew.say("  (you)")) if person == me else String(p.get("name", person)), "Title")
 	n.add_theme_font_size_override("font_size", 19)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	names.add_child(n)
@@ -66,7 +66,7 @@ func build() -> void:
 	var wing := Words.wing_name(String(p.get("wing", "")))
 	if not wing.is_empty():
 		sub.append(WorldWords.name_in(wing))
-	sub.append("Lv %d · %s" % [int(lvl.get("n", 1)), WorldWords.name_in(String(lvl.get("name", "")))])
+	sub.append(Hebrew.say("Lv %d · %s") % [int(lvl.get("n", 1)), WorldWords.name_in(Hebrew.say(String(lvl.get("name", ""))))])
 	if not String(p.get("title", "")).is_empty():
 		sub.append(String(p.get("title", "")))
 	names.add_child(Ui.label(WorldWords.sentence(" · ".join(sub)), "MintLabel", true))
@@ -80,14 +80,14 @@ func build() -> void:
 	# what they are doing
 	var pr := Feed.presence(person)
 	var state := String(pr.get("state", "around"))
-	var says := {"working": WorldWords.of("Working"), "around": "Around", "away": "Away", "offline": "Offline"}
+	var says := {"working": WorldWords.of("Working"), "around": "Around", "away": Hebrew.pick("Away", "בהפסקה"), "offline": "Offline"}
 	var doing := String(pr.get("activity", ""))
 	var task := String((pr.get("task", {}) as Dictionary).get("title", "")) if typeof(pr.get("task")) == TYPE_DICTIONARY else ""
 	var dot := Ui.label("●", "MintLabel" if state == "working" else "Small")
 	if state == "around":
 		dot.add_theme_color_override("font_color", Ui.GOLD)
-	var pres := Ui.label(WorldWords.sentence(String(says.get(state, "Around")) + ((" · " + doing) if not doing.is_empty() else "") \
-		+ ((" · on: " + task) if not task.is_empty() else "")), "", true)
+	var pres := Ui.label(WorldWords.sentence(Hebrew.say(String(says.get(state, "Around"))) + ((" · " + doing) if not doing.is_empty() else "") \
+		+ ((Hebrew.say(" · on: ") + task) if not task.is_empty() else "")), "", true)
 	pres.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pres.add_theme_font_size_override("font_size", 13)
 	var prow := Ui.hbox(6)
@@ -104,12 +104,12 @@ func build() -> void:
 	# XP
 	var xp := int(s.get("xp", 0))
 	var next: Variant = lvl.get("next_xp")
-	var xp_line := "%s XP" % Ui.number(xp)
+	var xp_line := Hebrew.say("%s XP") % Ui.number(xp)
 	if next != null and int(next) > xp:
-		var next_name := _level_name(int(lvl.get("n", 1)) + 1)
-		xp_line = WorldWords.sentence(xp_line + " · %s to %s" % [Ui.number(int(next) - xp), WorldWords.name_in(next_name) if not next_name.is_empty() else "the next level"])
+		var next_name := Hebrew.say(_level_name(int(lvl.get("n", 1)) + 1))
+		xp_line = WorldWords.sentence(xp_line + Hebrew.say(" · %s to %s") % [Ui.number(int(next) - xp), WorldWords.name_in(next_name) if not next_name.is_empty() else Hebrew.say("the next level")])
 	elif next == null:
-		xp_line += " · top level"
+		xp_line += Hebrew.say(" · top level")
 	var xv := Ui.vbox(5)
 	xv.add_child(Ui.label(xp_line, "Muted"))
 	xv.add_child(Ui.xp_bar(float(lvl.get("progress", 0.0)), 9))
@@ -117,7 +117,7 @@ func build() -> void:
 	# coins and why
 	var coins := int(s.get("coins", 0))
 	var crow := Ui.hbox(8)
-	var cl := Ui.label(Ui.coins(coins) + " coins", "Coins")
+	var cl := Ui.label(Ui.coins(coins) + Hebrew.say(" coins"), "Coins")
 	cl.add_theme_font_size_override("font_size", 17)
 	crow.add_child(cl)
 	crow.add_child(Ui.spacer())
@@ -150,10 +150,13 @@ func build() -> void:
 	# waits (an agent's whole name, however long: the line wraps inside the card, as every line with a name does)
 	var on := Hud.waits_on(person).size() + (ProofWaits.to_approve().size() if person == me else 0)
 	var who := "you" if person == me else WorldWords.name_in(Words.name_of(person))
+	var mine := Hebrew.enabled and person == me
 	if on == 0:
-		body.add_child(Ui.label(WorldWords.sentence("✅  Nobody is waiting on %s" % who), "MintLabel", true))
+		var free := Hebrew.say("✅  Nobody is waiting on you.") if mine else Hebrew.say("✅  Nobody is waiting on %s") % who
+		body.add_child(Ui.label(WorldWords.sentence(free), "MintLabel", true))
 	else:
-		var b := Ui.button(WorldWords.sentence("⏳  %d waiting on %s · see them ›" % [on, who]), "Ghost", func() -> void: hud.open_panel("waits", person))
+		var summary := Hebrew.say("⏳  %d waiting on you · see them ›") % on if mine else Hebrew.say("⏳  %d waiting on %s · see them ›") % [on, who]
+		var b := Ui.button(WorldWords.sentence(summary), "Ghost", func() -> void: hud.open_panel("waits", person))
 		b.add_theme_color_override("font_color", Ui.GOLD)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -243,7 +246,7 @@ func _breakdown(s: Dictionary) -> Control:
 		["Lost while others waited", "−" + Ui.number(absi(int(s.get("penalties", 0)))), Color("ff6b81")],
 		["Gifts", "+" + Ui.number(int(s.get("gifts", 0))), Color("d4a8ff")],
 		["Spent", "−" + Ui.number(absi(int(s.get("spent", 0)))), Ui.MUTED],
-		["Rank", "#%d of %d" % [rank, Leaderboard.ranking().size()] if rank > 0 else "—", Ui.BODY]]
+		["Rank", Hebrew.say("#%d of %d") % [rank, Leaderboard.ranking().size()] if rank > 0 else "—", Ui.BODY]]
 	for r: Array in rows:
 		g.add_child(Ui.label(r[0], "Muted"))
 		var v := Ui.label(r[1], "Coins")
@@ -258,7 +261,7 @@ static func history_line(h: Dictionary) -> Control:
 	var row := Ui.hbox(8)
 	var coins := int(h.get("coins", 0))
 	var xp := int(h.get("xp", 0))
-	var amount := ("%s %s" % [Ui.signed(coins), Ui.coin_symbol()]) if coins != 0 else ("%s XP" % Ui.signed(xp))
+	var amount := ("%s %s" % [Ui.signed(coins), Ui.coin_symbol()]) if coins != 0 else (Hebrew.say("%s XP") % Ui.signed(xp))
 	var a := Ui.label(amount, "Coins")
 	a.add_theme_font_size_override("font_size", 13)
 	a.custom_minimum_size.x = 64
@@ -269,7 +272,9 @@ static func history_line(h: Dictionary) -> Control:
 	var text := String(h.get("text", "")) if not h.get("redacted", false) else WorldWords.of("Private work")
 	if text.is_empty():
 		text = String(h.get("rule", "")).replace("_", " ").capitalize()
-	var t := Ui.label(WorldWords.sentence(text + ("  (still open)" if h.get("open", false) else "")), "", true)
+	if h.get("rule", "") == "buy_squishy":
+		text = Hebrew.say(text)
+	var t := Ui.label(WorldWords.sentence(text + (Hebrew.say("  (still open)") if h.get("open", false) else "")), "", true)
 	t.add_theme_font_size_override("font_size", 13)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(t)

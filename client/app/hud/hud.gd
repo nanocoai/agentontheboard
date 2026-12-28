@@ -108,6 +108,9 @@ func _ready() -> void:
 	layer = 5
 	root = Control.new()
 	root.name = "HudRoot"
+	# World-space character labels and touch targets use physical screen coordinates.
+	if Hebrew.active:
+		root.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	root.theme = Ui.theme()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -235,8 +238,14 @@ func _build_top_right() -> void:
 		Ui.box(Color("16213f"), 12, Color(Ui.MINT, 0.6), 1, Vector4(10, 6, 10, 6)))
 	_menu_btn.tooltip_text = "Menu (M)"
 	_menu_dot = _Dot.new()
-	_menu_dot.position = Vector2(34, 4)
+	# This icon is positioned in menu-button pixels. A detached RTL control
+	# otherwise mirrors x against a zero-width parent before it joins the HUD.
+	_menu_dot.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	_menu_btn.add_child(_menu_dot)
+	_menu_dot.offset_left = 34
+	_menu_dot.offset_top = 4
+	_menu_dot.offset_right = 43
+	_menu_dot.offset_bottom = 13
 	bar.add_child(_menu_btn)
 	_top_right.add_child(bar)
 	_watchers = HFlowContainer.new()
@@ -405,6 +414,11 @@ func news_fits() -> bool:
 
 # --- state from the feed -----------------------------------------------------------------------------------------
 
+func language_changed() -> void:
+	refresh()
+	_name_fol()
+
+
 func refresh() -> void:
 	var me := OfficeActions.me()
 	var n := Feed.shown_people().size()
@@ -413,7 +427,7 @@ func refresh() -> void:
 	var asks := waits_on(me).size()
 	var proofs := ProofWaits.to_approve().size()
 	var on_me := asks + proofs
-	_waits_chip.text = "⏳  %d waiting on you" % on_me if asks > 0 else WorldWords.of("📸  1 proof to approve") if proofs == 1 \
+	_waits_chip.text = Hebrew.say("⏳  %d waiting on you") % on_me if asks > 0 else WorldWords.of("📸  1 proof to approve") if proofs == 1 \
 		else WorldWords.of("📸  %d proofs to approve", [proofs])
 	_waits_chip.visible = on_me > 0 and not _tv and not Layout.phone   # a phone: the menu's dot and its first row
 	if me.is_empty():
@@ -425,7 +439,7 @@ func refresh() -> void:
 		_me_badge.visible = true
 		_me_badge.colour = Ui.colour_of(p)
 		_me_badge.text = Ui.first_name(p).left(1)
-		_me_text.text = "Lv %d   %s" % [int((s.get("level", {}) as Dictionary).get("n", 1)), Ui.coins(int(s.get("coins", 0)))]
+		_me_text.text = Hebrew.say("Lv %d   %s") % [int((s.get("level", {}) as Dictionary).get("n", 1)), Ui.coins(int(s.get("coins", 0)))]
 	(_menu_dot as _Dot).visible = on_me > 0 or NewsPanel.unseen() > 0
 	_refresh_watchers(me)
 	_refresh_hello(me)
@@ -507,7 +521,7 @@ func _show_fol() -> void:
 func _show_hello() -> void:
 	_hello_btn.visible = not _hello_for.is_empty() and not HudRoom.framed(self) and not _hello_elsewhere() and not opening()
 	if _hello_btn.visible:
-		_hello_btn.text = WorldWords.sentence("👋  Say hello to %s" % WorldWords.name_in(Words.name_of(_hello_for)))
+		_hello_btn.text = WorldWords.sentence(Hebrew.pick("👋  Say hello to %s", "👋  לומר שלום ל־%s") % WorldWords.name_in(Words.name_of(_hello_for)))
 		_hello_btn.theme_type_variation = "" if PadelOffice.away(_hello_for) else "Pink"
 
 
@@ -593,7 +607,7 @@ func _refresh_board_btn() -> void:
 	if board == null:
 		return
 	var c := board.count_text()
-	_board_btn.text = "📋  Board" + ("  ·  " + c if not c.is_empty() else "")
+	_board_btn.text = Hebrew.say("📋  Board") + ("  ·  " + c if not c.is_empty() else "")
 	_board_btn.tooltip_text = WorldWords.of("%s waiting on you on the office board (O)", [c]) if not c.is_empty() \
 		else WorldWords.of("The office board: threads, asks and answers (O)")
 	for k: String in ["font_color", "font_hover_color", "font_focus_color"]:
@@ -828,11 +842,12 @@ func _name_fol() -> void:
 			shown if not shown.is_empty() else Words.name_of(_fol_key.substr(2)))
 	elif _fol_key.begins_with("r:"):
 		_fol.text = _pill_words("🔍  %s · tap here to go back" if Layout.phone else "🔍  %s · Esc or tap outside to go back",
-			room_name(office, _fol_key.substr(2).trim_prefix("room_")))
+			Hebrew.say(room_name(office, _fol_key.substr(2).trim_prefix("room_"))))
 
 
 ## The pill's words with a name in them. On a phone a name too long for the screen is cut, so that the way back reads.
 func _pill_words(said: String, name: String) -> String:
+	said = Hebrew.say(said)
 	if Layout.phone:
 		var f := _fol.get_theme_font("font")
 		var px := _fol.get_theme_font_size("font_size")
@@ -894,7 +909,7 @@ func _check_version() -> void:
 		return
 	_newv.visible = true
 	var phone := OS.has_feature("mobile")
-	_newv.text = WorldWords.of("✨  New version of the office · ") + ("reload the page to update" if OS.has_feature("web")
+	_newv.text = WorldWords.of("✨  New version of the office · ") + Hebrew.say("reload the page to update" if OS.has_feature("web")
 		else "close and open the app to update" if phone else "restart to update")
 	_fit_banner()
 	if _tv and not phone:
@@ -1041,7 +1056,7 @@ func _show_start(title: String, line: String) -> void:
 	box.name = "Start"
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := Ui.label(title.to_upper(), "Big")
+	var t := Ui.label(Hebrew.say(title).to_upper(), "Big")
 	t.name = "StartName"
 	t.add_theme_font_size_override("font_size", START_SIZE)
 	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))

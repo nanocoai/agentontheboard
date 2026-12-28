@@ -7,9 +7,8 @@ extends RefCounted
 
 ## Names and words in the scripts that every build's base font has: Latin with accents, Greek, Cyrillic.
 const NAMES := "Zoë Ñandú Łukasz Győző Şebnem Đặng Þór œuvre Ελένη Άννα Жанна Їжак ґудзик"
-## And Hebrew, with its geresh and gershayim (as in "ג׳ורג׳") and its points: in the font of a web page; a computer and
-## a phone have it in another font of the system's, which Godot asks.
-const HEBREW := "שירה ג׳ורג׳ צה״ל שָׁלוֹם אבגדהוזחטיךכלםמןנסעףפץצקרשת"
+## Hebrew with geresh, gershayim, maqaf and vowel points. Also used in the menus on phones.
+const HEBREW := "שירה ג׳ורג׳ צה״ל שָׁלוֹם ב־5 אבגדהוזחטיךכלםמןנסעףפץצקרשת"
 ## And Arabic (with letters of Persian, Urdu and Kurdish), Devanagari and Thai: a web page has the app's own fonts for
 ## these (fonts/names), a computer and a phone the system's, which Godot asks.
 const OTHERS := "سارة الحدّاد پروین گل ٹیپو شیڕوان ٣ अनीता शर्मा लक्ष्मी ऋषि डॉ॰ स्मिता ४ สมชาย ใจดี น้ำฝน กุ๊กไก่ ๕"
@@ -34,7 +33,7 @@ func run(on: String, page := false) -> void:
 		return
 	var fonts := fonts_of_app()
 	ok(fonts.size() > 15, "%s: the app's fonts (%d)" % [on, fonts.size()])
-	every(on, fonts, signs.get_supported_chars() + NAMES + EMOJI + (HEBREW + OTHERS if page else ""), signs.get_supported_chars())
+	every(on, fonts, signs.get_supported_chars() + NAMES + EMOJI + HEBREW + (OTHERS if page else ""), signs.get_supported_chars())
 
 
 ## Every one of these fonts has every character of `text`, and draws the signs `signs` in its text's colour. One line

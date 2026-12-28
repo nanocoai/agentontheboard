@@ -123,24 +123,24 @@ static func _clean(v: Variant) -> Dictionary:
 
 ## "45 min of padel": a proof in a sentence, as its thread's title has it.
 static func what(p: Dictionary) -> String:
-	return "%d min of %s" % [BoardState.number_of(p.get("minutes")), kind_words(BoardState.text_of(p.get("kind")))]
+	return Hebrew.say("%d min of %s") % [BoardState.number_of(p.get("minutes")), kind_words(BoardState.text_of(p.get("kind")))]
 
 
 ## A kind of activity inside a sentence, as the server says it: "padel", "martial arts", and "activity" for any other.
 static func kind_words(kind: String) -> String:
-	return String(ActivityKinds.NAMES[kind]).to_lower() if ActivityKinds.NAMES.has(kind) and kind != "other" else "activity"
+	return Hebrew.say(String(ActivityKinds.NAMES[kind])).to_lower() if ActivityKinds.NAMES.has(kind) and kind != "other" else Hebrew.say("activity")
 
 
 ## A proof that waits for the viewer, and what to do: "Ben's 45 min of padel: look and approve". Without a photo there is
 ## nothing to look at: "Ben's 45 min of padel, no photo: can you confirm it?"
 static func ask_words(p: Dictionary) -> String:
-	return WorldWords.sentence("%s's %s" % [WorldWords.name_in(Words.name_of(String(p["person"]))), what(p)]
-		+ (", no photo: can you confirm it?" if p["source"] == "peer" else ": look and approve"))
+	return WorldWords.sentence(Hebrew.say("%s's %s") % [WorldWords.name_in(Words.name_of(String(p["person"]))), what(p)]
+		+ Hebrew.say(", no photo: can you confirm it?" if p["source"] == "peer" else ": look and approve"))
 
 
 ## The viewer's own proof that waits: "Your 45 min of padel waits for approval".
 static func held_words(p: Dictionary) -> String:
-	return "Your %s waits for approval" % what(p)
+	return Hebrew.say("Your %s waits for approval") % what(p)
 
 
 # --- what is new -------------------------------------------------------------------------------------------------
@@ -219,10 +219,10 @@ static func _own_news(p: Dictionary) -> Dictionary:
 	match String(p["state"]):
 		"approved":
 			if p.has("approved_by"):
-				return {"text": WorldWords.sentence("✅  %s approved your %s" % [WorldWords.name_in(Words.name_of(String(p["approved_by"]))), what(p)]), "kind": "ok"}
-			return {"text": "✅  Your %s counts now" % what(p), "kind": "ok"}
+				return {"text": WorldWords.sentence(Hebrew.say("✅  %s approved your %s") % [WorldWords.name_in(Words.name_of(String(p["approved_by"]))), what(p)]), "kind": "ok"}
+			return {"text": Hebrew.say("✅  Your %s counts now") % what(p), "kind": "ok"}
 		"rejected":
-			return {"text": "Your %s was rejected: it does not count" % what(p), "kind": "bad"}
+			return {"text": Hebrew.say("Your %s was rejected: it does not count") % what(p), "kind": "bad"}
 	return {"text": "⏳  " + held_words(p), "kind": "info"}
 
 

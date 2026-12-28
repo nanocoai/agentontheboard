@@ -670,7 +670,7 @@ static func word_in(word: String) -> String:
 ## "Omer, Ben and Kai"), each isolated (name_in); "" for a key it does not know, or a line that needs names and has none.
 ## `lines`: another world's own lines in place of the clubs' (the classroom's: SchoolWorld.LIFE_LINES).
 static func life_line(key: String, names: Array = [], lines: Dictionary = LIFE_LINES) -> String:
-	var t := String(lines.get(key, ""))
+	var t := Hebrew.say(String(lines.get(key, "")))
 	if t.is_empty() or (t.contains("{0}") and names.is_empty()):
 		return ""
 	var parts := PackedStringArray()
@@ -680,7 +680,7 @@ static func life_line(key: String, names: Array = [], lines: Dictionary = LIFE_L
 	if parts.size() == 1:
 		who = parts[0]
 	elif parts.size() > 1:
-		who = ", ".join(parts.slice(0, parts.size() - 1)) + " and " + parts[parts.size() - 1]
+		who = ", ".join(parts.slice(0, parts.size() - 1)) + Hebrew.pick(" and ", " ו") + parts[parts.size() - 1]
 	return sentence(t.replace("{0}", who))
 
 
@@ -970,9 +970,11 @@ static func club_of(text: String, kind: String, args: Array = [], context := "")
 		w = CLUB.get(key)
 		if w is Dictionary:
 			w = (w as Dictionary).get(kind, (w as Dictionary).get("", null))
+	var translate := Hebrew.enabled and kind in ["school", "padel"]
 	if w == null:
-		return sentence(text % args) if not args.is_empty() else text
-	return sentence(fill(String(w), args))
+		var source := Hebrew.say(text) if translate else text
+		return sentence(source % args) if not args.is_empty() else source
+	return sentence(fill(Hebrew.say(String(w)) if translate else String(w), args))
 
 
 ## A text in the words of a world that is not open yet, from its theme alone (the card that asks about an invite link:

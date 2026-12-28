@@ -27,6 +27,7 @@ signal clapped(person: String, target: String)
 signal watch_changed(person: String, watching: bool)
 signal shopping(person: String, on: bool, item: String)
 signal match_message(msg: Dictionary)
+signal kickoff_message(msg: Dictionary)
 
 const SPEC_MAJOR := OfficePeek.SPEC_MAJOR
 const PING_EVERY_S := 25.0
@@ -536,6 +537,24 @@ func send_match(msg: Dictionary) -> void:
 	var m := msg.duplicate()
 	m["t"] = "match"
 	_send_own(m)
+
+
+func recover_kickoff() -> void:
+	# In an established friendly, roster acknowledgements arrive every 2.2 s. Only cut
+	# short the normal silent-socket wait if ALL office traffic has stopped as well.
+	if state == "live" and _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN and _now() - _last_heard > 6.0:
+		_ws.close(4000, "silent")
+		_ws = null
+		_socket_failed("The live connection went quiet.")
+
+
+## A casual 4v4 game in the soccer club. Leave space for the feed if the connection is congested.
+func send_kickoff(msg: Dictionary) -> void:
+	if _ws == null or state != "live":
+		return
+	if msg.get("op") in ["frame", "input"] and _ws.get_current_outbound_buffered_amount() > 8192:
+		return
+	_send_own(msg)
 
 
 static func uuid() -> String:
@@ -1095,6 +1114,8 @@ func _on_message(m: Dictionary) -> void:
 			watch_changed.emit(String(m.get("person", "")), bool(m.get("watching", false)))
 		"shop":
 			shopping.emit(String(m.get("person", "")), bool(m.get("on", false)), String(m.get("item", "")))
+		"kickoff":
+			kickoff_message.emit(m)
 		"match":
 			match_message.emit(m)
 		"error":

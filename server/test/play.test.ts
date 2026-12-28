@@ -410,6 +410,9 @@ describe('the office in a browser on a GitHub office', () => {
     assert.equal((await b.req(`${k.base}/play/${build.id}/${all}`)).location, '/play?tv=1&quality=low&evening=day&view=broadcast', 'signed out');
     assert.equal((await b.req(`${k.base}/play/0123456789abcdef/?tv=yes&quality=ultra&view=sky`)).location, '/play?tv=1', 'an older build');
     assert.equal((await b.req(`${k.base}/play/${build.id}?evening=auto&tv=off`)).location, `/play/${build.id}/?evening=auto`, 'the slash');
+    assert.equal((await b.req(`${k.base}/play/${build.id}/?lang=he&shop=squishies`)).location, '/play?lang=he',
+      'a classroom or padel language preference survives sign-in, the demo shelf shortcut stays local');
+    assert.equal((await b.req(`${k.base}/play/${build.id}/?lang=invalid&tv=1`)).location, '/play?tv=1');
     // the sign-in keeps them through GitHub and back: a TV on the broadcast view comes back to it
     const { res, trail } = await b.follow(`${k.base}/play/signin?quality=low&tv=1&view=broadcast&demo=1`);
     assert.equal(res.status, 200, res.body.slice(0, 300));

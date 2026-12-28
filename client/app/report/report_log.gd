@@ -142,7 +142,7 @@ mbedtls error: returned {x}
 ## The app's own words for a value ({w}): graphics levels, where a link came from, what stopped an office from opening,
 ## how a person signed in, the board's lists, games, and the office's codes (with Link.ACTION_MESSAGES' keys).
 const WORDS := ["auto", "high", "medium", "low", "chosen", "link", "clipboard", "paste", "typed", "offline", "down",
-	"not_office", "insecure", "app_old", "office_old", "setup", "sign_in", "sign_in_failed", "not_member", "gone", "kept",
+	"not_office", "insecure", "app_old", "office_old", "setup", "sign_in", "sign_in_failed", "not_member", "forbidden", "gone", "kept",
 	"app", "code", "browser", "page", "github", "oidc", "none", "waiting", "mentions", "open", "all", "menu", "cpu", "2p",
 	"demo", "host", "guest", "true", "false"]
 

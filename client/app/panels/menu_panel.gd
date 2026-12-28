@@ -24,22 +24,29 @@ func _init() -> void:
 
 
 func build() -> void:
+	if Hebrew.active:
+		_row(Hebrew.pick("🌐  עברית", "🌐  English"), "", func() -> void:
+			Hebrew.choose(not Hebrew.enabled)
+			hud.language_changed()
+			rebuild())
+	if Squishies.available():
+		_row("🎁  " + Hebrew.say("Squishies"), "", func() -> void: hud.open_panel("shop", "squishies"))
 	var me := OfficeActions.me()
 	var on_me := Hud.waits_on(me).size() + ProofWaits.to_approve().size()
 	var mine := Feed.waits_by(me).size() + ProofWaits.mine_held().size() if not me.is_empty() else 0
-	var waits := "⏳  Waiting" + ("  ·  %d on you" % on_me if on_me > 0 else "") + ("  ·  you wait on %d" % mine if mine > 0 else "")
+	var waits := Hebrew.say("⏳  Waiting") + (Hebrew.say("  ·  %d on you") % on_me if on_me > 0 else "") + (Hebrew.say("  ·  you wait on %d") % mine if mine > 0 else "")
 	_row(waits, "W", func() -> void: hud.open_panel("waits"), on_me > 0)
 	if hud.board != null:
 		var c := hud.board.count_text()
-		_row("📋  Board" + ("  ·  %s waiting on you" % c if not c.is_empty() else ""), "O", func() -> void: hud.open_panel("board"),
+		_row(Hebrew.say("📋  Board") + (Hebrew.say("  ·  %s waiting on you") % c if not c.is_empty() else ""), "O", func() -> void: hud.open_panel("board"),
 			not c.is_empty())
 	var unseen := NewsPanel.unseen()
 	if _feature("whats_new") or not Feed.snapshot.get("whats_new", []).is_empty():
-		_row("✨  What's new" + ("  ·  %s new" % NewsPanel.count_text(unseen) if unseen > 0 else ""), "N", func() -> void: hud.open_panel("news"), unseen > 0)
+		_row(Hebrew.say("✨  What's new") + (Hebrew.say("  ·  %s new") % NewsPanel.count_text(unseen) if unseen > 0 else ""), "N", func() -> void: hud.open_panel("news"), unseen > 0)
 	if Layout.phone:   # a phone: the leaderboard is a full-screen panel, as the web's
 		_row("🏆  Leaderboard", "L", func() -> void: hud.open_panel("leaderboard"))
 	else:
-		_row("🏆  Leaderboard  ·  " + ("on" if hud.leaderboard.visible else "off"), "L", func() -> void:
+		_row(Hebrew.say("🏆  Leaderboard  ·  ") + (Hebrew.say("on") if hud.leaderboard.visible else Hebrew.say("off")), "L", func() -> void:
 			hud.set_leaderboard(not hud.leaderboard.visible)
 			rebuild())
 	if ActivityApi.counts(Feed.office()):   # a sport world
@@ -61,14 +68,14 @@ func build() -> void:
 			hud.invite_friends())
 	var ev := hud.office.get_node_or_null("Evening") as EveningCycle if hud.office != null else null
 	if ev != null:
-		var says := {EveningCycle.Mode.AUTO: WorldWords.of("the office's own time"), EveningCycle.Mode.DAY: "day", EveningCycle.Mode.EVENING: "evening"}
-		_row("💡  Light: " + String(says.get(ev.mode, "")), "E", func() -> void:
+		var says := {EveningCycle.Mode.AUTO: WorldWords.of("the office's own time"), EveningCycle.Mode.DAY: Hebrew.say("day"), EveningCycle.Mode.EVENING: Hebrew.say("evening")}
+		_row(Hebrew.say("💡  Light: ") + String(says.get(ev.mode, "")), "E", func() -> void:
 			hud.light_requested.emit()
 			rebuild())
-	_row("🔊  Sound: " + ("on" if Sfx.on else "off"), "", func() -> void:
+	_row(Hebrew.say("🔊  Sound: ") + (Hebrew.say("on") if Sfx.on else Hebrew.say("off")), "", func() -> void:
 		Sfx.set_on(not Sfx.on)
 		rebuild())
-	_row("🖥️  Graphics: " + Quality.describe(), "", func() -> void:
+	_row(Hebrew.say("🖥️  Graphics: ") + Quality.describe(), "", func() -> void:
 		Quality.choose(Quality.next_mode())
 		rebuild())
 	_row("📺  TV mode", "T", func() -> void:
@@ -131,9 +138,9 @@ func _status() -> String:
 	var age := Feed.change_age()
 	var last := ""
 	if age >= 0.0:
-		last = " · last change %s ago" % ("%d s" % roundi(age) if age < 60.0 else "%d min" % roundi(age / 60.0)
-			if age < 7200.0 else "%d h" % roundi(age / 3600.0))
-	return WorldWords.sentence("%s%s · %s" % [String(says.get(Link.state, "OFFLINE")), last, WorldWords.name_in(String(Feed.office().get("name", "")))])
+		last = Hebrew.pick(" · last change %s ago", " · שינוי אחרון לפני %s") % (Hebrew.pick("%d s", "%d שנ׳") % roundi(age) if age < 60.0 else Hebrew.say("%d min") % roundi(age / 60.0)
+			if age < 7200.0 else Hebrew.say("%d h") % roundi(age / 3600.0))
+	return WorldWords.sentence("%s%s · %s" % [Hebrew.say(String(says.get(Link.state, "OFFLINE"))), last, WorldWords.name_in(String(Feed.office().get("name", "")))])
 
 
 func _feature(f: String) -> bool:

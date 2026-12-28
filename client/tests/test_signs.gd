@@ -7,7 +7,7 @@ extends Node
 ## server beside it, whose texts the app shows, and asks:
 ## - a web page's fonts: each font of the app, made without the system's (Ui.system_fonts);
 ## - a phone's: plain Latin text is in its own font (on_device.gd asks the phone itself), everything else must be in
-##   the two fonts that the app brings;
+##   the app’s signs and emoji fonts or in Godot’s included Hebrew letters;
 ## - that a sign is drawn in its text's colour: one that is also an emoji (▶ ↗) comes from the signs font, and a
 ##   picture says so ("✏️": with U+FE0F after it, or an emoji that is always one).
 ## A new sign that fails here: add it to the signs font (client/fonts/signs/README.md), or use one that is there.
@@ -72,9 +72,11 @@ func _ready() -> void:
 		all += String.chr(cp)
 	_signs_font(all)
 	_names_fonts()
+	# The default font uses the app’s signs for geresh and gershayim. Install the
+	# same chain as the app before checking the full Hebrew alphabet.
+	Ui.share_fallbacks()
 	_phones(all)
 	_web_page(all)
-	Ui.share_fallbacks()
 	var here := SignChecks.new()
 	here.run("this computer")
 	checks += here.checks
@@ -137,14 +139,21 @@ func _glyphs(path: String, text: String) -> Array:
 		func(g: Dictionary) -> bool: return font.get_rids().has(g["font_rid"])).map(func(g: Dictionary) -> int: return g["index"])
 
 
-## A phone's fonts: its own for plain Latin text, and the two that the app brings for the rest.
+## A phone uses its own Latin text, Godot’s Hebrew fallback and the app’s signs and emoji.
 func _phones(all: String) -> void:
 	var emoji := Ui.load_emoji("bundled")
+	var hebrew := ThemeDB.fallback_font
+	var faces := Ui.fallbacks()
+	check(faces.has(hebrew) and not hebrew.fallbacks.has(hebrew), "Godot’s own Hebrew font is a fallback without a cycle")
+	var missing := SignChecks.missing(hebrew, SignChecks.HEBREW)
+	check(missing.is_empty(), "the app brings every Hebrew letter, mark and punctuation (missing %s)" % _named(missing))
 	var boxes := ""
 	var pictures := ""
 	for i in all.length():
 		var cp := all.unicode_at(i)
 		if not SignChecks.drawn(cp) or _latin(cp):
+			continue
+		if cp >= 0x0590 and cp <= 0x05ff and faces.has(hebrew) and hebrew.has_char(cp):
 			continue
 		if not Ui.signs_font().has_char(cp):
 			if not emoji.has_char(cp):

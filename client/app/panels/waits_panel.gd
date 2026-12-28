@@ -41,8 +41,8 @@ func build() -> void:
 	var who := WorldWords.name_in(Words.name_of(viewing))   # in sentences only
 	var to_you := on.size() + proofs.size()
 	var by_you := by.size() + held.size()
-	set_titles("Waiting", "%d waiting on you · you wait on %d" % [to_you, by_you] if you
-		else WorldWords.sentence("%d waiting on %s · %s waits on %d" % [to_you, who, who, by_you]))
+	set_titles("Waiting", Hebrew.say("%d waiting on you · you wait on %d") % [to_you, by_you] if you
+		else WorldWords.sentence(Hebrew.say("%d waiting on %s · %s waits on %d") % [to_you, who, who, by_you]))
 	var bar := Ui.hbox(8)
 	bar.add_child(Ui.label("Viewing:", "Muted"))
 	var pick := OptionButton.new()
@@ -50,7 +50,7 @@ func build() -> void:
 	var ids := _people()
 	for i in ids.size():
 		var name := Words.full_name(ids[i])
-		pick.add_item(WorldWords.sentence(WorldWords.name_in(name) + "  (you)") if ids[i] == me else name, i)
+		pick.add_item(WorldWords.sentence(WorldWords.name_in(name) + Hebrew.say("  (you)")) if ids[i] == me else name, i)
 		if ids[i] == viewing:
 			pick.select(i)
 	pick.item_selected.connect(func(i: int) -> void:
@@ -64,12 +64,12 @@ func build() -> void:
 			viewing = me
 			rebuild()))
 	body.add_child(bar)
-	_section("on", WorldWords.sentence(("Waiting on you" if you else "Waiting on " + who) + " · %d" % to_you), on, true, you, proofs)
+	_section("on", WorldWords.sentence((Hebrew.say("Waiting on you") if you else Hebrew.say("Waiting on %s") % who) + " · %d" % to_you), on, true, you, proofs)
 	if on.is_empty() and proofs.is_empty():
-		body.add_child(Sheet.none("✅  Nobody is waiting on you." if you else WorldWords.sentence("✅  Nobody is waiting on %s." % who)))
-	_section("by", WorldWords.sentence(("You are waiting on" if you else who + " is waiting on") + " · %d" % by_you), by, false, false, held)
+		body.add_child(Sheet.none("✅  Nobody is waiting on you." if you else WorldWords.sentence(Hebrew.say("✅  Nobody is waiting on %s.") % who)))
+	_section("by", WorldWords.sentence((Hebrew.say("You are waiting on") if you else Hebrew.say("%s is waiting on") % who) + " · %d" % by_you), by, false, false, held)
 	if by.is_empty() and held.is_empty():
-		body.add_child(Sheet.none("Nothing open." if you else WorldWords.sentence("%s is not waiting on anyone." % who)))
+		body.add_child(Sheet.none("Nothing open." if you else WorldWords.sentence(Hebrew.say("%s is not waiting on anyone.") % who)))
 
 
 ## A section: its heading, then `proofs` (the first posted first), then the waits, the oldest first; ROWS of each, and
@@ -84,7 +84,7 @@ func _section(key: String, heading: String, list: Array, on_viewer: bool, can_an
 		body.add_child(_row(w, on_viewer, can_answer))
 	var rest := maxi(0, proofs.size() - most) + maxi(0, list.size() - most)
 	if rest > 0:
-		var more := Ui.button("+%d more" % rest, "Ghost", func() -> void:
+		var more := Ui.button(Hebrew.say("+%d more") % rest, "Ghost", func() -> void:
 			_all[key] = true
 			rebuild())
 		more.name = "More_" + key
@@ -108,7 +108,7 @@ func _row(w: Dictionary, on_viewer: bool, can_answer: bool) -> Control:
 	nl.add_theme_font_size_override("font_size", 14)
 	top.add_child(nl)
 	top.add_child(Ui.spacer())
-	var age := Ui.label("waiting " + Words.since(String(w.get("since", ""))), "Coins")
+	var age := Ui.label(Hebrew.say("waiting %s") % Words.since(String(w.get("since", ""))), "Coins")
 	age.add_theme_font_size_override("font_size", 12)
 	age.add_theme_color_override("font_color", Color("ff6b81") if hours > 48.0 else (Ui.GOLD if hours > 8.0 else Ui.MUTED))
 	top.add_child(age)
@@ -122,7 +122,7 @@ func _row(w: Dictionary, on_viewer: bool, can_answer: bool) -> Control:
 	var foot: Container = HFlowContainer.new() if Layout.phone else Ui.hbox(8)
 	foot.add_theme_constant_override("h_separation", 12)
 	if int(pen.get("now", 0)) > 0:
-		var pl := Ui.label("−%d XP so far" % int(pen.get("now", 0)), "RedLabel")
+		var pl := Ui.label(Hebrew.say("−%d XP so far") % int(pen.get("now", 0)), "RedLabel")
 		pl.add_theme_font_size_override("font_size", 12)
 		foot.add_child(pl)
 	if not Layout.phone:
@@ -157,7 +157,7 @@ func _proof_row(p: Dictionary, on_viewer: bool) -> Control:
 	var foot := Ui.hbox(8)
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hours := Words.hours_since(String(p["at"]))
-	var age := Ui.label("%s · waiting %s" % [ActivityApi.day_name(String(p["date"])), Words.since(String(p["at"]))], "Small")
+	var age := Ui.label(Hebrew.say("%s · waiting %s") % [ActivityApi.day_name(String(p["date"])), Words.since(String(p["at"]))], "Small")
 	age.add_theme_color_override("font_color", Ui.GOLD if hours > 8.0 else Ui.MUTED)
 	foot.add_child(age)
 	foot.add_child(Ui.spacer())

@@ -1,0 +1,48 @@
+// Paints, and the things that can be moved: each stands on [0, 0, 0] and looks to +z.
+import { TAU, clamp, hex, mix, mix3, smooth, wave } from './kit.js'
+import { SEATS } from './seats.js'
+const { sin, cos, PI, abs, max, min, pow, hypot } = Math
+export const paints = k => { const { P } = k; return {
+  walnut: P('oak', '#6e4b34', { rough: 0.42, coat: 0.35 }), dark: P('oak', '#4a3426', { rough: 0.45, coat: 0.3 }), oak: P('oak', '#ab8660', { rough: 0.5, coat: 0.25 }), ash: P('oak', '#cbb498', { rough: 0.55, coat: 0.1 }),
+  bronze: P('plain', '#54453a', { rough: 0.36, metal: 0.9 }), black: P('plain', '#201e1c', { rough: 0.42, coat: 0.35 }), brass: P('plain', '#cda566', { rough: 0.24, metal: 1 }), copper: P('plain', '#c08362', { rough: 0.24, metal: 1 }), steel: P('plain', '#c4c2be', { rough: 0.27, metal: 1 }),
+  plaster: P('plaster', '#e7dfd2', { rough: 0.92 }), white: P('plain', '#ebe6dc', { rough: 0.3, coat: 0.6 }), cream: P('plain', '#dccfb6', { rough: 0.4, coat: 0.35 }), stone: P('terrazzo', '#cfd0d2', { rough: 0.32, coat: 1 }), night: P('terrazzo', '#34404c', { rough: 0.34, coat: 1 }), lacquer: P('plain', '#1c3038', { rough: 0.4, coat: 0.55 }), pearl: P('plain', '#d8d6d2', { rough: 0.42, coat: 0.5 }), marble: P('marble', '#2f5a48', { rough: 0.14, coat: 1 }), pale: P('marble', '#d9d3c8', { rough: 0.16, coat: 0.9 }),
+  leather: P('leather', '#7a4a2c', { rough: 0.45, coat: 0.3 }), concrete: P('plaster', '#a39c92', { rough: 0.85 }), soil: P('leather', '#33241a', { rough: 1, tile: 0.2 }), clay: P('plain', '#a9603f', { rough: 0.7 }),
+  cloth: P('linen', '#ffffff', { rough: 0.82, soft: 0.6, dye: 1 }), wool: P('wool', '#ffffff', { rough: 0.95, soft: 0.5, dye: 1 }), wall: P('plaster', '#ffffff', { rough: 0.9, dye: 1 }),
+  tweed: P('wool', '#ffffff', { rough: 0.95, soft: 0.5, dye: 1, tile: 0.55 }), cord: P('linen', '#dcd5ca', { rough: 0.8, soft: 0.3, dye: 1, tile: 0.2 }),
+  // velvet: dark where one looks straight at it, light at its edges, and in clouds where a hand has brushed it the other way
+  velvet: P('felt', q => nap(q, [1, 1, 1]), { rough: 0.8, soft: 1, dye: 1, tile: 0.3 }), old: P('linen', '#a5834f', { rough: 0.55, soft: 0.5, tile: 0.2 })
+} }
+export const nap = (q, c) => { const s = 0.8 + 0.2 * wave(q[0] * 4.3 + 0.7 * q[2], q[1] * 3.1 + q[2] * 3.7, 5); return c.map(v => v * s) }
+export const glow = (k, c, strong = 0.5, o = {}) => k.P('glow', c, { rough: strong, ...o })
+const loop = (r, m = 28, y = 0, q = r) => Array.from({ length: m + 1 }, (_, i) => { const a = i / m * TAU; return [cos(a) * r, y, sin(a) * q] })
+export const PIECES = {
+  ...SEATS,
+  // the seats of the theatre: the same deep chair in velvet, its cords of old gold
+  stall: (k, p) => SEATS.armchair(k, { ...p, tweed: p.velvet, cord: p.old }),
+  cup: (k, p) => { const c = k.P('plain', '#ffffff', { rough: 0.16, coat: 1, dye: 1 }); k.turned([[0, 0.002], [0.024, 0.0], [0.03, 0.006], [0.042, 0.03], [0.047, 0.066], [0.049, 0.082], [0.0455, 0.083], [0.0435, 0.066], [0.038, 0.03], [0, 0.011]], c, { sides: 18, per: 2, keep: true }); k.tube([[0.043, 0.066, 0], [0.066, 0.068, 0], [0.074, 0.046, 0], [0.058, 0.026, 0], [0.038, 0.026, 0]], 0.0062, c, { sides: 6, smoothBy: 3 }); k.turned([[0.0445, 0.07], [0.03, 0.0705], [0, 0.0705]], k.P('plain', q => mix3([0.14, 0.06, 0.025], [0.62, 0.42, 0.24], smooth(0.012, 0, abs(hypot(q[0], q[2]) - 0.02))), { rough: 0.25, coat: 0.6 }), { sides: 16, per: 2, back: true }) },
+  book: (k, p) => { const c = k.P('linen', '#ffffff', { rough: 0.6, coat: 0.1, dye: 1, tile: 0.2 }); for (const y of [0.002, 0.036]) k.at({ p: [0, y, 0] }, () => k.board(0.17, 0.004, 0.24, c, { soft: 0.0015, keep: true })); k.at({ p: [0.004, 0.019, 0] }, () => k.board(0.158, 0.03, 0.228, k.P('plain', '#e6d9bd', { rough: 0.9 }), { soft: 0.001, keep: true })); k.sheet((u, v) => { const a = PI * v; return [-0.085 - sin(a) * 0.008, 0.019 - cos(a) * 0.019, (u - 0.5) * 0.24] }, 1, 5, c, { keep: true }) },
+  plane: (k, p) => { const c = k.P('plain', '#ffffff', { rough: 0.8, dye: 1 }), T = [[[0, 0, 0.16], [-0.09, 0.022, -0.1], [-0.008, 0.012, -0.1]], [[0, 0, 0.16], [0.008, 0.012, -0.1], [0.09, 0.022, -0.1]], [[0, 0, 0.16], [-0.008, 0.012, -0.1], [0, -0.045, -0.09]], [[0, 0, 0.16], [0, -0.045, -0.09], [0.008, 0.012, -0.1]]]; for (const [a, b, d] of T) for (const back of [false, true]) k.sheet((u, v) => [0, 1, 2].map(i => mix(a[i], mix(b[i], d[i], v), u)), 1, 1, c, { back, keep: true }) },
+  ball: (k, p) => k.ball(0.12, k.P('leather', '#ffffff', { rough: 0.6, dye: 1, tile: 0.1 }), { sides: 20, rows: 14, keep: true }),
+  // what flies around when nothing has weight: a sheet of paper, a ball of coffee, a doughnut
+  sheet: (k, p) => { const c = k.P('plain', '#ffffff', { rough: 0.85, dye: 1 }), at = (u, v) => [(u - 0.5) * 0.21, sin(v * PI) * 0.022 + sin(u * PI * 1.4 + 0.6) * 0.012, (v - 0.5) * 0.297]; for (const back of [false, true]) k.sheet(at, 3, 5, c, { back, keep: true }) },
+  drop: (k, p) => k.ball(0.085, k.P('plain', '#4a240f', { rough: 0.06, coat: 1 }), { sides: 22, rows: 14, keep: true }),
+  // a ring of light to fly through
+  hoop: (k, p) => { const m = k.few === 1 ? 72 : k.few > 0.3 ? 130 : 220; k.tube(loop(1.35, m), 0.05, k.P('glow', '#ffffff', { rough: 0.5, dye: 1 }), { sides: 8, keep: true }); k.tube(loop(1.47, m), 0.022, p.brass, { sides: 6, keep: true }) },
+  // what flies around the tower: a plant in its pot, a lamp that is still on, a laptop with work on it, a small table
+  plant: (k, p) => {
+    k.turned([[0, 0], [0.12, 0], [0.126, 0.01], [0.158, 0.2], [0.162, 0.215], [0.15, 0.22], [0.14, 0.19]], k.P('plain', '#ffffff', { rough: 0.5, coat: 0.4, dye: 1 }), { sides: 22, per: 2, keep: true }); k.turned([[0.146, 0.19], [0, 0.2]], p.soil, { sides: 14, per: 1, back: true })
+    for (let i = 0; i < 15; i++) { const a = i * 2.4, far = 0.02 + 0.075 * (i / 15) ** 0.6, tall = 0.62 - 0.026 * i, lean = 0.1 + 0.05 * i, w = 0.034 + 0.008 * sin(i * 5), c = k.P('plain', q => mix3(hex('#1f5a33'), hex('#b9c45c'), smooth(0.45, 1, abs(sin(q[1] * 40 + i)) * 0.35 + 0.1)), { rough: 0.38, coat: 0.45 }), at = (u, v) => { const y = u * tall, s = (v - 0.5) * 2 * w * (0.55 + 1.15 * u) * (1 - u ** 7) ** 0.5, t = a + u * 0.7, r = far + lean * u * u * 0.62; return [cos(a) * r - sin(t) * s, 0.18 + y * (1 - 0.18 * lean * u), sin(a) * r + cos(t) * s] }; for (const back of [false, true]) k.sheet(at, 7, 2, c, { back, keep: true }) }
+  },
+  lamp: (k, p) => { k.turned([[0, 0], [0.1, 0], [0.104, 0.008], [0.03, 0.03], [0.013, 0.07], [0.012, 0.3], [0.02, 0.33]], p.brass, { sides: 22, per: 2, keep: true }); k.turned([[0.012, 0.3], [0.13, 0.29], [0.168, 0.318], [0.16, 0.38], [0.11, 0.43], [0.04, 0.45], [0, 0.452]], glow(k, '#ffd39a', 0.42), { sides: 26, per: 3, keep: true }) },
+  laptop: (k, p) => { k.at({ p: [0, 0.008, 0] }, () => k.board(0.34, 0.014, 0.23, p.steel, { soft: 0.005, keep: true })); k.at({ p: [0, 0.0165, -0.02] }, () => k.board(0.29, 0.002, 0.11, p.black, { soft: 0.001, keep: true })); k.at({ p: [0, 0.118, -0.155], rx: -0.32 }, () => { k.board(0.34, 0.225, 0.009, p.steel, { soft: 0.004, keep: true }); k.sheet((u, v) => [(u - 0.5) * 0.315, (v - 0.5) * 0.2, 0.0052], 9, 6, k.P('glow', (q, n, u, v) => { const r = Math.floor(v * 6.2), on = u > 0.06 + 0.05 * (r % 3) && u < 0.35 + 0.5 * abs(sin(r * 2.7)); return on ? hex(['#8fe3ff', '#ffd28a', '#c6a6ff'][r % 3]) : hex('#27476e') }, { rough: 0.2 }), { keep: true }) }) },
+  table: (k, p) => { k.at({ p: [0, 0.71, 0] }, () => k.board(1.15, 0.035, 0.6, p.oak, { soft: 0.012, keep: true })); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) k.tube([[x * 0.5, 0.7, z * 0.24], [x * 0.54, 0, z * 0.27]], 0.017, p.black, { sides: 8, keep: true }); for (const z of [-0.24, 0.24]) k.tube([[-0.5, 0.67, z], [0.5, 0.67, z]], 0.011, p.black, { sides: 6, keep: true }) },
+  donut: (k, p) => { k.tube(loop(0.044, 26, 0.024), 0.024, k.P('plain', q => q[1] > 0.026 + 0.004 * sin(q[0] * 160) * sin(q[2] * 130) ? hex('#f08fb4') : hex('#c98a4a'), { rough: 0.4, coat: 0.6 }), { sides: 14, keep: true }) },
+  bat: (k, p) => { k.at({ p: [0, 0, 0.09] }, () => k.plate(k.circle(0.078, 22, 0.082), 0.012, k.P('plain', '#ffffff', { rough: 0.5, coat: 0.2, dye: 1 }), { soft: 0.004, rings: 1 })); k.at({ p: [0, -0.006, -0.04] }, () => k.board(0.028, 0.022, 0.1, p.oak, { soft: 0.009, keep: true })) },
+  // the button everybody has been waiting for: a post of walnut and brass, a ring of small lamps, and the red one itself
+  post: (k, p) => {
+    k.turned([[0, 0], [0.2, 0], [0.205, 0.018], [0.09, 0.045], [0.06, 0.09], [0.052, 0.3], [0.05, 0.56], [0.065, 0.64], [0.15, 0.7], [0.215, 0.735], [0.222, 0.775], [0.205, 0.79], [0.16, 0.792], [0, 0.785]], p.walnut, { sides: 34, per: 3 }); k.tube(loop(0.215, 34, 0.772), 0.0115, p.brass, { sides: 7, keep: true }); k.tube(loop(0.2, 30, 0.016), 0.009, p.brass, { sides: 6 }); k.tube(loop(0.158, 30, 0.796), 0.012, p.steel, { sides: 7 }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.at({ p: [cos(a) * 0.185, 0.792, sin(a) * 0.185] }, () => k.ball([0.011, 0.008, 0.011], glow(k, '#ffd08a', 0.55), { sides: 8, rows: 6, keep: true })) }
+  },
+  button: (k, p) => { const c = k.P('glow', '#ffffff', { rough: 0.16, dye: 1 }); k.turned([[0.142, -0.05], [0.146, 0.02], [0.14, 0.045], [0.118, 0.073], [0.08, 0.092], [0.04, 0.099], [0, 0.1]], c, { sides: 34, per: 3, keep: true }) },
+  pot: (k, p) => { k.turned([[0, 0], [0.13, 0], [0.135, 0.01], [0.175, 0.26], [0.18, 0.28], [0.17, 0.285], [0.16, 0.25]], k.P('plain', '#ffffff', { rough: 0.55, coat: 0.3, dye: 1 }), { sides: 24, per: 2 }); k.turned([[0.165, 0.25], [0, 0.255]], p.soil, { sides: 16, per: 1, back: true }) }
+}
+export { loop, clamp, hex, mix, mix3, smooth, wave }

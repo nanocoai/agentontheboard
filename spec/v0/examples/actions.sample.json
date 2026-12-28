@@ -6,5 +6,7 @@
   { "spec": "agent-office-feed/0.1", "id": "a-99aa00bb", "type": "buy_collectible", "card": "card-09" },
   { "spec": "agent-office-feed/0.1", "id": "a-99aa00bb", "ok": false, "error": { "code": "season_locked", "message": "Season 2 opens when every Season 1 card has an owner." } },
   { "spec": "agent-office-feed/0.1", "id": "a-0c0c0c0c", "type": "hello", "person": "carol", "coins": 20 },
-  { "spec": "agent-office-feed/0.1", "id": "a-0d0d0d0d", "type": "donate", "upgrade": "espresso-bar", "coins": 30 }
+  { "spec": "agent-office-feed/0.1", "id": "a-0d0d0d0d", "type": "donate", "upgrade": "espresso-bar", "coins": 30 },
+  { "spec": "agent-office-feed/0.1", "id": "a-0e0e0e0e", "type": "launch" },
+  { "spec": "agent-office-feed/0.1", "id": "a-0e0e0e0e", "ok": false, "error": { "code": "locked", "message": "The tank is not full yet: 134 of 210." } }
 ]

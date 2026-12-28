@@ -165,11 +165,31 @@ func _build_world() -> Node3D:
 func _on_picked(at: Vector2) -> void:
 	if garden_play != null and garden_play.picked(at):
 		return
+	var classroom := crowd as SchoolCrowd
+	if classroom != null and classroom.desk_play != null and classroom.desk_play.picked(at):
+		return
 	super(at)
 
 
 func _new_crowd() -> WorldCrowd:
 	return SchoolCrowd.new()
+
+
+## Hosted classes have a teacher but no preassigned seats. Keep the tall desk for that
+## person, including when a student joins later. Leave the shared feed untouched.
+func _character_jobs(people: Array[Dictionary] = Feed.shown_people(), taken: Dictionary = {}) -> Array[Dictionary]:
+	var owner := teacher()
+	if not live or owner.is_empty() or not seats.has("teacher_desk"):
+		return super(people, taken)
+	var reserved := taken.duplicate()
+	reserved["teacher_desk"] = owner
+	var roster: Array[Dictionary] = []
+	for person in people:
+		if String(person["id"]) == owner:
+			person = person.duplicate()
+			person["seat"] = "teacher_desk"
+		roster.append(person)
+	return super(roster, reserved)
 
 
 ## The character for a person: a classmate (Classmates.cast_of: the teacher for the person the world names, else the

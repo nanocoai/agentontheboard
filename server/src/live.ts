@@ -1,17 +1,17 @@
 // The live socket (spec/v0/live.schema.json) at /v0/live: the client says hello with its token, the server answers
 // welcome and the feed (full or what changed since the client's cursor), then pushes every change as a `feed`
 // message built for that viewer. Watch and clap messages are relayed to everyone; a match message goes only to the
-// other player of that match. All within limits per socket and per person (RELAY_LIMITS): extra messages are
-// dropped, and a socket that keeps flooding is closed (4429). A
-// socket ends when its sign-in expires (at that moment) or its person leaves the office (the client then reconnects
+// other player of that match. Kickoff is a separate, in-memory soccer room (kickoff.ts), and people see each other walk
+// through the office (walk.ts). All within limits per socket and per person (RELAY_LIMITS): extra messages are dropped, and a socket that keeps flooding is closed
+// (4429). A socket ends when its sign-in expires (at that moment) or its person leaves the office (the client then reconnects
 // with a fresh token), and when its sign-in ends: at once on a sign-out of the office in a browser (endFamily), else at
 // the next sweep (every 30 seconds).
 //
 // The hub sees each socket through a small interface (Sock), so the same rules serve any transport: `ws` on Node
 // (live-ws.ts, through upgrade()) and a host's sockets that outlive the process's memory (a Cloudflare Durable Object's
 // hibernatable WebSockets). What a socket must keep across such a sleep is its record (Sock.keep), written at every
-// change: who it is, its cursor, watching and shopping, its sign-in's expiry and family, its conn and the matches it was
-// told it may not send to; rebuild() makes the clients again from the sockets and their records. Not kept, on purpose:
+// change: who it is, its cursor, watching and shopping, whether it walks and where it rests, its sign-in's expiry and
+// family, its conn and the matches it was told it may not send to; rebuild() makes the clients again from the sockets and their records. Not kept, on purpose:
 // the relay buckets and the last clap's time (a bucket idle for 10 seconds is nearly full again). A hub made with
 // `timers: false` holds no timer of its own but the 200 ms coalescing of deltas: it checks the hello time and the
 // sign-in's expiry at each message, and its caller runs sweep() from its own scheduler, by nextDue() at the latest.
@@ -26,14 +26,25 @@ import { randomBytes } from 'node:crypto';
 import { log, errMsg } from './log.ts';
 import { TokenBucket } from './limits.ts';
 import { WsLive } from './live-ws.ts';
+import { Kickoff } from './kickoff.ts';
+import { Walk, type Peer as WalkPeer, type Step } from './walk.ts';
 
 /** Relay limits: token buckets (a burst, then so many a second) per socket and per person. A live match sends about
  * 20 match messages a second from each player (the reference game sends every third frame at 60 frames a second). */
 export const RELAY_LIMITS = {
   match: { socket: { burst: 60, perSecond: 30 }, person: { burst: 90, perSecond: 45 } },
+  kickoff: { socket: { burst: 60, perSecond: 30 }, person: { burst: 60, perSecond: 30 } },
+  /** Roster recovery every few seconds, independently of the 20 Hz game data. */
+  kickoffJoin: { socket: { burst: 6, perSecond: 2 }, person: { burst: 10, perSecond: 3 } },
   watch: { socket: { burst: 10, perSecond: 0.5 }, person: { burst: 20, perSecond: 1 } },
   /** opening and closing the shop (others see the person walk to the shop booth) */
   shop: { socket: { burst: 10, perSecond: 0.5 }, person: { burst: 20, perSecond: 1 } },
+  /** somebody's steps through the office: at most 8 a second, and only when something changed */
+  walk: { socket: { burst: 16, perSecond: 8 }, person: { burst: 24, perSecond: 12 } },
+  /** to see the others walk, and be seen (saying off again is always heard) */
+  walkOn: { socket: { burst: 10, perSecond: 0.5 }, person: { burst: 20, perSecond: 1 } },
+  /** walk messages bigger than this are dropped (a step has at most ten numbers, a word and an id) */
+  walkBytes: 512,
   /** match messages bigger than this are dropped (the reference game keeps a snapshot under 4 KB) */
   matchBytes: 8 * 1024,
   /** after a match is reported, its players may still send this long (the last snapshots reach the other screen) */
@@ -43,8 +54,13 @@ export const RELAY_LIMITS = {
   /** a sender hears about dropped messages at most this often */
   warnEveryMs: 5000,
 };
-type Relay = 'match' | 'watch' | 'shop';
-interface Buckets { match: TokenBucket; watch: TokenBucket; shop: TokenBucket }
+type Relay = 'match' | 'watch' | 'shop' | 'walk' | 'walkOn' | 'kickoff' | 'kickoffJoin';
+type Buckets = Record<Relay, TokenBucket>;
+
+function buckets(forWhom: 'socket' | 'person', now: number): Buckets {
+  const make = (kind: Relay) => new TokenBucket(RELAY_LIMITS[kind][forWhom], now);
+  return { match: make('match'), watch: make('watch'), shop: make('shop'), walk: make('walk'), walkOn: make('walkOn'), kickoff: make('kickoff'), kickoffJoin: make('kickoffJoin') };
+}
 
 /** The apps' ping, exactly as they send it (office_link.gd, every 25 seconds), and the answer, exactly as the hub sends
  * it: a host can answer the one with the other without waking the office (a Durable Object's auto-response). */
@@ -53,7 +69,7 @@ export const PONG = '{"t":"pong"}';
 /** The answer to a message that is not a JSON object. */
 const NOT_JSON = { t: 'error', code: 'invalid', message: 'Not JSON.' };
 /** What a client sends (spec/v0/live.schema.json): only these names of a message's type reach the operator's log. */
-const MESSAGE_TYPES = new Set(['hello', 'ping', 'pong', 'watch', 'shop', 'clap', 'match']);
+const MESSAGE_TYPES = new Set(['hello', 'ping', 'pong', 'watch', 'shop', 'clap', 'match', 'kickoff', 'walk']);
 /** A message as a transport hands it to the hub. */
 type Data = string | ArrayBuffer | ArrayBufferView | ArrayBufferView[];
 /** The hub's own timers (as a log line names them): the sweep, a socket's hello time, its sign-in's expiry, its feed. */
@@ -68,6 +84,8 @@ export interface Sock {
   send(text: string): void;
   close(code?: number, reason?: string): void;
   readonly state: 'connecting' | 'open' | 'closing' | 'closed';
+  /** Bytes still waiting for the network, where the transport exposes this. */
+  readonly bufferedAmount?: number;
   /** the last record kept with this socket, or null: it survives what the socket survives (a hibernation) */
   readonly record: string | null;
   keep(record: string): void;
@@ -76,10 +94,11 @@ export interface Sock {
   /** where the host answers the apps' pings by itself (PING): when it last answered one of this socket (ms), or null */
   heard?(): number | null;
 }
-/** What a socket keeps (as JSON): before its hello, when the hello must have come; after it, the client. */
+/** What a socket keeps (as JSON): before its hello, when the hello must have come; after it, the client. `walking` and
+ *  `step` are there only while it walks. */
 type LiveRecord =
   | { v: 1; base: string; hello_by: number }
-  | { v: 1; base: string; viewer: Viewer; cursor: string; watching: boolean; shopping: boolean; expires_at: number | null; family: string | null; conn: string; denied: string[] };
+  | { v: 1; base: string; viewer: Viewer; cursor: string; watching: boolean; shopping: boolean; expires_at: number | null; family: string | null; conn: string; denied: string[]; walking?: true; step?: Step | null };
 type Kept = Extract<LiveRecord, { viewer: Viewer }>;
 /** A record's size at most: a Durable Object keeps at most 16,384 bytes with a socket (its attachment), and a record
  * leaves 64 of them for the attachment's own framing. A bigger one is refused, and its socket closed (1011). */
@@ -90,8 +109,8 @@ const recordText = (r: LiveRecord): string => JSON.stringify(r).replace(/[\u0080
  * hibernation. */
 const MATCH_ID = /^[\w-]{1,64}$/;
 
-interface Client {
-  sock: Sock; viewer: Viewer; cursor: string; watching: boolean; shopping: boolean; base: string; timer: NodeJS.Timeout | null; expiresAt: number | null; expiry: NodeJS.Timeout | null; limits: Buckets; drops: TokenBucket; warnedAt: number;
+interface Client extends WalkPeer {
+  cursor: string; watching: boolean; shopping: boolean; base: string; timer: NodeJS.Timeout | null; expiresAt: number | null; expiry: NodeJS.Timeout | null; limits: Buckets; drops: TokenBucket; warnedAt: number;
   /** this socket's id in relayed match messages (a player listens to one socket of the other player at a time) */
   conn: string;
   /** when its last message came (ms): its hello's time at first; 0 after a hibernation, until its next one */
@@ -117,6 +136,8 @@ export class LiveHub {
   private auth: Auth;
   private ws: WsLive | null = null;
   private clients = new Map<Sock, Client>();
+  private kickoff: Kickoff | null = null;
+  private walk: Walk;
   private waiting = new Map<Sock, Waiting>();
   private off: () => void;
   private timers: boolean;
@@ -133,6 +154,7 @@ export class LiveHub {
   constructor(office: Office, auth: Auth, opts: LiveOptions = {}) {
     this.o = office;
     this.auth = auth;
+    this.walk = new Walk(office, (c) => this.save(c as Client));
     this.timers = opts.timers !== false;
     this.off = office.onChange((c) => this.onChange(c));
     office.here.open = () => this.heard();
@@ -145,7 +167,8 @@ export class LiveHub {
     for (const [sock, w] of this.waiting) this.guard('sweep', sock, () => { this.late(sock, w, now); });
     for (const c of this.clients.values()) this.guard('sweep', c.sock, () => { if (!this.ended(c, now) && !this.signedOut(c) && c.sock.state === 'open') c.sock.ping?.(); });
     const t = this.o.now();
-    for (const [p, b] of this.people) if (b.match.full(t) && b.watch.full(t)) this.people.delete(p);
+    this.kickoff?.sweep(t);
+    for (const [p, b] of this.people) if (Object.values(b).every((bucket) => bucket.full(t))) this.people.delete(p);
     for (const [p, at] of this.lastClap) if (t - at >= this.o.cfg.shop.claps.min_interval_seconds * 1000) this.lastClap.delete(p);
   }
 
@@ -173,6 +196,7 @@ export class LiveHub {
     }
     this.waiting.clear();
     this.clients.clear();
+    this.kickoff = null;
     // every socket, also those before their hello, gets a close; the transport cuts off those that do not answer it
     for (const sock of all) { try { sock.close(1001, 'server stopping'); } catch { /* gone */ } }
     this.ws?.close(this.closeMs);
@@ -204,8 +228,9 @@ export class LiveHub {
 
   /** A message from a socket (a text frame; anything else is read as UTF-8 text too). An error while it is handled
    * stays in the hub (failed()). A hello gives its check's promise: it resolves (never rejects) once the client is kept
-   * or refused, so a host without timers can plan its next wake by nextDue() after it (the sign-in's expiry). */
-  received(sock: Sock, data: Data): Promise<void> | undefined {
+   * or refused, so a host without timers can plan its next wake by nextDue() after it (the sign-in's expiry).
+   * True only for game data handled entirely in memory, which cannot bring the next wake forward. */
+  received(sock: Sock, data: Data): Promise<void> | true | undefined {
     let m: Record<string, unknown> | null = null;
     try {
       const w = this.waiting.get(sock);
@@ -216,7 +241,7 @@ export class LiveHub {
       // JSON that is not an object (null, a list, a number, a text, true or false) is not a message either
       if (!m || typeof m !== 'object' || Array.isArray(m)) { this.send(sock, NOT_JSON); return; }
       const c = this.clients.get(sock);
-      if (c) { this.message(c, m, bytes ? bytes.length : Buffer.byteLength(data as string)); return; }
+      if (c) return this.message(c, m, bytes ? bytes.length : Buffer.byteLength(data as string));
       // a socket the hub let go (it is closing)
       if (!w) return;
       // one hello per socket: while its token is checked, other messages are dropped
@@ -287,6 +312,7 @@ export class LiveHub {
       const p = c.viewer.person;
       if (p && r.watching) { c.watching = true; count(this.o.watchers, p, 1); }
       if (p && r.shopping) { c.shopping = true; count(this.o.shoppers, p, 1); }
+      if (r.walking === true) this.walk.back(c, r.step);
       n++;
     }
     return n;
@@ -318,8 +344,8 @@ export class LiveHub {
   private client(sock: Sock, k: Kept, now: number): Client {
     const L = RELAY_LIMITS;
     return { sock, viewer: k.viewer, cursor: k.cursor, watching: false, shopping: false, base: k.base, timer: null, expiresAt: k.expires_at, expiry: null,
-      limits: { match: new TokenBucket(L.match.socket, now), watch: new TokenBucket(L.watch.socket, now), shop: new TokenBucket(L.shop.socket, now) }, drops: new TokenBucket(L.drops, now), warnedAt: -Infinity,
-      conn: k.conn, heardAt: now, denied: new Set(k.denied), family: k.family };
+      limits: buckets('socket', now), drops: new TokenBucket(L.drops, now), warnedAt: -Infinity,
+      conn: k.conn, heardAt: now, denied: new Set(k.denied), family: k.family, walker: null };
   }
 
   private async hello(sock: Sock, w: Waiting, m: Record<string, unknown>): Promise<void> {
@@ -330,6 +356,8 @@ export class LiveHub {
     // the socket closed while the token was checked (or the hub stopped): keep nothing for it
     if (!mine || sock.state !== 'open') return;
     const viewer = s.viewer;
+    // a flight whose time came takes off before the cursor is taken: the client then hears of it once
+    this.o.flight.settle();
     const c = this.client(sock, { v: 1, base: w.base, viewer, cursor: this.o.cursor(), watching: false, shopping: false, expires_at: s.expiresAt, family: s.family || null, conn: randomBytes(6).toString('hex'), denied: [] }, this.o.now());
     this.clients.set(sock, c);
     if (!this.save(c)) return;
@@ -364,7 +392,7 @@ export class LiveHub {
     if (this.clients.get(c.sock) !== c) return false;
     const denied = [...c.denied].filter((id) => MATCH_ID.test(id));
     const viewer = { person: c.viewer.person, member: c.viewer.member, admin: c.viewer.admin };
-    const record = (): LiveRecord => ({ v: 1, base: c.base, viewer, cursor: c.cursor, watching: c.watching, shopping: c.shopping, expires_at: c.expiresAt, family: c.family, conn: c.conn, denied });
+    const record = (): LiveRecord => ({ v: 1, base: c.base, viewer, cursor: c.cursor, watching: c.watching, shopping: c.shopping, expires_at: c.expiresAt, family: c.family, conn: c.conn, denied, ...(c.walker ? { walking: true, step: c.walker.step } : {}) });
     while (denied.length && recordText(record()).length > RECORD_MAX_BYTES) denied.shift();
     if (this.keep(c.sock, record())) return true;
     this.drop(c);
@@ -416,14 +444,16 @@ export class LiveHub {
     // its person was last seen when it was last heard (here.ts); what cannot be kept stops nothing
     if (c.viewer.person) try { this.o.here.moved(); } catch (e) { log.warn('who was here is not kept', { error: errMsg(e) }); }
     this.clients.delete(c.sock);
+    this.kickoff?.sweep(this.o.now(), c);
     if (c.timer) { clearTimeout(c.timer); c.timer = null; }
     if (c.expiry) { clearTimeout(c.expiry); c.expiry = null; }
+    this.walk.leave(c);
     // both counts go, whatever a notice does: one that fails must not leave the person listed as a watcher or shopper
     try { if (c.watching) this.setWatching(c, false); }
     finally { if (c.shopping) this.setShopping(c, false); }
   }
 
-  private message(c: Client, m: Record<string, unknown>, size: number): void {
+  private message(c: Client, m: Record<string, unknown>, size: number): true | undefined {
     if (this.ended(c)) return;
     const now = c.heardAt = this.o.now();
     switch (m.t) {
@@ -450,6 +480,18 @@ export class LiveHub {
         this.broadcast({ t: 'clap', person: p, ...(typeof m.target === 'string' ? { target: m.target.slice(0, 200) } : {}), at: iso(now) });
         this.o.changed(['live']);
         return;
+      }
+      case 'walk': {
+        // off is always heard, also from a socket that has used its budget up: only the first one does anything
+        if (m.on === false && !c.walker) return;
+        if (m.on !== false && (size > RELAY_LIMITS.walkBytes || !this.allow(c, m.on === undefined ? 'walk' : 'walkOn', now))) { this.dropped(c, now); return; }
+        return this.walk.message(c, m, now);
+      }
+      case 'kickoff': {
+        // A player can always leave, even after using the entire frame budget. Only the first leave does work.
+        if (m.op === 'leave' && size <= 512 && Object.keys(m).length === 2) { this.kickoff?.sweep(now, c); return; }
+        if (!this.allow(c, m.op === 'join' ? 'kickoffJoin' : 'kickoff', now)) { this.dropped(c, now); return; }
+        return (this.kickoff ??= new Kickoff(this.o)).message(c, m, size, now);
       }
       case 'match': {
         if (!c.viewer.person || typeof m.match !== 'string') return;
@@ -483,10 +525,12 @@ export class LiveHub {
 
   /** Spends a relay token from the socket and from its person. False when either is out. */
   private allow(c: Client, kind: Relay, now: number): boolean {
-    const p = c.viewer.person!;
+    if (!c.limits[kind].take(now)) return false;
+    const p = c.viewer.person;
+    if (!p) return true;
     let b = this.people.get(p);
-    if (!b) { b = { match: new TokenBucket(RELAY_LIMITS.match.person, now), watch: new TokenBucket(RELAY_LIMITS.watch.person, now), shop: new TokenBucket(RELAY_LIMITS.shop.person, now) }; this.people.set(p, b); }
-    return c.limits[kind].take(now) && b[kind].take(now);
+    if (!b) { b = buckets('person', now); this.people.set(p, b); }
+    return b[kind].take(now);
   }
   /** A message over the limits was dropped: tell the sender now and then; close a socket that keeps flooding. */
   private dropped(c: Client, now: number): void {
@@ -507,6 +551,7 @@ export class LiveHub {
     c.watching = on;
     const p = c.viewer.person, n = count(this.o.watchers, p, on ? 1 : -1);
     if ((on && n === 1) || (!on && n <= 0)) { this.broadcast({ t: 'watch', person: p, watching: on }); this.o.changed(['live']); }
+    if (on) this.o.flight.aboard(p);
     this.save(c);
   }
 

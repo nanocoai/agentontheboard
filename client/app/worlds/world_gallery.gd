@@ -4,6 +4,7 @@ extends Control
 ## Leave the connection screen in charge of links, accounts and the browser.
 
 signal play(entry: Dictionary)
+signal kickoff(kind: String)
 signal garden
 signal back
 
@@ -27,6 +28,7 @@ var _badge: Label
 var _title: Label
 var _summary: Label
 var _cta: Button
+var _kick: Button
 var _new: Button
 var _exit: Button
 var _saved: Button
@@ -85,6 +87,9 @@ func _ready() -> void:
 	_summary = _label(_canvas, "", 23, PAPER, 550)
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_cta = _button(_canvas, "Play", "Play", _play, true)
+	_kick = _button(_canvas, "Kickoff", "Play 4v4", func() -> void:
+		if not _busy and _modal == null and selected in ["summit", "soccer"]:
+			kickoff.emit(selected), true)
 	_new = _button(_canvas, "Create", "Create world", _create)
 	_angle = _button(_canvas, "Detail", "Meet the players", _change_view)
 	_section = _label(_canvas, "All worlds", 21)
@@ -130,6 +135,13 @@ func _button(parent: Node, id: String, words: String, tap: Callable, primary := 
 	b.add_theme_font_size_override("font_size", 18)
 	b.custom_minimum_size = Vector2(0, 46)
 	b.clip_text = true
+	_dress_button(b, primary)
+	b.pressed.connect(tap)
+	parent.add_child(b)
+	return b
+
+
+func _dress_button(b: Button, primary: bool) -> void:
 	for key: String in ["normal", "hover", "pressed", "disabled"]:
 		var c := MINT if primary else GLASS
 		if key == "hover":
@@ -141,9 +153,6 @@ func _button(parent: Node, id: String, words: String, tap: Callable, primary := 
 		b.add_theme_color_override("font_color" if key == "normal" else "font_" + key + "_color", text_color)
 		b.add_theme_color_override("font_focus_color", text_color)
 	b.add_theme_stylebox_override("focus", Ui.box(Color.TRANSPARENT, 15, Color("ffe488"), 3))
-	b.pressed.connect(tap)
-	parent.add_child(b)
-	return b
 
 
 func _picture(parent: Control) -> TextureRect:
@@ -209,6 +218,8 @@ func _select(kind: String, animate := true) -> void:
 	_title.text = entry.name
 	_summary.text = entry.text
 	_new.visible = kind != "garden"
+	_kick.visible = kind in ["summit", "soccer"]
+	_dress_button(_cta, not _kick.visible)
 	_guide.text = "%d  /  %d" % [_cards.keys().find(kind) + 1, _cards.size()]
 	for key: String in _cards:
 		var card: Dictionary = _cards[key]
@@ -313,10 +324,23 @@ func _fit() -> void:
 	_new.text = "Create" if button_w < 121 else "Create world"
 	_place(_cta, x, button_y, inside if selected == "garden" and narrow else button_w, 48 if compact else 60, 15 if compact else 21)
 	_place(_new, x + button_w + gap, button_y, button_w, 48 if compact else 60, 15 if compact else 20)
+	var used := button_w * 2 + gap
+	if _kick.visible:
+		# Skip the whole clubhouse load on a phone when all you want is a quick game.
+		var cell := floorf(minf((inside - gap*2) / 3.0, 149.0 if compact else 189.0))
+		var tall := 48.0 if compact else 60.0
+		var points := (14 if cell < 105 else 16) if compact else 20
+		_cta.text = "Club" if cell < 115 else "Enter club"
+		_new.text = "Create" if cell < 130 else "Create world"
+		_kick.text = "4v4" if cell < 86 else "Play 4v4"
+		_place(_kick, x, button_y, cell, tall, points)
+		_place(_cta, x + cell + gap, button_y, cell, tall, points)
+		_place(_new, x + 2.0 * (cell + gap), button_y, cell, tall, points)
+		used = cell * 3.0 + gap * 2.0
 	var angle_w := 151 if compact else 195
 	if narrow:
 		_place(_angle, x + inside - angle_w, photo_y + art_h - 20, angle_w, 46, 15)
-	elif inside - button_w * 2 - gap < angle_w + 8:
+	elif inside - used < angle_w + 8:
 		_place(_angle, x + inside - angle_w, header + 54, angle_w, 46, 15)
 	else:
 		_place(_angle, x + inside - angle_w, button_y + (1 if compact else 7), angle_w, 46, 15 if compact else 18)
@@ -492,6 +516,7 @@ func _enter(entry: Dictionary) -> void:
 	_select(entry.kind, false)
 	_busy = true
 	_cta.text = "Opening…"
+	_kick.hide()
 	_new.hide()
 	_saved.hide()
 	_exit.hide()

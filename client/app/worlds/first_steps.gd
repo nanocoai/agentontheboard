@@ -216,7 +216,7 @@ func _fill() -> void:
 		elif next.is_empty():
 			next = s["id"]
 	_head.text = "FIRST STEPS" if done < steps.size() else "ALL DONE"
-	_count.text = "%d of %d" % [done, steps.size()] if done < steps.size() else "Have fun!"
+	_count.text = Hebrew.say("%d of %d") % [done, steps.size()] if done < steps.size() else "Have fun!"
 	for i in maxi(_ticks.get_child_count(), steps.size()):
 		if i >= _ticks.get_child_count():
 			_ticks.add_child(Tick.new(SMALL_TICK))

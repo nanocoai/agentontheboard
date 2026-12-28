@@ -13,6 +13,8 @@ Open this folder in Godot 4.7.2 and press Play, or start it from a shell (app op
     godot --path client -- --world=skyline                  # Skyline Office
     godot --path client -- --world=marina                   # Marina Padel
     godot --path client -- --world=summit                   # Summit Stadium
+    godot --path client -- --kickoff                       # play 4v4 at Summit
+    godot --path client -- --kickoff=soccer                # play 4v4 in daylight
     godot --path client -- --server=https://office.example.com
     godot --path client -- --feed=spec/v0/examples/feed.sample.json   # a feed file (from the repository's top folder)
 
@@ -23,12 +25,53 @@ to the gallery. For a shared world, use **Create online in browser** in an app t
 Joining with an invite still opens the invite first. A standalone local web export also takes `?worlds=1`,
 `?world=skyline`, `?world=marina` or `?world=summit`. A hosted `/play` always opens its own world.
 
+Choose **Play 4v4** on either soccer card for [Kickoff](../docs/kickoff.md). In a connected soccer club,
+choose **Play 4v4** and **Play together**. Each member plays on their own device. A native client started with
+`-- --server=https://office.example.com --kickoff` goes to the team picker after sign-in as a club player.
+
 `app/main.gd` lists every option. `--phone` shows the phone layout on a computer.
 
 Android's Back, its button or a swipe from the screen's edge, does what Esc does on a computer: it closes what is
 open, one thing each time. With nothing open the app goes to the background and comes back as it was; Back never
 quits it (`app/app_back.gd`). So a new panel that closes on Esc closes on Back too. What closes on a press beside it
 waits for a finger to lift (`Sheet.press_closes`): a swipe starts as a finger on the app.
+
+## Hebrew and the classroom shop
+
+Classroom, Butterfly Garden, Padel Club and Marina Padel have a language button at the top of the in-game menu.
+Select **עברית** or **English** to keep that choice on this device. Use `--lang=he` or `--lang=en` to start in a
+particular language. The web build accepts `lang=he` and `lang=en` in the query string. Names and messages from
+classmates and teachers stay as written.
+
+The private school build includes the following local previews. Open these after running
+`GODOT=/path/to/godot node client/tools/web.mjs --school` or use the options after `--` in Godot.
+
+| In the browser | On the desktop | Opens |
+|---|---|---|
+| `?world=school&shop=squishies&lang=he` | `--world=school --shop=squishies --lang=he` | The Hebrew Squishies tab of the demo shop |
+| `?world=garden&shop=mochi&lang=he` | `--world=garden --shop=mochi --lang=he` | Try Mochi's glitter hearts in Butterfly Garden |
+| `?world=school&shop=boba&lang=en` | `--world=school --shop=boba --lang=en` | Try Boba's pearl bubbles in Classroom |
+| `?garden-home=1&lang=he` | `--garden-home --lang=he` | Create or continue a saved Butterfly Garden |
+| `?world=marina&lang=he` | `--world=marina --lang=he` | Marina Padel in Hebrew |
+
+The two free samples work only in a local demo. Playing with a sample leaves coins, unopened packs and
+ownership unchanged. For your collection, choose **Shop → Squishies → Buy pack** to spend 5 class coins.
+Tap the paid bag or **Open pack** to discover one of 24 toys. Each pack adds a toy you don't have yet.
+
+Follow the cue on the toy. Rub Mochi back and forth, then sweep up the glitter hearts. Hold Boba, then
+pop the bubbles. Pinch with two fingers to squeeze a toy. A long press can start any trick. For keyboard
+play, focus the toy and press Enter to advance one step at a time. Use the corner button to enlarge the toy.
+
+Select **Play in class** (**לשחק בכיתה**) to bring the toy to a desk. Tap the toy in a classmate's hands for
+an extra squeeze. Seated classmates also take short turns on their own. They put toys away when they get busy.
+In a new online class the teacher can show a toy at their own desk, even before a student joins.
+Teachers only play when they choose to do so. Desk play is a local animation. It does not give anyone
+a toy, change the class score or send a purchase.
+
+A quick demo starts fresh. A named Butterfly Garden keeps the collection and any unopened pack on this device.
+In a browser, return to the same site in the same browser profile with site storage enabled. Each new garden star
+earns 2 coins. In a hosted classroom the server owns each member's shelf and balance. See
+[the shop contract](../spec/docs/model.md#shop-collectibles-upgrades-rooms).
 
 ## Invite links
 

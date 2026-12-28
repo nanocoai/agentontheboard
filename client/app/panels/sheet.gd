@@ -68,6 +68,8 @@ func _ready() -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(frame)
 	var v := Ui.vbox(12)
+	if Hebrew.active:
+		v.layout_direction = Control.LAYOUT_DIRECTION_LOCALE
 	frame.add_child(v)
 	_top = Ui.hbox(8)
 	var tv := Ui.vbox(3)
@@ -461,7 +463,7 @@ static func _square(b: Button) -> void:
 
 ## A section caption ("WAITING ON YOU").
 static func caption(text: String) -> Label:
-	var l := Ui.label(text.to_upper(), "Caption")
+	var l := Ui.label(Hebrew.say(text).to_upper(), "Caption")
 	l.custom_minimum_size.y = 18
 	return l
 

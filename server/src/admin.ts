@@ -102,7 +102,7 @@ export function adminEdit(o: Office, action: string, body: Record<string, unknow
     for (const p of path) cur = cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[p] : undefined;
     if (cur === undefined) return 'no such rule value';
     if (typeof cur === 'object' && cur !== null) return 'pick a single value';
-    const limit = ruleEditProblem(path, value);
+    const limit = ruleEditProblem(path, value, o.cfg.rules);
     if (limit) return limit;
     const patch: Record<string, unknown> = {};
     let node = patch;

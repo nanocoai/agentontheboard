@@ -250,10 +250,10 @@ func _landing() -> void:
 		_new()
 		return
 	var recent: Dictionary = list[0]
-	_start_page("home", Book.TITLE, "Welcome back, %s!" % recent["player"])
+	_start_page("home", Book.TITLE, Hebrew.say("Welcome back, %s!") % WorldWords.name_in(recent["player"]))
 	_box.add_child(_garden_button(recent, true))
 	if list.size() > 1:
-		_box.add_child(Art.button("My gardens  ·  %d" % list.size(), _browse))
+		_box.add_child(Art.button(Hebrew.say("My gardens  ·  %d") % list.size(), _browse))
 	_box.add_child(Art.button("Create a garden", _new))
 	_footer()
 
@@ -313,7 +313,7 @@ func _create() -> void:
 
 
 func _garden_button(page: Dictionary, featured: bool) -> Button:
-	var title := "Continue  ·  " + String(page["title"]) if featured else String(page["title"])
+	var title := Hebrew.say("Continue  ·  ") + WorldWords.name_in(String(page["title"])) if featured else String(page["title"])
 	var b := Art.button(title, _enter.bind(page), featured, 18)
 	b.name = "Open_" + String(page["id"])
 	b.clip_text = true

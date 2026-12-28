@@ -309,8 +309,8 @@ func new_match(mode_in: String, a: Dictionary, b: Dictionary, ga: Dictionary, gb
 	ball.y = MIDY
 	fx.clear()
 	fx.append(["clear"])
-	_say(("Ghost match! " if ghost else "") + (_w("Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review.", [bet * 2]) if bet > 0 else
-		"Welcome! A friendly game: no coins, all fun."))
+	_say((_w("Ghost match!", []) + " " if ghost else "") + (_w("Welcome to the Agent Office Open! Pot: %d coins. Loser owes a PR review.", [bet * 2]) if bet > 0 else
+		_w("Welcome! A friendly game: no coins, all fun.", [])))
 
 
 func me() -> Player:
@@ -1259,7 +1259,7 @@ func _end_match(side: int) -> void:
 	var wo := String(w.agent.get("owner", w.name))
 	var lo := String(l.agent.get("owner", l.name))
 	_say(_w("%s wins! %s owes %s 1 PR review. Clock starts now: 2 hours.", [_name(w.name), _name(lo), _name(wo)]) if bet > 0 else
-		_sentence("%s wins! Well played, %s." % [_name(w.name), _name(lo)]))
+		_w("%s wins! Well played, %s.", [_name(w.name), _name(lo)]))
 	events.append({"f": frame, "type": "end", "score": [players[0].score, players[1].score]})
 	_sfx("win")
 
@@ -1365,7 +1365,9 @@ func _say(text: String) -> void:
 ## The match's words for a text: the world's (text_of: the office's or a club's), or the text with its values in a sim
 ## on its own; a sentence, its names isolated (_name, _sentence).
 func _w(text: String, args: Array) -> String:
-	return _sentence(text % args) if not text_of.is_valid() else String(text_of.call(text, args))
+	if text_of.is_valid():
+		return String(text_of.call(text, args))
+	return text if args.is_empty() else _sentence(text % args)
 
 
 ## A name in a line: isolated (name_in), so that a right-to-left name does not turn the words and the score around it;

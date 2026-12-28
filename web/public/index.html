@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#1a1626">
+<title>The Tower</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%230a0f1e%22%2F%3E%3Cpath%20d%3D%22M64%2014%20L107%2039%20L107%2089%20L64%20114%20L21%2089%20L21%2039%20Z%22%20fill%3D%22%235ff5d2%22%20stroke%3D%22%2306221d%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2262%22%20r%3D%227%22%20fill%3D%22%2306221d%22%2F%3E%3Ccircle%20cx%3D%2278%22%20cy%3D%2262%22%20r%3D%227%22%20fill%3D%22%2306221d%22%2F%3E%3Cpath%20d%3D%22M48%2080%20Q64%2092%2080%2080%22%20fill%3D%22none%22%20stroke%3D%22%2306221d%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
+<link rel="stylesheet" href="./engine/page.css">
+<link rel="stylesheet" href="./screens/page.css">
+<link rel="stylesheet" href="./screens/look.css">
+<link rel="stylesheet" href="./screens/hud.css">
+<link rel="stylesheet" href="./screens/panels.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.webgpu.js", "three/webgpu": "./vendor/three/build/three.webgpu.js", "three/tsl": "./vendor/three/build/three.tsl.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+<style id="soft">#first { background-image: url(data:image/webp;base64,UklGRtgAAABXRUJQVlA4IMwAAADQBgCdASowABsAPoU4lEglI6IhOrmYAKAQiUAVJO7YoA1ldCbhbJO6JHsgJIBqS/Xz21dI4JWiGIcx7Hx4h2AA/jto79wJhLGfrOTG1e+gRElUGGeTb2wIjnVV6RBNQ2UWlzxpPSh6Pgq6JJAcXYgvxLbrN5Yak6UPlcD1K7aMuYvXwe/AWLGRpkAUUSFEFwUrMbOISThiss++elE+vrJyc5Qxn7tlvyJFPLBjq7O9zhibjhzIWK4w5/24sUULSO7BFbF9/bpZ72AAAAA=) } @media (max-aspect-ratio: 10/11) { #first { background-image: url(data:image/webp;base64,UklGRuIAAABXRUJQVlA4INYAAACQBwCdASoYADQAPo02lkglIyIhN/qsAKARiUAU6Pzvaokxq4JRMPKe/ud1KCuXX78CwFx4awvIimJcpX5xy9kiyoyvASAA8acHd59Kkza+TfLjm/W9gw8LJqg3QYOiIjJ6MMndOE/f0Ibe06hXwDKyYrYywxqPkGd0/VSl8EbGe4dZB8B4g1rh4zFrtvKIxyc1Q7nlxg+5ncuqeGuFtpVxl6Dlk+SosYQ180n4LZ2hcSRvgCQ0Jk1PGR+P7JJ3Q5FTrcw24Wn8Ox7IBVHXfF5Zhp8ygAAA) } }</style>
+<div id="first" aria-hidden="true"><picture><source media="(max-aspect-ratio: 10/11)" srcset="first-tall.webp"><img src="first.webp" alt=""></picture></div>
+<canvas id="view" tabindex="0" aria-label="The Tower: a 3D office. Walk with W, A, S and D; press Tab for the buttons."></canvas>
+<div class="meter" id="meter"></div>
+<p id="where"></p>
+<div id="floors" aria-hidden="true"></div>
+<div id="tag"></div>
+<button class="key" id="whole" aria-label="See the whole tower"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M6 9h12M6 15h12M12 3v18"/></svg></button>
+<button class="key" id="up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+<button class="key" id="down" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+<button id="ship">Ship it</button>
+<p id="count" aria-hidden="true"></p>
+<div class="nub" id="nub"></div>
+<p id="words" role="status"></p>
+<p id="hint"></p>
+<div id="curtain"><p id="whose" dir="auto"></p><h1>The Tower</h1><div><span id="bar"></span></div><p id="oops" role="alert"></p><p id="ways"><a href="">Try again</a> <a href="/play">The office without the tower</a></p><p id="why"></p></div>
+<div id="stopped">paused</div>
+<script type="module" src="./start.js"></script>
+</html>

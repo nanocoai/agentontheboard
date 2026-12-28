@@ -12,6 +12,7 @@ import { log, errMsg } from './log.ts';
 import { text as postText } from './board/board.ts';
 import { nameIn, sentenceLineText } from './one-line.ts';
 import { friendlyGame } from './shop-themes.ts';
+import { SQUISHY_COUNT, SQUISHY_PRICE, shelfFor, shelfKey, unseal } from './squishies.ts';
 
 type Req = Record<string, unknown> & { spec: string; id: string; type: string };
 export interface ActionResult { spec: string; id: string; ok: boolean; duplicate?: boolean; error?: { code: string; message?: string }; coins?: number; cursor?: string }
@@ -68,6 +69,7 @@ export class Actions {
     if (feature && !featureOn(this.o, feature)) return { ...base, ok: false, error: { code: 'forbidden', message: 'This office turned that off.' } };
     if (!this.o.ids.people.has(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'You are not in this office.' } };
     if (SPEND_ACTIONS.has(req.type) && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'Agents watch the office; only people spend coins.' } };
+    if (req.type === 'launch' && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'Agents watch the office; only people fly.' } };
     const person = viewer.person;
     /** The result of an applied action, with its feed change, kept under its id. */
     const finish = (done: Done): ActionResult => {
@@ -79,6 +81,8 @@ export class Actions {
       return r;
     };
     try {
+      // a flight whose time came is gone before the next one is pressed (on its own: a refusal undoes nothing of it)
+      if (req.type === 'launch') this.o.flight.settle();
       // a reply's effect is a post in another system, which no transaction here can undo: its result is kept after
       // the post (two calls with one id at once still post once: see `running`)
       if (req.type === 'reply') { const done = await this.reply(person, req); return this.o.store.tx(() => finish(done)); }
@@ -131,6 +135,29 @@ export class Actions {
         const no = r.type === 'practice' ? o.worldMatches.practice(me, r.level, now) : o.worldMatches.playNow(me, now);
         if (no) refuse(no.code, no.message);
         return { sections: ['matches'] };
+      }
+      case 'buy_squishy':
+      case 'open_squishy': {
+        if (cfg.world.theme !== 'school' || this.isAgent(me)) refuse('forbidden', 'Only classroom members collect squishies.');
+        const shelf = shelfFor(S, me);
+        // Verify the position on both actions, even if two devices send different request ids.
+        const pack = shelf.owned.length + 1;
+        if (pack > SQUISHY_COUNT) refuse('sold_out', 'Your collection is complete.');
+        if (r.pack !== pack) refuse('invalid', 'Your collection changed. Check your shelf.');
+        if (r.type === 'buy_squishy') {
+          if (shelf.sealed) refuse('already_owned', 'You already have an unopened pack.');
+          this.need(me, SQUISHY_PRICE);
+          if (!S.appendLedger({ id: `spend:squishy:${me}:${pack}`, person: me, at: iso(now), rule: 'buy_squishy',
+            kind: 'spend', xp: 0, coins: -SQUISHY_PRICE, text: 'Bought a squishy pack', group_key: null, meta: { pack } }))
+            refuse('already_owned', 'This pack is already paid for.');
+          shelf.sealed = true;
+          S.setKv(shelfKey(me), shelf);
+          return { sections: ['shop', 'scores'], coinsChanged: true };
+        }
+        if (!shelf.sealed) refuse('invalid', 'Buy a pack before opening one.');
+        unseal(shelf);
+        S.setKv(shelfKey(me), shelf);
+        return { sections: ['shop'] };
       }
       case 'buy': {
         const it = this.item(r.item);
@@ -329,6 +356,11 @@ export class Actions {
         }
         if (!friendly) S.run('INSERT OR IGNORE INTO owes (id, person, to_p, at, until, state, pr_event) VALUES (?,?,?,?,?,?,?)', `o_${c.id}`, loser, winner, iso(now), iso(now + M.review_owed_hours * HOUR), 'open', this.o.lastPullRequest(winner, now));
         return { sections: ['matches', 'scores'], events: this.gameEvent('match_result', winner, `result:${c.id}`, `${this.name(winner)} beat ${this.name(loser)}${score ? ' ' + score : ''}`, { targets: [loser] }), coinsChanged: true };
+      }
+      case 'launch': {
+        const f = o.flight.launch(me, now);
+        if (f.refused) refuse('locked', f.refused);
+        return { sections: f.pressed ? ['flight'] : [] };
       }
       case 'buy_collectible': {
         const C = cfg.shop.collectibles;

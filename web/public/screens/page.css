@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: Apache-2.0
+   The page itself, before and around the screens: the curtain while it opens, the ladder of floors, the arrows in the lift, the
+   few words of the world. (engine/page.css comes before it; what is here is only about this page.) */
+html, body { background: #1a1626 } :root { --ink: #ffd9c4 }
+/* while it opens: the words stand in the sky beside the tower of the waiting picture, on a tall screen above it */
+#first ~ #curtain { place-content: center start; justify-items: start; gap: 0; padding: 0 0 12vh max(7vw, env(safe-area-inset-left)); background: radial-gradient(62% 78% at 16% 42%, #2b1c5480, #2b1c5400) }
+#curtain h1 { padding: 0; text-align: start; font-size: clamp(44px, 6.6vw, 116px); font-weight: 900; line-height: .98; letter-spacing: -.035em } #curtain div { width: min(320px, 56vw); height: 10px; margin-top: clamp(18px, 2.6vw, 34px) } #bar { background: linear-gradient(90deg, #ffe08a, #ff7a4a) }
+#whose { max-width: 36vw; min-height: 1.3em; margin-bottom: .35em; font-size: clamp(18px, 2vw, 32px); font-weight: 800; line-height: 1.2; text-shadow: 0 1px 12px #2b1c54aa; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; opacity: 0; transition: opacity .5s } #whose.on { opacity: 1 }
+#oops { padding: 0; margin-top: 18px; text-align: start; font-size: 18px; text-shadow: 0 1px 10px #2b1c54 }
+.failed #first img { opacity: 1 !important } #ways, #why { display: none } .failed #ways { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; pointer-events: auto } #ways a { padding: 11px 20px 12px; border-radius: 99px; background: linear-gradient(180deg, #fff, #e6dcf1); color: #241b36; text-decoration: none; text-shadow: none; font-weight: 800; box-shadow: inset 0 -3px 0 #b5a5cc, 0 8px 20px -8px #0009 } #ways a:last-child { background: #2a213d; color: #fff; box-shadow: inset 0 1.500px 0 rgba(255, 240, 222, .26), 0 8px 20px -8px #0009 } .failed #why { display: block; max-width: 520px; margin-top: 16px; font-size: 13px; font-weight: 600; opacity: .7; overflow-wrap: anywhere }
+@media (max-aspect-ratio: 10/11) { #first ~ #curtain { place-content: start center; justify-items: center; padding: calc(15vh + env(safe-area-inset-top, 0px)) 6vw 0; background: linear-gradient(#2b1c5466, #2b1c5400 46%) } #curtain h1, #oops, #why { text-align: center } #ways { justify-content: center } #curtain h1 { font-size: clamp(44px, 14.500vw, 96px) } #whose { max-width: 86vw; text-align: center } }
+/* on the way in there is only the way in */
+.scr { transition: opacity .45s } .arrives .scr, .arrives #floors, .arrives #hint { opacity: 0 !important; pointer-events: none !important }
+#stopped { z-index: 40; font-weight: 900 }
+
+/* what the world says: short words at the top, how to move at the bottom, over the round buttons */
+#words, #hint { left: calc(50% - var(--side, 0px) / 2) } #hint { align-items: center }
+#words { top: calc(72px + env(safe-area-inset-top, 0px)); background: #2a213d; box-shadow: inset 0 1.500px 0 rgba(255, 240, 222, .26), 0 14px 30px -12px rgba(8, 4, 18, .8); font-size: clamp(15px, 1.700vw, 20px); font-weight: 800 }
+#hint { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); padding: 7px 17px 8px 12px; border-radius: 22px; background: rgba(42, 33, 61, .86); box-shadow: inset 0 1.500px 0 rgba(255, 240, 222, .2), 0 10px 22px -10px rgba(8, 4, 18, .7); font-size: 14px; font-weight: 700; opacity: 0; transition: opacity .5s, transform .45s cubic-bezier(.2, .9, .3, 1) } .asked #hint { transform: translate(-50%, -64px) } .reads #hint.on { opacity: 0 } #hint b { background: linear-gradient(180deg, #fff, #e6dcf1); color: #241b36; box-shadow: inset 0 -2.500px 0 #b5a5cc, 0 2px 4px rgba(8, 4, 18, .4); padding: 2px 9px 4px }
+/* the screens say where one is and hold the red button: these two only stand here for the world's own code */
+#where, #whole, #ship { display: none !important }
+
+/* the floors: a thin ladder of lights at the right side */
+#floors { position: fixed; right: calc(max(10px, env(safe-area-inset-right)) + var(--side, 0px)); top: 54%; height: min(56vh, 520px); width: 34px; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; padding: 6px 0; cursor: pointer; touch-action: none; opacity: 0; transition: opacity .6s } .open #floors { opacity: .85 } #floors:hover, #floors.on { opacity: 1 }
+#floors i { flex: 1; width: 12px; position: relative; transition: width .25s } #floors i::after { content: ""; position: absolute; right: 0; left: 0; top: 50%; height: clamp(1.5px, 34%, 4px); margin-top: -1.5px; border-radius: 4px; background: hsl(var(--h) 82% 68%); box-shadow: 0 0 7px hsl(var(--h) 90% 60% / .55) }
+#floors i.here { width: 26px } #floors i.here::after { background: #fff; box-shadow: 0 0 10px #fff9 } #floors i:hover { width: 20px }
+#floors b { position: absolute; right: 42px; transform: translateY(50%); padding: 5px 13px 6px; border-radius: 99px; background: #2a213d; box-shadow: inset 0 1px 0 rgba(255, 240, 222, .26), 0 8px 18px -8px rgba(8, 4, 18, .8); font-size: 14px; font-weight: 800; white-space: nowrap; opacity: 0; transition: opacity .2s; pointer-events: none } #floors.on b { opacity: 1 }
+
+/* the name of the room one points at, in the picture of the whole tower */
+#tag { position: fixed; transform: translate(-50%, -130%); padding: 6px 15px 7px; border-radius: 99px; background: #fffaf4; color: #251d38; font-size: 15px; font-weight: 900; white-space: nowrap; box-shadow: 0 6px 22px #0006; opacity: 0; transition: opacity .18s; pointer-events: none } #tag.on { opacity: 1 }
+
+/* up and down in the lift */
+.key { position: fixed; border: 0; border-radius: 50%; background: linear-gradient(180deg, #5f4f86, #43375f); box-shadow: inset 0 1.500px 0 rgba(255, 240, 222, .38), inset 0 -4px 0 #2f2647, 0 10px 22px -8px rgba(8, 4, 18, .8); color: #fff6ec; display: grid; place-items: center; touch-action: none; opacity: 0; pointer-events: none; transition: opacity .35s, transform .15s } .key svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.600; stroke-linecap: round; stroke-linejoin: round } .key:active { transform: scale(.92) }
+.riding #up, .riding #down { opacity: 1; pointer-events: auto } #up, #down { width: 66px; height: 66px; right: max(64px, calc(env(safe-area-inset-right) + 54px)) } #up { bottom: calc(50% + 7px) } #down { top: calc(50% + 7px) }
+.film #floors, .film #home { opacity: 0 !important; pointer-events: none !important }
+
+/* three, two, one */
+#count { position: fixed; left: 50%; top: 50%; margin: 0; font-size: min(46vh, 46vw); line-height: 1; font-weight: 900; letter-spacing: -.04em; color: #fff; text-shadow: 0 0 60px #ff7a3acc, 0 6px 40px #0006; transform: translate(-50%, -50%); opacity: 0; pointer-events: none } #count.on { animation: beat .98s cubic-bezier(.2,.9,.3,1) both } #count.long { top: 74%; font-size: min(13vh, 15vw); letter-spacing: -.01em } #count.long.on { animation: rise 1.1s cubic-bezier(.2,.8,.2,1) both } @keyframes beat { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.9) } 22% { opacity: .96; transform: translate(-50%, -50%) scale(1) } 70% { opacity: .9 } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.82) } } @keyframes rise { 0% { opacity: 0; transform: translate(-50%, 0) } 100% { opacity: 1; transform: translate(-50%, -50%) } }
+@media (max-width: 700px) { #words, #hint { left: calc(50% - var(--side, 0px) / 2) } #hint { align-items: center }
+#words { top: calc(150px + env(safe-area-inset-top, 0px)) } #hint { bottom: calc(82px + env(safe-area-inset-bottom, 0px)) } .asked #hint { transform: translate(-50%, -66px) } #floors { height: min(44vh, 380px) } }
+@media (max-height: 520px) { #words, #hint { left: calc(50% - var(--side, 0px) / 2) } #hint { align-items: center }
+#words { top: 60px } #hint { bottom: 72px } #floors { height: 62vh; top: 56% } #up, #down { width: 56px; height: 56px } }

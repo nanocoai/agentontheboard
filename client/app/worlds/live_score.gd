@@ -87,7 +87,7 @@ static func _padel_at(tl: PadelTimeline, t: float) -> Dictionary:
 		score = (now["score"] as Dictionary).get("sets", score)   # the sets won
 		sets = [score]
 	return {"score": [int(score[0]), int(score[1])], "text": games(sets), "over": over, "next": next,
-		"widest": ["40–40" if tl.golden() else "40–AD", "Game"], "clock": "" if over else _points(tl, i, now)}
+		"widest": ["40–40" if tl.golden() else "40–AD", Hebrew.say("Game")], "clock": "" if over else _points(tl, i, now)}
 
 
 ## The points of the game being played, as a player reads them: "30–15", "40–AD", in a tie-break "5–4"; "Game" from a
@@ -100,7 +100,7 @@ static func _points(tl: PadelTimeline, i: int, now: Dictionary) -> String:
 	var score: Dictionary = now["score"]
 	var pts: Array = score.get("points", [0, 0]) if score.get("points") is Array else [0, 0]
 	var p := PadelTimeline.point_text(pts, kind == "point" and bool(mo.get("tiebreak", false)), tl.golden())
-	return "Game" if "GAME" in p else "%s–%s" % [p[0], p[1]]
+	return Hebrew.say("Game") if "GAME" in p else "%s–%s" % [p[0], p[1]]
 
 
 ## A score in words: "3 – 1".

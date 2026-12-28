@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+// The first day: what to do next. Nothing here is a tour. A step is done when the office knows it (somebody came, a thing was
+// bought) or when one did it on this device, and it stays done.
+//   todo({ feed, me, … })    all steps with what is done, worked out from the feed (pure: web/test/screens.test.mjs)
+//   FirstSteps               the small line over the round buttons: the next of three, one at a time, until they are done
+//   Steps                    the whole list, as a panel
+import { calm, draw, fill, h, icon, line, move } from './dom.js'
+import { doors, outside } from './doors.js'
+import { Panel } from './panel.js'
+import { flightOf } from './flight.js'
+import { stalls } from './sums.js'
+import { count, num } from './words.js'
+const AWAKE = { working: 0, around: 1 }
+// who is the best one to greet: somebody who is here, and new people first
+export function greet(feed, me, now = Date.now()) {
+  const at = p => feed.presence?.[p.id] ?? {}, here = p => at(p).watching || at(p).state in AWAKE, l = (feed.people ?? []).filter(p => p.kind !== 'agent' && p.id !== me); if (!l.length) return null
+  const rank = p => (here(p) ? 0 : 4) + (Date.parse(p.new_until ?? '') > now ? 0 : 2) + (at(p).watching ? 0 : 1); return [...l].sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1))[0]
+}
+export function todo({ feed, me, now, admin = false, invite = null, did = () => false }) {
+  const others = (feed.people ?? []).filter(p => p.kind !== 'agent' && p.id !== me), own = feed.shop?.inventory?.[me]?.owned?.length ?? 0, sc = feed.scores?.[me], who = greet(feed, me, now), l = [{ id: 'desk', done: did('desk') }]
+  if (stalls(feed).includes('things')) l.push({ id: 'shop', done: own > 0, seen: own > 0 || did('shop') }); if (who) l.push({ id: 'hello', who, done: did('hello') || !!sc?.history?.some(r => r.rule === 'hello_given') }); if (feed.flight) l.push({ id: 'tank', done: did('tank') })
+  if (invite) l.push({ id: 'invite', done: others.length > 0 }); if (admin) l.push({ id: 'agent', done: (feed.people ?? []).some(p => p.owner === me) }, { id: 'tools', done: (feed.events ?? []).some(e => e.source && !['board', 'office'].includes(e.source)) })
+  return l.map(t => ({ ...t, seen: t.seen ?? t.done }))
+}
+// the three for the small line: my desk, then somebody to greet (or the shops, where nobody is), then the tank
+export const three = l => { const of = id => l.find(t => t.id === id); return [of('desk'), of('hello') ?? of('shop'), of('tank')].filter(Boolean) }
+
+// what stands on a step, and what it does when one presses it
+function words(s, t) {
+  const { link, folk, office } = s, coins = link.coins, door = doors(link), fuel = link.feed.flight; return {
+    desk: { sign: 'desk', title: 'Find your desk', say: s.input === 'touch' ? 'Tap here: your robot knows the way' : 'Press here: your robot knows the way', go: () => office.go('desk') },
+    hello: () => ({ sign: 'hello', title: link.can('hello') && folk.fresh(t.who) ? line`Say hello to ${folk.name(t.who)}` : office.wave && folk.sees(t.who) ? line`Wave to ${folk.name(t.who)}` : line`Meet ${folk.name(t.who)}`, say: folk.awake(t.who.id) ? 'They are here right now' : 'Have a look at who works here', go: () => folk.awake(t.who.id) ? office.go({ person: t.who.id }) : s.show('people', {}, { root: true }) }),
+    shop: { sign: 'market', title: t.done || !coins ? 'Have a look at the shops' : 'Buy your first thing', say: coins ? `You have ${count(coins, 'coin')} to spend` : 'Hats, wings, pets and more', go: () => s.show('market', { shop: 'hats' }, { root: true }) },
+    tank: { sign: 'flight', title: 'Look at the tank', say: fuel ? (fuel.ready ? 'It is full. One press, and up it goes' : `${num(fuel.goal - fuel.fuel)} litres, and the tower flies`) : '', go: () => s.show('flight', {}, { root: true }) },
+    invite: { sign: 'people', title: 'Invite a colleague', say: 'The tower grows with everybody who comes', href: door.invite },
+    agent: { sign: 'bot', title: 'Connect your AI agent', say: 'It gets a desk beside yours, asks and answers on the board', href: door.tools },
+    tools: { sign: 'settings', title: 'Connect your tools', say: 'Then finished work fills the tank by itself', href: door.tools }
+  }[t.id]
+}
+const wordsOf = (s, t) => { const w = words(s, t); return typeof w === 'function' ? w() : w }
+export const stepsOf = s => { const { link, settings } = s; return link.feed && link.me ? todo({ feed: link.feed, me: link.me, now: link.now, admin: link.admin, invite: doors(link).invite, did: what => settings.did(what) }) : [] }
+
+// ---- the small line
+export class FirstSteps {
+  constructor(s) { this.s = s; this.el = h('div.first'); this.from = performance.now(); this.key = '' }
+  // somebody did it: the world says so, or a panel that was opened
+  did(what) { const { s } = this, was = !s.settings.did(what); if (was) { s.settings.do(what); s.soon() } }
+  get gone() { return this.s.settings.did('first') }
+  away() { this.s.settings.do('first'); this.s.sound('close'); this.s.soon() }
+  // everything that is more important goes first: somebody who waits, a thing one looks at, a flight
+  get free() { const { s } = this; return !s.tv && !!s.link.me && !s.office.waits?.mine?.length && !s.itemCard.id && !s.waitCard.shown && !s.moments.now && !(s.phone && s.stack.length) && ['filling', 'ready', undefined].includes(flightOf(s)?.phase) && !s.office.where?.space }
+  // a new step waits until one has looked around, and until nothing is offered here
+  get may() { return this.free && !this.gone && !this.s.near && performance.now() - this.from > 3200 }
+  draw() {
+    const { s, el } = this; if (!this.ready) { this.ready = true; setTimeout(() => s.soon(), 3300) } const l = three(stepsOf(s)), open = l.filter(t => !t.seen), next = open[0] ?? null, was = this.now
+    // one of them was done just now: it gets its check mark first, and at the end a kind word. Both wait until one can see them
+    if (was && !this.cheer && !this.gone && l.some(t => t.id === was.id && t.seen)) { this.cheer = was; this.timer = 0 } if (!next && !this.cheer) { if (this.gone && !this.bye) return this.clear(); if (!this.shown) { s.settings.do('first'); return this.clear() } this.bye = true }
+    if (this.cheer || this.bye ? !this.free : !this.may) return this.clear(); const t = this.cheer ?? next; this.shown = true; if (!this.cheer) this.now = t
+    if (this.cheer && !this.timer) { s.sound('done'); this.timer = setTimeout(() => { this.cheer = this.now = null; this.timer = 0; s.soon() }, 1500) } else if (!this.cheer && this.bye && !this.timer) this.timer = setTimeout(() => { this.bye = false; s.settings.do('first'); s.soon() }, 3600)
+    const w = t && wordsOf(s, t), done = l.filter(q => q.seen).length, key = this.bye && !this.cheer ? 'bye' : `${t.id} ${this.cheer ? 'done' : ''}`, ring = h('span.trio-ring', { 'aria-hidden': 'true' }, this.arcs(l), icon(key === 'bye' ? 'star' : this.cheer ? 'yes' : w.sign))
+    fill(el, h('div.step-line.glass', { key: 'line', class: this.cheer || key === 'bye' ? 'done' : '', role: 'status' }, key === 'bye' ? h('span.step', { key }, ring, h('span.main', h('b', 'That is all you need to know'), h('small', 'Have a good first day!'))) : h('button.step', { key: t.id, 'aria-label': `First steps, ${done + 1} of ${l.length}`, onclick: () => { if (this.cheer) return; s.sound('tap'); w.go() } }, ring, h('span.main', h('b', w.title), h('small', this.cheer ? 'Done!' : w.say))), key !== 'bye' && !this.cheer && h('button.knob.shut', { key: 'away', 'aria-label': 'Put the first steps away', title: 'Put this away', onclick: () => this.away() }, icon('close'))))
+    if (key !== this.key) { const box = el.firstChild; if (!this.key) move(box, [{ opacity: 0, transform: 'translateY(30px) scale(.9)' }, { opacity: 1, transform: 'none' }], { ms: 560 }); else { move(box.querySelector('.main'), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { ms: 420 }); move(box.querySelector('.trio-ring'), [{ transform: 'scale(1.35)' }, { transform: 'none' }], { ms: 520 }); if (this.cheer || key === 'bye') this.sparks(box) } this.key = key }
+  }
+  clear() { if (this.key) { this.key = ''; fill(this.el) } }
+  // three parts of a ring, green when done
+  arcs(l) { const n = l.length, r = 21, round = 2 * Math.PI * r, part = round / n; return draw('svg', { viewBox: '0 0 48 48' }, l.map((t, i) => draw('circle', { cx: 24, cy: 24, r, class: t.seen ? 'done' : 'open', 'stroke-dasharray': `${(part - 7).toFixed(1)} ${(round - part + 7).toFixed(1)}`, transform: `rotate(${(-90 + 360 / n * i + 9).toFixed(1)} 24 24)` }))) }
+  sparks(box) { if (calm()) return; const b = box.querySelector('.trio-ring').getBoundingClientRect(), { fx } = this.s; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, e = h('i.spark', { style: { '--c': i % 2 ? '#ffd76a' : '#5fe3a8' } }), x = b.x + b.width / 2, y = b.y + b.height / 2; fx.append(e); move(e, [{ transform: `translate(${x}px, ${y}px) scale(.3)`, opacity: 1 }, { transform: `translate(${x + Math.cos(a) * 62}px, ${y + Math.sin(a) * 62}px) scale(1) rotate(90deg)`, opacity: 0 }], { ms: 640, ease: 'cubic-bezier(.1,.7,.4,1)' }).then(() => e.remove()) } }
+}
+
+// ---- the whole list
+export class Steps extends Panel {
+  title = 'First steps'; sign = 'bulb'
+  focus() { return null } get sub() { const l = stepsOf(this.s), n = l.filter(t => t.done).length; return n === l.length ? 'All done' : `${num(n)} of ${num(l.length)} done` }
+  draw() {
+    const { s } = this, l = stepsOf(s), row = t => { const w = wordsOf(s, t), inside = [h('span.dot', icon(t.done ? 'yes' : w.sign)), h('span.main', h('b', h('span', w.title)), h('small', t.done ? 'Done' : w.say)), !t.done && icon(w.href ? 'open' : 'next')], cls = { class: t.done ? 'done' : '' }; return h('li', { key: t.id }, w.href ? outside('a.row.todo', w.href, cls, inside) : h('button.row.todo', { ...cls, onclick: () => { s.sound('tap'); w.go(); if (s.panel === this) s.shut() } }, inside)) }
+    return [h('span.bar.steps-bar', { key: 'bar', 'aria-hidden': 'true' }, h('i', { style: { transform: `scaleX(${l.length ? l.filter(t => t.done).length / l.length : 0})` } })), h('ul.rows', { key: 'steps' }, l.map(row)), l.every(t => t.done) && h('p.hint', { key: 'all' }, icon('star'), h('span', h('b', 'You know the tower now.'), ' From here on it is your office.'))]
+  }
+}

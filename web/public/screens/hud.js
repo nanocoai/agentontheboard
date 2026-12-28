@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: Apache-2.0
+// What is always there, small, at the edges: me with my level and coins, the rocket that fills, who waits for me, where I am, the
+// row of round buttons, what one can do right here (E), and a word when the line to the office is not good.
+import { bdi, fill, h, icon, line, live, move } from './dom.js'
+import { face, moodOf } from './face.js'
+import { Gauge } from './gauge.js'
+import { bump, coin, fly, hourglass, ring, rise, roll, rollTo } from './money.js'
+import { stalls, toll } from './sums.js'
+import { ago, count, full, num } from './words.js'
+import { flightOf } from './flight.js'
+import { newsFresh } from './news.js'
+const SAY = { person: 'Talk', wait: 'Answer', item: 'Look at it', card: 'Look at the card', upgrade: 'Give coins for it', score: 'Look at my score', board: 'Read the board', podium: 'See who leads', patches: 'See our flights', button: 'The red button', lift: 'Take the lift', slide: 'Slide down', keeper: 'Ask the shopkeeper' }
+export class Hud {
+  constructor(s) {
+    this.s = s; this.buttons = [['people', 'people', 'People'], ['market', 'market', 'Market'], ['board', 'board', 'Board'], ['score', 'score', 'My score'], ['flight', 'flight', 'Flight'], ['settings', 'settings', 'Settings']].map(([id, sign, name]) => ({ id, sign, name })); this.shown = {}
+    this.purse = roll(0); this.gauge = new Gauge('small'); this.el = h('div.hud', this.left = h('div.left'), this.top = h('div.middle'), this.right = h('div.right'), this.low = h('div.low', this.prompt = h('div.prompt', { 'aria-live': 'polite' }), s.first.el, this.dock = h('nav.dock', { 'aria-label': 'Screens' })))
+  }
+  enter() { for (const [el, from] of [[this.left, 'translate(-40px, -20px)'], [this.top, 'translateY(-50px)'], [this.right, 'translate(40px, -20px)'], [this.dock, 'translateY(70px)']]) move(el, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { ms: 800 }) }
+  // ---- money: when it changes, coins fly
+  news(names) { if (names.has('scores') || names.has('shop')) this.count() }
+  count() {
+    if (this.s.filming && this.coins !== undefined) return /* they fly home when the film is over */; const { link } = this.s, now = link.coins, was = this.coins, level = link.score()?.level?.n; if (was === undefined) { this.coins = now; this.level = level; rollTo(this.purse, now); return }
+    if (level > this.level && !this.s.tv) { const l = link.score().level; this.s.moment({ id: `level ${l.n}`, title: `Level ${num(l.n)}`, text: l.name, sign: 'crown', tone: 'gold', sound: 'level' }) } this.level = level; if (now === was) return; this.coins = now; const at = this.source && performance.now() - this.source.t < 6000 ? this.source.box : null; this.source = null
+    const pill = this.left.querySelector('.purse'); if (!pill || this.s.tv) return rollTo(this.purse, now); const d = Math.abs(now - was), { fx } = this.s
+    if (now > was) { this.s.sound('coin', d); fly(fx, at ?? { x: innerWidth / 2, y: innerHeight * 0.52 }, pill.querySelector('.coin') ?? pill, Math.min(14, d), { land: (i, n) => { rollTo(this.purse, Math.round(was + (now - was) * (i + 1) / n)); bump(pill, 0.5); if (i === 0) rise(fx, pill, `+${num(d)}`) } }).then(() => rollTo(this.purse, this.coins)) }
+    else { this.s.sound('spend', d); rollTo(this.purse, now); if (at) fly(fx, pill, at, Math.min(12, Math.ceil(d / 4)), { land: () => {} }); rise(fx, pill, `−${num(d)}`, 'bad') }
+  }
+  // the next change of coins starts (or ends) here
+  from(el) { this.source = { box: el?.getBoundingClientRect?.() ?? el, t: performance.now() } }
+  // points of somebody: litres for the rocket. All that comes in one moment flies as one
+  paid(e, mine) { const n = e.score?.xp ?? 0; if (!(n > 0) || !this.s.link.feed.flight) return; const p = this.pour ??= (setTimeout(() => { this.pour = null; this.drops(p.n, p.mine) }, 60), { n: 0, mine: false }); p.n += n; p.mine ||= mine }
+  drops(n, mine) { const { fx, filming } = this.s; if (document.hidden || filming) return; const from = mine ? this.left.querySelector('.me') : { x: innerWidth * (0.3 + Math.random() * 0.4), y: innerHeight * 0.62 }; fly(fx, from, this.gauge.el, Math.min(5, Math.ceil(n / 3)), { kind: 'drop', size: 22, land: i => { if (!i) { this.gauge.shake(); rise(fx, this.gauge.el, `+${num(n)} l`, 'fuel') } } }) }
+  // the buttons that lead somewhere in this office: their numbers are the keys 1, 2, 3 …
+  get row() { const { link } = this.s, shops = stalls(link.feed).length > 0; return this.buttons.filter(b => b.id === 'board' ? link.board && link.me : b.id !== 'market' || shops) }
+  // ---- drawing
+  draw() {
+    const { s } = this, { link } = s, { feed } = link; if (!feed) return; this.count()
+    fill(this.left, link.me ? this.me() : this.guest(), this.queue()); fill(this.top, this.state(), this.place()); fill(this.right, this.flight()); if (!s.tv) fill(this.dock, this.row.map((b, i) => this.button(b, i))); this.offer()
+  }
+  // The top row never covers itself. With less room it says less, in this order: what fuel is, the name of the place, my name;
+  // and the middle leans to the side that has room.
+  fit(free) {
+    const { el, s } = this; if (s.tv || s.upright) { if (this.fits) { delete el.dataset.tight; el.style.removeProperty('--lean') } this.fits = ''; return } const key = `${free} ${innerWidth} ${this.left.firstChild?.textContent} ${this.top.textContent.length} ${this.right.textContent.length}`; if (key === this.fits) return; this.fits = key
+    const wide = e => e ? e.getBoundingClientRect().width : 0, gap = parseFloat(getComputedStyle(el).getPropertyValue('--gap')) || 18
+    for (let n = 0; n < 5; n++) { if (n) el.dataset.tight = '1234'.slice(0, n); else delete el.dataset.tight; const a = wide(this.left.firstChild), b = wide(this.top.querySelector('.line') ?? this.top.firstChild), c = wide(this.right.firstChild), side = free / 2 - b / 2 - gap - 12; if (Math.max(a, c) <= side) { el.style.removeProperty('--lean'); return } el.style.setProperty('--lean', `${((a - c) / 2).toFixed(1)}px`); if (a + b + c + 2 * gap + 24 <= free) return }
+  }
+  me() {
+    const { s } = this, { link } = s, p = link.person(link.me), l = link.score()?.level; if (!p) return null; const say = `${p.name}${l ? `, level ${l.n}, ${l.name}` : ''}, ${count(link.coins, 'coin')}`
+    return h('button.me', { key: 'me', 'aria-label': `Me: ${say}`, onclick: () => s.show('person', { id: p.id }, { root: true }) }, ring(l?.progress ?? 0, face(p, { mood: 'happy', size: 'fill' })), h('span.plate', h('bdi.name', p.name), h('span.purse', coin(), this.pursed())), l && h('b.level', { title: l.name }, h('span.vh', 'Level '), num(l.n)))
+  }
+  pursed() { const r = roll(this.purse._own.value); if (this.purse.isConnected) return r; return this.purse }
+  guest() { const { s } = this; return s.link.about?.auth?.type === 'none' ? null : h('button.btn.small', { key: 'guest', onclick: () => s.link.signIn() }, icon('exit'), 'Sign in') }
+  // ---- who waits for me
+  queue() {
+    const { s } = this, rules = s.link.feed.office.rules?.waits, room = s.phone ? 3 : 5, by = new Map(); for (const w of s.office.waits?.mine ?? []) by.has(w.from) ? by.get(w.from).push(w) : by.set(w.from, [w]); const l = [...by.values()]; if (!l.length || s.tv) return null; const most = l.length > room ? room - 1 : room, rest = l.slice(most).reduce((n, q) => n + q.length, 0)
+    return h('ul.queue', { key: 'queue', 'aria-label': 'Who waits for you' }, l.slice(0, most).map(q => { const [w] = q, p = s.folk.of(w.from), t = toll(w.cost, rules), name = s.folk.name(p ?? w.from), on = q.find(w => w.id === s.waitCard.id); return h('li', { key: w.from }, h('button.waiter', { class: `${t.phase} ${on ? 'on' : ''}`, 'aria-label': `${name} waits for you${q.length > 1 ? ` with ${num(q.length)} questions` : ''}: ${full(w.title)} ${t.line}`, onclick: () => s.waitCard.toggle((on ?? w).id) }, h('span.who', face(p, { mood: t.phase === 'free' ? 'neutral' : 'oops' }), hourglass(t), q.length > 1 && h('b.many', num(q.length))), h('span.tell', h('bdi', name), h('small', ago(w.since, s.link.now).replace(' ago', ''))))) }), l.length > most && h('li', { key: 'more' }, h('button.waiter.more', { 'aria-label': count(rest, 'more question'), onclick: () => s.waitCard.show(l[most][0].id) }, `+${num(rest)}`)))
+  }
+  // ---- the flight
+  flight() {
+    const { s } = this, f = flightOf(s); if (!f) return null; const { to, phase } = f, go = phase === 'ready' || phase === 'countdown', left = Math.max(0, f.goal - f.fuel), clock = `${Math.floor(f.left / 60)}:${String(Math.floor(f.left % 60)).padStart(2, '0')}`; this.gauge.set({ fuel: phase === 'filling' ? f.fuel : f.goal, goal: f.goal, ready: go })
+    const say = { ready: [`Flight ${f.number} to ${to.say}: the tank is full. Press the red button.`, 'Ready!'], countdown: [`Flight ${f.number} to ${to.say} starts in ${f.left} seconds`, 'Hold on!'], space: [`You are up there. Home in ${clock}`, clock, 'until we fly home'], join: [`The others are up there. You can still fly after them, for ${clock}`, 'Join them', `${clock} left`] }[phase]
+    return h('button.tank', { key: 'tank', class: `${go ? 'ready' : ''} ${phase}`, 'aria-label': say ? say[0] : `Flight ${f.number} to ${to.say}: ${num(f.fuel)} of ${num(f.goal)} litres`, onclick: () => s.toggle('flight') }, h('span.words', h('span.to', h('span', `Flight ${num(f.number)} to`), h('b', to.say)), say ? h('b.go', say[1]) : h('span.litres', h('b', roll(f.fuel)), h('span', ` / ${num(f.goal)} l`)), say ? say[2] && h('small', say[2]) : h('small', left > f.goal * 0.25 ? 'Points are fuel' : `${num(left)} to go`)), this.gauge.el.isConnected ? h('span.rocket.small', { own: this.gauge }) : this.gauge.el)
+  }
+  // ---- where I am: a button that goes elsewhere
+  place() { const { s } = this, w = s.office.where; if (!w?.name || s.tv) return s.tv ? h('b.office', { key: 'office' }, s.link.feed.office.name) : null; return h('div.line', { key: 'where' }, h('button.where', { 'aria-label': `You are here: ${w.name}. Go somewhere else.`, onclick: () => s.toggle('places') }, h('span.floor', w.roof ? icon('flight') : num(w.floor + 1)), h('span', w.name), icon('down')), s.canSeeAll && h('button.all', { 'aria-label': 'See the whole tower', title: 'The whole tower', onclick: () => s.seeAll() }, icon('tower'))) }
+  state() {
+    const { s } = this, st = s.link.state; if (!['offline', 'polling'].includes(st)) { this.bad = null; return null } this.bad ??= performance.now(); if (performance.now() - this.bad < 2500) { setTimeout(() => s.soon(), 2600); return null }
+    return h('span.line-state', { key: 'state', class: st, role: 'status' }, icon(st === 'polling' ? 'redo' : 'off'), st === 'offline' ? 'No line to the office. Trying again…' : 'The line is slow')
+  }
+  // ---- the round buttons
+  button(b, i) {
+    const { s } = this, on = s.stack[0]?.name === b.id, name = b.id === 'score' && !s.link.me ? 'Scores' : b.name, n = b.id === 'board' ? s.threads.news : b.id === 'settings' ? newsFresh(s) : 0
+    return h('button', { key: b.id, class: `${b.id} ${on ? 'on' : ''}`, 'aria-label': n ? `${name}, ${n} new` : name, 'aria-pressed': String(on), 'aria-keyshortcuts': String(i + 1), onclick: () => s.toggle(b.id) }, h('span.dot', icon(b.sign)), h('span.tip', name, s.input === 'keys' && h('kbd', num(i + 1))), n ? h('b.many', num(n)) : null)
+  }
+  // ---- what one can do right here
+  offer() {
+    const { s } = this, n = s.near, key = n ? `${n.kind} ${n.id ?? ''}` : ''; if (s.tv) return; if (!n || s.itemCard.shows(n)) { if (this.shown.offer) { this.shown.offer = ''; fill(this.prompt) } return }
+    const p = n.kind === 'person' || n.kind === 'wait' ? s.folk.of(n.kind === 'wait' ? (s.office.waits?.mine ?? []).find(w => w.id === n.id)?.from ?? n.id : n.id) : null, waits = p && (s.office.waits?.mine ?? []).some(w => w.from === p.id), say = p ? line`${waits ? 'Answer ' : 'Talk to '}${s.folk.say(p)}` : n.say || SAY[n.kind] || 'Look'
+    const words = p ? [waits ? 'Answer ' : 'Talk to ', bdi(s.folk.name(p))] : say, cap = s.input === 'touch' ? h('span.tap', icon('hand')) : h('span.cap', { class: s.input === 'pad' ? 'pad' : '' }, s.input === 'pad' ? 'B' : 'E'), el = h('button.offer.glass', { key, tabindex: '-1', onclick: () => s.press() }, p ? face(p, { size: 's', mood: waits ? 'neutral' : moodOf(s.folk.is(p.id)) }) : null, cap, h('span', words))
+    fill(this.prompt, el); if (this.shown.offer !== key) { this.shown.offer = key; move(live(this.prompt), [{ opacity: 0, transform: 'translateY(18px) scale(.9)' }, { opacity: 1, transform: 'none' }], { ms: 420 }) }
+  }
+}

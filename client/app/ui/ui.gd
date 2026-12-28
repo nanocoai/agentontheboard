@@ -119,10 +119,14 @@ static func _base_font(rounded: bool) -> Font:
 ## What each of the app's fonts asks when it has not got a character: the signs first, so that a sign that is also an
 ## emoji (▶ ↗ ↩ ♥) shows in its text's colour, as the system's fonts draw it; a picture's own mark (U+FE0F, "✏️") still
 ## makes it one.
-static func fallbacks() -> Array[Font]:
+static func fallbacks(include_default := true) -> Array[Font]:
 	var out: Array[Font] = [signs_font()]
 	out.append_array(names_fonts())
 	out.append(emoji_font())
+	# The app ships Godot's Open Sans with the full Hebrew alphabet. Always try it
+	# before asking a device for a language font it may not have installed.
+	if include_default and system_fonts and not OS.has_feature("web") and ThemeDB.fallback_font != null:
+		out.append(ThemeDB.fallback_font)
 	return out
 
 
@@ -203,7 +207,7 @@ static func share_fallbacks() -> void:
 	if df == null:
 		return
 	var list := df.fallbacks.duplicate()
-	for f in fallbacks():
+	for f in fallbacks(false):  # never make the default font a fallback of itself
 		if f != null and not list.has(f):
 			list.append(f)
 	df.fallbacks = list
@@ -560,18 +564,18 @@ static func signed(n: int) -> String:
 ## How long ago, short: "now", "5 min", "3 h", "2 d".
 static func ago(seconds: float) -> String:
 	if seconds < 60.0:
-		return "now"
+		return Hebrew.say("now")
 	if seconds < 3600.0:
-		return "%d min" % int(seconds / 60.0)
+		return Hebrew.say("%d min") % int(seconds / 60.0)
 	if seconds < 86400.0 * 2.0:
-		return "%d h" % int(seconds / 3600.0)
-	return "%d d" % int(seconds / 86400.0)
+		return Hebrew.say("%d h") % int(seconds / 3600.0)
+	return Hebrew.say("%d d") % int(seconds / 86400.0)
 
 
 ## How long ago, as a sentence says it: "just now", "5 min ago", "3 h ago". ago() says "now" under a minute, so a text
 ## never puts an "ago" of its own behind it ("joined now ago").
 static func ago_text(seconds: float) -> String:
-	return "just now" if seconds < 60.0 else ago(seconds) + " ago"
+	return Hebrew.say("just now") if seconds < 60.0 else Hebrew.pick("%s ago", "לפני %s") % ago(seconds)
 
 
 static func first_name(p: Dictionary) -> String:

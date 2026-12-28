@@ -244,7 +244,7 @@ func refresh() -> void:
 		var c: Node = office.characters.get(id) if office else null
 		var you := WorldWords.is_club() and id == OfficeActions.me()
 		var shown := String(c.display_name) if c else id
-		(p["name"] as Label).text = WorldWords.sentence("%s (you)" % WorldWords.name_in(shown)) if you and not WorldWords.is_school() else shown
+		(p["name"] as Label).text = WorldWords.sentence(Hebrew.say("%s (you)") % WorldWords.name_in(shown)) if you and not WorldWords.is_school() else shown
 		((p["root"] as Control).get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color(MINT, 0.9) if you else EDGE
 		if you:
 			move_child(p["root"], -1)
@@ -303,7 +303,7 @@ func _title(id: String, longest: float) -> String:
 	if not doing.is_empty():
 		lines.append(doing)
 	if longest >= 3600:
-		lines.append("Someone has waited %s on them" % _ago(longest))
+		lines.append(Hebrew.say("Someone has waited %s on them") % _ago(longest))
 	return "\n".join(lines)
 
 
@@ -320,11 +320,11 @@ static func state_words(state: String) -> String:
 		"working" when work > 0:
 			return WorldWords.of("Working: a live task or work in the last %s", [_window(work)])
 		"around" when around > 0:
-			return "Around: seen in the last %s" % _window(around)
+			return Hebrew.say("Around: seen in the last %s") % _window(around)
 		"away" when around > 0:
-			return "Away: not seen in the last %s" % _window(around)
+			return Hebrew.say("Away: not seen in the last %s") % _window(around)
 		"offline" when away > 0:
-			return "Offline: not seen in the last %s" % _window(away * 60.0)
+			return Hebrew.say("Offline: not seen in the last %s") % _window(away * 60.0)
 	return WorldWords.of(String(STATE_WORDS.get(state, "")))
 
 
@@ -332,17 +332,17 @@ static func state_words(state: String) -> String:
 static func _window(minutes: float) -> String:
 	var m := roundi(minutes)
 	if m < 60:
-		return "%d min" % m
+		return Hebrew.say("%d min") % m
 	var h := floori(m / 60.0)
-	return "%d h" % h if m % 60 == 0 else "%d h %d min" % [h, m % 60]
+	return Hebrew.say("%d h") % h if m % 60 == 0 else Hebrew.say("%d h %d min") % [h, m % 60]
 
 
 static func _ago(s: float) -> String:
 	if s >= 86400.0 * 2:
-		return "%dd" % int(s / 86400.0)
+		return Hebrew.say("%dd") % int(s / 86400.0)
 	if s >= 3600.0:
-		return "%dh" % int(s / 3600.0)
-	return "%dm" % int(s / 60.0)
+		return Hebrew.say("%dh") % int(s / 3600.0)
+	return Hebrew.say("%dm") % int(s / 60.0)
 
 
 func _process(delta: float) -> void:

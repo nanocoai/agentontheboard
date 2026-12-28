@@ -84,8 +84,8 @@ func build() -> void:
 	var hist: Array = s.get("history", [])
 	var np := not_paid(s)
 	set_titles(WorldWords.of("My score") if own else WorldWords.of("%s's score", [WorldWords.name_in(Words.name_of(p))]),
-		"%s · %s XP · %s · %d not paid this week" % [Ui.coins(int(s.get("coins", 0))),
-			Ui.number(int(s.get("xp", 0))), Words.count(hist.size(), "paid line"), np.size()])
+		Hebrew.say("%s · %s XP · %s · %d not paid this week") % [Ui.coins(int(s.get("coins", 0))),
+			Ui.number(int(s.get("xp", 0))), (Hebrew.say("%d paid entries") % hist.size()) if Hebrew.enabled else Words.count(hist.size(), "paid line"), np.size()])
 	if not shown_tabs().any(func(t: Array) -> bool: return t[0] == _tab):
 		_tab = "paid"   # Ask why, turned off while open
 	var tabs := Ui.hbox(4)
@@ -106,7 +106,7 @@ func build() -> void:
 				body.add_child(PersonCard.history_line(h))
 			if not hist.is_empty():
 				body.add_child(Ui.label(WorldWords.of("Newest first, the last %s. 🔒 = private work: only the rule and the amount show.",
-					[Words.count(hist.size(), "line")]), "Small", true))
+					[Hebrew.say("%d lines") % hist.size() if Hebrew.enabled else Words.count(hist.size(), "line")]), "Small", true))
 		"np":
 			_not_paid_tab(p, own, s, np)
 		"how":
@@ -115,7 +115,7 @@ func build() -> void:
 				WorldWords.of("Keeping someone waiting costs XP after a grace time, a little every hour, up to a limit."),
 				WorldWords.of("Coins are your XP plus gifts (a welcome, the weekly gift, hellos, matches you win), minus what you spend in the shop."),
 				"Spending never lowers your XP or your level."]:
-				body.add_child(Ui.label("•  " + line, "", true))
+				body.add_child(Ui.label("•  " + Hebrew.say(line), "", true))
 			body.add_child(Ui.button(WorldWords.of("❓ The office's rules"), "Ghost", func() -> void: hud.open_panel("rules")))
 		"ask":
 			_ask_tab(p, own, s)
@@ -131,7 +131,7 @@ func _not_paid_tab(p: String, own: bool, s: Dictionary, np: Array) -> void:
 	if np.is_empty():
 		body.add_child(Sheet.none("Nothing unpaid this week."))
 	else:
-		body.add_child(Ui.label(WorldWords.sentence("This week, things %s did that earned nothing, and why:" % ("you" if own else WorldWords.name_in(Words.name_of(p)))),
+		body.add_child(Ui.label(WorldWords.sentence(Hebrew.say("This week, things %s did that earned nothing, and why:") % (Hebrew.pick("you", "החשבון שלך") if own else WorldWords.name_in(Words.name_of(p)))),
 			"Muted", true))
 	for l: Dictionary in np:
 		body.add_child(not_paid_line(l))

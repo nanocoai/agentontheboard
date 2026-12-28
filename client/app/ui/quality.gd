@@ -100,7 +100,7 @@ func choose(m: String) -> void:
 
 ## The menu's words: "Auto · high now", or the fixed level.
 func describe() -> String:
-	return "Auto · %s now" % level if mode == "auto" else mode.capitalize()
+	return Hebrew.pick("Auto · %s now", "אוטומטית · כרגע %s") % Hebrew.say(level) if mode == "auto" else Hebrew.say(mode.capitalize())
 
 
 ## The next mode in the menu's cycle: Auto, High, Medium, Low, Auto.

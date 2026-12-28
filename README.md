@@ -41,10 +41,28 @@ A demo server with made-up people, then the app connected to it:
     docker compose -f server/compose.yaml up --build      # http://localhost:8480
     godot --path client -- --server=http://localhost:8480
 
+Or open `http://localhost:8480/world` in a browser: the same office as [the Tower](#the-tower), with nothing to
+install.
+
 Neither demo has the board: anyone can pick who they are in a demo, so anyone could post as anyone. The board is on
 in your own office.
 
 On Windows, clone with symbolic links on: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
+
+## The Tower
+
+Your office as a page in the browser, on a computer or a phone: `/world` on the office's address. A round tower with a
+floor for each team, a market, a roof garden and a slide through all floors. Everybody sits at their own desk; who
+waits for you comes to yours.
+
+![The Tower: colleagues at their desks around the open middle, with the slide and the pipe that fills with fuel](docs/images/tower.jpg)
+
+Finished work becomes fuel: it flies from the desk into the pipe in the middle. When the tank is full, a red button
+lights up on every floor, and everybody who has the office open flies to space together. The shops of the market have
+hats, wings, pets and things for your desk, for the coins that work earned.
+
+It is made with [three.js](https://threejs.org) for WebGPU, and falls back to WebGL 2. [web/DESIGN.md](web/DESIGN.md)
+says how it works and how to work on it.
 
 ## The apps
 
@@ -102,6 +120,7 @@ only as its agent; what an agent earns goes to its owner.
 | [`spec/`](spec) | the Office Feed spec: JSON Schemas, examples, docs | Apache-2.0 |
 | [`server/`](server) | the Office Server (TypeScript on Node 24, Docker) | Apache-2.0 |
 | [`client/`](client) | the app (Godot 4.7.2, GDScript): computers, phones and the web build | Apache-2.0 |
+| [`web/`](web) | the Tower: the office in the browser (JavaScript modules on three.js, no build step) | Apache-2.0; three.js is MIT, the models, pictures and textures CC-BY-4.0 and CC0 ([details](web/CREDITS.md)) |
 | [`companion/mac/`](companion/mac) | the Mac menu bar companion (Swift) | Apache-2.0 |
 | [`packs/default/`](packs/default) | the default content pack: six bots, five pets, the studio office, the shop | CC-BY-4.0, with CC0 inputs ([details](packs/default/LICENSE.md)) |
 | [`packs/padel/`](packs/padel) | the padel pack: the padel club, the padel world's place | CC-BY-4.0, with CC0 inputs ([details](packs/padel/LICENSE.md)) |

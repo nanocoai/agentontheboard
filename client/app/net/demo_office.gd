@@ -29,6 +29,8 @@ static func apply(type: String, f: Dictionary) -> Dictionary:
 			return _donate(me, f)
 		"rent_room":
 			return _rent(me, f)
+		"buy_squishy", "open_squishy":
+			return _squishy(me, type, f)
 		"buy_collectible":
 			return _card(me, f)
 		"ask_why":
@@ -104,6 +106,39 @@ static func _request(me: String, f: Dictionary) -> Dictionary:
 	news.append({"id": "demo-req-%d" % _seq, "at": _now_iso(), "kind": "request", "title": text.left(120), "body": text,
 		"by": me, "state": "open"})
 	Feed.apply_update({"replace": {"whats_new": news}})
+	return _ok(me)
+
+
+## A direct demo keeps the bag in its snapshot. A saved garden commits before any coins move.
+static func _squishy(me: String, type: String, fields: Dictionary) -> Dictionary:
+	if not OfficeActions.local or not Squishies.available() or Feed.person(me).get("kind") == "agent":
+		return _no("forbidden", "Only classroom members collect squishies.")
+	var shop: Dictionary = Feed.snapshot.shop.duplicate(true)
+	var state: Dictionary = shop.squishies
+	var scores: Dictionary = Feed.snapshot.scores.duplicate(true)
+	var bag := (state.owned as Array).size() + 1
+	if bag > Squishies.COUNT:
+		return _no("sold_out", "Your collection is complete.")
+	if fields.get("pack") != bag:
+		return _no("invalid", "Your collection changed. Check your shelf.")
+	if type == "buy_squishy":
+		if state.sealed:
+			return _no("already_owned", "You already have an unopened pack.")
+		var price := int(state.price)
+		if price > int(Feed.score(me).get("coins", 0)):
+			return _no("not_enough_coins", "You need %d coins." % price)
+		_pay(scores, me, -price, type, "Bought a squishy pack", "spent")
+		state.sealed = true
+	else:
+		if not state.sealed:
+			return _no("invalid", "Buy a pack before opening one.")
+		Squishies.unseal(state)
+	if Squishies.save_to_garden.is_valid():
+		if not Squishies.save_to_garden.call(me, state):
+			return _no("save", "Could not save. Check free space and try again.")
+	else:
+		shop.get_or_add("_demo_shelves", {})[me] = state.duplicate(true)
+	Feed.apply_update({"replace": {"shop": shop, "scores": scores}})
 	return _ok(me)
 
 

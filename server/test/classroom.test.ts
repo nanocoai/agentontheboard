@@ -45,7 +45,7 @@ test('a classroom draws the classroom, plays by the office\'s rules with the cla
   assert.equal(f.office.layout.ref, 'school:classroom');
   assert.equal(f.office.levels[0].name, 'Seedling');
   assert.equal(f.office.rules.office_levels[1].name, 'Busy bees');
-  assert.deepEqual(f.office.features, { shop: true, collectibles: false, matches: false, focus_rooms: false, smack: false, hello: true, claps: true, replies: true, whats_new: true, ask_why: false, pull_requests: false });
+  assert.deepEqual(f.office.features, { shop: true, collectibles: false, matches: false, focus_rooms: false, smack: false, hello: true, claps: true, replies: true, whats_new: true, ask_why: false, flight: false, walk: false, pull_requests: false });
   assert.deepEqual(specErrors('feed', f), []);
   assert.equal(f.matches, undefined, 'no matches in a classroom');
   // a person's character is the server's as in every world (the apps draw the class): the default pack's

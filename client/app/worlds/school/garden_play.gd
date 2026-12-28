@@ -28,6 +28,7 @@ var all_names := false
 var walking := false
 var save_problem := false
 var _camera: Camera3D
+var _light: EveningCycle
 var _heroes: Array = []
 var _flowers: Array[MeshInstance3D] = []
 var _friends: Array[Node3D] = []
@@ -44,6 +45,8 @@ var _rest := 0.0
 var _arrive := ""
 var _turn := 0.0
 var _pose_left := 0.0
+var _credited := 0
+var _owner := ""
 var _target: Node3D
 var _steps := PackedVector3Array()
 
@@ -52,10 +55,15 @@ func setup(w: SportWorld, selected: Dictionary, saves: Book) -> void:
 	world = w
 	rig = w.camera_rig as WorldCamera
 	_camera = rig.camera
+	_light = w.get_node("Evening") as EveningCycle
 	book = saves
 	local = not w.live and not selected.is_empty()
 	page = selected if local else Book.new_page()
 	enabled = local
+	if local:
+		_credited = Book.stars(page)
+		_owner = OfficeActions.me()
+		Squishies.save_to_garden = _keep_pack
 	_still = Layout.less_motion.call()
 	_spark = Art.new().sparkle()
 	_spark.visible = false
@@ -90,7 +98,7 @@ func setup(w: SportWorld, selected: Dictionary, saves: Book) -> void:
 	_colour_wings()
 	w.crowd_ready.connect(_start, CONNECT_ONE_SHOT)
 	if local and not Bench.args.has("evening"):
-		(w.get_node("Evening") as EveningCycle).set_mode(EveningCycle.Mode.EVENING if page["evening"] else EveningCycle.Mode.DAY)
+		_light.set_mode(EveningCycle.Mode.EVENING if page["evening"] else EveningCycle.Mode.DAY)
 
 
 func _start() -> void:
@@ -150,9 +158,30 @@ func _colour_wings() -> void:
 		_wings[i * 2 + 1].mesh = shape
 
 
+func _exit_tree() -> void:
+	if Squishies.save_to_garden == _keep_pack:
+		Squishies.save_to_garden = Callable()
+
+
+func _keep_pack(person: String, state: Dictionary) -> bool:
+	if not local or person != _owner:
+		return false
+	var copy := page.duplicate(true)
+	copy["squishies"] = {"owned": state.owned.duplicate(), "sealed": state.sealed}
+	if not String(page.id).is_empty() and (book == null or book.save(copy) != OK):
+		return false
+	page["squishies"] = copy.squishies
+	return true
+
+
 func _save() -> void:
 	_colour_wings()
 	if local:
+		var earned := Book.stars(page) - _credited
+		if earned > 0:
+			var balance := Feed.score(_owner)
+			balance["coins"] = int(balance.get("coins", 0)) + earned * Squishies.PER_STAR
+			_credited += earned
 		Book.apply_progress(Feed.snapshot, page)
 		Feed.changed.emit(PackedStringArray(["tasks", "scores"]))
 		if not String(page["id"]).is_empty():
@@ -162,10 +191,17 @@ func _save() -> void:
 	changed.emit()
 
 
+## A link or the classroom clock can override the saved light. During a fade the next
+## tap should reverse the choice immediately, even before the room changes colour.
+func is_evening() -> bool:
+	if _light.mode == EveningCycle.Mode.AUTO or _light.follow_clock:
+		return _light.m >= 0.5
+	return _light.mode == EveningCycle.Mode.EVENING
+
+
 func day_or_night() -> void:
-	var light := world.get_node("Evening") as EveningCycle
-	page["evening"] = not page["evening"] if local else light.m < 0.5
-	light.set_mode(EveningCycle.Mode.EVENING if page["evening"] else EveningCycle.Mode.DAY)
+	page["evening"] = not is_evening()
+	_light.set_mode(EveningCycle.Mode.EVENING if page["evening"] else EveningCycle.Mode.DAY)
 	_save()
 
 
@@ -377,7 +413,7 @@ func tap(i: int) -> void:
 			note.emit("All three friends are flying with you!")
 			Sfx.play("level_up")
 		else:
-			note.emit("%s is flying with you!" % FRIENDS[i])
+			note.emit(Hebrew.say("%s is flying with you!") % Hebrew.say(FRIENDS[i]))
 	_flash(pos)
 	_save()
 
@@ -391,7 +427,7 @@ func paint(i: int) -> bool:
 	if not enabled or not ready_to_play or stage() != PAINT or i < 0 or i > 2:
 		return false
 	if i != target_colour():
-		note.emit("Look for %s." % String(SHELLS[target_colour()]).to_lower())
+		note.emit(Hebrew.say("Look for %s.") % Hebrew.say(SHELLS[target_colour()]).to_lower())
 		return false
 	page["paint"] = int(page["paint"]) + 1
 	Sfx.play("combo", 0.9 + int(page["paint"]) * 0.1)

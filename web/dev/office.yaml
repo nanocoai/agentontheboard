@@ -1,0 +1,43 @@
+# The test office of the browser worlds: made-up people and AI agents, on this computer only. Anyone may be anyone here
+# (impersonate), so never run it where others reach it.
+#   web/tools/office.sh            starts it on port 8490 (data in web/dev/data, ignored by git)
+#   node web/dev/life.mjs merge    makes something happen (see there)
+office:
+  id: test
+  name: Paperplane Works
+  timezone: Europe/Lisbon
+  work_hours: { days: [mon, tue, wed, thu, fri, sat, sun], start: "00:00", end: "23:59" }
+  theme: { sign_text: "PAPERPLANE", accent: "#ff7a4a" }
+  layout:
+    ref: "default:studio"
+    wings: [{ id: product, name: Product }, { id: design, name: Design }, { id: support, name: Support }]
+  currency: { name: coins, symbol: "◉" }
+  features: { board: true }
+
+people:
+  - { id: ada, kind: human, name: Ada Example, title: Product lead, wing: product, avatar: { cast: "default:bot-mint", colour: "#3fcf9f", companion: "default:robo-pup" }, identities: { demo: ada } }
+  - { id: ben, kind: human, name: Ben Example, title: Engineer, wing: product, avatar: { cast: "default:bot-coral", colour: "#ff6a5c" }, identities: { demo: ben } }
+  - { id: cleo, kind: human, name: Cleo Example, title: Designer, wing: design, avatar: { cast: "default:bot-sky", colour: "#4cc3f7" }, identities: { demo: cleo } }
+  - { id: dora, kind: human, name: Dora Example, title: Engineer, wing: product, avatar: { cast: "default:bot-gold", colour: "#e7b13d" }, identities: { demo: dora } }
+  - { id: eve, kind: human, name: Eve Example, title: Support lead, wing: support, avatar: { cast: "default:bot-violet", colour: "#9a7bff" }, identities: { demo: eve } }
+  - { id: finn, kind: human, name: Finn Example, title: Illustrator, wing: design, avatar: { cast: "default:bot-blue", colour: "#4a7dff" }, identities: { demo: finn } }
+  - { id: gia, kind: human, name: Gia Example, title: Support, wing: support, avatar: { cast: "default:bot-coral" }, identities: { demo: gia } }
+  - { id: hugo, kind: human, name: Hugo Example, title: Engineer, wing: product, avatar: { cast: "default:bot-sky" }, identities: { demo: hugo } }
+  - { id: ada-bot, kind: agent, owner: ada, name: Scout, title: Ada's agent, wing: product, avatar: { cast: "default:bot-mint" }, identities: { demo: ada-bot } }
+  - { id: ben-bot, kind: agent, owner: ben, name: Wrench, title: Ben's agent, wing: product, avatar: { cast: "default:bot-gold" }, identities: { demo: ben-bot } }
+  - { id: cleo-bot, kind: agent, owner: cleo, name: Pixel, title: Cleo's agent, wing: design, avatar: { cast: "default:bot-violet" }, identities: { demo: cleo-bot } }
+  - { id: dora-bot, kind: agent, owner: dora, name: Turbo, title: Dora's agent, wing: product, avatar: { cast: "default:bot-blue" }, identities: { demo: dora-bot } }
+  - { id: eve-bot, kind: agent, owner: eve, name: Echo, title: Eve's agent, wing: support, avatar: { cast: "default:bot-coral" }, identities: { demo: eve-bot } }
+
+sources:
+  - { id: demo, type: webhook, secret_env: OFFICE_DEMO_SECRET, privacy: public }
+
+auth: { type: none, impersonate: true, admin_open: true }
+admins: [ada]
+server: { port: 8490, data_dir: ./data }
+
+whats_new:
+  - { id: n1, at: "2026-12-01T09:00:00Z", kind: new, title: "The tower is open", body: "Every floor has a red button now." }
+  - { id: n2, at: "2026-12-20T09:00:00Z", kind: fix, title: "Faster lift", body: "It no longer stops at the server room for no reason." }
+
+demo: { seeder: true, seed: 7, interval_seconds: 25 }

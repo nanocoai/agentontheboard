@@ -85,16 +85,16 @@ static func tier(g: Dictionary) -> String:
 static func effects_text(g: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	if g.get("power", false):
-		parts.append("POWER SHOT 1×/point")
+		parts.append(Hebrew.say("POWER SHOT 1×/point"))
 	if float(g.get("reach", 0.0)) > 0.0:
-		parts.append("sweet spot +%s px" % _num(float(g.reach)))
+		parts.append(Hebrew.say("sweet spot +%s px") % _num(float(g.reach)))
 	if float(g.get("smash", 1.0)) > 1.0:
-		parts.append("smash +%d%%" % roundi((float(g.smash) - 1.0) * 100.0))
+		parts.append(Hebrew.say("smash +%d%%") % roundi((float(g.smash) - 1.0) * 100.0))
 	if float(g.get("spd", 0.0)) > 0.0:
-		parts.append("speed +%d%%" % roundi(float(g.spd) * 100.0))
+		parts.append(Hebrew.say("speed +%d%%") % roundi(float(g.spd) * 100.0))
 	if not parts.is_empty():
 		return " · ".join(parts)
-	return WorldWords.of("no edge: buy a racket in the office shop") if g.get("rarity") == "club" else "normal play"
+	return WorldWords.of("no edge: buy a racket in the office shop") if g.get("rarity") == "club" else Hebrew.say("normal play")
 
 
 ## The shop's stat line for a racket.

@@ -269,3 +269,22 @@ test("an office's own words and its wings reach the feed as the spec has them; a
   assert.deepEqual(before.office.layout, { ref: 'default:studio' });
   assert.ok(before.people.every((p: Record<string, unknown>) => !('wing' in p)));
 });
+
+test("a score's week is the XP of the last seven days, however many lines there were", () => {
+  const { office, clock } = testOffice({ opening: { at: '2026-12-01T00:00:00Z', balances: { bob: { xp: 500 } } } });
+  const DAY = 86_400_000, start = clock.now();
+  // points a source states, as the flight's tests use them
+  const earn = (id: string, points: number): void => { office.ingest('hook', { events: [{ id, kind: 'post', at: new Date(clock.now()).toISOString(), actor: 'demo:bob', data: { claim: 'press', url: id, points }, subject: { kind: 'doc', ref: id, title: id } }] }); };
+  const score = (): any => { const f = snapshot({ office, viewer: bob, base: 'http://localhost', now: office.now() }) as any; assert.deepEqual(specErrors('feed', f), []); return f.scores.bob; };
+  assert.equal(score().week, 0, 'what the office started with is no work of this week');
+  earn('old', 9);
+  clock.set(new Date(start + 6 * DAY).toISOString());
+  for (let i = 0; i < 60; i++) earn(`new-${i}`, 2);
+  const now = score(), lines = now.history.filter((h: any) => h.xp > 0 && h.rule !== 'opening');
+  assert.equal(now.week, 9 + 120);
+  assert.ok(lines.length <= 50 && lines.reduce((n: number, h: any) => n + h.xp, 0) < now.week, 'the history alone would say less');
+  // nothing new happens, and still the first day falls out of the week
+  clock.set(new Date(start + 7 * DAY + 3_600_000).toISOString());
+  assert.equal(score().week, 120);
+  assert.equal(score().xp, 500 + 129, 'the sum of all stays');
+});

@@ -85,9 +85,9 @@ func set_names(left: String, right: String) -> void:
 		if l == null:
 			continue
 		if i == 16:
-			l.text = WorldWords.sentence("Go %s!" % WorldWords.name_in(left))
+			l.text = WorldWords.sentence(Hebrew.say("Go %s!") % WorldWords.name_in(left))
 		elif i == 34:
-			l.text = WorldWords.sentence("Go %s!" % WorldWords.name_in(right))
+			l.text = WorldWords.sentence(Hebrew.say("Go %s!") % WorldWords.name_in(right))
 
 
 func _add_sign(i: int, text: String) -> void:
@@ -104,7 +104,8 @@ func _add_sign(i: int, text: String) -> void:
 	root.add_child(stick)
 	var board := MeshInstance3D.new()
 	var bb := BoxMesh.new()
-	var w := maxf(0.5, text.length() * 0.085 + 0.18)
+	var message := Hebrew.say(text)
+	var w := maxf(0.5, message.length() * 0.085 + 0.18)
 	bb.size = Vector3(w, 0.26, 0.025)
 	board.mesh = bb
 	var bm := StandardMaterial3D.new()
@@ -114,7 +115,7 @@ func _add_sign(i: int, text: String) -> void:
 	board.position = Vector3(0, 0.1, 0)
 	root.add_child(board)
 	var l := Label3D.new()
-	l.text = text
+	l.text = message
 	l.font = Ui.font(800)
 	l.font_size = 64
 	l.pixel_size = 0.0026

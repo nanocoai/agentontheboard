@@ -54,12 +54,12 @@ static func card_line(id: String) -> String:
 	var now := Feed.now()
 	var p := plan()
 	var times := p.practised_today(id, now)
-	var said := "no practice yet today"
+	var said := Hebrew.say("no practice yet today")
 	if times == 1:
-		said = "practised once today"
+		said = Hebrew.say("practised once today")
 	elif times > 1:
-		said = "practised %d times today" % times
-	return "Sharpness %s · %s" % [dots_text(p.dots(id, now)), said]
+		said = Hebrew.say("practised %d times today") % times
+	return Hebrew.say("Sharpness %s · %s") % [dots_text(p.dots(id, now)), said]
 
 
 ## The skill of the AI that plays for a person in a padel game (PadelSim.mk_ai): `base`, and +BONUS_A_DOT for each dot

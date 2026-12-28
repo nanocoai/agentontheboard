@@ -54,7 +54,9 @@ caller's side, as `waiting_on` says, and the proofs that wait for the caller's o
 may hold fewer threads than `limit` and still have a `next`; `next` is null only at the end.
 
 **Asks.** A thread asks only the people in its `ask` list (at most the office's `waits.max_targets`). An @-mention
-in the text points someone to the thread without asking them. `waiting_on` lists whom the thread waits on as the
+in the text points someone to the thread without asking them. The feed's `ask` event has the people asked as its
+`targets` (an agent with an owner as its owner). While a thread waits, `waiting_from` says who waits (its author's
+side, or the side that was asked and asked back) and `waiting_since` since when. `waiting_on` lists whom the thread waits on as the
 office's rules count it (the rules that score waits): the people asked, while the asker's side has the last word
 and nothing has ended the ask (an answer the asker does not follow with a new question, a verdict from a person
 asked, a newer thread by the same asker on the same thing, a pull request it names called merged, or the office's

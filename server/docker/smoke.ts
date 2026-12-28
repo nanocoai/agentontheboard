@@ -11,7 +11,7 @@
 // 4. An office (the demo config) with a live client that stays silent: docker stop -t 10 ends it at once, cleanly.
 //    Before it stops, the office in a browser: with --web (an image built with the web build, as CI builds it) /play
 //    opens the app, its page has the CSP the build needs, and the engine comes pre-compressed and kept a year; without
-//    --web /play says that this server has no web build.
+//    --web /play says that this server has no web build. The same for the Tower at /world, which every image has.
 // Each check prints a line; the first failure prints the container's log and ends with status 1. The containers and
 // volumes are removed in every case.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -98,6 +98,7 @@ async function plain(): Promise<void> {
   check(!cfg.Volumes || Object.keys(cfg.Volumes).length === 0, 'the image declares no VOLUME (Railway refuses one; each platform mounts its own at /data)');
   check(cfg.Env.includes('OFFICE_DOWNLOAD_URL=https://agentontheboard.dev/#apps'), 'the done page and the invite page link the apps\' page by default');
   check(cfg.Env.includes('OFFICE_PLAY_DIR=/app/play'), 'the office serves the web build in /app/play');
+  check(cfg.Env.includes('OFFICE_WORLD_DIR=/app/world'), 'the office serves the Tower in /app/world');
   check(cfg.Healthcheck?.Test?.join(' ').includes('/healthz'), 'the image has a health check on /healthz');
   check(cfg.ExposedPorts && '8080/tcp' in cfg.ExposedPorts, 'the image exposes 8080');
 
@@ -168,6 +169,7 @@ async function officeStopsWithSilentClient(): Promise<void> {
   await until(() => { if (!status(name).running) throw new Error('the office stopped'); return logs(name).includes('office server started'); }, 'the office starts');
   const port = docker('port', name, '8080/tcp').split('\n')[0].replace(/^.*:/, '');
   await play(name, port);
+  await tower(name, port);
   const silent = await silentSocket(port);
   ok('a live client is connected and says nothing');
   const at = Date.now();
@@ -194,6 +196,21 @@ async function play(name: string, port: string): Promise<void> {
   const pck = await fetch(`http://127.0.0.1:${port}/play/${id}/index.pck`, { method: 'HEAD', headers: { 'accept-encoding': 'gzip' } });
   check(pck.status === 200 && pck.headers.get('content-encoding') === 'gzip', 'the office\'s files come as gzip');
   check(exec(name, 'stat', '-c', '%u %a', '/app/play', '/app/play/index.wasm.br').split('\n').join(' ') === '0 755 0 644', 'the web build is root\'s: the server cannot change it');
+}
+
+/** The Tower on the demo office: its page, one of its scripts, and who owns its files. */
+async function tower(name: string, port: string): Promise<void> {
+  const start = await http(port, '/world');
+  const id = /^\/world\/([a-f0-9]{16})\/$/.exec(start.location)?.[1];
+  check(start.status === 302 && id, `/world opens the Tower (${start.location})`);
+  const page = await fetch(`http://127.0.0.1:${port}/world/${id}/`), html = await page.text(), csp = page.headers.get('content-security-policy') || '';
+  const script = /<script\b[^>]*\ssrc="\.\/([^"]+\.js)"/.exec(html)?.[1];
+  check(page.status === 200 && script && page.headers.get('cache-control') === 'no-store', 'the Tower\'s page answers, kept by no cache');
+  check(csp.includes("default-src 'none'") && !csp.includes("'unsafe-eval'") && !csp.includes("'unsafe-inline'"), 'its CSP allows no eval and no inline code but its own');
+  const js = await fetch(`http://127.0.0.1:${port}/world/${id}/${script}`, { method: 'HEAD', headers: { 'accept-encoding': 'br, gzip' } });
+  check(js.status === 200 && js.headers.get('content-type')?.startsWith('text/javascript') && js.headers.get('content-encoding') === 'br'
+    && js.headers.get('cache-control') === 'public, max-age=31536000, immutable', 'its scripts come as brotli, kept a year');
+  check(exec(name, 'stat', '-c', '%u %a', '/app/world', '/app/world/index.html').split('\n').join(' ') === '0 755 0 644', 'the Tower is root\'s: the server cannot change it');
 }
 
 async function nodeOnRootVolume(): Promise<void> {

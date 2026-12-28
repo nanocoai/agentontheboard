@@ -44,10 +44,10 @@ static func greeted_in_history(me: String, p: Dictionary) -> bool:
 func build() -> void:
 	var p := Feed.person(person)
 	var name := Ui.first_name(p)
-	set_titles(WorldWords.sentence("👋  Welcome %s" % WorldWords.name_in(name)), "")
+	set_titles(WorldWords.sentence(Hebrew.say("👋  Welcome %s") % WorldWords.name_in(name)), "")
 	var joined := Feed.parse_time(String(p.get("joined_at", "")))
-	var when := ("%s joined %s." % [WorldWords.name_in(name), Ui.ago_text(Feed.now() - joined)]) if joined > 0.0 else "%s is new here." % WorldWords.name_in(name)
-	body.add_child(Ui.label(WorldWords.sentence(when + " Say hello, and give some of your coins if you like."), "", true))
+	var when := (Hebrew.say("%s joined %s.") % [WorldWords.name_in(name), Ui.ago_text(Feed.now() - joined)]) if joined > 0.0 else Hebrew.say("%s is new here.") % WorldWords.name_in(name)
+	body.add_child(Ui.label(WorldWords.sentence(when + Hebrew.say(" Say hello, and give some of your coins if you like.")), "", true))
 	var mine := int(Feed.score(OfficeActions.me()).get("coins", 0))
 	var hug := Ui.button("🤗  Just a hello", "Pink", func() -> void: _send(0))
 	hug.custom_minimum_size.y = 46
@@ -62,10 +62,10 @@ func build() -> void:
 		b.custom_minimum_size.y = 42
 		b.disabled = a > mine
 		if a > mine:
-			b.tooltip_text = "You have %s." % Ui.coins(mine)
+			b.tooltip_text = Hebrew.say("You have %s.") % Ui.coins(mine)
 		grid.add_child(b)
 	body.add_child(grid)
-	body.add_child(Ui.label("You have %s." % Ui.coins(mine), "Muted"))
+	body.add_child(Ui.label(Hebrew.say("You have %s.") % Ui.coins(mine), "Muted"))
 
 
 ## The coin buttons: 5, 10, 25 and 50, up to the most one hello may give here (office.rules.gifts.hello_max).
@@ -98,7 +98,7 @@ func _send(coins: int) -> void:
 			greeted.append(person)
 			AppSettings.set_value("hud", "greeted", greeted)
 		FirstSteps.did("hello")
-	hud.answer(res, WorldWords.sentence(("You said hello to %s" % WorldWords.name_in(name)) + (" with %s." % Ui.coins(coins) if coins > 0 else ".")))
+	hud.answer(res, WorldWords.sentence((Hebrew.say("You said hello to %s") % WorldWords.name_in(name)) + (Hebrew.say(" with %s.") % Ui.coins(coins) if coins > 0 else ".")))
 	if res.get("ok", false):
 		close()
 	hud.refresh()

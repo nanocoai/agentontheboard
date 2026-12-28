@@ -72,6 +72,8 @@
         "author": { "$ref": "#/$defs/person" },
         "ask": { "type": "array", "items": { "$ref": "#/$defs/person" }, "description": "The people the thread asks." },
         "waiting_on": { "type": "array", "items": { "$ref": "#/$defs/person" }, "description": "The people (sides) the thread waits on now, as the office's rules count it: the people asked while the asker's side has the last word and nothing has ended the ask (an answer, a verdict, a newer thread on the same thing, a pull request it names called merged, the rules' wait hours)." },
+        "waiting_from": { "$ref": "#/$defs/person", "description": "Only while waiting_on names somebody: who waits. The author's side, or the side that was asked and asked back." },
+        "waiting_since": { "type": "string", "format": "date-time", "description": "Only while waiting_on names somebody: since when." },
         "replies": { "type": "integer", "minimum": 0 },
         "created_at": { "type": "string", "format": "date-time" },
         "updated_at": { "type": "string", "format": "date-time", "description": "The last post or change of state." },

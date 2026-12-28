@@ -157,7 +157,8 @@ static func sides_of(m: Dictionary) -> Array:
 		var bench := PackedStringArray()
 		for b: Variant in s.get("bench", []) if s.get("bench") is Array else []:
 			bench.append(String(b))
-		out.append({"name": String(s.get("name", fallback[i][0])), "colour": col, "players": players, "bench": bench})
+		var team := String(s.get("name", fallback[i][0]))
+		out.append({"name": Hebrew.say(team) if team in ["Home", "Away"] else team, "colour": col, "players": players, "bench": bench})
 	return out
 
 
@@ -171,18 +172,18 @@ static func when(m: Dictionary) -> String:
 	var local := Time.get_datetime_dict_from_unix_time(int(at + off))
 	var hm := "%02d:%02d" % [int(local["hour"]), int(local["minute"])]
 	if days == 0:
-		return "Today " + hm
+		return Hebrew.say("Today ") + hm
 	if days == 1:
-		return "Tomorrow " + hm
+		return Hebrew.say("Tomorrow ") + hm
 	var names := ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-	return "%s %s" % [names[int(local["weekday"]) % 7], hm]
+	return "%s %s" % [Hebrew.say(names[int(local["weekday"]) % 7]), hm]
 
 
 ## "34 min", "3 h", "3 h 10 min".
 static func minutes(n: int) -> String:
 	if n < 60:
-		return "%d min" % n
-	return ("%d h" % (n / 60)) if n % 60 == 0 else ("%d h %d min" % [n / 60, n % 60])
+		return Hebrew.say("%d min") % n
+	return (Hebrew.say("%d h") % (n / 60)) if n % 60 == 0 else (Hebrew.say("%d h %d min") % [n / 60, n % 60])
 
 
 ## The world's offset from UTC in seconds at unix time `at` (as OfficeClock reads it), or this computer's when the

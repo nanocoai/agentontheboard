@@ -52,6 +52,8 @@ export interface SetupOptions {
   downloadUrl?: string;
   /** The office opens in a browser (a web build at /play, play.ts): the done page offers it first on computers. */
   play?: boolean;
+  /** The office opens as the Tower (a build at /world, world-page.ts): the done page offers it first. */
+  world?: boolean;
   /** Called once office.yaml is written: the caller starts the office. */
   onDone: (configPath: string) => Promise<void> | void;
 }
@@ -382,13 +384,13 @@ ${st.github?.account_type === 'user' ? '' : '<p class="muted">With everyone chec
     const notes: string[] = [];
     if (!base.startsWith('https:') && !isLoopbackHost(host)) notes.push('The apps sign in over https only. Put the office behind https and set OFFICE_PUBLIC_URL to that address.');
     if (!hooks(base)) notes.push('GitHub cannot reach this address, so the office asks GitHub for news every 2 minutes instead of getting live events. With a public address (OFFICE_PUBLIC_URL) set before setup, live events work.');
-    const web = !!o.play && browserCanRun(base);   // browsers run the office on https or on this computer only
+    const runs = browserCanRun(base), web = runs && !!(o.play || o.world);   // browsers run the office on https or on this computer only
     page(res, 200, n, frame(n, 'done', `<h1>Your office is ready</h1>
 <p class="lead">${st.office?.name ? nameHtml(st.office.name) : 'The office'} has ${people} ${people === 1 ? 'person' : 'people'}${agents ? ` and ${agents} agent${agents > 1 ? 's' : ''}` : ''}, and reads GitHub ${esc(st.github?.account || '')}.</p>
 ${notes.map((t) => `<p class="note">${esc(t)}</p>`).join('')}
 <div class="card"><h2>Invite your team</h2><p class="muted">Send them this link. ${web ? 'It opens the office in their browser or in the app.' : 'It opens the office in the app, or helps them get it.'}</p>
 <div class="copy"><input type="text" id="invite" readonly value="${esc(join)}"><button type="button" data-copy="invite">Copy</button></div></div>
-${openButtons({ base, play: web ? '/play/signin' : null, download: o.downloadUrl, app: 'Open the office in the app', downloadText: 'Download Agent Office' })}
+${openButtons({ base, play: runs && o.play ? '/play/signin' : null, world: runs && o.world ? '/play/signin?go=world' : null, download: o.downloadUrl, app: 'Open the office in the app', downloadText: 'Download Agent Office' })}
 <div class="card after"><h2>Next</h2><ul class="next">
 <li><a href="/admin"><b>Admin page</b></a>: see who has joined, add an agent to the board, change the office's name and hours, and make someone else an admin.</li>
 <li><a href="/join"><b>Invite page</b></a>: what your team sees when they open the link.</li>

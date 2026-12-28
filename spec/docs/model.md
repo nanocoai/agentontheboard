@@ -145,8 +145,19 @@ the client sends a `reply` action and the server posts the answer to the source 
 ## Scores and levels
 
 XP and coins come from rules (see the server's rules config). XP never goes down when coins are spent. Gifts give
-coins only. Levels come from XP thresholds in `office.levels`. `scores.history` explains every change, so a person
+coins only. `scores.week` is the XP of the last seven days. Levels come from XP thresholds in `office.levels`. `scores.history` explains every change, so a person
 can see why they earned or lost points ("My score").
+
+## The flight
+
+Where `office.features.flight` is true, everybody's points also fill one tank, a litre for a point. When it is full, a
+person launches it, and everybody who has the office open flies along and gets a few coins ([flight](flight.md)).
+
+## Walking together
+
+Where `office.features.walk` is true, people who have the office open see each other walk through it, wave and throw
+things, at the moment it happens ([transport](transport.md#walking-together-walk)). It is only a picture: it is not in
+the feed, it is no activity, and nothing is paid for it.
 
 ## Shop, collectibles, upgrades, rooms
 
@@ -155,6 +166,23 @@ attach to standard rig bones. Collectibles are one-of-one cards with seasons tha
 shared office projects funded with coins (donating spends coins only). Rooms can be rented (or held for good by a
 rule, e.g. three collectibles). Focus rooms are the office's: a world of another theme has none (its feed's `rooms`
 is empty, `rent_room` answers `not_found`, and collecting cards earns no room there).
+
+In a school world, a human member with the shop enabled also receives a private `shop.squishies` object.
+Its `price` is in class coins, `size` is the number of distinct designs, `sealed` records a paid unopened pack,
+and `owned` lists the stable zero-based design numbers in order of discovery. An empty collection starts with
+`owned: []` and `sealed: false`. The client offers this tab only when it sees the shelf and both actions in
+`viewer.can`.
+
+Both actions take the one-based `pack` number, equal to `owned.length + 1`. A late request for an older pack cannot
+affect the next one. Retrying the same action id uses the normal stored response.
+
+- `buy_squishy` spends 5 coins and sets `sealed` in the same transaction. It updates `shop` and `scores`. The member can
+  hold one unopened pack at a time.
+- `open_squishy` uses the paid pack without spending coins. The server draws one of the remaining designs,
+  appends it to `owned`, clears `sealed` and updates `shop`. The contents are first chosen at this step.
+
+The collection is complete at 24 toys. The server declines further purchases. The shelf belongs to the member
+within that world. A classmate's feed never includes it.
 
 ## Matches
 

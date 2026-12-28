@@ -80,6 +80,7 @@ const EVENT_HOLD := 4.0
 const EVENT_WATCH_MS := 9000
 const COUNT_US := 2000         ## the day's practice is counted at most this long a frame (_count)
 
+var desk_play: DeskSquishies
 var day_room: SchoolRoom             ## the world's (SchoolWorld.day_room): the day's painting and the class's plant
 var _said := {}                  ## line -> when it was said last (ms)
 var _tally: Dictionary = {}      ## the class's practice today so far: spot -> child-slots (the whiteboard's line)
@@ -92,6 +93,10 @@ var _event: Dictionary = {}      ## the real event the watch camera shows: {who,
 func setup(w: SportWorld) -> void:
 	super(w)
 	Feed.event_arrived.connect(_on_event)
+	if w is SchoolWorld:
+		desk_play = DeskSquishies.new()
+		add_child(desk_play)
+		desk_play.setup(w, self)
 
 
 ## The class lives as the clubs do (office.features.idle_trips), but not in the Butterfly Garden, whose own play has the
@@ -178,6 +183,10 @@ func _want(id: String) -> String:
 	if _on:
 		var sc := _scene(id)
 		return "stands" if sc.is_empty() or _at_desk(sc) else super(id)
+	# A connected child keeps their desk on their own screen, as in the daily plan.
+	# Otherwise even the only student in a new garden always goes to a corner.
+	if world.live and id == OfficeActions.me():
+		return "stands"
 	if String(Feed.presence(id).get("state", "around")) != "around":
 		return "stands"
 	var here := String(_place.get(id, ""))
@@ -374,6 +383,8 @@ func _count() -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if desk_play != null:
+		desk_play.tick(delta)
 	if _on:
 		_count()
 
@@ -421,6 +432,8 @@ func _settle(id: String) -> void:
 
 ## Off their seat on the way to a new place: their signs of life back (sit_still).
 func _go(id: String, want: String) -> void:
+	if desk_play != null:
+		desk_play.stop(id)
 	var c := _char(id)
 	if c != null:
 		sit_still(c, false)
@@ -430,6 +443,8 @@ func _go(id: String, want: String) -> void:
 ## A hello after the drop-in: a classmate at a desk puts a hand up, the teacher waves from the desk (a wave's hop would
 ## lift them off the seat); a reader goes on reading; on their feet, and a stand-in anywhere, the wave.
 func _hello(id: String, c: OfficeCharacter) -> void:
+	if desk_play != null:
+		desk_play.stop(id)
 	if not (_is_sitting(id) and Classmates.is_classmate(c)):
 		super(id, c)
 	elif c.moves.has("deskwave"):
@@ -451,6 +466,19 @@ func add(id: String, order: int) -> void:
 	if _on and world.is_crowd_ready():
 		_show_event(id)
 	await super(id, order)
+
+
+func remove(id: String) -> void:
+	if desk_play != null:
+		desk_play.forget(id)
+	super(id)
+
+
+func hold_for(ids: Array, by: String) -> void:
+	if desk_play != null:
+		for id: String in ids:
+			desk_play.stop(id)
+	super(ids, by)
 
 
 ## A classmate on a seat holds to what the furniture fits (`on`), or gets back the signs of life on their feet: no idle
@@ -476,6 +504,8 @@ static func sit_still(c: OfficeCharacter, on: bool) -> void:
 func _beat(id: String, c: OfficeCharacter) -> void:
 	if id == SchoolWorld.teacher():
 		_teacher_beat(c, randf())
+		return
+	if desk_play != null and desk_play.play_break(id):
 		return
 	if not _on or _scene(id).is_empty():
 		_class_beat(id, c)
@@ -864,6 +894,8 @@ func _on_event(ev: Dictionary) -> void:
 ## A child's (or the teacher's) moment in a real event: a hello's wave (_hello); else their line, and a hand up at a
 ## desk, a wave or a cheer on their feet, a wave as they walk; the teacher waves or claps from the teacher's desk.
 func _react(id: String, c: OfficeCharacter, what: String) -> void:
+	if desk_play != null:
+		desk_play.stop(id)
 	_beat_in[id] = maxf(float(_beat_in.get(id, 0.0)), EVENT_HOLD)
 	if what == "hello":
 		if _walking.has(id):
@@ -873,7 +905,7 @@ func _react(id: String, c: OfficeCharacter, what: String) -> void:
 		return
 	var text := _line(what)
 	if not text.is_empty() and world.take_chatter(c, 2.6, float(c.def.get("height_m", 1.4))):
-		c.say(text, 2.6)
+		c.say(Hebrew.say(text), 2.6)
 	if _walking.has(id):
 		c.gesture("wave", 1.2)
 	elif id == SchoolWorld.teacher():

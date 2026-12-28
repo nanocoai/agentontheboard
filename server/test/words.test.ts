@@ -61,8 +61,11 @@ test('the form\'s kinds and the example in its note are the app\'s, in every wor
   assert.deepEqual(Object.fromEntries(KINDS.map((k) => [k, kindName(k)])), names);
   // note_example: a line of kinds and their text each, and the text of every other kind at its end
   const from = gd.slice(gd.indexOf('func note_example')), code = from.slice(0, from.indexOf('\n\n')), examples: Record<string, string> = {};
-  for (const [, kinds, text] of code.matchAll(/\t\t((?:"\w+"(?:, )?)+):\n\t\t\treturn "([^"]+)"/g)) for (const [, k] of kinds.matchAll(/"(\w+)"/g)) examples[k] = text;
-  examples.other = /\n\treturn "([^"]+)"$/.exec(code)![1];
+  // The client translates these examples at display time. Compare the source phrases with the board.
+  for (const [, kinds, text] of code.matchAll(/\t\t((?:"\w+"(?:, )?)+):\n\t\t\treturn Hebrew\.say\("([^"]+)"\)/g)) for (const [, k] of kinds.matchAll(/"(\w+)"/g)) examples[k] = text;
+  const other = /\n\treturn Hebrew\.say\("([^"]+)"\)$/.exec(code);
+  assert.ok(other, 'the default activity example is localized too');
+  examples.other = other[1];
   assert.deepEqual(examples, NOTE_EXAMPLES);
 });
 

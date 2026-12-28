@@ -27,14 +27,15 @@ extends RefCounted
 ## The app talks to the page through JavaScriptBridge's objects only, never JavaScriptBridge.eval: the office's page
 ## has a Content-Security-Policy without 'unsafe-eval' (test_web_link checks that no eval comes back).
 
-const FLAGS := ["demo", "connect", "tv", "worlds"]
+const FLAGS := ["demo", "connect", "tv", "worlds", "garden-home"]
 const CHOICES := {"quality": ["auto", "high", "medium", "low"], "evening": ["day", "evening", "auto"],
+	"lang": ["en", "he"], "shop": ["squishies", "mochi", "boba"],
 	"world": ["soccer", "padel", "school", "garden", "skyline", "marina", "summit"],
 	"view": ["overview", "broadcast", "stands", "bench", "warmup", "clubhouse", "desks", "reading", "whiteboard"]}
 const MAX_URL := 2048
 const OFF := ["0", "false", "no", "off"]
 ## Options the office in a browser leaves out: it opens its own office, never another or the demo.
-const NOT_AT_PLAY := ["demo", "connect", "server", "world", "worlds"]
+const NOT_AT_PLAY := ["demo", "connect", "server", "world", "worlds", "shop", "garden-home"]
 ## Where an Office Server serves this page (server/src/play.ts).
 const PLAY_PATH := "/play/"
 
@@ -84,11 +85,11 @@ static func play_query() -> String:
 	return query_of(args())
 
 
-## A query of the options the office's /play page keeps (tv, quality, evening, view), in the server's order; "" for
+## A query of the options the office's /play page keeps (tv, quality, evening, view, lang), in the server's order; "" for
 ## none.
 static func query_of(a: Dictionary) -> String:
 	var parts := PackedStringArray()
-	for key in ["tv", "quality", "evening", "view"]:
+	for key in ["tv", "quality", "evening", "view", "lang"]:
 		if a.has(key):
 			parts.append("%s=%s" % [key, String(a[key]).uri_encode()])
 	return "?" + "&".join(parts) if not parts.is_empty() else ""

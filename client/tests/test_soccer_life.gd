@@ -376,8 +376,14 @@ func _everyone() -> void:
 ## wave, and the viewer waves back. The check waits until nobody walks or waits to walk, and the viewer's own small
 ## moves (a wave among them) wait while it looks: so it sees the welcome's waves, and only them, also on a busy machine.
 func _welcome() -> void:
-	var quiet := await _until(func() -> bool: return _crowd._walking.is_empty() and _crowd._queue.is_empty(), 30.0)
-	var me := _world.characters[ME] as Node3D
+	var me := _world.characters[ME] as OfficeCharacter
+	# An idle wave can already be playing when the drills finish. Let it end before
+	# recording who answers the welcome, and hold off the viewer's next idle action.
+	var had_beat := _crowd._beat_in.has(ME)
+	var beat_in: float = _crowd._beat_in.get(ME, 0.0)
+	_crowd._beat_in[ME] = 60.0
+	var quiet := await _until(func() -> bool:
+		return me.act != "wave" and _crowd._walking.is_empty() and _crowd._queue.is_empty(), 30.0)
 	# who the welcome picks, by its own rule: the three nearest who are free (not held, walking, asleep, dropping or away)
 	var free: Array = []
 	for id: String in _world.characters:
@@ -389,9 +395,6 @@ func _welcome() -> void:
 		return (_world.characters[id] as Node3D).global_position.distance_to(me.global_position)
 	free.sort_custom(func(a: String, b: String) -> bool: return dist.call(a) < dist.call(b))
 	var picks := free.slice(0, 3)
-	var had_beat := _crowd._beat_in.has(ME)
-	var beat_in: float = _crowd._beat_in.get(ME, 0.0)
-	_crowd._beat_in[ME] = 60.0
 	var waved := {}   # id -> the order of their wave
 	var look := func() -> void:
 		for id: String in _world.characters:

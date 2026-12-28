@@ -12,6 +12,8 @@ var game: Game
 var _controls: Control
 var _targets: Array[Control] = []
 var _tray: PanelContainer
+var _light_button: Button
+var _phone_start: Button
 var _message: Label
 var _time_left := 0.0
 var _bound := false
@@ -44,6 +46,11 @@ func _layout_later() -> void:
 		_rebuild.call_deferred()
 
 
+func language_changed() -> void:
+	super()
+	_rebuild()
+
+
 func _intro() -> void:
 	if live:
 		super()
@@ -71,8 +78,13 @@ func _process(delta: float) -> void:
 	if not _bound or not is_instance_valid(game) or not is_instance_valid(_controls):
 		return
 	_controls.visible = not _tv and panel_kind().is_empty()
+	if is_instance_valid(_phone_start):
+		_phone_start.visible = _controls.visible
 	if not game.enabled or not _controls.visible:
 		return
+	var light_label := "Day" if game.is_evening() else "Dusk"
+	if _light_button.text != light_label:
+		_light_button.text = light_label
 	if _message != null:
 		_time_left = maxf(_time_left - delta, 0.0)
 		_message.visible = _time_left > 0
@@ -116,6 +128,10 @@ func _rebuild() -> void:
 		return
 	var saying := _message.text if is_instance_valid(_message) and _time_left > 0 else ""
 	_message = null
+	if is_instance_valid(_phone_start):
+		_phone_start.hide()
+		_phone_start.queue_free()
+		_phone_start = null
 	if is_instance_valid(_controls):
 		_controls.hide()
 		_controls.queue_free()
@@ -130,6 +146,14 @@ func _rebuild() -> void:
 	if not game.enabled:
 		var start := Art.button("Butterflies", _start_game, true)
 		start.name = "PlayGarden"
+		if Layout.phone:
+			# The first steps, hints and board already share the bottom of a phone.
+			# Follow the classroom cards so a new task can change their height.
+			start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			_phone_start = start
+			start.visible = _controls.visible
+			_top_left.add_child(start)
+			return
 		_controls.add_child(start)
 		start.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE)
 		start.position += Vector2(Layout.insets.x + 12, -Layout.insets.w - 84)
@@ -153,10 +177,16 @@ func _rebuild() -> void:
 	top.add_child(controls)
 	var options := Ui.hbox(4)
 	controls.add_child(options)
-	var light := Art.link("Day" if game.page["evening"] else "Dusk", game.day_or_night)
-	light.name = "Light"
-	light.tooltip_text = "Change the light"
-	options.add_child(light)
+	_light_button = Art.link("Day" if game.is_evening() else "Dusk", game.day_or_night)
+	_light_button.name = "Light"
+	_light_button.tooltip_text = "Change the light"
+	options.add_child(_light_button)
+	if Squishies.available():
+		var gifts := Art.link("🎁" if small else "🎁 " + Hebrew.say("Squishies"), func() -> void:
+			open_panel("shop", "squishies"))
+		gifts.name = "Squishies"
+		gifts.tooltip_text = Hebrew.say("Squishies")
+		options.add_child(gifts)
 	if not small:
 		var names := Art.link("Fewer names" if game.all_names else "Names", _names)
 		names.name = "Names"
@@ -210,7 +240,7 @@ func _title(top: HBoxContainer, small: bool) -> void:
 		title.custom_minimum_size.x = clampf(title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, 120.0, 244.0)
 		col.add_child(title)
 	var total := Book.stars(game.page)
-	var status := "%d  ★" % total if small else "★  %s  ·  Round %d" % [Book.stars_text(game.page), 1 + int(game.page["round"])]
+	var status := "%d  ★" % total if small else Hebrew.say("★  %s  ·  Round %d") % [Book.stars_text(game.page), 1 + int(game.page["round"])]
 	if game.save_problem:
 		status = "Not saved"
 	col.add_child(Art.label(status, 16 if small else 14, Art.BERRY, 800))
@@ -224,6 +254,7 @@ func _lower_bar(small: bool, low: bool, stage: int) -> void:
 	var vertical := Ui.vbox(7)
 	plate.add_child(vertical)
 	var row := Ui.hbox(8)
+	row.layout_direction = Control.LAYOUT_DIRECTION_LOCALE
 	vertical.add_child(row)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var count := 0
@@ -234,7 +265,7 @@ func _lower_bar(small: bool, low: bool, stage: int) -> void:
 			title = "Water the pots" if small else "Tap a drop to grow a flower"
 		Game.PAINT:
 			count = int(game.page["paint"])
-			title = "Paint %s" % String(Game.SHELLS[game.target_colour()]).to_lower()
+			title = Hebrew.say("Paint %s") % Hebrew.say(Game.SHELLS[game.target_colour()]).to_lower()
 		Game.FIND:
 			count = Book.count(game.page["friends"])
 			title = "Find butterflies" if small else "Tap the butterflies to make friends"
@@ -250,6 +281,7 @@ func _lower_bar(small: bool, low: bool, stage: int) -> void:
 	var actions := row
 	if small and not low:
 		actions = Ui.hbox(5)
+		actions.layout_direction = Control.LAYOUT_DIRECTION_LOCALE
 		actions.alignment = BoxContainer.ALIGNMENT_CENTER
 		vertical.add_child(actions)
 	if stage == Game.PAINT:
@@ -315,7 +347,7 @@ class GardenTarget extends Button:
 		name = "Water%d" % i if water else "Meet%d" % i
 		set_meta("target", i)
 		flat = true
-		tooltip_text = "Water the flower" if water else "Meet " + String(Game.FRIENDS[i])
+		tooltip_text = "Water the flower" if water else Hebrew.say("Meet ") + Hebrew.say(Game.FRIENDS[i])
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		custom_minimum_size = Vector2(50, 50)
 		size = custom_minimum_size

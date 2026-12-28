@@ -223,7 +223,7 @@ func start(m: String) -> void:
 	if _bot and m in ["cpu", "live"]:
 		sim.players[my_index()].ai = PadelSim.mk_ai(0.85)
 	level = clampi(int(AppSettings.get_value("padel", "level", 1)), 1, PadelSim.LEVELS) if grows() else 0
-	_level_line = LEVEL_LINE % [level, PadelSim.LEVELS] if level > 0 else ""
+	_level_line = Hebrew.say(LEVEL_LINE) % [level, PadelSim.LEVELS] if level > 0 else ""
 	_next_line = ""
 	if level > 0:
 		sim.players[1].ai = PadelSim.grown(level)
@@ -313,7 +313,7 @@ func _grow() -> void:
 	var won := sim.winner == sim.players[my_index()].side
 	var next := clampi(level + (1 if won else -1), 1, PadelSim.LEVELS)
 	AppSettings.set_value("padel", "level", next)
-	_next_line = NEXT_LINE % [next, PadelSim.LEVELS]
+	_next_line = Hebrew.say(NEXT_LINE) % [next, PadelSim.LEVELS]
 
 
 # --- the people --------------------------------------------------------------------------------------------------------
@@ -469,9 +469,9 @@ func question() -> Dictionary:
 		return {}
 	var on := screen == "match" and mode != "demo" and sim.state != "end"
 	if again_asks():
-		return {"title": WorldWords.sentence("🎾 %s wants a rematch" % WorldWords.name_in(String(agent_of(live.peer).owner))),
+		return {"title": WorldWords.sentence(Hebrew.say("🎾 %s wants a rematch") % WorldWords.name_in(String(agent_of(live.peer).owner))),
 			"text": friend.text, "yes": ["friend_yes", "Rematch"], "no": ["friend_no", "Not now"]}
-	return {"title": friend.title, "text": String(friend.text) + (" This game ends without a result." if on else ""),
+	return {"title": friend.title, "text": String(friend.text) + (Hebrew.say(" This game ends without a result.") if on else ""),
 		"yes": ["friend_yes", friend.yes], "no": ["friend_no", "Later"]}
 
 
@@ -606,9 +606,9 @@ func again_words() -> String:
 	var other := WorldWords.name_in(String(agent_of(live.peer).owner)) if live != null else ""
 	match again:
 		"wanted", "asked":
-			return WorldWords.sentence("Waiting for %s…" % other)
+			return WorldWords.sentence(Hebrew.say("Waiting for %s…") % other)
 		"declined":
-			return WorldWords.sentence("%s can't play now. Ask again later." % other)
+			return WorldWords.sentence(Hebrew.say("%s can't play now. Ask again later.") % other)
 		"refused":
 			return WorldWords.sentence(WorldWords.of(again_note))
 		"late":
@@ -1010,22 +1010,22 @@ func _maybe_report() -> void:
 
 func result_footer() -> String:
 	if mode == "demo":
-		return "Rematch in %d…" % maxi(1, int(ceilf(11.0 - sim.state_t)))
+		return Hebrew.say("Rematch in %d…") % maxi(1, int(ceilf(11.0 - sim.state_t)))
 	var again_said := again_words() if has_again() else ""
 	if not again_said.is_empty():
 		return again_said
-	var tap := "" if has_again() else " · tap to go back"   # (its buttons: a tap beside them does nothing)
+	var tap := "" if has_again() else Hebrew.say(" · tap to go back")   # (its buttons: a tap beside them does nothing)
 	if live != null and mode == "live" and not live.is_host and live.result().is_empty():   # only the host reports it
-		return WorldWords.sentence("%s's screen sends the result%s" % [WorldWords.name_in(String(agent_of(left_id()).owner)), tap])
+		return WorldWords.sentence(Hebrew.say("%s's screen sends the result%s") % [WorldWords.name_in(String(agent_of(left_id()).owner)), tap])
 	if not match_id.is_empty():
 		return _report_words(world_text("the result is in the office")) + tap
-	return "R rematch · M menu · tap for rematch"
+	return Hebrew.say("R rematch · M menu · tap for rematch")
 
 
 func _report_words(done: String) -> String:
 	match report_state:
 		"sending":
-			return "sending the result…"
+			return Hebrew.say("sending the result…")
 		"refused":
 			return WorldWords.sentence(world_text("the office did not take it: ") + world_text(report_message))
 	return done
@@ -1035,15 +1035,15 @@ func _report_words(done: String) -> String:
 ## the result card has the last word), a ghost match.
 func badge_text() -> String:
 	if live != null and screen == "lobby":
-		return WorldWords.sentence("🔴 LIVE ROOM · %s vs %s" % [WorldWords.name_in(String(agent_of(me_id).owner)), WorldWords.name_in(String(agent_of(vs_id).owner))])
+		return WorldWords.sentence(Hebrew.say("🔴 LIVE ROOM · %s vs %s") % [WorldWords.name_in(String(agent_of(me_id).owner)), WorldWords.name_in(String(agent_of(vs_id).owner))])
 	if live != null and mode == "live":
 		if live.over():
 			return ""
-		var t := "🔴 LIVE vs " + WorldWords.name_in(String(agent_of(vs_id).owner))
+		var t := Hebrew.say("🔴 LIVE vs ") + WorldWords.name_in(String(agent_of(vs_id).owner))
 		if not note.is_empty():
 			t += " · " + note
 		elif live.rtt > PadelLive.SLOW_MS:
-			t += " · slow connection"
+			t += Hebrew.say(" · slow connection")
 		return WorldWords.sentence(t)
 	if ghost and screen == "match":
 		return world_text("👻 GHOST MATCH · vs %s's AI · the result counts", [WorldWords.name_in(String(agent_of(vs_id).name))])
@@ -1057,24 +1057,24 @@ func intro_line() -> String:
 		return world_text("👻 GHOST MATCH: you play %s's agent, %s, run by its AI · the result counts", [WorldWords.name_in(String(b.owner)), WorldWords.name_in(String(b.name))])
 	match mode:
 		"demo":
-			return "AI vs AI demo" + (" · with LOANER rackets" if lends() else "")
+			return Hebrew.say("AI vs AI demo") + (Hebrew.say(" · with LOANER rackets") if lends() else "")
 		"cpu":
 			var power := bool(sim.players[0].gear.get("power", false)) if not sim.players.is_empty() else false
-			return WorldWords.sentence("You are %s: %s" % [WorldWords.name_in(String(a.name)), how_to_play(HintLine.finger(), power)])
+			return WorldWords.sentence(Hebrew.say("You are %s: %s") % [WorldWords.name_in(String(a.name)), how_to_play(HintLine.finger(), power)])
 	if mode != "2p":
-		return WorldWords.sentence("You are %s: %s" % [WorldWords.name_in(String(agent_of(me_id).name)), how_to_play(HintLine.finger())])
+		return WorldWords.sentence(Hebrew.say("You are %s: %s") % [WorldWords.name_in(String(agent_of(me_id).name)), how_to_play(HintLine.finger())])
 	var two := [WorldWords.name_in(String(a.name)), WorldWords.name_in(String(b.name))]
 	if HintLine.finger():
-		return WorldWords.sentence("%s on the left, %s on the right: %s" % [two[0], two[1], how_to_play(true)])
-	return WorldWords.sentence("%s: W A S D + Space · %s: arrows + Enter · Esc leaves" % two)
+		return WorldWords.sentence(Hebrew.say("%s on the left, %s on the right: %s") % [two[0], two[1], how_to_play(true)])
+	return WorldWords.sentence(Hebrew.say("%s: W A S D + Space · %s: arrows + Enter · Esc leaves") % two)
 
 
 ## How one person plays, in a line: with the keys (and the one that leaves: a computer has no button for it), or with a
 ## finger.
 static func how_to_play(finger: bool, power := false) -> String:
 	if finger:
-		return "hold where you want to run, tap twice to smash" + (" (the POWER SHOT when ⚡ is lit)" if power else "")
-	return "W A S D / arrows + Space smash" + (" (Space fires the POWER SHOT when ⚡ is lit)" if power else "") + " · Esc leaves"
+		return Hebrew.say("hold where you want to run, tap twice to smash") + (Hebrew.say(" (the POWER SHOT when ⚡ is lit)") if power else "")
+	return Hebrew.say("W A S D / arrows + Space smash") + (Hebrew.say(" (Space fires the POWER SHOT when ⚡ is lit)") if power else "") + Hebrew.say(" · Esc leaves")
 
 
 func leave_note() -> String:

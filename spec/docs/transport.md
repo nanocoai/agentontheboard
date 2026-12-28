@@ -66,6 +66,83 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
   means that the office is gone, and the app stops, says so and offers the `hub`. Any other answer, or none, can
   pass, and the app keeps trying.
 
+### Walking together (`walk`)
+
+Where `office.features.walk` is true, people who have the office open see each other walk through it. Whoever wants to
+see the others is seen as well: only the sockets that say on send and get these messages, and only people of the office
+may (not a guest, an agent, or somebody the office does not draw). The server passes a step on at once and keeps
+nothing of it but the last one, in memory.
+
+- Send `{ "t": "walk", "on": true }` after `welcome`, on each new socket. The answer is one message for each person who is
+  there: their last step, or `{ "t": "walk", "person": "bob", "on": true }` when the server has none yet. The others get
+  that same message about you. Send `{ "t": "walk", "on": false }` to end it.
+- Then send a step whenever something changed, at most 8 a second:
+  `{ "t": "walk", "f": 2, "p": [-4.21, 8.4, 3.02, 1.571], "do": "walk" }`. The others get the same with `person`; your
+  own socket does not.
+
+| field | what |
+|---|---|
+| `f` | the floor: a whole number from -2 to 400 |
+| `p` | `x`, `y` and `z` in metres (`y` goes up) and the turn in radians. `x` and `z` from -200 to 200, `y` from -50 to 2000 |
+| `do` | `stand`, `walk`, `run`, `sit`, `wave`, `dance`, `laugh`, `ride`, `slide`, `float`, `throw`, `catch`, `smack`, `point` or `sleep` |
+| `n` | optional: which thing, a whole number from 0 to 9999 that the clients agree on |
+| `to` | optional: a person of the office, with whom or at whom |
+| `v` | optional: how a thing is thrown, three numbers from -100 to 100 (metres a second) |
+
+- There is no other field, and no text. The server leaves unknown fields out, and answers a step with a wrong one with
+  an `error` (`invalid`) that says what is wrong. Numbers arrive rounded to a millimetre.
+- When a person's last socket says off or ends, the others get `{ "t": "walk", "person": "bob", "on": false }`. When
+  another socket of theirs is still on, the others get its last step instead.
+- When somebody stops, send that too (`stand`): the server passes on what it gets, and guesses nothing.
+- **Limits.** 8 steps a second for a socket (a burst of 16) and 12 for a person with several, and an `on` every 2 seconds
+  (a burst of 10). A message is at most 512 bytes. What is over the limits is dropped, and a socket that goes on
+  flooding is closed (`4429`).
+- **Crowds.** With up to 24 sockets on, everybody gets every step. With more, people still get at once whatever changes
+  (another floor, another `do`, a throw), but fewer of the steps that only move somebody on: people on other floors at
+  most one a second, and people on the same floor as many as the server keeps up with (with 50 people walking there, 4
+  a second each; with 100, one). So a client moves people smoothly from one step to the next, whatever the time
+  between them. A client on a slow line misses such steps too.
+
+### Casual 4v4 soccer (`kickoff`)
+
+Each soccer world has one private game for up to eight people, in either stadium. It runs on the existing live
+socket after `welcome`. Only visible human players who belong to that club may join. Setting
+`office.features.matches` to `false` disables the game. It has no effect on points,
+challenges, records or the match calendar. The server keeps only the current roster and relay checks in memory.
+See the [example messages](../v0/examples/live.kickoff.sample.json).
+
+- Send `{ "t": "kickoff", "op": "join", "team": -1 }`. The server chooses the smaller side, blue on a tie.
+  Team `0` prefers blue and `1` prefers coral. If that side is full the other side gets the player. Repeating
+  `join` on the same socket keeps the same position and returns a fresh roster just to that socket.
+- Each change sends a `roster` to the joined sockets only. Its `room` id lasts until the last player leaves.
+  Its revision `rev` starts at 1 and increases on every change. The eight `slots` hold person ids, blue at 0–3,
+  coral at 4–7. The host plays for each empty string using a computer player. People keep their slots while
+  connected. The longest continuously joined player runs the game and their slot is `host`.
+- The host sends `frame` to all other players. Each sends `input` to the host alone. Both send only
+  `t`, `op`, `room`, `rev`, `seq` and `state`. The server checks the current room, revision and role, then
+  adds the sender's `slot`. Increase the integer `seq` from 1 to at most 2,147,483,647 for the life of the socket,
+  including across a new roster, rejoining and a change of host.
+- `state` is a flat list of finite numbers, absolute value at most 2,147,483,647. Frames carry 1–450 numbers
+  and fit in 6,144 UTF-8 bytes. Inputs carry 1–8 and fit in 512 bytes. Both limits include the envelope, on
+  both sides of the relay. Allow space for `slot`. Send about 20 updates a second. Each socket and person has a
+  budget of 30 per second with a burst of 60. Joins have a separate budget. Slow links may miss updates.
+- A normal match starts each frame with [1, round]. Zero means lobby. A running game adds eight
+  input acknowledgements and the packed simulation. A watch match uses [2, round], the same eight
+  acknowledgements, then one flag (1 when all eight robots play automatically, 0 when anyone plays
+  by hand) before the simulation. The host chooses the frame format at kickoff. Late joiners
+  and a new host keep it for the round. Watch matches take the opening team from bit 1 of the
+  simulation seed (0 for Blue, 1 for Red). Normal matches start with Blue. A new host uses the
+  same opening team to rotate the next kickoff. Guests still send a six-number input row in format 1.
+  The final value 4 requests automatic control for that slot. Values 0–3 carry normal input.
+  Receivers keep the last complete state on an unsupported format. Use watch with updated clients.
+- Repeat `join` every 2–3 seconds, also after reconnecting. Eight seconds without a valid join or game packet
+  frees the slot on the next packet or sweep. Ordinary socket pings do not keep a place in the game. Send
+  `{ "t": "kickoff", "op": "leave" }` to leave immediately. A disconnect also frees the slot. On a change
+  of host, use the last valid frame for that room. After the server sleeps or restarts, join a fresh room.
+- A refusal uses `{ "t": "kickoff", "op": "error", "code": "…" }`. The room may be `full`, a second device
+  for the same person is a `duplicate`, and the game is `unavailable` outside soccer. A player, role or
+  message the server does not allow gets `forbidden`. For `resync` send `join` again to recover the roster.
+
 ## Actions
 
 - The client picks a unique `id` per action (a UUID). Retrying the same `id` never applies the action twice; the

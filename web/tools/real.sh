@@ -1,0 +1,24 @@
+#!/bin/bash
+# real.sh <page?query> <script.js> <out name> [w h scale] : plays in real time, with real key and pointer events, and measures the frames.
+# The script has: key(code, ms), press(code), tap(x, y), drag(points, ms), wait(ms), until(() => ..., ms), note(text), shot(name).
+cd "$(dirname "$0")/.." || exit 1; page=$1 script=$2 out=$3 w=${4:-1600} h=${5:-900} scale=${6:-1}
+. tools/turn.sh alone; s=real-$$; b() { agent-browser --session "$s" "$@"; }; trap 'b close >/dev/null 2>&1; turn_over' EXIT
+export AGENT_BROWSER_ARGS="--mute-audio,--autoplay-policy=no-user-gesture-required"
+b set viewport "$w" "$h" "$scale" >/dev/null 2>&1
+wake; b open "http://localhost:${SERVE:-4320}/$page" >/dev/null
+for _ in $(seq 1 60); do r=$(echo 'document.body?.classList.contains("open")||document.body?.classList.contains("failed")' | b eval --stdin 2>/dev/null); [ "$r" = true ] && break; sleep 0.3; done
+also
+cat > "work/real-$$.js" <<'J'
+globalThis.R = { done: false, notes: [], bad: [], gaps: [], shots: [] }; { const f = console.error; console.error = (...l) => { R.bad.push(l.map(e => e?.stack ?? String(e)).join(' ').slice(0, 300)); f(...l) } } addEventListener('error', e => R.bad.push(e.message + ' ' + (e.filename ?? '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => R.bad.push(String(e.reason?.stack ?? e.reason).slice(0, 300)))
+{ let was = performance.now(); const f = now => { R.gaps.push([now - was, game.way ?? '', performance.now() - R.t0]); was = now; if (!R.done) requestAnimationFrame(f) }; R.t0 = performance.now(); requestAnimationFrame(f) }
+const wait = ms => new Promise(r => setTimeout(r, ms)), ev = (t, code) => dispatchEvent(new KeyboardEvent(t, { code, key: code, bubbles: true })), key = async (code, ms = 60) => { ev('keydown', code); await wait(ms); ev('keyup', code) }, press = c => key(c, 70), note = t => R.notes.push(`${((performance.now() - R.t0) / 1000).toFixed(1)}s ${t}`), until = async (f, ms = 8000) => { const e = performance.now() + ms; while (!f() && performance.now() < e) await wait(30); return !!f() }
+const cv = document.querySelector('canvas'), pt = (t, x, y, type = 'mouse', id = 1, b = 1) => cv.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: type, clientX: x, clientY: y, bubbles: true, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : b })), tap = async (x, y, type = 'mouse') => { pt('pointermove', x, y, type); pt('pointerdown', x, y, type); await wait(50); pt('pointerup', x, y, type) }, drag = async (path, ms, type = 'mouse') => { pt('pointerdown', ...path(0), type); const t0 = performance.now(); for (;;) { const k = (performance.now() - t0) / ms; if (k >= 1) break; pt('pointermove', ...path(k), type); await wait(14) } pt('pointerup', ...path(1), type) }
+const shot = async name => { const k = document.createElement('canvas'), c = game.picture.renderer.domElement; k.width = 960; k.height = Math.round(960 * c.height / c.width); await new Promise(r => requestAnimationFrame(r)); k.getContext('2d').drawImage(c, 0, 0, k.width, k.height); R.shots.push([name, k]) }
+J
+{ cat "work/real-$$.js"; echo '(async()=>{'; cat "$script"; echo '})().catch(e=>R.bad.push(String(e.stack).slice(0,400))).finally(async()=>{ if(R.shots.length){const n=Math.ceil(Math.sqrt(R.shots.length)),[W,H]=[R.shots[0][1].width,R.shots[0][1].height],s=innerWidth<innerHeight?.4:.66,o=document.createElement("canvas"),g=o.getContext("2d"),c=innerWidth<innerHeight?6:3;o.width=c*W*s;o.height=Math.ceil(R.shots.length/c)*H*s;R.shots.forEach(([t,k],i)=>{const x=i%c*W*s,y=Math.floor(i/c)*H*s;g.drawImage(k,x,y,W*s,H*s);g.font="700 18px sans-serif";g.lineWidth=4;g.strokeText(t,x+8,y+22);g.fillStyle="#fff";g.fillText(t,x+8,y+22)});const b=await new Promise(r=>o.toBlob(r,"image/jpeg",.88));await fetch("/'"$out"'.jpg",{method:"PUT",body:b})} R.shots.length=0;R.done=true});"started"'; } | b eval --stdin 2>&1 | grep -v started; rm -f "work/real-$$.js"
+for _ in $(seq 1 "${LONG:-90}"); do [ -d "$L" ] && touch "$L"; sleep 1; [ "$(echo 'R.done' | b eval --stdin)" = true ] && break; done
+said
+echo '(()=>{const g=R.gaps.slice(3),by={};for(const[d,w]of g)(by[w]??=[]).push(d);const q=(a,p)=>a.slice().sort((x,y)=>x-y)[Math.min(a.length-1,Math.floor(a.length*p))]?.toFixed(1);return JSON.stringify({done:R.done,notes:R.notes,bad:[...new Set(R.bad)],frames:Object.entries(by).map(([w,a])=>`${w}: ${a.length} frames, middle ${q(a,.5)}, 99% ${q(a,.99)}, worst ${q(a,1)}, over 34 ms: ${a.filter(d=>d>34).length}`),slow:g.filter(([d])=>d>34).slice(0,12).map(([d,w,t])=>`${d.toFixed(0)} ms in ${w} at ${(t/1000).toFixed(1)}s`)})})()' | b eval --stdin | python3 -I -c 'import sys,json
+r=json.loads(json.loads(sys.stdin.read()))
+for k,v in r.items(): print(k+":", v if not isinstance(v,list) else "".join("\n  "+str(x) for x in v) or "-")'
+b console 2>/dev/null | grep -a -i -E "error|warn" | sort | uniq -c | sort -rn | head -6 || true

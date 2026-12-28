@@ -41,6 +41,7 @@
     "whats_new": { "type": "array", "items": { "$ref": "#/$defs/newsItem" } },
     "live": { "$ref": "#/$defs/liveInfo" },
     "game_master": { "$ref": "#/$defs/gameMaster" },
+    "flight": { "$ref": "#/$defs/flight" },
     "beats": {
       "type": "array",
       "maxItems": 100,
@@ -136,7 +137,7 @@
         "roles": { "type": "array", "items": { "enum": ["member", "admin", "guest"] } },
         "can": {
           "type": "array",
-          "description": "Action types this viewer may send (see actions.schema.json). An agent viewer watches: it is never offered an action that spends coins (buy, buy_collectible, donate, rent_room, hello, challenge, accept), nor message (only people send messages: docs/transport.md, Messages).",
+          "description": "Action types this viewer may send (see actions.schema.json). An agent viewer watches: it is never offered an action that spends coins (buy, buy_squishy, buy_collectible, donate, rent_room, hello, challenge, accept), nor launch (only people fly: docs/flight.md), nor message (only people send messages: docs/transport.md, Messages).",
           "items": { "type": "string" }
         }
       }
@@ -255,6 +256,8 @@
             "pull_requests": { "type": "boolean", "description": "False in an office whose only source is its own board: nobody there has a pull request, and a client's words do not speak of one (a match's loser owes a review of the winner's work). Default true." },
             "ambient_banter": { "type": "boolean", "description": "The client's canned lines: catchphrases, card brags, pets' lines, greetings, the lines of idle trips and smacks (default true). False: none of them; events' own text and speech, beats' lines and what the office tells (a smack's wait, a knock's card) still show (docs/model.md, Scenes)." },
             "idle_trips": { "type": "boolean", "description": "The office's life (who is not working: coffee, talks in twos, lounge padel, the whiteboard, the terrace, a smoke break, a rest at the desk; who works stays at the desk) and smacks for show over long waits (default true). False: none of them; people still move for events, beats and what the feed itself shows (a meeting about a long wait, a focus room, the shop). In the padel club, the soccer club and a classroom it also switches the world's life (practice on court 2, on the pitch or in the classroom's corners, talks and trips while people wait): false puts everyone where their presence says." },
+            "flight": { "type": "boolean", "description": "The team's points fill a tank, and everybody flies together when it is full (docs/flight.md): the section flight, the action launch. Default true in an office, false in the other worlds." },
+            "walk": { "type": "boolean", "description": "People who have the office open see each other walk through it (docs/transport.md, Walking together): the live socket's walk messages. Default true in an office, false in the other worlds." },
             "event_scenes": { "type": "boolean", "description": "A fuller staging of events (default false): an approval walks to the target's desk, a reply or a post visits the person it answers, a doc posted or a task created goes to the whiteboard. An event with its own scene or speech gets it even when this is off (docs/model.md, Scenes)." }
           },
           "additionalProperties": { "type": "boolean" }
@@ -377,6 +380,16 @@
                 "away_hours": { "type": "number", "minimum": 0 }
               }
             },
+            "flight": {
+              "type": "object",
+              "description": "The flight's numbers (docs/flight.md), where office.features.flight is true: the goal's limits in litres, the seconds from the press to the lift-off, and the coins for everybody aboard.",
+              "properties": {
+                "min": { "type": "integer", "minimum": 1 },
+                "max": { "type": "integer", "minimum": 1 },
+                "countdown_seconds": { "type": "integer", "minimum": 1 },
+                "gift": { "type": "integer", "minimum": 0 }
+              }
+            },
             "sport": {
               "type": "object",
               "description": "The sport rules' values (docs/activity.md), in worlds that count real activity: what a counted active minute pays, the daily cap, what each source's minute counts for, the active day, the weekly bonus and the monthly award.",
@@ -489,7 +502,7 @@
             "task_created", "task_done", "doc_posted", "design_approved", "fix_shipped",
             "wait_opened", "wait_closed", "penalty",
             "gift", "purchase", "donation", "room_rented", "collectible_bought",
-            "level_up", "hello", "clap", "match_challenge", "match_result", "joined"
+            "level_up", "hello", "clap", "match_challenge", "match_result", "joined", "launched"
           ]
         },
         "actor": { "$ref": "#/$defs/id", "description": "Person who did it (for agents, the agent id; see person.owner). `_game_master` for the Game Master's posts and replies, which no person is (docs/game-master.md)." },
@@ -596,6 +609,7 @@
         "penalties": { "type": "integer", "minimum": 0 },
         "gifts": { "type": "integer", "minimum": 0, "description": "Coins received as gifts (coins only, no XP)." },
         "spent": { "type": "integer", "minimum": 0 },
+        "week": { "type": "integer", "description": "The XP of the last seven days, all of it (history ends after 50 lines): earned less penalties, without what the office started with (opening) and without activity its person deleted. Below 0 when waiting cost more than the work of those days earned." },
         "stats": { "$ref": "#/$defs/playerStats" },
         "asks": {
           "type": "array",
@@ -696,6 +710,17 @@
     "shop": {
       "type": "object",
       "properties": {
+        "squishies": {
+          "description": "Only the classroom member's own collection, in order of opening. A sealed pack has already been paid for. Its prize is chosen on opening.",
+          "type": "object",
+          "required": ["price", "size", "sealed", "owned"],
+          "properties": {
+            "price": { "type": "integer", "minimum": 1 },
+            "size": { "const": 24 },
+            "sealed": { "type": "boolean" },
+            "owned": { "type": "array", "uniqueItems": true, "maxItems": 24, "items": { "type": "integer", "minimum": 0, "maximum": 23 } }
+          }
+        },
         "tabs": {
           "type": "array",
           "description": "The shop's tabs in order (shopItem.tab names one).",
@@ -1167,6 +1192,50 @@
         "watchers": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "shoppers": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "people with the shop open now" },
         "claps": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "flight": {
+      "type": "object",
+      "description": "The flight (docs/flight.md), where office.features.flight is true: the tank that everybody's points fill, a litre for a point; the flight somebody pressed; and the last flights.",
+      "required": ["number", "goal", "fuel", "ready", "since", "by", "next", "flown"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1, "description": "The flight this tank is for. The first is 1." },
+        "goal": { "type": "integer", "minimum": 1, "description": "The litres a flight needs, and burns." },
+        "fuel": { "type": "integer", "minimum": 0, "description": "The litres in the tank. It may hold more than the goal: what is above it stays for the next flight." },
+        "ready": { "type": "boolean", "description": "The fuel has reached the goal: a person may launch (action launch)." },
+        "since": { "$ref": "#/$defs/time", "description": "Since when it fills: the last take-off, or the oldest litre of the first tank." },
+        "by": { "type": "object", "description": "Who put how much in, by person id: the 200 with the most, and the viewer.", "additionalProperties": { "type": "integer", "minimum": 1 } },
+        "others": { "type": "integer", "minimum": 1, "description": "The litres nobody is named for: past the 200, of people who left, and of activity that its person deleted. by and others add up to fuel. Absent when there are none." },
+        "next": {
+          "type": ["object", "null"],
+          "description": "The flight somebody pressed, until it has left: every client counts down to the same moment. The crew is everybody who has the office open now, or opens it before that. null: nobody pressed.",
+          "required": ["id", "number", "at", "left_ms"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "number": { "type": "integer", "minimum": 1 },
+            "at": { "$ref": "#/$defs/time", "description": "The lift-off, on the server's clock." },
+            "left_ms": { "type": "integer", "minimum": 0, "description": "Milliseconds from the sending of this feed to the lift-off, for a client whose own clock is off." },
+            "by": { "$ref": "#/$defs/id", "description": "Who pressed. Absent when they left the office." }
+          }
+        },
+        "flown": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "The last flights, newest first.",
+          "items": {
+            "type": "object",
+            "required": ["id", "number", "at", "crew", "crew_count", "fuel"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id", "description": "Its event (kind launched) names it as subject.ref." },
+              "number": { "type": "integer", "minimum": 1 },
+              "at": { "$ref": "#/$defs/time", "description": "The lift-off." },
+              "by": { "$ref": "#/$defs/id", "description": "Who pressed. Absent when they left the office." },
+              "crew": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/id" }, "description": "Who was aboard: at most 50 of them, the viewer among them when they flew; without people who left the office since." },
+              "crew_count": { "type": "integer", "minimum": 0, "description": "How many were aboard." },
+              "fuel": { "type": "integer", "minimum": 1, "description": "The litres it burned." }
+            }
+          }
+        }
       }
     },
     "beat": {

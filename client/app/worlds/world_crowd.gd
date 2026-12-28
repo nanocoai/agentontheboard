@@ -241,7 +241,7 @@ func _turn(id: String, gone: bool) -> void:
 	var c := _char(id)
 	var text := _line("leave" if gone else "wake")
 	if not text.is_empty() and world.take_chatter(c, 2.6, float(c.def.get("height_m", 1.4))):
-		c.say(text, 2.6)
+		c.say(Hebrew.say(text), 2.6)
 	if gone:
 		return
 	if _walking.has(id):
@@ -535,7 +535,7 @@ func welcome(id: String) -> void:
 		_hello(oid, o)
 		if oid.begins_with("bot:") and not said:
 			said = true
-			o.say(WorldWords.sentence("Hi %s!" % WorldWords.name_in(Words.name_of(id))), 3.2)
+			o.say(WorldWords.sentence(Hebrew.say("Hi %s!") % WorldWords.name_in(Words.name_of(id))), 3.2)
 	await _wait(0.5)
 	if _ok(c) and not near.is_empty() and not _held.has(id):
 		_hello(id, c)
@@ -567,6 +567,7 @@ func _line(place: String) -> String:
 func _talk(c: OfficeCharacter, text: String, secs: float) -> void:
 	if text.is_empty():
 		return
+	text = Hebrew.say(text)
 	if world.take_line(c, text, secs, float(c.def.get("height_m", 1.4))):
 		c.say(text, secs)
 

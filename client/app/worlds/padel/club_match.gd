@@ -288,7 +288,7 @@ func _add_player(id: String, info: Dictionary) -> void:
 		d["in_hand"] = _hold(rk, c, tilt)
 	var mine := not bot and id == OfficeActions.me()
 	var label := Label3D.new()
-	label.text = WorldWords.sentence("%s (you)" % WorldWords.name_in(player_name(id, info))) if mine else player_name(id, info)
+	label.text = WorldWords.sentence(Hebrew.say("%s (you)") % WorldWords.name_in(player_name(id, info))) if mine else player_name(id, info)
 	label.font_size = 44
 	label.pixel_size = 0.0085   # 0.37 m letters: about a name pill's size in the club's overview
 	label.outline_size = 12
@@ -488,7 +488,7 @@ func _draw(t: float, dt: float, replay: bool) -> void:
 				if _prev_dt < r.end_t and r.end_t <= mdt:
 					_point_won(mo, r)
 			elif mdt < r.end_t:
-				_line = "Golden point" if bool(mo.get("golden", false)) else ("Tie-break" if bool(mo.get("tiebreak", false)) and _line.is_empty() else _line)
+				_line = Hebrew.say("Golden point") if bool(mo.get("golden", false)) else (Hebrew.say("Tie-break") if bool(mo.get("tiebreak", false)) and _line.is_empty() else _line)
 	else:
 		for id: String in _players:
 			targets[id] = _rest_place(id)
@@ -723,9 +723,9 @@ func _point_won(mo: Dictionary, r: PadelRally) -> void:
 	var by := r.by
 	var name := player_name(by, tl.players.get(by, {}))
 	if r.how == "error" and int(mo.get("shots", 1)) <= 1:
-		_line = "Double fault"
+		_line = Hebrew.say("Double fault")
 	else:
-		_line = WorldWords.sentence(String(LINES.get(r.how, "%s wins it")) % WorldWords.name_in(name))
+		_line = WorldWords.sentence(Hebrew.say(String(LINES.get(r.how, "%s wins it"))) % WorldWords.name_in(name))
 	for id: String in _players:
 		var c: OfficeCharacter = _players[id]["char"]
 		if c == null:
@@ -745,11 +745,11 @@ func _cheer_side(side: String, kind: String) -> void:
 	var team := tl.side_name(side) if side in ["home", "away"] else ""
 	match kind:
 		"game":
-			_line = WorldWords.sentence("Game: %s" % _pair_name(side, true)) if not team.is_empty() else _line
+			_line = WorldWords.sentence(Hebrew.say("Game: %s") % _pair_name(side, true)) if not team.is_empty() else _line
 		"set":
-			_line = WorldWords.sentence("Set: %s" % _pair_name(side, true))
+			_line = WorldWords.sentence(Hebrew.say("Set: %s") % _pair_name(side, true))
 		"end":
-			_line = WorldWords.sentence("%s win!" % _pair_name(side, true))
+			_line = WorldWords.sentence(Hebrew.say("%s win!") % _pair_name(side, true))
 	for id: String in _players:
 		var c: OfficeCharacter = _players[id]["char"]
 		if c == null:
@@ -781,14 +781,14 @@ func _pair_name(side: String, in_sentence := false) -> String:
 ## for the world's people (_world_in), a match that is on now is starting: the court is still empty.
 func board_info() -> Dictionary:
 	if not _world_in() and _live_now():
-		return {"state": "starting", "info": "", "names": ["", ""], "line": "A match is starting"}
+		return {"state": "starting", "info": "", "names": ["", ""], "line": Hebrew.say("A match is starting")}
 	match mode:
 		"next":
 			var at := String(_next.get("at", ""))
 			return {"state": "next", "info": Words.day_time(at) if not at.is_empty() else "", "names": ["", ""],
-				"line": "The next match plays here"}
+				"line": Hebrew.say("The next match plays here")}
 		"none":
-			return {"state": "none", "info": "", "names": ["", ""], "line": "Matches play here"}
+			return {"state": "none", "info": "", "names": ["", ""], "line": Hebrew.say("Matches play here")}
 	if tl == null:
 		return {"state": "none"}
 	var t := 0.0
@@ -813,14 +813,14 @@ func board_info() -> Dictionary:
 	match mode:
 		"live":
 			if String(mo.get("kind", "")) == "point":
-				info = ("SET %d · TIE-BREAK" % int(mo.get("set", 1))) if tb else ("SET %d · GAME %d" % [int(mo.get("set", 1)), int(mo.get("game", 1))])
+				info = (Hebrew.say("SET %d · TIE-BREAK") % int(mo.get("set", 1))) if tb else (Hebrew.say("SET %d · GAME %d") % [int(mo.get("set", 1)), int(mo.get("game", 1))])
 			else:
 				info = String(mo.get("kind", "")).to_upper()
 		"final":
 			pts = ["", ""]
-			info = "GAME, SET AND MATCH"
+			info = Hebrew.say("GAME, SET AND MATCH")
 		"replay":
-			info = "BEST POINTS %d/%d" % [_replay_k % maxi(1, _replay_list.size()) + 1, _replay_list.size()]
+			info = Hebrew.say("BEST POINTS %d/%d") % [_replay_k % maxi(1, _replay_list.size()) + 1, _replay_list.size()]
 	var cols := tl.set_columns(int(st["i"]))
 	if mode == "final" and _match.get("sets") is Array:
 		cols = _match["sets"]

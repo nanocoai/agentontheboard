@@ -1,0 +1,92 @@
+# The flight
+
+Everybody's points fill one tank. A point (XP) that anybody of the office earns is a litre. When the tank holds the
+goal, any person may launch: every open app counts down to the same moment, everybody who has the office open flies,
+and each of them gets a gift in coins. Then the next tank fills.
+
+A server that has it says `office.features.flight: true`. This repository's server has it on in an office and off in
+the other worlds, unless office.yaml says otherwise (`office.features.flight`).
+
+## In the feed
+
+```json
+"flight": {
+  "number": 4,
+  "goal": 210,
+  "fuel": 134,
+  "ready": false,
+  "since": "2030-01-04T15:20:12Z",
+  "by": { "bob": 71, "alice": 48, "carol": 15 },
+  "next": null,
+  "flown": [
+    { "id": "flight-3", "number": 3, "at": "2030-01-04T15:20:12Z", "by": "carol",
+      "crew": ["carol", "alice", "bob"], "crew_count": 3, "fuel": 190 }
+  ]
+}
+```
+
+- `number` is the flight this tank is for. The first is 1.
+- `fuel` is what is in the tank, `goal` what a flight needs and burns. `fuel` may be more than `goal`: what is above
+  it stays for the next flight. `ready` is true when it has reached the goal.
+- `since` is when this tank began to fill: the last take-off.
+- `by` says who put how much in, by person id: the 200 with the most, and the viewer. `others` is the sum of the
+  litres nobody is named for (past the 200, of people who left the office, and of activity that its person deleted),
+  and is absent when there are none. `by` and `others` together are always `fuel`.
+- `next` is the flight somebody pressed, from the press to its lift-off: `{ id, number, at, left_ms, by }`. `at` is
+  the lift-off on the server's clock. `left_ms` is the time from the sending of this feed to it, so that a client
+  whose own clock is wrong counts down with the others.
+- `flown` has the last flights, newest first, at most 50. `crew` names at most 50 who were aboard (the viewer is
+  among them when they flew), `crew_count` says how many there were.
+- Points change the tank, so a live update that brings `scores` brings `flight` too.
+
+`office.rules.flight` has the numbers: `min`, `max`, `countdown_seconds` and `gift`.
+
+## The tank
+
+- **What is fuel.** Every point earned in the office's ledger, whoever earns it (an agent's points are its owner's,
+  as in the scores). Penalties take nothing away. Coins alone are no fuel: gifts, purchases and the coins of a match
+  change nothing, and neither do points an office carried over from an earlier system.
+- **Which tank a point counts for.** The one that fills when the point is written into the ledger, whatever the time of
+  its work: something that is scored late counts for the tank of now. So no point is lost and none counts twice. The
+  litres of all flights and of the tank together are always the points earned since the first tank began.
+- **What burns.** A flight burns the goal, the oldest litres first. The rest stays in the tank, with its people.
+- **The goal** is about what the team earns in a good week: half of its points of the last 14 days, to the nearest 10,
+  within `min` and `max`. It is worked out when a flight takes off and kept until the next one. (An admin who changes
+  `min` or `max` changes the goal at once.)
+- **The first tank** of an office is not empty when the team has worked: it holds the newest points of the last 7
+  days, at most one full tank.
+
+## Launching
+
+`{ "type": "launch" }` ([actions](transport.md#actions)) presses the button. `viewer.can` lists `launch` for a member who
+is a person. The server refuses it to a guest and to an agent (`forbidden`), and while the tank is not full (`locked`,
+"The tank is not full yet: 134 of 210.").
+
+The lift-off is `countdown_seconds` after the press. Two people who press at the same moment make one flight: the second
+gets `ok` as well, and finds the first one's flight in `next`. Points earned during the countdown are in the tank for the
+next flight.
+
+A lift-off that is further away than a countdown can be (the server's clock was ahead at the press, and is right again)
+does not hold the button: the next press counts as new, and `next` then has another `id` and an `at` of its own.
+
+**The crew** is who pressed, the people whose app is open in front of them at the press (the socket's `watching`), and
+everybody who opens it before the lift-off. Only people fly: an agent's client is not aboard.
+
+## The lift-off
+
+At `next.at` everything happens at once, and one live update brings it:
+
+- everybody aboard gets `gift` coins, once, as a gift in their history ("Flight 4: crew bonus", rule `flight_gift`).
+  Nobody gets points for flying;
+- the flight is the first in `flown`, `next` is null again, and the next tank has what was left over;
+- the feed has an event of kind `launched`: `actor` is who pressed, `at` the lift-off, and `subject` names the flight
+  (`ref` is its `id`, `title` "Flight 4"). It earns nothing, and everybody sees it.
+
+```json
+{ "id": "e-1020", "at": "2030-01-07T10:01:27Z", "kind": "launched", "actor": "bob", "source": "office",
+  "subject": { "kind": "other", "ref": "flight-4", "title": "Flight 4" },
+  "text": "Bob launched flight 4 with 3 aboard", "visibility": "public" }
+```
+
+A client starts its take-off by itself when its countdown ends: the update comes a moment later, at most 5 seconds. A
+server that was stopped at that moment finishes the flight when it is back, with the same crew and the same time.

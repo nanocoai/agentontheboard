@@ -24,6 +24,8 @@ static func tasks(limit := 3) -> Array[Dictionary]:
 			continue
 		var d: Dictionary = t
 		var title := String(d.get("title", "")).strip_edges()
+		if OfficeActions.local:
+			title = Hebrew.say(title)
 		if title.is_empty():
 			continue
 		out.append({"id": String(d.get("id", "")), "title": title, "icon": String(d.get("icon", "")),
@@ -51,7 +53,7 @@ static func day_words() -> String:
 	var days := ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 	var months := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
 		"November", "December"]
-	return "%s %d %s" % [days[int(dt["weekday"]) % 7], int(dt["day"]), months[(int(dt["month"]) - 1) % 12]]
+	return "%s %d %s" % [Hebrew.say(days[int(dt["weekday"]) % 7]), int(dt["day"]), Hebrew.say(months[(int(dt["month"]) - 1) % 12])]
 
 
 ## A person's stars: {today, week, streak, known}; `known` is false when the feed has none for them (then all are 0).

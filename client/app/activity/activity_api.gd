@@ -48,13 +48,13 @@ static func percent(source: String) -> int:
 ## line): the percent is said wherever a proof's minutes count, so that the two numbers meet.
 static func counted(minutes: int, source: String) -> String:
 	var pct := percent(source)
-	return "%d min" % minutes if pct == 100 else "%d min at %d %%" % [minutes, pct]
+	return Hebrew.say("%d min") % minutes if pct == 100 else Hebrew.say("%d min at %d %%") % [minutes, pct]
 
 
 ## Why they count for less: "A photo's minutes count at 70 %."; "" where they count in full.
 static func why_percent(source: String) -> String:
 	var pct := percent(source)
-	return "" if pct == 100 else "%s count at %d %%." % ["A photo's minutes" if source == "photo" else "Minutes on a teammate's word", pct]
+	return "" if pct == 100 else Hebrew.say("%s count at %d %%.") % [Hebrew.say("A photo's minutes") if source == "photo" else Hebrew.say("Minutes on a teammate's word"), pct]
 
 
 ## A day as people say it: "Tue 8 Jan" (the text itself when it is no date).
@@ -63,8 +63,8 @@ static func day_name(date: String) -> String:
 	if not d.has("weekday"):
 		return date
 	var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-	return "%s %d %s" % [["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][int(d["weekday"])], int(d["day"]),
-		months[clampi(int(d["month"]) - 1, 0, 11)]]
+	return "%s %d %s" % [Hebrew.say(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][int(d["weekday"])]), int(d["day"]),
+		Hebrew.say(months[clampi(int(d["month"]) - 1, 0, 11)])]
 
 
 ## The world's date now ("YYYY-MM-DD"): UTC plus the world's offset (office.utc_offset_minutes and its next change,
@@ -97,7 +97,7 @@ static func joined_words(today: String, rules: Dictionary, joined: String) -> St
 	if proof_days(today, rules, joined).size() == proof_days(today, rules).size():
 		return ""
 	return "You joined today: activity counts from today on." if joined == today \
-		else "You joined on %s: activity counts from that day on." % day_name(joined)
+		else Hebrew.say("You joined on %s: activity counts from that day on.") % day_name(joined)
 
 
 ## The days a proof may be for, newest first ("YYYY-MM-DD"): today in the world's time and the pay_days - 1 days
@@ -183,14 +183,14 @@ static func checker_words(checker: Variant, has_photo: bool) -> String:
 	var by := String((checker as Dictionary).get("by", "")) if typeof(checker) == TYPE_DICTIONARY else ""
 	if by == "agent":
 		return WorldWords.of("Here an admin's own AI reads proof photos and their text. It checks a photo mostly within 30 minutes.") \
-			+ ("" if has_photo else " Without a photo, a teammate confirms it.")
+			+ ("" if has_photo else Hebrew.say(" Without a photo, a teammate confirms it."))
 	if by == "ai":
 		return "The check reads the minutes on the photo. The place it was taken is removed." if has_photo \
 			else "A photo is checked in seconds. Without one, a teammate confirms it."
 	if checker == null:
 		return "A teammate or an admin approves it. The place the photo was taken is removed." if has_photo \
 			else WorldWords.of("A teammate or an admin approves each proof here.")
-	return "The place the photo was taken is removed." if has_photo else "Without a photo, a teammate confirms it."
+	return Hebrew.say("The place the photo was taken is removed.") if has_photo else "Without a photo, a teammate confirms it."
 
 
 ## Who read or reads a proof's photo, when it is the world's manager: the name its admin gave it ("" otherwise).
@@ -215,23 +215,23 @@ static func proof_state(proof: Dictionary, yours := true) -> Dictionary:
 		"approved":
 			var minutes := BoardState.number_of(proof.get("counted_minutes"), BoardState.number_of(proof.get("minutes")))
 			var source := BoardState.text_of(proof.get("source"))
-			return _said("approved", "Counts: " + counted(minutes, source), ("%s %s" % [_decided(proof, check), why_percent(source)]).strip_edges(), reasons, Ui.UP)
+			return _said("approved", Hebrew.say("Counts: ") + counted(minutes, source), ("%s %s" % [_decided(proof, check), why_percent(source)]).strip_edges(), reasons, Ui.UP)
 		"held":
 			var held := WorldWords.sentence_line(BoardState.text_of(proof.get("held_reason")), 300)
 			var reused: Variant = proof.get("reused")
 			if held.is_empty():
 				held = "It counts when a teammate or an admin approves it."
 				if typeof(reused) == TYPE_DICTIONARY:
-					held += " The photo looks like one posted on %s." % day_name(BoardState.text_of((reused as Dictionary).get("date"), "another day"))
-			return _said("held", "Waiting for approval", held, reasons, Ui.AMBER)
+					held += Hebrew.say(" The photo looks like one posted on %s.") % day_name(BoardState.text_of((reused as Dictionary).get("date"), "another day"))
+			return _said("held", Hebrew.say("Waiting for approval"), held, reasons, Ui.AMBER)
 		"rejected":
 			return _said("rejected", "Rejected: it does not count", "An admin rejected it.", reasons, Ui.RED)
 		"deleted":
 			return _said("deleted", "Deleted", "You deleted your activity, so it counts no more." if yours
 				else "Its author deleted their activity.", PackedStringArray(), Ui.MUTED)
 	var agent := _agent_of(proof.get("waits_for"))
-	return _said("checking", "Checking the photo…", "This takes a few seconds." if agent.is_empty()
-		else WorldWords.sentence("%s, an admin's own AI, checks it, mostly within 30 minutes." % WorldWords.name_in(agent)), PackedStringArray(), Ui.CYAN)
+	return _said("checking", Hebrew.say("Checking the photo…"), "This takes a few seconds." if agent.is_empty()
+		else WorldWords.sentence(Hebrew.say("%s, an admin's own AI, checks it, mostly within 30 minutes.") % WorldWords.name_in(agent)), PackedStringArray(), Ui.CYAN)
 
 
 static func _said(state: String, title: String, said: String, reasons: PackedStringArray, colour: Color) -> Dictionary:
@@ -239,7 +239,7 @@ static func _said(state: String, title: String, said: String, reasons: PackedStr
 	return {"state": state, "title": title, "said": said, "why": why, "text": _join([said, why]), "colour": colour}
 
 
-## Who decided that a proof counts: "Carol approved it.", "Checked by Rosa's Claude.", "The check read it."; "" when the
+## Who decided that a proof counts: "Carol approved it.", "Checked by Rosa's Claude.", Hebrew.say("The check read it."); "" when the
 ## answer does not say.
 static func _decided(proof: Dictionary, check: Dictionary) -> String:
 	var by: Variant = proof.get("approved_by")
@@ -251,11 +251,11 @@ static func _decided(proof: Dictionary, check: Dictionary) -> String:
 		who = BoardState.text_of((by as Dictionary).get("name"), id)
 	who = who.strip_edges().get_slice(" ", 0)   # a first name, as everywhere in the app
 	if not who.is_empty():
-		return WorldWords.sentence("%s approved it." % WorldWords.name_in(who))
+		return WorldWords.sentence(Hebrew.say("%s approved it.") % WorldWords.name_in(who))
 	var reader := _agent_of(proof.get("checked_by"))
 	if not reader.is_empty():
-		return WorldWords.sentence("Checked by %s." % WorldWords.name_in(reader))
-	return "The check read it." if not check.is_empty() else ""
+		return WorldWords.sentence(Hebrew.say("Checked by %s.") % WorldWords.name_in(reader))
+	return Hebrew.say("The check read it.") if not check.is_empty() else ""
 
 
 ## What an answer to POST /v0/activity says, for people ("Sent 7 days."), from BoardApi.result.
@@ -265,9 +265,9 @@ static func sent_words(r: Dictionary) -> String:
 	var data: Dictionary = r.get("data", {})
 	var saved: Array = data.get("saved", []) if typeof(data.get("saved")) == TYPE_ARRAY else []
 	var skipped: Array = data.get("skipped", []) if typeof(data.get("skipped")) == TYPE_ARRAY else []
-	var s := "Sent %d day%s." % [saved.size(), "" if saved.size() == 1 else "s"]
+	var s := Hebrew.say("Sent %d day%s.") % [saved.size(), "" if Hebrew.enabled or saved.size() == 1 else "s"]
 	if not skipped.is_empty():
-		s += " %d skipped." % skipped.size()
+		s += Hebrew.say(" %d skipped.") % skipped.size()
 	return s
 
 

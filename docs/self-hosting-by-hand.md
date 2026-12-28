@@ -84,9 +84,10 @@ server:
 
 - **People**: `identities` tie each person to their names in the sources and to the sign-in (`person_claim:
   email` matches `identities.email`). Names the server sees but cannot map show up on the admin page.
-- **The office in a browser**: give the office's own pages a client of their own at your identity provider (return
-  addresses `https://office.example.com/play/callback` and `https://office.example.com/board/callback`) and name it in
-  `auth.web_client_id`. Without it, people open the office in the app.
+- **The office in a browser** (the Tower at `/world`, the app's page at `/play`, and the board): give the office's own
+  pages a client of their own at your identity provider (return addresses `https://office.example.com/play/callback`,
+  for the Tower too, and `https://office.example.com/board/callback`) and name it in `auth.web_client_id`. Without it,
+  people open the office in the app.
 - **Sources**: tokens and secrets never go in the file. Each source names the environment variable that holds
   its token. A fine-grained GitHub token needs read access to pull requests, issues and metadata of the
   repositories.
@@ -114,7 +115,10 @@ Check the file before you start the server:
   WebSocket upgrades through the proxy.
 - `GET /healthz` answers 200 when the server is up (the image's health check uses it).
 
-## 5. Connect the apps
+## 5. Open the office
+
+In a browser: `https://office.example.com/world` is the Tower, on a computer or a phone, with nothing to install (with
+`auth.web_client_id`, see above). The invite page, `https://office.example.com/join`, has a button to it.
 
 In the app, type the office's address (`office.example.com`) on the connect screen and sign in. The Mac menu bar
 companion ([companion/mac](../companion/mac)) signs in the same way.

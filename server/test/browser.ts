@@ -7,7 +7,8 @@ type Form = Record<string, string | string[]> | URLSearchParams;
 interface Opts { method?: string; form?: Form; headers?: Record<string, string> }
 
 export class Browser {
-  private jar = new Map<string, Map<string, { value: string; path: string }>>();
+  /** by origin, then by name and path: a browser keeps two cookies of one name on two paths */
+  private jar = new Map<string, Map<string, { name: string; value: string; path: string }>>();
   /** Every answer: status, headers and body (not the request's address, which may carry a code on purpose). */
   seen: string[] = [];
   /** Every answer of every browser in this test file. */
@@ -15,14 +16,15 @@ export class Browser {
   /** origin → the local origin that answers for it */
   hosts = new Map<string, string>();
 
-  cookie(url: string, name: string): string | undefined { return this.jar.get(new URL(url).origin)?.get(name)?.value; }
+  /** A cookie's value; with `path`, the one on that path. */
+  cookie(url: string, name: string, path?: string): string | undefined { return [...(this.jar.get(new URL(url).origin)?.values() || [])].find((c) => c.name === name && (path === undefined || c.path === path))?.value; }
 
   async req(url: string, o: Opts = {}): Promise<Res> {
     const u = new URL(url);
     const headers: Record<string, string> = { ...(o.headers || {}) };
     const jar = this.jar.get(u.origin);
     if (jar) {
-      const send = [...jar].filter(([, c]) => u.pathname === c.path || u.pathname.startsWith(c.path.endsWith('/') ? c.path : c.path + '/')).map(([k, c]) => `${k}=${c.value}`);
+      const send = [...jar.values()].filter((c) => u.pathname === c.path || u.pathname.startsWith(c.path.endsWith('/') ? c.path : c.path + '/')).map((c) => `${c.name}=${c.value}`);
       if (send.length) headers.cookie = send.join('; ');
     }
     let body: string | undefined;
@@ -41,7 +43,8 @@ export class Browser {
       const path = attrs.find((a) => /^path=/i.test(a))?.slice(5) || '/';
       const gone = attrs.some((a) => /^max-age=0$/i.test(a));
       const m = this.jar.get(u.origin) || new Map();
-      if (gone) m.delete(name); else m.set(name, { value, path });
+      const key = `${name} ${path}`;
+      if (gone) m.delete(key); else m.set(key, { name, value, path });
       this.jar.set(u.origin, m);
     }
     const text = await res.text();

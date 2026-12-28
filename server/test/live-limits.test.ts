@@ -11,8 +11,8 @@ import { testOffice } from './helpers.ts';
 import { Auth } from '../src/auth.ts';
 import { LiveHub, RELAY_LIMITS } from '../src/live.ts';
 
-async function hub() {
-  const t = testOffice({}, '2026-12-02T12:00:00Z');
+async function hub(config: Record<string, unknown> = {}) {
+  const t = testOffice(config, '2026-12-02T12:00:00Z');
   t.office.store.run("INSERT INTO challenges (id, from_p, to_p, stake, at, state) VALUES ('m_live', 'alice', 'bob', 10, ?, 'accepted')", '2026-12-02T11:50:00Z');
   const live = new LiveHub(t.office, new Auth(t.office));
   const server = createServer();
@@ -47,6 +47,27 @@ async function settle(...socks: Array<{ msgs: unknown[] }>) {
   }
 }
 const move = (seq: number) => JSON.stringify({ t: 'match', match: 'm_live', seq, state: { ball: [seq, 2, 3] } });
+
+test('a kickoff flood ends only the sender, promotes the next player and never reaches a club spectator', async () => {
+  const h = await hub({ office: { theme: 'soccer' } });
+  try {
+    const alice = await join(h.url, 'alice'), bob = await join(h.url, 'bob'), carol = await join(h.url, 'carol');
+    const enter = JSON.stringify({ t: 'kickoff', op: 'join', team: -1 });
+    alice.ws.send(enter);
+    await settle(alice);
+    bob.ws.send(enter);
+    await settle(alice, bob);
+    const { room, rev, host } = bob.msgs.find((m) => m.op === 'roster');
+    assert.deepEqual([rev, host], [2, 0]);
+    for (let seq = 1; seq <= 250; seq++) alice.ws.send(JSON.stringify({ t: 'kickoff', op: 'frame', room, rev, seq, state: [1, 0] }));
+    await settle(alice, bob, carol);
+    assert.equal(bob.msgs.filter((m) => m.op === 'frame').length, RELAY_LIMITS.kickoff.socket.burst);
+    assert.equal(alice.code(), 4429);
+    assert.ok(bob.msgs.some((m) => m.op === 'roster' && m.rev === 3 && m.host === 4 && m.slots[0] === ''));
+    assert.equal(carol.count('kickoff'), 0);
+    assert.deepEqual([bob.code(), carol.code()], [0, 0]);
+  } finally { h.close(); }
+});
 
 test('a socket that floods match messages: the burst is relayed, the rest dropped, and the socket is closed', async () => {
   const h = await hub();

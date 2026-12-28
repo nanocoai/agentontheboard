@@ -76,9 +76,9 @@ func write() -> void:
 	var words := FINGER if finger() else MOUSE
 	var parts := PackedStringArray()
 	for p: String in PARTS if _asked else _left():
-		parts.append(words[p])
+		parts.append(Hebrew.say(words[p]))
 	if _asked and not finger():
-		parts.append(KEYS)
+		parts.append(Hebrew.say(KEYS))
 	var text := " · ".join(parts)
 	l.text = text.left(1).to_upper() + text.substr(1)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

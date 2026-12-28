@@ -216,11 +216,11 @@ func _head(back: String, title: String) -> float:
 func standing(a: Dictionary, px: float, weight: int, room: float, bar := false) -> String:
 	var lv: Dictionary = a.get("level", {})
 	var n := int(lv.get("n", 1))
-	var level := WorldWords.name_in(String(lv.get("name", "")))
+	var level := WorldWords.name_in(Hebrew.say(String(lv.get("name", ""))))
 	if hud._owner(a).is_empty() or (bar and not hud.game.words.is_empty()):
-		return WorldWords.sentence(_fit(["Lv %d %s" % [n, level], "Lv %d" % n], px, weight, room))
+		return WorldWords.sentence(_fit([Hebrew.say("Lv %d %s") % [n, level], Hebrew.say("Lv %d") % n], px, weight, room))
 	var owner := WorldWords.name_in(hud._owner(a))
-	return WorldWords.sentence(_fit(["%s · Lv %d %s" % [owner, n, level], "%s · Lv %d" % [owner, n], owner], px, weight, room))
+	return WorldWords.sentence(_fit([Hebrew.say("%s · Lv %d %s") % [owner, n, level], Hebrew.say("%s · Lv %d") % [owner, n], owner], px, weight, room))
 
 
 ## Coins and their number, ending at x (align 1) or starting there (-1).
@@ -273,9 +273,9 @@ func _menu() -> void:
 	var wide := w > h
 	var line := hud._w("Your agent vs a teammate's agent · %d coins each · winner takes the pot", [game.bet]) if game.bet > 0 else "Practice: no coins, nothing counts"
 	var rule := hud._w("Rule: only agents with a clean desk (0 waits on their owner) can play.") if game.words.is_empty() else ""   # a club's practice has none
-	var modes := [["2p", "Two players", WorldWords.sentence("%s on the left, %s on the right" % [WorldWords.name_in(String(game.agent_of(game.me_id).get("name", "?"))),
+	var modes := [["2p", "Two players", WorldWords.sentence(Hebrew.say("%s on the left, %s on the right") % [WorldWords.name_in(String(game.agent_of(game.me_id).get("name", "?"))),
 		WorldWords.name_in(String(game.agent_of(game.other_id("2p")).get("name", "?")))])],
-		["cpu", "Play vs CPU", WorldWords.sentence("You play %s" % WorldWords.name_in(String(game.agent_of(game.me_id).get("name", "?"))))],
+		["cpu", "Play vs CPU", WorldWords.sentence(Hebrew.say("You play %s") % WorldWords.name_in(String(game.agent_of(game.me_id).get("name", "?"))))],
 		["demo", "Watch AI vs AI", "Sit back. Grab a mystery coffee."]]
 	var lends := game.sells_rackets()
 	var mid := clampf(w * 0.38, 220.0, 280.0) if wide else w - 2.0 * EDGE
@@ -321,7 +321,7 @@ func _menu() -> void:
 		y += tall + APART
 	if lends:
 		var on := game.loaners_on
-		_button("loaners", Rect2(mx, y, mid, TOUCH), "Loaner rackets: " + ("ON" if on else "OFF"), "", Color("ffe9b0") if on else CREAM,
+		_button("loaners", Rect2(mx, y, mid, TOUCH), Hebrew.say("Loaner rackets: ") + (Hebrew.say("ON") if on else Hebrew.say("OFF")), "", Color("ffe9b0") if on else CREAM,
 			Color("8a5a00") if on else INK, BROWN, Color("f59e0b") if on else LINE)
 		y += TOUCH + APART
 	if not wide and rule_h > 0.0:
@@ -367,7 +367,7 @@ func _picker(me_step: bool) -> void:
 			_button("page:-1", Rect2(EDGE, by, 96.0, PILL), "‹  Before")
 		if page < pages - 1:
 			_button("page:1", Rect2(w - EDGE - 96.0, by, 96.0, PILL), "More  ›")
-		_t("%d of %d" % [page + 1, pages], w * 0.5, by + PILL * 0.5, 14, 700, SAND)
+		_t(Hebrew.say("%d of %d") % [page + 1, pages], w * 0.5, by + PILL * 0.5, 14, 700, SAND)
 
 
 func _lobby() -> void:
@@ -381,15 +381,15 @@ func _lobby() -> void:
 	var other := WorldWords.name_in(String(opp.get("owner", "?")))
 	var mid := clampf(w * 0.42, 240.0, 320.0) if wide else w - 2.0 * EDGE
 	var mx := (w - mid) * 0.5
-	var line := WorldWords.sentence("%s vs %s · each on your own screen · %s" % [mine, other,
-		"%d coins each · winner takes the pot" % game.bet if game.bet > 0 else "a friendly game"])
-	var waits := WorldWords.sentence("Waiting for %s%s" % [other, ".".repeat(1 + int(hud._t * 2.0) % 3)])
-	var still := WorldWords.sentence("Waiting for %s..." % other)   # its place, whatever the dots
+	var line := WorldWords.sentence(Hebrew.say("%s vs %s · each on your own screen · %s") % [mine, other,
+		Hebrew.say("%d coins each · winner takes the pot") % game.bet if game.bet > 0 else Hebrew.say("a friendly game")])
+	var waits := WorldWords.sentence(Hebrew.say("Waiting for %s%s") % [other, ".".repeat(1 + int(hud._t * 2.0) % 3)])
+	var still := WorldWords.sentence(Hebrew.say("Waiting for %s...") % other)   # its place, whatever the dots
 	var then := hud._w("then you play %s's AI (the result still counts)", [WorldWords.name_in(String(opp.get("name", "?")))])
 	var opens := "They open the same challenge and press \"Play live\""
 	var how := "Hold where you want to run, tap twice to smash." if not wide or h >= 318.0 else ""   # (the start says it too)
 	var keep := "Your screen runs the match and sends the result. Keep this window open." if host else \
-		WorldWords.sentence("%s's screen runs the match and sends the result. Keep this window open." % other)
+		WorldWords.sentence(Hebrew.say("%s's screen runs the match and sends the result. Keep this window open.") % other)
 	var box := 38.0 + _para_h(opens, mid - 24.0, 13, 600) + 40.0 + _para_h(then, mid - 24.0, 13, 600) + 8.0
 	var foot := _para_h(how, w - 24.0, 13, 600) + _para_h(keep, w - 24.0, 13, 600) + 6.0
 	var cards := Vector2((w - mid) * 0.5 - EDGE - APART, h - y - foot - 8.0) if wide else \
@@ -536,13 +536,13 @@ func _result(sim: PadelSim) -> void:
 	if game.bet > 0:
 		var owes := hud._w(" · %s owes %s 1 PR review (2h)", [WorldWords.name_in(String(lose.agent.get("owner", ""))), WorldWords.name_in(String(win.agent.get("owner", "")))])
 		owes = owes.substr(owes.find(" · ") + 3)
-		lines.append([WorldWords.sentence(("ghost match · " if game.ghost and not game.is_live() else "") + owes), 15, 800, INK, 2])
+		lines.append([WorldWords.sentence((Hebrew.say("ghost match · ") if game.ghost and not game.is_live() else "") + owes), 15, 800, INK, 2])
 	else:
-		lines.append([WorldWords.sentence("Well played, %s!" % WorldWords.name_in(String(lose.agent.get("owner", "")))), 15, 800, INK, 2])
+		lines.append([WorldWords.sentence(Hebrew.say("Well played, %s!") % WorldWords.name_in(String(lose.agent.get("owner", "")))), 15, 800, INK, 2])
 	var s: Dictionary = sim.stats
 	if int(s.get("max_rally", 0)) > 0:   # a guest who took the end from the feed has no numbers (PadelLive._end_by_result)
-		var said := PackedStringArray(["Longest rally %d" % int(s.get("max_rally", 0)), "Smashes %d" % int(s.get("smash", 0)), "Glass %d" % int(s.get("glass", 0))])
-		for kv: Array in [["power", "Power shots"], ["sweet", "Sweet spots"], ["carbon", "Carbon smashes"]]:
+		var said := PackedStringArray([Hebrew.say("Longest rally %d") % int(s.get("max_rally", 0)), Hebrew.say("Smashes %d") % int(s.get("smash", 0)), Hebrew.say("Glass %d") % int(s.get("glass", 0))])
+		for kv: Array in [["power", Hebrew.say("Power shots")], ["sweet", Hebrew.say("Sweet spots")], ["carbon", Hebrew.say("Carbon smashes")]]:
 			if int(s.get(kv[0], 0)) > 0:
 				said.append("%s %d" % [kv[1], int(s.get(kv[0], 0))])
 		for i in said.size():
@@ -553,14 +553,14 @@ func _result(sim: PadelSim) -> void:
 		lines.append([next, 14, 800, COINS, 1])
 	var practice := not game.counts()
 	if not practice or game.mode == "demo":
-		lines.append([game.result_footer().trim_suffix(" · tap to go back"), 13, 700, BROWN, 2])
+		lines.append([game.result_footer().trim_suffix(Hebrew.say(" · tap to go back")), 13, 700, BROWN, 2])
 	var tall := 46.0 + TOUCH + 8.0
 	for l: Array in lines:
 		tall += _para_h(l[0], room, l[1], l[2], l[4]) + 4.0
 	var y := lerpf(h + 30.0, h - EDGE - tall, PadelSim.ease_back(clampf(st / RESULT_IN, 0.0, 1.0)))
 	hud._rr(Rect2(x - cw * 0.5, y, cw, tall), 20, CREAM, PadelHud.GOLD, 3.0)
 	hud._crown(Vector2(x, y + 1.0), 0.9)
-	var score := WorldWords.sentence("%s wins %d–%d" % [WorldWords.name_in(win.name), win.score, lose.score])
+	var score := WorldWords.sentence(Hebrew.say("%s wins %d–%d") % [WorldWords.name_in(win.name), win.score, lose.score])
 	var pot := "+%d" % (game.bet * 2)
 	var pw := hud._tw(pot, 18, 900) + 30.0 if game.bet > 0 else 0.0   # what the winner takes, beside the score
 	var tw := minf(hud._tw(score, 24, 900), room - pw)

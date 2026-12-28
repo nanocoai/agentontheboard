@@ -17,6 +17,7 @@ extends Node
 ##                            --shot-from=start: screenshots of it)
 ##   -- --panel=<kind>[:<arg>] open this HUD panel once the office is shown (about, about:parts, menu, card:<id>,
 ##                            ...: pictures)
+##   -- --kickoff[=soccer]  quick 4v4 at Summit (or the daytime stadium); with --server go to its team picker
 ##   -- --soccer[=live]       watch the world's soccer match once the office is shown (SoccerWatch.args)
 ## Keys in the office: E light (Auto, Day, Evening), T TV mode, F full screen, Cmd/Ctrl+Shift+O back to the
 ## connect screen (not in the office in a browser); the HUD has its own (hud.gd). Esc closes the open panel first,
@@ -61,6 +62,8 @@ const PADEL_SAYS := "Getting the court ready…"
 const OPENING_SAYS := "Getting the office ready. The first time can take a minute."
 
 var _gallery: WorldGallery
+var _field_requested := false   ## Friends → Connect skips the clubhouse on the next soccer connection
+var _direct_game: KickoffGame
 var _library := WorldLibrary.new()
 var _gallery_kind := "skyline"
 var _return_to_gallery := false
@@ -132,9 +135,16 @@ func start(a: Dictionary, web: bool) -> void:
 	if not server.is_empty() and not web:
 		# through the connect screen, which shows the sign-in as it goes (a code to check, on phones)
 		_show_connect()
+		_field_requested = a.has("kickoff")
 		_screen.enter(server, {"as": String(a.get("as", ""))})
 		return
 	var page_server := server if web else ""
+	if page_server.is_empty() and not a.has("feed") and a.has("kickoff") and Instance.start_link.is_empty():
+		_gallery_kind = "soccer" if a.kickoff == "soccer" else "summit"
+		_show_connect()
+		_show_worlds()
+		_quick_soccer(_gallery_kind)
+		return
 	if page_server.is_empty() and not a.has("feed") and a.get("world") in ["skyline", "marina", "summit"]:
 		_gallery_kind = a.world
 		_return_to_gallery = true
@@ -159,8 +169,8 @@ func start(a: Dictionary, web: bool) -> void:
 	if page_server.is_empty() and not a.has("connect") and Instance.start_link.is_empty() and (a.has("worlds") or first_visit):
 		_show_worlds()
 		return
-	if not web and not a.has("connect") and Instance.start_link.is_empty() and not a.has("start-demo") \
-			and (a.has("garden-home") or (OS.has_feature("garden_home") and last.is_empty())) and GardenBook.available():
+	if page_server.is_empty() and not a.has("connect") and Instance.start_link.is_empty() and not a.has("start-demo") \
+			and (a.has("garden-home") or (not web and OS.has_feature("garden_home") and last.is_empty())) and GardenBook.available():
 		_show_gardens()
 		return
 	var demo := start_demo(a)
@@ -240,7 +250,7 @@ func on_link(link: String) -> void:
 	_hide_gardens()
 	var inv := InviteLink.parse(link)
 	_to_front()
-	var step := InviteLink.link_step(inv, _asked(), _office != null, "" if _local else Link.base)
+	var step := InviteLink.link_step(inv, _asked(), _office != null or _direct_game != null, "" if _local else Link.base)
 	if _kept_soon:   # a question has just gone: no other one comes up in its place before that moment is over
 		step = "wait"
 	match step:
@@ -304,7 +314,7 @@ func _ask_over(office: String, page := "") -> void:
 		_ask = null
 		if yes and not page.is_empty():
 			ConnectScreen.browse(page)
-		elif yes and _office != null:
+		elif yes and (_office != null or _direct_game != null):
 			# The invite needs Connect in front through sign-in, even when leaving a local game.
 			_return_to_gallery = false
 			_return_to_gardens = false
@@ -344,6 +354,10 @@ func _notification(what: int) -> void:
 ## Android's Back closes one thing, as Esc does (AppBack), then ends TV mode (it hides every button, and a phone has no
 ## T key to leave it), and with nothing open puts the app in the background: never a quit.
 func _on_back() -> void:
+	var friendly := get_node_or_null("KickoffLayer/Kickoff") as KickoffGame
+	if friendly != null and _ask == null:
+		friendly.back()
+		return
 	if _gallery != null:
 		_gallery.go_back()
 		return
@@ -364,17 +378,54 @@ func _show_worlds() -> void:
 		return
 	_screen.hide()
 	_screen.process_mode = Node.PROCESS_MODE_DISABLED
+	_field_requested = false
 	_gallery = WorldGallery.new()
 	_gallery.selected = _gallery_kind
 	_gallery.book = _library
 	_gallery.hub = _screen.worlds
 	_gallery.play.connect(_choose_venue)
+	_gallery.kickoff.connect(_quick_soccer)
 	_gallery.garden.connect(func() -> void:
 		_hide_worlds()
 		_show_gardens(true))
 	_gallery.back.connect(_hide_worlds)
 	add_child(_gallery)
 	Bench.milestone("world_gallery")
+
+
+func _quick_soccer(kind: String) -> void:
+	if _gallery != null:
+		KickoffGame.open_over(self, _gallery, null, kind == "summit", true)
+
+
+func _kickoff_connect() -> void:
+	_field_requested = true
+	if _gallery != null:
+		_hide_worlds()
+	elif _local and _office is SoccerWorld:
+		_return_to_gallery = false
+		_leave_office()
+
+
+## A player who came from Friends has already chosen 4v4. Avoid loading the full club,
+## light maps and crowd on a small phone. Normal club links still open the stadium.
+func _direct_soccer() -> bool:
+	var requested := _field_requested
+	_field_requested = false
+	if not requested or _local or _screen == null or _screen.invite_target() != "" or not _play.is_empty():
+		return false
+	var club := Feed.office()
+	if WorldTheme.kind_of(club) != "soccer" or not KickoffGame.matches_enabled() or OfficeActions.me().is_empty():
+		return false
+	OfficeActions.local = false
+	_direct_game = KickoffGame.open_over(self, _screen, null, WorldTheme.layout_ref(club) == "soccer:summit", false)
+	if _direct_game == null:
+		return false
+	_direct_game.finished.connect(func(_connect: bool) -> void:
+		if _direct_game != null:
+			_direct_game = null
+			_leave_office())
+	return true
 
 
 func _hide_worlds() -> void:
@@ -415,6 +466,7 @@ func _show_gardens(from_gallery := false) -> void:
 		return
 	_screen.hide()
 	_screen.process_mode = Node.PROCESS_MODE_DISABLED
+	Hebrew.enter("school")
 	_garden_from_gallery = from_gallery
 	_garden_home = GardenHome.new()
 	_garden_home.from_gallery = from_gallery
@@ -432,6 +484,7 @@ func _show_gardens(from_gallery := false) -> void:
 func _hide_gardens() -> void:
 	if _garden_home == null:
 		return
+	Hebrew.leave()
 	_garden_home.queue_free()
 	_garden_home = null
 	if _screen != null:
@@ -531,9 +584,12 @@ func _demo_asked() -> void:
 func _show_office() -> void:
 	_hide_worlds()
 	_hide_gardens()
+	if _direct_soccer():
+		return
 	if _screen != null:
 		_screen.queue_free()
 		_screen = null
+	Hebrew.enter(WorldTheme.kind_of(Feed.office()))
 	var title := OfficePeek.clean_name(String(Feed.office().get("name", "")))
 	var page_says := WebPage.opening(title if not title.is_empty() else "Agent Office", WorldWords.of(OPENING_SAYS))
 	if page_says:
@@ -567,6 +623,8 @@ func _show_office() -> void:
 	_hud.leave_requested.connect(func() -> void: _leave_office())
 	_hud.sign_out_requested.connect(func() -> void: Link.sign_out())   # its end comes back as signed_out
 	_hud.padel_requested.connect(_padel_asked)
+	if _office is SoccerWorld and _hud is WorldHud:
+		KickoffGame.install(self, _office as SoccerWorld, _hud as WorldHud, _local)
 	SoccerWatch.hook(self, _office, _hud)   # the soccer club's "Watch the match" button and the watch
 	move_child(_status.get_parent(), -1)
 	_office.person_picked.connect(func(id: String) -> void:
@@ -605,11 +663,24 @@ func _show_office() -> void:
 		open_padel.call_deferred(padel_args(Bench.args))
 	if Bench.args.has("soccer"):
 		SoccerWatch.open_over.call_deferred(self, _office, _hud, SoccerWatch.args(Bench.args))
-	if Bench.args.has("panel"):
+	if _local and Bench.args.get("shop", "") in ["squishies", "mochi", "boba"] and _office is SchoolWorld:
+		var school := _office as SchoolWorld
+		if school.is_crowd_ready():
+			_open_squishies.call_deferred(school)
+		else:
+			school.crowd_ready.connect(_open_squishies.bind(school), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	elif Bench.args.has("panel"):
 		var p := String(Bench.args["panel"]).split(":", true, 1)
 		_hud.open_panel.call_deferred(p[0], p[1] if p.size() > 1 else "")
 	if _padel_waiting:
 		_note_padel_wait()   # asked for as the office came on screen, before its HUD was made (a headless one does so)
+
+
+## A demo link can visit the shelf. Buying and opening always need two separate taps.
+func _open_squishies(school: SchoolWorld) -> void:
+	if _office == school and _hud != null and _hud.panel_kind().is_empty() and Squishies.available():
+		var sample := String(Bench.args.get("shop", "squishies"))
+		_hud.open_panel("shop", "squishies" if sample == "squishies" else "sample:" + sample)
 
 
 ## A click on a room (as the web's): the shop booth opens the shop, the meeting room its card, and a focus room
@@ -791,11 +862,16 @@ static func padel_args(a: Dictionary) -> Dictionary:
 ## Back to the connect screen (another office, or after the office ended this sign-in: `msg` says why, and `problem`
 ## picks the card's next step, as Link.open's).
 func _leave_office(msg := "", problem := "") -> void:
+	Hebrew.leave()
+	_direct_game = null
 	var url := Link.base
 	if _ask != null:
 		_ask.queue_free()
 		_ask = null
 		_ask_kept()
+	var friendly := get_node_or_null("KickoffLayer/Kickoff") as KickoffGame
+	if friendly != null:
+		friendly.leave()
 	_end_padel_wait()   # a padel game that waits for the people goes with the office or the club
 	_close_padel()
 	_tv_mark(false)
@@ -822,7 +898,7 @@ func _leave_office(msg := "", problem := "") -> void:
 
 
 func _on_link_state(state: String, msg: String) -> void:
-	if _local or (_office == null and not _opening):
+	if _local or (_office == null and _direct_game == null and not _opening):
 		_status.visible = false
 		return
 	match state:

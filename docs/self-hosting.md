@@ -54,8 +54,13 @@ certificate yet) and what to do: see [Troubleshooting](#troubleshooting).
 
 ## 4. Invite your team
 
-The last page has the invite link (`https://office.example.com/join`). Copy it and send it to your team: it says how
-to get the app and opens this office in it. Your team signs in with GitHub.
+The last page has the invite link (`https://office.example.com/join`). Copy it and send it to your team: it opens this
+office, in the browser or in the app, and says how to get the app. Your team signs in with GitHub.
+
+**Open the Tower** is the office in the browser, on a computer or a phone, with nothing to install:
+`https://office.example.com/world`. It needs the office's `https` address (browsers run it on no other one, but for
+this computer's own). It is in the image that is built from this repository, for an office with the theme `office`,
+which is what the setup makes.
 
 Its **Download Agent Office** button, on that page and on the invite page, goes to the list of the apps on
 [agentontheboard.dev](https://agentontheboard.dev/#apps). To send people to your own builds instead, set

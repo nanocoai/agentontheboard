@@ -537,15 +537,16 @@ export class Issuer {
   }
 
   /** pageSession, or 'unknown' when GitHub did not answer whether the person is still a member and the last answer is
-   * over a day old: the sign-in is kept, as a renewal keeps it (503), and asked about again later. */
-  async pageCheck(c: PageClient, cookie: string): Promise<{ person: string; admin: boolean; family: string; login: string; ghid: number; until: number } | null | 'unknown'> {
+   * over a day old: the sign-in is kept, as a renewal keeps it (503), and asked about again later. `ask` false: the
+   * sign-in as the office knows it, without a question to GitHub. */
+  async pageCheck(c: PageClient, cookie: string, ask = true): Promise<{ person: string; admin: boolean; family: string; login: string; ghid: number; until: number } | null | 'unknown'> {
     const p = await this.pageClaims(c, cookie);
     if (!p) return null;
     const person = String(p.sub), fam = this.family(String(p.sid));
     if (!fam || fam.revoked || fam.person !== person || fam.client_id !== c.id || fam.created + FAMILY_TTL_MS < Date.now()) return null;
     if (!this.bound(person, Number(p.ghid))) { this.revokeFamily(fam.id, 'not in the office'); return null; }
     if (Number(p.gen || 0) < this.generation(person)) return null;
-    const still = await this.stillMember(fam);
+    const still = ask ? await this.stillMember(fam) : 'yes';
     if (still === 'no') { this.revokeFamily(fam.id, 'left the organization'); return null; }
     if (still === 'unknown') return 'unknown';
     return { person, admin: this.o.cfg.admins.includes(person), family: fam.id, login: fam.login, ghid: fam.ghid, until: Number(p.exp) * 1000 };

@@ -37,8 +37,8 @@ export interface Kit {
 }
 
 /** A server in setup mode (no office.yaml), GitHub faked. With publicUrl the browser reaches it at that address. `play`:
- * a web build the office then serves at /play (the office in a browser). */
-export async function setupKit(o: { publicUrl?: string; downloadUrl?: string; fake?: FakeGithub; trustProxy?: boolean; clientIpHeader?: string; proxyHops?: number; play?: PlayBuild | null } = {}): Promise<Kit> {
+ * a web build the office then serves at /play (the office in a browser); `world`: the Tower's, at /world. */
+export async function setupKit(o: { publicUrl?: string; downloadUrl?: string; fake?: FakeGithub; trustProxy?: boolean; clientIpHeader?: string; proxyHops?: number; play?: PlayBuild | null; world?: PlayBuild | null } = {}): Promise<Kit> {
   const fake = o.fake || new FakeGithub();
   if (!fake.server) await fake.start();
   const dataDir = mkdtempSync(join(tmpdir(), 'office-onboarding-'));
@@ -46,8 +46,8 @@ export async function setupKit(o: { publicUrl?: string; downloadUrl?: string; fa
   let srv: Served | null = null;
   const setup = createSetup({
     dataDir, publicUrl: o.publicUrl, githubWeb: fake.web, githubApi: fake.api, downloadUrl: o.downloadUrl,
-    trustProxy: o.trustProxy, clientIpHeader: o.clientIpHeader, proxyHops: o.proxyHops, play: !!o.play,
-    onDone: (file) => { office = new Office(loadConfig(file), { dataDir }); srv!.use(setup.withDonePage(officeApp(office, { play: o.play }))); },
+    trustProxy: o.trustProxy, clientIpHeader: o.clientIpHeader, proxyHops: o.proxyHops, play: !!o.play, world: !!o.world,
+    onDone: (file) => { office = new Office(loadConfig(file), { dataDir }); srv!.use(setup.withDonePage(officeApp(office, { play: o.play, world: o.world }))); },
   });
   srv = await serve(setup.app, { port: 0, host: '127.0.0.1' });
   const browser = new Browser();
@@ -110,8 +110,8 @@ export async function walkSetup(k: Kit, o: { name?: string; timezone?: string; a
 
 /** An office made straight from an installed GitHub App (as setup leaves it), on a listening server. publicUrl: false
  * for none, a string for an address other than the server's own (a Browser's hosts maps it to the server). `server`
- * and `office`: more of office.yaml's sections; `play`: a web build the office serves at /play. */
-export async function appOffice(o: { people?: Array<Record<string, unknown>>; auth?: Record<string, unknown>; publicUrl?: boolean | string; fake?: FakeGithub; server?: Record<string, unknown>; office?: Record<string, unknown>; play?: PlayBuild | null } = {}): Promise<Kit> {
+ * and `office`: more of office.yaml's sections; `play`: a web build the office serves at /play, `world` at /world. */
+export async function appOffice(o: { people?: Array<Record<string, unknown>>; auth?: Record<string, unknown>; publicUrl?: boolean | string; fake?: FakeGithub; server?: Record<string, unknown>; office?: Record<string, unknown>; play?: PlayBuild | null; world?: PlayBuild | null } = {}): Promise<Kit> {
   const fake = o.fake || new FakeGithub();
   if (!fake.server) await fake.start();
   const srv = await serve(nothing, { port: 0, host: '127.0.0.1' });
@@ -143,7 +143,7 @@ export async function appOffice(o: { people?: Array<Record<string, unknown>>; au
     const path = join(dataDir, 'office.yaml');
     writeFileSync(path, YAML.stringify(cfg));
     office = new Office(loadConfig(path), { dataDir });
-    const app = officeApp(office, { play: o.play });
+    const app = officeApp(office, { play: o.play, world: o.world });
     live = app.live;
     srv.use(app);
   } catch (e) { await stop(); throw e; } // a bad config must not leave servers running

@@ -21,6 +21,7 @@
 | Office Feed spec | `spec/` | the contract: snapshot, actions, live messages, discovery, pack manifest |
 | Office Server | `server/` | connectors, rules engine, identity, auth, privacy filter, feed builder, live hub, admin page |
 | Office Client | `client/` | the 3D office, UI panels, sign-in, live updates; draws only what the feed says |
+| The Tower | `web/` | the office as a page in the browser, served by the Office Server at `/world`; draws only what the feed says |
 | Content packs | `packs/` | characters, office layouts with baked light, furniture, shop items (data only) |
 | Docs | `docs/` | self-hosting, connector plugins, the character and item kits |
 

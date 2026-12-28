@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +54,31 @@ test('a fast, real answer by the person asked pays them; others, short or late a
   clock.add(20 * MIN);
   await b.reply(as('bob'), t2.id, { body: 'It uses the system font stack, the same as the rest of the site.' });
   assert.deepEqual(paid(office, 'bob', 'fast_answer'), [2], 'still one');
+  office.close();
+});
+
+test('an ask in the feed names the people it asks; asks from before they had targets are not told again', async () => {
+  const { office, clock } = testOffice({}, '2026-12-02T10:00:00Z');
+  const b = new Board(office);
+  await b.post(as('alice'), { title: 'Which colour for the lift?', body: 'Red or blue? @carol may know too.', ask: ['bob'] });
+  await b.post(as('alice'), { title: 'The lift is red now' });
+  const events = (person: string) => snapshot({ office, viewer: { person, member: true, admin: false }, base: BASE, now: office.now() }).events as Array<Record<string, any>>;
+  for (const person of ['alice', 'bob', 'carol']) {
+    assert.deepEqual(events(person).filter((e) => e.kind === 'ask').map((e) => [e.actor, e.targets]), [['alice', ['bob']]], 'the people on its list, and nobody whom its text only names');
+    assert.deepEqual(events(person).filter((e) => e.kind === 'post').map((e) => e.targets), [undefined], 'a thread that asks nobody');
+  }
+  // an office from before: its asks have no targets, and the hash of an event without them
+  const [row] = kinds(office, 'ask'), was = JSON.stringify([row.kind, row.at, row.actor, undefined, JSON.parse(String(row.subject)), row.text, row.scope, JSON.parse(String(row.data))]);
+  assert.equal(row.hash, createHash('sha1').update(was).digest('hex'));
+  office.store.run('UPDATE events SET targets = NULL WHERE id = ?', String(row.id));
+  const told: string[] = [], stop = office.onChange((c) => { for (const e of c.events) told.push(e.id); });
+  clock.add(MIN);
+  await office.syncSource('board');
+  assert.deepEqual(told, [], 'nobody hears of the old ask again');
+  await b.post(as('bob'), { title: 'And the doors?', ask: ['alice'] });
+  assert.deepEqual(told.length, 1, 'a new one is told');
+  assert.deepEqual(JSON.parse(String(kinds(office, 'ask')[1].targets)), ['alice']);
+  stop();
   office.close();
 });
 

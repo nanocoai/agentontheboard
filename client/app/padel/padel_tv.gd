@@ -75,7 +75,7 @@ func _process(_delta: float) -> void:
 
 ## The champion's line on the board: "👑 <name> · champion", the name isolated (WorldWords.name_in).
 static func champ_line(id: String) -> String:
-	return WorldWords.sentence("👑 %s · champion" % WorldWords.name_in(PadelOffice.who(id)))
+	return WorldWords.sentence(Hebrew.say("👑 %s · champion") % WorldWords.name_in(PadelOffice.who(id)))
 
 
 ## The board's text, for tests: the title, the champion and the lines.

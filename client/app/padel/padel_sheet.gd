@@ -86,8 +86,8 @@ func build() -> void:
 	# send
 	var can_send := not me.is_empty() and my_n == 0 and not pick.is_empty() and (bet > 0 or friendly) and not PadelOffice.busy(me) \
 		and OfficeActions.can("challenge")
-	var label := WorldWords.sentence("Send challenge to %s 🎾" % WorldWords.name_in(PadelOffice.who(pick))) if not pick.is_empty() else \
-		("Answer %s first" % PadelOffice.plural(my_n, "wait") if my_n > 0 else "Pick an opponent")
+	var label := WorldWords.sentence(Hebrew.say("Send challenge to %s 🎾") % WorldWords.name_in(PadelOffice.who(pick))) if not pick.is_empty() else \
+		(Hebrew.say("Answer %s first") % PadelOffice.plural(my_n, "wait") if my_n > 0 else "Pick an opponent")
 	# the game asked for while the people load (the office's or a club's) waits for them (main.gd): the sheet says so
 	if hud != null and hud.game_waits:
 		var waits := _note("⏳  " + Hud.GAME_WAITS, false)
@@ -167,16 +167,16 @@ static func bet_text(coins: int, other: String) -> String:
 	var theirs := int(Feed.score(other).get("coins", 0))
 	var friendly := PadelOffice.friendly()
 	if coins > 0 or not (friendly or WorldWords.is_club()):
-		var pot := "Pot %d %s" % [coins * 2, Ui.coin_symbol()]
+		var pot := Hebrew.say("Pot %d %s") % [coins * 2, Ui.coin_symbol()]
 		if not other.is_empty():
-			pot += " · %s has %s" % [them, Ui.coins(theirs)]
-		return WorldWords.sentence(pot + " · the winner takes it all")
-	var says := "A friendly game: nobody pays. " if friendly else ""
+			pot += Hebrew.say(" · %s has %s") % [them, Ui.coins(theirs)]
+		return WorldWords.sentence(pot + Hebrew.say(" · the winner takes it all"))
+	var says := Hebrew.say("A friendly game: nobody pays. ") if friendly else ""
 	if int(Feed.score(OfficeActions.me()).get("coins", 0)) < least_bet():
-		return says + "Bets start at %s%s" % [Ui.coins(least_bet()), ": your activity earns coins." if WorldWords.is_club() else "."]
+		return says + Hebrew.say("Bets start at %s%s") % [Ui.coins(least_bet()), Hebrew.say(": your activity earns coins.") if WorldWords.is_club() else "."]
 	if not other.is_empty() and theirs < least_bet():
-		return WorldWords.sentence(says + "%s has %s, too few for a bet." % [them, Ui.coins(theirs)])
-	return says + "The result still counts."
+		return WorldWords.sentence(says + Hebrew.say("%s has %s, too few for a bet.") % [them, Ui.coins(theirs)])
+	return says + Hebrew.say("The result still counts.")
 
 
 ## The most a bet may be: what both players have.
@@ -195,7 +195,7 @@ static func rule_text(me: String, waits: int, coins: int, people: Array) -> Stri
 		return WorldWords.of("Clean-desk rule: you can challenge, and be challenged, only while nobody is waiting on you. Winner takes the pot. The loser owes one review of the winner's PR within %dh (+%d %s when done).", [
 			int(r.review_owed_hours), int(r.review_reward_coins), Ui.coin_symbol()])
 	if waits > 0:
-		return WorldWords.sentence("Answer %s first, then you can play." % _askers(me))
+		return WorldWords.sentence(Hebrew.say("Answer %s first, then you can play.") % _askers(me))
 	if coins > 0 and not people.is_empty():
 		return "Winner takes the pot, and the loser buys the winner a coffee ☕"
 	return ""
@@ -212,12 +212,12 @@ static func _askers(me: String) -> String:
 			names.append(n)
 	match names.size():
 		0:
-			return "what is waiting on you"
+			return Hebrew.say("what is waiting on you")
 		1:
 			return names[0]
 		2:
-			return "%s and %s" % [names[0], names[1]]
-	return "%s, %s and %d more" % [names[0], names[1], names.size() - 2]
+			return Hebrew.say("%s and %s") % [names[0], names[1]]
+	return Hebrew.say("%s, %s and %d more") % [names[0], names[1], names.size() - 2]
 
 
 ## Everyone who could be challenged (people, not agents, not the viewer): clean desks first, then the richest.
@@ -276,11 +276,11 @@ static func ghost_minutes(c: Dictionary) -> int:
 static func opponent_state(p: String) -> String:
 	var n := PadelOffice.waits_on(p)
 	if n > 0:
-		return "🔒 answer %s to unlock" % PadelOffice.plural(n, "wait")
+		return Hebrew.say("🔒 answer %s to unlock") % PadelOffice.plural(n, "wait")
 	if PadelOffice.busy(p):
-		return "🎾 in a challenge"
+		return Hebrew.say("🎾 in a challenge")
 	if too_poor(p):
-		return "too few coins for a bet"
+		return Hebrew.say("too few coins for a bet")
 	return WorldWords.of("✓ clean desk")
 
 
@@ -290,7 +290,7 @@ static func too_poor(p: String) -> bool:
 
 
 func _caption(text: String) -> Label:
-	var l := Ui.label(text.to_upper(), "Caption")
+	var l := Ui.label(Hebrew.say(text).to_upper(), "Caption")
 	return l
 
 
@@ -298,7 +298,7 @@ func _status(me: String, my_n: int, my_coins: int) -> Control:
 	if me.is_empty():
 		return _note(WorldWords.of("Sign in as a member of this office to play padel for coins. Practice is open to everyone."), false)
 	if my_n > 0:
-		var b := Ui.button("🔒 Answer %s to unlock padel\nSee what is waiting on you ›" % PadelOffice.plural(my_n, "wait"), "", func() -> void:
+		var b := Ui.button(Hebrew.say("🔒 Answer %s to unlock padel\nSee what is waiting on you ›") % PadelOffice.plural(my_n, "wait"), "", func() -> void:
 			hud.open_panel("waits"))
 		b.name = "Locked"
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -356,7 +356,7 @@ func _opponent_row(p: String) -> Control:
 	words.add_child(n)
 	var sub := WorldWords.of("%s's agent · %s", [WorldWords.name_in(PadelOffice.who(p)), Ui.coins(int(Feed.score(p).get("coins", 0)))])
 	if PadelOffice.away(p):
-		sub += " · 💤 away"
+		sub += Hebrew.say(" · 💤 away")
 	words.add_child(Ui.label(sub, "Small"))
 	row.add_child(words)
 	var st := Ui.label(opponent_state(p), "")
@@ -384,29 +384,29 @@ func _mine_row(c: Dictionary, me: String) -> Control:
 	var sub := ""
 	var buttons: Array = []
 	if not out:
-		line = WorldWords.sentence("🎾 %s challenged you · %s" % [WorldWords.name_in(PadelOffice.who(other)), stake])
+		line = WorldWords.sentence(Hebrew.say("🎾 %s challenged you · %s") % [WorldWords.name_in(PadelOffice.who(other)), stake])
 		if accepted:
 			sub = "Accepted: the match is on."
-			buttons.append([WorldWords.sentence("🔴 Play live vs %s" % WorldWords.name_in(PadelOffice.who(other))), "live", c])
+			buttons.append([WorldWords.sentence(Hebrew.say("🔴 Play live vs %s") % WorldWords.name_in(PadelOffice.who(other))), "live", c])
 			buttons.append([WorldWords.of("or play %s's AI", [WorldWords.name_in(PadelOffice.agent_name(other))]), "ai", c])
 		else:
 			buttons.append(["Accept & play live", "accept", c])
 			buttons.append(["Not now", "decline", c])
 	else:
 		var waited := Feed.now() - Feed.parse_time(String(c.get("at", "")))
-		var state := "accepted" if accepted else "sent " + PadelOffice.when(waited)
+		var state := Hebrew.pick("accepted", "אושר") if accepted else Hebrew.say("sent ") + PadelOffice.when(waited)
 		if PadelOffice.agent_name(other) == PadelOffice.who(other):   # no agent of their own yet: one name
-			line = WorldWords.sentence("🎾 You challenged %s · %s · %s" % [WorldWords.name_in(PadelOffice.who(other)), stake, state])
+			line = WorldWords.sentence(Hebrew.say("🎾 You challenged %s · %s · %s") % [WorldWords.name_in(PadelOffice.who(other)), stake, state])
 		else:
 			line = WorldWords.of("🎾 You challenged %s (%s) · %s · %s", [WorldWords.name_in(PadelOffice.who(other)),
 				WorldWords.name_in(PadelOffice.agent_name(other)), stake, state])
 		if PadelOffice.ghost_ok(c):
 			sub = WorldWords.of("%s Play %s's AI now: the result counts.", [
 				("%s is away." if PadelOffice.away(other) else "%s has not answered.") % WorldWords.name_in(PadelOffice.who(other)), WorldWords.name_in(PadelOffice.agent_name(other))])
-			buttons.append([WorldWords.sentence("👻 Ghost match vs %s" % WorldWords.name_in(PadelOffice.agent_name(other))), "ghost", c])
+			buttons.append([WorldWords.sentence(Hebrew.say("👻 Ghost match vs %s") % WorldWords.name_in(PadelOffice.agent_name(other))), "ghost", c])
 		elif accepted:
-			sub = WorldWords.sentence("%s accepted. Play each other live, each on your own screen:" % WorldWords.name_in(PadelOffice.who(other)))
-			buttons.append([WorldWords.sentence("🔴 Play live vs %s" % WorldWords.name_in(PadelOffice.who(other))), "live", c])
+			sub = WorldWords.sentence(Hebrew.say("%s accepted. Play each other live, each on your own screen:") % WorldWords.name_in(PadelOffice.who(other)))
+			buttons.append([WorldWords.sentence(Hebrew.say("🔴 Play live vs %s") % WorldWords.name_in(PadelOffice.who(other))), "live", c])
 		else:
 			sub = WorldWords.of("No answer from %s in %d min? Then you can play %s's AI in a ghost match: the result counts.", [
 				WorldWords.name_in(PadelOffice.who(other)), ghost_minutes(c), WorldWords.name_in(PadelOffice.agent_name(other))])
@@ -456,7 +456,7 @@ func _play(c: Dictionary, how: String) -> void:
 		"decline":
 			var res: Dictionary = await OfficeActions.send("decline", {"challenge": id})
 			if is_inside_tree():
-				hud.answer(res, WorldWords.sentence("Not now: %s hears it." % WorldWords.name_in(PadelOffice.who(String(c.get("from", ""))))))
+				hud.answer(res, WorldWords.sentence(Hebrew.say("Not now: %s hears it.") % WorldWords.name_in(PadelOffice.who(String(c.get("from", ""))))))
 		_:
 			_ask_game(PadelOffice.game_opts(c, me, how))
 
@@ -481,7 +481,7 @@ func _send() -> void:
 	if not is_inside_tree():
 		return
 	var what := PadelOffice.stake_text(stake)
-	hud.answer(res, WorldWords.sentence("Challenge sent to %s: %s." % [WorldWords.name_in(PadelOffice.who(vs)), what]))
+	hud.answer(res, WorldWords.sentence(Hebrew.say("Challenge sent to %s: %s.") % [WorldWords.name_in(PadelOffice.who(vs)), what]))
 	if res.get("ok", false):
 		pick = ""
 		_sent = true
