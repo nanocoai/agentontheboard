@@ -3,11 +3,13 @@
 // passes everything that belongs to the office on to an Office Server, so that page and office have one address as they
 // have in real life.
 //   PORT=4320 OFFICE=http://127.0.0.1:8080 node web/tools/serve.mjs      then http://localhost:4320/world/?as=alice
+// http://localhost:4320/tower/ is "Walk in" (demo/), as the web page has it: it needs no Office Server.
 import { createServer, request } from 'node:http'
-import { createReadStream, createWriteStream, statSync, mkdirSync } from 'node:fs'
+import { createReadStream, createWriteStream, readFileSync, statSync, mkdirSync } from 'node:fs'
 import { connect } from 'node:net'
 import { dirname, extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { page } from '../demo/page.mjs'
 const root = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), port = +(process.env.PORT ?? 4320), office = new URL(process.env.OFFICE ?? 'http://127.0.0.1:8080')
 export const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8' }
 const theirs = /^\/(v0|\.well-known|play|board|join|oauth|healthz|mcp|admin|packs)(\/|$|\?)/
@@ -24,9 +26,10 @@ const server = createServer((req, res) => {
   }
   // the page's address in real life is /world/<build>/: here the build is always the files as they are now
   if (file === '/world') return res.writeHead(302, { location: '/world/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') }).end(); if (file.startsWith('/world/')) file = file.slice(6)
+  if (file === '/tower/') return res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' }).end(page(readFileSync(join(root, 'public/index.html'), 'utf8'), { files: '/world/' }))
   // a tool that node reads too names the page's scripts by their place in the folders: ../../public/office/x.js
   if (file.startsWith('/public/')) file = file.slice(7)
-  for (const base of ['public', 'tools', 'work']) {
+  for (const base of file.startsWith('/demo/') ? ['.'] : ['public', 'tools', 'work']) {
     const at = join(root, base, file.endsWith('/') ? file + 'index.html' : file); if (!at.startsWith(join(root, base) + sep)) continue
     let info; try { info = statSync(at) } catch { continue } if (!info.isFile()) continue
     res.writeHead(200, { 'content-type': TYPES[extname(at)] ?? 'application/octet-stream', 'content-length': info.size, 'cache-control': 'no-cache' }); return void createReadStream(at).pipe(res)

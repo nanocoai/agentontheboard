@@ -3,7 +3,7 @@
 // buttons; "install_guide": opening the apps the first time, by each download that has a link; "worlds": the clubs and
 // their pictures; "worlds_open": the buttons to worlds_hub, or "By invitation for now" and no link to the hub), as
 // committed (the page has no trace of what is not out yet), and as the launch preview. Each build runs in a copy of
-// site/, with its own site.config.json.
+// site/, with its own site.config.json, and without "Walk in" (--no-tower), which has a test of its own.
 //   node --test site/test/build.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +12,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, sta
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliDecompressSync } from 'node:zlib';
 
 const SITE = dirname(dirname(fileURLToPath(import.meta.url)));
 const REPO = dirname(SITE);
@@ -20,17 +21,18 @@ const MEDIA = join(SITE, 'src', 'media');
 
 /** Builds a copy of the site with these config changes: { status, out (what the build printed), html, dir files, and
  * files: every path in the build, with / between folders }. The big films are links in the copy: the build only reads
- * them, and its own dist is gone with the folder. */
-function build(changes, args = [], { without } = {}) {
+ * them, and its own dist is gone with the folder (look(dist) sees it before). */
+function build(changes, args = [], { without, tower = false, look } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'office-site-'));
   try {
     cpSync(SITE, dir, { recursive: true, filter: (from) => from !== join(SITE, 'dist') && from !== join(SITE, 'dist-preview') && (!without || !from.endsWith(without)) });
     writeFileSync(join(dir, 'site.config.json'), JSON.stringify({ ...CONFIG, ...changes }, null, 2));
-    const r = spawnSync(process.execPath, [join(dir, 'build.mjs'), ...args], { cwd: dir, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [join(dir, 'build.mjs'), ...args, ...(tower ? [] : ['--no-tower'])], { cwd: dir, encoding: 'utf8', env: { ...process.env, OFFICE_WEB: join(REPO, 'web') } });
     const outDir = join(dir, args.includes('--launch-preview') ? 'dist-preview' : 'dist');
     const read = (f) => (existsSync(join(outDir, f)) ? readFileSync(join(outDir, f), 'utf8') : null);
     const html = r.status === 0 ? read('index.html') : '';
     const files = existsSync(outDir) ? readdirSync(outDir, { recursive: true }).map((f) => String(f).split(sep).join('/')).sort() : [];
+    if (look && r.status === 0) look(outDir);
     return { status: r.status, out: r.stdout + r.stderr, html, robots: read('robots.txt'), sitemap: read('sitemap.xml'), dist: existsSync(join(dir, 'dist')), files };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -238,6 +240,48 @@ test('worlds off: the page and its files are the same with or without a worlds_h
   assert.equal(other.html, plain.html);
   assert.deepEqual(other.files, plain.files);
   assert.match(other.out, /"worlds_open" is true, but "worlds" is false/);
+});
+
+test('"Walk in" is the first button and the last one, and under the red button is the real one; with the worlds open it is the second', () => {
+  const html = build(OFF).html;
+  const btn = (words, kind = 'btn') => new RegExp(`<a class="${kind}" href="tower/">${words}<svg`, 'g');
+  assert.equal((html.match(btn('Walk in')) || []).length, 2);
+  assert.match(section(html, 'launch'), btn('Press the real one'));
+  const first = /<div class="go">\s*<a class="btn" href="([^"]+)">/;
+  assert.equal(first.exec(html)[1], 'tower/');
+  const open = build({ ...OFF, worlds: true, worlds_open: true, worlds_hub: HUB }).html;
+  assert.equal(first.exec(open)[1], HUB);
+  assert.match(open, btn('Walk in', 'btn btn-line'));
+  assert.ok(section(html, 'faq').includes('No sign-in, and nothing you do there leaves your browser.'));
+});
+
+test('"Walk in": the Tower with the office that lives in its page, in a folder named after what is in it', () => {
+  const web = (p) => join(REPO, 'web', p);
+  const list = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => join(e.parentPath, e.name).slice(dir.length + 1).split(sep).join('/'));
+  const seen = build({}, [], { tower: true, look(dist) {
+    const [id, ...more] = readdirSync(join(dist, 'tower')).filter((n) => n !== 'index.html');
+    assert.match(id, /^[0-9a-f]{10}$/);
+    assert.deepEqual(more, []);
+    const from = [...list(web('public')).filter((f) => f !== 'index.html').map((f) => [f, web(`public/${f}`)]), ...list(web('demo')).filter((f) => !f.endsWith('.mjs')).map((f) => [`demo/${f}`, web(`demo/${f}`)])];
+    assert.deepEqual(list(join(dist, 'tower', id)).sort(), from.map(([f]) => f).sort(), 'the page\'s files and the office\'s, and nothing else');
+    let raw = 0, packed = 0;
+    for (const [f, file] of from) {
+      const was = readFileSync(file), is = readFileSync(join(dist, 'tower', id, f));
+      if (f.endsWith('.bin')) { raw += was.length; packed += is.length; assert.ok(brotliDecompressSync(is).equals(was), f); } else assert.ok(is.equals(was), f);
+    }
+    assert.ok(packed < raw * 0.45, `the light is stored small: ${packed} of ${raw} bytes`);
+    const html = readFileSync(join(dist, 'tower', 'index.html'), 'utf8');
+    assert.ok(html.includes(`src="/tower/${id}/demo/start.js"`) && html.includes(`"three": "/tower/${id}/vendor/three/build/three.webgpu.js"`));
+    assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.ok(html.includes(`<link rel="canonical" href="${CONFIG.site_url}/tower/">`) && html.includes(`content="${CONFIG.site_url}/media/og.jpg"`));
+    // what Vercel is told: keep what lies in the folder, the packed files are Brotli, and an old page gets today's files
+    const { headers, rewrites } = JSON.parse(readFileSync(join(dist, 'vercel.json'), 'utf8'));
+    assert.deepEqual(headers.map((h) => [h.source, h.headers.map((x) => `${x.key}: ${x.value}`).join()]), [['/tower/:build([0-9a-f]{10})/(.*)', 'Cache-Control: public, max-age=31536000, immutable'], ['/tower/(.*)\\.bin', 'Content-Encoding: br']]);
+    assert.deepEqual(rewrites, [{ source: '/tower/:build([0-9a-f]{10})/:path*', destination: `/tower/${id}/:path*` }]);
+  } });
+  assert.equal(seen.status, 0, seen.out);
+  const listed = build({ listed: true }, [], { tower: true });
+  assert.ok(listed.sitemap.includes(`<loc>${CONFIG.site_url}/tower/</loc>`));
 });
 
 test('the worlds open with no worlds_hub, or one that is not https, stops the build; not open yet, it needs none', () => {

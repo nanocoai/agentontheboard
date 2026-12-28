@@ -107,6 +107,7 @@ describe('what others wrote', () => {
 })
 
 describe('small things', () => {
+  it('gives only the small field at the foot of a panel the width of what is left there', () => { const css = readFileSync(new URL('../public/screens/panels.css', import.meta.url), 'utf8'), rules = [...css.matchAll(/([^{}]*(?:textarea|input)[^{}]*)\{([^}]*)\}/g)].filter(([, , what]) => /(?:^|;)\s*width:\s*0\b/.test(what)); assert.ok(rules.length); for (const [, who] of rules) assert.match(who.trim(), /^\.foot /) })
   it('knows which parts of the market an office has', () => {
     const all = { shop: { catalog: [{}], upgrades: [{}] }, collectibles: { cards: [{}] }, rooms: [{}] }, off = f => stalls({ ...all, office: { features: f } })
     assert.deepEqual(stalls(all), ['things', 'cards', 'upgrades', 'rooms']); assert.deepEqual(off({ shop: false }), ['cards', 'rooms']); assert.deepEqual(off({ shop: true, collectibles: false, focus_rooms: false }), ['things', 'upgrades']); assert.deepEqual(off({ shop: false, collectibles: false, focus_rooms: false }), [])

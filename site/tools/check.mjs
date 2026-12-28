@@ -233,8 +233,8 @@ async function tab(chrome, o) {
 const PART = 8000;
 // While a tall page is taken in parts, sticky things stay where they are in the page (else each part shows them
 // again at its top, over what is there). The page keeps its layout: a sticky box takes its place in the flow anyway.
-const STICKY_OFF = `(() => { for (const e of document.querySelectorAll('body *')) if (getComputedStyle(e).position === 'sticky') { e.dataset.ckSticky = e.style.position; e.style.position = 'static'; } return true; })()`;
-const STICKY_ON = `(() => { for (const e of document.querySelectorAll('[data-ck-sticky]')) { e.style.position = e.dataset.ckSticky; delete e.dataset.ckSticky; } return true; })()`;
+const STICKY_OFF = `(() => { for (const e of document.querySelectorAll('body *')) if (getComputedStyle(e).position === 'sticky') { e.dataset.ckSticky = e.style.position; e.dataset.ckInset = e.style.inset; e.style.position = 'relative'; e.style.inset = 'auto'; } return true; })()`;
+const STICKY_ON = `(() => { for (const e of document.querySelectorAll('[data-ck-sticky]')) { e.style.position = e.dataset.ckSticky; e.style.inset = e.dataset.ckInset; delete e.dataset.ckSticky; delete e.dataset.ckInset; } return true; })()`;
 
 // Scrolls the whole page in steps, so lazy pictures load, then waits for them and goes back to the top.
 const SCROLL = `(async () => { const step = innerHeight * 0.8;

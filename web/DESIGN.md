@@ -59,6 +59,22 @@ Rules that never bend:
 
 One can be anybody there (`?as=`).
 
+## An office without a server (`demo/`, "Walk in")
+
+The web site lets everybody walk in: the same page, with an office that lives in it. `demo/office.js` stands where the
+server stands (`new Link({ fetch: office.fetch, WebSocket: office.WebSocket })`), so the tower is the real one and knows of
+nothing. It answers with the server's own rules, points, shops and refusals (`demo/house.js`, written from a real office
+by `tools/demo-house.mjs`; run it again after a change of `server/rules/default.yaml`), and its people and what they
+work on are in `demo/folk.js`.
+
+- Its story: a colleague asks the visitor, the answer fills the tank, the button flies. Whatever one answers, and also
+  when one does not, the tank gets full. After that the office goes on by itself.
+- `demo/sign.js`: the small sign that says that this office is made up, and what it says after the first flight.
+- `demo/page.mjs` makes the page out of `public/index.html`. Its security rule lets it load from its own address only.
+- `site/build.mjs` builds it into the site. http://localhost:4320/tower/ shows it from the page server above; `?calm`
+  leaves the story and the life out, for pictures, and `?look` gives the office to the console (`demoOffice`).
+- `test/demo.test.mjs` holds it against `spec/v0/feed.schema.json` and plays every way through the story.
+
 ## The line to the office (`public/link/link.js`)
 
     link.feed                       the newest snapshot (spec/v0/feed.schema.json), always whole: people, presence, events, waits,

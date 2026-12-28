@@ -1,14 +1,14 @@
 # Builds the site (site/build.mjs) with the "Host your office" section off, as the config has it, and on, and checks
-# both pages (site/test/build.test.mjs). It uploads nothing: the site is published by hand at the launch. No
-# dependencies, no secrets.
+# both pages, and once with "Walk in", the Tower itself from web/ (site/test/build.test.mjs). It uploads nothing: the site is
+# published by hand. No dependencies, no secrets.
 name: site
 
 on:
   push:
     branches: ["main", "office-native"]
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "web/public/**", "web/demo/**", ".github/workflows/site.yml"]
   pull_request:
-    paths: ["site/**", ".github/workflows/site.yml"]
+    paths: ["site/**", "web/public/**", "web/demo/**", ".github/workflows/site.yml"]
 
 permissions:
   contents: read

@@ -4,6 +4,7 @@
 //   node site/build.mjs                    build into site/dist
 //   node site/build.mjs --serve            build, then serve site/dist on http://127.0.0.1:8484 (--port <n>)
 //   node site/build.mjs --launch-preview   build the launch's state into site/dist-preview (with --serve: serve it)
+//   node site/build.mjs --no-tower         the page alone, without "Walk in": quicker, for its tests
 // Templates in src/*.html: {{key}} or {{key.sub}} puts a value in (HTML-escaped), {{{key}}} puts in a snippet this
 // script makes (never config text), and {{#if key}} ... {{else}} ... {{/if}} keeps one side (they may nest).
 // An empty value counts as not set: a download that is not set shows "coming soon", an empty repo sends its links
@@ -17,14 +18,20 @@
 // docs/install-apps.md) shows each platform's steps only once its download has a link: none while "coming soon".
 // --launch-preview turns them all on, with "listed" and stand-in links for the downloads and the hub that the config
 // does not have, and never touches site/dist or the config: a look at the launch's page before the launch.
+// "Walk in" (dist/tower/): the Tower itself, from web/public, with the made-up office of web/demo that lives in its page. Its
+// files lie in a folder named after what is in them, so a browser may keep them for good. The light and the models (.bin) are
+// stored compressed (Brotli), because a host does not compress them by itself: dist/vercel.json says so to Vercel, and
+// another host has to send "Content-Encoding: br" with them (site/README.md, Publish).
 import { createHash } from 'node:crypto';
 import { closeSync, cpSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, normalize, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { brotliCompressSync, constants as zlib, createBrotliDecompress } from 'node:zlib';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, 'src');
+const WEB = process.env.OFFICE_WEB || join(HERE, '..', 'web');   // the Tower: another folder only in the build's own test
 
 const PLATFORMS = [
   { id: 'mac', name: 'Mac' },
@@ -214,7 +221,36 @@ function render(tpl, v) {
   return out;
 }
 
-function build(cfg, dist, preview) {
+// "Walk in": see the top of this file. Returns the folder's name.
+async function tower(cfg, dist) {
+  const { page } = await import(pathToFileURL(join(WEB, 'demo', 'page.mjs')).href);
+  const under = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.'))
+    .map((e) => join(e.parentPath, e.name)).map((file) => [relative(dir, file).split(sep).join('/'), file]);
+  const files = [...under(join(WEB, 'public')).filter(([name]) => name !== 'index.html'),
+    ...under(join(WEB, 'demo')).filter(([name]) => !name.endsWith('.mjs')).map(([name, file]) => [`demo/${name}`, file])]
+    .sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, file]) => [name, readFileSync(file)]);
+  const all = createHash('sha256');
+  for (const [name, bytes] of files) all.update(`${name}\0${bytes.length}\0`).update(bytes);
+  const id = all.digest('hex').slice(0, 10);
+  for (const [name, bytes] of files) {
+    const to = join(dist, 'tower', id, name);
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, PACKED.test(name) ? brotliCompressSync(bytes, { params: { [zlib.BROTLI_PARAM_QUALITY]: 9, [zlib.BROTLI_PARAM_SIZE_HINT]: bytes.length } }) : bytes);
+  }
+  writeFileSync(join(dist, 'tower', 'index.html'), page(readFileSync(join(WEB, 'public', 'index.html'), 'utf8'), {
+    files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/tower/`, image: cfg.site_url && `${cfg.site_url}/media/og.jpg`, listed: Boolean(cfg.site_url && cfg.listed) }));
+  // Vercel reads this from the folder it publishes. A page that was open before asks for the files of its own build: it
+  // gets today's, not nothing.
+  writeFileSync(join(dist, 'vercel.json'), `${JSON.stringify({
+    headers: [{ source: '/tower/:build([0-9a-f]{10})/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: '/tower/(.*)\\.bin', headers: [{ key: 'Content-Encoding', value: 'br' }] }],
+    rewrites: [{ source: '/tower/:build([0-9a-f]{10})/:path*', destination: `/tower/${id}/:path*` }],
+  }, null, 2)}\n`);
+  return id;
+}
+const PACKED = /\.bin$/;
+
+async function build(cfg, dist, preview, { alone = false } = {}) {
   const v = values(cfg, preview);
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist, { recursive: true });
@@ -226,12 +262,13 @@ function build(cfg, dist, preview) {
     if (e.isFile() && e.name.endsWith('.html')) writeFileSync(join(dist, e.name), render(readFileSync(from, 'utf8'), v));
     else cpSync(from, join(dist, e.name), { recursive: true, filter: keep });
   }
+  if (!alone) await tower(cfg, dist);
   const listed = Boolean(cfg.site_url && cfg.listed);
   writeFileSync(join(dist, 'robots.txt'), listed
     ? `User-agent: *\nAllow: /\nSitemap: ${cfg.site_url}/sitemap.xml\n`
     : 'User-agent: *\nDisallow: /\n');
   if (listed) {
-    writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(cfg.site_url)}/</loc></url></urlset>\n`);
+    writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(cfg.site_url)}/</loc></url>${alone ? '' : `<url><loc>${esc(cfg.site_url)}/tower/</loc></url>`}</urlset>\n`);
   }
   let bytes = 0;
   const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(join(d, e.name)) : (bytes += statSync(join(d, e.name)).size)));
@@ -288,6 +325,11 @@ function serve(dist, port) {
       res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${size}`, 'accept-ranges': 'bytes' });
       return createReadStream(file, { start, end }).pipe(res);
     }
+    if (path.startsWith('/tower/') && PACKED.test(path)) {   // stored compressed (tower() above)
+      const br = /\bbr\b/.test(req.headers['accept-encoding'] || '');
+      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', ...(br && { 'content-encoding': 'br', 'content-length': size }) });
+      return br ? createReadStream(file).pipe(res) : createReadStream(file).pipe(createBrotliDecompress()).pipe(res);
+    }
     res.writeHead(200, { 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes', 'cache-control': 'no-store' });
     if (req.method === 'HEAD') return res.end();
     createReadStream(file).pipe(res);
@@ -307,7 +349,7 @@ if (args.includes('--launch-preview')) {
 }
 const cfg = readConfig(preview ? preview.raw : raw);
 const dist = join(HERE, preview ? 'dist-preview' : 'dist');
-build(cfg, dist, preview);
+await build(cfg, dist, preview, { alone: args.includes('--no-tower') });
 if (args.includes('--serve')) {
   const i = args.indexOf('--port');
   serve(dist, i >= 0 ? Number(args[i + 1]) : 8484);

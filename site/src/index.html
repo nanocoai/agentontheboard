@@ -45,6 +45,7 @@
       <a href="#run">Run it</a>
       <a href="#faq">FAQ</a>
       <a class="nav-source" href="{{links.repo}}">Source code</a>
+      <a class="nav-go" href="tower/">Walk in</a>
     </nav>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
@@ -60,12 +61,12 @@
       Finished work fills the rocket. Then you all take off together.</p>
     <div class="go">
       {{#if worlds_open}}<a class="btn" href="{{worlds_hub}}">Open your office</a>
-      <a class="btn btn-line" href="#run">Run your own server</a>{{else}}<a class="btn" href="#run">Run your own office</a>
-      <a class="btn btn-line" href="#launch">See it take off</a>{{/if}}
+      <a class="btn btn-line" href="tower/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>{{else}}<a class="btn" href="tower/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="btn btn-line" href="#run">Run your own office</a>{{/if}}
     </div>
     <ul class="hero-foot" aria-label="In short">
-      <li>Open source, Apache-2.0</li>
-      <li>On your own server</li>
+      <li>No sign-in to look around</li>
+      <li>Open source, on your own server</li>
       {{#if made_by.url}}<li>Created by the <a href="{{made_by.url}}">{{made_by.name}} team</a></li>{{/if}}
     </ul>
   </div>
@@ -139,6 +140,7 @@
     <p class="count" id="count" aria-hidden="true"></p>
     <button class="press" id="press" type="button" hidden><span class="press-spot" aria-hidden="true"></span><span class="press-word">Press it</span></button>
   </div>
+  <p class="wrap real"><a class="btn" href="tower/">Press the real one<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a> <span>The tower opens in your browser, with a made-up office. Somebody waits at your desk already.</span></p>
 </section>
 
 <section class="part" id="places" aria-labelledby="places-title">
@@ -376,8 +378,10 @@ docker compose -f server/compose.yaml up --build
       </details>
       <details>
         <summary>Can I look around before we set anything up?</summary>
-        <p>Yes. The three lines above start a test office on your own computer, with made-up people and no sign-in. You can be
-          anybody in it, so the board is off there. It is on in your own office.</p>
+        <p>Yes. <a href="tower/">Walk in</a>: the real tower opens in your browser, with a made-up office that lives in the page.
+          No sign-in, and nothing you do there leaves your browser. To walk around in it with others, start a test office on
+          your own computer with the three lines above. You can be anybody in it, so the board is off there. It is on in your
+          own office.</p>
       </details>
       <details>
         <summary>Which tools can it read?</summary>
@@ -399,7 +403,7 @@ docker compose -f server/compose.yaml up --build
       <details>
         <summary>Will it run on my laptop?</summary>
         <p>It needs a browser with WebGPU or WebGL 2, which every current browser has. On a phone or a slow computer it
-          draws less, by itself.</p>
+          draws less, by itself. <a href="tower/">Walk in</a>, and you know.</p>
       </details>
       <details>
         <summary>Can we use it at work?</summary>
@@ -416,8 +420,8 @@ docker compose -f server/compose.yaml up --build
     <h2 id="final-title">The desks are ready.</h2>
     <div class="go">
       {{#if worlds_open}}<a class="btn" href="{{worlds_hub}}">Open your office</a>
-      <a class="btn btn-line" href="#run">Run your own server</a>{{else}}<a class="btn" href="#run">Run your own office</a>
-      <a class="btn btn-line" href="{{links.repo}}"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>The source code</a>{{/if}}
+      <a class="btn btn-line" href="#run">Run your own server</a>{{else}}<a class="btn" href="tower/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="btn btn-line" href="#run">Run your own office</a>{{/if}}
     </div>
   </div>
 </section>
@@ -432,7 +436,7 @@ docker compose -f server/compose.yaml up --build
     </div>
     <nav aria-label="The game">
       <h2>The game</h2>
-      <a href="#office">The tower</a><a href="#fuel">The tank</a><a href="#launch">The launch</a><a href="#places">The flights</a><a href="#shops">The shops</a>{{#if worlds}}<a href="#worlds">Clubs</a>{{/if}}
+      <a href="tower/">Walk in</a><a href="#office">The tower</a><a href="#fuel">The tank</a><a href="#launch">The launch</a><a href="#places">The flights</a><a href="#shops">The shops</a>{{#if worlds}}<a href="#worlds">Clubs</a>{{/if}}
     </nav>
     <nav aria-label="Run it">
       <h2>Run it</h2>

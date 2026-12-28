@@ -1,8 +1,8 @@
 # The Agent Office site
 
-The public web page for Agent Office: one static page, built from `src/` and `site.config.json` by `build.mjs`.
-It has no dependencies, no trackers or analytics, and no remote fonts or scripts. After a build, everything the
-page needs is in `dist/`.
+The public web page for Agent Office: one static page, built from `src/` and `site.config.json` by `build.mjs`, and
+"Walk in", the Tower itself with a made-up office in it (below). It has no dependencies, no trackers or analytics, and
+no remote fonts or scripts. After a build, everything is in `dist/`.
 
 ## Look at it on your computer
 
@@ -23,6 +23,20 @@ It builds into `site/dist-preview/` (never `site/dist/`) with `listed`, `hosting
 `worlds_open` on, and stand-in links (`https://example.com/placeholder/...`) for the links the config
 does not have yet: the Mac and Windows downloads (and the hub, while `worlds_hub` is empty). A yellow bar at the top
 says that it is a preview.
+
+## "Walk in"
+
+`dist/tower/` is the Tower from `web/public`, with an office that lives in its page (`web/demo`): no server, no sign-in,
+and nothing one does there leaves the browser. A colleague waits at the visitor's desk, the answer brings the last
+litres, and the red button works. `web/DESIGN.md` says how that office is made.
+
+- `build.mjs` puts its files in a folder named after what is in them (`dist/tower/<build id>/`), so a browser may keep
+  them for good. `dist/tower/index.html` names that folder.
+- The light and the models (`.bin`) are stored compressed with Brotli, because hosts do not compress such files by
+  themselves: 49 MB become 15 MB, and a visit loads about 2 MB of them. See Publish for the header they need.
+- It makes a build a few seconds longer: `--no-tower` builds the page alone. `OFFICE_WEB=<folder>` takes another `web/`.
+- To work on it: `PORT=4360 node web/tools/serve.mjs`, then http://localhost:4360/tower/ shows the files as they are,
+  without a build.
 
 ## Check it
 
@@ -64,8 +78,8 @@ Check the page as the config has it, and with the switches it will have next: th
 | `install_guide` | Nothing on how to open the apps the first time. | (It is `true`.) "Nothing to install." shows how to open the unsigned apps the first time, with the words of `docs/install-apps.md` for the download area (copied into `src/index.html`: keep them the same; the build test compares their buttons and order), and "How to install" by the downloads leads there. Each platform's steps show only once its download has a link (`downloads.mac`, `downloads.windows`), so the page has no steps while the apps are "coming soon" |
 
 `node site/build.mjs` lists the keys that are still empty, and says what `worlds` and `worlds_open` show.
-`node --test site/test/build.test.mjs` builds copies of the site with the switches off and on, and the launch
-preview, and checks each page. It also compares the page with the game: the points with `server/rules/default.yaml`,
+`node --test site/test/build.test.mjs` builds copies of the site with the switches off and on, the launch
+preview and "Walk in", and checks each page. It also compares the page with the game: the points with `server/rules/default.yaml`,
 the postcards with the game's places, the install steps with `docs/install-apps.md` (CI: `.github/workflows/site.yml`).
 
 ## Publish
@@ -77,7 +91,16 @@ will publish works too). A link to a missing file, folder or heading fails the c
 
 Run `node site/build.mjs`, then upload `site/dist/` to any static host. The links to `style.css` and `site.js`
 carry a hash of the file, so those two files (and `media/`) can be cached for a long time. Keep the cache time
-of `index.html` short.
+of `index.html` and `tower/index.html` short.
+
+"Walk in" asks two things of the host. Vercel reads them from `dist/vercel.json`, which the build writes; another host
+needs the same rules:
+
+- `/tower/**.bin` goes out with `Content-Encoding: br`. Without it the tower does not open.
+- A page that was open before a new upload still asks for the files of its own folder: send it the same file from
+  today's folder. Everything in such a folder can be cached for good.
+
+After an upload, open `/tower/` once: it is the quickest way to see that both work.
 
 ## The films
 

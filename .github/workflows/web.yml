@@ -5,9 +5,9 @@ name: the tower
 on:
   push:
     branches: ["main", "office-native"]
-    paths: ["web/**", "server/src/page-files.ts", "spec/v0/feed.schema.json", ".github/workflows/web.yml"]
+    paths: ["web/**", "server/src/page-files.ts", "server/rules/default.yaml", "spec/v0/feed.schema.json", ".github/workflows/web.yml"]
   pull_request:
-    paths: ["web/**", "server/src/page-files.ts", "spec/v0/feed.schema.json", ".github/workflows/web.yml"]
+    paths: ["web/**", "server/src/page-files.ts", "server/rules/default.yaml", "spec/v0/feed.schema.json", ".github/workflows/web.yml"]
 
 permissions:
   contents: read
