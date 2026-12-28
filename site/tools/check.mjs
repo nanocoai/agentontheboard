@@ -504,7 +504,8 @@ async function main() {
     // with motion: each video that plays by itself has a pause button, which stops it and plays it again (driven
     // from here: a page's own timers can be slowed down)
     report.pause = await (async () => {
-      const own = (v) => `(${v}.closest('.window') || ${v}.parentElement).querySelector('button.vid-toggle')`;
+      // in the film's corner, or right after a film that fades out at its edges
+      const own = (v) => `(${v}.closest('.film').querySelector('button.vid-toggle') || ${v}.closest('.film').parentElement.querySelector(':scope > .film + button.vid-toggle'))`;
       const vids = await d.t.eval(`[...document.querySelectorAll('video[data-autoplay]')].map((v) => ({ button: !!${own('v')}, controls: v.controls }))`);
       const out = { videos: vids.length, withButton: vids.filter((v) => v.button).length, played: false, stopped: false, again: false };
       const i = vids.findIndex((v) => v.button && !v.controls);
@@ -515,7 +516,7 @@ async function main() {
       out.played = await wait(`!${V}.paused`, 6000);
       await d.t.eval(`${B}.click(), true`);
       await sleep(900);
-      out.stopped = await d.t.eval(`${V}.paused && ${B}.getAttribute('aria-label') === 'Play the video'`);
+      out.stopped = await d.t.eval(`${V}.paused && ${B}.getAttribute('aria-label') === 'Play the film'`);
       await d.t.eval(`${B}.click(), true`);
       out.again = await wait(`!${V}.paused`, 4000);
       await d.t.eval('scrollTo(0, 0), true');

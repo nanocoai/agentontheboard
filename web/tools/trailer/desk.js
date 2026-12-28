@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+// somebody waits for you, walks over with the hourglass, you say yes, a high-five. The eye goes round the two: first the one who asks, then your joy
+try { await ready(); const tall = Wd < Hd, name = 'desk' + (tall ? '-tall' : ''); tell(); const pl = S.desk('ada').place, seat = [0.75, 2.45], beside = S.beside.bind(S); S.beside = id => id === 'ada' ? [seat, [2.2, 3.1]] : beside(id)
+  const f = pl.floor * 4.2, ol = Math.hypot(7.03, 4.92), ow = [7.03 / ol, 4.92 / ol], side = [-ow[1], ow[0]], ben = [7.03, 4.92], ada = [ben[0] + side[0] * 1.5, ben[1] + side[1] * 1.5], mid = [(ben[0] + ada[0]) / 2, (ben[1] + ada[1]) / 2], face = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1])
+  game.office.waits.answer = async () => ({ ok: true, coins: 3 }); waits([wait('ben', 'Shall we ship it today?')]); step(2); const q = S.queue[0], p = q.p, stand = () => { me.mode = 'walk'; me.floor = pl.floor; me.pos.set(ada[0], f, ada[1]); me.speed = 0; me.turn = face(ada, [p.at.x, p.at.z]) }; if (p.visit) p.visit.turn = face(ben, ada)
+  stand(); let n = 0; while (p.trip && p.at.distanceTo(me.pos) > 4.4 && n < 4000) { step(1); stand(); n++ } out.push('waited ' + (n / 60).toFixed(1)); me.robot.feel('wonder', 4)
+  const T = 8.4, at0 = Math.atan2(-ow[1], -ow[0]); let t = 0, said = false; camera(() => { const k = smooth(t, 2.6, 6.4), a = at0 + mix(0.2, -0.36, k), r = (tall ? 5.8 : 4.5) - 0.5 * smooth(t, 0, 4), m = [mid[0], mid[1]]; return [[m[0] + C(a) * r, f + 1.42, m[1] + N(a) * r], [m[0], f + (tall ? 1.05 : 1.0), m[1]], tall ? 48 : 42] })
+  await sleep(300); step(2); stand(); await rec(name, T, x => { t = x; if (!me.busy || x < 4.6) stand(); if (x > 4.6 && Math.round(x * 30) % 12 === 0) me.robot.feel('joy', 3); if (x > 4.6 && !said) { said = true; me.robot.feel('joy', 4); game.office.answer(q.waits[0].id, 'yes', '') } }) } catch (e) { out.push('ERR ' + e.stack) }
+globalThis.notes = out; await done('trailer-desk')

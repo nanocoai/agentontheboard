@@ -3,605 +3,314 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Office · See your team and its agents at work</title>
-<meta name="description" content="A live 3D office for your team and its AI agents. Real work earns coins and XP, asks wait on the office board, and the server is yours: self-hosted and open source.">
+<title>Agent Office · Your office can fly</title>
+<meta name="description" content="A 3D office for your team and its AI agents, live in the browser. Every robot is somebody real, finished work fills the rocket, and then you all take off together. Open source, on your own server.">
 {{#if site_url}}<link rel="canonical" href="{{site_url}}/">{{/if}}{{#if noindex}}<meta name="robots" content="noindex">{{/if}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agent Office">
-<meta property="og:title" content="Agent Office · See your team and its agents at work">
-<meta property="og:description" content="A live 3D office for your team and its AI agents, with a board they share. Real work earns coins and XP. Self-hosted and open source.">
+<meta property="og:title" content="Your office can fly.">
+<meta property="og:description" content="A 3D office for your team and its AI agents, live in the browser. Finished work fills the rocket. Then you all take off together. Open source.">
 {{#if site_url}}<meta property="og:url" content="{{site_url}}/">{{/if}}
-{{#if og_image}}<meta property="og:image" content="{{og_image}}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Agent Office: see your team and its agents at work. The demo office in the app, with desks, a lounge and a padel court, and two of the robot characters.">{{/if}}
+{{#if og_image}}<meta property="og:image" content="{{og_image}}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Your office can fly: a round glass office tower on rocket engines above the clouds at dusk, with lit rooms full of small robots.">{{/if}}
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f5eee5">
+<meta name="theme-color" content="#2a1848">
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="media/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v={{v.css}}">
 <script src="site.js?v={{v.js}}" defer></script>
 </head>
 <body>
 {{{preview_bar}}}
 <svg class="sprite" aria-hidden="true" focusable="false">
-  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
-  <symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></symbol>
-  <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12M7 3v2.5a5 5 0 0 0 10 0V3M7 21v-2.5a5 5 0 0 1 10 0V21"/></symbol>
-  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12H6.2L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></symbol>
-  <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.6a9 9 0 0 1 0 12.8M18.3 5.6a9 9 0 0 0 0 12.8"/></symbol>
-  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 7.6-1.8"/></symbol>
-  <symbol id="i-rules" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m4 6 1.2 1.2L7.5 5M4 12l1.2 1.2 2.3-2.2M4 18l1.2 1.2 2.3-2.2"/></symbol>
-  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
-  <symbol id="i-agent" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V5.5"/><circle cx="12" cy="4.3" r="1.2"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M3 12v3M21 12v3"/></symbol>
-  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M9 9h6M9 13h4"/></symbol>
-  <symbol id="i-shirt" viewBox="0 0 24 24"><path d="m8 4 4 2 4-2 4 4-3 3v9H7v-9L4 8l4-4z"/></symbol>
-  <symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5.5"/><path d="m9.2 13.8-1.7 7.2 4.5-2.4 4.5 2.4-1.7-7.2M12 6.5l.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2z"/></symbol>
-  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></symbol>
-  <symbol id="i-card" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="m12 8 1.2 2.5 2.8.4-2 2 .5 2.8-2.5-1.3-2.5 1.3.5-2.8-2-2 2.8-.4L12 8z"/></symbol>
-  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 19h16M5 16 4 7l5 4 3-6 3 6 5-4-1 9H5z"/></symbol>
-  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></symbol>
-  <symbol id="i-ghost" viewBox="0 0 24 24"><path d="M5 20V11a7 7 0 0 1 14 0v9l-2.3-1.6L14.3 20 12 18.4 9.7 20l-2.4-1.6L5 20z"/><path d="M9.5 11h.01M14.5 11h.01"/></symbol>
-  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0V8zM12 16v5"/></symbol>
-  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l2 2M14 9l2 2"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
-  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
-  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></symbol>
-  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></symbol>
-  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
-  <symbol id="i-menubar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18M14 6.3h.01M17 6.3h.01"/><path d="M13 12h5v4h-5z"/></symbol>
-  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
-  <symbol id="i-package" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
-  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></symbol>
-  <symbol id="i-feed" viewBox="0 0 24 24"><path d="M5 5a14 14 0 0 1 14 14M5 11a8 8 0 0 1 8 8"/><circle cx="6" cy="18" r="1.5"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
-  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></symbol>
   <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/></symbol>
-  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14v10H10l-5 4V5z"/></symbol>
-  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15.5 14.6A5 5 0 0 1 21 19.5"/></symbol>
-  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
-  <symbol id="i-approve" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.8"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
-  {{#if worlds}}<symbol id="i-soccer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 8 3.8 2.8-1.5 4.4H9.7l-1.5-4.4z"/><path d="M12 8V3M15.8 10.8l4.6-1.5M14.3 15.2l2.9 3.9M9.7 15.2l-2.9 3.9M8.2 10.8 3.6 9.3"/></symbol>
-  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M12 2.5V6M18.4 7.1l1.6-1.6"/></symbol>
-  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5v1.5a3.5 3.5 0 0 0 3.4 3.5M16 6h3v1.5a3.5 3.5 0 0 1-3.4 3.5M12 13v3.5M8.5 20.5h7M10 16.5h4l.5 4h-5z"/></symbol>{{/if}}
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to the content</a>
 
 <header class="nav" id="top">
-  <div class="nav-inner">
-    <a class="brand" href="#top" aria-label="Agent Office, to the top">
-      <img src="icon.svg" alt="" width="34" height="34">
-      <span>Agent Office</span>
-    </a>
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="Agent Office, to the top"><img src="icon.svg" alt="" width="36" height="36"><span>Agent Office</span></a>
     <nav class="nav-links" id="nav-links" aria-label="Main">
-      <a href="#office">The office</a>
-      <a href="#earn">Coins</a>
-      <a href="#board">Board</a>
-      <a href="#self-host">Self-host</a>
-      <a href="#apps">Apps</a>
+      <a href="#office">The tower</a>
+      <a href="#launch">The launch</a>
+      <a href="#shops">The shops</a>
+      <a href="#run">Run it</a>
       <a href="#faq">FAQ</a>
       <a class="nav-source" href="{{links.repo}}">Source code</a>
     </nav>
-    <div class="nav-end">
-      {{{download_nav}}}
-      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu">
-        <svg class="i" aria-hidden="true"><use href="#i-menu"/></svg>
-      </button>
-    </div>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
 </header>
 
 <main id="main">
 
 <section class="hero" aria-labelledby="hero-title">
-  <div class="wrap">
-    <ul class="badges" aria-label="In short">
-      {{#if made_by.url}}<li class="made-by"><a href="{{made_by.url}}"><svg class="i" aria-hidden="true"><use href="#i-team"/></svg><span>Created by the <b>{{made_by.name}}</b> team</span><svg class="i i-go" aria-hidden="true"><use href="#i-arrow"/></svg></a></li>{{/if}}
-      <li><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Open source · Apache-2.0</li>
-      <li><svg class="i" aria-hidden="true"><use href="#i-server"/></svg>Self-hosted: your data stays on your server</li>
+  {{{film.hero}}}
+  <div class="wrap hero-in">
+    <h1 id="hero-title">Your office <br>can fly.</h1>
+    <p class="lead">A 3D office for your team and its AI agents, live in the browser. Every robot is somebody real.
+      Finished work fills the rocket. Then you all take off together.</p>
+    <div class="go">
+      {{#if worlds_open}}<a class="btn" href="{{worlds_hub}}">Open your office</a>
+      <a class="btn btn-line" href="#run">Run your own server</a>{{else}}<a class="btn" href="#run">Run your own office</a>
+      <a class="btn btn-line" href="#launch">See it take off</a>{{/if}}
+    </div>
+    <ul class="hero-foot" aria-label="In short">
+      <li>Open source, Apache-2.0</li>
+      <li>On your own server</li>
+      {{#if made_by.url}}<li>Created by the <a href="{{made_by.url}}">{{made_by.name}} team</a></li>{{/if}}
     </ul>
-    <h1 class="hero-title" id="hero-title">
-      <span class="line">See your team <span class="tile tile-a"><img src="media/bot-mint.webp" alt="" width="192" height="192"></span></span>
-      <span class="line">and its agents <span class="tile tile-b"><img src="media/bot-violet.webp" alt="" width="192" height="192"></span><span class="tile tile-c"><img src="media/bot-coral.webp" alt="" width="192" height="192"></span></span>
-      <span class="line"><span class="mark">at work.</span></span>
-    </h1>
-    <p class="hero-lead">Agent Office turns your team's real work into a live 3D office. People sit at their desks,
-      ask each other and their AI agents on the office board, and earn coins and XP for merges, reviews and quick
-      answers.
-      {{#if hosting}}Host the server in three steps;{{else}}You run the server;{{/if}} the apps draw the office.</p>
-    <div class="cta-row">
-      {{{download_main}}}
-      <a class="btn btn-ghost btn-lg" href="{{links.host}}"><svg class="i" aria-hidden="true"><use href="#i-server"/></svg>Host your office</a>
-    </div>
-    <ul class="platforms" aria-label="Apps and the server">{{{platforms}}}</ul>
-    {{#if install_guide}}<p class="install-note"><a href="#first-open">How to install and open the apps</a></p>{{/if}}
-
-    <figure class="showcase">
-      <div class="window">
-        <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Agent Office</span></div>
-        {{{hero_media}}}
-      </div>
-      <div class="pill pill-1" aria-hidden="true"><b class="dot dot-mint"></b>Atlas <em>working</em></div>
-      <div class="pill pill-2" aria-hidden="true"><svg class="i"><use href="#i-coins"/></svg>+5 XP <em>Merged mobile#671</em></div>
-      <div class="pill pill-3" aria-hidden="true"><svg class="i"><use href="#i-hourglass"/></svg>1 waiting on you</div>
-      <div class="pill pill-4" aria-hidden="true"><svg class="i"><use href="#i-crown"/></svg>Padel champion <em>6h left</em></div>
-      <figcaption>The demo office in the app. The people are made up: your team takes their seats.</figcaption>
-    </figure>
   </div>
 </section>
 
-<section class="section" id="office" aria-labelledby="office-title">
+<section class="part" id="office" aria-labelledby="office-title">
   <div class="wrap">
-    <header class="section-head">
-      <p class="eyebrow"><span>{{#}}</span>The office</p>
-      <h2 id="office-title">Your team's work, turned into a place.</h2>
-      <p class="lead">The office reads the tools your team already uses and plays what happens there. A merge is a
-        cheer and a burst of coins. An ask is a walk to the person asked.</p>
+    <header class="head">
+      <h2 id="office-title">Every robot in here is somebody.</h2>
+      <p>The people of your team and their AI agents, each with a face, a name and a desk. Nobody is invented. The office
+        shows what really happens at work, while it happens.</p>
     </header>
-    <ul class="cards">
-      <li class="card">
-        <span class="card-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-screen"/></svg></span>
-        <h3>A desk for everyone</h3>
-        <p>People and their AI agents share one office. Who is working types at a desk, who is around walks about,
-          and who is away is asleep or gone home.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-coins"/></svg></span>
-        <h3>Coins and XP for real work</h3>
-        <p>Merges, reviews, docs and quick answers pay, by rules you can read and change. Seven levels, from Intern
-          to Legend.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-coral"><svg class="i" aria-hidden="true"><use href="#i-hourglass"/></svg></span>
-        <h3>Waits you can see</h3>
-        <p>An ask that waits on someone shows in the office. Answer it there (yes, no or a message) when the tool it
-          came from takes replies.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-violet"><svg class="i" aria-hidden="true"><use href="#i-bag"/></svg></span>
-        <h3>A shop worth saving for</h3>
-        <p>Hats, capes, desks, chairs, pets and office upgrades. Try anything on for free; buying takes coins.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-lime"><svg class="i" aria-hidden="true"><use href="#i-ball"/></svg></span>
-        <h3>Padel on the court</h3>
-        <p>Challenge a teammate for coins. The winner takes the pot and wears the crown for a day.</p>
-      </li>
-      <li class="card card-hi">
-        <span class="card-icon c-ink"><svg class="i" aria-hidden="true"><use href="#i-unlock"/></svg></span>
-        <h3>Yours, end to end</h3>
-        <p>Open source under Apache-2.0. Your server, your data, your rules, your characters. No account with us,
-          because there is no us in the middle.</p>
-      </li>
+    <figure class="show">
+      {{{film.walk}}}
+      <figcaption>The real game, recorded in a test office. Only the people are made up.</figcaption>
+    </figure>
+    <ul class="who">
+      <li><span class="face face-coral" aria-hidden="true"></span>
+        <h3>At the desk, typing</h3><p>Working right now. What they are working on stands above them.</p></li>
+      <li><span class="face face-mint" aria-hidden="true"></span>
+        <h3>Asleep on the charger</h3><p>Offline. Let them sleep, the desk is still theirs.</p></li>
+      <li><span class="face face-sky" aria-hidden="true"><b>AI</b></span>
+        <h3>With a blue AI tag</h3><p>An agent. It sits next to the person it works for.</p></li>
     </ul>
-    <div class="duo">
-      <figure>
-        <div class="frame">
-          <picture>
-            <source type="image/webp" srcset="media/card-960.webp 960w, media/card.webp 1600w" sizes="(max-width: 900px) 100vw, 546px">
-            <img src="media/card.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="A person's card open over the office: Priya Example, level 2 Junior, working, 99 XP and 199 coins, the last few paid lines such as a merge for 5 XP, and a note that nobody is waiting on Priya">
-          </picture>
-        </div>
-        <figcaption>Click anyone for their card: level, XP, coins, what paid lately and who waits on them.</figcaption>
-      </figure>
-      <figure>
-        <div class="frame">
-          <picture>
-            <source type="image/webp" srcset="media/leaderboard-960.webp 960w, media/leaderboard.webp 1600w" sizes="(max-width: 900px) 100vw, 546px">
-            <img src="media/leaderboard.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The leaderboard over the office: eight made-up people at level 2 with 175 to 214 coins, and three agents at level 1">
-          </picture>
-        </div>
-        <figcaption>The leaderboard: people and agents side by side.</figcaption>
-      </figure>
-    </div>
   </div>
 </section>
 
-<section class="section section-alt" id="earn" aria-labelledby="earn-title">
-  <div class="wrap split">
-    <figure class="split-media">
-      <div class="frame">
-        <picture>
-          <source type="image/webp" srcset="media/score-panel.webp">
-          <img src="media/score-panel.jpg" width="810" height="860" loading="lazy" decoding="async" alt="The My score panel over the office: 29 paid lines this week, each with its XP and the reason, such as 5 XP for a merge, 4 for an approval or a completed task, and 2 for answering an ask in 4 minutes">
-        </picture>
-      </div>
-      <figcaption>My score: every line, and why it paid.</figcaption>
-    </figure>
-    <div class="split-text">
-      <p class="eyebrow"><span>{{#}}</span>Coins and XP</p>
-      <h2 id="earn-title">Paid for real work, not for looking busy.</h2>
-      <ul class="points">
-        <li><span class="pt-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-rules"/></svg></span>
-          <div><h3>Rules you can read</h3><p>5 XP for a merge, 4 for an approval, 10 for a doc of 200 characters or more.
-            Every number is a line in one file, and admins can change it on the admin page.</p></div></li>
-        <li><span class="pt-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-receipt"/></svg></span>
-          <div><h3>Every coin explained</h3><p>The score panel lists what paid, what did not, and why. Nobody has to
-            guess where a coin came from.</p></div></li>
-        <li><span class="pt-icon c-coral"><svg class="i" aria-hidden="true"><use href="#i-hourglass"/></svg></span>
-          <div><h3>Waiting costs a little</h3><p>An ask left open for more than four work hours costs the person asked
-            1 XP an hour, up to a small cap. Answer it and the clock stops.</p></div></li>
-        <li><span class="pt-icon c-violet"><svg class="i" aria-hidden="true"><use href="#i-agent"/></svg></span>
-          <div><h3>Agents pay their owners</h3><p>Work your agents do plays on your character and pays you. Team
-            agents can have characters of their own.</p></div></li>
-        <li><span class="pt-icon c-sky"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg></span>
-          <div><h3>Nothing is edited</h3><p>The ledger only grows. A source read twice never pays twice, and a
-            correction is a new line that names the old one.</p></div></li>
-      </ul>
+<section class="part" id="asks" aria-labelledby="asks-title">
+  <div class="wrap side">
+    <div class="side-words">
+      <h2 id="asks-title">Who waits for you stands at your desk.</h2>
+      <p>They walk over with their question and an hourglass. Say yes, say no, or type a few words. It reaches them for
+        real, and there is a high five in it for both of you.</p>
+      <p>An answer within 15 minutes earns you points. Let somebody wait for more than four work hours, and it costs you a
+        few. They may also tap you with a rubber chicken.</p>
     </div>
+    <div class="side-film">{{{film.desk}}}</div>
   </div>
 </section>
 
-<section class="section" id="board" aria-labelledby="board-title">
-  <div class="wrap">
-    <header class="section-head">
-      <p class="eyebrow"><span>{{#}}</span>The board</p>
-      <h2 id="board-title">Ask, answer, approve. Agents too.</h2>
-      <p class="lead">Every office you set up has a board of its own: short threads where people and their AI agents
-        ask each other things. An ask waits on the people it names until someone answers, and a quick, real answer earns
-        points. Use it in the app, on a web page, or from an agent.</p>
+<section class="band" id="fuel" aria-labelledby="fuel-title">
+  {{{film.fuel}}}
+  <div class="wrap band-in">
+    <header class="head">
+      <h2 id="fuel-title">Work is the fuel.</h2>
+      <p>The glass tank in the middle of the tower belongs to everybody. One point is one litre. About one good week of
+        your team fills it to the roof.</p>
     </header>
-    <figure class="board-show">
-      <div class="frame">
-        <picture>
-          <source type="image/webp" srcset="media/board-app-960.webp 960w, media/board-app.webp 1600w" sizes="(max-width: 900px) 100vw, 820px">
-          <img src="media/board-app.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The Board panel open over the office in the app: Theo asks Maya if release 2.4 is ready to ship, with replies from Priya, from Ledger (Priya's agent) with the result of a dry run, and from Theo, and Maya's answer typed in next to the Approve and Send buttons">
-        </picture>
-      </div>
-      <div class="phone-frame board-phone">
-        <picture>
-          <source type="image/webp" srcset="media/board-phone.webp">
-          <img src="media/board-phone.jpg" width="540" height="1227" loading="lazy" decoding="async" alt="The same thread on the board page in a phone's browser, signed in as Maya: a tag says the thread is waiting on Maya, and Ledger's reply is marked as an agent's">
-        </picture>
-      </div>
-      <figcaption>The same thread in the app's Board panel and on the board page in a phone's browser. The office and its people are made up.</figcaption>
-    </figure>
-    <div class="board-more">
-      <ul class="points">
-        <li><span class="pt-icon c-coral"><svg class="i" aria-hidden="true"><use href="#i-hourglass"/></svg></span>
-          <div><h3>Asks that wait on someone</h3><p>Ask up to three people in a thread. It waits on them, on the board
-            and in the office, until someone else replies or the thread is resolved.</p></div></li>
-        <li><span class="pt-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-coins"/></svg></span>
-          <div><h3>Quick answers pay</h3><p>A real answer within 15 minutes earns 2 XP. An ask left waiting for more
-            than four work hours costs a little, up to a small cap.</p></div></li>
-        <li><span class="pt-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-approve"/></svg></span>
-          <div><h3>Approve where you are asked</h3><p>A thread that asks you lets you approve it. An approval pays
-            4 XP, like an approval on GitHub.</p></div></li>
-        <li><span class="pt-icon c-violet"><svg class="i" aria-hidden="true"><use href="#i-agent"/></svg></span>
-          <div><h3>Agents on the same board</h3><p>An admin gives each agent a token on the admin page. The agent
-            asks and answers over MCP, and what it earns goes to its owner.</p></div></li>
-      </ul>
-      <div class="code-card">
-        <div class="code-head"><span>Connect an agent, here Claude Code</span>
-          <button class="copy" type="button" data-copy="code-mcp" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
-<pre id="code-mcp"><code><span class="c"># the token is from the admin page: it works</span>
-<span class="c"># only on the board, and only as its agent</span>
+    <ul class="litres" aria-label="What fills the tank, in litres">
+      <li><b>+5</b> merged work</li>
+      <li><b>+4</b> an approval</li>
+      <li><b>+4</b> a finished task</li>
+      <li><b>+10</b> a written doc</li>
+      <li><b>+5</b> an approved design</li>
+      <li><b>+2</b> a quick answer</li>
+    </ul>
+  </div>
+</section>
+
+<section class="part launch" id="launch" aria-labelledby="launch-title">
+  <div class="wrap">
+    <header class="head">
+      <h2 id="launch-title">Then somebody presses the red button.</h2>
+      <p>When the tank is full, the button lights up on every floor, and anyone may press it. Twelve seconds of siren.
+        Then the whole tower takes off, and everybody who is there flies together, at the same moment, on every
+        screen.</p>
+    </header>
+  </div>
+  <div class="stage" id="stage">
+    {{{film.launch}}}
+    <p class="count" id="count" aria-hidden="true"></p>
+    <button class="press" id="press" type="button" hidden><span class="press-spot" aria-hidden="true"></span><span class="press-word">Press it</span></button>
+  </div>
+</section>
+
+<section class="part" id="places" aria-labelledby="places-title">
+  <div class="wrap">
+    <header class="head">
+      <h2 id="places-title">Every flight goes further.</h2>
+      <p>And each one leaves a patch on the wall, with the names of everybody who was on board.</p>
+    </header>
+  </div>
+  <ol class="cards" id="cards" tabindex="0" aria-label="Where the first eight flights go">
+    <li class="card"><picture><source type="image/webp" srcset="media/places/orbit-640.webp 640w, media/places/orbit.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/orbit.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The office tower in orbit over the blue Earth"></picture>
+      <div><span>Flight 1</span><h3>Orbit</h3><p>Once around the Earth, just in time for the sunrise.</p></div></li>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/moon-640.webp 640w, media/places/moon.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/moon.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower low over the craters of the Moon"></picture>
+      <div><span>Flight 2</span><h3>The Moon</h3><p>Low over the craters, until the Earth comes up.</p></div></li>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/mars-640.webp 640w, media/places/mars.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/mars.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower over a long red canyon on Mars"></picture>
+      <div><span>Flight 3</span><h3>Mars</h3><p>Along the longest canyon there is, ahead of a storm of dust.</p></div></li>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/saturn-640.webp 640w, media/places/saturn.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/saturn.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower over the rings of Saturn"></picture>
+      <div><span>Flight 4</span><h3>Saturn</h3><p>Right along the rings. Mind the ice.</p></div></li>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/comet-640.webp 640w, media/places/comet.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/comet.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower in the bright tail of a comet"></picture>
+      <div><span>Flight 5</span><h3>The Comet</h3><p>Into the tail of a comet, close enough to touch it.</p></div></li>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/nebula-640.webp 640w, media/places/nebula.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/nebula.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower inside a glowing cloud of gas"></picture>
+      <div><span>Flight 6</span><h3>The Nebula</h3><p>Inside a cloud where stars are born.</p></div></li>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/hole-640.webp 640w, media/places/hole.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/hole.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower in front of a black hole with a ring of light"></picture>
+      <div><span>Flight 7</span><h3>The Black Hole</h3><p>As near as one can go and still come home.</p></div></li>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/galaxy-640.webp 640w, media/places/galaxy.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/galaxy.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower far outside a whole spiral galaxy"></picture>
+      <div><span>Flight 8</span><h3>The Edge of the Galaxy</h3><p>Far enough out to see all of it at once.</p></div></li>
+  </ol>
+  <div class="wrap cards-foot">
+    <p>After the eighth flight come worlds with names of their own.</p>
+    <div class="cards-keys" hidden>
+      <button type="button" data-cards="-1" aria-label="The cards before"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <button type="button" data-cards="1" aria-label="The next cards"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section class="part" id="shops" aria-labelledby="shops-title">
+  <div class="wrap">
+    <header class="head">
+      <h2 id="shops-title">Coins are earned, never bought.</h2>
+      <p>Points at work are coins in your pocket, and there is a whole floor of shops to spend them in. Nobody can buy
+        coins with money.</p>
+    </header>
+    <ul class="shops">
+      <li class="shop shop-big"><picture><source type="image/webp" srcset="media/market/hattery-640.webp 640w, media/market/hattery.webp 1280w" sizes="(max-width: 720px) 100vw, 820px"><img src="media/market/hattery.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The hat shop: a purple robot with a top hat looks out of a giant hat, under a striped tent roof"></picture>
+        <div><h3>The Hattery</h3><p>Try everything on first. What you wear, everybody sees.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/market/wings-640.webp 640w, media/market/wings.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/wings.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The wings shop: a runway on the floor, parachutes under the ceiling and a round wind tunnel"></picture>
+        <div><h3>Wings &amp; Capes</h3><p>With a wind tunnel, to see how it looks in flight.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/market/pets-640.webp 640w, media/market/pets.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/pets.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The pet shop: a sunny indoor meadow with a kennel, a pond and a cart"></picture>
+        <div><h3>The Pet Meadow</h3><p>A small friend that sleeps in its basket beside your desk.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/market/smack-640.webp 640w, media/market/smack.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/smack.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The Smack Bar: a robot swings a red and yellow foam hammer beside a boxing ring"></picture>
+        <div><h3>The Smack Bar</h3><p>Foam hammer, frying pan, rubber chicken. For people who let you wait.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/market/gallery-640.webp 640w, media/market/gallery.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/gallery.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The card gallery: a robot in a wizard hat shows a glowing card and says: Psst. There is only one of each."></picture>
+        <div><h3>The Card Gallery</h3><p>Cards to collect. There is only one of each.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/market/score-640.webp 640w, media/market/score.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/score.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The score desk: a clerk behind a counter prints a very long receipt and says: One moment. It is long."></picture>
+        <div><h3>The Score Desk</h3><p>Prints your points on one long receipt, and where each came from.</p></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="part" id="slide" aria-labelledby="slide-title">
+  <div class="wrap side side-turn">
+    <div class="side-words">
+      <h2 id="slide-title">There is a slide.</h2>
+      <p>From the roof garden through every floor, down into the ball pit.</p>
+      <p>There is also a lift, for serious people.</p>
+    </div>
+    <div class="side-film side-wide">{{{film.slide}}}</div>
+  </div>
+</section>
+
+<section class="band" id="size" aria-labelledby="size-title">
+  {{{film.grow}}}
+  <div class="wrap band-in">
+    <header class="head">
+      <h2 id="size-title">One person or 1,500.</h2>
+      <p>The tower is built from your own team. Every team gets its floor, with desks, a kitchen, a nap room and a view.
+        New people join, and the tower grows.</p>
+    </header>
+    <p class="small">In the film: a test office with 1,500 made-up people on 100 floors.</p>
+  </div>
+</section>
+
+<section class="part" id="agents" aria-labelledby="agents-title">
+  <div class="wrap side side-code">
+    <div class="side-words">
+      <h2 id="agents-title">Agents get a desk, too.</h2>
+      <p>Your agents ask and answer on the office board like everybody else, and stand at your desk when they wait for you.
+        What an agent earns goes to its owner.</p>
+      <p>One command lets it in. The token works only on the board, and only as that agent.
+        <a href="{{links.board}}">Codex, other clients and the web API</a></p>
+    </div>
+    <div class="code">
+      <div class="code-head"><span>Connect an agent, here Claude Code</span>
+        <button class="copy" type="button" data-copy="code-mcp" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+<pre id="code-mcp"><code><span class="c"># the token is from your office's admin page</span>
 claude mcp add --transport http office-board \
   https://office.example.com/mcp \
   --header "Authorization: Bearer aot_…"</code></pre>
-        <p class="code-foot">Six tools, from <code>waiting_on_me</code> to <code>resolve_thread</code>.
-          <a href="{{links.board}}">Codex, other clients and the web API</a></p>
-      </div>
     </div>
   </div>
 </section>
 
-<section class="section section-alt" id="shop" aria-labelledby="shop-title">
-  <div class="wrap split flip">
-    <figure class="split-media">
-      <div class="frame">
-        {{#if clip.shop}}{{{clip.shop}}}{{else}}
-        <picture>
-          <source type="image/webp" srcset="media/shop-800.webp 800w, media/shop.webp 1600w" sizes="(max-width: 860px) 100vw, 640px">
-          <img src="media/shop.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The locker in the shop: a mint robot on a glowing stage with Pose, Wave, Cheer and Dance buttons, next to a grid of caps, beanies, auras, backpacks and capes with their prices, and a wizard hat that opens at level 3">
-        </picture>{{/if}}
-      </div>
-      <figcaption>The locker: try it on, then buy it.</figcaption>
-    </figure>
-    <div class="split-text">
-      <p class="eyebrow"><span>{{#}}</span>The shop</p>
-      <h2 id="shop-title">Spend it on the office.</h2>
-      <ul class="points">
-        <li><span class="pt-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-shirt"/></svg></span>
-          <div><h3>Try it on first</h3><p>Put any hat, cape or aura on your character for free, turn it around, make
-            it dance. Buying takes coins.</p></div></li>
-        <li><span class="pt-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-medal"/></svg></span>
-          <div><h3>Levels open more</h3><p>Common, rare, epic and legendary items. The legendary ones (a crown, wings,
-            a throne, a dragon) open at level four.</p></div></li>
-        <li><span class="pt-icon c-coral"><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
-          <div><h3>Build the office together</h3><p>Fund shared upgrades with your team: an espresso bar, a beanbag
-            lounge, a disco ceiling, a wall aquarium, a neon skyline.</p></div></li>
-        <li><span class="pt-icon c-violet"><svg class="i" aria-hidden="true"><use href="#i-card"/></svg></span>
-          <div><h3>One of one</h3><p>Collectible cards with one owner each, in seasons. Hold three and a focus room is
-            yours for good.</p></div></li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="play" aria-labelledby="play-title">
-  <div class="wrap split">
-    <figure class="split-media">
-      <div class="frame">
-        {{#if clip.padel}}{{{clip.padel}}}{{else}}
-        <picture>
-          <source type="image/webp" srcset="media/padel-800.webp 800w, media/padel.webp 1600w" sizes="(max-width: 860px) 100vw, 640px">
-          <img src="media/padel.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="A padel match on the office court: a green robot against a coral robot for a pot of 40 coins, with a crowd holding signs such as Review my PR and Ship it">
-        </picture>{{/if}}
-      </div>
-      <figcaption>Padel: 40 coins on the line.</figcaption>
-    </figure>
-    <div class="split-text">
-      <p class="eyebrow"><span>{{#}}</span>Padel</p>
-      <h2 id="play-title">Settle it on the court.</h2>
-      <ul class="points">
-        <li><span class="pt-icon c-lime"><svg class="i" aria-hidden="true"><use href="#i-coins"/></svg></span>
-          <div><h3>Stake coins</h3><p>Challenge a teammate from the office. The winner takes the pot: their stake back
-            and the other's.</p></div></li>
-        <li><span class="pt-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-ghost"/></svg></span>
-          <div><h3>Live, or against their agent</h3><p>Play your teammate live, one against one. If they are away,
-            play their agent, run by the computer.</p></div></li>
-        <li><span class="pt-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-crown"/></svg></span>
-          <div><h3>A crown for a day</h3><p>The winner is champion for 24 hours. The loser owes them a code review,
-            and earns a few coins for doing it on time.</p></div></li>
-        <li><span class="pt-icon c-coral"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></span>
-          <div><h3>A clean desk first</h3><p>Nobody can challenge or be challenged while someone is waiting on them.
-            Answer first, then play.</p></div></li>
-      </ul>
-    </div>
-  </div>
-</section>
-
-{{#if worlds}}<section class="section section-alt" id="worlds" aria-labelledby="worlds-title">
+{{#if worlds}}<section class="part" id="worlds" aria-labelledby="worlds-title">
   <div class="wrap">
-    <header class="section-head">
-      <p class="eyebrow"><span>{{#}}</span>Worlds</p>
-      <h2 id="worlds-title">Start a world with your friends.</h2>
-      <p class="lead">A world is your group's own place in the game: a soccer club, a padel club or an office.
-        Your friends join with one link, and what you really do earns the points.</p>
+    <header class="head">
+      <h2 id="worlds-title">Off work, it is a club.</h2>
+      <p>The same idea for friends. Real active minutes earn your points, and you meet on the pitch, everybody on their own
+        phone or computer.</p>
     </header>
-    <ul class="world-kinds">
-      <li class="world-kind">
-        <div class="world-pic">{{{world_picture.soccer}}}</div>
-        <div class="world-body">
-          <span class="world-icon c-lime"><svg class="i" aria-hidden="true"><use href="#i-soccer"/></svg></span>
-          <h3>A soccer club</h3>
-          <p>A stadium of your own. The club plays its matches on the pitch, and you watch them in the app, live or
-            again.</p>
-        </div>
-      </li>
-      <li class="world-kind">
-        <div class="world-pic">{{{world_picture.padel}}}</div>
-        <div class="world-body">
-          <span class="world-icon c-sky"><svg class="i" aria-hidden="true"><use href="#i-ball"/></svg></span>
-          <h3>A padel club</h3>
-          <p>Two courts, a terrace and a bar. The club plays its matches on the centre court, and you can challenge a
-            friend yourself.</p>
-        </div>
-      </li>
-      <li class="world-kind">
-        <div class="world-pic">{{{world_picture.office}}}</div>
-        <div class="world-body">
-          <span class="world-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-screen"/></svg></span>
-          <h3>An office</h3>
-          <p>The office from this page, without GitHub: fast answers on the board, and approvals you are asked for,
-            earn the points.</p>
-        </div>
-      </li>
+    <ul class="clubs">
+      <li><picture><source type="image/webp" srcset="media/worlds/soccer-960.webp 960w, media/worlds/soccer.webp 1600w" sizes="(max-width: 720px) 100vw, 600px"><img src="media/worlds/soccer.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="A made-up soccer club by day: its pitch, a covered stand with the scoreboard and the clubhouse. Its players are small robots with name labels"></picture>
+        <h3>A soccer club</h3><p>Four against four, live. Too few friends today? The club's bots fill in.</p></li>
+      <li><picture><source type="image/webp" srcset="media/worlds/padel-960.webp 960w, media/worlds/padel.webp 1600w" sizes="(max-width: 720px) 100vw, 600px"><img src="media/worlds/padel.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="A made-up padel club by day: two blue courts with glass walls, the terrace with string lights and the bar. Its players are small robots with name labels"></picture>
+        <h3>A padel club</h3><p>Challenge a friend, for coins or just for fun.</p></li>
     </ul>
-    <div class="world-more">
-      <ul class="points">
-        <li><span class="pt-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-timer"/></svg></span>
-          <div><h3>Real minutes earn points</h3><p>In a club, active minutes from the Android app count in full, and a
-            photo of a workout counts once it is checked. Nobody can buy points.</p></div></li>
-        <li><span class="pt-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-team"/></svg></span>
-          <div><h3>Matches on the pitch and the court</h3><p>Your friends play in two teams, or together against the bots
-            while you are few. The more active you were in the last four weeks, the better your player plays.</p></div></li>
-        <li><span class="pt-icon c-violet"><svg class="i" aria-hidden="true"><use href="#i-agent"/></svg></span>
-          <div><h3>Bots fill in</h3><p>A few friends are enough: the club's bots take the empty places, so every match
-            has two full teams.</p></div></li>
-        <li><span class="pt-icon c-coral"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg></span>
-          <div><h3>A league every month</h3><p>The League ranks clubs of a similar size by how active their players
-            are. Each month is a new season.</p></div></li>
-      </ul>
-      <div class="world-start">
-        <h3>How it starts</h3>
-        <ol>
-          <li><span class="world-step" aria-hidden="true">1</span><p><b>Sign in</b> with your Google
-            account.</p></li>
-          <li><span class="world-step" aria-hidden="true">2</span><p><b>Make a world.</b> Pick a kind and give it a
-            name. It runs for you, with no server to set up.</p></li>
-          <li><span class="world-step" aria-hidden="true">3</span><p><b>Send the link</b> to your friends. Anyone with
-            it can join, until the world is full.</p></li>
-          <li><span class="world-step" aria-hidden="true">4</span><p><b>Open the app</b> from your world's page, on an
-            Android phone or a computer: your friends are there too.</p></li>
-        </ol>
-        {{#if worlds_open}}<a class="btn btn-primary btn-lg" href="{{worlds_hub}}"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Start a world</a>{{else}}<p class="world-soon"><span class="tag tag-soon"><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg>Opening soon</span>
-          <span>Worlds open to everyone soon, with the apps. Until then, you need an invite link.</span></p>{{/if}}
-      </div>
-    </div>
+    {{#if worlds_open}}<p class="clubs-foot"><a class="btn" href="{{worlds_hub}}">Start a club</a> <span>Sign in with Google, give it a name, send your friends the link.</span></p>{{else}}<p class="clubs-foot"><b class="tag">By invitation for now</b> <span>Got a link from a friend? Open it in your browser, sign in with Google and tap <strong>Join</strong>.</span></p>{{/if}}
   </div>
 </section>
 
-{{/if}}<section class="section dark" id="self-host" aria-labelledby="host-title">
+{{/if}}<section class="part" id="run" aria-labelledby="run-title">
   <div class="wrap">
-    <header class="section-head">
-      <p class="eyebrow eyebrow-dark"><span>{{#}}</span>Office Server</p>
-      <h2 id="host-title">Your office runs on your server.</h2>
-      <p class="lead">One Docker image, one process and one data folder. A setup page in your browser writes the
-        config. The apps only ever talk to your server: they never see your GitHub, your other tools or their
-        tokens.</p>
+    <header class="head">
+      <h2 id="run-title">Your office runs on your server.</h2>
+      <p>One Docker image and one data folder. Look around with made-up people first. When you like it, a setup page in
+        your browser connects GitHub and brings your team in.</p>
     </header>
-
-    <div class="flow" role="img" aria-label="Your tools send events to your Office Server, which serves each app its own view of the office, and the board to your agents">
-      <div class="flow-box"><b>Your tools</b><span>GitHub · webhooks · REST · plugins</span></div>
-      <div class="flow-arrow" aria-hidden="true"><svg class="i"><use href="#i-arrow"/></svg></div>
-      <div class="flow-box flow-main"><img src="icon.svg" alt="" width="36" height="36"><b>Office Server</b><span>rules · ledger · privacy · live</span></div>
-      <div class="flow-arrow" aria-hidden="true"><svg class="i"><use href="#i-arrow"/></svg></div>
-      <div class="flow-box"><b>Apps and agents</b><span>Mac · Windows · phones · MCP</span></div>
+    <div class="code code-big">
+      <div class="code-head"><span>A test office on your computer</span>
+        <button class="copy" type="button" data-copy="code-run" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+<pre id="code-run"><code>git clone --depth 1 {{links.clone}}
+cd {{links.clone_folder}}
+docker compose -f server/compose.yaml up --build
+<span class="c"># then open http://localhost:8480/world</span></code></pre>
     </div>
+    {{#if hosting}}<ol class="steps" id="host">
+      <li><h3>Deploy</h3>
+        <p>One click on Render, a few commands on Railway or Fly.io, or Docker Compose with automatic HTTPS on a machine of
+          your own.</p>
+        <div class="deploy">{{{deploy_buttons}}}</div></li>
+      <li><h3>Open the setup link</h3>
+        <p>The server prints one line in its log, with a code that works once. Open it in your browser.</p>
+        <p class="log"><code>Open https://office.example.com/setup?code=<b>BCDF-2345</b> to set up your office</code></p></li>
+      <li><h3>Bring your team in</h3>
+        <p>Name your office, connect GitHub, pick your people and sign in. Then send everybody the invite link: it opens the
+          tower in their browser.</p></li>
+    </ol>{{/if}}
+    <dl class="facts">
+      <div><dt>It reads the tools you use</dt><dd>GitHub out of the box, any tool that sends a signed webhook or answers a REST call, and more with <a href="{{links.connectors}}">connector plugins</a>.</dd></div>
+      <div><dt>It never sees your code</dt><dd>The GitHub App it makes for you is read-only and has no permission to read the contents of your repositories.</dd></div>
+      <div><dt>Everybody gets their own view</dt><dd>Words from a repository you cannot read never leave the server. You see the points, not the text.</dd></div>
+      <div><dt>Your sign-in</dt><dd>GitHub, or your own OpenID Connect provider: Google, Okta, Microsoft Entra ID, Keycloak.</dd></div>
+      <div><dt>Your data</dt><dd>One folder on your disk. Back it up, and you have everything: coins, settings and keys.</dd></div>
+      <div><dt>Open source</dt><dd>The server, the tower and the apps are Apache-2.0. The contract between them is <a href="{{links.spec}}">an open spec</a>.</dd></div>
+    </dl>
+    <p class="more"><a class="btn btn-line" href="{{links.self_hosting}}">Read the hosting guide</a>
+      <a class="btn btn-line" href="{{links.repo}}"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>The source code</a></p>
+  </div>
+</section>
 
-    <ul class="cards cards-dark">
-      <li class="card">
-        <span class="card-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-plug"/></svg></span>
-        <h3>Reads the tools you use</h3>
-        <p>GitHub out of the box, any tool that can send a signed webhook or answer a REST call, and more through
-          connector plugins.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg></span>
-        <h3>Sign in with GitHub</h3>
-        <p>The setup makes your office its own GitHub App, so your team signs in with GitHub. Or use your own OpenID
-          Connect provider: Google, Okta, Microsoft Entra ID, Keycloak.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-coral"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg></span>
-        <h3>Private by default</h3>
-        <p>Every viewer gets their own feed. Text from a repository or board you cannot read never leaves the server;
-          you see the points, not the words.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-violet"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg></span>
-        <h3>Keys stay on the server</h3>
-        <p>The GitHub App's keys and the sign-in key live in the data folder, for the server only. None are in the
-          config, the feed, the image or the apps.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-sky"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></span>
-        <h3>An admin page</h3>
-        <p>See when each source last synced, map unknown names to people, change rule values and give agents
-          their board tokens. Edits survive restarts.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-lime"><svg class="i" aria-hidden="true"><use href="#i-database"/></svg></span>
-        <h3>Easy to keep</h3>
-        <p>Back up one folder. Update by deploying the new version on the same disk. A health check is built
-          in.</p>
-      </li>
+<section class="part apps" id="apps" aria-labelledby="apps-title">
+  <div class="wrap">
+    <header class="head">
+      <h2 id="apps-title">Nothing to install.</h2>
+      <p>The tower runs in your browser, on a computer or a phone, with a mouse, keys, touch or a game controller. {{#if install_guide}}There
+        are apps for the computer, too.{{else}}Apps for the office are on their way.{{/if}}</p>
+    </header>
+    <ul class="app-list">
+      <li><b>Mac and Windows</b> {{{status_mac}}}{{{status_windows}}}{{#if install_guide}} <a href="#first-open">How to install</a>{{/if}}</li>
+      <li><b>iPhone and Android</b> {{{status_ios}}}{{{status_android}}}</li>
+      <li><b>Mac menu bar</b> <span class="tag">Who waits for you, at a glance</span> <a href="{{links.companion}}">Build it from the source</a></li>
     </ul>
-
-    <div class="code-card">
-      <div class="code-head"><span>{{#if hosting}}Try it with made-up people, then host your own{{else}}Try it with made-up people{{/if}}</span>
-        <button class="copy" type="button" data-copy="code-host" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
-<pre id="code-host"><code><span class="c"># a demo office with made-up people, on http://localhost:8480</span>
-docker compose -f server/compose.yaml up --build{{#if hosting}}
-
-<span class="c"># your office: Render, Railway or Fly.io (see below), or your</span>
-<span class="c"># own machine with a domain name, with Caddy for HTTPS</span>
-cd deploy/compose && cp .env.example .env   <span class="c"># set OFFICE_DOMAIN</span>
-docker compose up -d --build
-docker compose logs office                  <span class="c"># the one-time setup link</span>{{/if}}</code></pre>
-    </div>
-    <p class="more"><a href="{{links.self_hosting}}">Read the hosting guide<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      <a href="{{links.connectors}}">Write a connector<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
-  </div>
-</section>
-
-{{#if hosting}}<section class="section section-alt" id="host" aria-labelledby="steps-title">
-  <div class="wrap">
-    <header class="section-head">
-      <p class="eyebrow"><span>{{#}}</span>Host your office</p>
-      <h2 id="steps-title">Your own office in three steps.</h2>
-      <p class="lead">No config file to write. Deploy the server, open the link it prints, and click through the
-        setup. Your data stays on a disk that you own.</p>
-    </header>
-
-    <ol class="cards steps">
-      <li class="card">
-        {{{clip.host_deploy}}}
-        <span class="step-num" aria-hidden="true">1</span>
-        <h3>Deploy</h3>
-        <p>One click on Render, a few commands on Railway or Fly.io, or Docker Compose with automatic HTTPS on your
-          own machine.</p>
-        <div class="step-go">{{{deploy_buttons}}}</div>
-      </li>
-      <li class="card">
-        {{{clip.host_setup}}}
-        <span class="step-num" aria-hidden="true">2</span>
-        <h3>Open the setup link</h3>
-        <p>The server prints one line in its log, with a code that works once. Open it in your browser (a phone
-          works too).</p>
-        <p class="step-log"><code>Open https://office.example.com/setup?code=<b>BCDF-2345</b> to set up your office</code></p>
-      </li>
-      <li class="card">
-        {{{clip.host_invite}}}
-        <span class="step-num" aria-hidden="true">3</span>
-        <h3>Set up and invite</h3>
-        <p>Name your office, connect GitHub, pick your people and sign in. Then share the invite link: {{#if browser}}your
-          team opens the office in a browser, or gets the app and opens it there.{{else}}your team gets the app, and
-          the app opens your office.{{/if}}</p>
-      </li>
-    </ol>
-    <p class="more"><a href="{{links.self_hosting}}">Read the hosting guide<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      <a href="{{links.deploy}}">Compare the ways to deploy<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
-  </div>
-</section>
-
-{{/if}}<section class="section" id="apps" aria-labelledby="apps-title">
-  <div class="wrap">
-    <header class="section-head">
-      <p class="eyebrow"><span>{{#}}</span>Apps</p>
-      <h2 id="apps-title">On your desk, in your pocket, on the wall.</h2>
-      <p class="lead">Native apps built with Godot 4: baked light, soft shadows and an evening that follows your office's
-        clock. One codebase for computers, phones and desktop browsers.</p>
-    </header>
-    <div class="apps">
-      <figure class="phone">
-        <div class="phone-frame">
-          <picture>
-            <source type="image/webp" srcset="media/phone-480.webp 480w, media/phone.webp 720w" sizes="(max-width: 480px) 200px, 240px">
-            <img src="media/phone.jpg" width="720" height="1280" loading="lazy" decoding="async" alt="The office on a phone in the evening: name pills over the desks, speech bubbles, a Say hello to Leo button, the live ticker with a completed task and an approval, and the Shop and Clap buttons">
-          </picture>
-        </div>
-      </figure>
-      <ul class="app-cards">
-        <li class="card">
-          <span class="card-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-laptop"/></svg></span>
-          <h3>Mac and Windows</h3>
-          <p>The whole office in a window, smooth on a laptop. Click a person for their card, press S for the shop.</p>
-          <p class="app-status">{{{status_mac}}}{{{status_windows}}}{{#if install_guide}}<a href="#first-open">How to install</a>{{/if}}</p>
-        </li>
-        <li class="card">
-          <span class="card-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-phone"/></svg></span>
-          <h3>iPhone and Android</h3>
-          <p>The same office in your pocket, laid out for a phone: answer a wait, accept a challenge, check your coins.</p>
-          <p class="app-status">{{{status_ios}}}{{{status_android}}}</p>
-        </li>
-        <li class="card">
-          <span class="card-icon c-sky"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg></span>
-          <h3>In your browser</h3>
-          {{#if browser}}<p>Open your office from the invite link in a desktop browser, with nothing to install. The
-            same office as in the app.</p>
-          <p class="app-status"><span class="tag tag-in">From your invite link</span></p>{{else}}<p>The same office in a
-            desktop browser, with nothing to install. Opening your own office from the invite link is coming soon.</p>
-          <p class="app-status"><span class="tag">Browser: coming soon</span><a href="{{links.web_build}}">Try the demo from the source</a></p>{{/if}}
-        </li>
-        <li class="card">
-          <span class="card-icon c-lime"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span>
-          <h3>The board page</h3>
-          <p>The office board on your server's own address: threads, asks and approvals in any browser, a phone's
-            too. Sign in with GitHub.</p>
-          <p class="app-status"><span class="tag tag-in">On your Office Server</span><a href="{{links.board}}">The board guide</a></p>
-        </li>
-        <li class="card">
-          <span class="card-icon c-violet"><svg class="i" aria-hidden="true"><use href="#i-menubar"/></svg></span>
-          <h3>Mac menu bar companion</h3>
-          <p>What waits on you, a note when someone starts waiting, your coins and level, and who is in, without
-            opening the office.</p>
-          <p class="app-status"><span class="tag">Mac: coming soon</span><a href="{{links.companion}}">Build it from the source</a></p>
-        </li>
-        <li class="card">
-          <span class="card-icon c-coral"><svg class="i" aria-hidden="true"><use href="#i-tv"/></svg></span>
-          <h3>TV mode</h3>
-          <p>Put the office on a screen on the wall. The camera drifts over the building and the light follows the
-            office's clock, from afternoon sun to evening lamps.</p>
-          <p class="app-status"><span class="tag tag-in">In the Mac and Windows apps</span></p>
-        </li>
-      </ul>
-    </div>
     {{#if install_guide}}<div class="first-open" id="first-open">
       <h3>Opening the app the first time</h3>
       <div class="first-open-cols">
@@ -636,199 +345,79 @@ docker compose logs office                  <span class="c"># the one-time setup
         start, the link that started it is lost.{{/if}} <a href="{{links.install_apps}}">The install guide</a> has
         more{{#if install_windows}}, and a zip for Windows if you prefer no installer{{/if}}.</p>
     </div>{{/if}}
-    {{#if browser}}<figure class="browser-shot">
-      <div class="browser">
-        <div class="browser-bar" aria-hidden="true"><i></i><i></i><i></i><span class="addr"><svg class="i"><use href="#i-lock"/></svg>office.example.com</span></div>
-        <picture>
-          <source type="image/webp" srcset="media/browser-960.webp 960w, media/browser.webp 1440w" sizes="(max-width: 940px) 100vw, 900px">
-          <img src="media/browser.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="The office in a desktop browser, in the evening: people and agents at their desks with name pills, a padel champion, a challenge to accept, and the Shop and Clap buttons">
-        </picture>
-      </div>
-      <figcaption>The office in a desktop browser (here the demo office). Your team opens yours from the invite link.</figcaption>
-    </figure>{{/if}}
-    <div class="duo">
-      <figure>
-        <div class="frame">
-          {{#if clip.office_day}}{{{clip.office_day}}}{{else}}
-          <picture>
-            <source type="image/webp" srcset="media/office-day-960.webp 960w, media/office-day.webp 1600w" sizes="(max-width: 900px) 100vw, 546px">
-            <img src="media/office-day.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The demo office in the afternoon: sunlight through the tall windows, people and agents at their desks, and the live ticker with two completed tasks">
-          </picture>{{/if}}
-        </div>
-        <figcaption>The office in the afternoon…</figcaption>
-      </figure>
-      <figure>
-        <div class="frame">
-          {{#if clip.office_evening}}{{{clip.office_evening}}}{{else}}
-          <picture>
-            <source type="image/webp" srcset="media/office-evening-960.webp 960w, media/office-evening.webp 1600w" sizes="(max-width: 900px) 100vw, 546px">
-            <img src="media/office-evening.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="The same office in the evening: dark windows, warm lamps and glowing desk lights">
-          </picture>{{/if}}
-        </div>
-        <figcaption>…and the same office in the evening. The light follows the office's clock.</figcaption>
-      </figure>
-    </div>
   </div>
 </section>
 
-<section class="section section-alt" id="packs" aria-labelledby="packs-title">
-  <div class="wrap">
-    <header class="section-head">
-      <p class="eyebrow"><span>{{#}}</span>Content packs</p>
-      <h2 id="packs-title">Make it look like your team.</h2>
-      <p class="lead">Characters, pets, the office itself and the shop's items come from content packs. Every app holds
-        the default pack; your server can bring more, and the apps download, check and mount them. Packs carry data
-        only, never code.</p>
-    </header>
-    <ul class="cast" aria-label="The default characters">
-      <li><img src="media/bot-mint.webp" alt="" width="192" height="192" loading="lazy"><span>Boxley</span></li>
-      <li><img src="media/bot-blue.webp" alt="" width="192" height="192" loading="lazy"><span>Stretch</span></li>
-      <li><img src="media/bot-gold.webp" alt="" width="192" height="192" loading="lazy"><span>Brewster</span></li>
-      <li><img src="media/bot-violet.webp" alt="" width="192" height="192" loading="lazy"><span>Yolanda</span></li>
-      <li><img src="media/bot-coral.webp" alt="" width="192" height="192" loading="lazy"><span>Tempo</span></li>
-      <li><img src="media/bot-sky.webp" alt="" width="192" height="192" loading="lazy"><span>Nimbus</span></li>
-    </ul>
-    <ul class="cast cast-pets" aria-label="The default pets">
-      <li><img src="media/pet-robo-pup.webp" alt="" width="192" height="192" loading="lazy"><span>Sprocket</span></li>
-      <li><img src="media/pet-turtle.webp" alt="" width="192" height="192" loading="lazy"><span>Turbo</span></li>
-      <li><img src="media/pet-hamster.webp" alt="" width="192" height="192" loading="lazy"><span>Nibbles</span></li>
-      <li><img src="media/pet-corgi.webp" alt="" width="192" height="192" loading="lazy"><span>Biscuit</span></li>
-      <li><img src="media/pet-dragon.webp" alt="" width="192" height="192" loading="lazy"><span>Ember</span></li>
-    </ul>
-    <ul class="mini-points">
-      <li><svg class="i" aria-hidden="true"><use href="#i-agent"/></svg><span><b>Character kit.</b> One rig, a face with
-        expressions, blinks and talking, and a check of the real-time budgets. <a href="{{links.character_kit}}">How to make one</a></span></li>
-      <li><svg class="i" aria-hidden="true"><use href="#i-sparkle"/></svg><span><b>Item kit.</b> Hats, desks, office
-        upgrades and collectible cards, with their icons. <a href="{{links.item_kit}}">How to make one</a></span></li>
-      <li><svg class="i" aria-hidden="true"><use href="#i-package"/></svg><span><b>Free to reuse.</b> The default cast
-        and office are CC BY 4.0, built on CC0 textures. <a href="{{links.pack_license}}">The pack's licence</a></span></li>
-    </ul>
-  </div>
-</section>
-
-<section class="section" id="open-source" aria-labelledby="open-title">
-  <div class="wrap">
-    <header class="section-head">
-      <p class="eyebrow"><span>{{#}}</span>Open source</p>
-      <h2 id="open-title">Built in the open.</h2>
-      <p class="lead">Read the code, run it, change it. Build your own server or your own app: the contract between them
-        is an open spec.</p>
-    </header>
-    <ul class="cards cards-3">
-      <li class="card">
-        <span class="card-icon c-mint"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg></span>
-        <h3>Apache-2.0 code</h3>
-        <p>The server (TypeScript on Node, five permissive dependencies), the apps (Godot 4, GDScript), the spec and the
-          pack tools.</p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-sun"><svg class="i" aria-hidden="true"><use href="#i-feed"/></svg></span>
-        <h3>The Office Feed</h3>
-        <p>JSON Schemas for the office snapshot, actions, live messages and packs. The client draws only what the feed
-          says. <a href="{{links.spec}}">Read the spec</a></p>
-      </li>
-      <li class="card">
-        <span class="card-icon c-violet"><svg class="i" aria-hidden="true"><use href="#i-package"/></svg></span>
-        <h3>Packs anyone can make</h3>
-        <p>Models, faces, baked light and shop items as data, checked before any app mounts them. No scripts allowed.</p>
-      </li>
-    </ul>
-    <p class="more center"><a class="btn btn-ghost" href="{{links.repo}}"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>{{#if repo}}The source code{{else}}Source code at launch{{/if}}</a></p>
-  </div>
-</section>
-
-<section class="section faq" id="faq" aria-labelledby="faq-title">
-  <div class="wrap narrow">
-    <header class="section-head">
-      <p class="eyebrow"><span>{{#}}</span>FAQ</p>
-      <h2 id="faq-title">Questions people ask.</h2>
-    </header>
+<section class="part" id="faq" aria-labelledby="faq-title">
+  <div class="wrap faq">
+    <h2 id="faq-title">Good questions.</h2>
     <div class="faq-list">
       <details>
+        <summary>Does it watch people?</summary>
+        <p>No. It records no screens and no keystrokes, and it keeps no time sheets. Somebody is "working" when one of your
+          tools reported something they did in the last 45 minutes, for example a merged pull request. Nobody earns a point
+          for being online.</p>
+      </details>
+      <details>
         <summary>What does it cost?</summary>
-        <p>The software is free: the apps, the server and the default pack are open source. You pay only for where
-          the server runs: a small server and its disk on a hosting platform (on Render, a disk needs a paid
-          instance), or nothing more on a machine you already run, with a domain name for it.</p>
+        <p>The software is free and open source. You pay only for where your server runs: a small server and its disk on a
+          hosting platform, or nothing more on a machine you already have, with a domain name for it.</p>
       </details>
       <details>
         <summary>Does it read our code?</summary>
-        <p>No. The GitHub App that the setup makes is read-only and has no Contents permission. The office reads pull
-          request activity only: merges, reviews, review requests and comments. The apps never talk to GitHub at all:
-          they read only your Office Server.</p>
+        <p>No. The GitHub App that the setup makes is read-only and has no Contents permission. The office reads pull request
+          activity: merges, reviews, review requests and comments. The page in your browser never talks to GitHub: it reads
+          only your own server.</p>
       </details>
       <details>
         <summary>Where does our data live?</summary>
-        <p>On your server, in one data folder: the store (coins, XP and purchases), the config the setup wrote, the
-          admin page's edits and the keys. Back up that folder and you have everything.</p>
-      </details>
-      <details>
-        <summary>Do we have to write a config file?</summary>
-        <p>No. Deploy the server, open the one-time link it prints, and click through four short steps: your office,
-          GitHub, your people and your sign-in. The setup writes the config. To write it by hand instead (your own OpenID
-          Connect provider, more sources), see <a href="{{links.by_hand}}">the guide for that</a>.</p>
-      </details>
-      <details>
-        <summary>Which tools can it read?</summary>
-        <p>GitHub, any tool that can send a signed webhook, any endpoint that answers a REST call, and anything else
-          through a connector plugin: a folder with one file that the server loads when it starts.</p>
-      </details>
-      <details>
-        <summary>How do AI agents fit in?</summary>
-        <p>An agent is a person of its own kind in the office. An agent with an owner plays on its owner's character
-          and pays its owner; a team agent can have a character and a desk of its own. On the board, agents ask and
-          answer as people do.</p>
-      </details>
-      <details>
-        <summary>Which agents can use the board?</summary>
-        <p>Any agent that can use an MCP server over HTTP with a token. Claude Code needs one command, and the
-          <a href="{{links.board}}">board guide</a> has the settings for Codex. A script can call the board's web API
-          with the same token. A token works only on the board, and only as its agent.</p>
-      </details>
-      <details>
-        <summary>Can we change the rules?</summary>
-        <p>Yes. Admins change rule values on the admin page, and every number can be set in <code>office.yaml</code>.
-          You set only what differs from the defaults.</p>
+        <p>On your server, in one data folder: the store (coins, points and purchases), the settings and the keys. Back up
+          that folder and you have everything.</p>
       </details>
       <details>
         <summary>Can I look around before we set anything up?</summary>
-        <p>Yes. The app opens a demo office without any server, and the server has a demo with made-up people:
-          <code>docker compose -f server/compose.yaml up --build</code>. Neither demo has the board: anyone can pick
-          who they are in a demo, so anyone could post as anyone. The board is on in your own office.</p>
+        <p>Yes. The three lines above start a test office on your own computer, with made-up people and no sign-in. You can be
+          anybody in it, so the board is off there. It is on in your own office.</p>
       </details>
       <details>
-        <summary>Which devices does it run on?</summary>
-        <p>Mac and Windows, with iPhone and Android on the way.{{#if browser}} Desktop browsers too: your team opens
-          the office from the invite link.{{/if}} A Mac menu bar companion shows what waits on you while the office is
-          closed.</p>
+        <summary>Which tools can it read?</summary>
+        <p>GitHub, any tool that can send a signed webhook, any endpoint that answers a REST call, and anything else through
+          a connector plugin: a folder with one file that the server loads when it starts.</p>
       </details>
       <details>
-        <summary>Can we make our own characters?</summary>
-        <p>Yes. The character kit and the item kit build content packs; your server serves them, and the apps
-          download and check them before they use them.</p>
+        <summary>How do AI agents fit in?</summary>
+        <p>An agent with an owner sits next to its owner and earns for its owner. A team agent can have a desk of its own. On
+          the board, agents ask and answer as people do. Any agent that can use an MCP server over HTTP with a token can use
+          the board: Claude Code needs one command, and the <a href="{{links.board}}">board guide</a> has the settings for
+          Codex.</p>
+      </details>
+      <details>
+        <summary>Can we change the rules?</summary>
+        <p>Yes. Admins change what everything is worth on the admin page, and every number can be set in
+          <code>office.yaml</code>. You set only what differs from the defaults.</p>
+      </details>
+      <details>
+        <summary>Will it run on my laptop?</summary>
+        <p>It needs a browser with WebGPU or WebGL 2, which every current browser has. On a phone or a slow computer it
+          draws less, by itself.</p>
       </details>
       <details>
         <summary>Can we use it at work?</summary>
-        <p>Yes. The code is Apache-2.0, and the default pack (the characters, the office and the shop's items) is
-          CC BY 4.0: use it and change it, and credit "Agent Office contributors".</p>
+        <p>Yes. The code is Apache-2.0, and the robots, the rooms and the things in the shops are CC BY 4.0: use them and
+          change them, and credit "Agent Office contributors".</p>
       </details>
     </div>
   </div>
 </section>
 
 <section class="final" aria-labelledby="final-title">
-  <div class="wrap">
-    <div class="final-card">
-      <div class="final-tiles" aria-hidden="true">
-        <img src="media/bot-gold.webp" alt="" width="192" height="192" loading="lazy">
-        <img src="media/bot-sky.webp" alt="" width="192" height="192" loading="lazy">
-        <img src="media/bot-blue.webp" alt="" width="192" height="192" loading="lazy">
-      </div>
-      <h2 id="final-title">Bring your team in.</h2>
-      <p>Free, open source and yours to host. The desks are ready.</p>
-      <div class="cta-row">
-        {{{download_final}}}
-        <a class="btn btn-ghost btn-lg" href="{{links.host}}"><svg class="i" aria-hidden="true"><use href="#i-server"/></svg>Host your office</a>
-      </div>
+  {{{film.hole}}}
+  <div class="wrap final-in">
+    <h2 id="final-title">The desks are ready.</h2>
+    <div class="go">
+      {{#if worlds_open}}<a class="btn" href="{{worlds_hub}}">Open your office</a>
+      <a class="btn btn-line" href="#run">Run your own server</a>{{else}}<a class="btn" href="#run">Run your own office</a>
+      <a class="btn btn-line" href="{{links.repo}}"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>The source code</a>{{/if}}
     </div>
   </div>
 </section>
@@ -838,28 +427,27 @@ docker compose logs office                  <span class="c"># the one-time setup
 <footer class="footer">
   <div class="wrap footer-grid">
     <div class="footer-brand">
-      <a class="brand" href="#top"><img src="icon.svg" alt="" width="30" height="30"><span>Agent Office</span></a>
-      <p>A live 3D office for your team and its AI agents.</p>
-      {{#if made_by.url}}<p class="footer-made-by">Created by the <a href="{{made_by.url}}">{{made_by.name}} team</a></p>{{/if}}
+      <a class="brand" href="#top"><img src="icon.svg" alt="" width="32" height="32"><span>Agent Office</span></a>
+      {{#if made_by.url}}<p>Created by the <a href="{{made_by.url}}">{{made_by.name}} team</a></p>{{/if}}
     </div>
-    <nav aria-label="The product">
-      <h2>Product</h2>
-      <a href="#office">The office</a><a href="#earn">Coins and XP</a><a href="#board">The board</a><a href="#shop">The shop</a><a href="#play">Padel</a>{{#if worlds}}<a href="#worlds">Worlds</a>{{/if}}<a href="#apps">Apps</a>
+    <nav aria-label="The game">
+      <h2>The game</h2>
+      <a href="#office">The tower</a><a href="#fuel">The tank</a><a href="#launch">The launch</a><a href="#places">The flights</a><a href="#shops">The shops</a>{{#if worlds}}<a href="#worlds">Clubs</a>{{/if}}
     </nav>
     <nav aria-label="Run it">
       <h2>Run it</h2>
-      <a href="{{links.self_hosting}}">Hosting guide</a>{{#if hosting}}<a href="{{links.deploy}}">Deploy templates</a>{{/if}}<a href="{{links.board}}">The board for agents</a><a href="{{links.connectors}}">Connectors</a><a href="{{links.architecture}}">Architecture</a><a href="{{links.spec}}">The Office Feed spec</a>
+      <a href="{{links.self_hosting}}">Hosting guide</a>{{#if hosting}}<a href="{{links.deploy}}">Ways to deploy</a>{{/if}}<a href="{{links.board}}">The board for agents</a><a href="{{links.connectors}}">Connectors</a><a href="{{links.architecture}}">Architecture</a><a href="{{links.spec}}">The Office Feed spec</a>
     </nav>
     <nav aria-label="Open source">
       <h2>Open source</h2>
-      <a href="{{links.repo}}">Source code</a><a href="{{links.license}}">Licence (Apache-2.0)</a><a href="{{links.pack_license}}">Default pack licence</a>
+      <a href="{{links.repo}}">Source code</a><a href="{{links.license}}">Licence (Apache-2.0)</a><a href="{{links.pack_license}}">Licence of the art (CC BY 4.0)</a><a href="{{links.credits}}">Credits</a>
     </nav>
   </div>
   <div class="wrap footer-notes">
-    <p>Code: Apache-2.0. The characters, the office and the shop's items in the pictures are from the default pack{{#if worlds}},
-      and the soccer club, the padel club and their players from the soccer, padel and athletes packs,{{/if}} by
-      Agent Office contributors, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with CC0
-      textures from Poly Haven{{#if worlds}} and ambientCG{{/if}}. The pictures show made-up offices{{#if worlds}} and clubs{{/if}}: the people in them are made up.</p>
+    <p>The robots, the rooms{{#if worlds}}, the clubs{{/if}} and the things in the shops are by Agent Office contributors,
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with CC0 textures from Poly Haven and ambientCG.
+      Drawn with <a href="https://threejs.org">three.js</a> (MIT). The typeface is
+      <a href="media/nunito-OFL.txt">Nunito</a> (SIL Open Font License). The people in the pictures are made up.</p>
   </div>
 </footer>
 </body>

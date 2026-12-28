@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
+// from the roof down the glass slide into the balls
+try { await ready(); const tall = Wd < Hd, name = 'slide' + (tall ? '-tall' : ''); tell(); g.view.own = null; me.at(game.tower.floors, 0, 4); g.place(0, true); step(5); me.enter(game.tower.floors); step(2); await sleep(300); let i = 0, after = 0; const modes = []; while (i < 420 && after < 75) { step(1); await grab(name, i); if (modes.at(-1)?.[1] !== me.mode) modes.push([(i / 30).toFixed(1), me.mode]); if (i % 30 === 10) { const o = new OffscreenCanvas(480, 270); o.getContext('2d').drawImage(rc, 0, 0, 480, 270); keep.push([`${(i / 30).toFixed(1)} ${me.mode}`, o]) } i++; if (me.mode !== 'slide') after++ } out.push(i + ' pictures ' + JSON.stringify(modes)) } catch (e) { out.push('ERR ' + e.stack) }
+globalThis.notes = out; await done('trailer-slide')
