@@ -10,15 +10,11 @@ import { phone } from '../engine/load.js'
 import { bench } from './kit.js'
 import { pill } from './labels.js'
 import { paints } from './pieces.js'
-import { FH, SLIDE, gateAngle } from './plan.js'
-import { MIRROR, Many, corners } from './tower.js'
+import { FH, SLIDE } from './plan.js'
+import { DOOR, PIPE, pipeAngle, pipeAt } from './where.js'
+import { MIRROR, Many, corners } from './many.js'
 const { sin: S, cos: C, PI, max, min, abs, hypot, floor: down, exp: E, ceil } = Math, TAU = PI * 2
-export const PIPE = { r: 1.72, wide: 0.235, inner: 0.205 }
-export const pipeAngle = s => gateAngle(0) + PI / 2 + s * SLIDE.turn
-export const pipeAt = (s, out = new T.Vector3(), r = PIPE.r) => { const a = pipeAngle(s); return out.set(-C(a) * r, s * FH, -S(a) * r) }
-const SLOPE = Math.atan2(FH, PIPE.r * SLIDE.turn), DOOR = 0.645
-// the mouth of the funnel of floor f: there the capsules go in
-export const mouthAt = (f, out = new T.Vector3(), more = 0.24) => { const s = f + DOOR, a = pipeAngle(s), q = PIPE.r + PIPE.wide - 0.03 + 0.8 * more; return out.set(-C(a) * q, s * FH + 0.6 * more, -S(a) * q) }
+const SLOPE = Math.atan2(FH, PIPE.r * SLIDE.turn)
 // the pipe of one floor as corners: its middle line, and rings around it
 const line = s => { const a = pipeAngle(s), c = [-C(a) * PIPE.r, s * FH, -S(a) * PIPE.r], out = [-C(a), 0, -S(a)], t = [S(a) * C(SLOPE), S(SLOPE), -C(a) * C(SLOPE)], up = [t[1] * out[2] - t[2] * out[1], t[2] * out[0] - t[0] * out[2], t[0] * out[1] - t[1] * out[0]]; return { c, out, t, up } }
 const around = (l, f, r) => [0, 1, 2].map(k => l.c[k] + (l.out[k] * C(f) + l.up[k] * S(f)) * r)
@@ -68,7 +64,7 @@ export class Tank {
   sign(on, camera) { const { names, game, launch } = this.stage, { front: f, litres } = this; if (!on || !litres || !names || game?.mode !== 'me' || launch?.film) return; const d = hypot(f.x - camera.position.x, f.y - camera.position.y, f.z - camera.position.z); if (d > 17 || d < 1.2) return; const s = max(0.8, min(2.2, d / 4.6)), text = this.full ? 'Full! Press the red button' : `${litres.map(n => Math.round(n).toLocaleString('en-US')).join(' of ')} litres`; names.labels.put({ key: `fuel ${text}`, draw: pill({ text, dot: this.full ? '#ff5a4a' : '#ffb340', paper: 'rgba(38,16,10,.8)' }), x: f.x, y: f.y, z: f.z, high: 0.18 * s, up: 0.42, alpha: min(1, (17 - d) / 2, (d - 1.2) * 2) }) }
   // light that runs along the fuel, from height s (in floors) to its top
   pulse(s, force = 1) { const l = this.runs[this.nextRun = ((this.nextRun ?? -1) + 1) % 4]; l.set(s, force, 0.1, 1); this.v += 0.004 * force; this.slosh.value = min(1.4, this.slosh.value + 0.5 * force) }
-  get full() { return this.now > 0.997 }
+  get full() { const l = this.litres; return this.now > 0.997 && (!l || l[0] >= l[1]) } // (a big tank looks full a few litres too early)
   update(dt, camera) {
     this.t += dt; this.time.value = this.t % 3600; const { stage, F } = this, { tower } = stage, on = !!this.shown && !(tower.bent.value > 1e-4 && tower.aside.value > 0.97)
     // it rises like something heavy: a little too far, and back

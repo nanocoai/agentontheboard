@@ -136,10 +136,10 @@ describe('the Tower on a GitHub office', () => {
   });
   after(async () => { await k.close(); });
 
-  test('the invite page: "Open the Tower" first, on a computer and on a phone, and the other buttons kept', async () => {
+  test('the invite page: "Open the office" first, on a computer and on a phone, and the other buttons kept', async () => {
     const r = await new Browser().req(`${k.base}/join`);
-    assert.match(r.body, /<div class="stack on-computer"><a class="button primary big" href="\/play\/signin\?go=world">Open the Tower<\/a>\n<a class="button" href="\/play\/signin">Open in your browser<\/a>\n<a class="button" href="agentoffice:[^"]+">Open in the app<\/a>\n<a class="button" href="https:\/\/example.com\/apps">Download the app<\/a><\/div>/);
-    assert.match(r.body, /<div class="stack on-phone"><a class="button primary big" href="\/play\/signin\?go=world">Open the Tower<\/a>\n<a class="button" href="agentoffice:[^"]+">Open in Agent Office<\/a>/);
+    assert.match(r.body, /<div class="stack on-computer"><a class="button primary big" href="\/play\/signin\?go=world">Open the office<\/a>\n<a class="button" href="\/play\/signin">The app in your browser<\/a>\n<a class="button" href="agentoffice:[^"]+">Open in the app<\/a>\n<a class="button" href="https:\/\/example.com\/apps">Download the app<\/a><\/div>/);
+    assert.match(r.body, /<div class="stack on-phone"><a class="button primary big" href="\/play\/signin\?go=world">Open the office<\/a>\n<a class="button" href="agentoffice:[^"]+">Open in Agent Office<\/a>/);
   });
 
   test('signed out: /world is a page to sign in from; the page and its files are not served', async () => {
@@ -296,7 +296,7 @@ test('an office on plain http elsewhere, and one with a provider but no pages\' 
   try {
     const b = new Browser();
     b.hosts.set(PLAIN, k.srv.url);
-    assert.doesNotMatch((await b.req(`${PLAIN}/join`)).body, /Open the Tower/);
+    assert.doesNotMatch((await b.req(`${PLAIN}/join`)).body, /Open the office/);
     for (const path of ['/world', `/world/${build.id}/`, `/world/${build.id}/office/main.js`, '/play', '/play/signin?go=world']) {
       const r = await b.req(`${PLAIN}${path}`);
       assert.equal(r.status, 404, path);
@@ -320,11 +320,12 @@ test('an office without sign-in: /world opens the page at once, and its files ar
   try {
     const b = new Browser();
     assert.equal((await b.req(`${srv.url}/world?lang=he&as=ada`)).location, `/world/${build.id}/?lang=he`);
+    for (const look of ['house', 'tower']) assert.equal((await b.req(`${srv.url}/world?look=${look}&floor=2`)).location, `/world/${build.id}/?look=${look}&floor=2`, 'which look of the office');
     assert.equal((await b.req(`${srv.url}/world/${build.id}/?as=ada`)).status, 200);
     const f = await raw(`${srv.url}/world/${build.id}/office/main.js`);
     assert.deepEqual([f.status, f.headers['cache-control']], [200, 'public, max-age=31536000, immutable']);
-    assert.match((await b.req(`${srv.url}/join`)).body, /<div class="stack"><a class="button primary big" href="\/world">Open the Tower<\/a>\n<a class="button" href="agentoffice:/);
-    for (const q of ['floor=401', 'floor=-3', 'floor=1.5', 'floor=x', 'floor=', 'quality=ultra', 'lang=xx', 'tv=0', 'go=world']) assert.equal((await b.req(`${srv.url}/world?${q}`)).location, `/world/${build.id}/`, q);
+    assert.match((await b.req(`${srv.url}/join`)).body, /<div class="stack"><a class="button primary big" href="\/world">Open the office<\/a>\n<a class="button" href="agentoffice:/);
+    for (const q of ['floor=401', 'floor=-3', 'floor=1.5', 'floor=x', 'floor=', 'quality=ultra', 'lang=xx', 'look=castle', 'tv=0', 'go=world']) assert.equal((await b.req(`${srv.url}/world?${q}`)).location, `/world/${build.id}/`, q);
   } finally { await srv.close(); office.close(); }
 });
 
@@ -340,7 +341,7 @@ test('another theme, and a server without the page: /world goes on to /play, wit
       assert.equal((await b.req(`${srv.url}/world/${world.id}/`)).location, '/play', what);
       assert.equal((await b.req(`${srv.url}/world/${world.id}/office/main.js`)).status, 404, what);
       assert.equal((await b.req(`${srv.url}/play?go=world`)).location, `/play/${play.id}/`, what);
-      assert.doesNotMatch((await b.req(`${srv.url}/join`)).body, /Open the Tower/, what);
+      assert.doesNotMatch((await b.req(`${srv.url}/join`)).body, /Open the office/, what);
     } finally { await srv.close(); office.close(); }
   }
 });
@@ -368,11 +369,11 @@ test('a build from its manifest: the same page, CSP and redirects as from its fo
   } finally { await srv.close(); office.close(); }
 });
 
-test('setup\'s done page offers the Tower first', async () => {
+test('setup\'s done page offers the office\'s page first', async () => {
   const k = await setupKit({ world: loadWorld(pageDir()), play: loadPlay(playDir()) });
   try {
     const { done } = await walkSetup(k);
-    assert.match(done.body, /<div class="stack on-computer"><a class="button primary big" href="\/play\/signin\?go=world">Open the Tower<\/a>\n<a class="button" href="\/play\/signin">Open in your browser<\/a>/);
+    assert.match(done.body, /<div class="stack on-computer"><a class="button primary big" href="\/play\/signin\?go=world">Open the office<\/a>\n<a class="button" href="\/play\/signin">The app in your browser<\/a>/);
     assert.match(done.body, /It opens the office in their browser or in the app\./);
     assert.equal((await k.browser.req(`${k.base}/world`)).status, 200);
   } finally { await k.close(); }

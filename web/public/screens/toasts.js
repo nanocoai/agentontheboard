@@ -44,10 +44,11 @@ export class Toasts {
   line(t) {
     const { folk } = this.s, p = t.who ? folk.of(t.who) : null, name = p && folk.name(p)
     // (the office's sentences begin with the name of who did it, and here the name stands before them)
-    const own = x => { if (!p || typeof x !== 'string') return x; const bare = x.replace(/[\u2066-\u2069]/g, ''), f = [p.name, p.name.split(' ')[0]].find(n => bare.startsWith(n + ' ')); return f ? bare.slice(f.length + 1) : t.raw ? x : x.charAt(0).toLowerCase() + x.slice(1) }, text = several(t, own(t.last ?? t.text ?? ''))
+    const own = x => { if (!p || typeof x !== 'string') return x; const bare = x.replace(/[\u2066-\u2069]/g, ''), f = [p.name, p.name.split(' ')[0], name === 'you' && 'You'].find(n => n && bare.startsWith(n + ' ')); return f ? bare.slice(f.length + 1) : t.raw ? x : x.charAt(0).toLowerCase() + x.slice(1) }, text = several(t, own(t.last ?? t.text ?? ''))
     return h('div.toast.glass', { class: `${t.tone} ${t.now ? 'now' : ''}`, key: t.ids?.[0] ?? t.id, onclick: () => { this.gone(t); if (t.wait) this.s.waitCard.show(t.wait); else if (t.show) this.s.show(...t.show) } }, p ? h('span.pic', face(p, { size: 's', mood: t.tone === 'bad' ? 'oops' : 'joy' }), h('span.badge', icon(t.icon === 'fuel' ? 'drop' : t.icon ?? 'dot'))) : h('span.pic.only', t.icon === 'fuel' ? h('i.drop') : icon(t.icon ?? 'dot')), h('span.what', p && h('bdi.who', name === 'you' ? 'You' : name), p && ' ', h('span', text)), t.back ? h('button.btn.small', { onclick: e => { e.stopPropagation(); this.gone(t); this.s.sound('tap'); this.s.settings.do('hello'); this.s.office.wave(t.who) } }, icon('hello'), 'Wave back') : t.xp ? h('b.xp', { class: t.xp < 0 ? 'bad' : '' }, signed(t.xp), t.mine ? coin() : h('i.drop')) : null)
   }
   gone(t) { this.list = this.list.filter(q => q !== t); this.draw() }
+  drop(id) { const t = this.list.find(q => q.id === id); if (t) this.gone(t) }
   draw() {
     const { el } = this, keep = new Set(this.list.map(t => String(t.ids?.[0] ?? t.id))); for (const c of [...el.children]) if (!keep.has(c._key) && !c._going) leave(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-24px) scale(.96)' }], 200)
     const had = new Set([...el.children].map(c => c._key)); fill(el, this.list.map(t => this.line(t))); for (const c of el.children) if (!had.has(c._key)) move(c, [{ opacity: 0, transform: 'translateY(26px) scale(.9)' }, { opacity: 1, transform: 'none' }], { ms: 480 })

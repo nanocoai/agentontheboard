@@ -58,6 +58,8 @@ export async function launch(program: string, o: { args?: string[] } = {}): Prom
   const profile = mkdtempSync(join(tmpdir(), 'ao-chrome-'));
   const proc = spawn(program, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
+    // a profile that is thrown away needs no keys of the person at this computer: without these a Mac asks for the keychain
+    '--use-mock-keychain', '--password-store=basic',
     '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-default-apps', '--disable-extensions',
     '--disable-features=Translate,OptimizationHints,MediaRouter', '--disable-dev-shm-usage',
     // loopback only: no other name resolves
@@ -68,6 +70,12 @@ export async function launch(program: string, o: { args?: string[] } = {}): Prom
     'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const kill = (): void => { try { proc.kill('SIGKILL'); } catch { /* gone */ } };
+  // a test that is stopped from outside (a time limit, Ctrl+C) takes its Chrome with it: it would run on alone for days
+  const stopped = (signal: NodeJS.Signals): void => { kill(); process.kill(process.pid, signal); };
+  const SIGNALS: NodeJS.Signals[] = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  process.once('exit', kill);
+  for (const s of SIGNALS) process.once(s, stopped);
+  proc.once('exit', () => { process.off('exit', kill); for (const s of SIGNALS) process.off(s, stopped); });
   // what Chrome starts (its crash handler, its updater on a Mac) may live on and holds this pipe: the test would wait for it
   proc.once('exit', () => proc.stderr!.destroy());
   const forget = (): void => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Chrome may hold a file a moment longer */ } };

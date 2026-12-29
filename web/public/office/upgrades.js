@@ -18,8 +18,8 @@ import { Herd, Stock } from './herd.js'
 import { lighten } from './items.js'
 import { FH, KINDS, MID, SEG, gateAngle } from './plan.js'
 import { FONT } from './sheets.js'
-import { inTower, turnInTower } from './things.js'
-import { MIRROR } from './tower.js'
+import { inTower, turnInTower } from './where.js'
+import { MIRROR } from './many.js'
 const { sin, cos, min, max, abs, exp, atan2, hypot, round, PI } = Math, V = new T.Vector3(), W = new T.Vector3(), BALL = new T.Sphere(), Q = new T.Quaternion(), Y = new T.Vector3(0, 1, 0), TILT = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -0.62)
 // two ways to say where something stands in a room, both for the middle of its back: on a ring around the open middle (metres from
 // it, angle from the middle of the room, how much it turns away from looking to the middle), or along a side wall (-1 the left one,
@@ -42,9 +42,10 @@ const SIGNS = { 'upgrade-arcade-corner': [-0.98, 0.85], 'upgrade-snack-bar': [-1
 const DISCO = 'upgrade-disco', BOARD = 'upgrade-donor-wall', NAMES = { at: [0, 1.765, 0.07], w: 0.94, h: 0.68, lines: 8, title: 'Thank you!' }
 export class Upgrades {
   constructor(stage) {
-    Object.assign(this, { stage, items: stage.items, all: new Map(), by: new Map(), solid: new Set(), ghosts: [], fun: 0, turned: 0, bright: 0, pace: 0.05, changed: true, quiet: true }); this.board = new Board(stage)
+    Object.assign(this, { stage, items: stage.items, all: new Map(), by: new Map(), solid: new Set(), ghosts: [], fun: 0, turned: 0, bright: 0, pace: 0.05, changed: true, quiet: true }); this.board = this.names()
     stage.link?.on('feed', n => { if (['shop', 'people', 'full'].some(k => n.has(k))) this.changed = true })
   }
+  names() { return new Board(this.stage) }
   // ---- what there is
   set(list) {
     const { items } = this, seen = new Set(); let spare = 0, again = false; for (const u of list ?? []) {
@@ -80,13 +81,16 @@ export class Upgrades {
     for (const g of this.ghosts) { const { o, at } = g, f = o.first; if (o.is !== 'ghost' || at.distanceTo(me.pos) > 6) continue; const say = `Give coins: ${o.say}`; see('upgrade', o.id, at, 1.9, say, { up: 1.15, bias: -0.1 }); if (!f?.box) continue
       const [, , hx, hz] = f.box, ct = cos(f.turn), st = sin(f.turn), dx = me.pos.x - f.at.x - st * hz, dz = me.pos.z - f.at.z - ct * hz, u = max(-hx, min(hx, dx * ct - dz * st)), v = max(-hz, min(hz, dx * st + dz * ct)), e = g.edge ??= new T.Vector3(); e.set(f.at.x + st * hz + u * ct + v * st, at.y, f.at.z + ct * hz - u * st + v * ct); see('upgrade', o.id, e, 1.3, say, { up: 1.15 }) }
   }
+  // what somebody gives comes in: it grows as far as the coins reach
+  grow(dt) {
+    const { items } = this; let again = false; for (const o of this.all.values()) {
+      if (o.gift) { o.gift = false; this.coins(o) } if (o.part < o.to) { o.part = min(o.to, o.part + dt * (0.1 + 0.25 * (o.to - o.part))); if (o.part >= 1) { o.shine = 1; this.ready(o) } } else if (o.part > o.to) o.part = o.to; if (o.shine > 0) o.shine = max(0, o.shine - dt * 0.45); if (o.is !== this.now(o)) again = true; o.code = o.part < 1 ? items.upTo(o.name, o.part) : o.shine * o.shine
+    } if (again) this.lay()
+  }
   // ---- in every frame
   update(dt, camera) {
     const { link, office, tower, market } = this.stage, { items } = this; if (this.changed && link?.feed?.shop) { this.changed = false; this.set(link.feed.shop.upgrades) } if (office && !this.told) { this.told = true; office.add((see, me) => this.find(see, me)) }
-    const c = camera.position, free = tower.bent.value > 1e-4 || tower.apart.value > 0, k = phone ? 0.6 : 1; let again = false
-    for (const o of this.all.values()) {
-      if (o.gift) { o.gift = false; this.coins(o) } if (o.part < o.to) { o.part = min(o.to, o.part + dt * (0.1 + 0.25 * (o.to - o.part))); if (o.part >= 1) { o.shine = 1; this.ready(o) } } else if (o.part > o.to) o.part = o.to; if (o.shine > 0) o.shine = max(0, o.shine - dt * 0.45); if (o.is !== this.now(o)) again = true; o.code = o.part < 1 ? items.upTo(o.name, o.part) : o.shine * o.shine
-    } if (again) this.lay()
+    const c = camera.position, free = tower.bent.value > 1e-4 || tower.apart.value > 0, k = phone ? 0.6 : 1; this.grow(dt)
     if (this.by.size) for (const p of tower.near) { const l = this.by.get(p.id); if (l) for (const t of l) { const d = (tower.apart.value ? tower.driftNow(p.floor, V.copy(t.c)) : t.c).distanceTo(c); if (!free && !this.seen(t.c, t.r * 1.1)) continue; t.q.R[11] = t.o.code; items.put(t.q, d < 5.5 * k && !tower.quick && !phone ? 0 : d < 17 * k ? 1 : 2, d < 20 && t.o.part > 0.1, camera); if (t === this.shown?.t && t.o.part >= 1 && d < 16) this.board.show(this.shown, t.q.R) } }
     if (!free) for (const g of this.ghosts) { const { o } = g, d = g.top.distanceTo(c); if (o.is !== 'ghost' || d > 15 * k || !this.seen(g.top, 1.1)) continue; items.put(g.t, d < 5 * k ? 0 : 1, d < 12, camera); if (market?.on) market.prints?.put('sign', { at: g.top, q: g.q, size: 2.15, room: g.room, glow: office?.near?.id === o.id && office.near.kind === 'upgrade' ? 0.5 : 0.12, ...(o.label?.is === `${o.have} ${o.goal} ${o.say}` ? o.label : o.label = this.label(o)) }, camera) }
     this.push(); this.dance(dt, camera); this.board.draw()
@@ -118,10 +122,11 @@ export class Upgrades {
   }
 }
 // The names of those who gave: a picture written once, on the board over the cups
-class Board {
-  constructor(stage) {
+export class Board {
+  // most: how many of them can hang in the picture at once
+  constructor(stage, most = 2) {
     this.stage = stage; const { w, h } = NAMES, c = this.paper = document.createElement('canvas'), k = phone ? 1 : 2; c.width = 384 * k; c.height = round(384 * k * h / w); this.k = k; const t = this.ink = new T.CanvasTexture(c); Object.assign(t, { colorSpace: T.SRGBColorSpace, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: phone ? 4 : 10 })
-    const one = [0, 0, 127, 0], stock = new Stock().add('names', { a: { position: new T.BufferAttribute(new Float32Array([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0]), 3), normal: new T.BufferAttribute(new Int8Array([...one, ...one, ...one, ...one]), 4, true) }, index: new T.BufferAttribute(new Uint32Array([0, 1, 2, 0, 2, 3]), 1) }).seal(); this.herd = new Herd(stage.picture.renderer, stock, this.paint(), 2, 'names of those who gave').set(m => { m.layers.enable(MOVES); m.layers.enable(MIRROR) }); this.part = this.herd.part('names'); stage.tower.group.add(this.herd.group); this.R = new Float32Array(16); this.herd.begin(); lighten(this.herd); this.write([])
+    const one = [0, 0, 127, 0], stock = new Stock().add('names', { a: { position: new T.BufferAttribute(new Float32Array([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0]), 3), normal: new T.BufferAttribute(new Int8Array([...one, ...one, ...one, ...one]), 4, true) }, index: new T.BufferAttribute(new Uint32Array([0, 1, 2, 0, 2, 3]), 1) }).seal(); this.herd = new Herd(stage.picture.renderer, stock, this.paint(), most, 'names of those who gave').set(m => { m.layers.enable(MOVES); m.layers.enable(MIRROR) }); this.part = this.herd.part('names'); stage.tower.group.add(this.herd.group); this.R = new Float32Array(16); this.herd.begin(); lighten(this.herd); this.write([])
   }
   paint() {
     const { tower, light } = this.stage, m = new T.NodeMaterial(), P0 = tower.set(positionGeometry, attribute('normal', 'vec4').xyz), v = tower.common(m, null, 'thing', { ...P0, i1: vec4(1) }), at = varying(positionGeometry.xy.div(vec2(NAMES.w, NAMES.h)).add(0.5)), E = v.E(0)

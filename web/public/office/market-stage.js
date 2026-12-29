@@ -6,7 +6,7 @@
 import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
 import { FIT } from './fit.js'
-import { inTower, turnInTower } from './things.js'
+import { inTower, turnInTower } from './where.js'
 const { sin, cos, PI, min, max, exp, abs, atan, tan, atan2, hypot, floor, round } = Math, A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3(), Q = new T.Quaternion()
 export const TAU = PI * 2, UP = new T.Vector3(0, 1, 0), clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, soft = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }, out = t => 1 - (1 - t) ** 3, back = t => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, die = n => { const x = sin(n * 127.1 + 311.7) * 43758.5453; return x - floor(x) }
 // ---- time. over: f(how far, seconds) in every frame. all: several things at once

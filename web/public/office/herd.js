@@ -46,9 +46,12 @@ export class Herd {
   // most: how many instances of all its shapes together
   constructor(renderer, stock, material, most, name) { Object.assign(this, { stock, material, most, name, parts: [], sign: null, whole: !!renderer.backend.isWebGPUBackend }); this.group = new T.Group(); this.group.name = name; this.meshes = []; if (this.whole) { teach(renderer.backend); this.mesh = this.make(most); Object.assign(this.mesh, { isHerd: true, isBatchedMesh: false, _multiDrawBytesPerElement: 1, _mergedDrawStarts: [], _mergedDrawCounts: [], _mergedDrawInstanceCounts: [], _mergedDrawCount: 0 }) } }
   make(most) {
-    const g = new T.InstancedBufferGeometry(), data = new Float32Array(most * PLACE), buffer = new T.InstancedInterleavedBuffer(data, PLACE, 1); buffer.setUsage(T.DynamicDrawUsage); for (const [k, v] of Object.entries(this.stock.a)) g.setAttribute(k, v); g.setIndex(this.stock.index); for (let i = 0; i < 4; i++) g.setAttribute('at' + i, new T.InterleavedBufferAttribute(buffer, 4, i * 4)); g.instanceCount = 0; g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5) // (three.js would ask a million corners where the middle is)
-    const m = new T.Mesh(g, this.material); Object.assign(m, { name: this.name, frustumCulled: false, matrixAutoUpdate: false, visible: false, data, buffer }); this.setting?.(m); this.meshes.push(m); this.group.add(m); return m
+    const free = this.spare?.pop(); if (free) return free; const data = new Float32Array(most * PLACE), buffer = new T.InstancedInterleavedBuffer(data, PLACE, 1); buffer.setUsage(T.DynamicDrawUsage)
+    const m = new T.Mesh(this.shape(buffer), this.material); Object.assign(m, { name: this.name, frustumCulled: false, matrixAutoUpdate: false, visible: false, data, buffer }); this.setting?.(m); this.meshes.push(m); this.group.add(m); return m
   }
+  shape(buffer) { const g = new T.InstancedBufferGeometry(); for (const [k, v] of Object.entries(this.stock.a)) g.setAttribute(k, v); g.setIndex(this.stock.index); for (let i = 0; i < 4; i++) g.setAttribute('at' + i, new T.InterleavedBufferAttribute(buffer, 4, i * 4)); g.instanceCount = 0; g.boundingSphere = new T.Sphere(new T.Vector3(), 1e5) /* three.js would ask a million corners where the middle is */; return g }
+  // the shapes come later than the page (house/items.js): its material is ready by then, and the new corners are laid out like the first ones. All parts are asked for anew
+  restock(stock) { this.stock = stock; this.parts.length = 0; this.sign = null; for (const m of this.meshes) { const old = m.geometry; m.geometry = this.shape(m.buffer); m.visible = false; old.dispose() } if (!this.whole) this.spare = [...this.meshes]; return this }
   // how its mesh throws shade, who sees it (without WebGPU a herd is as many meshes as it has shapes)
   set(f) { this.setting = f; this.meshes.forEach(f); return this }
   part(name) { const q = this.stock.at.get(name); if (!q) return null; const p = new Part(q); this.parts.push(p); return p }
@@ -56,7 +59,8 @@ export class Herd {
   // always: the places may have changed though the list is the same
   end(always = false) {
     let sign = 7, n = 0; for (const p of this.parts) { sign = Math.imul(sign, 31) + p.now + p.n * 977 | 0; n += p.n } if (sign === this.sign && !always) return; this.sign = sign
-    if (!this.whole) { for (const p of this.parts) { if (!p.n && !p.mesh) continue; const m = p.mesh ??= this.make(this.most); m.geometry.setDrawRange(p.from, p.count); this.fill(m, [p]) } return }
+    // (few: so many new meshes in one picture at most, the others come with the next ones)
+    if (!this.whole) { let left = this.few ?? 1e9; for (const p of this.parts) { if (!p.mesh && (!p.n || left-- <= 0)) { if (p.n) this.sign = null; continue } const m = p.mesh ??= this.make(this.most); m.geometry.setDrawRange(p.from, p.count); this.fill(m, [p]) } return }
     this.fill(this.mesh, this.parts)
   }
   fill(m, parts) {

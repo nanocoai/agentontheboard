@@ -47,9 +47,9 @@ const OFF = { hosting: false, install_guide: false, worlds: false, worlds_open: 
 const HUB = 'https://app.example.com';
 const DL = { mac: 'https://example.com/agent-office-macos.dmg', windows: 'https://example.com/agent-office-windows-setup.exe', ios: '', android: '' };
 const CLUBS = 'Off work, it is a club.';
-const PARTS = ['Every robot in here is somebody.', 'Who waits for you stands at your desk.', 'Work is the fuel.',
-  'Then somebody presses the red button.', 'Every flight goes further.', 'Coins are earned, never bought.', 'There is a slide.',
-  'One person or 1,500.', 'Agents get a desk, too.', CLUBS, 'Your office runs on your server.', 'Nothing to install.', 'Good questions.', 'The desks are ready.'];
+const PARTS = ['Every robot in here is somebody.', 'Who waits for you stands at your desk.', 'One person or 1,500.', 'Work is the fuel.',
+  'Then somebody presses the red button.', 'Every flight goes further.', 'Coins are earned, never bought.', 'Or take the tower.', CLUBS,
+  'Agents get a desk, too.', 'Your office runs on your server.', 'Nothing to install.', 'Good questions.', 'The desks are ready.'];
 // the install steps, and their columns
 const firstOpen = (html) => /<div class="first-open" id="first-open">[\s\S]*?<p class="first-open-foot">[\s\S]*?<\/p>/.exec(html)?.[0] || '';
 const installCols = (html) => /<div class="first-open-cols">([\s\S]*?)<p class="first-open-foot">/.exec(html)?.[1] || '';
@@ -243,20 +243,23 @@ test('worlds off: the page and its files are the same with or without a worlds_h
   assert.match(other.out, /"worlds_open" is true, but "worlds" is false/);
 });
 
-test('"Walk in" is the first button and the last one, and under the red button is the real one; with the worlds open it is the second', () => {
+test('"Walk in" is the first button and the last one, and under the red button is the real one; with the worlds open it is the second; the Tower has a button of its own', () => {
   const html = build(OFF).html;
-  const btn = (words, kind = 'btn') => new RegExp(`<a class="${kind}" href="tower/">${words}<svg`, 'g');
+  const btn = (words, kind = 'btn') => new RegExp(`<a class="${kind}" href="house/">${words}<svg`, 'g');
   assert.equal((html.match(btn('Walk in')) || []).length, 2);
   assert.match(section(html, 'launch'), btn('Press the real one'));
   const first = /<div class="go">\s*<a class="btn" href="([^"]+)">/;
-  assert.equal(first.exec(html)[1], 'tower/');
+  assert.equal(first.exec(html)[1], 'house/');
+  // with ?look=, or somebody who chose the house in the settings before would get the house here
+  assert.match(section(html, 'tower'), /<a class="btn" href="tower\/\?look=tower">Walk into the tower<svg/);
+  assert.equal(html.match(/href="tower\//g).length, 1);
   const open = build({ ...OFF, worlds: true, worlds_open: true, worlds_hub: HUB }).html;
   assert.equal(first.exec(open)[1], HUB);
   assert.match(open, btn('Walk in', 'btn btn-line'));
   assert.ok(section(html, 'faq').includes('No sign-in, and nothing you do there leaves your browser.'));
 });
 
-test('"Walk in": the Tower with the office that lives in its page, in a folder named after what is in it', () => {
+test('"Walk in": the house and the Tower, each a page with an office that lives in it, from one folder named after what is in it', () => {
   const web = (p) => join(REPO, 'web', p);
   const list = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => join(e.parentPath, e.name).slice(dir.length + 1).split(sep).join('/'));
   const seen = build({ worlds: false }, [], { tower: true, look(dist) {
@@ -271,14 +274,28 @@ test('"Walk in": the Tower with the office that lives in its page, in a folder n
       if (f.endsWith('.bin')) { raw += was.length; packed += is.length; assert.ok(brotliDecompressSync(is).equals(was), f); } else assert.ok(is.equals(was), f);
     }
     assert.ok(packed < raw * 0.45, `the light is stored small: ${packed} of ${raw} bytes`);
-    const html = readFileSync(join(dist, 'tower', 'index.html'), 'utf8');
-    assert.ok(html.includes(`src="/tower/${id}/demo/start.js"`) && html.includes(`"three": "/tower/${id}/vendor/three/build/three.webgpu.js"`));
-    assert.match(html, /<meta name="robots" content="noindex">/);
-    assert.ok(html.includes(`<link rel="canonical" href="${CONFIG.site_url}/tower/">`) && html.includes(`content="${CONFIG.site_url}/media/og-tower.jpg"`));
+    assert.deepEqual(readdirSync(join(dist, 'house')), ['index.html'], 'both pages share the files');
+    const pages = Object.fromEntries(['house', 'tower'].map((look) => [look, readFileSync(join(dist, look, 'index.html'), 'utf8')]));
+    for (const [look, title, picture] of [['house', 'Walk in: The office', 'og-house.jpg'], ['tower', 'Walk in: The Tower', 'og-tower.jpg']]) {
+      const html = pages[look];
+      assert.ok(html.includes(`<html lang="en" data-look="${look}">`), `${look}/ says which look it is`);
+      assert.ok(html.includes(`<title>${title}</title>`), look);
+      assert.ok(html.includes(`src="/tower/${id}/demo/start.js"`) && html.includes(`"three": "/tower/${id}/vendor/three/build/three.webgpu.js"`), look);
+      assert.match(html, /<meta name="robots" content="noindex">/);
+      assert.ok(html.includes(`<link rel="canonical" href="${CONFIG.site_url}/${look}/">`) && html.includes(`content="${CONFIG.site_url}/media/${picture}"`), look);
+      assert.ok(existsSync(join(REPO, 'site', 'src', 'media', picture)), `${picture}: the picture that a link to ${look}/ shows`);
+    }
     // what Vercel is told: keep what lies in the folder, the packed files are Brotli, and an old page gets today's files
     const { headers, rewrites } = JSON.parse(readFileSync(join(dist, 'vercel.json'), 'utf8'));
     assert.deepEqual(headers.map((h) => [h.source, h.headers.map((x) => `${x.key}: ${x.value}`).join()]), [['/tower/:build([0-9a-f]{10})/(.*)', 'Cache-Control: public, max-age=31536000, immutable'], ['/tower/(.*)\\.bin', 'Content-Encoding: br']]);
     assert.deepEqual(rewrites, [{ source: '/tower/:build([0-9a-f]{10})/:path*', destination: `/tower/${id}/:path*` }]);
+    // so a page that was open before finds every file it names, whichever of the two it is
+    const old = new RegExp(`^${rewrites[0].source.replace(/:build(\([^)]*\))/, '$1').replace('/:path*', '/(.*)')}$`);
+    for (const [look, html] of Object.entries(pages)) {
+      const named = [...html.replaceAll(id, '0123456789').matchAll(/"(\/(?:house|tower)\/[^"]+\.\w+)"/g)].map((m) => m[1]);
+      assert.ok(named.length >= 14, `${look} names ${named.length} files`);
+      for (const f of named) { const m = old.exec(f); assert.ok(m, `${look}: ${f} is a file of a build`); assert.ok(existsSync(join(dist, 'tower', id, m[2])), `${look}: ${f}`); }
+    }
     assert.ok(!existsSync(join(dist, 'clubs')) && !existsSync(join(dist, 'padel')) && !existsSync(join(dist, 'soccer')), 'no clubs while "worlds" is off');
   } });
   assert.equal(seen.status, 0, seen.out);
@@ -307,7 +324,7 @@ test('"Try it": the two clubs, each with a made-up club that lives in its page, 
     assert.deepEqual(rewrites[1], { source: '/clubs/:build([0-9a-f]{10})/:path*', destination: `/clubs/${id}/:path*` });
   } });
   assert.equal(seen.status, 0, seen.out);
-  for (const p of ['tower', 'padel', 'soccer']) assert.ok(seen.sitemap.includes(`<loc>${CONFIG.site_url}/${p}/</loc>`), p);
+  for (const p of ['house', 'tower', 'padel', 'soccer']) assert.ok(seen.sitemap.includes(`<loc>${CONFIG.site_url}/${p}/</loc>`), p);
   const html = section(seen.html, 'worlds');
   for (const [club, words] of [['padel', 'Step onto the court'], ['soccer', 'Walk into the ring']]) assert.ok(html.includes(`<a class="btn" href="${club}/">${words}<svg`), club);
 });
@@ -322,23 +339,57 @@ test('the worlds open with no worlds_hub, or one that is not https, stops the bu
   sound(build({ worlds: true, worlds_open: false, worlds_hub: '' }));
 });
 
-test('the films: each has its still under it (lazy below the first), both formats, an upright cut where it says so, and never a poster the page loads at once', () => {
+test('the light: day and evening by the clock, at the hours of the house, and the first picture of the light that is on', () => {
+  const { html, files } = build(OFF);
+  const js = readFileSync(join(SITE, 'src', 'site.js'), 'utf8');
+  assert.match(html, /<html lang="en" data-hour="day">/, 'day without a script');
+  // the page's own words for it, and the house's
+  assert.match(html, /evening = h < 7 \|\| h >= 18/);
+  assert.match(readFileSync(join(REPO, 'web', 'public', 'house', 'main.js'), 'utf8'), /n >= 7 && n < 18 \? 'day' : 'evening'/);
+  // what the head asks for is what the page shows first, in both cuts
+  const [, evening, day] = /'media\/films\/' \+ \(evening \? '(\w+)' : '(\w+)'\)/.exec(html);
+  assert.ok(html.includes(`<div class="lights"><div class="by-day"><div class="film"><picture class="still"><source media="(max-width: 720px), (max-aspect-ratio: 1/1)" type="image/webp" srcset="media/films/${day}-tall.webp"`));
+  for (const f of [day, evening]) for (const ext of ['', '-tall']) assert.ok(files.includes(`media/films/${f}${ext}.webp`));
+  assert.ok(html.includes("matchMedia('(max-width: 720px), (max-aspect-ratio: 1/1)').matches ? '-tall' : ''"));
+  // the page ends in the other light
+  const last = /<section class="final"[\s\S]*?<\/section>/.exec(html)[0];
+  assert.ok(last.indexOf(`media/films/${evening}.webm`) < last.indexOf('class="by-evening"') && last.indexOf(`media/films/${day}.webm`) > last.indexOf('class="by-evening"'));
+  // the lamp is there with its script, and "Walk in" keeps the light it gives
+  assert.match(html, /<button class="lamp" id="lamp" type="button" aria-pressed="false" aria-label="Evening light" hidden>/);
+  assert.ok(js.includes("querySelectorAll('a[href^=\"house/\"]')") && js.includes('a.href = `house/?hour=${to}`'));
+});
+
+test('the tall house: the same tiles in both lights, and the lift has something to say about each floor', () => {
+  const { html, files } = build(OFF), js = readFileSync(join(SITE, 'src', 'site.js'), 'utf8');
+  const [day, evening] = ['day', 'evening'].map((hour) => [...html.matchAll(new RegExp(`media/house/${hour}-(\\d+)\\.webp 1120w`, 'g'))].map((m) => m[1]));
+  assert.ok(day.length > 3);
+  assert.deepEqual(day, evening);
+  for (const hour of ['day', 'evening']) for (const i of day) for (const ext of ['', '-640']) assert.ok(files.includes(`media/house/${hour}-${i}${ext}.webp`), `${hour}-${i}${ext}`);
+  const floors = Number(/id="lift"><b>(\d+)<\/b>/.exec(html)[1]), says = Function(`return ${/const SAYS = (\[[\s\S]*?\]);/.exec(js)[1]}`)();
+  assert.equal(says.length, floors + 1, 'a word for each floor, and one for the roof');
+  assert.ok(section(html, 'size').includes(`In the picture: ${floors} floors, with`));
+});
+
+test('the films: each has its still under it, both formats, an upright cut where it says so, and nothing the page loads before it is near', () => {
   const { html, files } = build({});
   assert.ok(!/<video[^>]* poster=/.test(html), 'no film has a poster attribute');
-  // controls with no frame draw a grey box over the still: site.js adds them, with the still as poster, when needed
+  // the browser's own controls would lie over the still: each film has one button of its own, and waits behind it with less motion,
+  // or when the browser will not play it by itself
   assert.ok(!/<video[^>]* controls/.test(html), 'no film has controls in the HTML');
   const js = readFileSync(join(SITE, 'src', 'site.js'), 'utf8');
-  assert.match(js, /setAttribute\('controls', ''\)[\s\S]*?v\.poster = img\.currentSrc/);
+  assert.match(js, /if \(calm\.matches\) held\.add\(v\);/);
+  assert.match(js, /e\.name === 'NotAllowedError'\) hold\(v\)/);
   // a film that plays by itself has a pause button; less motion asked for later stops them all
   assert.match(js, /className = 'vid-toggle'/);
   assert.match(js, /'Play the film' : 'Pause the film'/);
   assert.match(js, /calm\.addEventListener\('change', still\)/);
   const films = [...html.matchAll(/<div class="film"><picture class="still">([\s\S]*?)<\/picture>(<video [^>]*>)([\s\S]*?)<\/video><\/div>/g)];
-  assert.equal(films.length, 11);
+  assert.equal(films.length, 13, 'eleven films; the house in both lights is at the top and at the end');
   assert.equal(films.length, html.match(/<video /g)?.length, 'each film has its still');
   const css = readFileSync(join(SITE, 'src', 'style.css'), 'utf8');
   films.forEach(([, still, video, sources], i) => {
-    if (i) assert.match(still, /<img [^>]*loading="lazy"/); else assert.match(still, /<img [^>]*fetchpriority="high"/);
+    assert.match(still, /<img [^>]*loading="lazy"/);
+    assert.equal(/<img [^>]*fetchpriority="high"/.test(still), i < 2 || i > 10, 'the house, in both lights');
     assert.match(video, / muted(?: loop)? playsinline preload="none" [^>]* aria-label="[^"]{60,}"/);
     const [, at, name] = /media\/(films|worlds)\/([\w-]+)\.webm/.exec(sources);
     assert.equal(at, ['whale', 'court', 'ring'].includes(name) ? 'worlds' : 'films', `${name}: the clubs' own films stay out with the clubs`);
@@ -387,7 +438,7 @@ test('a film that is missing stops the build', () => {
 test('nothing in the media folder that no page uses, and no file that is too big', () => {
   const { html, files } = build({ ...CONFIG, worlds: true });
   const css = readFileSync(join(SITE, 'src', 'style.css'), 'utf8');
-  const used = (f) => html.includes(f) || css.includes(f) || (/-tall\.(webm|mp4)$/.test(f) && html.includes(f.replace('-tall', ''))) || /^media\/(?:og|og-tower|worlds\/og-padel|worlds\/og-soccer)\.jpg$/.test(f);
+  const used = (f) => html.includes(f) || css.includes(f) || (/-tall\.(webm|mp4)$/.test(f) && html.includes(f.replace('-tall', ''))) || /^media\/(?:og|og-house|og-tower|worlds\/og-padel|worlds\/og-soccer)\.jpg$/.test(f);
   const media = files.filter((f) => f.startsWith('media/') && !statSync(join(SITE, 'src', f)).isDirectory());
   assert.deepEqual(media.filter((f) => !used(f)), []);
   for (const f of media) assert.ok(statSync(join(SITE, 'src', f)).size < 6e6, `${f} is under 6 MB`);

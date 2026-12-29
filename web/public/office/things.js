@@ -8,12 +8,9 @@ import { PIECES, piece } from './build.js'
 import { Herd, Stock } from './herd.js'
 import { hex } from './kit.js'
 import { EDGE, FH, MID, SEG } from './plan.js'
-import { MIRROR, corners } from './tower.js'
+import { MIRROR, corners } from './many.js'
+import { inTower, turnInTower } from './where.js'
 const Y = new T.Vector3(0, 1, 0), V = new T.Vector3()
-// from the frame of a room (its middle at the angle A, on floor y) to the standing tower
-export const inTower = (A, floor, x, y, z, out = new T.Vector3()) => { const c = Math.cos(A), s = Math.sin(A), w = z - MID; return out.set(w * c + x * s, y + floor * FH, -x * c + w * s) }
-// a turn in the room (0 looks to the open middle, +z) as a turn of the world: there 0 looks to +z
-export const turnInTower = (A, turn) => turn + Math.PI / 2 - A
 export class Things {
   constructor(tower) {
     this.tower = tower; this.lists = {}; this.rooms = new Map(); this.size = {}; const { stuff } = tower, { renderer } = tower.stage.picture, most = phone ? 500 : 1400, stock = new Stock(), levels = phone ? [1, 2] : [0, 1, 2], names = Object.keys(PIECES); for (const n of names) for (const l of levels) { const { S } = piece(n, l), P = S.pos; stock.add(`${n} ${l}`, corners(S, null, 1, 0)); if (l === levels[0]) { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]) } this.size[n] = { y: (lo[1] + hi[1]) / 2, h: [0, 1, 2].map(k => (hi[k] - lo[k]) / 2), r: Math.max(0.04, Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.44) } } } stock.seal()

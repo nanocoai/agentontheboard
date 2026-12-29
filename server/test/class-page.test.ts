@@ -105,7 +105,7 @@ describe('a class that signs in through a provider', () => {
     for (const cookie of ['__Host-ao_play=x', '__Host-ao_play=', `__Host-ao_play=${'a'.repeat(43)}`, `ao_play=${'a'.repeat(43)}`]) assert.equal((await raw(`${k.srv.url}/world/${id}/start.js`, { cookie })).status, 401, cookie);
     // the invite page is for everybody, and says where it opens
     assert.match((await b.req(`${CLASS}/join`)).body, /<div class="stack on-computer"><a class="button primary big" href="\/play\/signin\?go=world">Open the classroom<\/a>\n<a class="button" href="\/play\/signin">Open in your browser<\/a>/);
-    assert.doesNotMatch((await b.req(`${CLASS}/join`)).body, /Tower/);
+    assert.doesNotMatch((await b.req(`${CLASS}/join`)).body, /Tower|Open the office/);
   });
 
   test('a child signs in, comes back to /world and is in: the page under its policy, and every file, asked for again each time', async () => {
@@ -186,7 +186,7 @@ test('neither page opens in the other\'s place: an office never has a class\'s, 
       assert.equal((await b.req(`${srv.url}/world`)).location, opens ? `/world/${build.id}/` : '/play', what);
       assert.equal((await b.req(`${srv.url}/world/${build.id}/`)).status, opens ? 200 : 302, what);
       assert.equal((await b.req(`${srv.url}/world/${build.id}/start.js`)).status, opens ? 200 : 404, what);
-      assert.equal(/Open the (?:Tower|classroom)/.test((await b.req(`${srv.url}/join`)).body), opens, what);
+      assert.equal(/Open the (?:office|classroom)/.test((await b.req(`${srv.url}/join`)).body), opens, what);
       assert.equal(worldLink(office, build, srv.url), opens ? '/world' : null, what);
     } finally { await srv.close(); office.close(); }
   }

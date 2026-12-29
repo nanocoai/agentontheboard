@@ -1,7 +1,7 @@
 # The Agent Office site
 
 The public web page for Agent Office: one static page, built from `src/` and `site.config.json` by `build.mjs`, and
-"Walk in", the Tower itself with a made-up office in it (below). It has no dependencies, no trackers or analytics, and
+"Walk in", the office itself with made-up people in it (below). It has no dependencies, no trackers or analytics, and
 no remote fonts or scripts. After a build, everything is in `dist/`.
 
 ## Look at it on your computer
@@ -26,17 +26,20 @@ says that it is a preview.
 
 ## "Walk in"
 
-`dist/tower/` is the Tower from `web/public`, with an office that lives in its page (`web/demo`): no server, no sign-in,
-and nothing one does there leaves the browser. A colleague waits at the visitor's desk, the answer brings the last
-litres, and the red button works. `web/DESIGN.md` says how that office is made.
+`dist/house/` and `dist/tower/` are the office from `web/public` in its two looks, with an office that lives in its page
+(`web/demo`): no server, no sign-in, and nothing one does there leaves the browser. A colleague waits at the visitor's
+desk, the answer brings the last litres, and the red button works. `web/DESIGN.md` says how that office is made.
 
-- `build.mjs` puts its files in a folder named after what is in them (`dist/tower/<build id>/`), so a browser may keep
-  them for good. `dist/tower/index.html` names that folder.
+- `build.mjs` puts the files of both pages in one folder named after what is in them (`dist/tower/<build id>/`), so a
+  browser may keep them for good. `house/index.html` and `tower/index.html` name that folder, and say with `data-look`
+  which look they open with. `?look=house` and `?look=tower` choose the other one, and so do the settings (for that visit).
+  `?hour=day` and `?hour=evening` choose the light of the house; without it, it follows the visitor's clock.
 - The light and the models (`.bin`) are stored compressed with Brotli, because hosts do not compress such files by
-  themselves: 49 MB become 15 MB, and a visit loads about 2 MB of them. See Publish for the header they need.
+  themselves: 64 MB become 21 MB. Until it opens, the house loads 3 MB of them and the Tower 5 MB. Then the house loads
+  3 MB more for the first floor one looks at, and 1 MB for its roof. See Publish for the header they need.
 - It makes a build a few seconds longer: `--no-tower` builds the page alone. `OFFICE_WEB=<folder>` takes another `web/`.
-- To work on it: `PORT=4360 node web/tools/serve.mjs`, then http://localhost:4360/tower/ shows the files as they are,
-  without a build.
+- To work on it: `PORT=4360 node web/tools/serve.mjs`, then http://localhost:4360/house/ and `/tower/` show the files
+  as they are, without a build.
 
 ## "Try it"
 
@@ -44,7 +47,7 @@ litres, and the red button works. `web/DESIGN.md` says how that office is made.
 (`web/clubs/demo`): no server, no sign-in. A friend asks the visitor to believe them, the visitor tells what they moved, the
 last minutes fill the heart, and somebody rings the bell.
 
-- Both pages share the files in `dist/clubs/<build id>/`, kept and compressed as the Tower's. Only what the two pages load is
+- Both pages share the files in `dist/clubs/<build id>/`, kept and compressed as the office's. Only what the two pages load is
   there: `web/clubs/tools/gather.mjs` finds it.
 - They are part of the build while `worlds` is on, and `--no-tower` leaves them out as well.
 - To work on them: `PORT=4385 node web/clubs/tools/try.mjs`, then http://localhost:4385/padel/ and `/soccer/`.
@@ -102,16 +105,33 @@ will publish works too). A link to a missing file, folder or heading fails the c
 
 Run `node site/build.mjs`, then upload `site/dist/` to any static host. The links to `style.css` and `site.js`
 carry a hash of the file, so those two files (and `media/`) can be cached for a long time. Keep the cache time
-of `index.html`, `tower/index.html`, `padel/index.html` and `soccer/index.html` short.
+of `index.html`, `house/index.html`, `tower/index.html`, `padel/index.html` and `soccer/index.html` short.
 
 "Walk in" and "Try it" ask two things of the host. Vercel reads them from `dist/vercel.json`, which the build writes; another host
 needs the same rules:
 
-- `/tower/**.bin` and `/clubs/**.bin` go out with `Content-Encoding: br`. Without it the tower and the clubs do not open.
+- `/tower/**.bin` and `/clubs/**.bin` go out with `Content-Encoding: br`. Without it the office and the clubs do not open.
 - A page that was open before a new upload still asks for the files of its own folder: send it the same file from
   today's folder. Everything in such a folder can be cached for good.
 
-After an upload, open `/tower/`, `/padel/` and `/soccer/` once: it is the quickest way to see that both work.
+After an upload, open `/house/`, `/tower/`, `/padel/` and `/soccer/` once: it is the quickest way to see that both work.
+
+## One day in the house
+
+The page is one day: the morning at the top, the evening further down, space, the night at the clubs, and a new morning. Each part
+has a class with its colours (`style.css`): `.hour` has the light of the visitor's clock, `.eve`, `.space`, `.dusk` and `.sea` are
+always the same.
+
+- **The light.** Day from seven to six by the visitor's clock, as in the house itself: a few lines in the page's head set
+  `<html data-hour>` before anything is drawn, and ask for the first picture of that light. The lamp in the first picture changes it
+  (`site.js`). After that "Walk in" opens the house in the same light (`house/?hour=evening`). Without a script it is day.
+- **The colours around the house** (`--cream`, `--blue` in `style.css`) are the ones that the game has around it, so the films stand
+  on the page without an edge. If the game's change, change them here, in `index.html` and in `site.js` (`theme-color`).
+- **The tall house** (`strip()` in `build.mjs`): one house with 24 floors by day, and the same one in the evening over it, seen
+  through a soft mask, so that the lamps go on floor by floor on the way down. Both are pictures in tiles, `src/media/house/`,
+  the same to the pixel but for the light. Only the tiles that one can see load. The small lift beside it is a part of the page:
+  it stays at one height of the window, says at which floor it is, and has a line for each floor (`SAYS` in `site.js`, as many as
+  there are floors: the build test counts).
 
 ## The films
 
@@ -128,8 +148,10 @@ them with their sizes and what one sees. Each is in `src/media/films/`, and the 
 | `<name>-tall.webm`, `.mp4`, `.webp` | an upright cut, recorded upright, for windows that `tall` in `FILMS` names |
 
 - The still is a picture under the film, not the film's `poster`: a browser loads a poster at once, for every film
-  on the page. Below the first film the stills wait until they are near the screen (`loading="lazy"`), and a film
-  loads when it is on the screen (`preload="none"`).
+  on the page. The stills wait until they are near the screen (`loading="lazy"`), and a film loads when it is on the
+  screen (`preload="none"`). Only the first picture is asked for at once, by the script in the page's head.
+- The house at the top and at the end is there twice, `hero` by day and `evening`: the same camera, the same moment, another
+  light. Only the one that is on loads.
 - `site.js` plays a film while it is on the screen, muted, again and again, with a pause button in its corner. The
   launch plays once, when somebody presses the red button on its picture.
 - People who ask their system for less motion get the still with the browser's own controls. Without the script the
@@ -155,11 +177,13 @@ picture and the icons. It needs ffmpeg and cwebp, and Chrome for the share pictu
 
 - `src/media/places/`: one postcard for each of the game's eight places (`web/public/office/places.js`), in its order and
   with its words: the build test compares them. From `web/tools/trailer/places.js`.
-- `src/media/market/`: six shops of the tower's market, from the game.
+- `src/media/shop/`: what is in the shop, from the house.
+- `src/media/house/`: the tall house, in five tiles for each light, 1120 and 640 px wide (`web/tools/trailer`).
 - `src/media/faces/`: three robots, each as a strip of five faces from the game's own screens
   (`web/public/screens/faces`). They look up and smile when you come near.
 - `src/media/og.jpg` (1200x630), the picture that a link to the page shows, is `tools/og.html` in headless Chrome. So are
-  `og-tower.jpg`, `worlds/og-padel.jpg` and `worlds/og-soccer.jpg`, for links to `/tower/`, `/padel/` and `/soccer/`.
+  `og-house.jpg`, `og-tower.jpg`, `worlds/og-padel.jpg` and `worlds/og-soccer.jpg`, for links to `/house/`, `/tower/`, `/padel/`
+  and `/soccer/`.
 - The logo and favicon are the app's icon (`client/app/icon.svg`); `favicon.ico` (32x32, for browsers that do not
   take the SVG) and `apple-touch-icon.png` (180x180, for a phone's home screen; `tools/touch-icon.html`) are
   rendered from it.
@@ -170,7 +194,7 @@ picture and the icons. It needs ffmpeg and cwebp, and Chrome for the share pictu
 
 - The code (`build.mjs`, the files in `src/` that are not pictures, `test/` and `tools/`): Apache-2.0, see `LICENSE`.
   The small icons in the page are drawn for this site and are part of the code.
-- The films, postcards, shops and faces in `src/media/` show the Tower: CC BY 4.0, credit "Agent Office contributors".
+- The films, postcards, pictures and faces in `src/media/` show the house and the Tower: CC BY 4.0, credit "Agent Office contributors".
   The films in `src/media/worlds/` show the clubs: the same licence and credit. Where the models, pictures and textures of
   both come from is in `web/CREDITS.md`. The page's footer says so.
 - The letter is Nunito, by The Nunito Project Authors: SIL Open Font License 1.1 (`src/media/nunito-OFL.txt`).

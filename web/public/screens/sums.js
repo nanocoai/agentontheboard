@@ -136,4 +136,7 @@ const rgb = h => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(h ?? ''); if 
 const light = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
 export const contrast = (a, b) => { const [x, y] = [light(rgb(a)), light(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
 export const inkOn = (colour, dark = '#2a1208', pale = '#ffffff') => !rgb(colour) ? dark : contrast(colour, dark) >= contrast(colour, pale) ? dark : pale
+// the same colour, as much darker (or lighter) as one needs to read words in it on a card
+const mixed = (a, b, k) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * k).toString(16).padStart(2, '0')).join('')
+export function readable(c, card, least = 4.6) { const to = light(rgb(card)) > 0.3 ? '#1c120a' : '#fff6e8'; for (let k = 0; k < 1; k += 0.05) { const m = mixed(c, to, k); if (contrast(m, card) >= least) return m } return to }
 export const colour = (c, other = '#ff7a4a') => rgb(c) ? '#' + rgb(c).map(v => v.toString(16).padStart(2, '0')).join('') : other

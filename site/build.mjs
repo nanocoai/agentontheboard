@@ -18,10 +18,11 @@
 // docs/install-apps.md) shows each platform's steps only once its download has a link: none while "coming soon".
 // --launch-preview turns them all on, with "listed" and stand-in links for the downloads and the hub that the config
 // does not have, and never touches site/dist or the config: a look at the launch's page before the launch.
-// "Walk in" (dist/tower/): the Tower itself, from web/public, with the made-up office of web/demo that lives in its page. Its
-// files lie in a folder named after what is in them, so a browser may keep them for good. The light and the models (.bin) are
-// stored compressed (Brotli), because a host does not compress them by itself: dist/vercel.json says so to Vercel, and
-// another host has to send "Content-Encoding: br" with them (site/README.md, Publish).
+// "Walk in" (dist/house/ and dist/tower/): the office itself in its two looks, from web/public, with the made-up office of
+// web/demo that lives in its page. Both pages share one folder of files, dist/tower/<build id>/, named after what is in them, so
+// a browser may keep them for good. The light and the models (.bin) are stored compressed (Brotli), because a host does not
+// compress them by itself: dist/vercel.json says so to Vercel, and another host has to send "Content-Encoding: br" with them
+// (site/README.md, Publish).
 // "Try it" (dist/padel/, dist/soccer/): the two clubs, from web/clubs, with the made-up clubs of web/clubs/demo. Both pages share
 // one folder of files (dist/clubs/<build id>/), kept and compressed as the Tower's. They are there while "worlds" is on.
 import { createHash } from 'node:crypto';
@@ -34,7 +35,7 @@ import { brotliCompressSync, constants as zlib, createBrotliDecompress } from 'n
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, 'src');
-const WEB = process.env.OFFICE_WEB || join(HERE, '..', 'web');   // the Tower: another folder only in the build's own test
+const WEB = process.env.OFFICE_WEB || join(HERE, '..', 'web');   // the office: another folder only in the build's own test
 
 const PLATFORMS = [
   { id: 'mac', name: 'Mac' },
@@ -116,6 +117,7 @@ function values(cfg, preview) {
     film: {},
   };
   for (const f of FILMS) if (!f.worlds || cfg.worlds) v.film[f.name] = film(f);   // {{{film.hero}}}
+  v.strip = { ...STRIP, day: strip('day'), evening: strip('evening') };   // {{{strip.day}}}
   v.whole = cfg.worlds ? whole() : '';           // {{{whole}}}: the link to the film with sound, {{#if whole}}: when there is one
   v.deploy_buttons = deployButtons(cfg, doc);
   for (const p of PLATFORMS) {
@@ -144,24 +146,40 @@ function previewBar(preview) {
 // The still is a picture under the film, which shows it until the film plays, and for good when it never plays. Unlike
 // a video's poster, the picture can wait until it is near the screen (loading="lazy") and can be WebP.
 // The film has no controls in the HTML: a video with controls and no frame draws a grey box over the still.
-// site.js gives it its controls, with the loaded still as its poster, when it will not play by itself (less
-// motion, or a browser that refuses). Without the script a browser shows every video's controls, so the style
-// sheet hides the videos until site.js marks the page (html.js): the stills stay, as pictures.
+// site.js gives each one that plays by itself a button of its own; with less motion, or in a browser that refuses,
+// it waits behind that button, on its still. Without the script a browser shows every video's controls, so the
+// style sheet hides the videos until site.js marks the page (html.js): the stills stay, as pictures.
 // `worlds`: only the clubs' section shows it, so its files are in site/src/media/worlds, which stays out while "worlds" is off.
 const NARROW = '(max-width: 720px)', UPRIGHT = `${NARROW}, (max-aspect-ratio: 1/1)`;
 const FILMS = [
-  { name: 'hero', w: 1600, h: 900, tall: [720, 1280], fills: true, first: true, label: 'A film from the game: a round glass office tower stands above the clouds at dusk. Its engines light up, and it lifts off' },
-  { name: 'walk', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: over the roof garden, down through the floors, and up to a green robot that waves' },
-  { name: 'desk', w: 720, h: 900, label: 'A film from the game: a red robot in a top hat comes to the desk of a green one and asks: Shall we ship it today? It gets a yes, and both are happy' },
-  { name: 'fuel', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: up through the middle of the tower with the golden fuel in its glass tank, from the ball pit past the shops to the roof' },
-  { name: 'launch', w: 1600, h: 900, tall: [720, 1280], once: true, label: 'A film from the game: a robot presses the red button, the tower takes off, everything floats, and it flies along the rings of Saturn' },
-  { name: 'slide', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: a robot jumps into the glass slide on the roof and rides it down through every floor, into the ball pit' },
-  { name: 'grow', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: away from the roof garden of a tower, until one sees all of its 100 floors above the clouds' },
-  { name: 'hole', w: 1600, h: 900, tall: [720, 1280], fills: true, label: 'A film from the game: the tower, its floors apart from each other, floats in front of a black hole' },
+  { name: 'hero', w: 1920, h: 1080, tall: [1080, 1920], fills: true, first: true, label: 'A film from the game: a white house with five open floors in the morning sun. Small robots sit at their desks, a lift goes up beside it, and a white rocket stands between the trees on its roof' },
+  { name: 'evening', w: 1920, h: 1080, tall: [1080, 1920], fills: true, first: true, label: 'A film from the game: the same house in the evening. Lamps shine on every floor, and the robots still work' },
+  { name: 'walk', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: the upper floors of the house lift, and one looks into the lowest one. A green robot walks past the desks and the stove to a blue one, and the two wave and laugh' },
+  { name: 'desk', w: 720, h: 900, label: 'A film from the game: a red robot in a top hat comes to the desk of a green one and asks: Shall we ship the new checkout today? It gets a yes, and both are happy' },
+  { name: 'fuel', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: the roof garden in the evening, with a string of lights. The glass in the white rocket fills with golden fuel' },
+  { name: 'launch', w: 1600, h: 900, tall: [720, 1280], once: true, label: 'A film from the game: a robot presses the red button on the roof, everybody climbs into the rocket, it takes off, and the crew floats in front of Saturn' },
+  { name: 'tower', w: 1600, h: 900, tall: [720, 1280], fills: true, label: 'A film from the game: a round glass tower stands above the clouds at dusk. Its engines light up, and it lifts off' },
+  { name: 'slide', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: a robot jumps into the glass slide on the roof of the tower and rides it down through every floor, into the ball pit' },
   { name: 'whale', worlds: true, w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: a whale as big as a ship, with a lit padel court on its back, comes up out of the evening sea and rises to the moon' },
   { name: 'court', worlds: true, w: 1200, h: 750, label: 'A film from the game: four small robots play padel on a glowing glass court, under wooden arches with lamps, in front of the whale\'s tail' },
   { name: 'ring', worlds: true, w: 1200, h: 750, label: 'A film from the game: robots play soccer inside a ring in space. The pitch goes up behind the goal, and the stands are full of small fans' },
 ];
+
+// The house with 24 floors, as high as the way past it: one picture for each light, in tiles that lie on top of each other to the
+// pixel (web/tools/trailer). Which of them the page needs in which light: style.css.
+const STRIP = { floors: 24, people: 384, tiles: 5, w: 1120, h: 1100 };
+function strip(hour) {
+  let out = '';
+  for (let i = 1; i <= STRIP.tiles; i++) {
+    const [small, file] = ['-640.webp', '.webp'].map((ext) => {
+      if (!existsSync(join(SRC, 'media', 'house', `${hour}-${i}${ext}`))) throw new Error(`site/src/media/house/${hour}-${i}${ext} is missing (STRIP in build.mjs)`);
+      return `media/house/${hour}-${i}${ext}`;
+    });
+    const alt = i > 1 ? '' : hour === 'day' ? `The house with ${STRIP.floors} open floors, one above the other: robots at their desks on every one, and a rocket and trees on the roof` : 'The same house in the evening, with lamps on every floor';
+    out += `<span class="tile"><img srcset="${small} 640w, ${file} ${STRIP.w}w" sizes="(max-width: 720px) 100vw, min(54vw, 660px)" src="${file}" width="${STRIP.w}" height="${STRIP.h}" loading="lazy" decoding="async" alt="${alt}"></span>`;
+  }
+  return out;
+}
 
 function film(f) {
   const folder = f.worlds ? 'worlds' : 'films';
@@ -173,7 +191,7 @@ function film(f) {
   const tall = f.tall ? `<source media="${windows}" type="image/webp" srcset="${file('-tall.webp')}" width="${f.tall[0]}" height="${f.tall[1]}">` : '';
   if (f.tall) for (const ext of ['-tall.webm', '-tall.mp4']) file(ext);
   const still = `<picture class="still">${tall}<source type="image/webp" srcset="${file('.webp')}">`
-    + `<img src="${file('.jpg')}" alt="" width="${f.w}" height="${f.h}" decoding="async"${f.first ? ' fetchpriority="high"' : ' loading="lazy"'}></picture>`;
+    + `<img src="${file('.jpg')}" alt="" width="${f.w}" height="${f.h}" decoding="async" loading="lazy"${f.first ? ' fetchpriority="high"' : ''}></picture>`;
   const sources = `<source src="${file('.webm')}" type='${webmType(join(SRC, 'media', folder, `${f.name}.webm`))}'><source src="${file('.mp4')}" type="video/mp4">`;
   return `<div class="film">${still}<video muted${f.once ? '' : ' loop'} playsinline preload="none" width="${f.w}" height="${f.h}"${f.once ? '' : ' data-autoplay'}${f.tall ? ` data-tall="${windows}"` : ''} aria-label="${esc(f.label)}">${sources}</video></div>`;
 }
@@ -188,7 +206,7 @@ function whole() {
   if (missing.length === WHOLE.length) return '';
   if (missing.length) throw new Error(`site/film/${missing[0]} is missing (web/clubs/tools/films/whole.sh cut, and cut tall)`);
   const secs = Math.round(mp4Seconds(join(FILM, 'whole.mp4'))), long = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  return `<a id="watch" href="film/whole.mp4" data-webm="film/whole.webm" data-type='${webmType(join(FILM, 'whole.webm'))}' data-tall="${UPRIGHT}" data-poster="media/films/launch.webp">`
+  return `<a id="watch" href="film/whole.mp4" data-webm="film/whole.webm" data-type='${webmType(join(FILM, 'whole.webm'))}' data-tall="${UPRIGHT}" data-poster="media/films/tower.webp">`
     + `${icon('play')}Watch the film <span>${long}, with sound</span></a>`;
 }
 
@@ -208,7 +226,16 @@ function webmType(file) {
   const n = readSync(fd, head, 0, head.length, 0);
   closeSync(fd);
   const text = head.subarray(0, n).toString('latin1');
-  if (text.includes('V_AV1')) return 'video/webm; codecs="av01.0.08M.08"';
+  if (text.includes('V_AV1')) {
+    // The codec's own record (av1C) says the profile, the level, the tier and the bits of a colour. A film without the
+    // record in its head is at most 1920x1080 with 30 pictures a second.
+    const id = head.indexOf(Buffer.from([0x63, 0xa2]), text.indexOf('V_AV1'));
+    const at = id + 3 + Math.clz32(head[id + 2]) - 24;
+    if (id < 0 || id > text.indexOf('V_AV1') + 400 || head[at] !== 0x81) return 'video/webm; codecs="av01.0.08M.08"';
+    const two = (n) => String(n).padStart(2, '0');
+    const bits = head[at + 2] & 0x40 ? (head[at + 2] & 0x20 ? 12 : 10) : 8;
+    return `video/webm; codecs="av01.${head[at + 1] >> 5}.${two(head[at + 1] & 31)}${head[at + 2] & 0x80 ? 'H' : 'M'}.${two(bits)}"`;
+  }
   if (text.includes('V_VP9')) return 'video/webm; codecs="vp9"';
   if (text.includes('V_VP8')) return 'video/webm; codecs="vp8"';
   return 'video/webm';
@@ -253,7 +280,8 @@ function render(tpl, v) {
   return out;
 }
 
-// "Walk in": see the top of this file. Returns the folder's name.
+// "Walk in": see the top of this file. Its two pages, each with the picture that a link to it shows. Returns the folder's name.
+const LOOKS = { house: 'og-house.jpg', tower: 'og-tower.jpg' };
 async function tower(cfg, dist) {
   const { page } = await import(pathToFileURL(join(WEB, 'demo', 'page.mjs')).href);
   const under = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.'))
@@ -262,8 +290,12 @@ async function tower(cfg, dist) {
     ...under(join(WEB, 'demo')).filter(([name]) => !name.endsWith('.mjs')).map(([name, file]) => [`demo/${name}`, file])]
     .sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, file]) => [name, readFileSync(file)]);
   const id = lay(files, join(dist, 'tower'));
-  writeFileSync(join(dist, 'tower', 'index.html'), page(readFileSync(join(WEB, 'public', 'index.html'), 'utf8'), {
-    files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/tower/`, image: cfg.site_url && `${cfg.site_url}/media/og-tower.jpg`, listed: Boolean(cfg.site_url && cfg.listed) }));
+  const html = readFileSync(join(WEB, 'public', 'index.html'), 'utf8');
+  for (const [look, picture] of Object.entries(LOOKS)) {
+    mkdirSync(join(dist, look), { recursive: true });
+    writeFileSync(join(dist, look, 'index.html'), page(html, {
+      look, files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/${look}/`, image: cfg.site_url && `${cfg.site_url}/media/${picture}`, listed: Boolean(cfg.site_url && cfg.listed) }));
+  }
   return id;
 }
 const PACKED = /\.bin$/;
@@ -331,7 +363,7 @@ async function build(cfg, dist, preview, { alone = false } = {}) {
     ? `User-agent: *\nAllow: /\nSitemap: ${cfg.site_url}/sitemap.xml\n`
     : 'User-agent: *\nDisallow: /\n');
   if (listed) {
-    writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(cfg.site_url)}/</loc></url>${alone ? '' : ['tower', ...(cfg.worlds ? CLUBS : [])].map((p) => `<url><loc>${esc(cfg.site_url)}/${p}/</loc></url>`).join('')}</urlset>\n`);
+    writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(cfg.site_url)}/</loc></url>${alone ? '' : [...Object.keys(LOOKS), ...(cfg.worlds ? CLUBS : [])].map((p) => `<url><loc>${esc(cfg.site_url)}/${p}/</loc></url>`).join('')}</urlset>\n`);
   }
   let bytes = 0;
   const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(join(d, e.name)) : (bytes += statSync(join(d, e.name)).size)));

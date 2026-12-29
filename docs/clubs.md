@@ -76,7 +76,7 @@ sources: []
 
 Add `auth` and `server` as that page shows. For the browser the server needs an `https` address, and your sign-in provider a
 client for the club's own pages (`auth.web_client_id`). The image that is built from this repository has both clubs' pages
-in it: a padel club opens the one, a soccer club the other, and an office the Tower. Nothing else is needed to play
+in it: a padel club opens the one, a soccer club the other, and an office its own. Nothing else is needed to play
 together: the games run in the same server, over the same connection.
 
 Without the image, pack the page and name its folder:

@@ -3,7 +3,10 @@
 //   node web/tools/pack.mjs [--from web/public] [--out web/build]
 // Plain node, no packages. In the folder, as server/src/world-page.ts and the upload to the hosted offices read it:
 //   index.html      the page, and in it one <link rel="modulepreload"> for each script that it loads at once: a browser finds the
-//                   scripts one import after the other, and with these lines it asks for all of them together
+//                   scripts one import after the other, and with these lines it asks for all of them together. What the page
+//                   loads only in one case (which of its two looks the office has) is named in index.html by an empty
+//                   <template data-loads="./house/main.js">: the lines for that script and all that it imports go into it, and a
+//                   small script of the page takes out the one that it needs
 //   build-id        16 of 0-9 and a-f and a newline, from all names and contents: the same page has the same id
 //   manifest.json   { id, html, scripts, styles }: the page, and the hashes of its inline blocks
 //   _files.json     the names of all that is served, sorted
@@ -130,8 +133,9 @@ const LIGHT = /^(?:assets\/)?light\//, IMPORT_MAP = /type\s*=\s*["']?importmap/i
 const under = (dir, folder = '') => readdirSync(join(dir, folder), { withFileTypes: true }).flatMap(e => { const path = folder ? `${folder}/${e.name}` : e.name; return e.name === '.DS_Store' ? [] : e.isDirectory() ? under(dir, path) : [{ path, odd: !e.isFile() }] })
 const whyNot = path => { const all = path.split('/'); return all.length > WORLD_FOLDERS + 1 ? `it lies deeper than ${WORLD_FOLDERS} folders` : !all.every(p => WORLD_PART.test(p)) ? 'a name has only letters, digits and . _ - and does not begin with a dot' : `the types are ${Object.keys(WORLD_TYPES).join(' ')}` }
 
-/** The page in `dir`: { html: as it is served, files: its names → where they are here, now and later: its scripts, aside: what stays
- *  out and why, light: the light's files that are missing, wrong: why it cannot be packed }. */
+/** The page in `dir`: { html: as it is served, files: its names → where they are here, now and later: its scripts, cases: a script that
+ *  is loaded only in one case → { scripts: all that it loads at once, files: what these scripts name }, aside: what stays out and why,
+ *  light: the light's files that are missing, wrong: why it cannot be packed }. */
 export function look(dir, { most = MOST } = {}) {
   const wrong = [], files = new Map(), aside = [], light = [], all = under(dir)
   for (const { path, odd } of all) {
@@ -142,7 +146,7 @@ export function look(dir, { most = MOST } = {}) {
     else if (!worldType(name)) wrong.push(`${path}: no office serves it: ${whyNot(name)}`)
     else { const { size } = lstatSync(join(dir, path)); if (size > most) wrong.push(`${path}: ${mb(size)}; the most is ${mb(most)}`); files.set(name, join(dir, path)) }
   }
-  const none = { html: Buffer.alloc(0), files, now: new Set(), later: new Set(), aside, light, wrong }
+  const none = { html: Buffer.alloc(0), files, now: new Set(), later: new Set(), cases: new Map(), aside, light, wrong }
   if (!all.some(f => f.path === 'index.html' && !f.odd)) { wrong.push(`there is no index.html in ${dir}`); return none }
   const html = readFileSync(join(dir, 'index.html')), text = p => readFileSync(files.get(p), 'utf8'), used = new Set([...files.keys()].filter(f => LICENCE.test(f))), scripts = new Map()
 
@@ -154,20 +158,22 @@ export function look(dir, { most = MOST } = {}) {
     else if (!files.has(to)) { const other = [...files.keys()].find(f => f.toLowerCase() === to.toLowerCase()); wrong.push(`${by} ${how} '${name}', which is not there${other ? ` (there is ${other}: each letter counts)` : ''}`) } else return to
     lost ||= how === 'imports' || /\.(?:js|css)$/.test(to); return null
   }
+  // which file names which other one, apart from the imports
+  const tied = new Map(), tie = (by, f) => { (tied.get(by) ?? tied.set(by, new Set()).get(by)).add(f); return f }
   const beside = (by, name) => posix.normalize(posix.join(posix.dirname(by), name)), away = a => /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(a)
   // an address in HTML or CSS
   const address = (by, a) => {
     a = a.trim(); if (!a || a[0] === '#' || /^(?:data|blob):/i.test(a)) return
     if (away(a) || /^[a-z][a-z0-9+.-]*:/i.test(a)) return void wrong.push(`${by} takes ${a.slice(0, 80)} from elsewhere: the office's policy lets the page load only its own files`)
-    a = a.replace(/[?#].*$/, ''); const to = reach(by, a, 'names', beside(by, a)); if (to) use(to)
+    a = a.replace(/[?#].*$/, ''); const to = reach(by, a, 'names', beside(by, a)); if (to) use(tie(by, to))
   }
   const css = (by, src) => { src = src.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')); for (const m of src.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')/gi)) address(by, m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5]); here(by, src) }
   const here = (by, src, comments = []) => { for (const m of src.matchAll(HERE)) if (!comments.some(([a, b]) => m.index >= a && m.index < b)) wrong.push(`${by}:${lines(src, m.index)} has ${m[0]}, an address of this computer`) }
   const named = (by, { name, loads }, near = []) => {
     // a name that begins with a dot stands beside the script, if there is such a file; else it is the end of a path
-    const to = name[0] === '.' && beside(by, name); if (to && files.has(to)) return to.endsWith('.js') ? visit(to, later) : use(to)
+    const to = name[0] === '.' && beside(by, name); if (to && files.has(to)) return to.endsWith('.js') ? visit(to, later) : use(tie(by, to))
     const bare = name.replace(/^(?:\.{0,2}\/)+/, ''), re = new RegExp(`(?:^|/)${bare.split(ANY).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`), found = [...files.keys()].filter(f => re.test(f))
-    for (const f of found) if (f.endsWith('.js')) visit(f, later); else use(f)
+    for (const f of found) if (f.endsWith('.js')) visit(f, later); else use(tie(by, f))
     if (found.length) return
     // (the light is told apart by its folder, however the script loads it: a tool makes it, so its absence has words of its own)
     const lit = [bare, ...near.map(f => f + bare)].find(f => LIGHT.test(f)); if (lit) light.push(lit.replace(/^assets\//, '').replaceAll(ANY, '*')); else if (loads) wrong.push(`${by} loads '${name}', which is not there`)
@@ -180,17 +186,18 @@ export function look(dir, { most = MOST } = {}) {
   // a file that a file of data names: beside it, or the end of a path. The light's index (light/rooms.json) names every .bin of the
   // light, so one that is not there is missing
   const told = (by, name) => {
-    const to = beside(by, name); if (files.has(to) && !to.endsWith('.js')) use(to); else if (LIGHT.test(by) && /\.bin$/.test(name)) light.push(to.replace(/^assets\//, '')); else named(by, { name })
+    const to = beside(by, name); if (files.has(to) && !to.endsWith('.js')) use(tie(by, to)); else if (LIGHT.test(by) && /\.bin$/.test(name)) light.push(to.replace(/^assets\//, '')); else named(by, { name })
   }
 
   // the page itself
-  const page = html.toString('utf8').replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' ')), blocks = [...page.matchAll(/<(script|style)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi)], first = [], map = {}
+  const page = html.toString('utf8').replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' ')), blocks = [...page.matchAll(/<(script|style)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi)], first = [], cases = new Map(), map = {}
   for (const [, tag, inside] of page.replace(/(<(script|style)\b[^>]*>)[\s\S]*?<\/\2\s*>/gi, '$1').matchAll(/<([a-z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi)) {
     if (/^(?:i?frame|object|embed|base)$/i.test(tag)) wrong.push(`index.html has <${tag}>, which the office's policy blocks`)
     for (const [, name, a, b, c] of inside.matchAll(/([a-z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)) {
       const v = a ?? b ?? c, n = name.toLowerCase()
       if (n === 'style' || /^on/.test(n)) wrong.push(`index.html: <${tag} ${n}="…"> is blocked by the office's policy: ${n === 'style' ? 'give it a class' : 'a script listens for it'}`)
       else if (n === 'src' && /^script$/i.test(tag)) { if (away(v)) address('index.html', v); else { const to = reach('index.html', v, 'names', beside('index.html', v)); if (to) first.push(to) } }
+      else if (n === 'data-loads') { const to = reach('index.html', v, 'names', beside('index.html', v)); if (to) cases.set(to, { name: v, scripts: new Set(), files: new Set() }) }
       else if (n === 'src' || n === 'poster' || (n === 'href' && /^(?:link|use|image)$/i.test(tag))) address('index.html', v)
       else if (n === 'srcset') for (const one of v.split(',')) address('index.html', one.trim().split(/\s+/)[0])
     }
@@ -212,6 +219,12 @@ export function look(dir, { most = MOST } = {}) {
   const visit = (f, set) => { if (now.has(f)) return; if (later.has(f)) { if (set === later) return; later.delete(f) } else used.add(f); const old = scripts.has(f); set.add(f); if (!old) script(f, text(f), set); else for (const name of imports(scripts.get(f)).now) { const to = lead(f, name); if (to) visit(to, set) } }
   for (const [, tag, attrs, src] of blocks) if (/^style$/i.test(tag)) css('index.html', src); else if (!/\ssrc\s*=/i.test(attrs) && !IMPORT_MAP.test(attrs)) script('index.html', src, now)
   for (const f of first) visit(f, now); while (wait.length) visit(wait.shift(), later)
+  // what is loaded only in one case: that script and all that it imports, but for what the page loads in any case; and the files that they name
+  for (const [f, c] of cases) {
+    if (!later.has(f)) { wrong.push(`index.html: a <template> has data-loads="${c.name}", ${now.has(f) ? 'which the page loads in any case' : 'which no script of the page imports'}`); continue }
+    const all = new Set([f]); for (const g of all) for (const name of imports(scripts.get(g)).now) { const to = lead(g, name); if (to) all.add(to) }
+    for (const g of [...now, ...all]) for (const to of tied.get(g) ?? []) c.files.add(to); for (const g of c.files) for (const to of tied.get(g) ?? []) c.files.add(to); for (const g of all) if (!now.has(g)) c.scripts.add(g)
+  }
   // a worker, and all that it imports, comes without the import map
   for (const [by, s] of [...scripts]) for (const name of workers(s)) {
     const start = beside(by, name), seen = new Set([start]); if (!scripts.has(start)) continue
@@ -234,8 +247,9 @@ export function look(dir, { most = MOST } = {}) {
   // is the biggest and comes first. Low: they fill the line for a while, and the styles and the first picture are to go before them
   // (measured: without it the first picture comes up to a second later)
   const own = html.toString('utf8'), isMap = b => /^script$/i.test(b[1]) && IMPORT_MAP.test(b[2]), after = Math.max(-1, ...blocks.filter(isMap).map(b => b.index)), at = blocks.find(b => /^script$/i.test(b[1]) && !isMap(b) && b.index > after)?.index
-  const links = [...now].sort((a, b) => /^vendor\/three\/build\//.test(b) - /^vendor\/three\/build\//.test(a)).map(f => `<link rel="modulepreload" fetchpriority="low" href="./${f}">\n`).join('')
-  return { html: at === undefined ? html : Buffer.from(own.slice(0, at) + links + own.slice(at)), files, now, later, aside, light: [...new Set(light)], wrong: [...new Set(wrong)] }
+  const links = set => [...set].sort((a, b) => /^vendor\/three\/build\//.test(b) - /^vendor\/three\/build\//.test(a)).map(f => `<link rel="modulepreload" fetchpriority="low" href="./${f}">\n`).join('')
+  const filled = s => s.replace(/(<template\b[^>]*\sdata-loads="([^"]*)"[^>]*>)(<\/template>)/g, (all, a, v, b) => `${a}\n${links(cases.get(beside('index.html', v))?.scripts ?? [])}${b}`)
+  return { html: at === undefined ? html : Buffer.from(filled(own.slice(0, at)) + links(now) + own.slice(at)), files, now, later, cases, aside, light: [...new Set(light)], wrong: [...new Set(wrong)] }
 }
 // what the office's policy blocks in a script (server/src/page-files.ts worldCsp). A geometry's setAttribute('one', …) is no handler.
 const ATTRIBUTE = /^(?:style|srcdoc|on(?:abort|blur|change|click|dblclick|drag\w*|drop|ended|error|focus\w*|input|key\w+|load\w*|message|mouse\w+|pause|play\w*|pointer\w+|resize|scroll|submit|toggle|touch\w+|wheel))$/i
@@ -297,18 +311,27 @@ export async function pack({ from = join(WEB, 'public'), out = join(WEB, 'build'
 /** Does a phone load this surface, or does a computer? (engine/load.js, skin(): a phone takes skin/phone/<name> where there is one.)
  *  `all`: the names of all files. What is no surface is for both. */
 export const surface = (f, phone, all) => !/\/skin\//.test(f) || (/\/skin\/phone\//.test(f) ? phone : !phone || !all.has(f.replace('/skin/', '/skin/phone/')))
-/** What a first visit to the Tower loads: all but the scripts for later, the pictures of the shop, the licences and what is for the
- *  other device: its light (light/near is for computers, light/phone for phones), its first picture and its surfaces. Most of near and
- *  phone comes after the page has opened. */
-const VISITS = [['desk', /\/light\/phone\/|first-tall/], ['phone', /\/light\/near\/|first\.webp$/]].flatMap(([on, not]) => [[`until it opens, ${on}`, /\/light\/(?:near|phone)\//], [`a first visit, ${on}`, /^$/]].map(([what, wait]) => [what, (f, later, all) => !later && !/\/pics\//.test(f) && !not.test(f) && !wait.test(f) && surface(f, on === 'phone', all)]))
+/** What a first visit loads, on a computer and on a phone: all but the scripts for later, the pictures of the shop, the licences and what
+ *  is for the other device: its light (light/near is for computers, light/phone for phones), its first picture and its surfaces. Most of
+ *  near and phone comes after the page has opened. The page of an office has two looks (`cases`): each visit loads one of them, its scripts,
+ *  the files that these name, and its first picture; of the house's near parts one side (they are for four kinds of floors), the biggest. */
+const NOT = { desk: /\/light\/phone\/|first(?:-[a-z]+)*-tall/, phone: /\/light\/near\/|(?:^|\/)first(?:-(?!tall)[a-z]+)*\.webp$/ }, WAITS = { 'until it opens': /\/light\/(?:near|phone)\/|\/house\/near|\/faces\//, 'a first visit': /^$/ }
+const FIRST = { 'house/main.js': /^first-house-day/, 'office/main.js': /^first(?:-tall)?\.webp$/ }
+function visitsOf({ cases }) {
+  const every = Object.keys(NOT).flatMap(on => Object.entries(WAITS).map(([when, wait]) => [on, when, (f, all) => !/\/pics\//.test(f) && !NOT[on].test(f) && !wait.test(f) && surface(f, on === 'phone', all)]))
+  if (!cases?.size) return every.map(([on, when, loads]) => [`${when}, ${on}`, (f, later, all) => !later && loads(f, all)])
+  return [...cases].flatMap(([root, { scripts, files }]) => every.map(([on, when, loads]) => [`${posix.dirname(root)}: ${when}, ${on}`, (f, later, all) => {
+    if (f.endsWith('.js')) return !later || scripts.has(f); if (/^first/.test(f)) return !!FIRST[root]?.test(f) && loads(f, all); return (f.endsWith('.css') || files.has(f)) && !(root === 'house/main.js' && when === 'until it opens' && /\/skin\//.test(f)) && !/\/house\/near-side[013]/.test(f) && loads(f, all)
+  }]))
+}
 /** What there is to load, by kinds, and what the `visits` load: [its name, whether it loads this file (its name, is it a script for
  *  later? and all files)] each. */
-export function table({ sizes, page }, visits = VISITS) {
+export function table({ sizes, page }, visits = visitsOf(page)) {
   const rows = new Map(), add = (k, v) => { const r = rows.get(k) ?? rows.set(k, [0, 0, 0]).get(k); r[0]++; r[1] += v[0]; r[2] += v[1] }, own = [page.html.length, page.html.length]
   const where = f => page.now.has(f) ? 'scripts, at once' : page.later.has(f) ? 'scripts, for later' : f.endsWith('.css') ? 'styles' : /^assets\/./.test(f) ? posix.dirname(f) : LICENCE.test(f) ? 'licences' : 'pictures of the page'
   for (const [f, v] of [...sizes].sort(([a], [b]) => (where(a) < where(b) ? -1 : 1))) add(where(f), v); add('all', own); for (const v of sizes.values()) add('all', v)
   for (const [what, loads] of visits) { add(what, own); for (const [f, v] of sizes) if (!LICENCE.test(f) && loads(f, page.later.has(f), sizes)) add(what, v) }
-  return [['', 'files', 'as it is', 'with brotli'], ...[...rows].map(([k, [n, a, b]]) => [k, String(n), mb(a), mb(b)])].map(([k, ...v]) => k.padEnd(26) + v.map(x => x.padStart(13)).join('')).join('\n')
+  return [['', 'files', 'as it is', 'with brotli'], ...[...rows].map(([k, [n, a, b]]) => [k, String(n), mb(a), mb(b)])].map(([k, ...v]) => k.padEnd(34) + v.map(x => x.padStart(13)).join('')).join('\n')
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {

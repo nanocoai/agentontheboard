@@ -10,14 +10,14 @@
 import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
 import { LIKE } from './pets.js'
-import { inTower, turnInTower } from './things.js'
+import { inTower, turnInTower } from './where.js'
 const GONE = { gone: true }, { sin, cos, min, max, atan2, hypot, abs, exp } = Math, V = new T.Vector3(), BALL = new T.Sphere(), hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296 }
 // all in the frame of the one who sits there, seen from the desk: x to their right hand, z towards them, y over the table
 const TABLE = 0.745, SEAT = 0.8
 // where things stand: the tallest first, they get the places at the back
 const FEW = [[0.72, -0.16], [1.13, -0.17], [0.94, 0.17]], MANY = [[0.6, -0.48], [0.97, -0.42], [-0.92, -0.46], [0.66, -0.06], [1.01, 0]], CARDS = [[0.53, -0.27], [-0.86, -0.2], [-0.34, -0.36]], FLOOR = [[0.8, 0.95], [-0.8, 0.86]]
 // chairs: how far apart the arms are inside (0: it has none), how far behind the middle the back begins, how high it goes
-const CHAIR = { throne: [0.305, 0.235, 1.64], 'racing-chair': [0.27, 0.17, 1.39], 'ball-chair': [0, 0.3, 0.8] }
+export const CHAIR = { throne: [0.305, 0.235, 1.64], 'racing-chair': [0.27, 0.17, 1.39], 'ball-chair': [0, 0.3, 0.8] }
 export class Desk {
   constructor(stage) { Object.assign(this, { stage, items: stage.items, version: 1, rooms: new Map(), made: 0, tick: 0 }); stage.link?.on('feed', n => { if (n.has('shop') || n.has('people') || n.has('collectibles')) this.version++ }) }
   // ---- whose desk is it, and what is on it
@@ -74,4 +74,4 @@ export class Desk {
   }
 }
 // the six robots where the arms of a chair are: how wide, how deep, and how far back the chair of the office stands, so that its back is behind theirs
-const HIPS = [[0.485, 0.343, 0.14], [0.35, 0.373, 0.1], [0.541, 0.449, 0.17], [0.47, 0.433, 0.15], [0.553, 0.47, 0.235], [0.49, 0.5, 0.21]]; void hypot
+export const HIPS = [[0.485, 0.343, 0.14], [0.35, 0.373, 0.1], [0.541, 0.449, 0.17], [0.47, 0.433, 0.15], [0.553, 0.47, 0.235], [0.49, 0.5, 0.21]]; void hypot

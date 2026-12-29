@@ -71,8 +71,9 @@ const CHOICES: Record<string, string[]> = {
   view: ['overview', 'broadcast', 'stands', 'bench', 'warmup', 'clubhouse'],
   lang: ['en', 'he'],
 };
-/** The Tower's own options that /world keeps (world-page.ts): the flag, two of the choices, and the floor to start at. */
-const WORLD_CHOICES: Record<string, string[]> = { quality: CHOICES.quality, lang: CHOICES.lang };
+/** The page's own options that /world keeps (world-page.ts): the flag, two of the choices, which of its two looks the
+ * office has (the house or the Tower; without it the page decides), and the floor to start at. */
+const WORLD_CHOICES: Record<string, string[]> = { quality: CHOICES.quality, lang: CHOICES.lang, look: ['house', 'tower'] };
 /** The floors an address may name: the walk's own range (live.ts). */
 const FLOORS = { least: -2, most: 400 };
 const NOT_SECURE = 'Browsers open the office only on a secure address (https) or on this computer, and this office\'s address is plain http. Open it in the app, or ask an admin to put the office behind https.';
@@ -271,7 +272,7 @@ const asQuery = (q: URLSearchParams): string => { const s = q.toString(); return
  * first of a name counts, a flag that is 0, false, no or off is left out, a choice must be on its list; anything else
  * (the demo, another office or world, unknown names) is dropped. */
 export const playQuery = (search: string): string => asQuery(options(new URLSearchParams(search), CHOICES));
-/** The Tower's own options, as /world keeps them (playQuery's rules): tv, quality, lang, and floor, a whole number. */
+/** The page's own options, as /world keeps them (playQuery's rules): tv, quality, lang, look, and floor, a whole number. */
 export function worldQuery(search: string): string {
   const q = new URLSearchParams(search), out = options(q, WORLD_CHOICES), floor = q.get('floor');
   if (floor !== null && /^-?\d{1,3}$/.test(floor) && Number(floor) >= FLOORS.least && Number(floor) <= FLOORS.most) out.set('floor', String(Number(floor)));

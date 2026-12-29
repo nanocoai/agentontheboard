@@ -11,7 +11,7 @@ import { Herd, Stock } from './herd.js'
 import { bench } from './kit.js'
 import { loop, paints } from './pieces.js'
 import { FONT } from './sheets.js'
-import { MIRROR, corners } from './tower.js'
+import { MIRROR, corners } from './many.js'
 const { sin, cos, PI, abs, sqrt } = Math, TAU = PI * 2
 // a cell of the picture is 8 x 3; on a phone half as fine
 const CW = phone ? 128 : 256, CH = CW * 3 / 8, COLS = 4, ROWS = 40, MOST = COLS * ROWS, V = new T.Vector3()

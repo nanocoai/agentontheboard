@@ -11,7 +11,7 @@ Run the checks of every part you change. CI runs the same ones.
 |---|---|---|
 | `spec/` | Node 24, pnpm | `cd spec && pnpm install --frozen-lockfile && pnpm validate` |
 | `server/` | Node 24, pnpm | `cd server && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test` |
-| `web/` (the Tower) | Node 24 | `node web/tools/check.mjs`, then `node --test web/test/*.test.mjs` (one of them, `link.test.mjs`, needs the test office: `web/tools/office.sh`) |
+| `web/` (the office in the browser) | Node 24 | `node web/tools/check.mjs`, then `node --test web/test/*.test.mjs` (one of them, `link.test.mjs`, needs the test office: `web/tools/office.sh`) |
 | `site/` | Node 24 | `node --test site/test/build.test.mjs` |
 | `client/` | Godot 4.7.2 | `godot --headless --path client --import`, then `GODOT=/path/to/godot client/tests/run.sh` |
 | `companion/mac/` | macOS, Swift 6 | `cd companion/mac && swift run CompanionTests` |

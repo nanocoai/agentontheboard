@@ -2,6 +2,7 @@
 //   move  x right, z towards the viewer, -1 to 1        look  how far the view was turned (radians-ish)
 //   act   held: space, left button, tap, A              calm  held: shift or E, right button, X or B
 //   pointers: every finger or the mouse, with its place (-1 to 1), whether it is down, and `fresh` on the first frame
+//   wheel: how many steps it turned; the same as scroll (points of the page) and squeeze (two fingers on a trackpad that go apart: more than 0)
 import { phone } from './load.js'
 // Two people at one screen (`two = true`): with two controllers everybody has one. With one, it belongs to the second person, and
 // the first has the keys and the mouse. Without any, the second has these keys, and the first all others. -> out.second
@@ -14,7 +15,7 @@ const typing = e => !!e.target?.closest?.('input, textarea, select, [contentedit
 const SEARCH = new Set(['/', "'"])
 export class Hands {
   constructor(canvas, { stick = false, drag = true } = {}) {
-    Object.assign(this, { canvas, stick, drag, keys: new Set(), hit: new Set(), pointers: new Map(), turn: [0, 0], last: phone ? 'touch' : 'mouse', wheel: 0 })
+    Object.assign(this, { canvas, stick, drag, keys: new Set(), hit: new Set(), pointers: new Map(), turn: [0, 0], last: phone ? 'touch' : 'mouse', wheel: 0, scroll: 0, squeeze: 0 })
     const place = e => [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]
     addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; if (/^(Arrow|Space|Tab)/.test(e.code) || SEARCH.has(e.key) && this.playing?.()) e.preventDefault(); if (e.repeat) return; this.wake?.(); this.last = 'keys'; this.keys.add(e.code); this.hit.add(e.code) })
     addEventListener('keyup', e => this.keys.delete(e.code))
@@ -35,7 +36,7 @@ export class Hands {
     })
     const up = e => { const p = this.pointers.get(e.pointerId); if (!p) return; p.down = false; p.ended = true; if (p.touch) p.gone = true }
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up)
-    canvas.addEventListener('wheel', e => { e.preventDefault(); this.wheel += Math.sign(e.deltaY) }, { passive: false })
+    canvas.addEventListener('wheel', e => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1); if (e.ctrlKey) this.squeeze -= d; else this.scroll += d }, { passive: false })
     addEventListener('gamepadconnected', () => { this.last = 'pad' }); addEventListener('gamepaddisconnected', () => { this.padWas = null; this.lost?.() })
     this.padWas = null
   }
@@ -43,7 +44,7 @@ export class Hands {
   rumble(strong = 0.3, ms = 60) { const g = this.pad; g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * 0.7, weakMagnitude: strong }).catch?.(() => {}); if (this.last === 'touch') navigator.vibrate?.(Math.min(18, ms * 0.25)) }
   read(dt) {
     const pads = [...(navigator.getGamepads?.() ?? [])].filter(g => g?.connected && g.mapping === 'standard'), shared = this.two && !pads.length, k = shared ? new Set([...this.keys].filter(c => !SECOND.has(c))) : this.keys, fresh1 = shared ? new Set([...this.hit].filter(c => !SECOND.has(c))) : this.hit
-    const on = (...c) => c.some(x => k.has(x)), hit = (...c) => c.some(x => fresh1.has(x)), out = { move: [on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp')], look: [0, 0], act: on('Space', 'Enter'), calm: on('KeyE', 'ShiftLeft', 'ShiftRight'), press: hit('Space', 'Enter'), pause: hit('Escape', 'KeyP'), next: hit('KeyR'), up: on('Space', 'KeyE') - on('ShiftLeft', 'KeyQ'), run: on('ShiftLeft', 'ShiftRight'), codes: new Set(k), hits: new Set(fresh1), pointers: [], wheel: this.wheel, by: this.last, pad: null }
+    const on = (...c) => c.some(x => k.has(x)), hit = (...c) => c.some(x => fresh1.has(x)), out = { move: [on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp')], look: [0, 0], act: on('Space', 'Enter'), calm: on('KeyE', 'ShiftLeft', 'ShiftRight'), press: hit('Space', 'Enter'), pause: hit('Escape', 'KeyP'), next: hit('KeyR'), up: on('Space', 'KeyE') - on('ShiftLeft', 'KeyQ'), run: on('ShiftLeft', 'ShiftRight'), codes: new Set(k), hits: new Set(fresh1), pointers: [], wheel: this.wheel, scroll: this.scroll, squeeze: this.squeeze, by: this.last, pad: null }
     if (this.two) out.second = this.other(pads.length > 1 ? pads[1] : pads[0])
     const pad = this.pad = this.two && pads.length < 2 ? null : pads[0]
     if (pad) {
@@ -65,7 +66,7 @@ export class Hands {
     out.walks = [...this.pointers.values()].find(p => p.walks)
     // a second controller that is touched wants to play too
     if (!this.two && pads.length > 1 && pads[1].buttons.some(x => x.pressed)) out.knock = true
-    this.hit.clear(); this.wheel = 0
+    this.hit.clear(); this.wheel = this.scroll = this.squeeze = 0
     return out
   }
   other(pad) {

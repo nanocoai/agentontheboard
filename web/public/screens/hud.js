@@ -8,14 +8,16 @@ import { bump, coin, fly, hourglass, ring, rise, roll, rollTo } from './money.js
 import { stalls, toll } from './sums.js'
 import { ago, count, full, num } from './words.js'
 import { flightOf } from './flight.js'
+import { inHouse, words } from './looks.js'
 import { newsFresh } from './news.js'
 const SAY = { person: 'Talk', wait: 'Answer', item: 'Look at it', card: 'Look at the card', upgrade: 'Give coins for it', score: 'Look at my score', board: 'Read the board', podium: 'See who leads', patches: 'See our flights', button: 'The red button', lift: 'Take the lift', slide: 'Slide down', keeper: 'Ask the shopkeeper' }
 export class Hud {
   constructor(s) {
-    this.s = s; this.buttons = [['people', 'people', 'People'], ['market', 'market', 'Market'], ['board', 'board', 'Board'], ['score', 'score', 'My score'], ['flight', 'flight', 'Flight'], ['settings', 'settings', 'Settings']].map(([id, sign, name]) => ({ id, sign, name })); this.shown = {}
+    this.s = s; this.buttons = [['people', 'people', 'People'], ['market', 'market', words().shop], ['board', 'board', 'Board'], ['score', 'score', 'My score'], ['flight', 'flight', 'Flight'], ['settings', 'settings', 'Settings']].map(([id, sign, name]) => ({ id, sign, name })); this.shown = {}
     this.purse = roll(0); this.gauge = new Gauge('small'); this.el = h('div.hud', this.left = h('div.left'), this.top = h('div.middle'), this.right = h('div.right'), this.low = h('div.low', this.prompt = h('div.prompt', { 'aria-live': 'polite' }), s.first.el, this.dock = h('nav.dock', { 'aria-label': 'Screens' })))
   }
-  enter() { for (const [el, from] of [[this.left, 'translate(-40px, -20px)'], [this.top, 'translateY(-50px)'], [this.right, 'translate(40px, -20px)'], [this.dock, 'translateY(70px)']]) move(el, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { ms: 800 }) }
+  // (on an upright window the name of the office stands where the top row goes: it leaves first)
+  enter() { const wait = inHouse() && innerHeight * 10 > innerWidth * 11 ? 450 : 0; for (const [el, from] of [[this.left, 'translate(-40px, -20px)'], [this.top, 'translateY(-50px)'], [this.right, 'translate(40px, -20px)'], [this.dock, 'translateY(70px)']]) move(el, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { ms: 800, wait }) }
   // ---- money: when it changes, coins fly
   news(names) { if (names.has('scores') || names.has('shop')) this.count() }
   count() {
@@ -35,12 +37,13 @@ export class Hud {
   // ---- drawing
   draw() {
     const { s } = this, { link } = s, { feed } = link; if (!feed) return; this.count()
-    fill(this.left, link.me ? this.me() : this.guest(), this.queue()); fill(this.top, this.state(), this.place()); fill(this.right, this.flight()); if (!s.tv) fill(this.dock, this.row.map((b, i) => this.button(b, i))); this.offer()
+    // (in the house the place stands beside my card: the floor's own sign hangs in the middle, and nothing covers it)
+    const me = link.me ? this.me() : this.guest(), side = inHouse() && !s.tv; fill(this.left, side ? h('div.top-row', { key: 'top' }, me, this.place()) : me, this.queue()); fill(this.top, this.state(), !side && this.place()); fill(this.right, this.flight()); if (!s.tv) fill(this.dock, this.row.map((b, i) => this.button(b, i))); this.offer()
   }
   // The top row never covers itself. With less room it says less, in this order: what fuel is, the name of the place, my name;
   // and the middle leans to the side that has room.
   fit(free) {
-    const { el, s } = this; if (s.tv || s.upright) { if (this.fits) { delete el.dataset.tight; el.style.removeProperty('--lean') } this.fits = ''; return } const key = `${free} ${innerWidth} ${this.left.firstChild?.textContent} ${this.top.textContent.length} ${this.right.textContent.length}`; if (key === this.fits) return; this.fits = key
+    const { el, s } = this; if (inHouse()) { s.el.classList.toggle('slim', !s.phone && free < 1000); s.el.classList.toggle('thin', !s.phone && free < 660) } /* (house.css: what stands beside the round buttons goes over them) */ if (s.tv || s.upright) { if (this.fits) { delete el.dataset.tight; el.style.removeProperty('--lean') } this.fits = ''; return } const key = `${free} ${innerWidth} ${this.left.firstChild?.textContent} ${this.top.textContent.length} ${this.right.textContent.length}`; if (key === this.fits) return; this.fits = key
     const wide = e => e ? e.getBoundingClientRect().width : 0, gap = parseFloat(getComputedStyle(el).getPropertyValue('--gap')) || 18
     for (let n = 0; n < 5; n++) { if (n) el.dataset.tight = '1234'.slice(0, n); else delete el.dataset.tight; const a = wide(this.left.firstChild), b = wide(this.top.querySelector('.line') ?? this.top.firstChild), c = wide(this.right.firstChild), side = free / 2 - b / 2 - gap - 12; if (Math.max(a, c) <= side) { el.style.removeProperty('--lean'); return } el.style.setProperty('--lean', `${((a - c) / 2).toFixed(1)}px`); if (a + b + c + 2 * gap + 24 <= free) return }
   }
@@ -58,11 +61,11 @@ export class Hud {
   // ---- the flight
   flight() {
     const { s } = this, f = flightOf(s); if (!f) return null; const { to, phase } = f, go = phase === 'ready' || phase === 'countdown', left = Math.max(0, f.goal - f.fuel), clock = `${Math.floor(f.left / 60)}:${String(Math.floor(f.left % 60)).padStart(2, '0')}`; this.gauge.set({ fuel: phase === 'filling' ? f.fuel : f.goal, goal: f.goal, ready: go })
-    const say = { ready: [`Flight ${f.number} to ${to.say}: the tank is full. Press the red button.`, 'Ready!'], countdown: [`Flight ${f.number} to ${to.say} starts in ${f.left} seconds`, 'Hold on!'], space: [`You are up there. Home in ${clock}`, clock, 'until we fly home'], join: [`The others are up there. You can still fly after them, for ${clock}`, 'Join them', `${clock} left`] }[phase]
-    return h('button.tank', { key: 'tank', class: `${go ? 'ready' : ''} ${phase}`, 'aria-label': say ? say[0] : `Flight ${f.number} to ${to.say}: ${num(f.fuel)} of ${num(f.goal)} litres`, onclick: () => s.toggle('flight') }, h('span.words', h('span.to', h('span', `Flight ${num(f.number)} to`), h('b', to.say)), say ? h('b.go', say[1]) : h('span.litres', h('b', roll(f.fuel)), h('span', ` / ${num(f.goal)} l`)), say ? say[2] && h('small', say[2]) : h('small', left > f.goal * 0.25 ? 'Points are fuel' : `${num(left)} to go`)), this.gauge.el.isConnected ? h('span.rocket.small', { own: this.gauge }) : this.gauge.el)
+    const w = words(), say = { ready: [`Flight ${f.number} to ${to.say}: the tank is full. Press the red button.`, w.ready], countdown: [`Flight ${f.number} to ${to.say} starts in ${f.left} seconds`, w.hold], space: [`${w.up[0]} ${clock}`, clock, w.up[1]], join: [`${w.after[0]} ${clock}`, w.after[1], `${clock} left`] }[phase]
+    return h('button.tank', { key: 'tank', class: `${go ? 'ready' : ''} ${phase}`, 'aria-label': say ? say[0] : `Flight ${f.number} to ${to.say}: ${num(f.fuel)} of ${num(f.goal)} litres`, onclick: () => s.toggle('flight') }, h('span.words', h('span.to', h('span', `Flight ${num(f.number)} to`), h('b', inHouse() ? to.name : to.say)), say ? h('b.go', say[1]) : h('span.litres', h('b', roll(f.fuel)), h('span', ` / ${num(f.goal)} l`)), say ? say[2] && h('small', say[2]) : h('small', left > f.goal * 0.25 ? 'Points are fuel' : `${num(left)} to go`)), this.gauge.el.isConnected ? h('span.rocket.small', { own: this.gauge }) : this.gauge.el)
   }
   // ---- where I am: a button that goes elsewhere
-  place() { const { s } = this, w = s.office.where; if (!w?.name || s.tv) return s.tv ? h('b.office', { key: 'office' }, s.link.feed.office.name) : null; return h('div.line', { key: 'where' }, h('button.where', { 'aria-label': `You are here: ${w.name}. Go somewhere else.`, onclick: () => s.toggle('places') }, h('span.floor', w.roof ? icon('flight') : num(w.floor + 1)), h('span', w.name), icon('down')), s.canSeeAll && h('button.all', { 'aria-label': 'See the whole tower', title: 'The whole tower', onclick: () => s.seeAll() }, icon('tower'))) }
+  place() { const { s } = this, w = s.office.where; if (!w?.name || s.tv) return s.tv ? h('b.office', { key: 'office' }, s.link.feed.office.name) : null; return h('div.line', { key: 'where' }, h('button.where', { 'aria-label': `You are here: ${w.name}. Go somewhere else.`, onclick: () => s.toggle('places') }, h('span.floor', w.roof ? icon('flight') : num(w.floor + 1)), h('span', w.name), icon('down')), s.canSeeAll && h('button.all', { 'aria-label': words().seeAll, title: words().all, onclick: () => s.seeAll() }, icon(words().icon))) }
   state() {
     const { s } = this, st = s.link.state; if (!['offline', 'polling'].includes(st)) { this.bad = null; return null } this.bad ??= performance.now(); if (performance.now() - this.bad < 2500) { setTimeout(() => s.soon(), 2600); return null }
     return h('span.line-state', { key: 'state', class: st, role: 'status' }, icon(st === 'polling' ? 'redo' : 'off'), st === 'offline' ? 'No line to the office. Trying again…' : 'The line is slow')

@@ -7,7 +7,7 @@ import { phone } from '../engine/load.js'
 import { squash } from '../engine/light.js'
 import { hex } from './kit.js'
 import { FH, SLIDE, bridgeAngle } from './plan.js'
-import { inTower } from './things.js'
+import { inTower } from './where.js'
 const { sin: S, cos: C, PI, floor, atan2, hypot, max, min, abs } = Math, TAU = PI * 2, mod = (a, n) => a - floor(a / n) * n
 const PAPER = ['#fbf6ea', '#ffd9a8', '#ffc2c8', '#c9e8ff', '#d7f2cf', '#e4d6ff'].map(hex)
 const RED = hex('#c8242e'), BLUE = hex('#2456c8')

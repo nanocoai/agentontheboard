@@ -94,7 +94,7 @@ function repoLinks(hrefs, tree) {
 async function launch(program) {
   const profile = mkdtempSync(join(tmpdir(), 'site-check-'));
   const proc = spawn(program, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-    '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync',
+    '--no-default-browser-check', '--use-mock-keychain', '--password-store=basic', '--disable-background-networking', '--disable-component-update', '--disable-sync',
     '--disable-default-apps', '--disable-extensions', '--disable-features=Translate,OptimizationHints,MediaRouter',
     '--mute-audio', '--hide-scrollbars',
     // only this computer: the page must load nothing from elsewhere
@@ -382,7 +382,7 @@ const PHONE = `(() => {
   for (const el of document.querySelectorAll('body *')) {
     const b = el.getBoundingClientRect(), s = getComputedStyle(el);
     if (s.display === 'none' || s.visibility === 'hidden' || b.width === 0) continue;
-    if ((b.right > W + 1 || b.left < -1) && !clipped(el) && s.position !== 'fixed' && !el.closest('.sprite, .skip')) out.wide.push(label(el) + ' ' + Math.round(b.left) + '..' + Math.round(b.right));
+    if ((b.right > W + 1 || b.left < -1) && !clipped(el) && !el.ownerSVGElement /* a drawing ends at its own edge */ && s.position !== 'fixed' && !el.closest('.sprite, .skip')) out.wide.push(label(el) + ' ' + Math.round(b.left) + '..' + Math.round(b.right));
     if (el.matches('a[href], button, summary, input, select') && !el.closest('[aria-hidden="true"], .skip')) {
       // a link inside a sentence is exempt (WCAG 2.5.8)
       const inline = el.tagName === 'A' && s.display === 'inline' && el.parentElement && el.parentElement.textContent.trim().length > el.textContent.trim().length + 10;
@@ -560,8 +560,8 @@ async function main() {
     report.laterFailed.push(...p.t.later);
     await p.t.close();
 
-    // less motion: no video plays by itself, and each has its controls and, once near the screen, its still as its
-    // poster (with controls and no frame a video is a grey box)
+    // less motion: no video plays by itself, and each waits on its still, behind a button of its own (or the red one)
+    // that plays it
     const r = await tab(chrome, { width: 1440, height: 900, dpr: 1, media: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await r.open(BASE.href);
     await sleep(1500);
@@ -573,9 +573,18 @@ async function main() {
     }
     await r.eval('scrollTo(0, 0), true');
     await sleep(500);
-    const motion = await r.eval(`[...document.querySelectorAll('video')].map((v) => ({ video: v.getAttribute('aria-label').slice(0, 40), playing: !v.paused, controls: v.controls, still: v.poster.split('/').pop() }))`);
-    report.lessMotion = { videos: motion.length, playing: motion.filter((v) => v.playing).length, withControls: motion.filter((v) => v.controls).length,
-      withStill: motion.filter((v) => v.still).length, without: motion.filter((v) => !v.still || !v.controls || v.playing).map((v) => v.video) };
+    const OWN = `const own = (v) => v.closest('.film').querySelector('button.vid-toggle') || v.closest('.film').parentElement.querySelector(':scope > .film + button.vid-toggle');`;
+    const motion = await r.eval(`(() => { ${OWN} return [...document.querySelectorAll('video')].map((v) => { const b = own(v), red = v.closest('#stage') && document.getElementById('press'), img = v.closest('.film').querySelector('.still img');
+      return { video: v.getAttribute('aria-label').slice(0, 40), playing: !v.paused, waits: b ? b.getAttribute('aria-label') === 'Play the film' : !!red && !red.hidden, still: !!img && (img.naturalWidth > 0 || !img.getClientRects().length) }; }) })()`);
+    report.lessMotion = { videos: motion.length, playing: motion.filter((v) => v.playing).length, withButton: motion.filter((v) => v.waits).length,
+      withStill: motion.filter((v) => v.still).length, without: motion.filter((v) => !v.still || !v.waits || v.playing).map((v) => v.video) };
+    // … and its button plays it, and stops it
+    await r.eval(`(() => { ${OWN} const v = [...document.querySelectorAll('video[data-autoplay]')].find((v) => own(v) && own(v).getClientRects().length); globalThis.one = [v, own(v)]; one[1].click(); return true })()`);
+    let ran = false;
+    for (const end = Date.now() + 6000; !ran && Date.now() < end; await sleep(100)) ran = await r.eval('!one[0].paused && one[0].currentTime > 0');
+    await r.eval('one[1].click(), true');
+    await sleep(300);
+    report.lessMotion.onAsking = ran && await r.eval('one[0].paused');
     report.problems.push(...r.problems);
 
     report.previews = await previews();
@@ -603,7 +612,7 @@ async function main() {
     ['the phone menu works by keyboard', report.phoneMenu === 'Enter opens, Escape closes', report.phoneMenu],
     ['with motion: each video that plays by itself has a pause button that stops it', pz.videos === 0 || (pz.withButton === pz.videos && pz.played && pz.stopped && pz.again), JSON.stringify(pz)],
     ...(TREE ? [['the links into the repository are in its tree', !report.repoLinks.missing.length, report.repoLinks.missing.join(', ')]] : []),
-    ['less motion: no video plays by itself; each has its play button and its still', report.lessMotion.playing === 0 && report.lessMotion.withControls === report.lessMotion.videos && report.lessMotion.withStill === report.lessMotion.videos, JSON.stringify(report.lessMotion)],
+    ['less motion: no video plays by itself; each has its play button and its still', report.lessMotion.playing === 0 && report.lessMotion.withButton === report.lessMotion.videos && report.lessMotion.withStill === report.lessMotion.videos && report.lessMotion.onAsking, JSON.stringify(report.lessMotion)],
     ['phone: nothing wider than the screen', ph.page <= ph.width && !ph.wide.length, `page ${ph.page} px on ${ph.width}; ${ph.wide.join(', ')}`],
     ['phone: tap targets of 24 px or more', !ph.small.length, ph.small.join(', ')],
     ['phone: no text under 12 px', !ph.tiny.length, ph.tiny.join(', ')],

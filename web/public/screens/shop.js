@@ -4,6 +4,7 @@
 import { bdi, h, icon, line, move } from './dom.js'
 import { face } from './face.js'
 import { about, cardPicture, picture, sheet, trial } from './item.js'
+import { inHouse, words } from './looks.js'
 import { burst, coin, price, roll } from './money.js'
 import { Panel } from './panel.js'
 import { stalls } from './sums.js'
@@ -16,7 +17,7 @@ export function shelves(shop) {
 }
 const STALLS = { things: 'Things', cards: 'Cards', upgrades: 'For everybody', rooms: 'Quiet rooms' }
 export class Market extends Panel {
-  title = 'Market'; sign = 'market'; wide = true; tab = 'things'; shelf = 'all'; find = ''; only = ''
+  title = words().shop; sign = 'market'; wide = true; tab = 'things'; shelf = 'all'; find = ''; only = ''
   constructor(s, data = {}) { super(s); this.data = data; this.again(data) }
   get key() { return 'market' } get shop() { return this.link.feed.shop ?? {} } focus() { return null }
   again({ shop, tab, card, upgrade } = {}) { if (shop === 'workshop' || upgrade) tab = 'upgrades'; if (shop === 'gallery' || card) tab = 'cards'; if (tab) this.tab = tab; if (shop && !tab) { this.tab = 'things'; this.shelf = FROM[shop] ?? 'all' } this.want = card ?? upgrade ?? null }
@@ -47,13 +48,13 @@ export class Market extends Panel {
   // ---- for everybody: the office saves up together
   upgrades() {
     const { s, link, folk } = this, l = [...this.shop.upgrades].sort((a, b) => !!a.done - !!b.done || b.funded / b.goal - a.funded / a.goal), can = link.can('donate')
-    return [h('p.lead', { key: 'say' }, h('b', 'For everybody.'), ' What the office saves up for together appears in the tower. Giving coins never lowers your points.'), h('ul.funds', { key: 'funds' }, l.map(u => {
+    return [h('p.lead', { key: 'say' }, h('b', 'For everybody.'), words().saves), h('ul.funds', { key: 'funds' }, l.map(u => {
       const left = Math.max(0, u.goal - u.funded), most = Math.min(left, link.coins), givers = Object.entries(u.donors ?? {}).sort((a, b) => b[1] - a[1]), sums = [10, 50].filter(n => n < most), i = { ...u, rarity: u.done ? 'legendary' : 'epic' }
-      return h('li.fund', { key: u.id, 'data-id': u.id, class: u.done ? 'done' : '' }, h('span.tile.epic', h('i.glow'), picture(i)), h('div.main', h('h5', bdi(u.name)), about(u) && h('p', about(u)), u.done ? h('span.tag.good', icon('check'), 'It stands in the tower') : [h('span.bar', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(u.goal), 'aria-valuenow': String(u.funded), 'aria-label': `${u.name}: ${u.funded} of ${u.goal} coins` }, h('i', { style: { transform: `scaleX(${Math.max(0.012, u.funded / u.goal)})` } })), h('p.sum', h('b', num(u.funded)), ` of ${num(u.goal)}`)],
+      return h('li.fund', { key: u.id, 'data-id': u.id, class: u.done ? 'done' : '' }, h('span.tile.epic', h('i.glow'), picture(i)), h('div.main', h('h5', bdi(u.name)), about(u) && h('p', about(u)), u.done ? h('span.tag.good', icon('check'), words().stands) : [h('span.bar', { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(u.goal), 'aria-valuenow': String(u.funded), 'aria-label': `${u.name}: ${u.funded} of ${u.goal} coins` }, h('i', { style: { transform: `scaleX(${Math.max(0.012, u.funded / u.goal)})` } })), h('p.sum', h('b', num(u.funded)), ` of ${num(u.goal)}`)],
         givers.length > 0 && h('div.givers', h('span.faces', givers.slice(0, 6).map(([id]) => face(folk.of(id), { size: 'xs' }))), h('small', givers.length === 1 ? line`${cap(folk.name(givers[0][0]))} gave ${num(givers[0][1])}` : `Given by ${count(givers.length, 'person', 'people')}`)),
         !u.done && can && h('div.give', most > 0 ? [...sums.map(n => this.give(u, n)), this.give(u, most, most === left ? 'The rest' : 'All I have')] : h('small', 'You have no coins right now.')))) }))]
   }
-  give(u, n, name) { const { s } = this; return h('button.btn.gold.small', { key: `give ${name ?? n}`, 'aria-label': `Give ${count(n, 'coin')} for ${u.name}`, onclick: async e => { const box = e.currentTarget.closest('.fund'), plate = box.querySelector('.tile'), left = u.goal - u.funded; s.hud.from(plate); const r = await s.ask_(`upgrade ${u.id}`, e.currentTarget, () => s.office.donate(u, n)); if (!r.ok) return; s.sound('coin', n); burst(s.fx, plate, 10); s.settings.do('give'); if (n >= left) s.moment({ id: `built ${u.id}`, title: u.name, text: 'Everybody has it now. Go and look!', tone: 'gold', art: h('span.badge', picture(u)), sound: 'full' }) } }, name && h('span', name), h('span.price', coin(), num(n))) }
+  give(u, n, name) { const { s } = this; return h('button.btn.gold.small', { key: `give ${name ?? n}`, 'aria-label': `Give ${count(n, 'coin')} for ${u.name}`, onclick: async e => { const box = e.currentTarget.closest('.fund'), plate = box.querySelector('.tile'), left = u.goal - u.funded; s.hud.from(plate); const r = await s.ask_(`upgrade ${u.id}`, e.currentTarget, () => s.office.donate(u, n)); if (!r.ok) return; s.sound('coin', n); burst(s.fx, plate, 10); s.settings.do('give'); if (n >= left) s.moment({ id: `built ${u.id}`, title: u.name, text: words().built, tone: 'gold', art: h('span.badge', picture(u)), sound: 'full' }) } }, name && h('span', name), h('span.price', coin(), num(n))) }
   // ---- quiet rooms
   rooms() {
     const { s, link, folk } = this, { rooms } = link.feed, zone = link.feed.office, most = this.shop.room_days_max ?? 3, level = link.score()?.level?.n ?? 1, need = Math.min(...rooms.map(r => r.level_min ?? 1)), mine = rooms.find(r => r.holder === link.me), queue = rooms.some(r => r.queue?.length), free = rooms.filter(r => !r.holder), days = this.days ?? 1
@@ -68,7 +69,7 @@ export class Market extends Panel {
 const card = c => { const url = cardPicture(c); return url ? h('img.art', { src: url, alt: '', draggable: 'false', decoding: 'async', loading: 'lazy' }) : h('span.art.none', icon('card'), h('b', bdi(c.name)), h('small', c.number ?? '')) }
 // ---- one thing of the catalogue
 export class Ware extends Panel {
-  sign = 'market'; error = ''; get i() { return this.s.goods.of(this.id) } get title() { return shelves(this.link.feed.shop).find(q => q.l.some(i => i.id === this.id))?.name ?? 'Market' } extra() { return this.link.me ? h('span.purse-now', { key: 'purse' }, coin(), roll(this.link.coins)) : null }
+  sign = 'market'; error = ''; get i() { return this.s.goods.of(this.id) } get title() { return shelves(this.link.feed.shop).find(q => q.l.some(i => i.id === this.id))?.name ?? words().shop } extra() { return this.link.me ? h('span.purse-now', { key: 'purse' }, coin(), roll(this.link.coins)) : null }
   // whoever opens a thing sees it on their robot at once
   open() { const { s, i } = this, { office } = s; if (i && wearable(i) && s.link.can('buy') && !['mine', 'free'].includes(s.goods.stand(i).is) && trial(office) !== i.id) office.try(i) } close() { if (this.s.office.trying) this.s.office.try(null) }
   // never on Buy: Enter opened this page, and a second Enter must not spend anything
@@ -76,7 +77,7 @@ export class Ware extends Panel {
   chosen(i) { if (i && i.id !== this.id && this.s.goods.of(i.id)) { this.id = i.id; this.error = '' } }
   draw() {
     const { s, link, folk, i } = this; if (!i) return [h('p.empty', 'The shop does not sell this any more.')]; const have = Object.entries(link.feed.shop.inventory ?? {}).filter(([id, v]) => id !== link.me && v.owned?.includes(i.id) && folk.of(id)).map(([id]) => id), shop = SHOP[i.slot ?? i.tab] ?? 'depot'
-    return [h('div.sheet', { key: 'sheet', class: i.rarity ?? 'common' }, sheet(s.goods, i, { error: this.error, no: e => { this.error = e.message; this.soon() }, from: () => s.side?.querySelector('.pic') })), have.length > 0 && h('p.have', { key: 'have' }, h('span.faces', have.slice(0, 5).map(id => face(folk.of(id), { size: 's' }))), h('span', have.length > 3 ? `${count(have.length, 'person', 'people')} here have one` : line`${list(have.map(id => folk.name(id)))} ${have.length > 1 ? 'have' : 'has'} one`)), h('button.text-btn', { key: 'go', onclick: () => { s.office.go({ shop }); s.shut() } }, icon('walk'), 'Go and look at it in the shop')]
+    return [h('div.sheet', { key: 'sheet', class: i.rarity ?? 'common' }, sheet(s.goods, i, { error: this.error, no: e => { this.error = e.message; this.soon() }, from: () => s.side?.querySelector('.pic') })), have.length > 0 && h('p.have', { key: 'have' }, h('span.faces', have.slice(0, 5).map(id => face(folk.of(id), { size: 's' }))), h('span', have.length > 3 ? `${count(have.length, 'person', 'people')} here have one` : line`${list(have.map(id => folk.name(id)))} ${have.length > 1 ? 'have' : 'has'} one`)), !inHouse() && h('button.text-btn', { key: 'go', onclick: () => { s.office.go({ shop }); s.shut() } }, icon('walk'), 'Go and look at it in the shop')] // (in the house one stands before the mirror already)
   }
 }
 // ---- one card, large: it turns a little with the pointer, and the light runs over it

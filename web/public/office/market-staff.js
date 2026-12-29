@@ -9,7 +9,7 @@ import { skinAt } from './fit.js'
 import { TAU, clamp, mix, smooth } from './kit.js'
 import { FONT } from './sheets.js'
 import { FH } from './plan.js'
-import { inTower, turnInTower } from './things.js'
+import { inTower, turnInTower } from './where.js'
 import { badge } from './prints.js'
 const { sin, cos, PI, abs, max, min, floor, exp, atan2, hypot } = Math, wrap = a => a - floor(a / TAU + 0.5) * TAU, Y = new T.Vector3(0, 1, 0), M = new T.Matrix4(), N = new T.Matrix4(), Q = new T.Quaternion(), QB = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), V = new T.Vector3(), REST = 0.343
 // ---- how far out the front of each body is, in millimetres: at 0.35, 0.4 … 0.75 m, and 0 (the face), 15 … 90 degrees (the side)

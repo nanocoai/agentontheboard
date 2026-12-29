@@ -2,6 +2,7 @@
 // Great moments, one after the other: a new level, a full tank, "You flew to Mars". Big words in the middle, rays behind them,
 // paper rain; Escape or a tap, and they are gone. screens.moment({ title, text, sign, tone, art, ms, many })
 // In a hidden tab nobody sees them, and the film of a flight has great moments of its own: they wait. still(): is it true by then?
+// What is no longer true while it stands there leaves too (check): somebody pressed the button, so nobody has to go there.
 import { calm, h, icon, leave, move } from './dom.js'
 const PAPER = ['#ff7a4a', '#ffc53d', '#5fe3a8', '#6cccff', '#bb86ff', '#ff7ab8', '#fff6ec']
 export class Moments {
@@ -14,6 +15,7 @@ export class Moments {
     const el = this.box = h('div.moment', { class: m.tone ?? '', role: 'status', onclick: () => this.skip() }, h('span.rays', h('i')), m.art ?? (m.sign && h('span.medal', icon(m.sign))), h('h2', m.title), m.text && h('p', m.text), m.more, m.act && h('div.acts', h('button.btn.big', { 'data-first': true, onclick: e => { e.stopPropagation(); this.skip(); m.act.go() } }, m.act.sign && icon(m.act.sign), m.act.name))); this.el.append(el); s.sound(m.sound ?? 'level')
     move(el, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { ms: 760 }); if (m.many !== 0) this.rain(m.many ?? 46); clearTimeout(this.timer); this.timer = setTimeout(() => this.skip(), m.ms ?? 4600)
   }
+  check() { if (this.now?.still && !this.now.still()) this.skip() }
   // Its button never takes the keys: whoever walks and jumps would press it without knowing. The first Tab goes there.
   take() { const b = this.now && this.box.querySelector('button'); if (!b || b === document.activeElement) return false; b.focus({ preventScroll: true }); return true }
   skip() { if (!this.now) return false; clearTimeout(this.timer); const el = this.box, m = this.now; this.now = null; if (el.contains(document.activeElement)) this.s.home(); leave(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.06)' }], 220); m.done?.(); setTimeout(() => this.go(), 240); return true }

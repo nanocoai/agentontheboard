@@ -1,8 +1,15 @@
-# The Tower: the real office in the browser
+# The office in the browser
 
-A new way into an office of Agent on the Board: a round tower above the clouds, in any browser, with nothing to install.
-It is no demo. It runs on the real feed of the real Office Server: everybody in it is a person or an AI agent of that
-office, everything that happens is work that happened, coins are the office's coins, and what one buys everybody sees.
+A way into an office of Agent on the Board, in any browser, with nothing to install. It is no demo. It runs on the real feed of
+the real Office Server: everybody in it is a person or an AI agent of that office, everything that happens is work that happened,
+coins are the office's coins, and what one buys everybody sees.
+
+It has two looks, and both show the same office at the same moment:
+
+- **The house** is how an office opens: a quiet house of wood, one floor for each team, open to the front, so that everybody is in
+  sight. The rocket stands in the garden on its roof.
+- **The Tower** is the big show: a round tower above the clouds with a market, a lobby and a slide, and one walks through it behind
+  one's own robot.
 
 It stands beside the app and beside `/play`. Neither changes.
 
@@ -13,22 +20,41 @@ One sentence: **real work fills the rocket, and together you fly.**
 | What happened at work | What one sees |
 |---|---|
 | Somebody works right now | They sit at their own desk and type; what they do stands above them |
-| Around, away, offline | They walk about, nap, or sleep on their charger at the desk |
-| Merged, approved, task done, doc, design, fix, fast answer | A small show at their desk, and a glowing capsule of fuel flies into the glass tank in the middle of the tower: one point is one litre |
+| Around, away, offline | They walk about, take a break, or sleep on their charger at the desk |
+| Merged, approved, task done, doc, design, fix, fast answer | A small show at their desk, and fuel flies into the tank: into the glass of the rocket on the roof of the house, into the tank in the middle of the Tower. One point is one litre |
 | Somebody asks you | They come from their desk to yours and wait there with an hourglass. You answer (yes, no, a few words), it reaches them for real, you high-five and both get coins |
 | They wait too long | The hourglass turns red, and it costs you points. They may tap you with what they carry: a keyboard, a rubber chicken, a frying pan, a foam hammer or an anvil (`office/smacks.js`) |
-| The tank is full (about a good week of this team) | The red button on every floor lights up. Anyone may press it. Twelve seconds of siren, then the whole tower takes off, and everybody who is there flies together, at the same moment, on all screens |
+| The tank is full (about a good week of this team) | The red button lights up (in the house beside the rocket, in the Tower on every floor). Anyone may press it. Twelve seconds, then the rocket of the house takes off, or the whole Tower, and everybody who is there flies together, at the same moment, on all screens |
 | Every flight goes further | Orbit, the Moon, Mars, Saturn, a comet, a nebula, a black hole… each flight leaves a patch on the wall with the names of its crew |
-| Coins | A market floor with real shops: try everything on, buy it, wear it, everybody sees it |
+| Coins | Try everything on, buy it, wear it, everybody sees it: before the mirror that every floor of the house has, in the shops on the market floor of the Tower |
 | Coins together | The workshop: throw coins in for a thing the whole office gets (a living wall, an espresso bar, a disco) |
 
 Rules that never bend:
-- **Real data only.** No invented work, no invented people. Shopkeepers and the robot at the desk of the lobby are clearly staff:
-  no name pill, never in a list of people.
+- **Real data only.** No invented work, no invented people. The Tower's shopkeepers and the robot at the desk of its lobby are
+  clearly staff: no name pill, never in a list of people.
 - **The server decides** (coins, points, who may do what). The page shows what it said, and says it in its words when it says no.
-- An office with one person and an office with 1,500 both look good. The plan of the tower is made from the feed.
+- An office with one person and an office with 1,500 both look good. The plan of the house and of the Tower is made from the feed.
 - Works with mouse, keys, touch and a controller; on phones; with WebGPU and with WebGL 2.
 - 60 pictures a second on a normal laptop; no shimmer; faces that one sees.
+
+## The two looks
+
+Some people love the Tower, for others it is too much. So the calm look is the one that opens, and the other is one press away: in
+the settings, under "Look". What decides, in this order (the script `look` in `index.html`, before anything is painted):
+
+1. the address: `?look=house` or `?look=tower`;
+2. what one chose on this device (`screens/settings.js`); in "Walk in" what one chose in this visit;
+3. the page's own word, `data-look` on `<html>`: "Walk in" has a page for each look (`house/`, `tower/`);
+4. the house.
+
+- `<html>` gets the class `house` (and `data-hour`), or it does not. `inHouse()` in `screens/looks.js` asks for it. Everything
+  that one reads and that is not the same in both looks stands in that file, under the same name for both.
+- The panels are the same for both. `screens/house.css` comes last and gives them other colours, sizes and places in the house;
+  without the class nothing in it counts, so the Tower and the clubs stay as they are.
+- `opening.js` opens the line to the office and loads `house/main.js` or `office/main.js`. A visit loads only the look that it shows;
+  the packer checks that (`<template id="ahead-…">` in `index.html` gets the names of the scripts).
+- `house/office.js` and `office/office.js` give the panels the same words (below). `house/` uses much of `office/`: what people do, what
+  they wear, where a flight goes. Nothing in `office/` knows the house.
 
 ## What is where
 
@@ -41,10 +67,11 @@ made by `tools/skin-phone.mjs`. `assets/robots/club.bin` holds the robots and th
 
 | Files | What |
 |---|---|
-| `public/start.js`, `public/index.html` | who one is, which office this is; the waiting picture and the bar |
+| `public/index.html`, `start.js`, `opening.js` | which look; who one is, which office this is; the waiting picture and the bar |
 | `public/link/` | the line to the office (`link.js`), what waits for me (`waits.js`) |
 | `public/engine/` | light, picture, robots, hands (mouse, keys, touch, controller), sound; nothing in it knows the office |
-| `public/office/main.js` | puts the tower together, and says what runs in every frame and in which order |
+| `public/house/` | the house: see its own chapter |
+| `public/office/main.js` | puts the Tower together, and says what runs in every frame and in which order |
 | `public/office/plan.js, plan-feed.js` | which rooms a tower has, made from the people and teams of the feed |
 | `public/office/rooms*.js, build.js, kit.js, surfaces.js` | what stands in a room |
 | `public/office/tower.js, herd.js, press.js, shape*.js, light-pack.js`, `tools/office-bake*`, `tools/lib/light-files.js` | the rooms: how they are made, packed and drawn, and their light |
@@ -53,13 +80,81 @@ made by `tools/skin-phone.mjs`. `assets/robots/club.bin` holds the robots and th
 | `public/office/tank.js, queue.js, launch.js, journey.js, planets.js, patches.js, patchwall.js …` | the fuel, who waits at my desk, the flight, where it goes, and its patches |
 | `public/office/market*.js, prints.js` | the shops: their keepers, prices, and the show of a purchase |
 | `public/office/items.js, wear.js, desk.js, pets.js, upgrades.js`, `public/assets/items/`, `tools/pack_items.mjs` | everything one can buy, on robots, desks, shelves and in the tower |
-| `public/screens/` | everything that is text and buttons |
+| `public/screens/` | everything that is text and buttons, in both looks |
+
+## The house (`public/house/`)
+
+What it is about:
+
+- **Everybody in sight.** The house is open to the front and to the right. One sees all floors at once, or one floor as a whole, and
+  never a wall in between. The eye does not go where it would look out of the open sides (`eye.js`).
+- **Quiet.** Something moves because somebody does something. No siren, no flashing, no sign that calls; what is new says so once, at
+  the edge. When in doubt, leave it out.
+- **Real rooms.** Oak, plaster, linen, wool, brass and leaves, in real light: the light of the sky, of the sun and of the lamps is
+  traced, each kept apart, so the page can mix them. It is day from 7 to 18 o'clock where one looks at it, else evening.
+- **One team, one floor.** Sixteen desks. The first eleven go to people, so that their agents find a desk beside them; a larger team
+  gets more floors. Who joins later moves nobody, but for one case: when a team gets one more floor, those who came last go there with
+  them, so nobody sits alone on a new floor.
+- **The same room on every floor**, so one knows one's way at once. What is different: the right end (a court, a meeting room, a library
+  or a canteen), the panels, the dyes of the rugs, the name on the wall and the board with the week of that team.
+- **Every size.** A hundred floors cost no more than the ones in sight: at most 24 are drawn at once, all from the same shapes.
+
+One unit is one metre: x goes from the window wall to the right, z from the back wall to the front. A floor is 25 by 17 metres and 5.2
+high, and the next one is 6.5 metres above it. `plan.js` has all these numbers, and it draws nothing: the page, the tools and the
+tests read the same ones.
+
+| Files | What |
+|---|---|
+| `main.js` | puts the house together, and says what runs in every picture and in which order |
+| `plan.js`, `ways.js`, `cabin.js`, `moves.js` | only numbers: the floors, made from the feed; desks, seats and what is in the way; the ways around the tables and with the lift |
+| `house.js`, `mesh.js`, `unpack*.js`, `leaves.js`, `paint.js`, `skins.js`, `rug.js`, `texts.js`, `polish.js`, `dusk.js` | the rooms: which floors one sees, and how fine; their paint and their light; what is written on the walls; day and evening |
+| `eye.js`, `game.js`, `me.js`, `mark.js`, `lift.js`, `tv.js` | the camera, what happens when, one's own robot, the ring where one tapped, the lift, the show for a screen on a wall |
+| `building.js`, `people.js`, `staff.js`, `names.js`, `wear.js`, `items.js`, `desk.js`, `pets.js` | the people: who is where, their signs, what they wear and what stands at their desks. `building.js` says to the parts of `office/` where a place is and what light falls there |
+| `corner.js`, `mirror.js` | the corner to dress up, which is the shop of the house |
+| `upgrades.js`, `hoops.js`, `closer.js` | what everybody bought together, the patches of the flights, and the eye that goes near when somebody opens one of them |
+| `ship.js`, `tank.js`, `launch.js`, `sky.js`, `voyage.js`, `together.js` | the rocket and its fuel, the flight, the places it goes to (those of the Tower), and that everybody flies in the same second |
+| `director.js`, `noise.js` | what one sees and what one hears when something happened at work |
+| `office.js` | the words for the panels |
+
+What people own and what they reached together has its place in the house:
+
+- **On one's desk:** what one shows of it stands beside the lamp and the books of the house, as long as there is room. What is really in the
+  way makes room, one part of the desk at a time (`desk.js`, `beside`).
+- **What the office buys together** (`upgrades.js`, `PLACES`): on the roof the espresso bar, the snacks and the lounge. On every floor the wall of
+  plants and the board with the names of those who gave. The rest where the room is right for it: the aquarium beside the library and the
+  meeting room, the skyline in the canteen and over the meeting table, the arcade and the mirror ball at the court. If there is no such
+  floor, they stand in the canteen, which every house has. While people still pay for it, it stands there pale and fills up from the
+  ground, and a small sign says how far it is. Something that the page does not know is a present.
+- **The patches of the flights** (`hoops.js`) hang in wooden hoops over the sofa. Each floor has those of the flights that somebody of it
+  was aboard, at most thirteen, the last one large in the middle. A tap opens that flight.
+
+All of this is fetched only when there is any. And in every picture the polished boards come last (`main.js`, `varnish`): three.js reads the bones
+of a robot only once, for whoever draws it first, so nothing may draw the robots before they have moved.
+
+Every part of the house is there twice: `few.bin`, the whole house from far away, opens the page; `near-*.bin`, one floor from close by, comes
+while one looks at the first one. How the files are made (`tools/house/`):
+
+    build.js, things.js, seats.js          the shapes of a floor        top.js      the garden on the roof, the ground
+    moving.js                              rocket, button, lift         print.js    screens, menu, clock, cloth
+    PORT=4320 web/tools/house/bake.sh all 400      follows the light through all of it, into work/house-light (needs the page server)
+    PORT=4320 web/tools/house/prints.sh            paints print.js into assets/house/prints.webp
+    node web/tools/house/pack.mjs                  shapes and light into public/assets/house. MODULES=<folder with meshoptimizer>
+    web/tools/first-pic.sh house                   and then the first pictures again
+
+The page over it is of paper (`screens/house.css`): warm white cards, thin lines, brown ink, one accent, and in the evening dark wood.
+The colours stand at its top, once for the day and once for `body[data-hour=evening]`; text has a contrast of at least 4.5 to 1 in both.
+
+- Every corner has one task. Left top: me, where I am, who waits for me. Right top: the flight. Middle, at the bottom: the round buttons.
+  Left bottom: the next first step, how to move, short news. Right: the floors as a ladder of strokes, and for a finger up and down.
+  The middle belongs to the people.
+- With many floors: slide along the ladder, stay on "up" or "down", or open "Where to?" (F), which has a search from ten floors on.
 
 ## A test office
 
     web/tools/office.sh                                               the real Office Server, port 8490, made-up people
     PORT=4320 OFFICE=http://127.0.0.1:8490 node web/tools/serve.mjs   the page and the office at one address
     http://localhost:4320/world/?as=ada                               ada, ben, cleo, dora, eve, finn, gia, hugo; agents ada-bot …
+    http://localhost:4320/world/?as=ada&look=tower                    the same office as the Tower
     node web/dev/life.mjs merge ben                                   makes something happen (see the file)
 
 One can be anybody there (`?as=`).
@@ -67,17 +162,17 @@ One can be anybody there (`?as=`).
 ## An office without a server (`demo/`, "Walk in")
 
 The web site lets everybody walk in: the same page, with an office that lives in it. `demo/office.js` stands where the
-server stands (`new Link({ fetch: office.fetch, WebSocket: office.WebSocket })`), so the tower is the real one and knows of
-nothing. It answers with the server's own rules, points, shops and refusals (`demo/house.js`, written from a real office
+server stands (`new Link({ fetch: office.fetch, WebSocket: office.WebSocket })`), so the house and the Tower are the real ones and
+know of nothing. It answers with the server's own rules, points, shops and refusals (`demo/house.js`, written from a real office
 by `tools/demo-house.mjs`; run it again after a change of `server/rules/default.yaml`), and its people and what they
 work on are in `demo/folk.js`.
 
 - Its story: a colleague asks the visitor, the answer fills the tank, the button flies. Whatever one answers, and also
   when one does not, the tank gets full. After that the office goes on by itself.
 - `demo/sign.js`: the small sign that says that this office is made up, and what it says after the first flight.
-- `demo/page.mjs` makes the page out of `public/index.html`. Its security rule lets it load from its own address only.
-- `site/build.mjs` builds it into the site. http://localhost:4320/tower/ shows it from the page server above; `?calm`
-  leaves the story and the life out, for pictures, and `?look` gives the office to the console (`demoOffice`).
+- `demo/page.mjs` makes the two pages out of `public/index.html`. Their security rule lets them load from their own address only.
+- `site/build.mjs` builds them into the site. http://localhost:4320/house/ and `/tower/` show them from the page server above; `?calm`
+  leaves the story and the life out, for pictures, and `?peek` gives the office to the console (`demoOffice`).
 - `test/demo.test.mjs` holds it against `spec/v0/feed.schema.json` and plays every way through the story.
 
 ## The line to the office (`public/link/link.js`)
@@ -96,9 +191,10 @@ work on are in `demo/folk.js`.
     waits.mine → [{ id, from, title, text, since, kind, choices: ['yes','no','message'], cost: { now, cap, share }, thread }]
     waits.on('change', …)   await waits.answer(id, 'yes' | 'no' | 'message', text)
 
-## The office for the screens (`public/office/office.js`, class Office)
+## The office for the screens (class Office in `public/house/office.js` and `public/office/office.js`)
 
-What the screens may ask of the world, and what the world tells the screens:
+What the screens may ask of the world, and what the world tells the screens. The same words in both looks. The house has no
+lobby, no market floor and no slide: there `'lobby'` is the front of the first floor, and `'market'` the mirror on one's own floor:
 
     office.link  office.waits  office.me                     (person id or null)
     office.go('lobby' | 'market' | 'desk' | 'roof' | { person } | { floor } | { shop })     goes there: walks, rides, flies
@@ -120,7 +216,7 @@ What the screens may ask of the world, and what the world tells the screens:
     screens.busy → true while text is typed or a panel holds the keys (the world then gets no keys)
     new Screens(office).open()
 
-## People in the tower (`people.all`, made by `staff.js` from the feed)
+## People (`people.all`, made by `staff.js` from the feed)
 
 Every entry `p` has, besides what the crowd needs (`cast, at, turn, clip, mood, floor, zone, robot | null …`):
 
@@ -134,10 +230,10 @@ Every entry `p` has, besides what the crowd needs (`cast, at, turn, clip, mood, 
     items.add(id, { at, spin, size, place }, camera)      draws one now; call it in every frame it should be seen
     wear.update(dt, camera)   desk.update(dt, camera)   pets.update(dt, camera)   upgrades.set(list)  upgrades.update(dt, camera)
 
-What the office bought together (`upgrades.js`) stands in every room of its kind. What is still being paid for stands in the lobby as a
+In the Tower, what the office bought together (`upgrades.js`) stands in every room of its kind. What is still being paid for stands in the lobby as a
 ghost of light that fills up from the ground, as high as the coins reach. The disco ball lights everything (`disco.js`, `light.party`).
 
-## The shops
+## The shops of the Tower
 
 A shop is a kind of room like all others (`rooms5.js`): built once, its light worked out once. Besides `spots, lamps, props, hard` it gives
 
@@ -148,7 +244,7 @@ Kinds: `hats` (2 pieces), `wings` (2: back and aura), `petshop` (2), `depot` (2:
 Lobby: `podium` (2), `patchwall` (1), `bigboard` (2). `market.js` fills the shelves from the live catalogue, knows what one stands
 in front of, and plays the show of a purchase, a different one in every shop.
 
-## The rooms and their light
+## The rooms of the Tower and their light
 
 `rooms*.js` say what stands in a room (`kit.js` draws the parts), `plan.js` which rooms the tower has, `tower.js` puts them together.
 Each kind of room is made once and drawn everywhere it stands, in five levels of detail: 0 near, 1 to 3 farther and farther, 4 near on
@@ -165,10 +261,17 @@ never letters: the check for names in the release cannot meet a word by chance. 
 
 ## The way in
 
-While the page loads one sees a picture (`public/first.webp`, `first-tall.webp`): the top of a tower from outside, and beside it the name
-of the office. Once a day the page goes on from that very picture: up over the roof garden, through the dome, down the open middle to
-one's own robot, who waves (`arrive.js`). Any key ends it. Not for people who asked their device for less movement. The picture and the
-first moment have to match: after a change of `FIRST` or of the tower's top take it again (`tools/first-pic.sh`).
+While the page loads one sees a picture of the look that opens, and beside it the name of the office. A tiny soft copy of it stands in
+`index.html` itself, so nothing is empty for a moment. The page goes on from that very picture:
+
+- The house (`public/first-house-day.webp`, `-evening`, each also `-tall`): the whole house, a breath long, then the eye goes to
+  one's own floor, the floors above it go up like a lid, and one's robot waves (`house/game.js`, `begin`).
+- The Tower (`public/first.webp`, `first-tall.webp`), once a day: up over the roof garden, through the dome, down the open middle to
+  one's own robot, who waves (`arrive.js`).
+
+Any key ends it. Not for people who asked their device for less movement. The picture and the first moment have to match: after a
+change of the way in, of the house or of the Tower's top as one sees them from outside, take the pictures again
+(`tools/first-pic.sh house`, or `tower`).
 
 ## Nothing stops the picture
 
@@ -205,7 +308,7 @@ crew gets the gift in coins. Penalties never take fuel away.
 
 ## The page's address
 
-`/world` on the office's own address, beside `/play`: the same sign-in (`/play/signin?go=world`), the same page session and
+`/world` on the office's own address, beside `/play` (`look`, `floor`, `lang`, `quality` and `tv` may stand behind it and stay there): the same sign-in (`/play/signin?go=world`), the same page session and
 `POST /play/token`. `/world/<build>/…` are the files of the packed page: a year in the browser's cache, brotli and gzip.
 Its policy lets it load only from its own folder and talk only to its own office. Themes other than `office` go on to `/play`.
 
@@ -214,7 +317,8 @@ Its policy lets it load only from its own folder and talk only to its own office
 - `node tools/check.mjs` (every script can be read, every import is there) and `node --test test/*.test.mjs` before a commit.
 - Look with your own eyes at what you build: photographs through `tools/film.sh`, from where one stands and from arm's length, also
   with `&tier=phone` and with `&gl`. More words for the address: `&fuel=0.6` (the tank as if), `&bare` (without words and buttons),
-  `&tv` (the camera shows the office by itself), `&arrive` (the way in, every time), `&plan=small` (a made-up tower without an office).
+  `&tv` (the camera shows the office by itself). Only the Tower: `&arrive` (the way in, every time), `&plan=small` (a made-up tower without
+  an office). Only the house: `&view=house`, `floor` or `near`, `&floor=3`, `&hour=day` or `evening`.
   Test browsers take turns (`tools/turn.sh`), as two of them on one graphics card disturb each other.
 - Numbers as uniforms, one shader for things that differ only in numbers (a first visit pays for each program).
 - `uniform` comes from `engine/uniform.js`: one copy for the whole picture. That of three.js gives every object its own copy, and each

@@ -17,7 +17,7 @@ export async function openChrome({ size = '1280,800', log = () => {} } = {}) {
   if (!CHROME) throw new Error('no Chrome found; set CHROME=/path/to/chrome');
   const prof = mkdtempSync(join(tmpdir(), 'character-kit-chrome-'));
   const ch = spawn(CHROME, ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox',
-    '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-timer-throttling',
+    '--use-mock-keychain', '--password-store=basic', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', `--window-size=${size}`,
     '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
   let dead = false; ch.on('exit', () => { dead = true; });

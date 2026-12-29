@@ -6,7 +6,7 @@
 import * as T from 'three/webgpu'
 import { FH } from './plan.js'
 import { FIRST, LOBBY, chance, hash } from './plan-feed.js'
-import { inTower, turnInTower } from './things.js'
+import { inTower, turnInTower } from './where.js'
 import { Ways } from './way.js'
 const { sin, cos, atan2, hypot, abs, max, min, PI, floor, exp } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, clamp = (x, a, b) => max(a, min(b, x)), X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0)
 // what a place in a room asks for: the move, how fast, the moods that fit (people.js uses it too)
@@ -19,10 +19,11 @@ const SLOT = 420_000 // about how long somebody stays at one place in a break
 export const castOf = (person, casts) => { const id = String(person?.avatar?.cast ?? '').split(':').pop(), i = casts.indexOf(id); return i >= 0 && i < 6 ? i : hash(person?.id ?? '', 3) % 6 }
 export class Staff {
   constructor(people, casts) {
-    const { stage } = people; Object.assign(this, { people, stage, casts, link: stage.link, tower: stage.tower, plan: stage.plan, by: new Map(), taken: new Map(), trips: new Set(), queue: [], next: 0, t: 0 }); this.ways = new Ways(this.tower); this.v = new T.Vector3(); this.q = new T.Quaternion()
+    const { stage } = people; Object.assign(this, { people, stage, casts, link: stage.link, tower: stage.tower, plan: stage.plan, by: new Map(), taken: new Map(), trips: new Set(), queue: [], next: 0, t: 0 }); this.ways = this.paths(); this.v = new T.Vector3(); this.q = new T.Quaternion()
     this.sync(true)
   }
   get feed() { return this.link.feed }
+  paths() { return new Ways(this.tower) }
   // ---- places
   rooms(f) { return (this.roomsOf ??= [])[f] ??= this.tower.byFloor[f].filter(p => p.room) }
   spots(place) { return this.tower.kinds[place.kind].info.spots }
@@ -35,7 +36,7 @@ export class Staff {
   sync(first = false) {
     const { feed, by, people } = this, seen = new Set(); for (const person of feed.people) {
       if (person.id === this.link.me) continue; seen.add(person.id); let p = by.get(person.id); const soul = { id: person.id, name: person.name, kind: person.kind, owner: person.owner ?? null, me: false, person }
-      if (!p) { if (!this.plan.seats.has(person.id)) continue; p = people.add({ cast: castOf(person, this.casts), size: 0.965 + chance(person.id, 9) * 0.07, phase: chance(person.id, 4), soul }); by.set(person.id, p); p.come = !first } p.soul = soul; p.worn = person.avatar?.worn ?? {}; p.pet_ = person.avatar?.companion ?? null
+      if (!p) { if (!this.plan.seats.has(person.id)) continue; p = people.add({ cast: castOf(person, this.casts), size: 0.965 + chance(person.id, 9) * 0.07, phase: chance(person.id, 4), soul }); by.set(person.id, p); p.come = !first } p.soul = soul; p.worn = person.avatar?.worn ?? {}; p.pet_ = p.worn.pet ?? person.avatar?.companion ?? null /* the pet from the shop, else the one that belongs to the avatar */
       const pr = feed.presence?.[person.id]; p.state = pr?.state ?? 'offline'; p.doing = pr?.task?.title ?? pr?.activity ?? ''
     }
     for (const [id, p] of by) if (!seen.has(id)) { this.leave(p); this.trips.delete(p); by.delete(id); people.drop(p) }
@@ -115,7 +116,7 @@ export class Staff {
   steer(m) {
     const p = this.by.get(m.person); if (!p) return; if (m.on === false) { if (!p.remote) return; p.remote = null; p.goal = null; delete p.lean; p.come = true; const g = this.goal(p, this.link.now); this.aim(p, !g); return } if (!Array.isArray(m.p)) return
     const fresh = !p.remote, r = p.remote ??= { at: new T.Vector3(), turn: 0, v: new T.Vector3() }, now = performance.now(); r.v.set(m.p[0], m.p[1], m.p[2]).sub(r.at); const gap = r.time ? clamp((now - r.time) / 1000, 0.05, 0.6) : 0.3; r.v.divideScalar(gap); if (r.v.length() > 14) r.v.set(0, 0, 0); r.at.set(m.p[0], m.p[1], m.p[2]); r.turn = m.p[3] ?? 0; r.do = m.do; r.f = m.f; r.n = m.n; r.to = m.to; r.throw = m.v; r.time = now; r.old = false
-    if (fresh) { this.trips.delete(p); p.trip = null; this.leave(p); p.visit = null; p.sits = p.walks = false; p.spot = null; delete p.lean; if (!this.near(p, r.at)) p.at.copy(r.at) } if (r.do !== r.did) { r.did = r.do; r.since = 0; p.remote.fresh = true }
+    if (fresh) { this.leave(p) /* (first of all: who was in a lift gives the place back) */; this.trips.delete(p); p.trip = null; p.visit = null; p.sits = p.walks = false; p.spot = null; delete p.lean; if (!this.near(p, r.at)) p.at.copy(r.at) } if (r.do !== r.did) { r.did = r.do; r.since = 0; p.remote.fresh = true }
   }
   near(p, at) { return p.at.distanceTo(at) < 9 }
   // the line broke or came back: who walks about now is what the office says from here on. Whoever it does not name again is not walking any more

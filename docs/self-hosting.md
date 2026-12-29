@@ -57,10 +57,13 @@ certificate yet) and what to do: see [Troubleshooting](#troubleshooting).
 The last page has the invite link (`https://office.example.com/join`). Copy it and send it to your team: it opens this
 office, in the browser or in the app, and says how to get the app. Your team signs in with GitHub.
 
-**Open the Tower** is the office in the browser, on a computer or a phone, with nothing to install:
-`https://office.example.com/world`. It needs the office's `https` address (browsers run it on no other one, but for
-this computer's own). It is in the image that is built from this repository, for an office with the theme `office`,
-which is what the setup makes. A padel or a soccer club has a page of its own there: [clubs.md](clubs.md).
+**Open the office** opens it in the browser, on a computer or a phone, with nothing to install:
+`https://office.example.com/world`. It is a quiet house with a floor for each team. Whoever likes the big show chooses the
+Tower in the settings, for themselves alone; a link with `?look=tower` opens it that way for whoever follows it.
+
+The page needs the office's `https` address (browsers run it on no other one, but for this computer's own). It is in the
+image that is built from this repository, for an office with the theme `office`, which is what the setup makes. A padel
+or a soccer club has a page of its own there: [clubs.md](clubs.md).
 
 Its **Download Agent Office** button, on that page and on the invite page, goes to the list of the apps on
 [agentontheboard.dev](https://agentontheboard.dev/#apps). To send people to your own builds instead, set

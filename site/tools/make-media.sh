@@ -3,7 +3,7 @@
 # Makes the site's pictures (run from the repository's top folder):
 #   sh site/tools/make-media.sh
 # Needs ffmpeg and cwebp, and Chrome for the share picture and the icons.
-# It makes the WebP copies of the JPEGs in site/src/media/places and market (1280x800, and 640 px wide), copies the three
+# It makes the WebP copies of the JPEGs in site/src/media/places and shop (1280x800, and 640 px wide), copies the three
 # robots' faces from the game, and takes the share pictures (tools/og.html) and the icons.
 # To change a picture, put the new JPEG in its place first. The films and their stills come from web/tools/trailer.
 set -eu
@@ -18,7 +18,7 @@ webps() {
   cwebp -quiet -q 80 -m 6 "$tmp/full.png" -o "$name.webp"
   cwebp -quiet -q 78 -m 6 -resize "$2" 0 "$tmp/full.png" -o "$name-$2.webp"
 }
-for picture in "$out"/places/*.jpg "$out"/market/*.jpg; do webps "$picture" 640; done
+for picture in "$out"/places/*.jpg "$out"/shop/*.jpg; do webps "$picture" 640; done
 
 # the robots that look back: strips of five faces (web/tools/screens-faces.sh)
 for colour in coral mint sky; do cp "web/public/screens/faces/bot-$colour.webp" "$out/faces/$colour.webp"; done
@@ -33,13 +33,13 @@ chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 # picture is written, so the picture is what counts.
 photo() {
   name=$1 size=$2 page=$3; shift 3
-  "$chrome" --headless=new --hide-scrollbars --no-first-run --no-default-browser-check --user-data-dir="$tmp/chrome" \
+  "$chrome" --headless=new --hide-scrollbars --no-first-run --no-default-browser-check --use-mock-keychain --password-store=basic --user-data-dir="$tmp/chrome" \
     --force-device-scale-factor=1 --window-size="$size" --virtual-time-budget=3000 "$@" --screenshot="$tmp/$name.png" "file://$PWD/$page" >/dev/null 2>&1 || true
   [ -s "$tmp/$name.png" ] || { echo "Chrome made no picture of $page"; exit 1; }
 }
 if command -v "$chrome" >/dev/null 2>&1 || [ -x "$chrome" ]; then
-  for of in "" tower padel soccer; do
-    case $of in "") to=og ;; tower) to=og-tower ;; *) to=worlds/og-$of ;; esac
+  for of in "" house tower padel soccer; do
+    case $of in "") to=og ;; house|tower) to=og-$of ;; *) to=worlds/og-$of ;; esac
     photo "og-$of" 1200,630 "site/tools/og.html?of=$of" --allow-file-access-from-files
     ffmpeg -v error -y -i "$tmp/og-$of.png" -q:v 3 "$out/$to.jpg"
   done

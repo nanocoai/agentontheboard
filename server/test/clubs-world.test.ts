@@ -61,7 +61,7 @@ for (const club of ['padel', 'soccer'] as const) test(`a ${club} club: "Open the
     const join = (await new Browser().req(`${k.base}/join`)).body;
     assert.match(join, /<div class="stack on-computer"><a class="button primary big" href="\/play\/signin\?go=world">Open the club<\/a>\n<a class="button" href="\/play\/signin">The old app<\/a>\n<a class="button" href="agentoffice:/);
     assert.match(join, /<div class="stack on-phone"><a class="button primary big" href="\/play\/signin\?go=world">Open the club<\/a>/);
-    assert.doesNotMatch(join, /Tower|classroom/);
+    assert.doesNotMatch(join, /Tower|Open the office|classroom/);
     // signed out: a page to sign in from, and nothing of the page
     const out = new Browser(), start = await out.req(`${k.base}/world?quality=high`);
     assert.equal(start.status, 200);

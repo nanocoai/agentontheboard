@@ -17,7 +17,7 @@ import { Herd, Stock } from './herd.js'
 import { KIND } from './items.js'
 import { hex } from './kit.js'
 import { FH, SLIDE, VOID, WALK, bridgeAngle, gateAngle, postAt } from './plan.js'
-import { MIRROR } from './tower.js'
+import { MIRROR } from './many.js'
 import { Ways } from './way.js'
 const { sin, cos, atan2, hypot, abs, max, min, PI, floor, exp, sqrt, sign, round } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, clamp = (x, a, b) => max(a, min(b, x)), mix = (a, b, t) => a + (b - a) * t, smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }
 const hash = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296 }
@@ -60,12 +60,12 @@ export class Pets {
     }
     { const { pos, nrm, idx, paint } = board(); const n = pos.length / 3, N = new Int8Array(n * 4), B = new Uint8Array(n * 8); for (let i = 0; i < n; i++) { for (let a = 0; a < 3; a++) N[i * 4 + a] = nrm[i * 3 + a] * 127; N[i * 4 + 3] = BOARD; B.set(paint[i], i * 8) } put('board', new Float32Array(pos), N, B, new Uint32Array(idx), levels.map(() => [0, idx.length])) }
     stock.seal(); for (const [name, ranges] of Object.entries(at)) { const q = stock.at.get(name); ranges.forEach(([from, count], l) => stock.at.set(`${name} ${l}`, { from: q.from + from, count, base: q.base })) }
-    this.data = new Float32Array(WIDE * ROWS * 4); const t = this.tex = new T.DataTexture(this.data, WIDE, ROWS, T.RGBAFormat, T.FloatType); t.needsUpdate = true
   }
   build() {
-    const { tower, picture: { renderer } } = this.stage, h = this.herd = new Herd(renderer, this.stock, this.items.paint(this.moved()), ROWS * 2, 'pets').set(m => { m.castShadow = true; m.layers.enable(MOVES); m.layers.enable(MIRROR) }); tower.group.add(h.group)
-    for (const name of [...Object.keys(this.book), 'board']) this.parts[name] = this.levels.map((_, l) => h.part(`${name} ${l}`)); h.begin()
+    this.data = new Float32Array(WIDE * ROWS * 4); const t = this.tex = new T.DataTexture(this.data, WIDE, ROWS, T.RGBAFormat, T.FloatType); t.needsUpdate = true
+    const { tower, picture: { renderer } } = this.stage, h = this.herd = new Herd(renderer, this.stock, this.items.paint(this.moved()), ROWS * 2, 'pets').set(m => { m.castShadow = true; m.layers.enable(MOVES); m.layers.enable(MIRROR) }); (this.items.group ?? tower.group).add(h.group); this.sort()
   }
+  sort() { const { herd: h } = this; for (const name of [...Object.keys(this.book), 'board']) this.parts[name] = this.levels.map((_, l) => h.part(`${name} ${l}`)); h.begin() }
   // where a corner is now. Its number: which bone it hangs on, 8 to 23: between body and head, then eyes, the light in them, wings, ears
   moved() {
     const { abs: abs_, attribute, cos: cos_, dot, floor: floor_, int, ivec2, max: max_, mix: mix_, positionGeometry, select, sin: sin_, smoothstep, textureLoad, varying, vec3, vec4, float } = L, n4 = attribute('normal', 'vec4'), part = floor_(n4.w.mul(127).add(0.5)), how = attribute('at2', 'vec4'), row = int(how.x.add(0.5)), at = i => textureLoad(this.tex, ivec2(i, row), int(0)), is = k => part.equal(float(k)), more = at(int(0)), where = at(int(1))
@@ -133,7 +133,7 @@ export class Pets {
   along(p, b, how, dt) {
     const { trail } = b, me = p.you ? this.stage.game.me : null; b.pose = 'stand'; b.floor = this.floor
     if (how === 'lift') { // at its owner's side, where the glass shows it; it sits down for the ride
-      const a = (hypot(O.x, O.z) > 0.1 ? atan2(O.x, O.z) : b.seed * TAU) + 1.7, r = 0.56; P.set(sin(a) * r, O.y, cos(a) * r); const d = hypot(P.x - b.at.x, P.z - b.at.z), s = min(1, b.v * dt / max(d, 1e-3)); b.v += (min(3, d * 5) - b.v) * (1 - exp(-dt * 9)); b.at.x += (P.x - b.at.x) * s; b.at.z += (P.z - b.at.z) * s; b.at.y = O.y
+      this.beside(b, P, O); const d = hypot(P.x - b.at.x, P.z - b.at.z), s = min(1, b.v * dt / max(d, 1e-3)); b.v += (min(3, d * 5) - b.v) * (1 - exp(-dt * 9)); b.at.x += (P.x - b.at.x) * s; b.at.z += (P.z - b.at.z) * s; b.at.y = O.y
       b.rides = d < 0.1 ? (b.rides ?? 0) + dt : 0; if (b.rides > 0.7) b.pose = 'sit'; if (d > 0.08) this.face(b, atan2(P.x - b.at.x, P.z - b.at.z), dt, 12); else this.face(b, (me ?? p).turn, dt, 5); trail.start(O); b.s = 0; b.place = null; b.air = b.slides = false; return this.where(b)
     }
     if (how === 'fly' && this.drift(p, b, dt)) return
@@ -146,6 +146,8 @@ export class Pets {
       const want = rest < 0.06 ? 0 : min(7.5, rest * 3.4) * (0.35 + 0.65 * max(0, cos(wrap(atan2(dx, dz) - b.turn)))); b.v += (want - b.v) * (1 - exp(-dt * (want > b.v ? 6 : 10))); const s = d > 1e-3 ? min(1, b.v * dt / d) : 0; b.at.x += dx * s; b.at.z += dz * s; b.at.y += dy * (1 - exp(-dt * 16)); if (d > 0.05) this.face(b, atan2(dx, dz), dt, 10)
     } b.slides = how === 'slide'; this.where(b)
   }
+  // where in the cabin of the lift it sits. O: its owner
+  beside(b, P, O) { const a = (hypot(O.x, O.z) > 0.1 ? atan2(O.x, O.z) : b.seed * TAU) + 1.7, r = 0.56; P.set(sin(a) * r, O.y, cos(a) * r) }
   // whoever hangs in one place has it swim around them, as far as there is room
   drift(p, b, dt) {
     const { weight } = this.stage, on = b.ring !== undefined; if (b.vo > (on ? 1.2 : 0.6)) { if (on) { b.ring = undefined; b.trail.start(O); b.s = 0 } return false }

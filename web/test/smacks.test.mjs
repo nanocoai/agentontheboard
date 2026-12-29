@@ -3,14 +3,15 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { SHOULDER } from '../public/office/grip.js'
 import { DOES, FREE, LATE, Smacks, carried, impatient } from '../public/office/smacks.js'
 
 const at = (x, z) => ({ x, y: 0, z, distanceTo(o) { return Math.hypot(this.x - o.x, this.z - o.z) }, clone() { return at(this.x, this.z) } })
 // a hand that holds things, and a robot that writes down what it does
-const robot = () => { const did = [], held = []; return { did, held, play: n => did.push(n), hop: n => did.push(`hop ${n}`), feel: n => did.push(n), bone: { hand: { add: m => { held.push(m); m.removeFromParent = () => held.splice(held.indexOf(m), 1) } } } } }
+const robot = () => { const did = [], held = []; return { did, held, group: { rotation: { y: 0 } }, play: n => did.push(n), hop: n => did.push(`hop ${n}`), feel: n => did.push(n), bone: { hand: { add: m => { held.push(m); m.removeFromParent = () => held.splice(held.indexOf(m), 1) } } } } }
 function office({ late = true, smack = true } = {}) {
-  const said = [], heard = [], props = Object.fromEntries(Object.keys(DOES).map(k => [k, {}])), me = { pos: at(0, 0), mode: 'sit', busy: 0, robot: robot() }, ben = { soul: { id: 'ben' }, worn: { smack: 'smack-pan' }, at: at(1, 0.5), robot: robot(), clip: 'talk' }, mine = { you: true, robot: me.robot, at: me.pos }
-  const stage = { kit: { props, thing: n => ({ name: n, visible: true, scale: { x: 1, setScalar(v) { this.x = v } } }) }, people: { mine, staff: { queue: [{ p: ben, waits: [{ cost: { late } }] }] } }, game: { me, mode: 'me' }, launch: { film: false, state: 'ground' }, link: { has: f => f === 'smack' && smack },
+  const said = [], heard = [], props = Object.fromEntries(Object.keys(DOES).map(k => [k, {}])), me = { pos: at(0, 0), turn: 1, mode: 'sit', busy: 0, robot: robot() }, ben = { soul: { id: 'ben' }, worn: { smack: 'smack-pan' }, at: at(1, 0.5), robot: robot(), clip: 'talk' }, mine = { you: true, robot: me.robot, at: me.pos }
+  const stage = { kit: { props, thing: n => ({ name: n, visible: true, quaternion: { fromArray(q) { this.is = q } }, scale: { x: 1, setScalar(v) { this.x = v } } }) }, people: { mine, staff: { queue: [{ p: ben, waits: [{ cost: { late } }] }] } }, game: { me, mode: 'me' }, launch: { film: false, state: 'ground' }, link: { has: f => f === 'smack' && smack },
     office: { busy: false, worn: () => ({ smack: 'smack-anvil' }) }, names: { say: (p, t) => said.push([p.soul?.id ?? 'me', t]), top: () => at(0, 0) }, noise: { smack: w => heard.push(w) }, bits: { burst() {}, trail() {} } }
   const smacks = new Smacks(stage), run = s => { for (let i = 0; i < s * 20; i++) smacks.update(0.05) }; return { stage, smacks, run, said, heard, me, ben, mine }
 }
@@ -25,13 +26,13 @@ test('everybody taps with the thing they carry; what this page has no shape for 
 
 test('my own tap: the thing is in my hand while the arm swings, then it lands, once', () => {
   const o = office({ late: false }); o.smacks.tap(o.mine, o.ben); assert.deepEqual(o.me.robot.did, ['smack']); assert.equal(o.me.robot.held[0].name, 'smack-anvil'); assert.deepEqual(o.heard, [])
-  o.run(0.55); const big = o.me.robot.held[0].scale; assert.ok(big.x > 1.8, `it has grown when it lands: ${big.x}`); o.run(0.15); assert.deepEqual(o.heard, ['smack-anvil']); assert.deepEqual(o.said, [['ben', 'oof!']]); assert.ok(o.ben.robot.did.includes('surprised'))
-  o.run(2); assert.deepEqual([o.me.robot.held.length, o.heard.length, big.x, o.smacks.swings.length], [0, 1, 1, 0]); o.smacks.tap(o.mine, o.ben); assert.equal(o.smacks.pool.length, 1, 'the same thing again, not a new one')
+  o.run(0.55); const big = o.me.robot.held[0].scale; assert.ok(big.x > 1.8, `it has grown when it lands: ${big.x}`); o.run(0.15); assert.deepEqual(o.heard, ['smack-anvil']); assert.deepEqual(o.said, [['ben', 'oof!']]); assert.ok(o.ben.robot.did.includes('surprised')); assert.equal(o.me.turn, 1 - SHOULDER, 'the arm is beside the body: I turn, so it comes down on them')
+  o.run(2); assert.deepEqual([o.me.robot.held.length, o.heard.length, big.x, o.smacks.swings.length], [0, 1, 1, 0]); assert.equal(o.me.turn, 1, 'and look at them again'); o.smacks.tap(o.mine, o.ben); assert.equal(o.smacks.pool.length, 1, 'the same thing again, not a new one')
 })
 
 test('who waits too long says a word first, then taps me; the same one not again for five minutes', () => {
   const o = office(); o.run(2); assert.deepEqual([o.said, o.heard], [[], []], 'one may sit down in peace'); o.run(0.7); assert.deepEqual(o.said, [['ben', LATE[0]]]); assert.deepEqual(o.heard, [])
-  o.run(2); assert.deepEqual(o.heard, ['smack-pan']); assert.ok(o.me.robot.did.includes('surprised')); o.run(280); assert.equal(o.heard.length, 1); o.run(40); assert.equal(o.heard.length, 2)
+  o.run(1.2); const { rotation } = o.ben.robot.group; o.run(0.5); assert.equal(rotation.y, -SHOULDER, 'a visitor turns too'); o.run(1.3); assert.equal(rotation.y, 0); assert.deepEqual(o.heard, ['smack-pan']); assert.ok(o.me.robot.did.includes('surprised')); o.run(279); assert.equal(o.heard.length, 1); o.run(40); assert.equal(o.heard.length, 2)
 })
 
 test('nobody taps me who is in time, on the way, or far; nor while I read, in a film, in space, or where the office has it off', () => {

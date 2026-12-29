@@ -6,7 +6,7 @@ import { MOVES } from '../engine/light.js'
 import { bench } from './kit.js'
 import { paints } from './pieces.js'
 import { FH } from './plan.js'
-import { MIRROR, Many, corners } from './tower.js'
+import { MIRROR, Many, corners } from './many.js'
 const { cos, sin, PI, min, hypot, atan2, round } = Math, MOST = 24, UP = new T.Vector3(0, 1, 0)
 export class Capsules {
   constructor(stage) {

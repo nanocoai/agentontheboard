@@ -5,7 +5,7 @@
 //   ways.around(place, x, z, n) → free places to stand near a point of a room, with the way in already known
 import * as T from 'three/webgpu'
 import { EDGE, FH, MID, SLIDE, WALK, bridgeAngle, postAt } from './plan.js'
-import { inTower } from './things.js'
+import { inTower } from './where.js'
 const { sin, cos, atan2, hypot, abs, max, min, PI, floor, round, exp, ceil } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, smooth = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t
 const CELL = 0.22, WIDE = 0.27, RING = 5.86, DOOR = new Set(['meet', 'server', 'studio', 'lab'])
 // One kind of room as a net of small squares: which are free, and from each the next one on the way out.

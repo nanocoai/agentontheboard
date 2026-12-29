@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+// The panels over the house: where one can go in it, with a few floors and with a hundred, what comes after a flight, and that no
+// word speaks of the Tower or of what only the Tower has.
+//   node --test web/test/house-panels.test.mjs
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { after, before, test } from 'node:test'
+import { planOf } from '../public/house/plan.js'
+import { Landing } from '../public/screens/flight.js'
+import { WORDS } from '../public/screens/looks.js'
+import { Folk } from '../public/screens/people.js'
+import { Places } from '../public/screens/person.js'
+import { Toasts } from '../public/screens/toasts.js'
+import { speak } from '../public/screens/words.js'
+import { all, paper, press, says } from './dom.mjs'
+const ONLY_TOWER = /\b(tower|lobby|slide|dome|market floor|ball pit|podium)\b/i, NAMES = ['Ana', 'Bo', 'Cai', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'], TEAMS = ['Accounts', 'Billing', 'Brand', 'Data', 'Events', 'Finance', 'Growth', 'Hardware', 'Insight', 'Journeys', 'Kitchen', 'Legal', 'Mobile', 'Nordics', 'Operations', 'People', 'Quality', 'Research', 'Security', 'Travel']
+let free; before(() => { speak('en'); free = paper('house') }); after(() => free())
+
+// an office with so many teams of eight, "Research" and "Research 2" among them, and whoever looks at it sits on the second floor
+function office(teams, { shop = true, me = 'p1-0' } = {}) {
+  const wings = Array.from({ length: teams }, (_, i) => ({ id: `w${i}`, name: TEAMS[i % TEAMS.length] + (i >= TEAMS.length ? ` ${Math.floor(i / TEAMS.length) + 1}` : '') })), people = wings.flatMap((w, i) => NAMES.map((n, k) => ({ id: `p${i}-${k}`, kind: k === 7 ? 'agent' : 'human', ...(k === 7 && { owner: `p${i}-0` }), name: `${n} ${i + 1}`, wing: w.id, joined_at: new Date(Date.UTC(2026, 0, 1 + k)).toISOString() })))
+  const feed = { office: { name: 'Test Office', layout: { wings }, rules: { flight: { gift: 15 } } }, people, presence: Object.fromEntries(people.map((p, i) => [p.id, { state: i % 2 ? 'working' : 'offline' }])), events: [], scores: {}, shop: shop ? { catalog: [{ id: 'cap', slot: 'hat', price: 5 }] } : null, flight: { number: 3, fuel: 5, goal: 60, flown: [] } }
+  const link = { feed, me, now: Date.UTC(2026, 5, 17), person: id => people.find(p => p.id === id), has: () => shop, can: () => true, score: () => null }, went = [], s = { link, folk: new Folk(link), office: { stage: { plan: planOf(feed) }, where: { floor: 1 }, go: to => went.push(to) }, went, stack: [], waitCard: {}, sound() {}, soon() {}, redraw() {}, shut() {}, seeAll: () => went.push('all'), canSeeAll: true, toast: t => went.push(t), moment: m => went.push(m), moments: { check() {} }, toasts: { drop() {} } }; return s
+}
+const places = (s, find = '') => { const p = new Places(s); p.find = find; const l = p.draw(); return { l, rows: all(l, 'button.row').map(e => ({ e, says: says(e), here: e.classList.contains('here') })), box: all(l, 'input')[0], none: all(l, 'p.empty')[0], faces: all(l, 'span.face').length } }
+const floors = rows => rows.map(r => /^(\d+) (.+?) \d+ (?:person|people)/.exec(r.says)?.slice(1, 3).join(' ')).filter(Boolean)
+
+test('where one can go: my desk, the whole house, the roof, the mirror, and then the floors as they stand, from the roof down', () => {
+  const s = office(3), { rows, box, l } = places(s); assert.equal(box, undefined, 'three floors need no search')
+  assert.deepEqual(rows.slice(0, 4).map(r => r.says), ['My desk Floor 2, Billing', 'The whole house From outside: tap a floor to go in', 'Roof Garden The rocket, and a wide view', 'Dress up The mirror, and the shop beside it']); assert.deepEqual(floors(rows), ['3 Brand', '2 Billing', '1 Accounts'])
+  assert.deepEqual(rows.filter(r => r.here).map(r => r.says), ['2 Billing 7 people, 4 here now You']); assert.doesNotMatch(says(l), ONLY_TOWER); for (const r of rows) press(r.e); assert.deepEqual(s.went, ['desk', 'all', 'roof', 'market', { floor: 2 }, { floor: 1 }, { floor: 0 }])
+  assert.equal(places(office(3, { shop: false })).rows.length, 6, 'an office without a shop has no mirror to dress up at'); assert.ok(!places(office(3, { me: null })).rows.some(r => r.says.startsWith('My desk')), 'a guest has no desk')
+})
+test('a hundred floors: one looks for a number, a team or a name, and what one means stands first', () => {
+  const s = office(100), whole = places(s); assert.ok(whole.box, 'there is a search'); assert.deepEqual(floors(whole.rows).slice(0, 2), ['100 Travel 5', '99 Security 5']); assert.equal(floors(whole.rows).length, 100); assert.equal(whole.faces, 0, 'a hundred rows come without faces')
+  const first = find => { const p = places(s, find); return p.rows.slice(0, 3).map(r => r.says.replace(/ \d+ (person|people).*/, '')) }
+  assert.deepEqual(first('38'), ['38 Research 2', 'Ana 38 Floor 38, Research 2', 'Bo 38 Floor 38, Research 2'], 'the floor with that number, then who has it in their name'); assert.deepEqual(first(' Floor 100 '), ['100 Travel 5']); assert.deepEqual(first('resea'), ['18 Research', '38 Research 2', '58 Research 3'], 'from below, as they are counted')
+  assert.deepEqual(first('gus 7').slice(0, 2), ['Gus 7 Floor 7, Growth', 'Gus 70 Floor 70, Journeys 4']); press(places(s, 'gus 7').rows[0].e); press(places(s, '38').rows[0].e); assert.deepEqual(s.went, [{ person: 'p6-6' }, { floor: 37 }]); assert.ok(places(s, 'research').faces > 0, 'a few rows have faces again')
+  const none = places(s, 'nobody at all'); assert.equal(none.rows.length, 0); assert.equal(says(none.none), 'Nothing here is called “ nobody at all ”.'); assert.equal(says(places(s, '<b>').none), 'Nothing here is called “ <b> ”.', 'what somebody types is only text'); assert.equal(places(office(9)).box, undefined); assert.ok(places(office(10)).box)
+})
+test('Enter in the search takes the first one, and an empty search takes nobody anywhere', () => {
+  const s = office(24), panel = new Places(s), key = (find, k = 'Enter') => { panel.find = find; const l = panel.draw(), [box] = all(l, 'input'); s.body = { querySelector: q => (assert.equal(q, '.rows button'), { click: () => press(all(l, 'button.row')[0]) }) }; box._on.keydown.call(box, { key: k, currentTarget: box }) }
+  key('12'); key(''); key('  '); key('12', 'a'); assert.deepEqual(s.went, [{ floor: 11 }])
+})
+test('after a flight one gets the patch once: who flew, or who saw it start; not who comes later', () => {
+  const v = { id: 'f3', number: 3, at: '2026-06-17T00:00:00Z', crew: ['p1-0', 'p0-1'], crew_count: 2 }, fly = (me, seen) => { const s = office(3, { me }), l = new Landing(s); for (const phase of seen) { if (phase === 'home') { s.link.feed.flight = { ...s.link.feed.flight, number: 4, flown: [v] }; l.look({ phase: 'join', number: 4 }); l.look({ phase: 'filling', number: 4 }); continue } l.look({ phase, number: 3 }) } return s.went }
+  const mine = fly('p1-0', ['filling', 'countdown', 'film', 'home', 'home']); assert.equal(mine.length, 1); assert.match(mine[0].title, /^You flew to /); assert.equal(says(mine[0].more), '+15 for the crew'); assert.doesNotMatch(says([mine[0].title, mine[0].text, mine[0].act.name]), ONLY_TOWER)
+  assert.equal(fly('p2-1', ['countdown', 'film', 'home']).length, 1, 'who saw it start and did not fly'); assert.equal(fly('p2-1', ['filling', 'home']).length, 0, 'who was away'); const s = office(3); s.link.feed.flight.flown = [v]; new Landing(s).look({ phase: 'filling', number: 4 }); assert.equal(s.went.length, 0, 'a flight from before is no news')
+})
+test('a line of news has the name of who did it once: "You", a first name, or the whole one where two are called the same', () => {
+  const line = (teams, who, text) => says(new Toasts(office(teams)).line({ id: 1, tone: '', who, text })); assert.equal(line(2, 'p1-0', 'You pressed the red button. Hold on!'), 'You pressed the red button. Hold on!'); assert.equal(line(1, 'p0-1', 'Bo 1 waves at you'), 'Bo waves at you'); assert.equal(line(2, 'p0-1', 'Bo 1 waves at you'), 'Bo 1 waves at you')
+})
+test('no word in the house speaks of the Tower or of what only the Tower has; both looks have the same words to say', () => {
+  assert.deepEqual(Object.keys(WORDS.house), Object.keys(WORDS.tower)); const flat = o => Object.values(o).flat(3); for (const [k, v] of Object.entries(WORDS.house)) { assert.equal([v].flat().length, [WORDS.tower[k]].flat().length, k); if (k !== 'icon') for (const t of [v].flat()) assert.doesNotMatch(t, ONLY_TOWER, k) } assert.ok(flat(WORDS.tower).some(t => ONLY_TOWER.test(t)))
+  // whatever else a panel says stands in its own file, in both looks. A sentence there that names the Tower is for the Tower alone, and there are few
+  const at = new URL('../public/screens/', import.meta.url), said = []; for (const f of readdirSync(at)) if (f.endsWith('.js') && f !== 'looks.js') for (const line of readFileSync(new URL(f, at), 'utf8').split('\n')) { if (/^\s*\/\//.test(line)) continue; for (const [, , t] of line.replace(/\/\*.*?\*\//g, '').replace(/\/\/ .*$/, '').matchAll(/(['`"])((?:\\.|(?!\1).)*)\1/g)) if (/[A-Z ]/.test(t) && ONLY_TOWER.test(t)) said.push(`${f}: ${t}`) }
+  assert.deepEqual(said.filter(t => !KNOWN.includes(t)), [])
+})
+// the two looks by their names, what the Tower's own list of floors says, and what one can do or buy
+const KNOWN = ['screens.js: Your office has a new look. The Tower is still there, in the settings.', 'prefs.js: Tower', 'prefs.js: Slide to another floor', 'person.js: the podium', 'hud.js: Slide down', 'goods.js: Score, run to the corner, slide on your knees.', 'goods.js: On the podium. That counts.']

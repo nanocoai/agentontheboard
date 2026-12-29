@@ -5,7 +5,7 @@ import { bench } from './kit.js'
 import { paints } from './pieces.js'
 import { FH } from './plan.js'
 import { cabin } from './rooms3.js'
-import { MIRROR, Many, corners } from './tower.js'
+import { MIRROR, Many, corners } from './many.js'
 export class Lift {
   constructor(tower, floor) {
     this.tower = tower; this.y = floor * FH; this.v = 0; this.to = floor; this.turn = 0; this.record = new Float32Array([0, this.y, 0, 1, 0, 0, 0, 1, 0.6, 0.5, 0.4, 1, 0, Math.PI, this.y, tower.hall])

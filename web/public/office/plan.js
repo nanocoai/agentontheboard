@@ -4,7 +4,10 @@
 // from: the first of the 12 pieces of the ring it covers, size: how many (one piece is 30 degrees).
 const { PI, floor, max, min, round, abs } = Math
 export const RAIL = 0.74 // robots are 1.56 m tall and round: a rail at 0.74 m leaves their faces free
-export const FH = 4.2, CEIL = 3.55, VOID = 4.6, WALK = 6.4, EDGE = 15.4, SEG = PI / 6, MID = 11 // metres: a floor, its ceiling, the open middle, the walk, the glass
+export let FH = 4.2 // from floor to floor. (The house has higher ones and says so, before anything else is made: storeys)
+export const storeys = high => { FH = high }
+export const CEIL = 3.55, VOID = 4.6, WALK = 6.4, EDGE = 15.4, SEG = PI / 6, MID = 11 // metres: the ceiling, the open middle, the walk, the glass
+export const OPEN = new Set(['meet', 'server', 'studio', 'lab']) // the rooms with a glass front to the walk
 export const SUN = (() => { const e = 7 * PI / 180, a = PI + 0.07; return [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)] })() // low in the west (-x)
 // The slide: a channel of glass that winds down around the lift through all floors. It turns by 150 degrees for every floor,
 // just as the bridges do, so it always passes far over the bridge of a floor and meets its gate on the other side.

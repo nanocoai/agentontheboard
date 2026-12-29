@@ -89,7 +89,7 @@ export const sunAt = (D, free, hue = vec3(1, 0.9, 0.77), at = sun) => {
 // ---- a ball around everything, painted by sky(D). It goes with the eye. The mist of the clouds one flies through lies on top.
 export function dome(journey, sky, name, radius = 9800) {
   const { city, light } = journey.s, m = new T.NodeMaterial(); Object.assign(m, { side: T.BackSide, depthWrite: false }); m.fragmentNode = Fn(() => {
-    const D = normalize(positionWorld.sub(cameraPosition)).toVar(), c = vec3(sky(D)).toVar(); c.addAssign(vec3(3.2, 4.0, 6.0).mul(journey.flash)); If(city.mist.greaterThan(0), () => { c.assign(misty(city, D, c)) }); return vec4(squash(c.max(0).mul(0.6).mul(light.exposure)), FAR)
+    const D = normalize(positionWorld.sub(cameraPosition)).toVar(), c = vec3(sky(D)).toVar(); c.addAssign(vec3(3.2, 4.0, 6.0).mul(journey.flash)); if (city.toWest) If(city.mist.greaterThan(0), () => { c.assign(misty(city, D, c)) }); return vec4(squash(c.max(0).mul(0.6).mul(light.exposure)), FAR)
   })()
   const mesh = new T.Mesh(new T.SphereGeometry(radius, 48, 28), m); mesh.name = name; mesh.layers.enable(6); mesh.layers.enable(LOOK); mesh.renderOrder = 3; mesh.frustumCulled = false; mesh.onBeforeRender = (_, __, camera) => { mesh.position.setFromMatrixPosition(camera.matrixWorld); mesh.updateMatrixWorld() }; return mesh
 }

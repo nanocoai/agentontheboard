@@ -2,6 +2,8 @@
 // The sign of "Walk in": this office is made up, and one can have a real one. Small while one plays; whoever presses it reads
 // more, and after the first flight home it says so once by itself. It steps aside for whatever the tower shows (demo.css).
 // And one small help for the first minute: whoever stays at the desk while the first question waits gets its card opened.
+import { inHouse } from '../screens/looks.js'
+import { placeOf } from '../screens/places.js'
 const $ = id => document.getElementById(id)
 export class Sign {
   constructor(stage) {
@@ -11,14 +13,14 @@ export class Sign {
     for (const t of ['keydown', 'keyup']) addEventListener(t, e => { if (!el.contains(document.activeElement) || e.key === 'Tab') return; if (e.key === 'Escape' && !card.hidden) { if (t === 'keydown') this.open(false); e.stopImmediatePropagation(); e.preventDefault() } else if ([' ', 'Enter'].includes(e.key)) e.stopImmediatePropagation() }, true)
     setInterval(() => { this.look(); this.help() }, 700)
   }
-  open(on, { flight = null } = {}) {
-    const { card, what } = this; if (on === !card.hidden) return; $('madeup-title').textContent = flight ? `You flew to ${flight}!` : 'This office is made up'; card.hidden = !on; what.setAttribute('aria-expanded', String(on)); if (!on && this.el.contains(document.activeElement)) $('view').focus({ preventScroll: true })
+  open(on, { flight = null, next = null } = {}) {
+    const { card, what } = this; if (on === !card.hidden) return; $('madeup-title').textContent = flight ? `You flew to ${flight}!` : 'This office is made up'; const more = $('madeup-next'); more.hidden = !next; more.textContent = next ? `The next tank is small here: stay a few minutes, and you can fly on to ${next}.` : ''; card.hidden = !on; what.setAttribute('aria-expanded', String(on)); if (!on && this.el.contains(document.activeElement)) $('view').focus({ preventScroll: true })
   }
   get screens() { return this.stage.office?.screens ?? null }
   // home again after the first flight: now is the moment to say it. (It does not take the keys: somebody may be walking.)
   look() {
-    const { launch, journey, link } = this.stage; if (!launch || this.told) return; if (launch.state === 'space') { this.flew = true; return } if (!this.flew || launch.film || document.hidden || this.screens?.moments?.now || this.screens?.side) return; if ((this.rest = (this.rest ?? 0) + 1) < 4) return
-    this.told = true; const n = link.feed.flight.flown[0]?.number, to = journey?.name?.(n)?.name; this.open(true, { flight: to?.replace(/^The /, 'the ') })
+    const { launch, link } = this.stage; if (!launch || this.told) return; if (inHouse() ? launch.film?.includes('fire') : launch.state === 'space') { this.flew = true; return } if (!this.flew || launch.film || document.hidden || this.screens?.moments?.now || this.screens?.side) return; if ((this.rest = (this.rest ?? 0) + 1) < 4) return
+    this.told = true; const n = link.feed.flight.flown[0]?.number; this.open(true, { flight: n && placeOf(n).say, next: n && placeOf(n + 1).say })
     // and now the tower's own first steps: the desk and the tank they know, so it is the new colleague who is left
     const { first } = this.screens ?? {}; if (first) { first.did('desk'); first.did('tank'); first.from = performance.now() + 5000 }
   }

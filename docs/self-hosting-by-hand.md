@@ -84,9 +84,9 @@ server:
 
 - **People**: `identities` tie each person to their names in the sources and to the sign-in (`person_claim:
   email` matches `identities.email`). Names the server sees but cannot map show up on the admin page.
-- **The office in a browser** (the Tower at `/world`, the app's page at `/play`, and the board): give the office's own
+- **The office in a browser** (its page at `/world`, the app's at `/play`, and the board): give the office's own
   pages a client of their own at your identity provider (return addresses `https://office.example.com/play/callback`,
-  for the Tower too, and `https://office.example.com/board/callback`) and name it in `auth.web_client_id`. Without it,
+  for `/world` too, and `https://office.example.com/board/callback`) and name it in `auth.web_client_id`. Without it,
   people open the office in the app.
 - **Sources**: tokens and secrets never go in the file. Each source names the environment variable that holds
   its token. A fine-grained GitHub token needs read access to pull requests, issues and metadata of the
@@ -117,7 +117,7 @@ Check the file before you start the server:
 
 ## 5. Open the office
 
-In a browser: `https://office.example.com/world` is the Tower, on a computer or a phone, with nothing to install (with
+In a browser: `https://office.example.com/world`, on a computer or a phone, with nothing to install (with
 `auth.web_client_id`, see above). The invite page, `https://office.example.com/join`, has a button to it. For a padel or a
 soccer club that page is the club ([clubs.md](clubs.md): what its `office.yaml` says).
 

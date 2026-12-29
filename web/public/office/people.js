@@ -6,14 +6,14 @@ import { CAST, Crowd, PETS } from './crowd.js'
 import { cornered } from './frame.js'
 import { FH, postAt } from './plan.js'
 import { DOES, Staff, castOf } from './staff.js'
-import { inTower, turnInTower } from './things.js'
-import { MIRROR } from './tower.js'
+import { inTower, turnInTower } from './where.js'
+import { MIRROR } from './many.js'
 const { sin, cos, atan2, hypot, abs, floor, round, PI, min, max, exp } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0)
 const rail = (a, r) => [-cos(a) * r, -sin(a) * r], toMiddle = a => atan2(cos(a), sin(a))
 export class People {
   constructor(stage) {
     this.stage = stage; const { plan, kit, scene } = stage, all = this.all = []; this.count = 0; this.staff = null
-    if (stage.link) this.staff = new Staff(this, CAST); else made(this)
+    if (stage.link) this.staff = new (stage.Staff ?? Staff)(this, CAST); else made(this)
     // (room for those who join later, for the pets and for the staff of the house)
     this.crowd = new Crowd(stage); scene.add(this.crowd.build(stage.picture.renderer, max(64, round(all.length * 1.25) + 40)))
     // the real ones
@@ -55,8 +55,11 @@ export class People {
   }
   does(p, clip, speed = 1) { p.clip = clip; p.speed = speed; p.robot?.play(clip, { speed }) }
   // who gets a real body: the nearest ones, and nobody changes while it stays among them
+  nearest(camera) {
+    const c = camera.position, best = [], you = this.me?.mode === 'walk' ? this.me : null; for (const a of this.all) { if (a.you || this.flying && a.floor !== this.stage.tower.home && this.stage.tower.apart.value) continue; const d = a.at.distanceToSquared(c) - (a.robot ? 5 : 0) - (a.wanted || a.visit?.fixed ? 90 : 0) - (you && a.floor === you.floor && a.at.distanceToSquared(you.pos) < 7 ? 45 : 0) + (abs(a.at.y + 0.8 - c.y) > 3 ? 40 : 0); a.near = d; if (d < 110) best.push(a) } return best.sort((a, b) => a.near - b.near)
+  }
   choose(camera) {
-    const c = camera.position, { pool, crowd } = this, best = [], you = this.me?.mode === 'walk' ? this.me : null; for (const a of this.all) { if (a.you || this.flying && a.floor !== this.stage.tower.home && this.stage.tower.apart.value) continue; const d = a.at.distanceToSquared(c) - (a.robot ? 5 : 0) - (a.wanted || a.visit?.fixed ? 90 : 0) - (you && a.floor === you.floor && a.at.distanceToSquared(you.pos) < 7 ? 45 : 0) + (abs(a.at.y + 0.8 - c.y) > 3 ? 40 : 0); a.near = d; if (d < 110) best.push(a) } best.sort((a, b) => a.near - b.near)
+    const { pool, crowd } = this, best = this.nearest(camera)
     const quota = CAST.map((id, i) => i < PETS ? this.staff ? 7 : pool.filter(r => r.id === id).length : pool.filter(r => r.id === id).length), want = new Set(); let many = 0; for (const a of best) if (quota[a.cast] > 0 && (a.pet || many < this.most)) { quota[a.cast]--; if (!a.pet) many++; want.add(a) }
     for (const r of pool) if (r.who && !want.has(r.who)) this.free(r)
     for (const a of want) if (!a.robot) { const r = pool.find(r => !r.who && r.id === CAST[a.cast]) ?? this.more(CAST[a.cast]); if (!r) continue; r.who = a; a.robot = r; a.face = undefined; r.gone = 0; r.group.visible = true; r.place(a.at.x, a.at.z, a.turn, a.at.y); if (a.lean) r.group.quaternion.copy(a.lean); r.group.scale.setScalar(a.size); r.play(a.clip, { fade: 0, speed: a.speed, from: crowd.now(a), again: true }); r.feel(a.mood); r.lookAt(null); r.update(0.01); if (a.load !== undefined) { const m = r.cargo ??= new T.Mesh(undefined, this.stage.kit.plain); this.carry(r, a.load) } else if (r.cargo) r.cargo.visible = false }

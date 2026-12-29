@@ -50,7 +50,7 @@ const quiet = input => ({ ...input, move: [0, 0], act: false, calm: false, press
 // the office grew or shrank by a floor: the page opens again when nobody is busy with it, and one stands where one stood
 const KEEP = 'tower.at', keep = s => { const { me, yaw, pitch } = s.game; try { sessionStorage.setItem(KEEP, JSON.stringify({ t: Date.now(), f: me.floor, x: me.pos.x, z: me.pos.z, yaw, pitch })) } catch {} }, kept = () => { try { const o = JSON.parse(sessionStorage.getItem(KEEP) ?? 'null'); sessionStorage.removeItem(KEEP); return o && Date.now() - o.t < 90_000 ? o : null } catch { return null } }
 const demo = {
-  stays: true, menu: s => s.office?.tell('menu', true),
+  stays: true, menu: s => { if (!s.launch.film) s.office?.tell('menu', true) },
   light: { box: false, beams: false, blobs: true, reach: 17.4, deep: 90, bias: 1.4 }, picture: { far: !phone }, hands: { stick: true }, sound: new Office(),
   async load(s) { s.link = demo.link; lowSun(s.light); movers(s.light); s.plan = s.link ? planOf(s.link.feed) : plan(SIZE); s.cast = s.link ? CAST[castOf(s.link.person(s.link.me), CAST)] : 'bot-mint'; s.kit = new Robots(s.light); s.tower = new Tower(s, s.plan).begin(); s.city = new City(s.light); s.items = new Items(s); await Promise.all([s.items.load(), s.kit.load(...CAST), s.picture.renderer.init().then(() => { s.city.load(s.picture.renderer); return s.tower.load(s.picture.renderer) })]) },
   async build(s) {

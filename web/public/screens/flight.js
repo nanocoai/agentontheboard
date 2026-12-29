@@ -8,12 +8,13 @@ import { Panel } from './panel.js'
 import { patch, scenery } from './patch.js'
 import { placeOf } from './places.js'
 import { doors, outside } from './doors.js'
+import { inHouse, words } from './looks.js'
 import { crew, feeds, until } from './sums.js'
 import { DAY, cap, count, day, long, num, when } from './words.js'
 // The flight as it is now: what the world says (office.flight), or the feed alone while the world does not know it.
 // → { phase: filling | ready | countdown | film | space | join, left, number, fuel, goal, by, crew, to } or null
 export function flightOf(s) {
-  const f = s.link.feed?.flight, w = s.office.flight; if (!f && !w) return null; const o = { phase: f?.ready ? 'ready' : 'filling', left: 0, number: f?.number ?? 1, fuel: f?.fuel ?? 0, goal: f?.goal ?? 1, by: f?.next?.by ?? null, crew: [], ...w }; if (['space', 'join'].includes(o.phase) && f?.flown?.length) o.number = f.flown[0].number; o.to = placeOf(o.number); return o
+  const f = s.link.feed?.flight, w = s.office.flight; if (!f && !w) return null; const o = { phase: f?.ready ? 'ready' : 'filling', left: 0, number: f?.number ?? 1, fuel: f?.fuel ?? 0, goal: f?.goal ?? 1, by: f?.next?.by ?? null, crew: [], ...w }; if (inHouse() && o.phase === 'join' && o.crew.includes(s.link.me)) o.phase = 'space' /* I was on it, and it is still up there */; if (['space', 'join'].includes(o.phase) && f?.flown?.length) o.number = f.flown[0].number; o.to = placeOf(o.number); return o
 }
 // 12 to 4, big at the top, while the edges of the picture glow red. 3, 2, 1 belongs to the film.
 export class Countdown {
@@ -28,20 +29,25 @@ export class Countdown {
 export class Landing {
   constructor(s) { this.s = s; this.up = null; this.was = null }
   look(f) {
-    const { s, was } = this; if (f && f.phase !== 'film') this.was = { n: f.number, phase: f.phase }; if (f?.phase === 'ready' && was?.phase === 'filling' && was.n === f.number) this.full(f); if (f?.phase === 'space') { this.up = s.link.feed.flight?.flown?.[0] ?? this.up; return } if (!this.up || !f || f.phase === 'film') return; const v = this.up; this.up = null; this.show(v)
+    const { s, was } = this; if (f && f.phase !== 'film') this.was = { n: f.number, phase: f.phase }; if (f?.phase === 'ready' && was?.phase === 'filling' && was.n === f.number) this.full(f); else if (f && was && f.phase !== was.phase) { s.moments.check(); s.toasts.drop(`full ${was.n}`) } if (inHouse()) return this.after(f); if (f?.phase === 'space') { this.up = s.link.feed.flight?.flown?.[0] ?? this.up; return } if (!this.up || !f || f.phase === 'film') return; const v = this.up; this.up = null; this.show(v)
+  }
+  // in the house the film is the whole flight, and one is home again when it ends: then comes the patch, once
+  after(f) {
+    const { s, was } = this, v = s.link.feed.flight?.flown?.[0]; if (this.seen === undefined) this.seen = v?.id ?? null; if (f?.phase === 'film') { if (was?.phase === 'countdown') this.saw = true; return } if (!v || v.id === this.seen) return
+    this.seen = v.id; if (this.saw || v.crew?.includes(s.link.me)) this.show(v); this.saw = false
   }
   full(f) {
     const { s } = this, { link, folk } = s, e = link.feed.events?.findLast(e => (e.score?.xp ?? 0) > 0), who = e && link.now - Date.parse(e.at) < 120_000 ? folk.of(e.score.person) : null, name = who && folk.name(who, true), can = link.can('launch') || !link.feed.viewer?.can, go = () => s.show('flight', { tab: 'now' }, { root: true })
-    if (!s.tv && (s.typing || s.stack.length || s.waitCard.shown)) return s.toast({ id: `full ${f.number}`, icon: 'flight', tone: 'great', text: `The tank is full. ${can ? 'One press, and the tower flies' : 'The tower can fly'} to ${f.to.say}`, show: ['flight', { tab: 'now' }], long: 12_000 })
-    s.moment({ id: `full ${f.number}`, title: 'The tank is full', tone: 'gold', sign: 'flight', sound: 'full', ms: 10_000, many: 60, still: () => { const q = flightOf(s); return q?.phase === 'ready' && q.number === f.number }, text: [who && line`${!s.tv && who.id === link.me ? 'You' : name} put in the last litre. `, s.tv || !can ? `Next stop: ${f.to.say}.` : `One press, and the tower flies to ${f.to.say}.`], act: s.tv ? null : { name: 'To the red button', sign: 'flight', go } })
+    if (!s.tv && (s.typing || s.stack.length || s.waitCard.shown)) return s.toast({ id: `full ${f.number}`, icon: 'flight', tone: 'great', text: `The tank is full. ${can ? `One press, and ${words().flies}` : words().can} to ${f.to.say}`, show: ['flight', { tab: 'now' }], long: 12_000 })
+    s.moment({ id: `full ${f.number}`, title: 'The tank is full', tone: 'gold', sign: 'flight', sound: 'full', ms: 10_000, many: 60, still: () => { const q = flightOf(s); return q?.phase === 'ready' && q.number === f.number }, text: [who && line`${!s.tv && who.id === link.me ? 'You' : name} put in the last litre. `, s.tv || !can ? `Next stop: ${f.to.say}.` : `One press, and ${words().flies} to ${f.to.say}.`], act: s.tv ? null : { name: 'To the red button', sign: 'flight', go } })
   }
   show(v) {
     const { s } = this, { link, folk } = s, to = placeOf(v.number), row = link.score()?.history?.find(r => r.rule === 'flight_gift' && Date.parse(r.at) >= Date.parse(v.at) - 60_000), mine = v.crew?.includes(link.me), gift = row?.coins ?? (mine ? link.feed.office.rules?.flight?.gift ?? 0 : 0), with_ = (v.crew ?? []).filter(id => s.tv || id !== link.me), many = (v.crew_count ?? v.crew?.length ?? 1) - (s.tv ? 0 : 1), names = with_.slice(0, many > 4 ? 3 : 4).map(id => bdi(folk.name(id)))
-    s.moment({ id: `landed ${v.id}`, title: `${s.tv ? 'The tower' : 'You'} flew to ${to.say}`, tone: 'landed', sound: 'land', ms: 9000, many: 70, art: h('span.badge', patch(v.number, { flight: v, size: 300 })), text: many > 0 ? ['With ', names.flatMap((n, i) => i ? [i === names.length - 1 && many <= names.length ? ' and ' : ', ', n] : [n]), many > names.length ? ` and ${num(many - names.length)} more.` : '.'] : 'Flight ' + num(v.number) + ', all by yourself.', more: gift > 0 && !s.tv ? h('p.bonus', coin(), h('b', `+${num(gift)}`), h('span', 'for the crew')) : null, act: s.tv ? null : { name: 'See the patches', sign: 'flight', go: () => s.show('flight', { tab: 'patches' }, { root: true }) } })
+    s.moment({ id: `landed ${v.id}`, title: `${s.tv ? words().crew : 'You'} flew to ${to.say}`, tone: 'landed', sound: 'land', ms: 9000, many: 70, art: h('span.badge', patch(v.number, { flight: v, size: 300 })), text: many > 0 ? ['With ', names.flatMap((n, i) => i ? [i === names.length - 1 && many <= names.length ? ' and ' : ', ', n] : [n]), many > names.length ? ` and ${num(many - names.length)} more.` : '.'] : 'Flight ' + num(v.number) + ', all by yourself.', more: gift > 0 && !s.tv ? h('p.bonus', coin(), h('b', `+${num(gift)}`), h('span', 'for the crew')) : null, act: s.tv ? null : { name: 'See the patches', sign: 'flight', go: () => s.show('flight', { tab: 'patches' }, { root: true }) } })
   }
 }
 // ---- the panel
-const PRESS = { ready: ['Fly!', 'The tank is full. Whoever presses first starts the flight: everybody who is here comes along.'], countdown: ['Hold on!', 'It starts in a moment.'], space: ['Fly home', 'You are up there. The tower goes home by itself when the time is over.'], join: ['Fly after them', 'The others are up there already. There is still time to join them.'] }
+const PRESS = { ready: ['Fly!', 'The tank is full. Whoever presses first starts the flight: everybody who is here comes along.'], countdown: ['Hold on!', 'It starts in a moment.'], get space() { return words().space }, get join() { return words().join } }
 export class Flight extends Panel {
   sign = 'flight'; tab = this.data?.tab ?? 'now'; look = 'flight'
   get key() { return 'flight' } get title() { const f = flightOf(this.s); return f ? `Flight ${num(f.number)}` : 'Flight' }
@@ -68,14 +74,14 @@ export class Flight extends Panel {
   }
   // ---- where we have been
   patches() {
-    const { s, link, folk } = this, l = link.feed.flight.flown ?? [], next = link.feed.flight.number; if (!l.length) return [h('div.empty', { key: 'none' }, patch(1, { dim: true }), h('b', 'No patch yet'), h('span', 'The first flight goes into orbit. Its patch will hang here, and on the wall in the lobby.'))]
+    const { s, link, folk } = this, l = link.feed.flight.flown ?? [], next = link.feed.flight.number; if (!l.length) return [h('div.empty', { key: 'none' }, patch(1, { dim: true }), h('b', 'No patch yet'), h('span', `The first flight goes into orbit.${words().wall}`))]
     return [h('ul.patches', { key: 'patches' }, l.map(v => { const to = placeOf(v.number), there = v.crew?.includes(link.me); return h('li', { key: v.id }, h('button', { class: there ? 'there' : '', 'aria-label': `Flight ${v.number} to ${to.say}, ${day(v.at, link.feed.office, link.now)}${there ? '. You were there' : ''}`, onclick: () => s.show('trip', { id: v.id }) }, patch(v.number, { flight: v }), there && h('b.tick', icon('check')), h('b', to.name), h('small', day(v.at, link.feed.office, link.now)))) }), l.at(-1).number > 1 ? null : h('li.soon', { key: 'soon' }, patch(next, { dim: true }), h('b', placeOf(next).name), h('small', 'Next'))),
       h('p.faint.small', { key: 'say' }, icon('check'), 'means that you were there.')]
   }
   // the red button stands at the bottom, whatever one reads
   foot() {
     const { s, link } = this, f = flightOf(s), here = !!link.feed.flight, phase = here ? f.phase : 'ready', say = here ? PRESS[phase] : ['Fly!', 'Up, up and away.'], left = f ? Math.max(1, Math.ceil(f.goal - f.fuel)) : 0, able = !here || phase !== 'ready' || link.can('launch') || !link.feed.viewer?.can
-    return [h('div.launch', { key: 'launch', class: phase }, h('button.dome', { 'aria-label': say ? say[0] : `The red button. ${count(left, 'litre')} to go`, 'aria-disabled': able ? null : 'true', onclick: e => this.press(e.currentTarget, phase, able) }, h('span.cup', h('span.red')), h('span.lid')), h('div', h('b', say ? say[0] : `${count(left, 'litre')} to go`), h('p', !able ? 'Only people of this office can start it.' : f?.left && phase !== 'ready' && phase !== 'filling' ? `${phase === 'countdown' ? `Up in ${num(f.left)} seconds.` : `${Math.floor(f.left / 60)}:${String(Math.floor(f.left % 60)).padStart(2, '0')} left. ${phase === 'join' ? 'You can still join them.' : 'Then we fly home.'}`}` : say ? say[1] : 'Finished work fills the tank. Then this button opens.')))]
+    return [h('div.launch', { key: 'launch', class: phase }, h('button.dome', { 'aria-label': say ? say[0] : `The red button. ${count(left, 'litre')} to go`, 'aria-disabled': able ? null : 'true', onclick: e => this.press(e.currentTarget, phase, able) }, h('span.cup', h('span.red')), h('span.lid')), h('div', h('b', say ? say[0] : `${count(left, 'litre')} to go`), h('p', !able ? 'Only people of this office can start it.' : f?.left && phase !== 'ready' && phase !== 'filling' ? `${phase === 'countdown' ? `Up in ${num(f.left)} seconds.` : `${Math.floor(f.left / 60)}:${String(Math.floor(f.left % 60)).padStart(2, '0')} left. ${words()[phase]?.[2] ?? ''}`}` : say ? say[1] : 'Finished work fills the tank. Then this button opens.')))]
   }
   async press(el, phase, able) {
     const { s } = this; move(el.querySelector('.red'), [{ transform: 'none' }, { transform: 'translateY(7px) scale(.97)' }, { transform: 'none' }], { ms: 420, ease: 'ease-out' }); if (!able) return s.sound('error'); s.sound(phase === 'filling' ? 'error' : 'launch'); if (phase === 'filling') { move(el.querySelector('.lid'), [{ transform: 'none' }, { transform: 'rotate(-2deg)' }, { transform: 'rotate(1.600deg)' }, { transform: 'none' }], { ms: 260, ease: 'linear' }); return }

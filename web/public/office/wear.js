@@ -27,15 +27,17 @@ export class Wear {
   }
   update(dt, camera) {
     const { people, tower, link } = this.stage, c = camera.position, F = tower.bent.value > 1e-4 || tower.apart.value ? null : tower.frustum; this.time += dt; for (const p of people.all) {
-      let w = p.you ? p.worn ?? link?.person?.(link.me)?.avatar?.worn : p.worn; if (p.you) this.own(p, w); if (p.bare && w?.hat) w = { ...w, hat: null }; if (!w?.hat) p.hatUp = 0; if (!w || !(w.hat || w.back || w.aura) || p.pet === true || p.cast > 5 || !tower.looks[p.floor]) continue; const d = p.at.distanceTo(c); if (d > this.far) continue; if (F && !p.you) { BALL.center.set(p.at.x, p.at.y + 0.9, p.at.z); if (!F.intersectsSphere(BALL)) continue } this.dress(p, w, dt, camera, d)
+      let w = p.you ? p.worn ?? link?.person?.(link.me)?.avatar?.worn : p.worn; if (p.you) this.own(p, w); if (p.bare && w?.hat) w = { ...w, hat: null }; if (!w?.hat) p.hatUp = 0; if (!w || !(w.hat || w.back || w.aura) || p.pet === true || p.cast > 5 || !tower.looks[p.floor] && !p.you) continue; const d = p.at.distanceTo(c); if (d > this.far) continue; if (F && !p.you) { BALL.center.set(p.at.x, p.at.y + 0.9, p.at.z); if (!F.intersectsSphere(BALL)) continue } this.dress(p, w, dt, camera, d)
     }
   }
   dress(p, w, dt, camera, d = 0) {
     const { items } = this.stage; if (!this.frame(p)) return; const id = CAST[p.cast], e = M.elements, size = hypot(e[4], e[5], e[6]), o = p.wearing ??= { at: new T.Vector3(0, -999, 0), v: new T.Vector3(), t: 0, back: { x: 0.1, v: 0 }, side: { x: 0, v: 0 }, hat: { x: 0, v: 0 }, beat: 0, up: 0 }; M.decompose(P, QB, S)
     // how the shoulders move, in the frame of the body
     V.set(0, 1, 0).applyMatrix4(M); if (this.time - o.t > 0.2 || dt <= 0 || V.distanceToSquared(o.at) > 2) { o.at.copy(V); o.v.set(0, 0, 0); o.up = 0 } else { const k = 1 - exp(-dt * 14), was = o.v.y; o.v.x += ((V.x - o.at.x) / dt - o.v.x) * k; o.v.y += ((V.y - o.at.y) / dt - o.v.y) * k; o.v.z += ((V.z - o.at.z) / dt - o.v.z) * k; o.up = (o.v.y - was) / dt; o.at.copy(V) } o.t = this.time
-    if (w.hat) this.hat(p, items.find(w.hat) ?? 'present', id, size, dt, camera, d, o); if (w.back) this.back(p, items.find(w.back) ?? 'present', id, size, dt, camera, o); if (w.aura) items.add(w.aura, { at: p.at, size: p.size ?? 1, place: p, turn: p.turn, who: p }, camera)
+    if (w.hat) this.hat(p, items.find(w.hat) ?? 'present', id, size, dt, camera, d, o); if (w.back) this.back(p, items.find(w.back) ?? 'present', id, size, dt, camera, o); if (w.aura) items.add(w.aura, { at: this.feet(p), size: p.size ?? 1, place: p, turn: p.turn, who: p }, camera)
   }
+  // where somebody stands, for the light around them
+  feet(p) { return p.at }
   // puts one thing on: at x, y, z in the frame of the standing robot, turned by Q2
   put(p, name, x, y, z, size, camera, more) { this.stage.items.add(name, { at: P.set(x, y, z).applyMatrix4(M), spin: Q.copy(QB).multiply(Q2), size, place: p, spot: false, ...more }, camera) }
   tilt(back = 0, side = 0, turn = 0) { return Q2.setFromEuler(E.set(-back, turn, side)) }
@@ -79,3 +81,4 @@ export class Wear {
     const pack = name === 'jetpack' || name === 'backpack'; if (!pack) { flame.visible = !name; me.pack.add(flame); return } const id = me.robot.id, [y, k] = BACK[id], h = this.holder ??= new T.Group(); h.position.set(0, y - 0.03 - REST, -wide(id, y)[1] - 0.005); h.scale.setScalar(k); me.robot.bone.body.add(h); h.add(flame); flame.visible = !sat
   }
 }
+export { M as BODY } // where the one stands who is being dressed just now (house/wear.js)

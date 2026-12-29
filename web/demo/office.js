@@ -10,7 +10,7 @@
 // answer earns the first points, the colleague's work brings the last litres, and the red button lights up. After the flight
 // the office goes on by itself (life()): somebody finishes something every few seconds, buys a hat, or asks.
 import { HOUSE } from './house.js'
-import { ASKS, FOLK, MINE, NEWS, WORK } from './folk.js'
+import { ASKS, FOLK, MINE, NEWS, TEAMS, WORK } from './folk.js'
 const { ceil, floor, max, min, round } = Math, SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN, DAY = 24 * HOUR, ME = 'you'
 const iso = t => new Date(floor(t / SEC) * SEC).toISOString().replace('.000Z', 'Z'), copy = o => JSON.parse(JSON.stringify(o))
 // the same luck in every visit: the office has one past, whoever comes in
@@ -29,16 +29,17 @@ const SAYS = {
 }
 export class Office {
   // now, later, seed: for tests, which hold the clock themselves. calm: the past and the rules, but no story and no life
-  constructor({ now = () => Date.now(), later = (s, f) => setTimeout(f, s * SEC), seed = 11, calm = false } = {}) {
+  // house: which look the visitor sees, for the news: what they tell has to be there
+  constructor({ now = () => Date.now(), later = (s, f) => setTimeout(f, s * SEC), seed = 11, calm = false, house = false } = {}) {
     Object.assign(this, { now, later, calm, turn: 1, n: 200, lines: new Set(), begun: false, asked: 0 }); this.dice = luck(seed); const t = now()
     this.people = FOLK.map(p => ({ ...p, worn: { ...p.worn }, owned: [...new Set([...Object.values(p.worn ?? {}), ...(p.shown ?? []), ...(p.owned ?? [])])], shown: [...(p.shown ?? [])], books: { xp: 0, coins: p.coins ?? 0, gifts: 0, spent: 0, week: 0, lines: [] } })); this.by = new Map(this.people.map(p => [p.id, p]))
-    this.events = []; this.waits = []; this.claps = 13; this.news = NEWS.map(({ days, ...n }) => ({ ...n, at: iso(t - days * DAY) })); this.upgrades = copy(HOUSE.shop.upgrades).map(u => ({ ...u, funded: 0, donors: {} })); this.cards = copy(HOUSE.collectibles.cards)
+    this.events = []; this.waits = []; this.claps = 13; this.news = NEWS.map(({ days, house: own, ...n }) => ({ ...n, ...(house && own), at: iso(t - days * DAY) })); this.upgrades = copy(HOUSE.shop.upgrades).map(u => ({ ...u, funded: 0, donors: {} })); this.cards = copy(HOUSE.collectibles.cards)
     this.past(t); this.tank(t); this.bind()
   }
   // ---- two weeks of work before the visitor came: everybody a few things a day, in the hours of the day
   past(t) {
-    const works = this.people.filter(p => p.id !== ME && p.owner !== ME && !p.fresh), R = this.dice
-    for (let at = t - 13.6 * DAY; at < t - 9 * MIN; at += (0.35 + R() * 1.3) * 52 * MIN) { if (new Date(at).getHours() < 8 || new Date(at).getHours() > 19) continue; const p = works[floor(R() * works.length)]; this.did(this.kind(), p.id, { at }) }
+    const works = this.people.filter(p => p.id !== ME && p.owner !== ME && !p.fresh), R = this.dice, pace = 820 * MIN / works.length // one thing in 820 minutes, each of them
+    for (let at = t - 13.6 * DAY; at < t - 9 * MIN; at += (0.35 + R() * 1.3) * pace) { if (new Date(at).getHours() < 8 || new Date(at).getHours() > 19) continue; const p = works[floor(R() * works.length)]; this.did(this.kind(), p.id, { at }) }
     const u = this.upgrades; Object.assign(u.find(u => u.id === 'espresso-bar') ?? u[0], { name: (u.find(u => u.id === 'espresso-bar') ?? u[0]).name }); const near = u.find(u => u.id === 'espresso-bar') ?? u[0]; near.donors = { ben: 60, cleo: 45, ada: near.goal - 60 - 45 - 20 }; near.funded = near.goal - 20
     // the visitor has been here for a few days: enough for level 2 and for something from the shops
     this.gift(ME, RULES.gifts.welcome, 'Welcome to the office', t - 3.2 * DAY); MINE.forEach(([kind, hours, work]) => this.did(kind, ME, { at: t - hours * HOUR, work }))
@@ -49,9 +50,11 @@ export class Office {
   // the first tank: its fuel is the work since the last flight, and all but the story's last litres are in it
   tank(t) {
     const since = t - 6.2 * DAY, by = {}; for (const p of this.people) for (const l of p.books.lines) if (l.xp > 0 && Date.parse(l.at) > since) by[p.id] = (by[p.id] ?? 0) + l.xp; const fuel = Object.values(by).reduce((a, b) => a + b, 0), crew = this.crew()
-    this.flight = { number: 4, goal: fuel + 4 + PAYS.fast_answer.xp + PAYS.merged.xp, fuel, by, since: iso(since), next: null, flown: [3, 2, 1].map((n, i) => ({ id: `flight-${n}`, number: n, at: iso(since - i * 6.9 * DAY), by: ['cleo', 'ben', 'ada'][i], crew: crew.filter((p, k) => p !== ME && (k + i) % (3 + i) !== 1), fuel: [420, 380, 320][i] })).map(f => ({ ...f, crew_count: f.crew.length })) }
+    this.flight = { number: 4, goal: fuel + 4 + PAYS.fast_answer.xp + PAYS.merged.xp, fuel, by, since: iso(since), next: null, flown: [3, 2, 1].map((n, i) => ({ id: `flight-${n}`, number: n, at: iso(since - i * 6.9 * DAY), by: ['cleo', 'ben', 'ada'][i], crew: crew.filter((p, k) => p !== ME && (k + i) % (3 + i) !== 1), fuel: round(fuel * [0.87, 0.79, 0.67][i] / 10) * 10 })).map(f => ({ ...f, crew_count: f.crew.length })) }
   }
   crew() { return this.people.filter(p => !p.owner && p.state !== 'offline').map(p => p.id) }
+  // as in the server: a flight names fifty of its crew, the visitor first, and counts everybody
+  named(crew) { return (crew.length > 50 ? [ME, ...crew.filter(p => p !== ME)] : crew).slice(0, 50) }
   // ---- what the rules pay
   // somebody did something: its event, its points and its litres
   did(kind, id, { at = this.now(), work = this.work(), to } = {}) {
@@ -70,12 +73,12 @@ export class Office {
   get cursor() { return `${this.turn}.${this.n}` }
   parts = {
     viewer: () => ({ person: ME, roles: ['member'], can: ['buy', 'wear', 'unwear', 'show', 'hide', 'donate', 'buy_collectible', 'rent_room', 'hello', 'clap', 'reply', 'request', 'ask_why', 'launch'] }),
-    office: () => ({ ...HOUSE.office, id: 'walk-in', name: 'Paperplane Works', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', utc_offset_minutes: -new Date(this.now()).getTimezoneOffset(), work_hours: { days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], start: '00:00', end: '23:59' }, theme: { sign_text: 'PAPERPLANE', accent: '#ff7a4a' }, world: { theme: 'office', players: this.crew().length, full: false, activity: false }, packs: [], layout: { ref: 'default:studio', wings: [{ id: 'product', name: 'Product' }, { id: 'design', name: 'Design' }, { id: 'support', name: 'Support' }] }, features: { shop: true, collectibles: true, matches: false, focus_rooms: true, smack: true, hello: true, claps: true, replies: true, whats_new: true, ask_why: true, flight: true, walk: true, board: false } }),
+    office: () => ({ ...HOUSE.office, id: 'walk-in', name: 'Paperplane Works', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', utc_offset_minutes: -new Date(this.now()).getTimezoneOffset(), work_hours: { days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], start: '00:00', end: '23:59' }, theme: { sign_text: 'PAPERPLANE', accent: '#ff7a4a' }, world: { theme: 'office', players: this.crew().length, full: false, activity: false }, packs: [], layout: { ref: 'default:studio', wings: TEAMS.map(([id, name]) => ({ id, name })) }, features: { shop: true, collectibles: true, matches: false, focus_rooms: true, smack: true, hello: true, claps: true, replies: true, whats_new: true, ask_why: true, flight: true, walk: true, board: false } }),
     people: () => this.people.map(p => ({ id: p.id, kind: p.owner ? 'agent' : 'human', name: p.name, ...(p.owner && { owner: p.owner }), avatar: { cast: `default:${p.cast}`, colour: p.colour, ...(p.worn.pet && { companion: `default:${p.worn.pet}` }), worn: p.worn }, wing: p.team, title: p.title, joined_at: iso(this.first - (p.fresh ? DAY : 90 * DAY)), ...(p.fresh && { new_until: iso(this.first + 6 * DAY) }) })),
     events: () => this.events.slice(-160), waits: () => this.waits,
     presence: () => Object.fromEntries(this.people.map(p => [p.id, { state: p.id === ME ? 'working' : p.state, since: iso(this.first - 40 * MIN), last_active_at: iso(p.state === 'offline' ? this.first - 9 * HOUR : this.now() - 2 * MIN), ...(p.state === 'working' && p.doing && { task: { title: p.doing }, activity: p.doing }) }])),
     scores: () => Object.fromEntries(this.people.filter(p => !p.owner).map(p => { const { xp, coins, gifts, spent, week, lines, asks = [] } = p.books; return [p.id, { xp, coins, level: this.level(xp), earned: xp, penalties: 0, gifts, spent, week, history: lines.slice(0, 50), ...(p.id === ME && { not_paid: [], asks: asks.slice(-5), asks_left: max(0, 5 - asks.length) }) }] })),
-    team: () => { const day = k => iso(this.now() - k * DAY).slice(0, 10), week = this.events.filter(e => Date.parse(e.at) > this.now() - 7 * DAY), count = (l, ...k) => l.filter(e => k.includes(e.kind)).length, sum = this.people.reduce((a, p) => a + p.books.week, 0), L = RULES.office_levels; let n = 0; while (L[n + 1] && sum >= L[n + 1].score) n++; return { window_seconds: 604800, totals: { messages: week.length, approvals: count(week, 'approved'), merges: count(week, 'merged'), asks: 9, median_first_answer_seconds: 540, people: this.crew().length }, daily: [6, 5, 4, 3, 2, 1, 0].map(k => { const l = week.filter(e => e.at.startsWith(day(k))); return { date: day(k), messages: l.length, approvals: count(l, 'approved'), merges: count(l, 'merged'), asks: 0 } }), office_level: { n: n + 1, name: L[n].name, score: sum } } },
+    team: () => { const day = k => iso(this.now() - k * DAY).slice(0, 10), week = this.events.filter(e => Date.parse(e.at) > this.now() - 7 * DAY), count = (l, ...k) => l.filter(e => k.includes(e.kind)).length, sum = this.people.reduce((a, p) => a + p.books.week, 0), L = RULES.office_levels; let n = 0; while (L[n + 1] && sum >= L[n + 1].score) n++; return { window_seconds: 604800, totals: { messages: week.length, approvals: count(week, 'approved'), merges: count(week, 'merged'), asks: 9, median_first_answer_seconds: 540, people: this.crew().length }, daily: [6, 5, 4, 3, 2, 1, 0].map(day).map(date => { const l = week.filter(e => e.at.startsWith(date)); return { date, messages: l.length, approvals: count(l, 'approved'), merges: count(l, 'merged'), asks: 0 } }), office_level: { n: n + 1, name: L[n].name, score: sum } } },
     shop: () => ({ ...HOUSE.shop, inventory: Object.fromEntries(this.people.filter(p => !p.owner).map(p => [p.id, { owned: p.owned, worn: p.worn, shown: p.shown }])), upgrades: this.upgrades }), rooms: () => HOUSE.rooms, collectibles: () => ({ ...HOUSE.collectibles, cards: this.cards }),
     whats_new: () => this.news, live: () => ({ watchers: [], shoppers: [], claps: this.claps }),
     flight: () => { const { next, ...f } = this.flight; return { ...f, ready: f.fuel >= f.goal, next: next && { id: next.id, number: next.number, at: next.at, left_ms: max(0, Date.parse(next.at) - this.now()), by: next.by } } }
@@ -127,11 +130,11 @@ export class Office {
     },
     buy_collectible: r => { const c = this.cards.find(c => c.id === r.card) ?? no('not_found', 'There is no such card.'); if (c.locked) no('season_locked', c.lock_reason); this.spend(ME, c.price, `Collected ${c.name}`, 'buy_collectible'); c.owner = ME; return [['collectibles', 'scores', 'shop'], this.said('collectible_bought', ME, `You collected ${c.name}`, { subject: { kind: 'other', ref: c.id, title: c.name } })] }
   }
-  gives(who, u, coins) { u.funded += coins; u.donors[who] = (u.donors[who] ?? 0) + coins; const { name } = this.by.get(who), done = u.funded >= u.goal; if (done) u.done_at = iso(this.now()); return [['shop', 'scores'], this.said('donation', who, done ? `${name} gave ${coins} coins and unlocked ${u.name} for the office!` : `${name} gave ${coins} coins to ${u.name}`, { subject: { kind: 'other', ref: u.id, title: u.name } })] }
+  gives(who, u, coins) { u.funded += coins; u.donors[who] = (u.donors[who] ?? 0) + coins; const { name } = this.by.get(who), done = u.funded >= u.goal; if (done) u.done = true; return [['shop', 'scores'], this.said('donation', who, done ? `${name} gave ${coins} coins and unlocked ${u.name} for the office!` : `${name} gave ${coins} coins to ${u.name}`, { subject: { kind: 'other', ref: u.id, title: u.name } })] }
   // the lift-off: the goal burns, everybody aboard gets the gift, what is above it stays for the next flight
   takeOff() {
     const f = this.flight, { next } = f, left = f.fuel - f.goal, { gift } = RULES.flight; for (const p of next.crew) this.gift(p, gift, `Flight ${f.number}: crew bonus`, Date.parse(next.at), 'flight_gift')
-    f.flown.unshift({ id: next.id, number: next.number, at: next.at, by: next.by, crew: next.crew, crew_count: next.crew.length, fuel: f.goal }); Object.assign(f, { number: f.number + 1, goal: 90, fuel: left, by: left ? { [ME]: left } : {}, since: next.at, next: null })
+    f.flown.unshift({ id: next.id, number: next.number, at: next.at, by: next.by, crew: this.named(next.crew), crew_count: next.crew.length, fuel: f.goal }); Object.assign(f, { number: f.number + 1, goal: 90, fuel: left, by: left ? { [ME]: left } : {}, since: next.at, next: null })
     this.tell(['flight', 'scores'], this.said('launched', next.by, `You launched flight ${next.number} with ${next.crew.length} aboard`, { subject: { kind: 'other', ref: next.id, title: `Flight ${next.number}` } }))
   }
   // ---- what happens by itself

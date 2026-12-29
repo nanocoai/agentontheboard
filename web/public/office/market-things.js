@@ -9,7 +9,7 @@ import { Herd, Stock } from './herd.js'
 import { TAU, bench, clamp, curve, hex, mix } from './kit.js'
 import { APRONS } from './market-staff.js'
 import { glow, loop, paints } from './pieces.js'
-import { MIRROR, corners } from './tower.js'
+import { MIRROR, corners } from './many.js'
 const { sin, cos, PI, abs, max, min, pow, round } = Math, UP = new T.Vector3(0, 1, 0), WHITE = [1, 1, 1]
 // ---- small helpers
 const both = f => { for (const e of [-1, 1]) f(e) }

@@ -15,7 +15,7 @@ import { Shows } from './market-shows.js'
 import { Keeper } from './market-staff.js'
 import { Moving } from './market-things.js'
 import { PLATES, Prints } from './prints.js'
-import { inTower, turnInTower } from './things.js'
+import { inTower, turnInTower } from './where.js'
 const { sin, cos, PI, abs, max, min, exp, hypot, floor, atan2 } = Math, TAU = PI * 2, V = new T.Vector3(), W = new T.Vector3(), Q = new T.Quaternion(), Q2 = new T.Quaternion(), X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), clamp = (v, a, b) => min(b, max(a, v)), wrap = a => a - floor(a / TAU + 0.5) * TAU, soft = t => t * t * (3 - 2 * t)
 // a way of standing for every sort of place: where the plate is (to the front, up, how far tilted back), how near one must be, how far the thing comes out when one looks at it
 const WAYS = {

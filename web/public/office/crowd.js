@@ -9,7 +9,7 @@ import { phone } from '../engine/load.js'
 import { drawFace, looks } from '../engine/robots.js'
 import { bench } from './kit.js'
 import { FH } from './plan.js'
-import { MIRROR } from './tower.js'
+import { MIRROR } from './many.js'
 export const CAST = ['bot-mint', 'bot-blue', 'bot-gold', 'bot-violet', 'bot-coral', 'bot-sky', 'corgi', 'robo-pup'], PETS = 6
 export const MOODS = ['neutral', 'happy', 'joy', 'excited', 'wonder', 'content', 'focus', 'thinking', 'surprised', 'asleep']
 const CLIPS = ['idle', 'walk', 'carry', 'sit', 'type', 'stype', 'talk', 'sip', 'wave', 'cheer', 'dance', 'pong', 'pongready', 'hold', 'complain', 'dribble', 'airplane', 'highfive', 'smack', 'run', 'hug', 'throw'], PET = ['idle', 'walk', 'sit', 'jump'], BONES = 13, WIDE = BONES * 3, CELL = 128
@@ -70,7 +70,7 @@ class Lot {
   end() { for (const m of this.meshes) { m.visible = this.n > 0; m.geometry.instanceCount = this.n } if (!this.n) return; this.buffer.clearUpdateRanges(); this.buffer.addUpdateRange(0, this.n * 16); this.buffer.needsUpdate = true }
 }
 export class Crowd {
-  constructor(stage) { this.stage = stage; this.time = uniform(0); this.group = new T.Group(); this.group.name = 'crowd' }
+  constructor(stage) { this.stage = stage; this.time = uniform(0); this.group = new T.Group(); this.group.name = 'crowd'; this.reach = phone ? 0.6 : 1 /* how far the finer shapes go */ }
   build(renderer, most) {
     const { kit, tower } = this.stage; blend(kit, 'office', 'carry', 'walk', 'hold', ['armS', 'armE', 'cardS', 'cardE', 'cards', 'hand', 'body']); const p = poses(kit); this.rows = p.rows; this.tex = p.tex; this.faces = faces(kit, renderer)
     const near = this.body(false), far = this.body(true), face = this.face(), dark = this.dark(), S = 64; this.lots = CAST.map((id, c) => {
@@ -111,16 +111,16 @@ export class Crowd {
     m.fragmentNode = Fn(() => { const r = dot(at, at), foot = at.sub(vec2(0.32, 0.12)), foot2 = at.sub(vec2(-0.32, 0.12)), a = exp(r.mul(-2.6)).mul(0.5).add(exp(dot(foot, foot).mul(-22)).add(exp(dot(foot2, foot2).mul(-22))).mul(0.42)).mul(smoothstep(1, 0.7, r)).mul(deep); return vec4(0, 0, 0, a.min(0.9)) })(); return m
   }
   // ---- what everybody does now. all: people (see people.js)
-  record(p) { const c = this.rows[p.cast], clip = c[p.clip] ?? c.idle, r = p.record ??= new Float32Array(16); r[0] = p.at.x; r[1] = p.at.y; r[2] = p.at.z; r[3] = p.size ?? 1; if (p.lean) { r[4] = p.lean.x; r[5] = p.lean.y; r[6] = p.lean.z; r[7] = p.lean.w } else { r[4] = 0; r[5] = Math.sin(p.turn / 2); r[6] = 0; r[7] = Math.cos(p.turn / 2) } r[8] = clip.from; r[9] = clip.frames + 128 * Math.max(0, MOODS.indexOf(p.mood)); r[10] = p.phase; r[11] = p.speed / clip.long; r[12] = p.A; r[13] = p.half; r[14] = p.floor * FH; r[15] = p.zone; return r }
+  record(p) { const c = this.rows[p.cast], clip = c[p.clip] ?? c.idle, r = p.record ??= new Float32Array(16); r[0] = p.at.x; r[1] = p.at.y; r[2] = p.at.z; r[3] = p.size ?? 1; if (p.lean) { r[4] = p.lean.x; r[5] = p.lean.y; r[6] = p.lean.z; r[7] = p.lean.w } else { r[4] = 0; r[5] = Math.sin(p.turn / 2); r[6] = 0; r[7] = Math.cos(p.turn / 2) } r[8] = clip.from; r[9] = clip.frames + 128 * Math.max(0, MOODS.indexOf(p.mood)); r[10] = p.phase; r[11] = p.speed / clip.long; r[12] = p.A; r[13] = p.half; r[14] = (p.lift ?? p.floor) * FH; r[15] = p.zone; return r }
   // how far a move is: 0 to 1
   now(p) { const c = this.rows[p.cast][p.clip], x = this.time.value * p.speed / c.long + p.phase; return x - Math.floor(x) }
   since(p, t) { const c = this.rows[p.cast][p.clip], x = t - this.time.value * p.speed / c.long; p.phase = x - Math.floor(x) }
   // the graphics card counts in steps that grow with the number: once an hour the clock begins again, and everybody goes on where they are
   hour(all) { const t = this.time.value; for (const p of all) { const c = this.rows[p.cast], clip = c[p.clip] ?? c.idle, x = p.phase + t * p.speed / clip.long; p.phase = x - Math.floor(x) } this.time.value = 0 }
   update(dt, all, camera, show) {
-    this.time.value += dt; if (this.time.value > 3600) this.hour(all); for (const l of this.lots) for (const q of l) q.begin(); this.spots.begin(); for (const l of this.loads) l.begin(); const { tower } = this.stage, c = camera.position, F = tower.frustum, ball = this.ball ??= new T.Sphere(new T.Vector3(), 1.1), bent = tower.bent.value > 1e-4, spot = this.spot ??= new Float32Array(16), k = phone ? 0.6 : 1; let n = 0; if (!show || !F) { this.end(); return }
+    this.time.value += dt; if (this.time.value > 3600) this.hour(all); for (const l of this.lots) for (const q of l) q.begin(); this.spots.begin(); for (const l of this.loads) l.begin(); const { tower } = this.stage, c = camera.position, F = tower.frustum, ball = this.ball ??= new T.Sphere(new T.Vector3(), 1.1), bent = tower.bent.value > 1e-4, spot = this.spot ??= new Float32Array(16), k = this.reach; let n = 0; if (!show || !F) { this.end(); return }
     for (const p of all) {
-      if (!tower.looks[p.floor]) continue; const o = ball.center; if (bent) { const r = Math.hypot(p.at.x, p.at.z), b = tower.bendNow(Math.atan2(-p.at.z, -p.at.x), r, p.at.y + 0.8, p.A); o.set(b[0], b[1], b[2]) } else { o.set(p.at.x, p.at.y + 0.8, p.at.z); if (tower.apart.value) tower.driftNow(p.floor, o) } if (!F.intersectsSphere(ball)) continue
+      if (!tower.looks[p.floor]) continue; const o = ball.center; if (bent) { const r = Math.hypot(p.at.x, p.at.z), b = tower.bendNow(Math.atan2(-p.at.z, -p.at.x), r, p.at.y + 0.8, p.A); o.set(b[0], b[1], b[2]) } else { o.set(p.at.x, p.at.y + 0.8, p.at.z); if (tower.apart.value) tower.driftNow(p.lift ?? p.floor, o) } if (!F.intersectsSphere(ball)) continue
       const d = o.distanceTo(c), r = p.robot ? null : this.record(p); if (r) { const l = d < 11 * k ? 0 : d < 38 * k ? 1 : 2; this.lots[p.cast][l].add(r); if (p.load !== undefined && l < 2) this.loads[p.load].add(r); n++ }
       if (d < 45 && !p.lean && !(p.robot && p.robot.blobbed)) { spot.set(r ?? this.record(p)); const h = p.cast < PETS ? 0.52 : 0.3; spot[3] = h; spot[1] = (p.sits ? p.floor * FH : p.at.y) + 0.008; spot[8] = p.sits ? 0.55 : 1; this.spots.add(spot) }
     }

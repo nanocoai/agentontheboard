@@ -1,4 +1,6 @@
-# Where the Tower's files come from
+# Where the files of the pages come from
+
+## The office: the house and the Tower
 
 The code in `web/` is ours, Apache-2.0 ([LICENSE](LICENSE)). This table has everything else in `web/public`: what
 others wrote, and every model, picture and texture. CC BY 4.0 asks for a credit; ours is "Agent Office contributors".
@@ -9,7 +11,8 @@ others wrote, and every model, picture and texture. CC BY 4.0 asks for a credit;
 | `vendor/three/examples/jsm/libs/meshopt_decoder.module.js` | [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.3 by Arseny Kapoulkine, as three.js ships it | MIT |
 | `assets/robots` | the robots, two pets and some things of the shop from `packs/default`, the player from `packs/athletes`, packed small | CC BY 4.0, Agent Office contributors |
 | `assets/items` | the things, icons and cards of the shop from `packs/default`, packed small by `tools/pack_items.mjs` | CC BY 4.0, Agent Office contributors |
-| `assets/light` | the light of the tower, worked out from the tower itself by `tools/office-bake.sh` | CC BY 4.0, Agent Office contributors |
+| `assets/house` | the house: its shapes, made for this page from nothing but numbers (`tools/house`), the light in it, worked out from them, and the pictures on its screens and walls, painted by `tools/house/print.js` | CC BY 4.0, Agent Office contributors |
+| `assets/light` | the light of the Tower, worked out from the Tower itself by `tools/office-bake.sh` | CC BY 4.0, Agent Office contributors |
 | `assets/skin/oak.webp`, `assets/skin/oak-bump.webp` | [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) by Jenelle van Heerden, Poly Haven | CC0 1.0 |
 | `assets/skin/plaster.webp`, `assets/skin/plaster-bump.webp` | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) by Amal Kumar, Poly Haven | CC0 1.0 |
 | `assets/skin/linen-bump.webp` | [Rough Linen](https://polyhaven.com/a/rough_linen) by colormass and Rico Cilliers, Poly Haven | CC0 1.0 |
@@ -19,7 +22,9 @@ others wrote, and every model, picture and texture. CC BY 4.0 asks for a credit;
 | `assets/skin/phone` | the same pictures, half as large for phones, made by `tools/skin-phone.mjs` | CC0 1.0, as the pictures themselves |
 | `screens/faces` | portraits of the robots, taken by `tools/screens-faces.sh` | CC BY 4.0, Agent Office contributors |
 | `screens/coin.svg`, `screens/drop.svg` | drawn for these pages | CC BY 4.0, Agent Office contributors |
-| `first.webp`, `first-tall.webp` | pictures of the page itself, for the moment before it opens | CC BY 4.0, Agent Office contributors |
+| `first-house-day.webp`, `first-house-day-tall.webp`, `first-house-evening.webp`, `first-house-evening-tall.webp` | pictures of the page itself, for the moment before the house opens | CC BY 4.0, Agent Office contributors |
+| `first.webp`, `first-tall.webp` | the same for the Tower | CC BY 4.0, Agent Office contributors |
+| `screens/look-house.webp`, `screens/look-tower.webp` | small pictures of the two looks for the settings, taken from the page itself | CC BY 4.0, Agent Office contributors |
 
 ## The clubs
 

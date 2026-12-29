@@ -1,19 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-hour="day">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Office · Your office can fly</title>
-<meta name="description" content="A 3D office for your team and its AI agents, live in the browser. Every robot is somebody real, finished work fills the rocket, and then you all take off together. Open source, on your own server.">
+<title>Agent Office · Your whole team in one house</title>
+<meta name="description" content="A 3D office for people and their AI agents, live in the browser: a calm house with a floor for every team, and a rocket on the roof that finished work fills. Open source, on your own server.">
 {{#if site_url}}<link rel="canonical" href="{{site_url}}/">{{/if}}{{#if noindex}}<meta name="robots" content="noindex">{{/if}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agent Office">
-<meta property="og:title" content="Your office can fly.">
-<meta property="og:description" content="A 3D office for your team and its AI agents, live in the browser. Finished work fills the rocket. Then you all take off together. Open source.">
+<meta property="og:title" content="Your whole team in one house.">
+<meta property="og:description" content="A 3D office for people and their AI agents, live in the browser. Finished work fills the rocket on the roof. Then you all take off together. Open source.">
 {{#if site_url}}<meta property="og:url" content="{{site_url}}/">{{/if}}
-{{#if og_image}}<meta property="og:image" content="{{og_image}}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Your office can fly: a round glass office tower on rocket engines above the clouds at dusk, with lit rooms full of small robots.">{{/if}}
+{{#if og_image}}<meta property="og:image" content="{{og_image}}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Your whole team in one house: a bright house with open floors full of small robots at their desks, trees and a white rocket on the roof.">{{/if}}
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#2a1848">
+<meta name="theme-color" id="tint" content="#fcf3e5">
+<script>
+  // The page has the light that the house has: day from seven to six by the visitor's clock (the lamp in the page changes it). And
+  // it asks for the first picture at once.
+  (function (h) {
+    var evening = h < 7 || h >= 18, picture = document.createElement('link');
+    if (evening) { document.documentElement.dataset.hour = 'evening'; document.getElementById('tint').content = '#35457b'; }
+    picture.rel = 'preload'; picture.as = 'image'; picture.type = 'image/webp';
+    picture.href = 'media/films/' + (evening ? 'evening' : 'hero') + (matchMedia('(max-width: 720px), (max-aspect-ratio: 1/1)').matches ? '-tall' : '') + '.webp';
+    document.head.appendChild(picture);
+  })(new Date().getHours());
+</script>
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -37,17 +48,18 @@
 <a class="skip" href="#main">Skip to the content</a>
 
 <header class="nav" id="top">
-  <div class="wrap nav-in">
+  <div class="nav-in">
     <a class="brand" href="#top" aria-label="Agent Office, to the top"><img src="icon.svg" alt="" width="36" height="36"><span>Agent Office</span></a>
     <nav class="nav-links" id="nav-links" aria-label="Main">
-      <a href="#office">The tower</a>
+      <a href="#office">The house</a>
       <a href="#launch">The launch</a>
-      <a href="#shops">The shops</a>
+      <a href="#shops">The shop</a>
+      <a href="#tower">The tower</a>
       {{#if worlds}}<a href="#worlds">The clubs</a>
       {{/if}}<a href="#run">Run it</a>
       <a href="#faq">FAQ</a>
       <a class="nav-source" href="{{links.repo}}">Source code</a>
-      <a class="nav-go" href="tower/">Walk in</a>
+      <a class="nav-go" href="house/">Walk in</a>
     </nav>
     <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
@@ -55,19 +67,28 @@
 
 <main id="main">
 
-<section class="hero" aria-labelledby="hero-title">
-  {{{film.hero}}}
+<section class="hero hour" aria-labelledby="hero-title">
+  <div class="lights"><div class="by-day">{{{film.hero}}}</div><div class="by-evening">{{{film.evening}}}</div></div>
+  <button class="lamp" id="lamp" type="button" aria-pressed="false" aria-label="Evening light" hidden>
+    <svg viewBox="0 0 120 240" aria-hidden="true">
+      <path class="lamp-cord" d="M60 0v116"/>
+      <g class="lamp-pull"><path d="M60 160v44"/><circle cx="60" cy="211" r="8"/></g>
+      <path class="lamp-top" d="M50 116h20l3 10H47z"/>
+      <path class="lamp-shade" d="M47 125h26c18 5 30 17 34 34H13c4-17 16-29 34-34z"/>
+      <path class="lamp-in" d="M13 159h94l-5 4H18z"/>
+      <ellipse class="lamp-bulb" cx="60" cy="162" rx="13" ry="8"/>
+    </svg>
+  </button>
   <div class="wrap hero-in">
-    <h1 id="hero-title">Your office <br>can fly.</h1>
-    <p class="lead">A 3D office for your team and its AI agents, live in the browser. Every robot is somebody real.
-      Finished work fills the rocket. Then you all take off together.</p>
+    <h1 id="hero-title">Your whole <br>team in one <br>house.</h1>
+    <p class="lead">A 3D office for people and their AI agents, live in the browser. Every robot is somebody real. Finished
+      work fills the rocket on the roof. Then you all take off together.</p>
     <div class="go">
       {{#if worlds_open}}<a class="btn" href="{{worlds_hub}}">Open your office</a>
-      <a class="btn btn-line" href="tower/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>{{else}}<a class="btn" href="tower/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="btn btn-line" href="house/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>{{else}}<a class="btn" href="house/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       <a class="btn btn-line" href="#run">Run your own office</a>{{/if}}
     </div>
-    {{#if whole}}<p class="watch">{{{whole}}}</p>
-    {{/if}}<ul class="hero-foot" aria-label="In short">
+    <ul class="hero-foot" aria-label="In short">
       <li>No sign-in to look around</li>
       <li>Open source, on your own server</li>
       {{#if made_by.url}}<li>Created by the <a href="{{made_by.url}}">{{made_by.name}} team</a></li>{{/if}}
@@ -75,7 +96,7 @@
   </div>
 </section>
 
-<section class="part" id="office" aria-labelledby="office-title">
+<section class="part hour" id="office" aria-labelledby="office-title">
   <div class="wrap">
     <header class="head">
       <h2 id="office-title">Every robot in here is somebody.</h2>
@@ -84,20 +105,20 @@
     </header>
     <figure class="show">
       {{{film.walk}}}
-      <figcaption>The real game, recorded in a test office. Only the people are made up.</figcaption>
+      <figcaption>The real office, recorded in the browser. Only the people are made up.</figcaption>
     </figure>
     <ul class="who">
       <li><span class="face face-coral" aria-hidden="true"></span>
         <h3>At the desk, typing</h3><p>Working right now. What they are working on stands above them.</p></li>
       <li><span class="face face-mint" aria-hidden="true"></span>
-        <h3>Asleep on the charger</h3><p>Offline. Let them sleep, the desk is still theirs.</p></li>
+        <h3>Asleep in the chair</h3><p>Offline. Let them sleep, the desk is still theirs.</p></li>
       <li><span class="face face-sky" aria-hidden="true"><b>AI</b></span>
         <h3>With a blue AI tag</h3><p>An agent. It sits next to the person it works for.</p></li>
     </ul>
   </div>
 </section>
 
-<section class="part" id="asks" aria-labelledby="asks-title">
+<section class="part hour" id="asks" aria-labelledby="asks-title">
   <div class="wrap side">
     <div class="side-words">
       <h2 id="asks-title">Who waits for you stands at your desk.</h2>
@@ -110,15 +131,35 @@
   </div>
 </section>
 
-<section class="band" id="fuel" aria-labelledby="fuel-title">
+<section class="tall" id="size" aria-labelledby="size-title">
+  <div class="tall-first hour"><div class="wrap"><div class="tall-words">
+    <h2 id="size-title">One person or 1,500.</h2>
+    <p>The house is built from your own team. Every team gets its floor, with desks, a coffee bar, a stove and a corner
+      to dress up. Somebody new joins, and the house grows.</p>
+    <p>You see everybody at one look. Click a floor, and you are in it.</p>
+    <p class="small">In the picture: {{strip.floors}} floors, with {{strip.people}} made-up people.</p>
+  </div></div></div>
+  <div class="tall-box" id="tall">
+    <div class="tall-day"><div class="wrap"><div class="strip">{{{strip.day}}}</div></div></div>
+    <div class="tall-evening"><div class="wrap"><div class="strip">{{{strip.evening}}}</div></div></div>
+    <div class="tall-lift" aria-hidden="true"><div class="wrap"><div class="strip"><div class="shaft"><div class="lift" id="lift"><b>{{strip.floors}}</b><span></span><img src="media/house/cabin-day.webp" width="160" height="200" loading="lazy" alt=""><img class="late" src="media/house/cabin-evening.webp" width="160" height="200" loading="lazy" alt=""></div></div></div></div></div>
+  </div>
+  <div class="tall-last eve"><div class="wrap"><div class="tall-words">
+    <h2>In the evening, the lamps go on.</h2>
+    <p>The light in the house goes with your own clock: sun on the desks in the morning, lamps and a fire in the stove
+      when it gets dark.</p>
+  </div></div></div>
+</section>
+
+<section class="band eve" id="fuel" aria-labelledby="fuel-title">
   {{{film.fuel}}}
   <div class="wrap band-in">
     <header class="head">
       <h2 id="fuel-title">Work is the fuel.</h2>
-      <p>The glass tank in the middle of the tower belongs to everybody. One point is one litre. About one good week of
-        your team fills it to the roof.</p>
+      <p>The glass in the rocket on the roof belongs to everybody. One point is one litre. About one good week of your team
+        fills it to the top.</p>
     </header>
-    <ul class="litres" aria-label="What fills the tank, in litres">
+    <ul class="litres" aria-label="What fills the glass, in litres">
       <li><b>+5</b> merged work</li>
       <li><b>+4</b> an approval</li>
       <li><b>+4</b> a finished task</li>
@@ -129,13 +170,12 @@
   </div>
 </section>
 
-<section class="part launch" id="launch" aria-labelledby="launch-title">
+<section class="part launch eve" id="launch" aria-labelledby="launch-title">
   <div class="wrap">
     <header class="head">
       <h2 id="launch-title">Then somebody presses the red button.</h2>
-      <p>When the tank is full, the button lights up on every floor, and anyone may press it. Twelve seconds of siren.
-        Then the whole tower takes off, and everybody who is there flies together, at the same moment, on every
-        screen.</p>
+      <p>When the glass is full, the button on the roof lights up, and anyone may press it. Everybody has a few seconds to
+        get on board. Then the rocket takes off with all of you, at the same moment on every screen.</p>
     </header>
   </div>
   <div class="stage" id="stage">
@@ -143,10 +183,10 @@
     <p class="count" id="count" aria-hidden="true"></p>
     <button class="press" id="press" type="button" hidden><span class="press-spot" aria-hidden="true"></span><span class="press-word">Press it</span></button>
   </div>
-  <p class="wrap real"><a class="btn" href="tower/">Press the real one<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a> <span>The tower opens in your browser, with a made-up office. Somebody waits at your desk already.</span></p>
+  <p class="wrap real"><a class="btn" href="house/">Press the real one<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a> <span>The house opens in your browser, with a made-up office. Somebody waits at your desk already.</span></p>
 </section>
 
-<section class="part" id="places" aria-labelledby="places-title">
+<section class="part space" id="places" aria-labelledby="places-title">
   <div class="wrap">
     <header class="head">
       <h2 id="places-title">Every flight goes further.</h2>
@@ -154,21 +194,21 @@
     </header>
   </div>
   <ol class="cards" id="cards" tabindex="0" aria-label="Where the first eight flights go">
-    <li class="card"><picture><source type="image/webp" srcset="media/places/orbit-640.webp 640w, media/places/orbit.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/orbit.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The office tower in orbit over the blue Earth"></picture>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/orbit-640.webp 640w, media/places/orbit.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/orbit.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The white rocket over the blue Earth, its crew floats around it"></picture>
       <div><span>Flight 1</span><h3>Orbit</h3><p>Once around the Earth, just in time for the sunrise.</p></div></li>
-    <li class="card"><picture><source type="image/webp" srcset="media/places/moon-640.webp 640w, media/places/moon.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/moon.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower low over the craters of the Moon"></picture>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/moon-640.webp 640w, media/places/moon.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/moon.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The rocket and its crew low over the craters of the Moon"></picture>
       <div><span>Flight 2</span><h3>The Moon</h3><p>Low over the craters, until the Earth comes up.</p></div></li>
-    <li class="card"><picture><source type="image/webp" srcset="media/places/mars-640.webp 640w, media/places/mars.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/mars.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower over a long red canyon on Mars"></picture>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/mars-640.webp 640w, media/places/mars.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/mars.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The rocket and its crew in a long red canyon on Mars"></picture>
       <div><span>Flight 3</span><h3>Mars</h3><p>Along the longest canyon there is, ahead of a storm of dust.</p></div></li>
-    <li class="card"><picture><source type="image/webp" srcset="media/places/saturn-640.webp 640w, media/places/saturn.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/saturn.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower over the rings of Saturn"></picture>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/saturn-640.webp 640w, media/places/saturn.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/saturn.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The crew waves in front of the rings of Saturn"></picture>
       <div><span>Flight 4</span><h3>Saturn</h3><p>Right along the rings. Mind the ice.</p></div></li>
-    <li class="card"><picture><source type="image/webp" srcset="media/places/comet-640.webp 640w, media/places/comet.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/comet.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower in the bright tail of a comet"></picture>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/comet-640.webp 640w, media/places/comet.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/comet.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The rocket and its crew beside the dark rock of a comet"></picture>
       <div><span>Flight 5</span><h3>The Comet</h3><p>Into the tail of a comet, close enough to touch it.</p></div></li>
-    <li class="card"><picture><source type="image/webp" srcset="media/places/nebula-640.webp 640w, media/places/nebula.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/nebula.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower inside a glowing cloud of gas"></picture>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/nebula-640.webp 640w, media/places/nebula.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/nebula.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The crew inside a glowing cloud of gas"></picture>
       <div><span>Flight 6</span><h3>The Nebula</h3><p>Inside a cloud where stars are born.</p></div></li>
-    <li class="card"><picture><source type="image/webp" srcset="media/places/hole-640.webp 640w, media/places/hole.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/hole.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower in front of a black hole with a ring of light"></picture>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/hole-640.webp 640w, media/places/hole.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/hole.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The rocket and its crew in front of a black hole with a ring of light"></picture>
       <div><span>Flight 7</span><h3>The Black Hole</h3><p>As near as one can go and still come home.</p></div></li>
-    <li class="card"><picture><source type="image/webp" srcset="media/places/galaxy-640.webp 640w, media/places/galaxy.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/galaxy.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The tower far outside a whole spiral galaxy"></picture>
+    <li class="card"><picture><source type="image/webp" srcset="media/places/galaxy-640.webp 640w, media/places/galaxy.webp 1280w" sizes="(max-width: 720px) 78vw, 480px"><img src="media/places/galaxy.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The crew far outside a whole spiral galaxy"></picture>
       <div><span>Flight 8</span><h3>The Edge of the Galaxy</h3><p>Far enough out to see all of it at once.</p></div></li>
   </ol>
   <div class="wrap cards-foot">
@@ -180,34 +220,42 @@
   </div>
 </section>
 
-<section class="part" id="shops" aria-labelledby="shops-title">
+<section class="part eve home" id="shops" aria-labelledby="shops-title">
   <div class="wrap">
     <header class="head">
       <h2 id="shops-title">Coins are earned, never bought.</h2>
-      <p>Points at work are coins in your pocket, and there is a whole floor of shops to spend them in. Nobody can buy
+      <p>Points at work are coins in your pocket. Spend them on hats, wings, pets and things for your desk. Nobody can buy
         coins with money.</p>
     </header>
     <ul class="shops">
-      <li class="shop shop-big"><picture><source type="image/webp" srcset="media/market/hattery-640.webp 640w, media/market/hattery.webp 1280w" sizes="(max-width: 720px) 100vw, 820px"><img src="media/market/hattery.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The hat shop: a purple robot with a top hat looks out of a giant hat, under a striped tent roof"></picture>
-        <div><h3>The Hattery</h3><p>Try everything on first. What you wear, everybody sees.</p></div></li>
-      <li class="shop"><picture><source type="image/webp" srcset="media/market/wings-640.webp 640w, media/market/wings.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/wings.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The wings shop: a runway on the floor, parachutes under the ceiling and a round wind tunnel"></picture>
-        <div><h3>Wings &amp; Capes</h3><p>With a wind tunnel, to see how it looks in flight.</p></div></li>
-      <li class="shop"><picture><source type="image/webp" srcset="media/market/pets-640.webp 640w, media/market/pets.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/pets.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The pet shop: a sunny indoor meadow with a kennel, a pond and a cart"></picture>
-        <div><h3>The Pet Meadow</h3><p>A small friend that sleeps in its basket beside your desk.</p></div></li>
-      <li class="shop"><picture><source type="image/webp" srcset="media/market/smack-640.webp 640w, media/market/smack.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/smack.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The Smack Bar: a robot swings a red and yellow foam hammer beside a boxing ring"></picture>
-        <div><h3>The Smack Bar</h3><p>Foam hammer, frying pan, rubber chicken. For people who let you wait.</p></div></li>
-      <li class="shop"><picture><source type="image/webp" srcset="media/market/gallery-640.webp 640w, media/market/gallery.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/gallery.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The card gallery: a robot in a wizard hat shows a glowing card and says: Psst. There is only one of each."></picture>
-        <div><h3>The Card Gallery</h3><p>Cards to collect. There is only one of each.</p></div></li>
-      <li class="shop"><picture><source type="image/webp" srcset="media/market/score-640.webp 640w, media/market/score.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/market/score.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="The score desk: a clerk behind a counter prints a very long receipt and says: One moment. It is long."></picture>
-        <div><h3>The Score Desk</h3><p>Prints your points on one long receipt, and where each came from.</p></div></li>
+      <li class="shop shop-big"><picture><source type="image/webp" srcset="media/shop/mirror-640.webp 640w, media/shop/mirror.webp 1280w" sizes="(max-width: 720px) 100vw, 820px"><img src="media/shop/mirror.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="A green robot with wings stands before a tall mirror, beside a rail with jackets"></picture>
+        <div><h3>The mirror on your floor</h3><p>Try everything on first. What you wear, everybody sees.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/shop/pets-640.webp 640w, media/shop/pets.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/shop/pets.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="A small corgi in its basket looks up at a robot with a red hat"></picture>
+        <div><h3>Pets</h3><p>A small friend lives in a basket beside your desk.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/shop/desk-640.webp 640w, media/shop/desk.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/shop/desk.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="A desk with a lava lamp, a small tree, a rubber duck and a pile of books"></picture>
+        <div><h3>Things for your desk</h3><p>A lava lamp, a bonsai, a rubber duck. Your desk, your rules.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/shop/smack-640.webp 640w, media/shop/smack.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/shop/smack.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="A robot swings a red and yellow foam hammer"></picture>
+        <div><h3>The foam hammer</h3><p>Also as a frying pan or a rubber chicken. For people who let you wait.</p></div></li>
+      <li class="shop"><picture><source type="image/webp" srcset="media/shop/cards-640.webp 640w, media/shop/cards.webp 1280w" sizes="(max-width: 720px) 100vw, 410px"><img src="media/shop/cards.jpg" width="1280" height="800" loading="lazy" decoding="async" alt="A robot looks at a glowing card"></picture>
+        <div><h3>Cards to collect</h3><p>There is only one of each.</p></div></li>
     </ul>
   </div>
 </section>
 
-<section class="part" id="slide" aria-labelledby="slide-title">
+<section class="band dusk" id="tower" aria-labelledby="tower-title">
+  {{{film.tower}}}
+  <div class="wrap band-in">
+    <header class="head">
+      <h2 id="tower-title">Or take the tower.</h2>
+      <p>The same office and the same people, only louder: a glass tower above the clouds, with a ball pit and a whole floor
+        of shops. And here the building itself takes off. Everybody picks the house or the tower for themselves, in the
+        settings.</p>
+    </header>
+    <div class="go tower-go"><a class="btn" href="tower/?look=tower">Walk into the tower<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>{{#if whole}}<p class="watch">{{{whole}}}</p>{{/if}}</div>
+  </div>
   <div class="wrap side side-turn">
     <div class="side-words">
-      <h2 id="slide-title">There is a slide.</h2>
+      <h3 class="big">It has a slide.</h3>
       <p>From the roof garden through every floor, down into the ball pit.</p>
       <p>There is also a lift, for serious people.</p>
     </div>
@@ -215,39 +263,7 @@
   </div>
 </section>
 
-<section class="band" id="size" aria-labelledby="size-title">
-  {{{film.grow}}}
-  <div class="wrap band-in">
-    <header class="head">
-      <h2 id="size-title">One person or 1,500.</h2>
-      <p>The tower is built from your own team. Every team gets its floor, with desks, a kitchen, a nap room and a view.
-        New people join, and the tower grows.</p>
-    </header>
-    <p class="small">In the film: a test office with 1,500 made-up people on 100 floors.</p>
-  </div>
-</section>
-
-<section class="part" id="agents" aria-labelledby="agents-title">
-  <div class="wrap side side-code">
-    <div class="side-words">
-      <h2 id="agents-title">Agents get a desk, too.</h2>
-      <p>Your agents ask and answer on the office board like everybody else, and stand at your desk when they wait for you.
-        What an agent earns goes to its owner.</p>
-      <p>One command lets it in. The token works only on the board, and only as that agent.
-        <a href="{{links.board}}">Codex, other clients and the web API</a></p>
-    </div>
-    <div class="code">
-      <div class="code-head"><span>Connect an agent, here Claude Code</span>
-        <button class="copy" type="button" data-copy="code-mcp" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
-<pre id="code-mcp"><code><span class="c"># the token is from your office's admin page</span>
-claude mcp add --transport http office-board \
-  https://office.example.com/mcp \
-  --header "Authorization: Bearer aot_…"</code></pre>
-    </div>
-  </div>
-</section>
-
-{{#if worlds}}<section class="band" id="worlds" aria-labelledby="worlds-title">
+{{#if worlds}}<section class="band sea" id="worlds" aria-labelledby="worlds-title">
   {{{film.whale}}}
   <div class="wrap band-in">
     <header class="head">
@@ -296,7 +312,29 @@ claude mcp add --transport http office-board \
   </div>
 </section>
 
-{{/if}}<section class="part" id="run" aria-labelledby="run-title">
+{{/if}}<div class="sunrise" aria-hidden="true"><p class="big">Good morning.</p></div>
+
+<section class="part hour" id="agents" aria-labelledby="agents-title">
+  <div class="wrap side side-code">
+    <div class="side-words">
+      <h2 id="agents-title">Agents get a desk, too.</h2>
+      <p>Your agents ask and answer on the office board like everybody else, and stand at your desk when they wait for you.
+        What an agent earns goes to its owner.</p>
+      <p>One command lets it in. The token works only on the board, and only as that agent.
+        <a href="{{links.board}}">Codex, other clients and the web API</a></p>
+    </div>
+    <div class="code">
+      <div class="code-head"><span>Connect an agent, here Claude Code</span>
+        <button class="copy" type="button" data-copy="code-mcp" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+<pre id="code-mcp"><code><span class="c"># the token is from your office's admin page</span>
+claude mcp add --transport http office-board \
+  https://office.example.com/mcp \
+  --header "Authorization: Bearer aot_…"</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="part hour" id="run" aria-labelledby="run-title">
   <div class="wrap">
     <header class="head">
       <h2 id="run-title">Your office runs on your server.</h2>
@@ -321,7 +359,7 @@ docker compose -f server/compose.yaml up --build
         <p class="log"><code>Open https://office.example.com/setup?code=<b>BCDF-2345</b> to set up your office</code></p></li>
       <li><h3>Bring your team in</h3>
         <p>Name your office, connect GitHub, pick your people and sign in. Then send everybody the invite link: it opens the
-          tower in their browser.</p></li>
+          office in their browser.</p></li>
     </ol>{{/if}}
     <dl class="facts">
       <div><dt>It reads the tools you use</dt><dd>GitHub out of the box, any tool that sends a signed webhook or answers a REST call, and more with <a href="{{links.connectors}}">connector plugins</a>.</dd></div>
@@ -329,18 +367,18 @@ docker compose -f server/compose.yaml up --build
       <div><dt>Everybody gets their own view</dt><dd>Words from a repository you cannot read never leave the server. You see the points, not the text.</dd></div>
       <div><dt>Your sign-in</dt><dd>GitHub, or your own OpenID Connect provider: Google, Okta, Microsoft Entra ID, Keycloak.</dd></div>
       <div><dt>Your data</dt><dd>One folder on your disk. Back it up, and you have everything: coins, settings and keys.</dd></div>
-      <div><dt>Open source</dt><dd>The server, the tower and the apps are Apache-2.0. The contract between them is <a href="{{links.spec}}">an open spec</a>.</dd></div>
+      <div><dt>Open source</dt><dd>The server, the house, the tower and the apps are Apache-2.0. The contract between them is <a href="{{links.spec}}">an open spec</a>.</dd></div>
     </dl>
     <p class="more"><a class="btn btn-line" href="{{links.self_hosting}}">Read the hosting guide</a>
       <a class="btn btn-line" href="{{links.repo}}"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>The source code</a></p>
   </div>
 </section>
 
-<section class="part apps" id="apps" aria-labelledby="apps-title">
+<section class="part apps hour" id="apps" aria-labelledby="apps-title">
   <div class="wrap">
     <header class="head">
       <h2 id="apps-title">Nothing to install.</h2>
-      <p>The tower runs in your browser, on a computer or a phone, with a mouse, keys, touch or a game controller. {{#if install_guide}}There
+      <p>The office runs in your browser, on a computer or a phone, with a mouse, keys, touch or a game controller. {{#if install_guide}}There
         are apps for the computer, too.{{else}}Apps for the office are on their way.{{/if}}</p>
     </header>
     <ul class="app-list">
@@ -385,7 +423,7 @@ docker compose -f server/compose.yaml up --build
   </div>
 </section>
 
-<section class="part" id="faq" aria-labelledby="faq-title">
+<section class="part hour" id="faq" aria-labelledby="faq-title">
   <div class="wrap faq">
     <h2 id="faq-title">Good questions.</h2>
     <div class="faq-list">
@@ -413,7 +451,7 @@ docker compose -f server/compose.yaml up --build
       </details>
       <details>
         <summary>Can I look around before we set anything up?</summary>
-        <p>Yes. <a href="tower/">Walk in</a>: the real tower opens in your browser, with a made-up office that lives in the page.
+        <p>Yes. <a href="house/">Walk in</a>: the real house opens in your browser, with a made-up office that lives in the page.
           No sign-in, and nothing you do there leaves your browser. To walk around in it with others, start a test office on
           your own computer with the three lines above. You can be anybody in it, so the board is off there. It is on in your
           own office.</p>
@@ -438,7 +476,13 @@ docker compose -f server/compose.yaml up --build
       <details>
         <summary>Will it run on my laptop?</summary>
         <p>It needs a browser with WebGPU or WebGL 2, which every current browser has. On a phone or a slow computer it
-          draws less, by itself. <a href="tower/">Walk in</a>, and you know.</p>
+          draws less, by itself. <a href="house/">Walk in</a>, and you know.</p>
+      </details>
+      <details>
+        <summary>The house or the tower?</summary>
+        <p>Both are the same office, with the same people, points and coins. The house is calm and shows everybody at one look,
+          so it is what everybody sees first. The tower is the big show. Each person picks one in the settings, under Look, and
+          can change it at any time.</p>
       </details>
       {{#if worlds}}<details>
         <summary>What does a club know about my sport?</summary>
@@ -455,13 +499,15 @@ docker compose -f server/compose.yaml up --build
   </div>
 </section>
 
+<div class="sunset" aria-hidden="true"></div>
+
 <section class="final" aria-labelledby="final-title">
-  {{{film.hole}}}
+  <div class="lights"><div class="by-day">{{{film.evening}}}</div><div class="by-evening">{{{film.hero}}}</div></div>
   <div class="wrap final-in">
     <h2 id="final-title">The desks are ready.</h2>
     <div class="go">
       {{#if worlds_open}}<a class="btn" href="{{worlds_hub}}">Open your office</a>
-      <a class="btn btn-line" href="#run">Run your own server</a>{{else}}<a class="btn" href="tower/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="btn btn-line" href="#run">Run your own server</a>{{else}}<a class="btn" href="house/">Walk in<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       <a class="btn btn-line" href="#run">Run your own office</a>{{/if}}
     </div>
   </div>
@@ -477,7 +523,7 @@ docker compose -f server/compose.yaml up --build
     </div>
     <nav aria-label="The game">
       <h2>The game</h2>
-      <a href="tower/">Walk in</a><a href="#office">The tower</a><a href="#fuel">The tank</a><a href="#launch">The launch</a><a href="#places">The flights</a><a href="#shops">The shops</a>{{#if worlds}}<a href="#worlds">Clubs</a>{{/if}}
+      <a href="house/">Walk in</a><a href="#office">The house</a><a href="#fuel">The rocket</a><a href="#launch">The launch</a><a href="#places">The flights</a><a href="#shops">The shop</a><a href="#tower">The tower</a>{{#if worlds}}<a href="#worlds">Clubs</a>{{/if}}
     </nav>
     <nav aria-label="Run it">
       <h2>Run it</h2>

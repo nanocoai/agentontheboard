@@ -47,7 +47,7 @@ export type WorldBuild = PlayBuild;
 export type WorldManifest = PlayManifest;
 
 /** The pages in the log's words, and what a link to each of them says. */
-const NAMES: Record<WorldPage, string> = { tower: 'the Tower', padel: 'the padel club\'s page', soccer: 'the soccer club\'s page', class: 'the page for a class' };
+const NAMES: Record<WorldPage, string> = { tower: 'the office\'s page', padel: 'the padel club\'s page', soccer: 'the soccer club\'s page', class: 'the page for a class' };
 const OPEN: Record<WorldPage, string> = { tower: 'Open the office', padel: 'Open the club', soccer: 'Open the club', class: 'Open the classroom' };
 
 /** Every file under `root`, by its path, sorted; no deeper than a path may be. (A link counts as what it leads to.) */

@@ -173,7 +173,7 @@ export class Robot {
     this.bone = Object.fromEntries(bones.map(b => [b.name, b]))
     const body = this.bone.body; let at = [0, 0, 0]; for (let i = model.bones.findIndex(b => b.name === 'body'); i >= 0; i = model.bones[i].up) at = at.map((v, k) => v + model.bones[i].at[k])
     const feeler = this.feeler = new T.Bone(); feeler.name = 'feeler'; feeler.position.set(...model.root.map((v, k) => v - at[k])); body.add(feeler); bones.push(feeler)
-    const mesh = this.mesh = new T.SkinnedMesh(model.g, model.material); mesh.castShadow = true; mesh.layers.enable(MOVES); mesh.add(bones[model.bones.findIndex(b => b.up < 0)]); mesh.bind(new T.Skeleton(bones))
+    const mesh = this.mesh = new T.SkinnedMesh(model.g, model.material); mesh.castShadow = true; mesh.layers.enable(MOVES); mesh.add(bones[model.bones.findIndex(b => b.up < 0)]); mesh.bind(new T.Skeleton(bones)); mesh.boundingSphere = model.g.boundingSphere.clone()
     this.bones = bones; this.group.add(mesh)
     const face = this.face = new T.Mesh(model.f, kit.face); face.renderOrder = 3; body.add(face); face.plate = model.plate
     face.feel = [0, 1, 2, 3].map(() => new T.Vector4()); const c = model.colours, lin = h => { const k = new T.Color(h); return new T.Vector3(k.r, k.g, k.b) }
@@ -231,7 +231,7 @@ export class Pet {
   constructor(kit, model, id) {
     Object.assign(this, { kit, model, id, moves: kit.moves[model.set], clips: [], aim: null, turned: [0, 0], glad: 0 }); this.time = ++born * 2.3; this.seed = born * 1.618
     this.group = new T.Group(); this.group.name = id; const bones = this.bones = model.bones.map(b => { const o = new T.Bone(); o.name = b.name; o.position.set(...b.at); return o }); model.bones.forEach((b, i) => { if (b.up >= 0) bones[b.up].add(bones[i]) }); this.bone = Object.fromEntries(bones.map(b => [b.name, b]))
-    const mesh = this.mesh = new T.SkinnedMesh(model.g, model.material); mesh.castShadow = true; mesh.layers.enable(MOVES); mesh.add(bones[model.bones.findIndex(b => b.up < 0)]); mesh.bind(new T.Skeleton(bones)); this.group.add(mesh); this.play('idle', { fade: 0 })
+    const mesh = this.mesh = new T.SkinnedMesh(model.g, model.material); mesh.castShadow = true; mesh.layers.enable(MOVES); mesh.add(bones[model.bones.findIndex(b => b.up < 0)]); mesh.bind(new T.Skeleton(bones)); mesh.boundingSphere = model.g.boundingSphere?.clone() ?? null; this.group.add(mesh); this.play('idle', { fade: 0 })
   }
   get at() { return this.group.position }
   get doing() { return this.clips.at(-1).name }

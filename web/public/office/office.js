@@ -2,10 +2,9 @@
 // The world as the screens see it (web/DESIGN.md): where one is, what one can do right here, going somewhere, buying, wearing,
 // saying hello. The screens never touch the 3D world themselves, and the world knows nothing about buttons and panels.
 import * as T from 'three/webgpu'
-import { FH, MID, WALK, gateAngle, postAt } from './plan.js'
+import { FH, MID, OPEN, WALK, gateAngle, postAt } from './plan.js'
 import { DESKS, LOBBY, MARKET } from './plan-feed.js'
-import { inTower, turnInTower } from './things.js'
-import { OPEN } from './me.js'
+import { inTower, turnInTower } from './where.js'
 const { sin, cos, atan2, hypot, abs, max, min, PI, floor } = Math, wrap = a => a - floor(a / (PI * 2) + 0.5) * PI * 2, V = new T.Vector3()
 export class Office {
   constructor(stage, link = null, waits = null) { Object.assign(this, { stage, link, waits, ears: new Map(), near: null, trying: null, wait: 0, more: [], screens: null }); waits?.on('change', () => this.line()); this.line() }
@@ -94,7 +93,7 @@ export class Office {
   }
   // ---- what one can buy and wear
   worn() { return this.link?.person(this.me)?.avatar?.worn ?? {} }
-  dress() { const { mine } = this.stage.people; if (!mine) return; mine.worn = { ...this.worn(), ...(this.trying ? { [this.trying.slot]: this.trying.id } : {}) }; mine.pet_ = this.trying?.tab === 'pets' ? this.trying.id : this.link?.person(this.me)?.avatar?.companion ?? null }
+  dress() { const { mine } = this.stage.people; if (!mine) return; mine.worn = { ...this.worn(), ...(this.trying ? { [this.trying.slot]: this.trying.id } : {}) }; mine.pet_ = this.trying?.tab === 'pets' ? this.trying.id : this.worn().pet ?? this.link?.person(this.me)?.avatar?.companion ?? null }
   try(item) { this.trying = item ?? null; this.dress(); this.link?.shopping?.(!!item, item?.id); this.tell('trying', this.trying) }
   async act(type, fields) { const r = await this.link.act(type, fields); if (!r.ok) this.stage.noise?.no?.(); return r }
   async buy(item) { const r = await this.act('buy', { item: item.id ?? item }); if (r.ok) { this.try(null); this.tell('bought', item); this.stage.market?.bought?.(item) } return r }

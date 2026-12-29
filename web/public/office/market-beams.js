@@ -9,7 +9,7 @@ import { uniform } from '../engine/uniform.js'
 import { squash } from '../engine/light.js'
 import { phone } from '../engine/load.js'
 import { Herd, Stock } from './herd.js'
-import { MIRROR } from './tower.js'
+import { MIRROR } from './many.js'
 const TAU = Math.PI * 2, DOWN = new T.Vector3(0, -1, 0), D = new T.Vector3(), Q = new T.Quaternion(), SPIN = new T.Quaternion(), Z = new T.Vector3(0, 0, 1), C = new T.Color(), lin = new Map()
 const colours = c => typeof c === 'string' ? lin.get(c) ?? (lin.set(c, C.set(c).toArray()), lin.get(c)) : c
 // corners: position = (u along or outwards, v around or across, number), normal.w = what it is

@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: Apache-2.0
+// You, in the house: one of the office robots. It walks around the tables, sits down wherever there is a seat, and takes the lift.
+// Other parts of the office know it as they know the one in the Tower (office/me.js), so it has the same names for the same things.
+//   mode: 'walk' | 'sit' | 'path' (two steps from a chair) | 'trip' (on its own way, also with the lift)
+import * as T from 'three/webgpu'
+import { MIRROR_AT, RISE, X0, X1, Z0, Z1, hardOf } from './plan.js'
+import { DECK, OUT } from './ways.js'
+const { sin, atan2, hypot, max, min, PI, floor, round, exp } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, clamp = (x, a, b) => max(a, min(b, x)), smooth = t => t * t * (3 - 2 * t)
+const WIDE = 0.34, FALL = 15.7
+const lists = {}, hard = kind => lists[kind] ??= hardOf(kind)
+export class Me {
+  constructor(stage, id, f) {
+    const house = stage.house; Object.assign(this, { stage, house, tower: house, floors: house.floors, pos: new T.Vector3(), v: [0, 0], turn: 0, mode: 'walk', jump: 0, rise: 0, speed: 0, real: 0, steps: 0, busy: 0, act: null, press: 0, flies: false, load: null, trip: null, up: 0 })
+    const r = this.robot = stage.kit.make(id); stage.scene.add(r.group); r.group.traverse(o => o.layers.enable(6))
+    // what others hide when somebody wears something on their back: here nobody flies, so there is nothing
+    this.pack = new T.Group(); this.back = { group: new T.Group(), update() {} }; this.at(f, ...OUT, PI / 2); this.feel('happy')
+  }
+  feel(m, long) { this.robot.feel(m, long) }
+  room(f) { return this.house.byFloor[clamp(f, 0, this.floors)][0] }
+  kind(f) { return this.room(f).kind }
+  /** Stand on floor f at x, z. */
+  at(f, x, z, turn = 0) { Object.assign(this, { floor: clamp(f, 0, this.floors), turn, v: [0, 0], speed: 0, real: 0, mode: 'walk', jump: 0, rise: 0, rides: false }); this.trip?.drop?.(); this.trip = null; this.pos.set(x, this.floor * RISE, z); this.on = this.inRoom = this.room(this.floor); this.up = this.ground(x, z); this.robot.place(x, z, turn, this.high(this.floor) + this.up); return this }
+  // how high the boards of a floor are in the picture (the floors over an open one hang higher); f may lie between two floors
+  high(f, y = f * RISE) { return y + this.house.raised(f) }
+  // ---- where one may stand
+  /** Pushes a point that is `wide` wide out of everything that is hard on floor f. */
+  settle(f, x, z, wide = WIDE) {
+    for (let k = 0; k < 3; k++) {
+      let hit = false; x = clamp(x, X0 + wide, X1 - 0.12 - wide); z = clamp(z, Z0 + wide, Z1 - 0.3 - wide)
+      for (const [x0, z0, x1, z1] of hard(this.stage.desk?.map(this.room(f)) ?? this.kind(f))) {
+        if (x <= x0 - wide || x >= x1 + wide || z <= z0 - wide || z >= z1 + wide) continue; const dx = x - clamp(x, x0, x1), dz = z - clamp(z, z0, z1), d = hypot(dx, dz); if (d >= wide) continue; hit = true
+        if (d > 1e-4) { x += dx / d * (wide - d); z += dz / d * (wide - d); continue } const a = [x - x0, x1 - x, z - z0, z1 - z], i = a.indexOf(min(...a)); if (i === 0) x = x0 - wide; else if (i === 1) x = x1 + wide; else if (i === 2) z = z0 - wide; else z = z1 + wide
+      } if (!hit) break
+    } return [x, z]
+  }
+  free(f, x, z, wide = 0.27) { return this.settle(f, x, z, wide) }
+  // the round step before the mirror, and the boards of the roof
+  ground(x, z) { return this.kind(this.floor) === 'roof' ? DECK : hypot(x - MIRROR_AT.x, z - MIRROR_AT.z) < MIRROR_AT.r ? 0.08 : 0 }
+  // ---- walking. go: which way, x and z of the world, 0 to 1 long
+  walk(dt, go, run) {
+    const { pos, robot: r } = this, l = hypot(...go), fast = run ? 5.2 : 2.7, k = 1 - exp(-dt * (l > 0.05 ? 9 : 12)); this.v[0] += (go[0] * fast - this.v[0]) * k; this.v[1] += (go[1] * fast - this.v[1]) * k; const s = this.speed = hypot(...this.v)
+    if (s > 0.02) {
+      let x = pos.x + this.v[0] * dt, z = pos.z + this.v[1] * dt, tight = false
+      for (const p of this.stage.people.all) { if (p.floor !== this.floor || p.you || p.lift !== undefined || p.spot?.lie) continue; const dx = x - p.at.x, dz = z - p.at.z, d = hypot(dx, dz), room = p.sits ? 0.58 : 0.8 * (1 - 0.44 * this.press); if (d < room && d > 1e-3) { tight ||= !p.sits; x = p.at.x + dx / d * room; z = p.at.z + dz / d * room } }
+      const [a, b] = this.settle(this.floor, x, z), real = this.real = hypot(a - pos.x, b - pos.z) / max(dt, 1e-4); this.press = clamp(this.press + (tight && real < s * 0.4 ? dt * 2.4 : -dt * 1.6), 0, 1) // (between two colleagues one squeezes through)
+      pos.x = a; pos.z = b; if (l > 0.05) this.turn += wrap(atan2(this.v[0], this.v[1]) - this.turn) * (1 - exp(-dt * 11)); this.steps += min(s, real) * dt; if (this.steps > 0.74) { this.steps = 0; this.stage.noise?.step(this) }
+    } else this.real = 0
+    if (this.jump > 0 || this.rise) { this.rise -= FALL * dt; this.jump = max(0, this.jump + this.rise * dt); if (!this.jump) { this.rise = 0; r.hop(-0.7); this.stage.noise?.land(this) } }
+    if (this.busy > 0) this.busy -= dt; else this.act = null
+    if (!(this.busy > 0)) { if (s > 0.35 && this.real > 0.15) r.play(this.load ? 'smackwalk' : 'walk', { speed: clamp(s / 1.75, 0.6, 2.4) }); else r.play(this.load ? 'pongready' : 'idle') }
+    this.up += (this.ground(pos.x, pos.z) - this.up) * (1 - exp(-dt * 13)); r.tiltTo = clamp(wrap(atan2(this.v[0], this.v[1]) - this.turn) * -0.12, -0.12, 0.12) * (s > 0.5 ? 1 : 0); this.show(pos.y + this.jump + this.up)
+  }
+  show(y) { const { robot: r, pos } = this; r.at.set(pos.x, y + this.house.raised(this.trip && this.rides ? this.trip.floor : this.floor), pos.z); r.group.rotation.set(0, this.turn, 0) }
+  hop() { if (this.jump || this.mode !== 'walk') return; this.rise = 4.2; this.jump = 0.001; this.robot.hop(0.6); this.stage.noise?.hop(this) }
+  // ---- on a chair. how: what it does there
+  sit(at, turn, how = 'type') { this.mode = 'sit'; this.chair = { at: at.clone(), turn, how, from: this.pos.clone(), t: 0 }; this.v = [0, 0]; this.speed = this.real = 0; this.jump = this.rise = 0; this.robot.hop(0.5); this.feel(how === 'type' ? 'happy' : 'content', 3); this.stage.noise?.hop(this) }
+  work(dt) {
+    const c = this.chair, { robot: r, pos } = this, was = c.t; c.t = min(1, c.t + dt / 0.55); const k = smooth(c.t); this.turn += wrap(c.turn - this.turn) * (1 - exp(-dt * 9)); pos.set(c.from.x + (c.at.x - c.from.x) * k, this.floor * RISE, c.from.z + (c.at.z - c.from.z) * k); r.tiltTo = 0; this.show(c.from.y + (c.at.y - c.from.y) * k + sin(c.t * PI) * 0.32)
+    if (was < 1 && c.t >= 1) { r.hop(-0.7); this.stage.noise?.land(this) } if (this.busy > 0) this.busy -= dt; else { this.act = null; r.play(c.t < 0.7 ? 'idle' : c.how, { speed: c.how === 'type' ? 1 : 0.8, fade: 0.2 }) }
+  }
+  // (up from a desk: one step back, behind the chair, and it still looks at its desk)
+  stand() { const c = this.chair, desk = c.how === 'type', [x, z] = this.settle(this.floor, c.from.x, desk ? min(c.from.z, c.at.z - 0.98) : c.from.z); this.path = { from: [this.pos.x, this.pos.z], to: [x, z], t: 0, long: desk ? 0.6 : 0.45, back: desk }; this.mode = 'path'; this.robot.hop(0.6); this.stage.noise?.hop(this) }
+  follow(dt) { const p = this.path, { pos, robot: r } = this; p.t = min(1, p.t + dt / p.long); const x = p.from[0] + (p.to[0] - p.from[0]) * p.t, z = p.from[1] + (p.to[1] - p.from[1]) * p.t; if (!p.back && hypot(p.to[0] - p.from[0], p.to[1] - p.from[1]) > 0.1) this.turn += wrap(atan2(p.to[0] - p.from[0], p.to[1] - p.from[1]) - this.turn) * (1 - exp(-dt * 9)); pos.set(x, this.floor * RISE, z); r.play('walk', { speed: 1.5 }); this.up = this.ground(x, z); this.show(pos.y + this.up + sin(p.t * PI) * 0.2); if (p.t >= 1) { this.mode = 'walk'; this.v = [0, 0] } }
+  // ---- on its own way (ways.js): around the tables, with the lift from floor to floor. True: it is there
+  go(way, to) { this.trip?.drop?.(); Object.assign(this, { trip: way, to, mode: 'trip', jump: 0, rise: 0, rides: false }) }
+  journey(dt) {
+    const t = this.trip, { pos, robot: r } = this, was = this.floor; t.step(dt); pos.copy(t.at); if (t.turn !== null) this.turn = t.turn; this.rides = ['in', 'ride', 'out'].includes(t.leg); this.floor = clamp(round(t.floor), 0, this.floors); this.on = this.inRoom = this.room(this.floor); this.speed = this.real = t.v; r.tiltTo = 0; if (was !== this.floor) this.up = this.ground(pos.x, pos.z)
+    const walks = t.how === 'walk' && t.v > 0.1; if (this.busy > 0) this.busy -= dt; else this.act = null; if (walks) { this.busy = 0; r.play(t.v > 3.4 ? 'run' : 'walk', { speed: clamp(t.v / (t.v > 3.4 ? 3.4 : 1.75), 0.6, 2.2), fade: 0.14 }); this.steps += t.v * dt; if (this.steps > 0.74) { this.steps = 0; this.stage.noise?.step(this) } } else if (!(this.busy > 0)) r.play('idle')
+    this.show(pos.y); if (!t.over) return false; const { to } = this; this.trip = null; this.rides = false; this.mode = 'walk'; this.v = [0, 0]; this.floor = to.floor; pos.y = to.floor * RISE; const [x, z] = this.settle(to.floor, pos.x, pos.z); pos.x = x; pos.z = z; this.on = this.inRoom = this.room(to.floor); this.up = this.ground(x, z); this.face = to.turn ?? this.turn; return true
+  }
+  /** Stops where it is. In the lift it cannot: it gets out first. */
+  halt() { if (this.mode !== 'trip' || this.rides) return false; this.trip?.drop?.(); this.trip = null; this.mode = 'walk'; this.v = [0, 0]; const [x, z] = this.settle(this.floor, this.pos.x, this.pos.z); this.pos.set(x, this.floor * RISE, z); this.up = this.ground(x, z); return true }
+}
+export { clamp, wrap }

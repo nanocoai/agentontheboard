@@ -3,7 +3,7 @@
 // the fuel that rises, now and then the whole tower from outside; and whoever just finished something is on the screen first.
 import * as T from 'three/webgpu'
 import { FH, VOID, bridgeAngle } from './plan.js'
-import { pipeAngle } from './tank.js'
+import { pipeAngle } from './where.js'
 const { sin, cos, atan2, hypot, abs, min, max, round, random, PI, floor } = Math, TAU = PI * 2, wrap = a => a - TAU * round(a / TAU), smooth = t => { t = max(0, min(1, t)); return t * t * (3 - 2 * t) }, mix = (a, b, k) => a + (b - a) * k, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), on = (al, r, y) => V(-cos(al) * r, y, -sin(al) * r)
 // from where one looks at somebody: turned away from their face, how far, how high. At a desk past the glass screen
 const DESK = [[0.84, 2.45, 1.52], [-0.84, 2.45, 1.52], [1.08, 2.35, 1.5], [-1.08, 2.35, 1.5], [1.4, 2.4, 1.6], [-1.4, 2.4, 1.6], [0.4, 2.9, 2.15], [-0.4, 2.9, 2.15]], STANDS = [[0.45, 2.7, 1.5], [-0.45, 2.7, 1.5], [0.2, 3.1, 1.7], [-0.2, 3.1, 1.7], [0.9, 2.7, 1.6], [-0.9, 2.7, 1.6]]

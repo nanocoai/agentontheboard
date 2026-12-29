@@ -48,11 +48,13 @@ export class Journey {
   prepare(number = this.number) {
     this.number = number; if (this.making?.number === number) return this.making; if (this.ready) return Promise.resolve()
     const last = this.making, work = (async () => {
-      try { await last } catch {} if (this.number !== number || this.ready) return; this.tidy(); const { get } = await import('./far.js'); this.home ??= await get(this, 1); if (this.number !== number) return
+      try { await last } catch {} if (this.number !== number || this.ready) return; this.tidy(); const { get } = await import('./far.js'); if (this.homeFor(number)) this.home ??= await get(this, 1); if (this.number !== number) return
       const there = number === 1 ? this.home : await get(this, number); if (this.number === number) { this.tidy(); this.there = there; this.missed = 0 } else if (there !== this.home) there.dispose() // by now somebody wants another flight
     })()
     const over = e => { if (this.making === work) this.making = null; if (e) { console.error(e); this.wait = 5 * 2 ** Math.min(6, this.missed++) } }; work.number = number; work.then(() => over(), over); return this.making = work
   }
+  // does this place need the one that is home? (Here always: one sees it on the way.)
+  homeFor() { return true }
   // the place of another flight is of no use any more: the graphics card gets its room back
   tidy() { const { there } = this; if (!there || this.ready) return; this.there = null; if (there !== this.home) there.dispose() }
   get ready() { return !!this.there && this.there.number === this.number }

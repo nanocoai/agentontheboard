@@ -4,6 +4,7 @@
 //   smacks.tap(p, q)            p (one of people.all) swings what they carry, and it lands on q
 //   smacks.came(p, q)           the same, for a colleague whose move comes over the line: their arm moves already
 //   smacks.update(dt)           once in every frame
+import { SHOULDER, grip } from './grip.js'
 export const FREE = 'smack-keyboard' // what everybody has from the start
 // up: how high they jump; flat: first pressed together, then up; dizzy: so many seconds sparks circle the head
 export const DOES = {
@@ -15,7 +16,7 @@ export const DOES = {
 }
 export const LATE = ['Still here…', 'Knock, knock!', 'Hello? Anybody home?', 'Psst! Your answer?']
 const AGAIN = 300, REST = 40, CALM = 2.5, REACH = 2.4 // seconds until the same one taps me again; between two; before the first; metres
-const GROWS = 0.85, { sin, cos, PI } = Math
+const GROWS = 0.85, { sin, cos, PI, max, min } = Math, smooth = t => t * t * (3 - 2 * t)
 // the thing somebody carries: their own when this page has a shape for it, else the one everybody has
 export const carried = (worn, props) => { const id = worn?.smack; return id && props?.[id] ? id : FREE }
 // who of those at my desk may tap me now: the first one whose time is over, who stands there and did not do it lately
@@ -25,12 +26,17 @@ export class Smacks {
   what(p) { const { kit, office } = this.stage; return carried(p.you ? office?.worn() : p.worn, kit.props) }
   body(p) { return p.you ? this.stage.game.me.robot : p.robot }
   after(wait, then) { this.soon.push({ at: this.t + wait, then }) }
-  // into the hand for as long as the arm swings. As in a cartoon it is nearly twice as big when it lands
-  hold(p, long) {
-    const hand = this.body(p)?.bone?.hand; if (!hand) return; const what = this.what(p); let m = this.pool.find(m => m.what === what && !m.visible); if (!m) { m = this.stage.kit.thing(what); m.what = what; this.pool.push(m) }
-    hand.add(m); m.visible = true; m.scale.setScalar(1); const swing = { m, t: 0, hit: long - 0.89 }; this.swings.push(swing); this.after(long, () => { m.visible = false; m.removeFromParent(); this.swings.splice(this.swings.indexOf(swing), 1) })
+  // into the hand for as long as the arm swings. As in a cartoon it is nearly twice as big when it lands. leans: a visitor turns a shoulder forward
+  hold(p, long, leans = false) {
+    const r = this.body(p), hand = r?.bone?.hand; if (!hand) return; const what = this.what(p); let m = this.pool.find(m => m.what === what && !m.visible); if (!m) { m = this.stage.kit.thing(what); m.what = what; this.pool.push(m) }
+    hand.add(m); m.quaternion.fromArray(grip(what)); m.visible = true; m.scale.setScalar(1); const swing = { m, t: 0, hit: long - 0.89, long, r: leans && r.group ? r : null }; this.swings.push(swing); this.after(long, () => { this.lean(swing, 0); m.visible = false; m.removeFromParent(); this.swings.splice(this.swings.indexOf(swing), 1) })
   }
-  tap(p, q, { speed = 1.15 } = {}) { this.body(p)?.play('smack', { loop: false, then: p.you ? 'idle' : p.clip, again: true, speed, fade: 0.08 }); this.hold(p, 1.45); this.after(0.56, () => this.land(p, q)) }
+  tap(p, q, { speed = 1.15 } = {}) {
+    if (p.you) { const { game } = this.stage, { me } = game, turn = me.turn, to = me.turn = turn - SHOULDER; if (game.come > 0) game.come = 0 /* it would turn me back */; this.after(1.3, () => { if (me.turn === to) me.turn = turn }) }
+    this.body(p)?.play('smack', { loop: false, then: p.you ? 'idle' : p.clip, again: true, speed, fade: 0.08 }); this.hold(p, 1.45, !p.you); this.after(0.56, () => this.land(p, q))
+  }
+  // (their own way to look may be written anew in every picture, or stay as it was for a long time)
+  lean(w, k) { if (!w.r) return; const g = w.r.group.rotation; if (g.y !== w.now) w.turn = g.y; g.y = w.now = w.turn - SHOULDER * k }
   came(p, q) { this.hold(p, 1.3); this.after(0.42, () => this.land(p, q)) }
   land(p, q) {
     const { noise, bits, names, game } = this.stage, what = this.what(p), d = DOES[what] ?? DOES['smack-chicken'], r = this.body(q), at = q.you ? game.me.pos : q.at; noise?.smack?.(what, at); r?.feel?.('surprised', 2.6)
@@ -40,7 +46,7 @@ export class Smacks {
   }
   update(dt) {
     this.t += dt; if (this.soon.length) { const now = this.soon.filter(s => s.at <= this.t); if (now.length) { this.soon = this.soon.filter(s => s.at > this.t); for (const s of now) s.then() } }
-    for (const w of this.swings) { w.t += dt; const k = w.t < w.hit ? w.t / w.hit : Math.max(0, 1 - (w.t - w.hit) / 0.5); w.m.scale.setScalar(1 + GROWS * k * k * (3 - 2 * k)) }
+    for (const w of this.swings) { w.t += dt; const k = w.t < w.hit ? w.t / w.hit : Math.max(0, 1 - (w.t - w.hit) / 0.5); w.m.scale.setScalar(1 + GROWS * k * k * (3 - 2 * k)); this.lean(w, smooth(max(0, min(1, w.t / 0.3, (w.long - w.t) / 0.35)))) }
     // sparks around a head that heard the pan
     if (this.dizzy.length) { const { bits, names, game } = this.stage; this.dizzy = this.dizzy.filter(d => (d.t += dt) < d.long); for (const { q, t, long } of this.dizzy) { const top = names.top(q, this.v ??= game.me.pos.clone()), w = 0.3 * Math.min(1, (long - t) * 3, t * 5); for (let i = 0; i < 3; i++) { const a = t * 6.4 + i / 3 * PI * 2; bits?.trail({ x: top.x + cos(a) * w, y: top.y - 0.06 + sin(a * 2) * 0.03, z: top.z + sin(a) * w }, i ? '#ffd84a' : '#ffffff', 0.07, 0.26) } } }
     this.wait(dt)

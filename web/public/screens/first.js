@@ -8,6 +8,7 @@ import { calm, draw, fill, h, icon, line, move } from './dom.js'
 import { doors, outside } from './doors.js'
 import { Panel } from './panel.js'
 import { flightOf } from './flight.js'
+import { inHouse, words as looks } from './looks.js'
 import { stalls } from './sums.js'
 import { count, num } from './words.js'
 const AWAKE = { working: 0, around: 1 }
@@ -30,9 +31,9 @@ function words(s, t) {
   const { link, folk, office } = s, coins = link.coins, door = doors(link), fuel = link.feed.flight; return {
     desk: { sign: 'desk', title: 'Find your desk', say: s.input === 'touch' ? 'Tap here: your robot knows the way' : 'Press here: your robot knows the way', go: () => office.go('desk') },
     hello: () => ({ sign: 'hello', title: link.can('hello') && folk.fresh(t.who) ? line`Say hello to ${folk.name(t.who)}` : office.wave && folk.sees(t.who) ? line`Wave to ${folk.name(t.who)}` : line`Meet ${folk.name(t.who)}`, say: folk.awake(t.who.id) ? 'They are here right now' : 'Have a look at who works here', go: () => folk.awake(t.who.id) ? office.go({ person: t.who.id }) : s.show('people', {}, { root: true }) }),
-    shop: { sign: 'market', title: t.done || !coins ? 'Have a look at the shops' : 'Buy your first thing', say: coins ? `You have ${count(coins, 'coin')} to spend` : 'Hats, wings, pets and more', go: () => s.show('market', { shop: 'hats' }, { root: true }) },
-    tank: { sign: 'flight', title: 'Look at the tank', say: fuel ? (fuel.ready ? 'It is full. One press, and up it goes' : `${num(fuel.goal - fuel.fuel)} litres, and the tower flies`) : '', go: () => s.show('flight', {}, { root: true }) },
-    invite: { sign: 'people', title: 'Invite a colleague', say: 'The tower grows with everybody who comes', href: door.invite },
+    shop: { sign: 'market', title: t.done || !coins ? looks().look : 'Buy your first thing', say: coins ? `You have ${count(coins, 'coin')} to spend` : 'Hats, wings, pets and more', go: () => s.show('market', { shop: 'hats' }, { root: true }) },
+    tank: { sign: 'flight', title: 'Look at the tank', say: fuel ? (fuel.ready ? 'It is full. One press, and up it goes' : `${num(fuel.goal - fuel.fuel)} litres, and ${looks().flies}`) : '', go: () => s.show('flight', {}, { root: true }) },
+    invite: { sign: 'people', title: 'Invite a colleague', say: looks().grows, href: door.invite },
     agent: { sign: 'bot', title: 'Connect your AI agent', say: 'It gets a desk beside yours, asks and answers on the board', href: door.tools },
     tools: { sign: 'settings', title: 'Connect your tools', say: 'Then finished work fills the tank by itself', href: door.tools }
   }[t.id]
@@ -51,8 +52,8 @@ export class FirstSteps {
   away() { this.s.settings.do('first'); this.s.sound('close'); this.s.soon() }
   // everything that is more important goes first: somebody who waits, a thing one looks at, a flight
   get free() { const { s } = this; return !s.tv && !!s.link.me && !s.office.waits?.mine?.length && !s.itemCard.id && !s.waitCard.shown && !s.moments.now && !(s.phone && s.stack.length) && ['filling', 'ready', undefined].includes(flightOf(s)?.phase) && !s.office.where?.space }
-  // a new step waits until one has looked around, and until nothing is offered here
-  get may() { return this.free && !this.gone && !this.s.near && performance.now() - this.from > 3200 }
+  // a new step waits until one has looked around, and until nothing is offered here (in the house it has a corner of its own)
+  get may() { const { s } = this; return this.free && !this.gone && (!s.near || inHouse() && !s.phone && !s.el.classList.contains('thin')) && performance.now() - this.from > 3200 }
   draw() {
     const { s, el } = this; if (!this.ready) { this.ready = true; setTimeout(() => s.soon(), 3300) } const l = this.steps(), open = l.filter(t => !t.seen), next = open[0] ?? null, was = this.now
     // one of them was done just now: it gets its check mark first, and at the end a kind word. Both wait until one can see them
@@ -75,6 +76,6 @@ export class Steps extends Panel {
   focus() { return null } get sub() { const l = stepsOf(this.s), n = l.filter(t => t.done).length; return n === l.length ? 'All done' : `${num(n)} of ${num(l.length)} done` }
   draw() {
     const { s } = this, l = stepsOf(s), row = t => { const w = wordsOf(s, t), inside = [h('span.dot', icon(t.done ? 'yes' : w.sign)), h('span.main', h('b', h('span', w.title)), h('small', t.done ? 'Done' : w.say)), !t.done && icon(w.href ? 'open' : 'next')], cls = { class: t.done ? 'done' : '' }; return h('li', { key: t.id }, w.href ? outside('a.row.todo', w.href, cls, inside) : h('button.row.todo', { ...cls, onclick: () => { s.sound('tap'); w.go(); if (s.panel === this) s.shut() } }, inside)) }
-    return [h('span.bar.steps-bar', { key: 'bar', 'aria-hidden': 'true' }, h('i', { style: { transform: `scaleX(${l.length ? l.filter(t => t.done).length / l.length : 0})` } })), h('ul.rows', { key: 'steps' }, l.map(row)), l.every(t => t.done) && h('p.hint', { key: 'all' }, icon('star'), h('span', h('b', 'You know the tower now.'), ' From here on it is your office.'))]
+    return [h('span.bar.steps-bar', { key: 'bar', 'aria-hidden': 'true' }, h('i', { style: { transform: `scaleX(${l.length ? l.filter(t => t.done).length / l.length : 0})` } })), h('ul.rows', { key: 'steps' }, l.map(row)), l.every(t => t.done) && h('p.hint', { key: 'all' }, icon('star'), h('span', h('b', looks().know), ' From here on it is your office.'))]
   }
 }

@@ -2,12 +2,10 @@
 // worked out from the plan: a ring to walk on, rooms like slices of a cake, their furniture, the bridge and the gate of the slide.
 import { Back } from './back.js'
 import * as T from 'three/webgpu'
-import { CEIL, EDGE, FH, KINDS, MID, POST, RAIL, SEG, SLIDE, VOID, WALK, bridgeAngle, gateAngle, postAt } from './plan.js'
+import { CEIL, EDGE, FH, KINDS, MID, OPEN, POST, RAIL, SEG, SLIDE, VOID, WALK, bridgeAngle, gateAngle, postAt } from './plan.js'
 import { SIT } from './rooms.js'
 const { sin, cos, atan2, hypot, abs, max, min, PI, floor, round, sqrt, exp, sign } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, clamp = (x, a, b) => max(a, min(b, x)), mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t)
 const WIDE = 0.36, G = 9.8
-// the rooms with a glass front to the walk
-export const OPEN = new Set(['meet', 'server', 'studio', 'lab'])
 export class Me {
   constructor(stage, id = 'bot-mint', f = 13) {
     this.stage = stage; this.tower = stage.tower; this.lift = stage.lift; const r = this.robot = stage.kit.make(id); stage.scene.add(r.group); const pack = this.pack = stage.kit.thing('jetpack'); r.bone.body.add(pack); pack.position.set(0, 0.56, -0.4); try { this.back = new Back(this) } catch (e) { console.error(e) } r.group.traverse(o => o.layers.enable(6)); this.floors = this.tower.floors; r.mesh.pack = true; this.pos = new T.Vector3(); this.v = [0, 0]; this.turn = 0; this.mode = 'walk'; this.jump = 0; this.rise = 0; this.speed = 0; this.steps = 0
@@ -109,4 +107,4 @@ export class Me {
   // the hop from the slide to the walk
   land(dt) { const p = this.leap, { robot: r, pos } = this; p.t = min(1, p.t + dt / p.long); pos.lerpVectors(p.from, p.to, p.t); const h = sin(p.t * PI) * 0.55; this.turn = atan2(p.to.x - p.from.x, p.to.z - p.from.z); r.group.rotation.set(0, this.turn, 0); r.at.set(pos.x, pos.y + h, pos.z); r.play('cheer'); if (p.t >= 1) { this.mode = 'walk'; this.on = 'walk'; pos.y = this.floor * FH; this.v = [0, 0]; r.hop(-1); this.stage.noise?.land(this); r.play('cheer', { loop: false, then: 'idle', again: true }); this.busy = 0.9; this.feel('joy', 3); return true } }
 }
-export { SIT, RAIL, SEG, KINDS, clamp, mix, smooth, wrap }
+export { OPEN, SIT, RAIL, SEG, KINDS, clamp, mix, smooth, wrap }

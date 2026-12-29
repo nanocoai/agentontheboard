@@ -10,7 +10,7 @@
 // buy stamp send error level full launch land), office.use?.(n) when somebody presses the button on the screen instead of E.
 import { Folk } from './people.js'
 import { fill, h, holdKeys, icon, leave, listen, move } from './dom.js'
-import { Once, colour, inkOn, stalls } from './sums.js'
+import { Once, colour, inkOn, readable, stalls } from './sums.js'
 import { Settings } from './settings.js'
 import { Hud } from './hud.js'
 import { Pad } from './pad.js'
@@ -25,6 +25,7 @@ import { Score, Why } from './score.js'
 import { Countdown, Flight, Landing, Trip, flightOf } from './flight.js'
 import { FirstSteps, Steps } from './first.js'
 import { News } from './news.js'
+import { choice, inHouse, visit } from './looks.js'
 import { Prefs } from './prefs.js'
 import { Ended } from './ended.js'
 import { num, said } from './words.js'
@@ -51,8 +52,12 @@ export class Screens {
     // what we listen to
     this.offs = [link.on('feed', names => { this.folk.look(); if (names.has('office')) this.colours(); this.hud.news(names); this.soon() }), link.on('event', e => { this.toasts.happened(e); this.stack.at(-1)?.happened?.(e) }), link.on('state', () => this.soon()), office.waits?.on('change', () => this.soon()), office.on('near', n => { this.near = n; if (n?.kind === 'sit') this.first.did('desk'); this.soon() }), office.on('seated', on => { if (on) this.first.did('desk') }), office.on('menu', () => this.panel ? this.back() : this.show('settings', {}, { root: true })), this.settings.on(k => this.tune(k)), office.on('use', n => this.use(n)), office.on('toast', t => this.toasts.add(t.icon === 'hello' && t.who && office.wave ? { ...t, back: true, long: 11_000 } : t)), office.on('where', w => { if (w?.shop) this.first.did('shop'); this.soon() }), office.on('flight', () => this.soon()), office.on('trying', i => { this.panel?.chosen?.(i); this.soon() })]
     this.keys = e => this.key(e); addEventListener('keydown', this.keys, true); for (const t of ['keydown', 'keyup', 'keypress']) listen(this.el, t, e => this.inside(e)); listen(this.el, 'click', e => { if (e.target.closest('button, a')) this.touched = performance.now() })
-    this.pointers = e => this.by(e.pointerType === 'touch' ? 'touch' : 'keys'); addEventListener('pointerdown', this.pointers, true); this.sized = () => this.soon(); addEventListener('resize', this.sized); this.timer = setInterval(() => { this.look(); if (!document.hidden) this.soon() }, 15_000); this.seen = () => { this.look(); if (!document.hidden) { this.toasts.later(); this.moments.go(); this.soon() } }; document.addEventListener('visibilitychange', this.seen); this.draw(); this.tune(); return this
+    this.pointers = e => this.by(e.pointerType === 'touch' ? 'touch' : 'keys'); addEventListener('pointerdown', this.pointers, true); this.sized = () => this.soon(); addEventListener('resize', this.sized); this.timer = setInterval(() => { this.look(); if (!document.hidden) this.soon() }, 15_000); this.seen = () => { this.look(); if (!document.hidden) { this.toasts.later(); this.moments.go(); this.soon() } }; document.addEventListener('visibilitychange', this.seen); if (inHouse()) this.rides(); this.draw(); this.tune(); this.moved(); return this
   }
+  // the house may have a hundred floors: a finger that stays on "up" or "down" goes on from floor to floor, faster and faster
+  rides() { for (const e of ['up', 'down'].map(id => document.getElementById(id))) { if (!e) continue; let t = 0, n = 0; const stop = () => clearTimeout(t), on = () => { n++; e.click(); t = setTimeout(on, Math.max(70, 260 - n * 14)) }; e.addEventListener('pointerdown', () => { stop(); n = 0; t = setTimeout(on, 420) }); for (const w of ['pointerup', 'pointercancel', 'pointerleave']) e.addEventListener(w, stop); e.addEventListener('contextmenu', w => w.preventDefault()); e.addEventListener('click', w => { if (!w.isTrusted || !n) return; n = 0; w.stopImmediatePropagation() /* the press that held is over: it went far enough */ }, true) } }
+  // whoever knew the Tower until today hears once, quietly, that the office looks different now, and where the Tower is
+  moved() { const { settings: q } = this; if (!inHouse() || !choice() || visit() || this.tv || this.ask.has('look') || q.look || !q.once('house') || !q.known) return; setTimeout(() => this.toasts.add({ icon: 'house', tone: 'good', raw: true, long: 16_000, text: 'Your office has a new look. The Tower is still there, in the settings.', show: ['settings', {}, { root: true }] }), 5000) }
   // Was somebody away? The page looks at the clock now and then; after a long gap (a hidden tab, a computer that slept) one is back.
   look() { const now = Date.now(); if (now - (this.looked ?? now) > 50_000) this.back_ = now; if (!document.hidden) this.looked = now }
   get away() { this.look(); return Date.now() - (this.back_ ?? 0) < 120_000 }
@@ -60,7 +65,7 @@ export class Screens {
   tune(k) { const { settings: q, office } = this; if (!k || k === 'sound' || k === 'loud') office.loud?.(q.sound && !(this.tv && !this.loudly) ? q.loud / 100 : 0); if (!k || k === 'quality') office.quality?.(q.quality) }
   close() { for (const off of this.offs ?? []) off?.(); removeEventListener('keydown', this.keys, true); removeEventListener('pointerdown', this.pointers, true); removeEventListener('resize', this.sized); document.removeEventListener('visibilitychange', this.seen); clearInterval(this.timer); this.pad.close(); this.el.remove() }
   // ---- how it looks: the office's own colour, and what one can read on it
-  colours() { const c = colour(this.link.feed?.office?.theme?.accent), s = document.documentElement.style; s.setProperty('--accent', c); s.setProperty('--on-accent', inkOn(c)) }
+  colours() { let c = colour(this.link.feed?.office?.theme?.accent); const s = document.documentElement.style, house = inHouse(); if (house && c === '#ff7a4a') c = '#c04f27'; s.setProperty('--accent', c); s.setProperty('--on-accent', inkOn(c)); if (house) { s.setProperty('--say-day', readable(c, '#f6ecdd')); s.setProperty('--say-evening', readable(c, '#453a30')) } }
   get phone() { return innerWidth < 700 || innerHeight < 520 } get upright() { return innerWidth < 700 && innerHeight > innerWidth }
   // panels come up from below where the window is higher than wide: phones, and tablets that stand
   get rises() { return this.upright || innerWidth < 1060 && innerHeight > innerWidth * 1.1 }
@@ -143,6 +148,8 @@ export class Screens {
     // a key that is held down presses a button once, not thirty times a second
     if (e.repeat && ['Enter', ' '].includes(e.key) && !this.typing && this.el.contains(document.activeElement)) return mine()
     if (this.typing || e.ctrlKey || e.repeat) return; const n = '1234567'.indexOf(e.key); if (n >= 0 && !e.shiftKey && this.hud.row[n]) { this.toggle(this.hud.row[n].id); return mine() }
+    // F finds a floor, or somebody: in the house everything is on a floor
+    if (e.code === 'KeyF' && !e.shiftKey && inHouse() && !this.side && !this.waitCard.shown) { this.show('places', {}, { root: true }); return mine() }
     // a letter in an open panel looks for something there
     if (this.side?.contains(document.activeElement) && /^\p{L}$/u.test(e.key)) { const f = this.side.querySelector('.search input'); if (f) return f.focus() }
     if (this.el.contains(document.activeElement) && /^Arrow/.test(e.key) && !e.target.matches('input[type=range], select')) { if (this.pad.go({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key])) mine() }

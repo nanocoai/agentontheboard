@@ -6,7 +6,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { HOUSE } from '../demo/house.js'
-import { ASKS, FOLK, MINE, WORK } from '../demo/folk.js'
+import { ASKS, FOLK, MINE, WORK, TEAMS } from '../demo/folk.js'
+import { planOf } from '../public/house/plan.js'
 import { Office } from '../demo/office.js'
 import { page } from '../demo/page.mjs'
 import { Link } from '../public/link/link.js'
@@ -53,12 +54,12 @@ test('it says no where an office says no, in the same words', async () => {
   } finally { v.link.end('gone') }
 })
 test('the last coins for the espresso bar build it, and the team hears who gave them', async () => {
-  const v = await visit({ calm: true }); try { const bar = () => v.link.feed.shop.upgrades.find(u => u.id === 'espresso-bar'), { goal, funded } = bar(); assert.equal(goal - funded, 20); assert.equal((await v.act('donate', { upgrade: 'espresso-bar', coins: 50 })).ok, true); assert.equal(bar().funded, goal); assert.ok(bar().done_at); assert.match(v.heard.at(-1).text, /^You gave 20 coins and unlocked Espresso bar for the office!$/) } finally { v.link.end('gone') }
+  const v = await visit({ calm: true }); try { const bar = () => v.link.feed.shop.upgrades.find(u => u.id === 'espresso-bar'), { goal, funded } = bar(); assert.equal(goal - funded, 20); assert.equal((await v.act('donate', { upgrade: 'espresso-bar', coins: 50 })).ok, true); assert.equal(bar().funded, goal); assert.equal(bar().done, true); assert.match(v.heard.at(-1).text, /^You gave 20 coins and unlocked Espresso bar for the office!$/) } finally { v.link.end('gone') }
 })
 test('a page that stays open for hours stays small, and the tank fills again in minutes', async () => {
   const v = await visit(); try {
     v.walk(); await v.run(6); await v.act('reply', { wait: v.link.feed.waits[0].id, choice: 'yes' }); await v.run(6); await v.act('launch'); await v.run(14); let minutes = 0; while (!v.link.feed.flight.ready && minutes < 30) { await v.run(60); minutes++ } assert.ok(minutes >= 2 && minutes <= 12, `${minutes} minutes`)
-    await v.run(6 * 3600); assert.ok(v.heard.length > 1200, 'the office lives'); assert.ok(v.office.events.length <= 401); for (const p of v.office.people) { assert.ok(p.books.lines.length <= 121); assert.ok(p.books.coins >= 0, p.id) } const size = JSON.stringify(v.office.feed()).length; assert.ok(size < 220_000, `${size} bytes`); right(v.office.feed())
+    await v.run(6 * 3600); assert.ok(v.heard.length > 1200, 'the office lives'); assert.ok(v.office.events.length <= 401); for (const p of v.office.people) { assert.ok(p.books.lines.length <= 121); assert.ok(p.books.coins >= 0, p.id) } const size = JSON.stringify(v.office.feed()).length; assert.ok(size < 420_000, `${size} bytes`); right(v.office.feed())
   } finally { v.link.end('gone') }
 })
 test('its rules are those of a real office (server/rules/default.yaml), and its shops only have what one can wear or put down', () => {
@@ -67,9 +68,21 @@ test('its rules are those of a real office (server/rules/default.yaml), and its 
   for (const i of HOUSE.shop.catalog) assert.ok(i.slot, i.id); const known = new Set(HOUSE.shop.catalog.map(i => i.id)); for (const p of FOLK) for (const i of [...Object.values(p.worn), ...(p.shown ?? [])]) assert.ok(known.has(i), `${p.id}: ${i}`)
   for (const a of ASKS) { assert.ok(FOLK.some(p => p.id === a.from)); assert.ok(a.text.length < 200) } for (const kind of [...MINE.map(m => m[0]), ...ASKS.flatMap(a => [a.yes?.[0], a.no?.[0]]).filter(Boolean)]) assert.ok(HOUSE.office.rules.earn.some(r => r.on === kind), kind); assert.equal(new Set(WORK.map(w => w.title)).size, WORK.length)
 })
-test('the page: made from the tower\'s own, every file it names is there, and it may ask nobody but its own address', () => {
+test('the page: made from the office\'s own, every file it names is there, and it may ask nobody but its own address', () => {
   const html = page(HTML, { files: '/tower/abc/', url: 'https://example.com/tower/', image: 'https://example.com/a.jpg' }); assert.ok(!/(?:href|src)="\.\//.test(html) && !html.includes('"./vendor')); assert.ok(!html.includes('/play'))
   const named = [...html.matchAll(/(?:href|src|srcset)="(\/tower\/abc\/[^"]+)"/g), ...html.matchAll(/": "(\/tower\/abc\/[^"]+)"/g)].map(m => m[1].slice('/tower/abc/'.length)); assert.ok(named.length >= 12, String(named.length)); for (const f of named) assert.ok(existsSync(f.startsWith('demo/') ? at(`../${f}`) : at(`../public/${f}`)), f)
-  const policy = /Content-Security-Policy" content="([^"]+)"/.exec(html)[1], hash = s => `'sha256-${createHash('sha256').update(s).digest('base64')}'`, [, map] = /<script type="importmap">([\s\S]*?)<\/script>/.exec(html), [, style] = /<style id="soft">([\s\S]*?)<\/style>/.exec(html); JSON.parse(map); assert.ok(policy.includes(hash(map)) && policy.includes(hash(style)), 'the inline blocks are allowed by their hashes'); assert.match(policy, /connect-src 'self';/); assert.ok(!/unsafe-inline|unsafe-eval'(?<!wasm-unsafe-eval')|https?:/.test(policy), policy)
-  assert.ok(html.includes('content="noindex"')); assert.ok(!page(HTML, { listed: true }).includes('noindex')); assert.throws(() => page(HTML.replace('<title>The Tower</title>', '')), /stands 0 times/); for (const id of ['madeup', 'madeup-what', 'madeup-card', 'madeup-title', 'madeup-run', 'madeup-on', 'whose']) assert.equal(html.split(`id="${id}"`).length, 2, id)
+  const policy = /Content-Security-Policy" content="([^"]+)"/.exec(html)[1], hash = s => `'sha256-${createHash('sha256').update(s).digest('base64')}'`, [, map] = /<script type="importmap">([\s\S]*?)<\/script>/.exec(html), blocks = [...html.matchAll(/<(script|style)\b([^>]*)>([\s\S]*?)<\/\1>/g)].filter(m => !/\ssrc=/.test(m[2])); JSON.parse(map); assert.equal(blocks.length, 5, 'which look, the import map, its first picture, and a soft one for each look'); for (const [, , , text] of blocks) assert.ok(policy.includes(hash(text)), 'the inline blocks are allowed by their hashes'); assert.match(policy, /connect-src 'self';/); assert.ok(!/unsafe-inline|unsafe-eval'(?<!wasm-unsafe-eval')|https?:/.test(policy), policy)
+  assert.ok(html.includes('content="noindex"')); assert.ok(!page(HTML, { listed: true }).includes('noindex')); assert.throws(() => page(HTML.replace('<title>The office</title>', '')), /stands 0 times/); assert.throws(() => page(HTML.replace('src="first.webp"', '')), /names 5 first pictures/); for (const id of ['madeup', 'madeup-what', 'madeup-card', 'madeup-title', 'madeup-run', 'madeup-on', 'whose']) assert.equal(html.split(`id="${id}"`).length, 2, id)
+})
+test('it has the two looks of an office', () => {
+  const html = page(HTML); for (const t of ['id="look"', './screens/house.css', 'id="first-tower"', 'id="first-house-day"', 'id="first-house-evening"', '<title>Walk in: The office</title>', "'Walk in: The Tower' : 'Walk in: The office'"]) assert.ok(html.includes(t), t); assert.ok(html.indexOf('screens/house.css') < html.indexOf('demo/demo.css'), 'its own dress comes after the house\'s')
+})
+test('five teams of fifteen, a floor for each, and most of them at work: as full as the films of the web page', () => {
+  const feed = new Office({ calm: true, house: true }).feed(), floors = planOf(feed).floors, by = new Map(FOLK.map(p => [p.id, p])), are = (...l) => FOLK.filter(p => l.includes(p.state)).length; assert.deepEqual(floors.map(f => [f.name, f.seats.filter(Boolean).length]), TEAMS.map(([, name]) => [name, 15]))
+  assert.equal(new Set(FOLK.map(p => p.name)).size, FOLK.length, 'nobody is called like somebody else'); assert.ok(are('working') / FOLK.length > 0.7 && are('around') >= 6 && are('away') >= 2 && are('offline') >= 2)
+  for (const p of FOLK) { if (p.owner) assert.equal(by.get(p.owner)?.team, p.team, `${p.id} sits beside ${p.owner}`); if (p.state === 'working' && p.id !== 'you') assert.ok(p.doing?.length > 4 && p.doing.length <= 36, `${p.id} works on something, in a few words`); assert.ok(p.id === 'you' || p.state === 'working' || !p.doing, p.id) } assert.equal(FOLK.filter(p => p.owner).length, 20)
+})
+test('its news tell only of what the visitor finds: the house has no market and no server room', () => {
+  const house = new Office({ calm: true, house: true }).feed().whats_new, tower = new Office({ calm: true }).feed().whats_new; assert.deepEqual(house.map(n => n.id), tower.map(n => n.id)); assert.ok(house.every(n => n.title && n.body && !('house' in n) && !('days' in n)) && tower.every(n => !('house' in n)))
+  assert.doesNotMatch(JSON.stringify(house), /tower|market|meadow|server room|lobby/i); assert.match(JSON.stringify(tower), /The tower is open/); assert.doesNotMatch(JSON.stringify(ASKS), /tower|market|server room|lobby/i)
 })

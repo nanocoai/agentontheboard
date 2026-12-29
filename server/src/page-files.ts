@@ -14,8 +14,9 @@ export const hashOf = (text: string): string => createHash('sha256').update(text
 
 // ---- the pages at /world ----
 
-/** There is one for each kind of world (world.ts THEME_PAGE): the Tower for an office, one for a padel club, one for a
- * soccer club, and one for a class. A build's id says which one it is: the Tower's is the packer's 16 of 0-9 and a-f, the
+/** There is one for each kind of world (world.ts THEME_PAGE): `tower` for an office (its page web/, named after the first
+ * of its two looks; the house, which is how it opens now, is in the same build), one for a padel club, one for a soccer
+ * club, and one for a class. A build's id says which one it is: the office's is the packer's 16 of 0-9 and a-f, the
  * others have their name before that. So none of them ever stands in for another, whoever mixes up two folders or two
  * manifests. The folder itself has the packer's id. */
 export type WorldPage = 'tower' | 'padel' | 'soccer' | 'class';

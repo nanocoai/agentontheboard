@@ -8,7 +8,7 @@ import { MOVES } from '../engine/light.js'
 import { bench } from './kit.js'
 import { paints } from './pieces.js'
 import { FH } from './plan.js'
-import { MIRROR, Many, corners } from './tower.js'
+import { MIRROR, Many, corners } from './many.js'
 const { sin: S, cos: C, max, min, PI, hypot, exp } = Math, MOST = 40, HIGH = 0.5
 // the inside of the glass: how wide at the height y (-1 to 1)
 const wide = y => { const a = Math.abs(y); return 0.05 + 0.62 * Math.sin(min(1, a * 1.12) * PI / 2) ** 1.5 * (a > 0.86 ? Math.sqrt(max(0, 1 - ((a - 0.86) / 0.16) ** 2)) * 0.35 + 0.65 : 1) }

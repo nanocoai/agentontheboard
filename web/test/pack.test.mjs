@@ -193,6 +193,22 @@ describe('what the packer refuses', () => {
   it('and no file of the office itself', () => assert.deepEqual(look(page(more('start.js', "fetch('/packs/default/pack.json')\n"))).wrong, []))
 })
 
+describe('a page with two looks', () => {
+  const two = (changes = {}) => page({
+    'index.html': PAGE['index.html'].replace('<style id="soft">', '<template id="ahead-calm" data-loads="./calm/main.js"></template>\n<template id="ahead-big" data-loads="./office/main.js"></template>\n<style id="soft">').replace('srcset="first-tall.webp"><img src="first.webp" alt="">', 'srcset="first-tall.webp"><img src="first.webp" alt=""><img src="first-calm.webp" alt="">'),
+    'start.js': "import { look } from './look.js'\nconst { run } = await (look === 'calm' ? import('./calm/main.js') : import('./office/main.js')); run()\n", 'look.js': "export const look = 'calm'\n",
+    'calm/main.js': "import { look } from '../look.js'\nimport * as T from 'three'\nimport { bytes } from '../engine/load.js'\nexport const run = () => bytes('calm/room.bin').then(() => [T, look, import('./later.js')])\n", 'calm/later.js': 'export const later = 1\n', 'assets/calm/room.bin': noise(900, 'room'), 'first-calm.webp': noise(500, 'calm'), ...changes })
+  it('names the scripts of each look where the page can take them, and those of both looks at once', () => {
+    const got = look(two()), html = got.html.toString('utf8'), lines = l => l.map(n => `<link rel="modulepreload" fetchpriority="low" href="./${n}">\n`).join(''); assert.deepEqual(got.wrong, []); assert.deepEqual([...got.now].sort(), ['look.js', 'start.js'])
+    assert.ok(html.includes(`<template id="ahead-calm" data-loads="./calm/main.js">\n${lines(['vendor/three/build/three.js', 'calm/main.js', 'engine/load.js'])}</template>\n`), html); assert.ok(html.includes(`<template id="ahead-big" data-loads="./office/main.js">\n${lines(['vendor/three/build/three.js', 'office/main.js', DEEP, 'engine/load.js'])}</template>\n`)); assert.ok(html.includes(`${lines(['start.js', 'look.js'])}${START}`))
+    const calm = got.cases.get('calm/main.js'), big = got.cases.get('office/main.js'); assert.ok(calm.files.has('assets/calm/room.bin') && !calm.files.has('assets/light/far/desks.bin')); assert.ok(big.files.has('assets/light/far/desks.bin') && !big.files.has('assets/calm/room.bin')); assert.ok(got.later.has('calm/later.js') && !calm.scripts.has('calm/later.js'))
+  })
+  it('stops when such a place names a script that is not there, or that the page does not choose', () => {
+    assert.match(look(two({ 'calm/main.js': null, 'start.js': "import('./office/main.js')\n" })).wrong.join('\n'), /index\.html names '\.\/calm\/main\.js', which is not there/); assert.match(look(two({ 'start.js': "import './look.js'\nimport './calm/main.js'\nimport('./office/main.js')\n" })).wrong.join('\n'), /data-loads="\.\/calm\/main\.js", which the page loads in any case/)
+    assert.match(look(two({ 'start.js': "import './look.js'\nimport('./office/main.js')\n" })).wrong.join('\n'), /data-loads="\.\/calm\/main\.js", which no script of the page imports/)
+  })
+})
+
 describe('reading a script', () => {
   const both = src => { const s = read(src), i = imports(s); return [i.now, i.later, i.odd.length, s.whole] }
   it('finds every form of import', () => assert.deepEqual(both(`import 'a'; import b from "b"; import * as c from 'c'
@@ -222,7 +238,13 @@ describe('the real page', () => {
       const s = read(source(n)), mine = imports(s); assert.ok(s.whole, `${n} is read to its end`); assert.deepEqual([...new Set(mine.now)].sort(), [...new Set(all[k])].sort(), n)
       for (const name of [...all[k], ...mine.later]) { const key = Object.keys(map).filter(m => m === name || (m.endsWith('/') && name.startsWith(m))).sort((a, b) => b.length - a.length)[0], to = name[0] === '.' ? posix.join(posix.dirname(n), name) : posix.normalize(map[key] + name.slice(key.length)); assert.ok(got.files.has(to), `${n} imports ${name}: ${to}`); count++ }
     }
-    assert.ok(count > scripts.length, `${count} imports of ${scripts.length} scripts`); assert.ok(got.now.has(DEEP))
+    assert.ok(count > scripts.length, `${count} imports of ${scripts.length} scripts`); for (const [root, { scripts }] of got.cases) assert.ok(scripts.has(DEEP), `${root} loads ${DEEP}`)
+  })
+  it('loads one look and leaves the other alone', () => {
+    const house = got.cases.get('house/main.js'), tower = got.cases.get('office/main.js'); assert.ok(tower.scripts.has('office/tower.js') && !house.scripts.has('office/tower.js') && house.scripts.has('house/house.js') && ![...tower.scripts].some(n => n.startsWith('house/')))
+    for (const n of ['start.js', 'link/link.js', 'screens/looks.js']) assert.ok(got.now.has(n) && !house.scripts.has(n) && !tower.scripts.has(n), `${n} is there in both`); assert.ok(![...got.now].some(n => /^(?:vendor|house|office)\//.test(n)), 'nothing heavy before the page knows its look')
+    const files = [...got.files.keys()], light = files.filter(n => n.startsWith('assets/light/')), own = files.filter(n => n.startsWith('assets/house/')); assert.ok(light.length && own.length)
+    for (const n of light) assert.ok(tower.files.has(n) && !house.files.has(n), n); for (const n of own) assert.ok(house.files.has(n) && !tower.files.has(n), n)
   })
   it('runs under the office\'s policy', () => {
     const inline = tag => [...index.matchAll(new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)</${tag}>`, 'g'))].filter(m => !/\ssrc=/.test(m[1])).map(m => hashOf(m[2])), csp = worldCsp({ id, scripts: inline('script'), styles: inline('style') }, 'https://office.example')
@@ -234,8 +256,11 @@ describe('the real page', () => {
     for (const h of inline('script')) assert.ok(may('script-src', `'sha256-${h}'`)); for (const h of inline('style')) assert.ok(may('style-src', `'sha256-${h}'`)); assert.ok(inline('script').length && inline('style').length, 'the import map and the first style')
     assert.ok(may('img-src', 'data:image/webp;base64,AAAA')); assert.ok(may('connect-src', 'wss://office.example/v0/live')); assert.ok(may('connect-src', 'https://office.example/v0/feed')); if (scripts.some(n => /\bWebAssembly\b/.test(source(n)))) assert.ok(may('script-src', "'wasm-unsafe-eval'"))
     // the lines that make the browser ask for all scripts at once: every one of them, and nothing else (web/public has none)
-    const links = [...index.matchAll(/<link rel="modulepreload" fetchpriority="low" href="\.\/([^"]+)">/g)].map(m => m[1]); assert.deepEqual([...links].sort(), [...got.now].sort()); for (const n of links) assert.ok(may('script-src', new URL(`./${n}`, at).href), `script-src lets ${n} in`)
-    assert.match(links[0], /^vendor\/three\/build\//); assert.ok(index.indexOf('"importmap"') < index.indexOf('modulepreload') && index.lastIndexOf('modulepreload') < index.search(/<script type="module"/)); assert.doesNotMatch(readFileSync(join(REAL, 'index.html'), 'utf8'), /modulepreload/)
+    // those of a look stand in its own <template>: the browser asks for them when the page has chosen that look
+    const link = /<link rel="modulepreload" fetchpriority="low" href="\.\/([^"]+)">/g, named = html => [...html.matchAll(link)].map(m => m[1]), aheads = [...index.matchAll(/<template id="ahead-(\w+)" data-loads="\.\/([^"]+)">([\s\S]*?)<\/template>/g)], links = named(aheads.reduce((s, [all]) => s.replace(all, ''), index)); assert.deepEqual([...links].sort(), [...got.now].sort())
+    assert.deepEqual(aheads.map(m => [m[1], m[2]]), [['house', 'house/main.js'], ['tower', 'office/main.js']]); for (const [, , root, html] of aheads) { const l = named(html); assert.deepEqual([...l].sort(), [...got.cases.get(root).scripts].sort(), root); assert.match(l[0], /^vendor\/three\/build\//, root); links.push(...l) }
+    for (const n of links) assert.ok(may('script-src', new URL(`./${n}`, at).href), `script-src lets ${n} in`)
+    assert.ok(index.indexOf('"importmap"') < index.indexOf('modulepreload') && index.lastIndexOf('modulepreload') < index.search(/<script type="module"/)); assert.doesNotMatch(readFileSync(join(REAL, 'index.html'), 'utf8'), /modulepreload/)
     for (const [kind, a] of [['script-src', 'https://office.example/packs/x.js'], ['script-src', 'https://cdn.example/x.js'], ['script-src', "'unsafe-inline'"], ['script-src', "'unsafe-eval'"], ['style-src', "'unsafe-inline'"], ['connect-src', 'https://cdn.example/x'], ['img-src', 'https://cdn.example/x.webp'], ['frame-src', 'https://office.example/x']]) assert.ok(!may(kind, a), `${kind} does not let ${a} in`)
   })
 })

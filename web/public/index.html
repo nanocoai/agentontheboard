@@ -2,19 +2,41 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#1a1626">
-<title>The Tower</title>
+<meta name="theme-color" id="tint" content="#fbf2e5">
+<title>The office</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%230a0f1e%22%2F%3E%3Cpath%20d%3D%22M64%2014%20L107%2039%20L107%2089%20L64%20114%20L21%2089%20L21%2039%20Z%22%20fill%3D%22%235ff5d2%22%20stroke%3D%22%2306221d%22%20stroke-width%3D%226%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2262%22%20r%3D%227%22%20fill%3D%22%2306221d%22%2F%3E%3Ccircle%20cx%3D%2278%22%20cy%3D%2262%22%20r%3D%227%22%20fill%3D%22%2306221d%22%2F%3E%3Cpath%20d%3D%22M48%2080%20Q64%2092%2080%2080%22%20fill%3D%22none%22%20stroke%3D%22%2306221d%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E" type="image/svg+xml">
+<script id="look">
+// Which of its two looks the office has (screens/looks.js), before the first picture: what the address says, else what one chose on
+// this device (screens/settings.js), else the house. A tower that is made up (?plan) is a tower.
+// A page that stands for one look says so itself, with data-look ("Walk in": house/ and tower/): there one chooses for this visit only
+(() => {
+  const ask = new URLSearchParams(location.search), html = document.documentElement, of = v => v === 'house' || v === 'tower' ? v : '', $ = id => document.getElementById(id), own = of(html.dataset.look)
+  let kept = ''; try { kept = of(own ? sessionStorage.getItem('aob.look') : JSON.parse(localStorage.getItem('aob.tower.screens') ?? '{}').look) } catch {}
+  const look = of(ask.get('look')) || (ask.has('plan') ? 'tower' : kept || own || 'house'), h = new Date().getHours(), hour = /^(?:day|evening)$/.test(ask.get('hour')) ? ask.get('hour') : h >= 7 && h < 18 ? 'day' : 'evening'
+  if (own) html.dataset.page = own; html.dataset.look = look; document.title = look === 'tower' ? 'The Tower' : 'The office'; $('tint').content = look === 'tower' ? '#1a1626' : hour === 'day' ? '#fbf2e5' : '#344479'; if (look === 'house') { html.classList.add('house'); html.dataset.hour = hour }
+})()
+</script>
 <link rel="stylesheet" href="./engine/page.css">
 <link rel="stylesheet" href="./screens/page.css">
 <link rel="stylesheet" href="./screens/look.css">
 <link rel="stylesheet" href="./screens/hud.css">
 <link rel="stylesheet" href="./screens/panels.css">
+<link rel="stylesheet" href="./screens/house.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/build/three.webgpu.js", "three/webgpu": "./vendor/three/build/three.webgpu.js", "three/tsl": "./vendor/three/build/three.tsl.js", "three/addons/": "./vendor/three/examples/jsm/" } }
 </script>
+<template id="ahead-house" data-loads="./house/main.js"></template>
+<template id="ahead-tower" data-loads="./office/main.js"></template>
 <style id="soft">#first { background-image: url(data:image/webp;base64,UklGRtgAAABXRUJQVlA4IMwAAADQBgCdASowABsAPoU4lEglI6IhOrmYAKAQiUAVJO7YoA1ldCbhbJO6JHsgJIBqS/Xz21dI4JWiGIcx7Hx4h2AA/jto79wJhLGfrOTG1e+gRElUGGeTb2wIjnVV6RBNQ2UWlzxpPSh6Pgq6JJAcXYgvxLbrN5Yak6UPlcD1K7aMuYvXwe/AWLGRpkAUUSFEFwUrMbOISThiss++elE+vrJyc5Qxn7tlvyJFPLBjq7O9zhibjhzIWK4w5/24sUULSO7BFbF9/bpZ72AAAAA=) } @media (max-aspect-ratio: 10/11) { #first { background-image: url(data:image/webp;base64,UklGRuIAAABXRUJQVlA4INYAAACQBwCdASoYADQAPo02lkglIyIhN/qsAKARiUAU6Pzvaokxq4JRMPKe/ud1KCuXX78CwFx4awvIimJcpX5xy9kiyoyvASAA8acHd59Kkza+TfLjm/W9gw8LJqg3QYOiIjJ6MMndOE/f0Ibe06hXwDKyYrYywxqPkGd0/VSl8EbGe4dZB8B4g1rh4zFrtvKIxyc1Q7nlxg+5ncuqeGuFtpVxl6Dlk+SosYQ180n4LZ2hcSRvgCQ0Jk1PGR+P7JJ3Q5FTrcw24Wn8Ox7IBVHXfF5Zhp8ygAAA) } }</style>
-<div id="first" aria-hidden="true"><picture><source media="(max-aspect-ratio: 10/11)" srcset="first-tall.webp"><img src="first.webp" alt=""></picture></div>
+<style id="soft-house">.house #first { background-image: url(data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAAAwBQCdASowABsAPoE4k0glI6GhOrzIAKAQCWUAuzO+SovxfgS09sovLr2i4biAbFhawAD++jzIOGfS4tp4B6S0YpnKvhz6uwgmqLQ74fBB3OrCthiOBgawDY2yUyV2tSWnMhwtxWToCx0ME0SQu+WHasvxKU/LiUW1bQR6/8M4o4YNAAA=) } @media (max-aspect-ratio: 10/11) { .house #first { background-image: url(data:image/webp;base64,UklGRqQAAABXRUJQVlA4IJgAAABwBgCdASoYADQAPok6lUglI6IhN/1YAKARCWUAuGQTxBv4JPo4TrALtZ9cjY/NuhK0Iv3KFE/uI+bqRYAA/vsojYgtfSAoXymqEhz+1fKoxT7rFF01ltiySeeI4Ajj8a6VOzvZn2ovV0Ni2ITLD8oKn0wdw5oJ1IdvWD6zdo4gwMVIPH2tygQHQCy+n93ccLCBUbMhAAAAAA==) } } .house[data-hour=evening] #first { background-image: url(data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAABwBQCdASowABsAPok0lUglIyIhOrmYAKARCWgAuzOq/J/2hMpU5a2dcZs8Bp60uhZBS4sAAP7wG9/qI3o1gf3XvJkRzswhmge33TXKfeQFZ1tNDZKURBym/4LzuPR/OC8F5XeEtxIfX4IYL9NwW2aqNqeHHzGgBdXoKRYTyKxohM7qo077ccsWunbVTTqUfQAAAA==) } @media (max-aspect-ratio: 10/11) { .house[data-hour=evening] #first { background-image: url(data:image/webp;base64,UklGRroAAABXRUJQVlA4IK4AAAAwBQCdASoYADQAPpU+lUglo6IhM/maqLASiWI+fRUN5oAQqxbXIHROd1yddW+da7RUAAD+711a1wXnSs/cv6aj/1KUNMc4KKf0NFqnAwvXjBWf4n1IOi4DyaARvtE2Kw/V/JVCrP3Bk2Y3iibEJCqHjYpJa+M26lT7MwUEUiPVMPhQ7ZA4m+odYK4+u61tbGzj4I8+GKoG+hWRiGStllLa9td4kQcK9TKPTfgAAAA=) } }</style>
+<div id="first" aria-hidden="true"></div>
+<template id="first-tower"><picture><source media="(max-aspect-ratio: 10/11)" srcset="first-tall.webp"><img src="first.webp" alt=""></picture></template>
+<template id="first-house-day"><picture><source media="(max-aspect-ratio: 10/11)" srcset="first-house-day-tall.webp"><img src="first-house-day.webp" alt=""></picture></template>
+<template id="first-house-evening"><picture><source media="(max-aspect-ratio: 10/11)" srcset="first-house-evening-tall.webp"><img src="first-house-evening.webp" alt=""></picture></template>
+<script>
+// the scripts of this look, all of them together (tools/pack.mjs writes their names into the templates above), and its first picture
+{ const { look, hour } = document.documentElement.dataset, $ = id => document.getElementById(id), take = (id, to) => to.append($(id).content.cloneNode(true)); if (look === 'house') document.body.dataset.hour = hour; take(`ahead-${look}`, document.head); take(look === 'house' ? `first-house-${hour}` : 'first-tower', $('first')) }
+</script>
 <canvas id="view" tabindex="0" aria-label="The Tower: a 3D office. Walk with W, A, S and D; press Tab for the buttons."></canvas>
 <div class="meter" id="meter"></div>
 <p id="where"></p>

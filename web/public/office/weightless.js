@@ -9,7 +9,7 @@ import { GAP, PITCH } from './apart.js'
 import { hex } from './kit.js'
 import { clamp, wrap } from './me.js'
 import { CEIL, EDGE, FH, KINDS, MID, SLIDE, VOID, WALK, bridgeAngle, gateAngle } from './plan.js'
-import { inTower } from './things.js'
+import { inTower } from './where.js'
 const { sin, cos, atan2, hypot, abs, max, min, exp, PI, sqrt, sign, floor } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const smooth_ = k => { const t = max(0, min(1, k)); return t * t * (3 - 2 * t) }, mod = (a, n) => a - floor(a / n) * n, dice = (i, k) => { const x = sin(i * 127.1 + k * 311.7) * 43758.5453; return x - floor(x) }
 // what a floor is made of, seen from the side: [from the middle: near, far; from the boards: low, high]

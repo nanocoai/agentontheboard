@@ -107,7 +107,7 @@ const secs = () => ((Date.now() - t0) / 1000).toFixed(1);
 const { server, url } = await serveDir(dir, { port: 0 });
 const profile = keepProfile ? resolve(String(keepProfile)) : mkdtempSync(join(tmpdir(), 'ao-web-smoke-'));
 const flags = ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
-  '--no-default-browser-check', `--window-size=${width},${height}`, '--hide-scrollbars', '--mute-audio',
+  '--no-default-browser-check', '--use-mock-keychain', '--password-store=basic', `--window-size=${width},${height}`, '--hide-scrollbars', '--mute-audio',
   '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
   '--disable-extensions', '--disable-component-update', '--disable-sync', '--no-pings'];
 if (software) flags.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader');

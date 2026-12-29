@@ -22,7 +22,7 @@ export const HAT = { cap: [0.236, 0.15], beanie: [0.243, 0.165], crown: [0.194, 
 // has headphones of its own: a cap goes under their band, a crown and a tall hat rest on it. The violet one has a feeler left and right:
 // a small top hat stands between them, through all other hats they come out (rings of brass, see wear.js)
 export const FIT = {
-  'bot-mint': { cap: [1.392, 1.3, 0.08], beanie: [1.388, 1.2, 0.08, 0, [1.7, 1.17]], crown: [1.394, 1.35, 0.05, 0.1, [1.7, 1.2]], 'top-hat': [1.4, 1.3, 0.05, 0.12, [1.45, 1.25]], 'wizard-hat': [1.394, 1.3, 0.05, 0, [1.55, 1.2]] },
+  'bot-mint': { cap: [1.392, 1.3, 0.08, 0, [1.75, 1.25]], beanie: [1.388, 1.2, 0.08, 0, [1.7, 1.17]], crown: [1.394, 1.35, 0.05, 0.1, [1.7, 1.2]], 'top-hat': [1.415, 1.3, 0.03, 0.1, [1.45, 1.25]], 'wizard-hat': [1.405, 1.3, 0.02, 0, [1.55, 1.2]] },
   'bot-blue': { cap: [1.27, 1.35, 0.1], beanie: [1.26, 1.25, 0.12], crown: [1.38, 1.35, 0.06, 0.1], 'top-hat': [1.36, 1.25, 0.06, 0.12], 'wizard-hat': [1.35, 1.35, 0.08] },
   'bot-gold': { cap: [1.15, 1.35, 0.1], beanie: [1.13, 1.25, 0.12], crown: [1.21, 1.3, 0.06, 0.1], 'top-hat': [1.2, 1.25, 0.06, 0.12], 'wizard-hat': [1.18, 1.35, 0.08] },
   'bot-violet': { cap: [1.27, 1.35, 0.1], beanie: [1.26, 1.25, 0.12], crown: [1.38, 1.35, 0.06], 'top-hat': [1.445, 1.15, 0.04, 0, [0.86, 0.86]], 'wizard-hat': [1.34, 1.35, 0.08] },

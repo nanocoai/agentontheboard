@@ -156,6 +156,8 @@ export class Light {
     let c = body.mul(A.mul(direct).add(amb)).add(A.mul(spot(rough, f0)).mul(o.coatSun ?? 1))
     if (o.back) c = c.add(body.mul(vec3(1.25, 1.1, 0.55)).mul(A).mul(clamp(nl.negate(), 0, 1).mul(0.55).add(pow(clamp(dot(V, L).negate(), 0, 1), 4).mul(0.5))).mul(o.back))
     c = c.add(this.seen(P, R, rough).mul(round(rough, f0)).mul(held).mul(o.shine ?? 1))
+    // (a room with many lamps: all places share one picture of it, and that is dark. So metal gives back a part of the light that falls on it: else gold is black in the evening)
+    if (this.around && o.metal) c = c.add(albedo.mul(metal).mul(amb).mul(this.around))
     if (o.sheen) c = c.add(o.sheen.mul(pow(nv.oneMinus(), 3)).mul(amb.add(A.mul(clamp(nl.mul(0.5).add(0.5), 0, 1)).mul(0.35))))
     if (o.coat) { const r = soft(o.coatRough ?? float(0.12)), cn = o.coatNormal ?? N, cv = o.coatNormal ? dot(cn, V).clamp(1e-3, 1) : nv, f = pow(cv.oneMinus(), 5).mul(0.96).add(0.04).mul(o.coat); c = c.mul(f.oneMinus()).add((o.coatSeen ?? this.seen(P, o.coatNormal ? bounce(V.negate(), cn) : R, r)).mul(f).mul(o.coatSeen ? 1 : held)).add(A.mul(spot(o.coatSunRough ? soft(o.coatSunRough) : r, vec3(0.04))).mul(o.coat).mul(o.coatSun ?? 1)) }
     if (o.glow) c = c.add(o.glow)
@@ -178,13 +180,14 @@ export class Light {
   }
 }
 const blank = () => { const t = new T.CubeTexture(Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').fillRect(0, 0, 16, 16); return c })); t.needsUpdate = true; return t }
-// The room as a mirror ball in its middle would show it. Four samples like the main picture: with another number every
+const makers = new WeakMap() // one for all of them: each has a picture of its own in the memory of the graphics card
+// The room as a mirror ball in its middle would show it. Is it not needed any more: ball.userData.free(). Four samples like the main picture: with another number every
 // shader would have to be made a second time, and a first visit would take nearly twice as long.
 export function mirror(renderer, scene, light, size = phone ? 128 : 256) {
   const target = new T.CubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: false, samples: renderer.backend.isWebGPUBackend ? 4 : 0 /* WebGL cannot read a cube that was drawn with samples */ }), eye = new T.CubeCamera(0.05, 200, target)
   eye.position.copy(light.centre); scene.add(eye); light.mirror.value = 0; eye.update(renderer, scene); scene.remove(eye)
-  const made = new T.PMREMGenerator(renderer).fromCubemap(target.texture)
-  light.mirror.value = 1; target.dispose()
+  if (!makers.has(renderer)) makers.set(renderer, new T.PMREMGenerator(renderer)); const made = makers.get(renderer).fromCubemap(target.texture)
+  light.mirror.value = 1; target.dispose(); made.texture.userData.free = () => made.dispose()
   return made.texture
 }
 export const reflect = (light, ball) => { light.ball = ball; for (const n of light.balls) n.value = ball }
