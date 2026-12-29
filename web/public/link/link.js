@@ -24,7 +24,7 @@ export class Link {
   // window, fetch and WebSocket can be given for tests without a page.
   constructor({ base = '', as = null, fetch: f, WebSocket: W, origin } = {}) {
     this.base = base.replace(/\/$/, ''); this.as = as; this.fetch = f ?? globalThis.fetch.bind(globalThis); this.Socket = W ?? globalThis.WebSocket
-    this.origin = origin ?? (this.base || globalThis.location?.origin); this.ears = new Map(); this.state = 'offline'; this.feed = null; this.skew = 0; this.fails = 0; this.watching = true; this.walking = false; this.unsure = new Map()
+    this.origin = origin ?? (this.base || globalThis.location?.origin); this.ears = new Map(); this.state = 'offline'; this.feed = null; this.skew = 0; this.fails = 0; this.since = 0; this.watching = true; this.walking = false; this.unsure = new Map()
   }
   // ---- who listens
   on(name, fn) { let l = this.ears.get(name); if (!l) this.ears.set(name, l = new Set()); l.add(fn); return () => l.delete(fn) }
@@ -96,12 +96,15 @@ export class Link {
     const url = new URL(this.at(this.ends.live), this.origin); url.protocol = url.protocol.replace('http', 'ws'); let sock; try { sock = new this.Socket(url) } catch { return this.later() } this.sock = sock; let up = false
     const slow = setTimeout(() => { if (!up) sock.close() }, 20_000), beat = setInterval(() => { if (Date.now() - this.last > DEAD) return this.lost(sock, 0); this.say({ t: 'ping' }) }, PING); this.last = Date.now(); this.stop = () => { clearTimeout(slow); clearInterval(beat) }
     sock.onopen = () => sock.send(JSON.stringify({ t: 'hello', token, cursor: this.feed?.cursor, watching: this.watching }))
-    sock.onmessage = e => { this.last = Date.now(); let m; try { m = JSON.parse(e.data) } catch { return } if (m.t === 'welcome') { up = true; clearTimeout(slow); this.fails = 0; this.be('live'); this.tell('line', true); if (this.walking) this.walk(true) } else if (m.t === 'feed') this.take(m); else if (m.t === 'error') this.tell('refused', m); else if (m.t !== 'pong') this.tell(m.t, m) }
+    sock.onmessage = e => { this.last = Date.now(); let m; try { m = JSON.parse(e.data) } catch { return } if (m.t === 'welcome') { up = true; clearTimeout(slow); this.fails = 0; this.since = Date.now(); this.be('live'); this.tell('line', true); if (this.walking) this.walk(true) } else if (m.t === 'feed') this.take(m); else if (m.t === 'error') this.tell('refused', m); else if (m.t !== 'pong') this.tell(m.t, m) }
     sock.onclose = e => this.lost(sock, e.code); sock.onerror = () => {}
   }
   lost(sock, code) {
-    if (this.sock !== sock) return; this.sock = null; this.stop?.(); sock.onclose = sock.onmessage = null; try { sock.close() } catch {} if (this.state === 'live') this.tell('line', false)
-    if (code === 4403) return this.end('forbidden'); if (code === 4401) this.key = null; if (code === 4429) this.fails = WAITS.length; this.later()
+    if (this.sock !== sock) return; const { since } = this; this.sock = null; this.since = 0; this.stop?.(); sock.onclose = sock.onmessage = null; try { sock.close() } catch {} if (since) this.tell('line', false)
+    if (code === 4403) return this.end('forbidden'); if (code === 4429) this.fails = WAITS.length
+    // The sign-in of a line ends every ten minutes, also in the middle of a game. Nothing is wrong then, so the next line begins at once. (Is the
+    // new sign-in refused too, or does a line end as soon as it is there? Then it waits, as after everything that breaks)
+    if (code === 4401) { this.key = null; if (since && Date.now() - since > 5000) { this.fails = 1; return this.connect() } } this.later()
   }
   later() {
     if (this.over) return; const s = WAITS[Math.min(this.fails++, WAITS.length - 1)] * 1000 * (1 + Math.random() * 0.25); clearTimeout(this.next); this.next = setTimeout(() => this.connect(), s); if (this.fails < 2 && this.state === 'live') return

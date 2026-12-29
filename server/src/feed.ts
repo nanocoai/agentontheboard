@@ -51,18 +51,16 @@ const OFF_UNLESS_NAMED: ReadonlySet<string> = new Set(['messages']);
  *  (client/demo/school.json): cards to collect, games between people, focus rooms, smacks and Ask why are an office's or
  *  a club's, not a class's. */
 const SCHOOL_OFF: ReadonlySet<string> = new Set(['collectibles', 'matches', 'focus_rooms', 'smack', 'ask_why']);
-/** Features of the pages an office and a classroom have in a browser: the flight (flight.ts) and walking together
- *  (walk.ts). The clubs have them off unless their office.yaml turns them on: no page there shows them yet. */
-const PAGES: ReadonlySet<string> = new Set(['flight', 'walk']);
-/** Themes that have such a page. */
-const PAGED: ReadonlySet<string> = new Set(['office', 'school']);
+/** Themes whose page in a browser has floors to walk on: only there people walk together (walk.ts), unless office.yaml
+ *  says otherwise. In a club's page the eye goes from place to place, and people meet on the court (court.ts). */
+const WALKED: ReadonlySet<string> = new Set(['office', 'school']);
 export function featureOn(office: Office, f: string): boolean {
   const set = office.cfg.office.features?.[f];
   // a class's tasks: they need a teacher, which only a classroom has
   if (f === 'tasks') return office.cfg.world.theme === 'school' && !!office.cfg.world.teacher && set !== false;
   if (OFF_UNLESS_NAMED.has(f)) return set === true;
   if (set !== undefined) return set !== false;
-  if (PAGES.has(f)) return PAGED.has(office.cfg.world.theme);
+  if (f === 'walk') return WALKED.has(office.cfg.world.theme);
   if (SPORT_OFF.has(f) && office.cfg.rules.preset === 'sport') return false;
   return !(SCHOOL_OFF.has(f) && office.cfg.world.theme === 'school');
 }
@@ -443,7 +441,8 @@ function newsDoc(ctx: FeedCtx): Doc[] {
 
 function liveDoc(ctx: FeedCtx): Doc {
   const ids = (m: Map<string, number>) => [...m].filter(([, n]) => n > 0).map(([p]) => p);
-  return { watchers: ids(ctx.office.watchers), shoppers: ids(ctx.office.shoppers), claps: ctx.office.claps };
+  const { courts } = ctx.office;
+  return { watchers: ids(ctx.office.watchers), shoppers: ids(ctx.office.shoppers), claps: ctx.office.claps, ...(courts.length ? { courts } : {}) };
 }
 
 export function section(ctx: FeedCtx, s: Section): unknown {
@@ -485,7 +484,8 @@ function sends(o: Office, s: Section): boolean {
 export function snapshot(ctx: FeedCtx): Doc {
   const o = ctx.office;
   o.flight.settle(ctx.now);
-  const doc: Doc = { spec: SPEC, generated_at: iso(ctx.now), cursor: o.cursor() };
+  // to the millisecond: a page sets its clock by it, and a countdown or a match is the same moment on every screen
+  const doc: Doc = { spec: SPEC, generated_at: new Date(ctx.now).toISOString(), cursor: o.cursor() };
   const v = viewerDoc(ctx);
   if (v) doc.viewer = v;
   for (const s of SECTIONS) {

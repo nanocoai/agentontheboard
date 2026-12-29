@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Writes the spec's sample feeds of a soccer world and a padel world (spec/v0/examples/feed.soccer.sample.json and
-// feed.padel.sample.json) from the server's own engines, so the apps can draw from real timelines. The people, their
-// activity and the clock are made up and fixed: the same engine writes the same files (a test checks that they are
-// current).
+// feed.padel.sample.json) from the server's own engines, so the apps can draw from real timelines. Their tanks are in them
+// too (flight.ts): the soccer club had its first Cup Night, and in the padel club somebody has just rung the bell. The
+// people, their activity and the clock are made up and fixed: the same engine writes the same files (a test checks that
+// they are current).
 //
 //   node tools/matches-samples.ts        (writes both files)
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -18,6 +19,12 @@ import { THEME_LAYOUT } from '../src/world.ts';
 import { setActivityReader, demoActivity } from '../src/matches/activity.ts';
 
 type Doc = Record<string, any>;
+/** Somebody moved today, and a teammate says so: the points come from the server's own scorer. */
+function moved(o: Office, person: string, minutes: number): void {
+  const day = o.activity.today(o.now());
+  o.activity.put(person, day, 'peer', minutes, []);
+  if (o.activity.score(person, day)) o.changed(['activity', 'scores']);
+}
 const NAMES = ['Ana', 'Ben', 'Cleo', 'Dev', 'Eva', 'Finn', 'Gil'];
 const EXAMPLES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'spec', 'v0', 'examples');
 
@@ -46,15 +53,15 @@ function sampleWorld(sport: 'soccer' | 'padel', people: number, world: Doc, run:
     run(o, clock);
     const f = snapshot({ office: o, viewer: { person: ids[0], member: true, admin: true }, base: 'https://club.example', now: o.now() }) as Doc;
     o.close();
-    // only what the matches add: the scores keep their numbers and stats (no history), the matches their world, and
-    // What's new its line for each match that ended
+    // only what the matches and the tank add: the scores keep their numbers and stats (no history), the matches their
+    // world, and What's new its line for each match that ended
     const scores: Doc = {};
     for (const [p, s] of Object.entries(f.scores as Doc)) scores[p] = { xp: s.xp, coins: s.coins, level: s.level, stats: s.stats };
     return {
       spec: f.spec, generated_at: f.generated_at, cursor: f.cursor, viewer: f.viewer,
-      office: { id: f.office.id, name: f.office.name, timezone: f.office.timezone, layout: f.office.layout },
+      office: { id: f.office.id, name: f.office.name, timezone: f.office.timezone, layout: f.office.layout, features: { flight: f.office.features.flight }, rules: { flight: f.office.rules.flight } },
       people: (f.people as Doc[]).map((p) => ({ id: p.id, kind: p.kind, name: p.name, avatar: p.avatar })),
-      scores, matches: { world: f.matches.world }, whats_new: f.whats_new,
+      scores, matches: { world: f.matches.world }, live: { courts: f.live.courts }, flight: f.flight, whats_new: f.whats_new,
     };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -63,15 +70,23 @@ function sampleWorld(sport: 'soccer' | 'padel', people: number, world: Doc, run:
 export function samples(): Record<string, Doc> {
   // soccer, 5 a side: 7 people and bots. A Play now match was played; the Saturday match is on, a minute in.
   const soccer = sampleWorld('soccer', 7, { teams: { mode: 'balance', list: [{ id: 'reds', name: 'Reds', colour: '#d64541' }, { id: 'blues', name: 'Blues', colour: '#2e6fd8' }] } }, (o, c) => {
+    for (const p of ['ana', 'ben', 'dev']) moved(o, p, 60);
+    for (const p of ['ana', 'cleo']) o.watchers.set(p, 1);
+    o.flight.settle(); o.flight.launch('ana', o.now()); o.watchers.clear();
     c.set('2030-01-11T18:00:00Z');
     o.worldMatches.playNow('ana', o.now());
+    moved(o, 'eva', 45);
     c.set('2030-01-11T18:10:00Z'); o.tick();
     c.set('2030-01-12T10:01:00Z'); o.tick();
+    o.courts = [{ id: 'open', seats: ['ana', null, null, null, 'ben', 'cleo', null, null], score: [2, 1] }];
   });
   // padel: 5 people in two teams, one on the bench. The Saturday match was played.
   const padel = sampleWorld('padel', 5, { teams: { mode: 'balance', list: [{ id: 'sun', name: 'Sun', colour: '#f2a541' }, { id: 'sea', name: 'Sea', colour: '#2e86c1' }] } }, (o, c) => {
     c.set('2030-01-12T10:00:01Z'); o.tick();
     c.set('2030-01-12T10:30:00Z'); o.tick();
+    for (const p of ['ben', 'cleo', 'eva']) moved(o, p, 50);
+    o.flight.launch('ben', o.now());
+    o.courts = [{ id: 'open', seats: ['ana', null, 'ben', 'cleo'], score: [3, 2] }, { id: 'bet:m_4f1c2a90', seats: ['dev', null, null, null], score: [0, 0], waiting: true }];
   });
   return { 'feed.soccer.sample.json': soccer, 'feed.padel.sample.json': padel };
 }

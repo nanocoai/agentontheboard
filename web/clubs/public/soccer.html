@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060a14">
+<title>The Soccer Club</title>
+<link rel="preload" href="./panels/club.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./engine/page.css">
+<link rel="stylesheet" href="./soccer/signs.css">
+<link rel="stylesheet" href="./soccer/look.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.webgpu.js", "three/webgpu": "./vendor/three/build/three.webgpu.js", "three/tsl": "./vendor/three/build/three.tsl.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+<style id="soft">#first { background-image: url(data:image/webp;base64,UklGRi4BAABXRUJQVlA4ICIBAADwBwCdASowABsAPpk8lkgloyIhNVQMALATCWQAnTLLwr+Ui2wK+D3ZAMyPIkS/75/8+A8xhjhfbp/ly6oQzofROvVX0wumr6gA/v2zMPSFkFivbY2MkJjBTcq4NTNNZRsH+DuGehmmY2XNT4x1xPIZCLJyJ0749eRUYCUzaYDLoE+MmyPub2w9R+q8PiNZGVzfPuIcYgVow3OrwXByC/oJz2VLflB6Ixb+5sn5B+EVL9cdia1U45nr9Po+K3JCr46DNV8puFp12LBofKNmOvRZt4zRJe7WaCcIjLYPxnOyFLK4owsBi5JWk9M7v9CAx6lU68P6hv0OZv1bEnu0jMcxBP8SdVieKGd9Fs7vQT2R5HaJALcNwKmMHh7uFiyxYAAAAA==) } @media (max-aspect-ratio: 10/11) { #first { background-image: url(data:image/webp;base64,UklGRg4BAABXRUJQVlA4IAIBAAAQCQCdASoYADQAPpE+lUglo6IhM/zKqLASCUAU6O6v0JVoK637DMPbtBb+4BBzp1yS/ARY2n/Qg5rNysZmkcJWiZhalykCoHnV7VzlWIv4yUAA/rva8Z3w9gN2hkjf9Et3SlhTrxlOvroMMaUwECGetay8M/2NImfdfKCCP3FEo3SDxDQG0rHA/phPPt6hhOi6C8yv9P078LDowiti71j0aqZIyjVVzxW+TVWYn2lDYIOGvw/QQC57Whq4a51O7Noo489umjqB4KOdeY7lwls5yDjD26/jTfnyrYxJ5behco0P/yEJfv9mWa/mFBdtbVXshhz+/mFNbBIBn7BOxKoAAAA=) } }</style>
+<div id="first" aria-hidden="true"><picture><source media="(max-aspect-ratio: 10/11)" srcset="assets/soccer-first-tall.webp"><img src="assets/soccer-first.webp" alt=""></picture></div>
+<canvas id="view" tabindex="0"></canvas>
+<div class="nub" id="nub"></div>
+<p id="words" role="status"></p>
+<p id="hint"></p>
+<div id="curtain"><p id="whose"></p><h1>The Soccer Club</h1><div><span id="bar"></span></div><p id="oops"></p></div>
+<div id="stopped">paused</div>
+<script type="module" src="./soccer.js"></script>
+</html>

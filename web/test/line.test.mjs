@@ -39,6 +39,30 @@ test('an old answer never covers newer numbers', async () => {
   let go; const slow = new Promise(r => { go = r }), o = office({ 'GET /v0/feed': (_, url) => url.includes('since') ? slow.then(() => ({ cursor: '2.1', replace: { scores: { dora: { xp: 0, coins: 100 } } } })) : FEED }), l = await line(o)
   const p = l.poll(); l.take({ cursor: '3.1', replace: { scores: { dora: { xp: 0, coins: 40 } } } }); go(); await p; assert.equal(l.coins, 40); assert.equal(l.feed.cursor, '3.1')
 })
+// a line that the test holds in its hands, with a clock of its own. socks: the lines so far, the newest last. news: what the page heard
+async function held(t) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() }); let keys = 0; const socks = [], news = [], rest = () => new Promise(r => setImmediate(r))
+  const o = office({ 'GET /.well-known/agent-office': () => ({ auth: { type: 'oidc' }, endpoints: {} }), 'POST /play/token': () => ({ access_token: `key ${++keys}`, expires_in: 600 }) }), l = new Link({ base: 'http://x', fetch: (u, q) => o.fetch(u.replace('http://x', ''), q), WebSocket: class {
+    constructor() { this.readyState = 1; this.keys = []; socks.push(this) } close() {}
+    send(s) { const m = JSON.parse(s); if (m.t === 'hello') this.keys.push(m.token); if (m.t === 'ping') this.onmessage({ data: '{"t":"pong"}' }) }
+    welcome() { this.onopen(); this.onmessage({ data: '{"t":"welcome"}' }) } async end(code) { this.onclose({ code }); await rest() } } })
+  for (const k of ['line', 'state']) l.on(k, w => news.push(`${k} ${w}`)); t.after(() => l.end('gone')); await l.open(); await rest(); socks[0].welcome()
+  return { l, o, socks, heard: () => news.splice(0), last: () => socks.at(-1), pass: async s => { for (let n = 0; n < s * 10; n++) { t.mock.timers.tick(100); await rest() } } }
+}
+test('the end of a sign-in is no broken line: the next one begins at once, with a new sign-in', async t => {
+  const h = await held(t); assert.deepEqual([h.heard(), h.last().keys], [['state live', 'line true'], ['key 1']])
+  for (let n = 2; n < 5; n++) { await h.pass(600); await h.last().end(4401); assert.equal(h.socks.length, n, 'no wait'); h.last().welcome(); assert.deepEqual([h.heard(), h.last().keys, h.l.state], [['line false', 'line true'], [`key ${n}`], 'live'], 'the page hears it once each') }
+  await h.pass(20); assert.equal(h.socks.length, 4, 'and nothing comes after it')
+})
+test('is the new sign-in refused too, or does a line end as soon as it is there, it waits', async t => {
+  const h = await held(t); await h.pass(600); await h.last().end(4401); assert.equal(h.socks.length, 2); await h.last().end(4401); await h.pass(1.9); assert.equal(h.socks.length, 2); await h.pass(0.7); assert.equal(h.socks.length, 3, 'after two seconds'); assert.deepEqual(h.heard().filter(w => w.startsWith('line')), ['line true', 'line false'])
+  h.last().welcome(); for (let n = 4; n < 7; n++) { await h.last().end(4401); await h.pass(0.9); assert.equal(h.socks.length, n - 1); await h.pass(0.5); assert.equal(h.socks.length, n); h.last().welcome() }
+})
+test('every other end is as it was: what breaks waits, too much waits long, and who is not in the club any more is told', async t => {
+  const h = await held(t); await h.pass(60); await h.last().end(1006); await h.pass(0.9); assert.equal(h.socks.length, 1); await h.pass(0.5); assert.equal(h.socks.length, 2); h.last().welcome(); assert.equal(h.l.state, 'live')
+  h.heard(); await h.pass(60); await h.last().end(1006); await h.pass(1.4); await h.last().end(1006); assert.deepEqual(h.heard().filter(w => w.startsWith('line')), ['line false'], 'a second try that fails is no second break'); await h.pass(2.6); assert.equal(h.socks.length, 4); h.last().welcome(); assert.equal(h.heard().at(-1), 'line true')
+  await h.pass(60); await h.last().end(4429); await h.pass(29); assert.equal(h.socks.length, 4); await h.pass(10); assert.equal(h.socks.length, 5); h.last().welcome(); await h.pass(60); await h.last().end(4403); await h.pass(60); assert.deepEqual([h.socks.length, h.l.state], [5, 'forbidden'])
+})
 test('what waits for me: one thread and one person is one wait, two people are two', async () => {
   assert.equal(threadOf('board:t_abcd'), 't_abcd'); assert.equal(threadOf('tt_abcd'), 't_abcd'); assert.equal(threadOf('t_abcd'), 't_abcd'); assert.equal(threadOf('web#12'), null)
   const wait = (id, from, ref, m) => ({ id, from, to: ['dora'], since: at(m), kind: 'question', subject: { ref, title: 'Which colour?' }, penalty: { now: 3, cap: 20, clock_seconds: 1500, grace_seconds: 14400 } })

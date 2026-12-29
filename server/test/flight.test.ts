@@ -2,6 +2,7 @@
 // has the office open flies along, and no point is lost or counted twice.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { testOffice, specErrors, BASE_CONFIG, TestClock } from './helpers.ts';
 import { Actions } from '../src/actions.ts';
@@ -25,6 +26,10 @@ const flight = (o: Office, person: string | null = 'bob'): any => feed(o, person
 function earn(o: Office, actor: string, points: number, at = o.now()): void {
   const id = `claim-${++n}`;
   o.ingest('hook', { events: [{ id, kind: 'post', at: new Date(at).toISOString(), actor: `demo:${actor}`, data: { claim: 'press', url: id, points }, subject: { kind: 'doc', ref: id, title: id } }] });
+}
+/** The points of an activity in a club, as its scorer writes them (activity/activity.ts): there nothing else pays. */
+function moved(o: Office, person: string, xp: number, rule = 'sport_day'): void {
+  o.store.appendLedger({ id: `moved-${++n}`, person, at: new Date(o.now()).toISOString(), rule, kind: 'earn', xp, coins: 0, text: 'Active', group_key: null });
 }
 const press = async (o: Office, person: string, A = new Actions(o)): Promise<any> => {
   const r = await A.apply(who(person), { spec: SPEC, id: rid(), type: 'launch' } as never);
@@ -147,13 +152,74 @@ test('refused in plain words: not full, a guest, an agent, an office without fli
   } finally { off.office.close(); }
 });
 
-test('an office and a classroom have the flight, a club only when its office.yaml says so', () => {
-  for (const [office, on] of [[{ theme: 'soccer' }, false], [{ theme: 'padel' }, false], [{ theme: 'school' }, true], [{ theme: 'padel', features: { flight: true } }, true], [{ theme: 'office' }, true]] as const) {
+test('every world has the flight unless its office.yaml says no; only an office and a classroom have floors to walk on', () => {
+  for (const [office, on, walk] of [[{ theme: 'soccer' }, true, false], [{ theme: 'padel' }, true, false], [{ theme: 'school' }, true, true], [{ theme: 'office' }, true, true],
+    [{ theme: 'padel', features: { flight: false, walk: true } }, false, true]] as const) {
     const t = testOffice({ office }, NOON);
     try {
-      const f = snapshot(ctx(t.office)) as any;
-      assert.deepEqual([f.office.features.flight, !!f.flight], [on, on], JSON.stringify(office));
+      const f = snapshot(ctx(t.office, 'alice')) as any; // (in a class only the teacher launches)
+      assert.deepEqual([f.office.features.flight, !!f.flight, !!f.office.rules.flight, f.viewer.can.includes('launch'), f.office.features.walk], [on, on, on, on, walk], JSON.stringify(office));
     } finally { t.office.close(); }
+  }
+});
+
+test("a club has words of its own: a padel club's Journey and its bell, a soccer club's Cup Night and its whistle", async () => {
+  const say = (text: string): string => text.replace(/[\u2066-\u2069]/g, '');
+  for (const [theme, early, name, told, alone] of [
+    ['padel', "The whale's heart is not full yet: 28 of 40.", 'Journey', 'Alice rang the bell for Journey 1, with 3 aboard', 'Journey 2 began'],
+    ['soccer', 'The stands are not full yet: 28 of 40.', 'Cup Night', 'Alice whistled for Cup Night 1, with 3 on the pitch', 'Cup Night 2 began'],
+  ] as const) {
+    const { office, clock, file } = testOffice({ office: { theme }, sources: [] }, NOON);
+    let o = office;
+    try {
+      flight(o);
+      moved(o, 'bob', 28); o.changed(['scores']);
+      assert.deepEqual((await press(o, 'alice')).error, { code: 'locked', message: early });
+      moved(o, 'carol', 28); o.changed(['scores']);
+      o.watchers.set('bob', 1);
+      o.watchers.set('carol', 1);
+      assert.equal((await press(o, 'alice')).ok, true);
+      clock.add(12_000);
+      const f = feed(o), e = f.events.filter((x: any) => x.kind === 'launched');
+      assert.deepEqual([e.length, say(e[0].text), e[0].subject], [1, told, { kind: 'other', ref: 'flight-1', title: `${name} 1` }]);
+      for (const p of ['alice', 'bob', 'carol']) assert.deepEqual(f.scores[p].history.find((h: any) => h.rule === 'flight_gift'), { at: '2026-12-02T12:00:12Z', rule: 'flight_gift', coins: 15, text: `${name} 1` });
+      assert.equal(held(o), earned(o));
+
+      // who rang left the club before it began: it is told without a name
+      moved(o, 'bob', 60); o.changed(['scores']);
+      o.watchers.clear();
+      assert.equal((await press(o, 'bob')).ok, true);
+      writeFileSync(file, readFileSync(file, 'utf8').replace(/ {2}- id: bob\n(?: {4}.*\n)*/, ''));
+      clock.add(12_000);
+      o = restart(o, file, clock);
+      assert.equal(o.ids.people.has('bob'), false);
+      assert.equal(feed(o, 'carol').events.findLast((x: any) => x.kind === 'launched').text, alone);
+    } finally { o.close(); }
+  }
+});
+
+test('a club of 3, of 8 and of 12 people who move four times a week gets there about once in two weeks, and one of 50 too', async () => {
+  for (const [people, points] of [[3, 28], [8, 28], [12, 28], [12, 40], [50, 40]] as const) {
+    const ids = Array.from({ length: people }, (_, i) => `p${i}`);
+    const { office, clock } = testOffice({ office: { theme: 'padel' }, sources: [], admins: ['p0'], people: ids.map((id) => ({ id, kind: 'human', name: `Player ${id}` })) }, NOON);
+    try {
+      const A = new Actions(office), days: number[] = [], tank = (): any => { office.changed(['scores']); office.flight.settle(); return office.flight.doc(who('p0'), office.now()); };
+      tank();
+      for (let day = 0; day < 16 * 7; day++) {
+        // four evenings of forty minutes each week, everybody on their own days (a photo or a teammate's yes counts 70 %), and the week's bonus
+        ids.forEach((p, i) => { const k = [0, 2, 3, 5].indexOf((day + i) % 7); if (k >= 0) moved(office, p, points); if (k === 3) moved(office, p, 50, 'sport_week'); });
+        const full = tank().ready;
+        if (full) { assert.equal((await press(office, 'p0', A)).ok, true); clock.add(12_000); assert.equal(tank().next, null); days.push(day); }
+        clock.add(DAY - (full ? 12_000 : 0));
+      }
+      const what = `${people} people, ${points} points an evening: on the days ${days}`;
+      // a new club's first journey is a matter of days: the wait grows with the club's own fortnight
+      assert.ok(days[0] <= 1 && days.filter((d) => d < 14).length >= 3, what);
+      const waits = days.filter((d) => d >= 21).map((d, i, l) => d - (l[i - 1] ?? days.findLast((x) => x < 21)!)).slice(1);
+      assert.ok(waits.length >= 4 && waits.every((w) => w >= 11 && w <= 17), `${what}; the waits ${waits}`);
+      const f = tank();
+      assert.equal(f.fuel + f.flown.reduce((s: number, x: any) => s + x.fuel, 0), earned(office));
+    } finally { office.close(); }
   }
 });
 

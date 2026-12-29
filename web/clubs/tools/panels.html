@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0
+     The panels of a club alone, over a still picture of its world. On the real line to a test club:
+       PORT=4420 OFFICE=http://127.0.0.1:8534 web/clubs/tools/page.sh padel      http://localhost:4420/panels.html?as=ada
+     or with a made-up feed, without any server:  ?fake=filling   (padel or soccer: &sport=soccer; the states: panels-feeds.js)
+     ?show=shop opens a panel at once.   As strict as the real page. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; font-src 'self'; base-uri 'none'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>The panels of a club</title>
+<link rel="stylesheet" href="./engine/page.css"><link rel="stylesheet" href="./panels-page.css">
+<script type="module" src="./panels-page.js"></script>
+</head>
+<body><div id="scene"><i></i></div><canvas id="view" tabindex="0" aria-label="The club"></canvas></body>
+</html>

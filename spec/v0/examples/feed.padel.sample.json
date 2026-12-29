@@ -1,7 +1,7 @@
 {
   "spec": "agent-office-feed/0.1",
-  "generated_at": "2030-01-12T10:30:00Z",
-  "cursor": "12.1",
+  "generated_at": "2030-01-12T10:30:00.000Z",
+  "cursor": "25.1",
   "viewer": {
     "person": "ana",
     "roles": ["member", "admin"],
@@ -23,14 +23,17 @@
       "decline",
       "match_result",
       "practice",
-      "play_now"
+      "play_now",
+      "launch"
     ]
   },
   "office": {
     "id": "padel-sample",
     "name": "Sample Padel Club",
     "timezone": "Europe/Lisbon",
-    "layout": {"ref": "default:padel_club"}
+    "layout": {"ref": "default:padel_club"},
+    "features": {"flight": true},
+    "rules": {"flight": {"min": 40, "max": 20000, "countdown_seconds": 12, "gift": 15}}
   },
   "people": [
     {"id": "ana", "kind": "human", "name": "Ana Sample", "avatar": {"cast": "default:bot-mint"}},
@@ -57,9 +60,9 @@
       }
     },
     "ben": {
-      "xp": 0,
-      "coins": 0,
-      "level": {"n": 1, "name": "Rookie", "progress": 0, "next_xp": 150},
+      "xp": 35,
+      "coins": 35,
+      "level": {"n": 1, "name": "Rookie", "progress": 0.233, "next_xp": 150},
       "stats": {
         "stamina": 40,
         "speed": 36,
@@ -73,9 +76,9 @@
       }
     },
     "cleo": {
-      "xp": 20,
-      "coins": 70,
-      "level": {"n": 1, "name": "Rookie", "progress": 0.133, "next_xp": 150},
+      "xp": 55,
+      "coins": 105,
+      "level": {"n": 1, "name": "Rookie", "progress": 0.367, "next_xp": 150},
       "stats": {
         "stamina": 91,
         "speed": 95,
@@ -105,9 +108,9 @@
       }
     },
     "eva": {
-      "xp": 15,
-      "coins": 55,
-      "level": {"n": 1, "name": "Rookie", "progress": 0.1, "next_xp": 150},
+      "xp": 50,
+      "coins": 90,
+      "level": {"n": 1, "name": "Rookie", "progress": 0.333, "next_xp": 150},
       "stats": {
         "stamina": 48,
         "speed": 53,
@@ -887,6 +890,22 @@
         }
       ]
     }
+  },
+  "live": {
+    "courts": [
+      {"id": "open", "seats": ["ana", null, "ben", "cleo"], "score": [3, 2]},
+      {"id": "bet:m_4f1c2a90", "seats": ["dev", null, null, null], "score": [0, 0], "waiting": true}
+    ]
+  },
+  "flight": {
+    "number": 1,
+    "goal": 40,
+    "fuel": 150,
+    "ready": true,
+    "since": "2030-01-10T12:00:00Z",
+    "by": {"cleo": 55, "eva": 50, "ben": 35, "ana": 5, "dev": 5},
+    "next": {"id": "flight-1", "number": 1, "at": "2030-01-12T10:30:12Z", "left_ms": 12000, "by": "ben"},
+    "flown": []
   },
   "whats_new": [
     {

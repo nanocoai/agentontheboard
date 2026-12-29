@@ -25,6 +25,7 @@ import { GameMaster } from './gm/game-master.ts';
 import { Manager } from './manager/manager.ts';
 import { MemberChanges } from './member-changes.ts';
 import { Here } from './here.ts';
+import type { CourtDoc } from './court.ts';
 import { allowedName } from './gm/names.ts';
 import { nameIn, oneLineName } from './one-line.ts';
 import { PageSignIn } from './rp.ts';
@@ -85,6 +86,9 @@ export class Office {
   /** people with the shop open: person → open sockets */
   shoppers = new Map<string, number>();
   claps = 0;
+  /** The games that people of a club play together now, as the feed has them, and the challenges among them (court.ts). */
+  courts: CourtDoc[] = [];
+  readonly playing = new Set<string>();
   /** Where the store, the overrides (in the image) and secrets/ live. */
   readonly dataDir: string;
   private secretStore: SecretStore | null;
@@ -625,6 +629,8 @@ export class Office {
     const M = this.cfg.shop.matches;
     let changed = false;
     for (const c of this.store.all("SELECT id, at FROM challenges WHERE state IN ('open','accepted')")) {
+      // a game that is on is played to its end
+      if (this.playing.has(String(c.id))) continue;
       if (ms(String(c.at)) + M.challenge_expires_hours * HOUR <= now) { this.store.run("UPDATE challenges SET state = 'expired' WHERE id = ?", String(c.id)); changed = true; }
     }
     for (const o of this.store.all("SELECT id, until FROM owes WHERE state = 'open'")) {

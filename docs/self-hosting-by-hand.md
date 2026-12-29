@@ -118,7 +118,8 @@ Check the file before you start the server:
 ## 5. Open the office
 
 In a browser: `https://office.example.com/world` is the Tower, on a computer or a phone, with nothing to install (with
-`auth.web_client_id`, see above). The invite page, `https://office.example.com/join`, has a button to it.
+`auth.web_client_id`, see above). The invite page, `https://office.example.com/join`, has a button to it. For a padel or a
+soccer club that page is the club ([clubs.md](clubs.md): what its `office.yaml` says).
 
 In the app, type the office's address (`office.example.com`) on the connect screen and sign in. The Mac menu bar
 companion ([companion/mac](../companion/mac)) signs in the same way.

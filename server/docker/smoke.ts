@@ -11,7 +11,8 @@
 // 4. An office (the demo config) with a live client that stays silent: docker stop -t 10 ends it at once, cleanly.
 //    Before it stops, the office in a browser: with --web (an image built with the web build, as CI builds it) /play
 //    opens the app, its page has the CSP the build needs, and the engine comes pre-compressed and kept a year; without
-//    --web /play says that this server has no web build. The same for the Tower at /world, which every image has.
+//    --web /play says that this server has no web build. The same for the Tower at /world, which every image has, as it has
+//    the pages of the clubs.
 // Each check prints a line; the first failure prints the container's log and ends with status 1. The containers and
 // volumes are removed in every case.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -99,6 +100,7 @@ async function plain(): Promise<void> {
   check(cfg.Env.includes('OFFICE_DOWNLOAD_URL=https://agentontheboard.dev/#apps'), 'the done page and the invite page link the apps\' page by default');
   check(cfg.Env.includes('OFFICE_PLAY_DIR=/app/play'), 'the office serves the web build in /app/play');
   check(cfg.Env.includes('OFFICE_WORLD_DIR=/app/world'), 'the office serves the Tower in /app/world');
+  check(cfg.Env.includes('OFFICE_PADEL_DIR=/app/padel') && cfg.Env.includes('OFFICE_SOCCER_DIR=/app/soccer'), 'a club serves its page in /app/padel or /app/soccer');
   check(cfg.Healthcheck?.Test?.join(' ').includes('/healthz'), 'the image has a health check on /healthz');
   check(cfg.ExposedPorts && '8080/tcp' in cfg.ExposedPorts, 'the image exposes 8080');
 
@@ -211,6 +213,10 @@ async function tower(name: string, port: string): Promise<void> {
   check(js.status === 200 && js.headers.get('content-type')?.startsWith('text/javascript') && js.headers.get('content-encoding') === 'br'
     && js.headers.get('cache-control') === 'public, max-age=31536000, immutable', 'its scripts come as brotli, kept a year');
   check(exec(name, 'stat', '-c', '%u %a', '/app/world', '/app/world/index.html').split('\n').join(' ') === '0 755 0 644', 'the Tower is root\'s: the server cannot change it');
+  for (const club of ['padel', 'soccer']) {
+    const [id, ...owner] = exec(name, 'sh', '-c', `cat /app/${club}/build-id && stat -c '%u %a' /app/${club} /app/${club}/index.html && ls /app/${club}/${club}/main.js.br`).split('\n');
+    check(/^[a-f0-9]{16}$/.test(id) && owner[0] === '0 755' && owner[1] === '0 644', `the ${club} club's page is there, packed, and root's (${id})`);
+  }
 }
 
 async function nodeOnRootVolume(): Promise<void> {

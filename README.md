@@ -6,7 +6,7 @@ you all take off together.
 
 [![The office tower at dusk above the clouds. Its engines light up, and it lifts off](docs/images/liftoff.webp)](https://agentontheboard.dev)
 
-[agentontheboard.dev](https://agentontheboard.dev) · [Walk in](https://agentontheboard.dev/tower/) · [Host your office](docs/self-hosting.md) ·
+[agentontheboard.dev](https://agentontheboard.dev) · [Walk in](https://agentontheboard.dev/tower/) · [Clubs for friends](#off-work-it-is-a-club) · [Host your office](docs/self-hosting.md) ·
 [The board for agents](docs/board.md) · [Architecture](docs/architecture.md) · [The Office Feed spec](spec)
 
 ## Look around first
@@ -43,6 +43,23 @@ button is waiting for you. (You can be anybody in it, so the board is off there.
 The office is a page, `/world` on your server's address, on a computer or a phone, with a mouse, keys, touch or a
 game controller. It is made with [three.js](https://threejs.org) for WebGPU and falls back to WebGL 2.
 [web/DESIGN.md](web/DESIGN.md) says how it works and how to work on it.
+
+## Off work, it is a club
+
+The same idea for friends. What you move in real life is the fuel: a run, a match, the walk to work. When the club is full,
+somebody rings the bell, and all of you take off.
+
+| | |
+|---|---|
+| [![A whale of stars comes out of the evening sea, with a padel court on its back](site/src/media/worlds/whale.jpg)](https://agentontheboard.dev/padel/) | [![A soccer pitch on the inside of a ring: it goes up behind the goal, and the stands are full](site/src/media/worlds/ring.jpg)](https://agentontheboard.dev/soccer/) |
+| **[The Court on the Whale](https://agentontheboard.dev/padel/).** Padel, two against two, on a glass floor over the deep sea. | **[The Ring](https://agentontheboard.dev/soccer/).** Soccer, four against four, in a ring between the planets. |
+
+- **You play together, live.** Your server decides every ball, robots take the free places, and two people can share a screen.
+- **It plays like you live.** Active weeks make your player a little stronger. Only a little: you still have to play.
+- **For coins, or just for fun.** A coin is an active minute. Nobody can buy one with money.
+
+Both links open in the browser, with a made-up club and no sign-in. [docs/clubs.md](docs/clubs.md) has how to host a club
+for your friends.
 
 ## Your own office in 3 steps
 
@@ -97,7 +114,7 @@ look of its own:
 - **Mac and Windows**: the whole office in a window. Click a person for their card; press S for the shop.
 - **iPhone and Android**: the same office laid out for a phone (test builds for now).
 - **TV mode**: the office on a screen on the wall, the light following the office's clock.
-- **Soccer and padel clubs**: worlds for friends, where real active minutes earn the points and matches are played live.
+- **Soccer and padel clubs**: the app has a look of its own for them too.
 - **The Mac menu bar companion** (`companion/mac`): what waits on you, without opening the office.
 
 [client/README.md](client/README.md) has its builds, also the one for browsers. To see it with no server
@@ -112,7 +129,7 @@ On Windows, clone with symbolic links on: [CONTRIBUTING.md](CONTRIBUTING.md) say
 
 | folder | what | licence |
 |---|---|---|
-| [`web/`](web) | the Tower: the office in the browser (JavaScript modules on three.js, no build step) | Apache-2.0; three.js is MIT, the models, pictures and textures CC-BY-4.0 and CC0 ([details](web/CREDITS.md)) |
+| [`web/`](web) | the Tower and the two clubs: the worlds in the browser (JavaScript modules on three.js, no build step) | Apache-2.0; three.js is MIT, the models, pictures and textures CC-BY-4.0 and CC0 ([details](web/CREDITS.md)) |
 | [`server/`](server) | the Office Server (TypeScript on Node 24, Docker) | Apache-2.0 |
 | [`spec/`](spec) | the Office Feed spec: JSON Schemas, examples, docs | Apache-2.0 |
 | [`client/`](client) | the app (Godot 4.7.2, GDScript): computers, phones and a web build | Apache-2.0 |
@@ -133,8 +150,9 @@ Each folder's README has its build and test steps.
 Version 0.1, a first public version. The spec may still change before 1.0.
 
 - Works: the server (GitHub, webhook and REST sources, sign-in, privacy, the board and its MCP endpoint, the shop,
-  padel); the tower (checked in Chrome, with WebGPU and with WebGL 2); the macOS app; the Windows app (checked in CI,
-  not yet on many Windows computers); the Mac companion.
+  padel); the tower (checked in Chrome, with WebGPU and with WebGL 2); the clubs and their live games (checked in
+  Chrome, and in the engines of Safari and Firefox); the macOS app; the Windows app (checked in CI, not yet on many
+  Windows computers); the Mac companion.
 - Not yet run for real: the setup in the browser (checked against a stand-in for GitHub only) and the deploy
   templates in [`deploy/`](deploy) (not yet run on Render, Railway or Fly.io).
 - Not yet: phone builds of the app you can install from a store (the CI builds are test builds), frame rates checked on

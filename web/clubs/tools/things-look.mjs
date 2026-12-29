@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+// Pictures of the things, many out of one browser.
+//   PW=… node web/clubs/tools/things-look.mjs <folder> [--size 1600x1000] [--url http://localhost:4430/world/things.html] name '{"worn":"cap","from":"bot-mint"}' …
+// the words are those of things-page.js; "wait" is how many seconds the picture may run before it is taken, "run" a line of code for the page (room: its stage)
+const pw = await import(process.env.PW + '/index.mjs'), chrome = pw.chromium ?? pw.default.chromium, args = process.argv.slice(2), take = (k, or) => { const i = args.indexOf(k); return i < 0 ? or : args.splice(i, 2)[1] }, [w, h] = take('--size', '1600x1000').split('x').map(Number), url = take('--url', 'http://localhost:4430/world/things.html'), folder = args.shift()
+const b = await chrome.launch({ headless: true, args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=metal', '--mute-audio', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: w, height: h } }), log = new Set(), t0 = Date.now()
+p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') log.add(m.type() + ' ' + m.text().slice(0, 400)) }); p.on('pageerror', e => log.add('PAGE ERROR ' + String(e.stack ?? e).slice(0, 700))); p.on('requestfailed', r => log.add('NOT LOADED ' + r.url())); p.on('response', r => { if (r.status() >= 400) log.add(r.status() + ' ' + r.url()) })
+try {
+  await p.goto(url + (url.includes('?') ? '&' : '?') + 'worn=&from=player-bot&views=0', { waitUntil: 'commit' }); let ok = false; while (Date.now() - t0 < 60000 && !(ok = await p.evaluate(() => /open|failed/.test(document.body?.className ?? '')).catch(() => false))) await p.waitForTimeout(200)
+  console.log(ok ? 'open' : 'NOT OPEN', ((Date.now() - t0) / 1000).toFixed(1), 's', await p.evaluate(() => document.getElementById('oops')?.textContent))
+  for (let i = 0; i < args.length; i += 2) { const name = args[i], o = JSON.parse(args[i + 1]); await p.evaluate(o => globalThis.look(o), o); if (o.run) { const said = await p.evaluate(o.run); if (said !== undefined && said !== null) console.log(name, typeof said === 'object' ? JSON.stringify(said) : said) } await p.waitForTimeout((o.wait ?? 0.9) * 1000); await p.screenshot({ path: `${folder}/${name}.jpg`, type: 'jpeg', quality: 84 }) }
+} finally { console.log(log.size ? [...log].slice(0, 10).join('\n') : 'no errors'); await b.close() }

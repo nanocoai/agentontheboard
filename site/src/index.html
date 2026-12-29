@@ -42,7 +42,8 @@
       <a href="#office">The tower</a>
       <a href="#launch">The launch</a>
       <a href="#shops">The shops</a>
-      <a href="#run">Run it</a>
+      {{#if worlds}}<a href="#worlds">The clubs</a>
+      {{/if}}<a href="#run">Run it</a>
       <a href="#faq">FAQ</a>
       <a class="nav-source" href="{{links.repo}}">Source code</a>
       <a class="nav-go" href="tower/">Walk in</a>
@@ -244,19 +245,51 @@ claude mcp add --transport http office-board \
   </div>
 </section>
 
-{{#if worlds}}<section class="part" id="worlds" aria-labelledby="worlds-title">
-  <div class="wrap">
+{{#if worlds}}<section class="band" id="worlds" aria-labelledby="worlds-title">
+  {{{film.whale}}}
+  <div class="wrap band-in">
     <header class="head">
       <h2 id="worlds-title">Off work, it is a club.</h2>
-      <p>The same idea for friends. Real active minutes earn your points, and you meet on the pitch, everybody on their own
-        phone or computer.</p>
+      <p>The same idea for friends. What you move in real life is the fuel: a run, a match, the walk to work. When the
+        heart of the club is full, somebody rings the bell, and all of you take off.</p>
     </header>
+    <div class="moved" id="moved">
+      <svg class="heart" viewBox="0 0 200 184" aria-hidden="true"><defs>
+          <clipPath id="heart-in"><path d="M100 172C62 146 12 110 12 62 12 34 33 14 58 14c18 0 34 10 42 26 8-16 24-26 42-26 25 0 46 20 46 48 0 48-50 84-88 110z"/></clipPath>
+          <linearGradient id="heart-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".12" stop-color="#ffcf42"/><stop offset=".8" stop-color="#f08319"/></linearGradient></defs>
+        <g clip-path="url(#heart-in)"><rect class="heart-back" width="200" height="184"/>
+          <g class="heart-level"><path class="heart-wave" d="M-200 10q25-14 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v220h-400z"/></g></g>
+        <path class="heart-rim" d="M100 172C62 146 12 110 12 62 12 34 33 14 58 14c18 0 34 10 42 26 8-16 24-26 42-26 25 0 46 20 46 48 0 48-50 84-88 110z"/>
+        <path class="heart-shine" d="M34 60c0-14 9-25 22-27"/></svg>
+      <div class="moved-words">
+        <h3 id="moved-title">What did you do today?</h3>
+        <ul class="did" id="did" aria-labelledby="moved-title">
+          <li data-min="20">The walk to work</li>
+          <li data-min="35">A run</li>
+          <li data-min="60">A match with friends</li>
+          <li data-min="15">Danced in the kitchen</li>
+          <li data-min="25">Out with the dog</li>
+          <li data-min="45">Carried a sofa up the stairs</li>
+        </ul>
+        <p class="moved-say" id="moved-say" role="status">A phone can count it, or you tell the club, and a friend who was there says yes.</p>
+      </div>
+    </div>
     <ul class="clubs">
-      <li><picture><source type="image/webp" srcset="media/worlds/soccer-960.webp 960w, media/worlds/soccer.webp 1600w" sizes="(max-width: 720px) 100vw, 600px"><img src="media/worlds/soccer.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="A made-up soccer club by day: its pitch, a covered stand with the scoreboard and the clubhouse. Its players are small robots with name labels"></picture>
-        <h3>A soccer club</h3><p>Four against four, live. Too few friends today? The club's bots fill in.</p></li>
-      <li><picture><source type="image/webp" srcset="media/worlds/padel-960.webp 960w, media/worlds/padel.webp 1600w" sizes="(max-width: 720px) 100vw, 600px"><img src="media/worlds/padel.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="A made-up padel club by day: two blue courts with glass walls, the terrace with string lights and the bar. Its players are small robots with name labels"></picture>
-        <h3>A padel club</h3><p>Challenge a friend, for coins or just for fun.</p></li>
+      <li>{{{film.court}}}
+        <h3>The Court on the Whale</h3>
+        <p>Padel, two against two, on a glass floor over the deep sea. Some of the balls are strange: one is a jellyfish, one calls the lightning.</p>
+        <p class="clubs-go"><a class="btn" href="padel/">Step onto the court<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></p></li>
+      <li>{{{film.ring}}}
+        <h3>The Ring</h3>
+        <p>Soccer, four against four, in a ring between the planets. The pitch goes up behind the goal and comes back over your head. When the stands are full, it is Cup Night, and everybody floats.</p>
+        <p class="clubs-go"><a class="btn" href="soccer/">Walk into the ring<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></p></li>
     </ul>
+    <p class="small clubs-note">Both open in your browser, with a made-up club that lives in the page. No sign-in.</p>
+    <dl class="facts">
+      <div><dt>It plays like you live</dt><dd>Active weeks make your player a little faster and hit a little harder. Only a little: you still have to play.</dd></div>
+      <div><dt>For coins, or just for fun</dt><dd>Challenge a friend. A coin is an active minute, and nobody can buy one with money.</dd></div>
+      <div><dt>Two friends short?</dt><dd>The club's robots fill in. They are good losers.</dd></div>
+    </dl>
     {{#if worlds_open}}<p class="clubs-foot"><a class="btn" href="{{worlds_hub}}">Start a club</a> <span>Sign in with Google, give it a name, send your friends the link.</span></p>{{else}}<p class="clubs-foot"><b class="tag">By invitation for now</b> <span>Got a link from a friend? Open it in your browser, sign in with Google and tap <strong>Join</strong>.</span></p>{{/if}}
   </div>
 </section>
@@ -405,7 +438,13 @@ docker compose -f server/compose.yaml up --build
         <p>It needs a browser with WebGPU or WebGL 2, which every current browser has. On a phone or a slow computer it
           draws less, by itself. <a href="tower/">Walk in</a>, and you know.</p>
       </details>
-      <details>
+      {{#if worlds}}<details>
+        <summary>What does a club know about my sport?</summary>
+        <p>For each day, the minutes and what it was, for example padel or a walk. A phone can add the distance and the average
+          heart rate. It never gets the route or a place. It keeps this month and the one before, and you can delete all
+          of yours at any time.</p>
+      </details>
+      {{/if}}<details>
         <summary>Can we use it at work?</summary>
         <p>Yes. The code is Apache-2.0, and the robots, the rooms and the things in the shops are CC BY 4.0: use them and
           change them, and credit "Agent Office contributors".</p>

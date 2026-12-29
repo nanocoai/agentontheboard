@@ -1,7 +1,7 @@
 // Actions (spec/v0/actions.schema.json): the viewer asks, the server checks and applies once (by id), and answers
 // with a result. Refusals are results too (ok: false) with a code and a plain-language message.
 import type { Office } from './office.ts';
-import { SPEC, schemaErrors, gameName, type CatalogItem } from './config.ts';
+import { SPEC, schemaErrors, type CatalogItem } from './config.ts';
 import type { Section } from './store.ts';
 import type { StoredEvent, Viewer } from './types.ts';
 import { DAY, HOUR, MINUTE, iso, ms, localDate } from './time.ts';
@@ -12,6 +12,7 @@ import { log, errMsg } from './log.ts';
 import { text as postText } from './board/board.ts';
 import { nameIn, sentenceLineText } from './one-line.ts';
 import { friendlyGame } from './shop-themes.ts';
+import { settleChallenge } from './challenges.ts';
 import { DIP_PRICES, SQUISHY_COUNT, SQUISHY_PRICE, shelfFor, shelfKey, unseal } from './squishies.ts';
 import { TASK_LIMITS, type Repeat } from './class-tasks.ts';
 
@@ -25,6 +26,10 @@ class Refuse extends Error {
 }
 /** A refusal, said as a sentence on one line (one-line.ts sentenceLineText): a name in it is isolated (nameIn). */
 const refuse = (code: string, message: string): never => { throw new Refuse(code, sentenceLineText(message)); };
+
+/** The slot that an item is worn in. A racket (gear with `play`) has the slot `racket`. The feed's catalogue does not say
+ *  so: apps from before the clubs' page would offer to "use" one, and their own padel takes the best one somebody owns. */
+const wornIn = (it: CatalogItem): string | undefined => it.slot ?? (it.play ? 'racket' : undefined);
 
 interface Done { sections: Section[]; events?: StoredEvent[]; coinsChanged?: boolean }
 
@@ -208,17 +213,18 @@ export class Actions {
         this.need(me, it.price);
         S.run('INSERT INTO inventory (person, item, at, paid, via) VALUES (?,?,?,?,?)', me, it.id, iso(now), it.price, 'shop');
         S.appendLedger({ id: `spend:buy:${me}:${it.id}`, person: me, at: iso(now), rule: 'buy', kind: 'spend', xp: 0, coins: -it.price, text: `Bought ${nameIn(it.name)}`, group_key: null, meta: { item: it.id } });
-        if (it.slot && (it.auto_wear || !S.get('SELECT 1 FROM worn WHERE person = ? AND slot = ?', me, it.slot))) S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, it.slot, it.id);
+        const slot = wornIn(it);
+        if (slot && (it.auto_wear || !S.get('SELECT 1 FROM worn WHERE person = ? AND slot = ?', me, slot))) S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, slot, it.id);
         return { sections: ['shop', 'scores', 'people'], events: this.gameEvent('purchase', me, `buy:${me}:${it.id}`, `${this.name(me)} bought ${nameIn(it.name)}`, { subject: { kind: 'other', ref: it.id, title: it.name } }), coinsChanged: true };
       }
       case 'wear': {
-        const it = this.item(r.item);
+        const it = this.item(r.item), slot = wornIn(it);
         // an app from before the trophy shelf offers "Use it" for a trophy (the feed's slot is its place): nothing to do
-        if (!it.slot && it.place === 'shelf') return { sections: [] };
-        if (!it.slot) refuse('invalid', 'This item is not worn.');
-        if (r.slot && r.slot !== it.slot) refuse('invalid', `This item goes in the ${it.slot} slot.`);
+        if (!slot && it.place === 'shelf') return { sections: [] };
+        if (!slot) refuse('invalid', 'This item is not worn.');
+        if (r.slot && r.slot !== slot) refuse('invalid', `This item goes in the ${slot} slot.`);
         if (!it.free && !this.owns(me, it.id)) refuse('forbidden', 'You do not own this item.');
-        S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, it.slot!, it.id);
+        S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, slot!, it.id);
         return { sections: ['shop', 'people'] };
       }
       case 'unwear': {
@@ -363,6 +369,8 @@ export class Actions {
         if (me !== a && me !== b) refuse('forbidden', 'You did not play this match.');
         const state = String(c.state);
         if (state === 'declined' || state === 'expired') refuse('invalid', 'This match is over.');
+        // the server plays this one itself, and writes its result (court.ts)
+        if (o.playing.has(String(c.id))) refuse('invalid', 'This match is on the court now: the server keeps the score.');
         const winner = String(r.winner);
         if (winner !== a && winner !== b) refuse('invalid', 'The winner must be one of the players.');
         // live: both screens showed the same match; ai: the reporter played the other's agent run by the computer (a
@@ -380,22 +388,12 @@ export class Actions {
           if (!waited && !away) refuse('invalid', 'The ghost match is not open yet.');
           ghost = true;
         }
-        const loser = winner === a ? b : a;
-        const friendly = friendlyGame(M, Number(c.stake));
-        const pot = friendly ? 0 : Math.min(Number(c.stake), this.coinsOf(loser));
         const score = r.score ? String(r.score).slice(0, 20) : null;
         // a report without a mode keeps the first rule: every match that was not a ghost counts as live
         const live = ghost ? false : mode ? mode === 'live' : true;
-        const game = gameName(M.game);
-        S.run("UPDATE challenges SET state = 'played' WHERE id = ?", String(c.id));
         S.run('INSERT INTO match_reports (challenge, person, winner, at, mode) VALUES (?,?,?,?,?)', String(c.id), me, winner, iso(now), ghost ? 'ghost' : mode);
-        S.run('INSERT INTO match_results (id, challenge, at, winner, loser, score, ghost, live, pot) VALUES (?,?,?,?,?,?,?,?,?)', `r_${c.id}`, String(c.id), iso(now), winner, loser, score, ghost ? 1 : 0, live ? 1 : 0, pot);
-        if (pot > 0) {
-          S.appendLedger({ id: `match:${c.id}:won`, person: winner, at: iso(now), rule: 'match_won', kind: 'gift', xp: 0, coins: pot, text: `${nameIn(game)}: beat ${this.name(loser)}${score ? ' ' + score : ''}${ghost ? ' (ghost match)' : ''}`, group_key: null });
-          S.appendLedger({ id: `match:${c.id}:lost`, person: loser, at: iso(now), rule: 'match_lost', kind: 'gift', xp: 0, coins: -pot, text: `${nameIn(game)}: lost to ${this.name(winner)}`, group_key: null });
-        }
-        if (!friendly) S.run('INSERT OR IGNORE INTO owes (id, person, to_p, at, until, state, pr_event) VALUES (?,?,?,?,?,?,?)', `o_${c.id}`, loser, winner, iso(now), iso(now + M.review_owed_hours * HOUR), 'open', this.o.lastPullRequest(winner, now));
-        return { sections: ['matches', 'scores'], events: this.gameEvent('match_result', winner, `result:${c.id}`, `${this.name(winner)} beat ${this.name(loser)}${score ? ' ' + score : ''}`, { targets: [loser] }), coinsChanged: true };
+        const { sections, events } = settleChallenge(o, c, winner, { score, ghost, live }, now);
+        return { sections, events, coinsChanged: true };
       }
       case 'launch': {
         // in a class the teacher rings the bell, when the class is together: no child misses it because another was first

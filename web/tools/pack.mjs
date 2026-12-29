@@ -109,6 +109,8 @@ export const workers = ({ parts }) => parts.flatMap((p, n) => p.k !== 'word' || 
 
 // ---- reading the page
 const lines = (src, at) => src.slice(0, at).split('\n').length, mb = n => `${(n / 1e6).toFixed(n < 1e5 ? 3 : 2)} MB`
+// (what is made by others travels with its licence, also when nothing names it: three.js's LICENSE, a font's OFL)
+const LICENCE = /(?:^|\/)(?:LICENSE|(?:[\w.-]+-)?OFL)\.txt$/
 const LIGHT = /^(?:assets\/)?light\//, IMPORT_MAP = /type\s*=\s*["']?importmap/i, HERE = /(?<![\w.-])(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\])(?![\w-])/gi
 /** All files under `dir`; `odd`: neither a file nor a folder (a link). What the Finder leaves behind is no file of anybody. */
 const under = (dir, folder = '') => readdirSync(join(dir, folder), { withFileTypes: true }).flatMap(e => { const path = folder ? `${folder}/${e.name}` : e.name; return e.name === '.DS_Store' ? [] : e.isDirectory() ? under(dir, path) : [{ path, odd: !e.isFile() }] })
@@ -128,7 +130,7 @@ export function look(dir, { most = MOST } = {}) {
   }
   const none = { html: Buffer.alloc(0), files, now: new Set(), later: new Set(), aside, light, wrong }
   if (!all.some(f => f.path === 'index.html' && !f.odd)) { wrong.push(`there is no index.html in ${dir}`); return none }
-  const html = readFileSync(join(dir, 'index.html')), text = p => readFileSync(files.get(p), 'utf8'), used = new Set([...files.keys()].filter(f => /(?:^|\/)LICENSE\.txt$/.test(f))), scripts = new Map()
+  const html = readFileSync(join(dir, 'index.html')), text = p => readFileSync(files.get(p), 'utf8'), used = new Set([...files.keys()].filter(f => LICENCE.test(f))), scripts = new Map()
 
   // a name that must lead to a file: where to, or null (and the reason is told). `lost`: a script or a style is not found, so nobody
   // can tell what else the page would load
@@ -278,15 +280,16 @@ export async function pack({ from = join(WEB, 'public'), out = join(WEB, 'build'
   } catch (e) { rmSync(part, { recursive: true, force: true }); throw e }
 }
 
-/** What there is to load, and what a first visit loads: all but the scripts for later, the pictures of the shop, the licences and
- *  the other device's light (light/near is for computers, light/phone for phones). Most of near and phone comes after the page
- *  has opened. */
-export function table({ sizes, page }) {
+/** What a first visit to the Tower loads: all but the scripts for later, the pictures of the shop, the licences and the other device's
+ *  light (light/near is for computers, light/phone for phones). Most of near and phone comes after the page has opened. */
+const VISITS = [['until it opens', /\/light\/(?:near|phone)\/|first-tall/], ['a first visit, desk', /\/light\/phone\/|first-tall/], ['a first visit, phone', /\/light\/near\/|first\.webp$/]].map(([what, not]) => [what, (f, later) => !later && !/\/pics\//.test(f) && !not.test(f)])
+/** What there is to load, by kinds, and what the `visits` load: [its name, whether it loads this file (its name, is it a script for
+ *  later?)] each. */
+export function table({ sizes, page }, visits = VISITS) {
   const rows = new Map(), add = (k, v) => { const r = rows.get(k) ?? rows.set(k, [0, 0, 0]).get(k); r[0]++; r[1] += v[0]; r[2] += v[1] }, own = [page.html.length, page.html.length]
-  const where = f => page.now.has(f) ? 'scripts, at once' : page.later.has(f) ? 'scripts, for later' : f.endsWith('.css') ? 'styles' : /^assets\/./.test(f) ? posix.dirname(f) : /LICENSE\.txt$/.test(f) ? 'licences' : 'pictures of the page'
-  const visit = (what, not) => { add(what, own); for (const [f, v] of sizes) if (!page.later.has(f) && !/\/pics\/|LICENSE\.txt$/.test(f) && !not.test(f)) add(what, v) }
+  const where = f => page.now.has(f) ? 'scripts, at once' : page.later.has(f) ? 'scripts, for later' : f.endsWith('.css') ? 'styles' : /^assets\/./.test(f) ? posix.dirname(f) : LICENCE.test(f) ? 'licences' : 'pictures of the page'
   for (const [f, v] of [...sizes].sort(([a], [b]) => (where(a) < where(b) ? -1 : 1))) add(where(f), v); add('all', own); for (const v of sizes.values()) add('all', v)
-  visit('until it opens', /\/light\/(?:near|phone)\/|first-tall/); visit('a first visit, desk', /\/light\/phone\/|first-tall/); visit('a first visit, phone', /\/light\/near\/|first\.webp$/)
+  for (const [what, loads] of visits) { add(what, own); for (const [f, v] of sizes) if (!LICENCE.test(f) && loads(f, page.later.has(f))) add(what, v) }
   return [['', 'files', 'as it is', 'with brotli'], ...[...rows].map(([k, [n, a, b]]) => [k, String(n), mb(a), mb(b)])].map(([k, ...v]) => k.padEnd(26) + v.map(x => x.padStart(13)).join('')).join('\n')
 }
 

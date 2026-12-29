@@ -8,11 +8,14 @@ score and the coins. This page is the contract for both: the stats (contract 4 i
 
 The padel challenges that two people play themselves (`challenge`, `match_result`, the feed's
 `matches.challenges` and `matches.results`, see [model.md](model.md#matches)) stay as they are. World matches live
-next to them in `matches.world`.
+next to them in `matches.world`. People of a club also play together in real time, in one game that the server
+decides: see [Playing together](transport.md#playing-together-play). Who does that right now is in the feed's `live.courts`.
 
 Samples made by the server's engines: [`feed.soccer.sample.json`](../v0/examples/feed.soccer.sample.json) (5 a side,
 a weekly match on, a Play now match played) and [`feed.padel.sample.json`](../v0/examples/feed.padel.sample.json)
-(a weekly match played, one person on the bench). `node tools/matches-samples.ts` in `server/` writes them again.
+(a weekly match played, one person on the bench). `node tools/matches-samples.ts` in `server/` writes them again. They
+show the club's tank too ([flight](flight.md)): the soccer club had its first Cup Night, and in the padel club somebody
+has just rung the bell.
 
 ## Player stats
 

@@ -60,7 +60,7 @@ office, in the browser or in the app, and says how to get the app. Your team sig
 **Open the Tower** is the office in the browser, on a computer or a phone, with nothing to install:
 `https://office.example.com/world`. It needs the office's `https` address (browsers run it on no other one, but for
 this computer's own). It is in the image that is built from this repository, for an office with the theme `office`,
-which is what the setup makes.
+which is what the setup makes. A padel or a soccer club has a page of its own there: [clubs.md](clubs.md).
 
 Its **Download Agent Office** button, on that page and on the invite page, goes to the list of the apps on
 [agentontheboard.dev](https://agentontheboard.dev/#apps). To send people to your own builds instead, set

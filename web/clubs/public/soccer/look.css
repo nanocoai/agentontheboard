@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The Ring: colours of the page (signs.css has what lies over the picture) */
+/* the round letters of the panels, from the curtain on: one club, one hand */
+@font-face { font-family: "Club"; src: url(../panels/club.woff2) format("woff2"); font-weight: 200 1000; font-style: normal; font-display: swap }
+html, body { background: #060a14; font-family: "Club", ui-rounded, "SF Pro Rounded", system-ui, sans-serif } :root { --ink: #ffe2b0 } #words { background: #0b1220d9; color: #fff0d2; box-shadow: 0 6px 26px #0006 } #hint { padding: 8px 18px 9px; border-radius: 99px; background: #0b122099; color: #fff3dd; text-shadow: none } #hint b { background: #fff0d2; color: #14203a }

@@ -2,8 +2,8 @@
 #
 # A world gets these over rules/default.yaml when rules.preset is sport, which the soccer and padel themes pick
 # (spec/docs/model.md, Worlds). office.yaml's rules go over them, then the admin page's edits (within the limits in
-# src/activity/rules.ts). Coins and XP come only from real activity and the games: work events and the gifts pay
-# nothing here. The League counts with the values below, whatever a world changed.
+# src/activity/sport.ts). Coins and XP come only from real activity, the games and the club's journeys (flight, below):
+# work events and the other gifts pay nothing here. The League counts with the values below, whatever a world changed.
 
 preset: sport
 
@@ -50,6 +50,11 @@ earn:
 gifts:
   welcome: null
   weekly: null
+
+# A padel club's journey, a soccer club's Cup Night (spec/docs/flight.md). The goal is the points of the last 14 days, so a
+# club gets there about once in two weeks. Somebody who moves 40 minutes four times a week earns 160 to 210 points: three
+# people need about 1000, twelve about 4000, and a club of fifty is still under max. The rest is as in an office.
+flight: { max: 20000 }
 
 # the board's asks wait on wall-clock hours: a club has no work hours
 waits:

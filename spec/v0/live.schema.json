@@ -14,6 +14,7 @@
     { "$ref": "#/$defs/clap" },
     { "$ref": "#/$defs/matchState" },
     { "$ref": "#/$defs/kickoff" },
+    { "$ref": "#/$defs/play" },
     { "$ref": "#/$defs/walk" },
     { "$ref": "#/$defs/ping" },
     { "$ref": "#/$defs/error" }
@@ -169,6 +170,140 @@
             "op": { "const": "error" },
             "code": { "enum": ["full", "duplicate", "unavailable", "resync", "forbidden"] }
           }
+        }
+      ]
+    },
+    "playSeat": { "type": "integer", "minimum": 0, "maximum": 7 },
+    "playHand": {
+      "description": "What somebody's hands do in one step of a live game: the sticks in hundredths, then the buttons as bits, in the order of the game's rules. 0 is a robot.",
+      "oneOf": [{ "const": 0 }, { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "integer", "minimum": -100, "maximum": 65535 } }]
+    },
+    "playGame": { "type": "object", "description": "The whole game as its rules save it (web/clubs/public/play): the server and the page with the same version read it." },
+    "playHands": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "#/$defs/playHand" }, "description": "the hands on every seat after this step" },
+    "playAble": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "description": "what the body on each seat can, from the person's activity; null: a robot's",
+      "items": {
+        "oneOf": [
+          { "type": "null" },
+          { "type": "object", "required": ["stamina", "speed", "power", "form"], "additionalProperties": { "type": "number", "minimum": 0, "maximum": 99 } }
+        ]
+      }
+    },
+    "play": {
+      "description": "In a padel or soccer world: people of the club play one game together, and the server decides it. See docs/transport.md, Playing together.",
+      "type": "object",
+      "required": ["t", "op"],
+      "properties": { "t": { "const": "play" } },
+      "unevaluatedProperties": false,
+      "oneOf": [
+        {
+          "description": "Client to server: a seat, please. Said again in the same room it brings the whole game again.",
+          "required": ["v", "room"],
+          "properties": {
+            "op": { "const": "join" },
+            "v": { "type": "string", "description": "the version of the rules and of the line that this page has" },
+            "room": { "type": "string", "pattern": "^(open(-[0-9]{1,2})?|bet:[A-Za-z0-9_-]{1,64})$", "description": "open: with everybody of the club; bet: and the id of an accepted challenge" },
+            "count": { "enum": [1, 2], "default": 1, "description": "people at this screen (a bet: always one)" },
+            "side": { "enum": [0, 1], "description": "the side they would like" },
+            "away": { "type": "boolean", "default": false, "description": "a bet: nobody looks at this page now (its window is covered, or another one is in front). The game waits until somebody does" }
+          }
+        },
+        {
+          "description": "Client to server, all the time: what changed in my hands.",
+          "required": ["k"],
+          "properties": {
+            "op": { "const": "h" },
+            "k": { "type": "integer", "description": "the step that this page is at" },
+            "r": { "type": "integer", "description": "the step of the last now or hello that it has" },
+            "l": {
+              "type": "array", "maxItems": 30,
+              "items": {
+                "oneOf": [
+                  { "type": "array", "minItems": 2, "maxItems": 2, "prefixItems": [{ "type": "integer" }, { "$ref": "#/$defs/playHand" }] },
+                  { "type": "array", "minItems": 3, "maxItems": 3, "prefixItems": [{ "type": "integer" }, { "$ref": "#/$defs/playHand" }, { "$ref": "#/$defs/playHand" }] }
+                ]
+              },
+              "description": "[step, the hand on my first seat, on my second]: from this step on"
+            }
+          }
+        },
+        {
+          "description": "Both ways: a mood over somebody's head. Client to server without seat.",
+          "required": ["k"],
+          "properties": { "op": { "const": "mood" }, "k": { "type": "integer", "minimum": 0, "maximum": 7 }, "seat": { "$ref": "#/$defs/playSeat" } }
+        },
+        { "description": "Client to server: that seat, when it is free.", "required": ["seat"], "properties": { "op": { "const": "seat" }, "seat": { "$ref": "#/$defs/playSeat" } } },
+        { "description": "Client to server: a second person at this screen (the server picks the seat).", "properties": { "op": { "const": "more" }, "seat": { "$ref": "#/$defs/playSeat" } } },
+        { "description": "Client to server: the second person got up (less), or I go (leave).", "properties": { "op": { "enum": ["less", "leave"] } } },
+        {
+          "description": "Server to client: you play. The whole game, as it is after the step tick.",
+          "required": ["room", "id", "seats", "level", "tick", "game", "hands", "able"],
+          "properties": {
+            "op": { "const": "hello" },
+            "room": { "type": "string", "description": "as it was asked for" },
+            "id": { "type": "string", "description": "the room, as live.courts in the feed names it" },
+            "seats": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "$ref": "#/$defs/playSeat" } },
+            "level": { "enum": ["easy", "normal", "hard"], "description": "how good the robots are" },
+            "tick": { "type": "integer", "minimum": 0 },
+            "game": { "$ref": "#/$defs/playGame" },
+            "hands": { "$ref": "#/$defs/playHands" },
+            "able": { "$ref": "#/$defs/playAble" }
+          }
+        },
+        {
+          "description": "Server to client, 20 times a second: the last three steps up to tick, by the hands they were played with. Twice a second, and when somebody comes or goes, the whole game too.",
+          "required": ["tick"],
+          "properties": {
+            "op": { "const": "now" },
+            "tick": { "type": "integer", "minimum": 0 },
+            "h": {
+              "type": "array",
+              "items": { "type": "array", "minItems": 3, "maxItems": 3, "prefixItems": [{ "type": "integer", "minimum": 0, "maximum": 2 }, { "$ref": "#/$defs/playSeat" }, { "$ref": "#/$defs/playHand" }] },
+              "description": "[which of the three steps, seat, hand]: only hands that changed"
+            },
+            "e": { "type": "integer", "description": "so many steps before their time your hands came, at least, since the last now" },
+            "game": { "$ref": "#/$defs/playGame" },
+            "hands": { "$ref": "#/$defs/playHands" },
+            "able": { "$ref": "#/$defs/playAble" },
+            "log": { "type": "array", "items": { "type": "object", "required": ["type", "at"] }, "description": "after words that were left out on a slow line: what surely happened in them, and at which step" }
+          },
+          "dependentRequired": { "game": ["hands"], "hands": ["game"], "able": ["game"], "log": ["game"] }
+        },
+        {
+          "description": "Server to client: who plays now. On all other seats there are robots.",
+          "required": ["list"],
+          "properties": {
+            "op": { "const": "people" },
+            "list": { "type": "array", "maxItems": 8, "items": { "type": "object", "required": ["person", "seats"], "properties": { "person": { "type": "string" }, "seats": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "$ref": "#/$defs/playSeat" } } }, "additionalProperties": false } }
+          }
+        },
+        {
+          "description": "Server to client: the game is over. In a bet that has its result now, coins is what you won or lost.",
+          "required": ["result", "coins"],
+          "properties": {
+            "op": { "const": "over" },
+            "result": {
+              "type": "object", "required": ["side", "score", "best"], "additionalProperties": false,
+              "properties": { "side": { "enum": [-1, 0, 1], "description": "who won (-1: nobody)" }, "score": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0 } }, "best": { "type": "integer", "minimum": -1, "maximum": 7, "description": "the seat of the best player, or -1" } }
+            },
+            "coins": { "type": "integer" }
+          }
+        },
+        {
+          "description": "Server to client: this bet does not begin yet. The other one is not here, or one of the two does not look.",
+          "required": ["until"],
+          "properties": {
+            "op": { "const": "wait" },
+            "until": { "type": "string", "format": "date-time", "description": "then the server gives up; the challenge stays accepted" },
+            "here": { "type": "string", "description": "the other person, once they are here too" },
+            "away": { "const": true, "description": "with here: nobody looks at the other one's page now. Their page calls them, and the game begins when they are back" }
+          }
+        },
+        {
+          "description": "Server to client: no seat, or no longer.",
+          "required": ["code", "message"],
+          "properties": { "op": { "const": "no" }, "code": { "enum": ["full", "old", "busy", "forbidden", "unavailable", "nobody", "gone", "lost"] }, "message": { "type": "string" } }
         }
       ]
     },

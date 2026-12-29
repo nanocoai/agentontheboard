@@ -10,7 +10,7 @@ import { inline, markdown, plain, safeUrl } from '../public/screens/markdown.js'
 import { fresh, sorted } from '../public/screens/news.js'
 import { Settings } from '../public/screens/settings.js'
 import { shelves } from '../public/screens/shop.js'
-import { Once, bookOf, contrast, crew, daily, feeds, grouped, inkOn, missed, pace, ranking, room, rowsOf, stalls, stand, streak, threadOf, toll, told, until, ways, weekOf } from '../public/screens/sums.js'
+import { Once, before, bookOf, contrast, crew, daily, feeds, grouped, inkOn, missed, pace, ranking, room, rowsOf, stalls, stand, streak, threadOf, toll, told, until, ways, weekOf } from '../public/screens/sums.js'
 import { KINDS, several } from '../public/screens/toasts.js'
 import { ago, clock, count, day, dayOf, few, first, full, list, long, num, offsetOf, placed, said, signed, speak, verbs, wearable, when } from '../public/screens/words.js'
 const H = 3_600_000, D = 24 * H, iso = t => new Date(t).toISOString(), NOW = Date.parse('2026-06-17T10:00:00Z') // a Wednesday
@@ -34,6 +34,9 @@ describe('words for numbers and times', () => {
 
 describe('what one earned', () => {
   const zone = { utc_offset_minutes: 0 }, work = ['mon', 'tue', 'wed', 'thu', 'fri']
+  it('knows of the days that the receipt does not reach any more, as one number', () => {
+    const l = daily([row(H, 5), row(D + H, 4), row(2 * D, 6)], NOW, zone), days = l.findIndex(d => d.xp); assert.deepEqual(before(l, 40), { days, xp: 25 }); assert.equal(before(l, 15), null, 'the lines tell it all'); assert.equal(before(l, undefined), null, 'an older server'); assert.equal(before(daily([row(H, 5), row(6 * D, 1)], NOW, zone), 40), null, 'no empty day before the first line')
+  })
   it('gives one number for each of seven days, the oldest first', () => { const l = daily([row(H, 5), row(2 * H, -2), row(D + H, 4), row(9 * D, 50)], NOW, zone); assert.equal(l.length, 7); assert.deepEqual(l.map(d => d.xp), [0, 0, 0, 0, 0, 4, 5]); assert.equal(l[6].lost, 2) })
   it('counts days in a row, and a free weekend does not break them', () => {
     assert.deepEqual(streak([row(H, 5), row(D, 5), row(2 * D, 5)], NOW, zone, work), { days: 3, today: true })

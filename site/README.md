@@ -38,6 +38,17 @@ litres, and the red button works. `web/DESIGN.md` says how that office is made.
 - To work on it: `PORT=4360 node web/tools/serve.mjs`, then http://localhost:4360/tower/ shows the files as they are,
   without a build.
 
+## "Try it"
+
+`dist/padel/` and `dist/soccer/` are the two clubs from `web/clubs/public`, each with a made-up club that lives in its page
+(`web/clubs/demo`): no server, no sign-in. A friend asks the visitor to believe them, the visitor tells what they moved, the
+last minutes fill the heart, and somebody rings the bell.
+
+- Both pages share the files in `dist/clubs/<build id>/`, kept and compressed as the Tower's. Only what the two pages load is
+  there: `web/clubs/tools/gather.mjs` finds it.
+- They are part of the build while `worlds` is on, and `--no-tower` leaves them out as well.
+- To work on them: `PORT=4385 node web/clubs/tools/try.mjs`, then http://localhost:4385/padel/ and `/soccer/`.
+
 ## Check it
 
 ```sh
@@ -72,7 +83,7 @@ Check the page as the config has it, and with the switches it will have next: th
 | `downloads.mac`, `.windows`, `.ios`, `.android` | The tags say "coming soon". | Each app's download or store page |
 | `hosting` | (It is `false`.) The page has no steps to host an office of one's own: nothing of them is in the page. It shows the test office in three lines. | `true` at the launch, once the public repository has `render.yaml` and `deploy/` (the button needs them) and one real run of the path has worked: the three steps with the "Deploy to Render" button, under the three lines |
 | `railway_template` | With `hosting` on, the steps link Railway's guide (`deploy/railway`). | Railway's template page (`https://railway.com/deploy/...`), once there is one: the steps get a "Deploy on Railway" button |
-| `worlds` | `false`: the page has no clubs ("Off work, it is a club."): nothing of them is in the page, and their pictures in `src/media/worlds/` stay out of `dist/`. | (It is `true`.) The section shows the soccer and the padel club. Its end follows `worlds_open` |
+| `worlds` | `false`: the page has no clubs ("Off work, it is a club."): nothing of them is in the page, their films in `src/media/worlds/` stay out of `dist/`, and there is no "Try it" (`dist/padel/`, `dist/soccer/`). | (It is `true`.) The section shows the padel and the soccer club, and one can step into both. Its end follows `worlds_open` |
 | `worlds_open` | (It is `false`.) With `worlds` on, the clubs are "By invitation for now", with what to do with a friend's link, and the page links no hub. | `true` when the hosted worlds open to everyone (a sign-in that needs no invite), with `worlds_hub`: "Open your office" is the first and the last button of the page, and the clubs end with "Start a club"; each leads to the hub |
 | `worlds_hub` | With `worlds` and `worlds_open` on, the build stops: the buttons need it. Until then the page does not use it. | (It has the hub's address.) The hub's `https://` address, where people sign in and open an office or a club |
 | `install_guide` | Nothing on how to open the apps the first time. | (It is `true`.) "Nothing to install." shows how to open the unsigned apps the first time, with the words of `docs/install-apps.md` for the download area (copied into `src/index.html`: keep them the same; the build test compares their buttons and order), and "How to install" by the downloads leads there. Each platform's steps show only once its download has a link (`downloads.mac`, `downloads.windows`), so the page has no steps while the apps are "coming soon" |
@@ -91,22 +102,23 @@ will publish works too). A link to a missing file, folder or heading fails the c
 
 Run `node site/build.mjs`, then upload `site/dist/` to any static host. The links to `style.css` and `site.js`
 carry a hash of the file, so those two files (and `media/`) can be cached for a long time. Keep the cache time
-of `index.html` and `tower/index.html` short.
+of `index.html`, `tower/index.html`, `padel/index.html` and `soccer/index.html` short.
 
-"Walk in" asks two things of the host. Vercel reads them from `dist/vercel.json`, which the build writes; another host
+"Walk in" and "Try it" ask two things of the host. Vercel reads them from `dist/vercel.json`, which the build writes; another host
 needs the same rules:
 
-- `/tower/**.bin` goes out with `Content-Encoding: br`. Without it the tower does not open.
+- `/tower/**.bin` and `/clubs/**.bin` go out with `Content-Encoding: br`. Without it the tower and the clubs do not open.
 - A page that was open before a new upload still asks for the files of its own folder: send it the same file from
   today's folder. Everything in such a folder can be cached for good.
 
-After an upload, open `/tower/` once: it is the quickest way to see that both work.
+After an upload, open `/tower/`, `/padel/` and `/soccer/` once: it is the quickest way to see that both work.
 
 ## The films
 
 Every film on the page is the game itself, recorded picture by picture from a test office with made-up people. The
 scripts that record and encode them are in `web/tools/trailer` (its README says how). `FILMS` in `build.mjs` lists
-them with their sizes and what one sees. Each is in `src/media/films/`:
+them with their sizes and what one sees. Each is in `src/media/films/`, and the clubs' three (`whale`, `court`, `ring`) are in
+`src/media/worlds/`, which the build leaves out while `worlds` is off (`web/clubs/tools/films` records those):
 
 | File | What it is |
 |---|---|
@@ -137,9 +149,8 @@ picture and the icons. It needs ffmpeg and cwebp, and Chrome for the share pictu
 - `src/media/market/`: six shops of the tower's market, from the game.
 - `src/media/faces/`: three robots, each as a strip of five faces from the game's own screens
   (`web/public/screens/faces`). They look up and smile when you come near.
-- `src/media/worlds/`: the soccer and the padel club by day, rendered from the clubs' app. A picture that only that
-  section shows goes in this folder, which the build leaves out while `worlds` is off.
-- `src/media/og.jpg` (1200x630), the picture that a link to the page shows, is `tools/og.html` in headless Chrome.
+- `src/media/og.jpg` (1200x630), the picture that a link to the page shows, is `tools/og.html` in headless Chrome. So are
+  `og-tower.jpg`, `worlds/og-padel.jpg` and `worlds/og-soccer.jpg`, for links to `/tower/`, `/padel/` and `/soccer/`.
 - The logo and favicon are the app's icon (`client/app/icon.svg`); `favicon.ico` (32x32, for browsers that do not
   take the SVG) and `apple-touch-icon.png` (180x180, for a phone's home screen; `tools/touch-icon.html`) are
   rendered from it.
@@ -151,9 +162,7 @@ picture and the icons. It needs ffmpeg and cwebp, and Chrome for the share pictu
 - The code (`build.mjs`, the files in `src/` that are not pictures, `test/` and `tools/`): Apache-2.0, see `LICENSE`.
   The small icons in the page are drawn for this site and are part of the code.
 - The films, postcards, shops and faces in `src/media/` show the Tower: CC BY 4.0, credit "Agent Office contributors".
-  Where its models, pictures and textures come from is in `web/CREDITS.md`. The pictures in `src/media/worlds/` show the
-  soccer pack's club ground, the padel pack's club and the athletes pack's robot player (`packs/soccer/LICENSE.md`,
-  `packs/padel/LICENSE.md`, `packs/athletes/LICENSE.md`): CC BY 4.0, the same credit, with CC0 textures from Poly Haven
-  and ambientCG. The page's footer says so.
+  The films in `src/media/worlds/` show the clubs: the same licence and credit. Where the models, pictures and textures of
+  both come from is in `web/CREDITS.md`. The page's footer says so.
 - The letter is Nunito, by The Nunito Project Authors: SIL Open Font License 1.1 (`src/media/nunito-OFL.txt`).
 - The logo is the app's icon, from `client/` (Apache-2.0).

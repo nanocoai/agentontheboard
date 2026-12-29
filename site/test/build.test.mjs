@@ -117,7 +117,7 @@ test('off: no clubs and no picture of them, no steps to host an office, and the 
   const r = build(OFF);
   const html = sound(r, PARTS.filter((p) => p !== CLUBS));
   for (const s of ['"hosting" is false', '"install_guide" is false', '"worlds" is false']) assert.ok(r.out.includes(s), s);
-  for (const s of ['id="worlds"', 'href="#worlds"', 'media/worlds', 'the clubs', 'By invitation', 'Clubs</a>']) assert.ok(!html.includes(s), `the page has ${s}`);
+  for (const s of ['id="worlds"', 'href="#worlds"', 'media/worlds', 'the clubs', 'By invitation', 'lubs</a>', 'href="padel/"', 'href="soccer/"', 'What does a club know']) assert.ok(!html.includes(s), `the page has ${s}`);
   assert.deepEqual(r.files.filter((f) => f.startsWith('media/worlds')), [], 'the clubs\' own pictures stay out of the build');
   for (const s of ['id="host"', 'class="steps"', 'render.com/deploy', 'deploy/README.md', 'setup?code=']) assert.ok(!html.includes(s), `the page has ${s}`);
   // the lines to copy: a small clone of the repository, its folder, and the office at /world; never a bare docker run
@@ -258,7 +258,7 @@ test('"Walk in" is the first button and the last one, and under the red button i
 test('"Walk in": the Tower with the office that lives in its page, in a folder named after what is in it', () => {
   const web = (p) => join(REPO, 'web', p);
   const list = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => join(e.parentPath, e.name).slice(dir.length + 1).split(sep).join('/'));
-  const seen = build({}, [], { tower: true, look(dist) {
+  const seen = build({ worlds: false }, [], { tower: true, look(dist) {
     const [id, ...more] = readdirSync(join(dist, 'tower')).filter((n) => n !== 'index.html');
     assert.match(id, /^[0-9a-f]{10}$/);
     assert.deepEqual(more, []);
@@ -273,15 +273,42 @@ test('"Walk in": the Tower with the office that lives in its page, in a folder n
     const html = readFileSync(join(dist, 'tower', 'index.html'), 'utf8');
     assert.ok(html.includes(`src="/tower/${id}/demo/start.js"`) && html.includes(`"three": "/tower/${id}/vendor/three/build/three.webgpu.js"`));
     assert.match(html, /<meta name="robots" content="noindex">/);
-    assert.ok(html.includes(`<link rel="canonical" href="${CONFIG.site_url}/tower/">`) && html.includes(`content="${CONFIG.site_url}/media/og.jpg"`));
+    assert.ok(html.includes(`<link rel="canonical" href="${CONFIG.site_url}/tower/">`) && html.includes(`content="${CONFIG.site_url}/media/og-tower.jpg"`));
     // what Vercel is told: keep what lies in the folder, the packed files are Brotli, and an old page gets today's files
     const { headers, rewrites } = JSON.parse(readFileSync(join(dist, 'vercel.json'), 'utf8'));
     assert.deepEqual(headers.map((h) => [h.source, h.headers.map((x) => `${x.key}: ${x.value}`).join()]), [['/tower/:build([0-9a-f]{10})/(.*)', 'Cache-Control: public, max-age=31536000, immutable'], ['/tower/(.*)\\.bin', 'Content-Encoding: br']]);
     assert.deepEqual(rewrites, [{ source: '/tower/:build([0-9a-f]{10})/:path*', destination: `/tower/${id}/:path*` }]);
+    assert.ok(!existsSync(join(dist, 'clubs')) && !existsSync(join(dist, 'padel')) && !existsSync(join(dist, 'soccer')), 'no clubs while "worlds" is off');
   } });
   assert.equal(seen.status, 0, seen.out);
-  const listed = build({ listed: true }, [], { tower: true });
-  assert.ok(listed.sitemap.includes(`<loc>${CONFIG.site_url}/tower/</loc>`));
+});
+
+test('"Try it": the two clubs, each with a made-up club that lives in its page, in one folder named after what is in it', () => {
+  const list = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(dir.length + 1).split(sep).join('/'));
+  const seen = build({ listed: true }, [], { tower: true, look(dist) {
+    const [id, ...more] = readdirSync(join(dist, 'clubs'));
+    assert.match(id, /^[0-9a-f]{10}$/);
+    assert.deepEqual(more, []);
+    const files = list(join(dist, 'clubs', id));
+    for (const f of ['padel/main.js', 'soccer/main.js', 'play/padel.js', 'play/soccer.js', 'demo/start.js', 'demo/house-padel.js', 'demo/house-soccer.js', 'demo/padel-selfie.webp', 'demo/soccer-selfie.webp', 'vendor/three/build/three.webgpu.js']) assert.ok(files.includes(f), f);
+    assert.deepEqual(files.filter((f) => /\.(?:mjs|html|md|yaml|sh)$/.test(f)), [], 'only what a page loads');
+    for (const [club, name] of [['padel', 'The Court on the Whale'], ['soccer', 'The Ring']]) {
+      const html = readFileSync(join(dist, club, 'index.html'), 'utf8');
+      assert.ok(html.includes(`"/clubs/${id}/demo/start-${club}.js"`), `${club}: its script`);
+      assert.ok(html.includes(`<title>Try it: ${name}</title>`), `${club}: its name`);
+      assert.ok(html.includes(`<link rel="canonical" href="${CONFIG.site_url}/${club}/">`) && html.includes(`content="${CONFIG.site_url}/media/worlds/og-${club}.jpg"`));
+      assert.ok(!html.includes('noindex') && !html.includes(CONFIG.worlds_hub), club);
+      for (const [, f] of html.matchAll(/"\/clubs\/[0-9a-f]{10}\/([^"]+\.\w+)"/g)) assert.ok(files.includes(f), `${club} names ${f}`);
+    }
+    for (const f of files.filter((n) => n.endsWith('.bin'))) assert.ok(brotliDecompressSync(readFileSync(join(dist, 'clubs', id, f))).length, f);
+    const { headers, rewrites } = JSON.parse(readFileSync(join(dist, 'vercel.json'), 'utf8'));
+    assert.deepEqual(headers.map((h) => h.source), ['/tower/:build([0-9a-f]{10})/(.*)', '/tower/(.*)\\.bin', '/clubs/:build([0-9a-f]{10})/(.*)', '/clubs/(.*)\\.bin']);
+    assert.deepEqual(rewrites[1], { source: '/clubs/:build([0-9a-f]{10})/:path*', destination: `/clubs/${id}/:path*` });
+  } });
+  assert.equal(seen.status, 0, seen.out);
+  for (const p of ['tower', 'padel', 'soccer']) assert.ok(seen.sitemap.includes(`<loc>${CONFIG.site_url}/${p}/</loc>`), p);
+  const html = section(seen.html, 'worlds');
+  for (const [club, words] of [['padel', 'Step onto the court'], ['soccer', 'Walk into the ring']]) assert.ok(html.includes(`<a class="btn" href="${club}/">${words}<svg`), club);
 });
 
 test('the worlds open with no worlds_hub, or one that is not https, stops the build; not open yet, it needs none', () => {
@@ -306,20 +333,21 @@ test('the films: each has its still under it (lazy below the first), both format
   assert.match(js, /'Play the film' : 'Pause the film'/);
   assert.match(js, /calm\.addEventListener\('change', still\)/);
   const films = [...html.matchAll(/<div class="film"><picture class="still">([\s\S]*?)<\/picture>(<video [^>]*>)([\s\S]*?)<\/video><\/div>/g)];
-  assert.equal(films.length, 8);
+  assert.equal(films.length, 11);
   assert.equal(films.length, html.match(/<video /g)?.length, 'each film has its still');
   const css = readFileSync(join(SITE, 'src', 'style.css'), 'utf8');
   films.forEach(([, still, video, sources], i) => {
     if (i) assert.match(still, /<img [^>]*loading="lazy"/); else assert.match(still, /<img [^>]*fetchpriority="high"/);
     assert.match(video, / muted(?: loop)? playsinline preload="none" [^>]* aria-label="[^"]{60,}"/);
-    const name = /media\/films\/([\w-]+)\.webm/.exec(sources)[1];
-    assert.ok(sources.includes(`type='video/webm; codecs="av01.`) && sources.includes(`<source src="media/films/${name}.mp4" type="video/mp4">`), name);
+    const [, at, name] = /media\/(films|worlds)\/([\w-]+)\.webm/.exec(sources);
+    assert.equal(at, ['whale', 'court', 'ring'].includes(name) ? 'worlds' : 'films', `${name}: the clubs' own films stay out with the clubs`);
+    assert.ok(sources.includes(`type='video/webm; codecs="av01.`) && sources.includes(`<source src="media/${at}/${name}.mp4" type="video/mp4">`), name);
     // the upright cut: the still's window is the film's, and one that style.css has a rule for
     const window = / data-tall="([^"]+)"/.exec(video)?.[1];
     assert.equal(/<source media="([^"]+)"/.exec(still)?.[1], window, `${name}: one window for both`);
     if (window) {
       assert.ok(css.includes(`@media ${window} {`), window);
-      for (const ext of ['webm', 'mp4', 'webp']) assert.ok(files.includes(`media/films/${name}-tall.${ext}`), `${name}-tall.${ext}`);
+      for (const ext of ['webm', 'mp4', 'webp']) assert.ok(files.includes(`media/${at}/${name}-tall.${ext}`), `${name}-tall.${ext}`);
     }
   });
   // the launch plays when the red button is pressed; all others play by themselves, again and again
@@ -339,7 +367,7 @@ test('a film that is missing stops the build', () => {
 test('nothing in the media folder that no page uses, and no file that is too big', () => {
   const { html, files } = build({ ...CONFIG, worlds: true });
   const css = readFileSync(join(SITE, 'src', 'style.css'), 'utf8');
-  const used = (f) => html.includes(f) || css.includes(f) || (/-tall\.(webm|mp4)$/.test(f) && html.includes(f.replace('-tall', ''))) || f === 'media/og.jpg';
+  const used = (f) => html.includes(f) || css.includes(f) || (/-tall\.(webm|mp4)$/.test(f) && html.includes(f.replace('-tall', ''))) || /^media\/(?:og|og-tower|worlds\/og-padel|worlds\/og-soccer)\.jpg$/.test(f);
   const media = files.filter((f) => f.startsWith('media/') && !statSync(join(SITE, 'src', f)).isDirectory());
   assert.deepEqual(media.filter((f) => !used(f)), []);
   for (const f of media) assert.ok(statSync(join(SITE, 'src', f)).size < 6e6, `${f} is under 6 MB`);

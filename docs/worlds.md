@@ -17,6 +17,9 @@ game in `office.theme` and the layout in `office.layout.ref` in `office.yaml`.
 | Marina Padel | `padel` | `padel:marina` | Play on the second court or follow a rally on the first one. |
 | Summit Stadium | `soccer` | `soccer:summit` | Play 4v4 under the lights or watch the league match from the sideline. |
 
+This page is about the app. In a browser, without an app, every padel club is a court on the back of a whale and every
+soccer club a ring between the planets: [clubs.md](clubs.md).
+
 At either soccer stadium, **Play 4v4** opens [Kickoff](kickoff.md). One person controls one robot.
 Play solo, or join other members of the same club. Robots fill empty places. **Enter club** still
 opens the grounds where people can watch the scheduled game. Friendly scores stay out of the League.

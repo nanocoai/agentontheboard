@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The sign of "Try it" (sign.js): this club is made up, and one can have a real one. It is away while a ball is in play, while a film
+   runs or a panel is open (body.reads and body.asked are the panels' own words for it). */
+#madeup { --pad: 18px; --glow: #ff9d4d; --glass: 8, 19, 34; position: fixed; z-index: 30; right: max(var(--pad), env(safe-area-inset-right)); bottom: max(var(--pad), env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 10px; color: #fff; font: 700 13.5px/1.35 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s }
+[data-club=soccer] #madeup { --glow: #7fb0ff; --glass: 22, 20, 52 }
+.open:not(.reads, .asked, .paused) #madeup:not(.away) { opacity: 1; visibility: visible; transition: opacity .45s .3s, visibility 0s .3s }
+#madeup .line { display: flex; align-items: center; padding: 4px; border-radius: 99px; background: linear-gradient(180deg, rgba(var(--glass), .82), rgba(var(--glass), .94)); box-shadow: inset 0 1.5px 0 rgba(255, 236, 210, .26), 0 14px 30px -14px rgba(0, 4, 12, .85) }
+#madeup button, #madeup a { font: inherit; border: 0; cursor: pointer; touch-action: manipulation; text-decoration: none; border-radius: 99px; transition: transform .15s, background .15s } #madeup :is(button, a):active { transform: scale(.96) } #madeup :is(button, a):focus-visible { outline: 3px solid var(--glow); outline-offset: 2px }
+#madeup-what { min-height: 40px; padding: 0 13px 0 15px; background: none; color: #fff } #madeup-what:hover { background: #ffffff1c }
+#madeup .go { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 17px; background: #fff4e2; color: #14283a } #madeup .go:hover { background: #ffe3b0 }
+#madeup-card { width: min(376px, calc(100vw - 28px)); padding: 21px 21px 19px; border-radius: 26px; background: radial-gradient(120% 90% at 12% -10%, color-mix(in srgb, var(--glow) 26%, transparent), transparent 55%), linear-gradient(180deg, rgba(var(--glass), .9), rgba(var(--glass), .98)); box-shadow: inset 0 1.5px 0 rgba(255, 236, 210, .3), inset 0 0 0 1px rgba(255, 236, 210, .12), 0 24px 50px -14px rgba(0, 4, 12, .85); animation: madeup-in .5s cubic-bezier(.2, 1.3, .4, 1) }
+#madeup-card:focus { outline: 0 } #madeup-card h2 { font-size: 24px; line-height: 1.15; font-weight: 850; letter-spacing: -.01em; margin-bottom: 8px; color: #ffe9c4 } #madeup-card p { font-weight: 600; font-size: 15px; line-height: 1.45; color: #eef2fb } #madeup-card p + p { margin-top: 8px }
+#madeup-card .do { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px } #madeup-card .do .go { min-height: 46px; padding: 0 20px; font-size: 16px; background: var(--glow); color: #10202f } #madeup-card .do .go:hover { filter: brightness(1.1) } #madeup-on { min-height: 46px; padding: 0 18px; font-size: 16px; background: #ffffff1f; color: #fff } #madeup-on:hover { background: #ffffff33 }
+#madeup:has(#madeup-card:not([hidden])) .line { display: none }
+@keyframes madeup-in { from { opacity: 0; transform: translateY(26px) scale(.94) } }
+/* a window that is not wide enough for the sign beside the panels' own bar: first it says less, then it stands over the bar */
+@media (max-width: 1179px) { #madeup-what { display: none } }
+@media (max-width: 919px) and (min-height: 520px) { #madeup { bottom: calc(112px + env(safe-area-inset-bottom)) } }
+/* a phone that stands (the panels say when, .upright): over the bar and over the dial that swells out of it */
+body:has(#club.upright) #madeup { --pad: 14px; left: 14px; right: 14px; bottom: calc(142px + env(safe-area-inset-bottom)); justify-items: center } body:has(#club.upright) #madeup-what { display: inline-block }
+@media (max-width: 699px) { #madeup-card { width: 100% } body:has(#club.upright) #madeup:has(#madeup-card:not([hidden])) { bottom: calc(14px + env(safe-area-inset-bottom)) } }
+/* a phone that lies: there is little room */
+@media (max-height: 519px) { #madeup-what { display: none } #madeup { --pad: 12px } #madeup-card p + p { display: none } }
+@media (prefers-reduced-motion: reduce) { #madeup-card { animation: none } }
+/* the opening picture says it too */
+#madeup-say { max-width: 25em; padding: 0 20px; font-size: 15.5px; font-weight: 650; line-height: 1.45; text-align: center; text-wrap: balance } .failed #madeup-say { display: none }

@@ -4,6 +4,7 @@
 // have in real life.
 //   PORT=4320 OFFICE=http://127.0.0.1:8080 node web/tools/serve.mjs      then http://localhost:4320/world/?as=alice
 // OVER=<folder>: another page that is made from this one's parts. Its own public/, tools/ and work/ are looked at first.
+// INDEX=<file>: which page it is, when that folder has several (web/clubs: padel.html, soccer.html).
 // http://localhost:4320/tower/ is "Walk in" (demo/), as the web page has it: it needs no Office Server.
 import { createServer, request } from 'node:http'
 import { createReadStream, createWriteStream, readFileSync, statSync, mkdirSync } from 'node:fs'
@@ -31,7 +32,7 @@ const server = createServer((req, res) => {
   // a tool that node reads too names the page's scripts by their place in the folders: ../../public/office/x.js
   if (file.startsWith('/public/')) file = file.slice(7)
   for (const base of file.startsWith('/demo/') ? [root] : ['public', 'tools', 'work'].flatMap(b => roots.map(r => join(r, b)))) {
-    const at = join(base, file.endsWith('/') ? file + 'index.html' : file); if (!at.startsWith(base + sep)) continue
+    const at = join(base, file.endsWith('/') ? file + (file === '/' && process.env.INDEX || 'index.html') : file); if (!at.startsWith(base + sep)) continue
     let info; try { info = statSync(at) } catch { continue } if (!info.isFile()) continue
     res.writeHead(200, { 'content-type': TYPES[extname(at)] ?? 'application/octet-stream', 'content-length': info.size, 'cache-control': 'no-cache' }); return void createReadStream(at).pipe(res)
   }

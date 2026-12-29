@@ -19,3 +19,16 @@ others wrote, and every model, picture and texture. CC BY 4.0 asks for a credit;
 | `screens/faces` | portraits of the robots, taken by `tools/screens-faces.sh` | CC BY 4.0, Agent Office contributors |
 | `screens/coin.svg`, `screens/drop.svg` | drawn for these pages | CC BY 4.0, Agent Office contributors |
 | `first.webp`, `first-tall.webp` | pictures of the page itself, for the moment before it opens | CC BY 4.0, Agent Office contributors |
+
+## The clubs
+
+The code in `web/clubs/` is ours too. Everything else in `web/clubs/public`:
+
+| In `web/clubs/public/` | Where it comes from | Licence |
+|---|---|---|
+| `assets/light` | the light of the two worlds, worked out from the worlds themselves | CC BY 4.0, Agent Office contributors |
+| `assets/skin/bark.webp`, `assets/skin/bark-bump.webp` | [Bark Brown 02](https://polyhaven.com/a/bark_brown_02) by Rob Tuytel, Poly Haven | CC0 1.0 |
+| `assets/padel-first.webp`, `assets/padel-first-tall.webp`, `assets/soccer-first.webp`, `assets/soccer-first-tall.webp` | pictures of the pages themselves, for the moment before they open | CC BY 4.0, Agent Office contributors |
+| `assets/things` | what the clubs sell, from `packs/default`, packed small by `clubs/tools/things-pack.mjs`, and pictures of it, taken by `clubs/tools/things-pics.mjs` | CC BY 4.0, Agent Office contributors |
+| `panels/club.woff2`, `panels/club-OFL.txt` | [Nunito](https://github.com/googlefonts/nunito) by The Nunito Project Authors | SIL Open Font License 1.1 ([its licence](clubs/public/panels/club-OFL.txt)) |
+| `padel/whale.bin` | the whale, made for this page from nothing but numbers | CC BY 4.0, Agent Office contributors |

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071320">
+<title>The Court on the Whale</title>
+<link rel="preload" href="./panels/club.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./engine/page.css">
+<link rel="stylesheet" href="./padel/look.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.webgpu.js", "three/webgpu": "./vendor/three/build/three.webgpu.js", "three/tsl": "./vendor/three/build/three.tsl.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+<style id="soft">#first { background-image: url(data:image/webp;base64,UklGRsYAAABXRUJQVlA4ILoAAAAQBwCdASowABsAPok0lUglIqIhOrmYAKARCUAWoSGGgAPaCbp0+aIYAl7mgFOrcft7umQll00Bv0D9k+E8OV21jAD+/V42HO6HBR8hp1J0UBnZUimshH4IFFRDS6pCFHrBPXya5U017X7r85lcD4xT5yYJer1kfRYNhnywtbp42V/Qgo/6H8+2fgjf/uvQr2TGSEjMwRB92X7reQmtHC/bP98+dsknX0EsrNj8AmS7HctpYenFE9wAAAA=) } @media (max-aspect-ratio: 10/11) { #first { background-image: url(data:image/webp;base64,UklGRsYAAABXRUJQVlA4ILoAAAAwBgCdASoYADQAPplAm0glpCKhMBv6ALATCUAXKCjQ6qnrj+4RpsMvhq2gF+jwhSrqrbAwUUwYDlAAAP75OsTvPht3jzWzHeSl148BN802hODtXG+6HL6JtN9bLz9CKhYSJBIAEbxG0/0ZzrdRq94iI1ycvPkEyS5Pa28azAMELkBF7svBr1xm8ZkGZVGKSn0zcidrF9gyNKyeqzMrW0A22qSZbVmOKcmqDd7SAmxu/tUh3kNEv7AAAAA=) } }</style>
+<div id="first" aria-hidden="true"><picture><source media="(max-aspect-ratio: 10/11)" srcset="assets/padel-first-tall.webp"><img src="assets/padel-first.webp" alt=""></picture></div>
+<canvas id="view" tabindex="0"></canvas>
+<div class="meter" id="meter"></div>
+<div class="nub" id="nub"></div>
+<p id="words" role="status"></p>
+<p id="hint"></p>
+<div id="curtain"><p id="whose"></p><h1>The Court on the Whale</h1><div><span id="bar"></span></div><p id="oops"></p></div>
+<div id="stopped">paused</div>
+<script type="module" src="./padel.js"></script>
+</html>

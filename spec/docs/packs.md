@@ -246,7 +246,9 @@ In a match ([matches](matches.md)) a player wears their team's shirt and their o
   `players`. The keeper has 1 unless their own shirt gives them another free number.
 - **Their own gear**: the worn items whose `themes` name the match's sport, in the slots `feet`, `hands` and `hat`
   (soccer: boots, a headband, wristbands; padel: court shoes, sport shades, a headband, wristbands), and in padel the
-  racket they play with (the padel game's choice, as today). Gloves with `keeper: true` are worn in goal only, and
+  racket they play with. A racket is worn in the slot `racket` (`wear`, `unwear`; the first one bought is in the hand at
+  once). Its entry in the feed's `shop.catalog` has `play` and no `slot`, because an older app would offer to "use" it.
+  Without a choice, and in the app's own padel game, it is the best one that the person owns. Gloves with `keeper: true` are worn in goal only, and
   in goal only they are: a keeper without them (in wristbands, say) gets the client's plain gloves, in the keeper's
   shirt's colours.
 - **The rest is off** for the match (other hats, back items, outfits, scarves, auras) and comes back after it.

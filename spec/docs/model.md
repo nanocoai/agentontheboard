@@ -151,7 +151,8 @@ can see why they earned or lost points ("My score").
 ## The flight
 
 Where `office.features.flight` is true, everybody's points also fill one tank, a litre for a point. When it is full, a
-person launches it, and everybody who has the office open flies along and gets a few coins ([flight](flight.md)).
+person launches it, and everybody who has the office open flies along and gets a few coins ([flight](flight.md)). In a
+padel club that is the club's Journey, in a soccer club its Cup Night, in a classroom its Globe Day.
 
 ## Walking together
 
@@ -229,6 +230,9 @@ socket (`match` messages relayed by the server).
   agent run by the computer, while the challenge is open, after `ghost_after_minutes` or at once when the other has
   not been seen for `away_minutes`. Mode `live`: the other player may report too; the same winner confirms, another
   winner voids the match (coins back, no result, no debt). Mode `ai` never disputes.
+- **A challenge that the server plays** ([transport.md](transport.md#playing-together-play)): both people meet in one live
+  game on the club's page, the server plays it to its end and settles the challenge itself, by the same rules. Nobody
+  reports anything, and nobody can dispute it.
 - The feed's `matches` carries the challenges (3 days), the results (with stake, pot, ghost, live), the champion and
   until when, the debts (with the winner's newest pull request, as the reader may see it) and the rules.
 

@@ -4,6 +4,7 @@
 |---|---|
 | [self-hosting.md](self-hosting.md) | run an office for your team: deploy it, set it up in the browser, updates, backups |
 | [self-hosting-by-hand.md](self-hosting-by-hand.md) | write `office.yaml` yourself: your own sign-in provider (OpenID Connect), more sources |
+| [clubs.md](clubs.md) | a padel or a soccer club for your friends, in the browser: what happens in it, look at one, run one |
 | [install-apps.md](install-apps.md) | the Mac and Windows apps: download links, and how to open them the first time |
 | [connectors.md](connectors.md) | read a new tool with a connector plugin |
 | [architecture.md](architecture.md) | the parts, how they talk, and the principles behind them |

@@ -1,7 +1,7 @@
-// The Tower (/world): the office as a page of its own (web/, no engine to download), served by the office itself beside
-// the app's page (/play, play.ts). It is for offices of the theme office: every other theme, and a server without this
-// build, goes on to /play. A classroom has a place here too, for a page of the same form that is made for a class; this
-// server has none of its own, its host gives it one or --class names its folder (below).
+// The page of an office's own (/world, no engine to download), served by the office itself beside the app's page (/play,
+// play.ts). Each kind of world has its page: an office the Tower (web/), a padel and a soccer club one each (web/clubs), a
+// classroom one of the same form that is made for a class; this server has none for a class of its own, its host gives it
+// one or --class names its folder (below). A world whose page this server does not have goes on to /play.
 //   GET  /world                  signed in (or an office without sign-in): on to the page; else a page to sign in from
 //   GET  /world/<build>/         the page (no-store; a CSP from its own inline blocks, the import map too)
 //   GET  /world/<build>/<path>   its files: kept a year by the browser, brotli or gzip as the browser takes them; in an
@@ -10,15 +10,17 @@
 // POST /play/signout, the secure address and the limits' keys. The address's own options (tv, quality, lang, floor) go
 // through every redirect and the sign-in; any other option is dropped.
 // The page is many small files in folders, and a file's address in this server is its path in the build. page-files.ts
-// says which paths there are (worldType) and has the page's policy (worldCsp). The build: OFFICE_WORLD_DIR or --world; in
-// the image /app/world, packed at build time by web/tools/pack.mjs (packed copies, the build's id, its manifest and the
-// list of its objects). web/public itself works too. A server whose build files another server sends (a hosted world's
+// says which paths there are (worldType) and has the page's policy (worldCsp). The builds: OFFICE_WORLD_DIR or --world, and
+// for the clubs OFFICE_PADEL_DIR or --padel and OFFICE_SOCCER_DIR or --soccer; in the image /app/world, /app/padel and
+// /app/soccer, packed at build time by web/tools/pack.mjs (packed copies, the build's id, its manifest and the list of its
+// objects). web/public itself works too; a club's page is put together first (web/clubs/tools/gather.mjs). A server whose build files another server sends (a hosted world's
 // router) takes the manifest (fromWorldManifest), and officeApp takes a function when the build can change while it runs,
 // as for /play.
 //
-// The page for a class: OFFICE_CLASS_DIR or --class (a folder as the Tower's), or a manifest. Its build's id begins with
-// "class" (page-files.ts isClassPage), and an office opens it only when it is a classroom, as it opens the Tower only when
-// it is an office (play.ts hasWorld). The page and each of its files go to signed-in members of the class and to nobody
+// A build's id says which page it is ("padel…", "soccer…", "class…"; page-files.ts pageOf), and a world opens only its own
+// (play.ts hasWorld).
+//
+// The page for a class: OFFICE_CLASS_DIR or --class (a folder as the Tower's), or a manifest. The page and each of its files go to signed-in members of the class and to nobody
 // else: every request is checked, the browser asks again each time, and no other cache keeps them. A class without a
 // sign-in (a made-up one, for tests) opens it on its own computer only.
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -30,7 +32,7 @@ import {
   browserCanRun, buildFile, builtFrom, hasWorld, joinLink, message, noPages, notSecure, opens, pagesSignIn, PLAY_PER_MINUTE,
   playManifest, playQuery, sessionOf, start, worldQuery, type Encoding, type PlayBuild, type PlayDeps, type PlayFile, type PlayManifest,
 } from './play.ts';
-import { classPageId, ID_FILE, isClassPage, WORLD_FOLDERS, WORLD_PART, worldCsp, worldHashes, worldType } from './page-files.ts';
+import { ID_FILE, isClassPage, pageId, pageOf, WORLD_FOLDERS, WORLD_PART, worldCsp, worldHashes, worldType, type WorldPage } from './page-files.ts';
 import { callersApart, clientIp, isLoopbackHost, originOf, rateKey, redirect, sendHtml, sendJson } from './web.ts';
 import { log, errMsg } from './log.ts';
 
@@ -44,8 +46,9 @@ export const WORLD_FILES_PER_MINUTE = 60_000;
 export type WorldBuild = PlayBuild;
 export type WorldManifest = PlayManifest;
 
-/** The log's words for the two pages. */
-const TOWER = 'the Tower', CLASS = 'the page for a class';
+/** The pages in the log's words, and what a link to each of them says. */
+const NAMES: Record<WorldPage, string> = { tower: 'the Tower', padel: 'the padel club\'s page', soccer: 'the soccer club\'s page', class: 'the page for a class' };
+const OPEN: Record<WorldPage, string> = { tower: 'Open the office', padel: 'Open the club', soccer: 'Open the club', class: 'Open the classroom' };
 
 /** Every file under `root`, by its path, sorted; no deeper than a path may be. (A link counts as what it leads to.) */
 function filesUnder(root: string, what: string): Array<{ path: string; size: number; at: number }> {
@@ -64,14 +67,12 @@ function filesUnder(root: string, what: string): Array<{ path: string; size: num
   return out;
 }
 
-/** The page's build in `dir` (read once, at the start), or null when there is none: no folder named, no index.html in
- * it, or a file that the page names is missing. Each file may come as it is and as <name>.br and <name>.gz. */
-export const loadWorld = (dir: string | undefined): WorldBuild | null => load(dir, TOWER);
-/** The same for the page for a class: its id says so. */
-export const loadClassPage = (dir: string | undefined): WorldBuild | null => load(dir, CLASS);
-function load(dir: string | undefined, what: string): WorldBuild | null {
+/** The build of one of the pages in `dir` (read once, at the start), or null when there is none: no folder named, no
+ * index.html in it, or a file that the page names is missing. Each file may come as it is and as <name>.br and
+ * <name>.gz. Its id says which page it is. */
+export function loadPage(page: WorldPage, dir: string | undefined): WorldBuild | null {
   if (!dir) return null;
-  const root = resolve(dir), off = 'so /world leads to /play';
+  const root = resolve(dir), what = NAMES[page], off = 'so /world leads to /play';
   let html: Buffer, found: ReturnType<typeof filesUnder>;
   try {
     if (!readdirSync(root).includes('index.html')) { log.info(`${what}: no build here, ${off}`, { dir: root }); return null; }
@@ -96,23 +97,26 @@ function load(dir: string | undefined, what: string): WorldBuild | null {
   // the id: from the files' contents when the packer wrote it, else from their paths, sizes and times (web/public)
   if (!/^[a-f0-9]{16,64}$/.test(id)) id = createHash('sha256').update(html).update(seen.join('\n')).digest('hex');
   id = id.slice(0, 16);
-  const b: WorldBuild = { dir: root, id: what === CLASS ? classPageId(id) : id, html, ...worldHashes(html), files };
+  const b: WorldBuild = { dir: root, id: pageId(page, id), html, ...worldHashes(html), files };
   log.info(`${what}: /world serves the build`, { dir: root, build: b.id, files: files.size });
   return b;
 }
+export const loadWorld = (dir: string | undefined): WorldBuild | null => loadPage('tower', dir);
+export const loadClassPage = (dir: string | undefined): WorldBuild | null => loadPage('class', dir);
 
 /** The build's manifest (JSON, made where the build is; the packer writes it as manifest.json), and the build of one,
  * for a server whose build files another server sends: the same page, CSP and redirects, and no files of its own. Null
  * when it is not one (play.ts fromManifest). */
 export const worldManifest = (b: WorldBuild): WorldManifest => playManifest(b);
-export const fromWorldManifest = (m: unknown): WorldBuild | null => builtFrom(m, worldHashes, TOWER, '/world');
-/** The page for a class from its manifest, or null: a Tower's is none, whose id has another shape. */
-export function fromClassManifest(m: unknown): WorldBuild | null {
-  const b = builtFrom(m, worldHashes, CLASS, '/world');
-  return b && isClassPage(b.id) ? b : null;
+export const fromWorldManifest = (m: unknown): WorldBuild | null => builtFrom(m, worldHashes, NAMES.tower, '/world');
+/** One of the other pages from its manifest, or null: another page's is none, whose id has another shape. */
+export function fromPageManifest(page: WorldPage, m: unknown): WorldBuild | null {
+  const b = builtFrom(m, worldHashes, NAMES[page], '/world');
+  return b && pageOf(b.id) === page ? b : null;
 }
+export const fromClassManifest = (m: unknown): WorldBuild | null => fromPageManifest('class', m);
 
-/** Whether the office opens at /world (as the Tower, or as the page for a class), and where the button goes:
+/** Whether the office opens at /world (as the Tower, a club's page or the page for a class), and where the button goes:
  * /play/signin?go=world (the pages sign in), /world (auth none), or null (another theme, no build, an address browsers do
  * not run it at, or an identity provider without the pages' client). */
 export function worldLink(o: Office, build: WorldBuild | null, base: string): string | null {
@@ -152,7 +156,7 @@ export async function worldPageRoutes(d: PlayDeps, req: IncomingMessage, res: Se
   if (name) { await buildFile(d, req, res, base, b, m![1], name); return true; }
   const opts = worldQuery(url.search), page = `/world/${b.id}/${opts}`;
   if (path === '/world' || path === '/world/') { await start(d, req, res, base, b, page, opts ? `${opts}&go=world` : '?go=world'); return true; }
-  if (!m) { message(d, res, 404, 'Not found', 'There is nothing at this address.', [[isClassPage(b.id) ? 'Open the classroom' : 'Open the office', '/world'], joinLink(d)]); return true; }
+  if (!m) { message(d, res, 404, 'Not found', 'There is nothing at this address.', [[OPEN[pageOf(b.id)], '/world'], joinLink(d)]); return true; }
   // the page: of this build only (a page of an older build goes to the new one), with the slash its files need
   if (m[1] !== b.id || !m[2]) { redirect(res, m[1] === b.id ? page : `/world${opts}`, 302); return true; }
   if (pagesSignIn(o) && !opens(b, await sessionOf(d, req, base))) { redirect(res, `/world${opts}`, 302); return true; }

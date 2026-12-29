@@ -7,6 +7,7 @@
 // the classroom's layout, its own words. Only the builds with the school's feature draw it; every other app reads the
 // theme as the office's (docs/worlds.md, "The kids' gate").
 import type { Weekday } from './time.ts';
+import type { WorldPage } from './page-files.ts';
 
 export const THEMES = ['office', 'soccer', 'padel', 'school'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -19,6 +20,8 @@ export const THEME_PRESET: Record<Theme, 'office' | 'sport'> = { office: 'office
 /** Whose words a theme's pages and texts speak: the office's, a club's (soccer, padel), or a class's (the school, which
  *  speaks as a club does with the class's nouns: brand.ts, words.ts). */
 export const THEME_SPEAKS: Record<Theme, 'office' | 'club' | 'class'> = { office: 'office', soccer: 'club', padel: 'club', school: 'class' };
+/** The page that opens at /world for each theme, on a server that has its build (world-page.ts). */
+export const THEME_PAGE: Record<Theme, WorldPage> = { office: 'tower', soccer: 'soccer', padel: 'padel', school: 'class' };
 
 export interface TeamConfig { id: string; name: string; colour: string }
 export interface WorldTeams { mode: 'split' | 'balance'; list: TeamConfig[] }

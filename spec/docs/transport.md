@@ -41,8 +41,9 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
   expires. More codes come from the server's side, not the client's, and clients reconnect after each with their
   backoff, their token and their cursor, as after a lost connection (the apps treat every code they do not name
   above this way): `1001` "server stopping" (the server stops, for a restart or an update, and closes every
-  socket), and on a hosted world `1001` "This world was deleted." (the world was deleted: every socket is closed)
-  or "This world is gone." (a socket's message came to a world that is no longer there),
+  socket), and on a hosted world `1001` "This world was deleted." (the world was deleted: every socket is closed),
+  "This world is closed." (the hosting service closed the world, and may open it again: every socket is closed) or
+  "This world is gone." (a socket's message came to a world that is no longer there),
   `1009` (a message to the server was over 64 KiB: the WebSocket library closes the socket, and a hosted world
   closes it with "Message too big."), `1011` "Server error." (the server failed while it handled this socket, or a
   hosted world could not open; only this socket is closed, and the other clients carry on), `1011` "Too big to
@@ -61,8 +62,8 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
   person finds all their offices, and an app's menu offers it. `invite` is the office's own page there, at the link
   that invites friends: an app's menu offers it too (Invite friends), and a person who is the only one in the office
   sees it as their first step. An app opens both only at the address where the office's people sign in
-  (`auth.issuer`'s scheme, host and port). When such an office is deleted, its address answers
-  `404` on every path. So an app whose feed answers `404` asks `/.well-known/agent-office` again: `404` there too
+  (`auth.issuer`'s scheme, host and port). When such an office is deleted, or closed by the hosting service, its address
+  answers `404` on every path. So an app whose feed answers `404` asks `/.well-known/agent-office` again: `404` there too
   means that the office is gone, and the app stops, says so and offers the `hub`. Any other answer, or none, can
   pass, and the app keeps trying.
 
@@ -142,6 +143,68 @@ See the [example messages](../v0/examples/live.kickoff.sample.json).
 - A refusal uses `{ "t": "kickoff", "op": "error", "code": "…" }`. The room may be `full`, a second device
   for the same person is a `duplicate`, and the game is `unavailable` outside soccer. A player, role or
   message the server does not allow gets `forbidden`. For `resync` send `join` again to recover the roster.
+
+### Playing together (`play`)
+
+In a padel or soccer world people of the club play one game at the same moment: four on the padel court, eight in the
+ring, and robots on the free seats. **The server plays the game and decides all of it**: seats, stats, time, score and
+end. A page sends only what its person's hands do. Server and page have the same rules (one file, 60 steps a second), so
+the server tells everybody the hands of each step, and every page works out the same game. See the
+[example messages](../v0/examples/live.play.sample.json); the reference page's side is `web/clubs/public/play/live.js`.
+Setting `office.features.matches` to `false` turns it off.
+
+- **A seat.** Send `{ "t": "play", "op": "join", "v": "padel-1.1", "room": "open" }`. `v` is the version of the page's rules
+  and of this protocol: another one than the server's is refused (`old`), and the page should offer to load itself again.
+  `count: 2` asks for two seats side by side, for two people at one screen, and `side` (0 or 1) is a wish. The answer is
+  `hello` with the seats, the step `tick`, and the whole game after it (`game`, `hands`, `able`, `level`). Then
+  `people` says who plays; it comes again whenever somebody comes, goes or moves.
+- **Rooms.** `open` is for all people of the club that its matches have. The server picks the fullest game that still has a
+  place, on the side with fewer people, or begins another one (`open-2` and so on, 12 at most: then `full`).
+  A game without people stands still, and is gone after a minute.
+  `bet:` and the id of an accepted challenge is for its two people only, each with a robot beside them: see below.
+- **Hands.** `h` has the page's own step `k`, the last word it has (`r`), and what changed in its hands (`l`): the step, and
+  the hands from that step on. A hand is the sticks in hundredths, then the buttons as bits, in the order of the rules. Send
+  a button at once, a stick in every second step at most, and at least ten messages a second. Hands that come late count
+  from the moment they come. After 2.5 seconds without a message a robot plays for that person until they are back.
+- **Words.** Twenty times a second `now` tells the last three steps up to `tick`: in `h` the hands that changed, each with
+  the step (0 to 2), the seat and the hand (0: a robot). The page plays these steps. Twice a second, and when somebody comes
+  or goes, `now` also has the whole game: the server itself goes on from exactly these numbers. `e` says how many steps
+  before their time the page's own hands came: a page keeps its own clock so far ahead that this stays about 3.
+- **Ends.** `over` has the result, and in a bet the coins that this person won or lost. After it the rules begin another game
+  by themselves.
+- **More.** `mood` (0 to 7) shows a mood over one's head, `seat` moves to a free seat, `more` and `less` seat a second person
+  at the same screen, `leave` gets up.
+- **Refusals** are `{ "t": "play", "op": "no", "code": "…", "message": "…" }`: `full`, `old`, `forbidden` (not a player of
+  this club, or no such room), `unavailable` (no such game in this world), `busy` (this person plays on another device now:
+  the newest one has the seat), `nobody` (the two of a bet missed each other, or somebody did nothing for five minutes),
+  `gone` (the other one of a bet is not in this club any more) and `lost`: the server does not know this game any more,
+  after a restart or a sleep. Then `join` again.
+- **A slow line.** Somebody who has not confirmed the words of the last two seconds, or whose socket is full, gets no more of
+  them. They go on with a whole game, and `log` has what surely happened in between.
+- **Limits.** 45 messages a second for a person (a burst of 90), one `join`, `seat`, `more` or `less` a second (a burst of 8),
+  2 KiB a message. About 5 to 7 KB a second go to each person.
+
+**A bet that the server plays.** Both people of an accepted challenge join `bet:<challenge id>`. It begins when both
+are there and look at it: a page in a window that nobody looks at draws nothing and sends no hands, and a robot would
+play for that person's coins. So a page says `away: true` in its `join` while it is hidden, and joins again at once
+when that changes. Until it begins they get `wait`, with the time when the server gives up (three minutes, and once
+more when both are there for the first time; repeat `join` every few seconds while waiting). `here` in it is the other
+person once they are there too, and `away: true` beside it says that they do not look. A hidden page that reads `here`
+should call its person, as the reference page does with its title and one sound. And when the server hears no `h` at
+all from one of the two in the first ten seconds of the game, it ends as if they had not come (`nobody`): no coin
+moves.
+
+Whoever leaves or loses the line is played by a robot and may come back; until then both robots on that side play at
+the level `easy`, whatever the club's setting is, so nobody wins more often by going away. The first end of the game
+settles the challenge, as a reported result does ([model.md](model.md#matches)), and what they play after it is for
+fun. Until then nobody begins it anew: the server leaves the button `again` out of the hands. While the game is on
+nobody can report a result, and the challenge does not expire. When both are gone for two minutes, or the server starts
+again in the middle, the game is lost and nothing else: the challenge stays accepted, no coin has moved, and they may
+play it anew. When one of the two is taken out of the club before the bet is decided, the match is off: no coin moves,
+the challenge is over, and the other one hears `gone`.
+
+The feed says who plays now: `live.courts` has each game with its `id`, the person on each seat (`null`: a robot) and the
+score, new every few seconds at most.
 
 ## Actions
 

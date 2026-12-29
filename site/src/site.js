@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Agent Office site: the menu on small screens, the films (they play only when motion is welcome and in view), the red
-// button, the row of postcards and the copy buttons. The page works without this file: then the films are pictures.
+// button, the row of postcards, the club's heart and the copy buttons. The page works without this file: then the films are
+// pictures.
 (() => {
   document.documentElement.classList.add('js');
   const toggle = document.querySelector('.nav-toggle');
@@ -75,7 +76,8 @@
       });
       show();
       // in the corner of the film; beside it where the film fades out at its edges or lies under words
-      if (v.closest('.hero, .band, .final')) v.closest('.film').after(b); else v.closest('.film').append(b);
+      const box = v.closest('.film');
+      if (box.parentElement.matches('.hero, .band, .final')) box.after(b); else box.append(b);
       toggles.set(v, b);
     };
     const seen = 'IntersectionObserver' in window && new IntersectionObserver((entries) => {
@@ -146,6 +148,45 @@
       const one = cards.children[1].offsetLeft - cards.children[0].offsetLeft;
       cards.scrollBy({ left: Number(b.dataset.cards) * one * Math.max(1, Math.floor(cards.clientWidth / one) - 1), behavior: calm.matches ? 'auto' : 'smooth' });
     });
+  }
+
+  // what one did today: each is a switch, and the heart holds what is on (style.css draws it from --full)
+  const moved = document.getElementById('moved');
+  if (moved) {
+    const NEED = 120, heart = moved.querySelector('.heart'), say = document.getElementById('moved-say');
+    const did = [...moved.querySelectorAll('.did li')].map((li) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = `${li.textContent} <b>${li.dataset.min} min</b>`;
+      li.replaceChildren(b);
+      b.addEventListener('click', () => {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(on));
+        if (on && !calm.matches) sparks(b, Math.round(Number(li.dataset.min) / 5));
+        show();
+      });
+      return { b, minutes: Number(li.dataset.min) };
+    });
+    // the minutes fly from the switch into the heart
+    const sparks = (from, n) => {
+      const a = from.getBoundingClientRect(), z = heart.getBoundingClientRect(), x = z.left + z.width / 2, y = z.top + z.height * 0.62;
+      for (let i = 0; i < n && from.animate; i++) {
+        const s = document.createElement('i'), px = a.left + a.width * (0.15 + 0.7 * Math.random()), py = a.top + a.height / 2, up = 60 + 90 * Math.random();
+        s.className = 'spark';
+        document.body.append(s);
+        s.animate([{ left: `${px}px`, top: `${py}px`, transform: 'scale(.4)' }, { left: `${(px + x) / 2}px`, top: `${Math.min(py, y) - up}px`, transform: 'scale(1.1)', offset: 0.5, easing: 'ease-in' }, { left: `${x}px`, top: `${y}px`, transform: 'scale(.5)' }],
+          { duration: 620 + 260 * Math.random(), delay: i * 45, easing: 'ease-out', fill: 'backwards' }).onfinish = () => s.remove();
+      }
+    };
+    const show = () => {
+      const all = did.filter((d) => d.b.getAttribute('aria-pressed') === 'true').reduce((n, d) => n + d.minutes, 0), full = all >= NEED;
+      heart.style.setProperty('--full', Math.min(1, 0.12 + 0.88 * all / NEED));
+      moved.classList.toggle('is-full', full);
+      say.innerHTML = full ? '<strong>Full!</strong> Somebody rings the bell, the whale wakes up, and it carries all of you to the moon. <a href="padel/">Go and see it</a>'
+        : all ? `<strong>${all} minutes</strong> in the heart. This one is full at ${NEED}, and a real club fills it together.` : 'Tap what you did. A phone can count it, or you tell the club, and a friend who was there says yes.';
+    };
+    show();
   }
 
   for (const btn of document.querySelectorAll('button[data-copy]')) {

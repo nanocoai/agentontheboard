@@ -4,7 +4,7 @@
 //   node site/build.mjs                    build into site/dist
 //   node site/build.mjs --serve            build, then serve site/dist on http://127.0.0.1:8484 (--port <n>)
 //   node site/build.mjs --launch-preview   build the launch's state into site/dist-preview (with --serve: serve it)
-//   node site/build.mjs --no-tower         the page alone, without "Walk in": quicker, for its tests
+//   node site/build.mjs --no-tower         the page alone, without "Walk in" and "Try it": quicker, for its tests
 // Templates in src/*.html: {{key}} or {{key.sub}} puts a value in (HTML-escaped), {{{key}}} puts in a snippet this
 // script makes (never config text), and {{#if key}} ... {{else}} ... {{/if}} keeps one side (they may nest).
 // An empty value counts as not set: a download that is not set shows "coming soon", an empty repo sends its links
@@ -22,9 +22,12 @@
 // files lie in a folder named after what is in them, so a browser may keep them for good. The light and the models (.bin) are
 // stored compressed (Brotli), because a host does not compress them by itself: dist/vercel.json says so to Vercel, and
 // another host has to send "Content-Encoding: br" with them (site/README.md, Publish).
+// "Try it" (dist/padel/, dist/soccer/): the two clubs, from web/clubs, with the made-up clubs of web/clubs/demo. Both pages share
+// one folder of files (dist/clubs/<build id>/), kept and compressed as the Tower's. They are there while "worlds" is on.
 import { createHash } from 'node:crypto';
-import { closeSync, cpSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, cpSync, createReadStream, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants as zlib, createBrotliDecompress } from 'node:zlib';
@@ -112,7 +115,7 @@ function values(cfg, preview) {
     preview_bar: preview ? previewBar(preview) : '',
     film: {},
   };
-  for (const f of FILMS) v.film[f.name] = film(f);   // {{{film.hero}}}
+  for (const f of FILMS) if (!f.worlds || cfg.worlds) v.film[f.name] = film(f);   // {{{film.hero}}}
   v.deploy_buttons = deployButtons(cfg, doc);
   for (const p of PLATFORMS) {
     v[`status_${p.id}`] = cfg.downloads[p.id]
@@ -143,6 +146,7 @@ function previewBar(preview) {
 // site.js gives it its controls, with the loaded still as its poster, when it will not play by itself (less
 // motion, or a browser that refuses). Without the script a browser shows every video's controls, so the style
 // sheet hides the videos until site.js marks the page (html.js): the stills stay, as pictures.
+// `worlds`: only the clubs' section shows it, so its files are in site/src/media/worlds, which stays out while "worlds" is off.
 const NARROW = '(max-width: 720px)', UPRIGHT = `${NARROW}, (max-aspect-ratio: 1/1)`;
 const FILMS = [
   { name: 'hero', w: 1600, h: 900, tall: [720, 1280], fills: true, first: true, label: 'A film from the game: a round glass office tower stands above the clouds at dusk. Its engines light up, and it lifts off' },
@@ -153,19 +157,23 @@ const FILMS = [
   { name: 'slide', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: a robot jumps into the glass slide on the roof and rides it down through every floor, into the ball pit' },
   { name: 'grow', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: away from the roof garden of a tower, until one sees all of its 100 floors above the clouds' },
   { name: 'hole', w: 1600, h: 900, tall: [720, 1280], fills: true, label: 'A film from the game: the tower, its floors apart from each other, floats in front of a black hole' },
+  { name: 'whale', worlds: true, w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: a whale as big as a ship, with a lit padel court on its back, comes up out of the evening sea and rises to the moon' },
+  { name: 'court', worlds: true, w: 1200, h: 750, label: 'A film from the game: four small robots play padel on a glowing glass court, under wooden arches with lamps, in front of the whale\'s tail' },
+  { name: 'ring', worlds: true, w: 1200, h: 750, label: 'A film from the game: robots play soccer inside a ring in space. The pitch goes up behind the goal, and the stands are full of small fans' },
 ];
 
 function film(f) {
+  const folder = f.worlds ? 'worlds' : 'films';
   const file = (ext) => {
-    if (!existsSync(join(SRC, 'media', 'films', `${f.name}${ext}`))) throw new Error(`site/src/media/films/${f.name}${ext} is missing (FILMS in build.mjs)`);
-    return `media/films/${f.name}${ext}`;
+    if (!existsSync(join(SRC, 'media', folder, `${f.name}${ext}`))) throw new Error(`site/src/media/${folder}/${f.name}${ext} is missing (FILMS in build.mjs)`);
+    return `media/${folder}/${f.name}${ext}`;
   };
   const windows = f.fills ? UPRIGHT : NARROW;
   const tall = f.tall ? `<source media="${windows}" type="image/webp" srcset="${file('-tall.webp')}" width="${f.tall[0]}" height="${f.tall[1]}">` : '';
   if (f.tall) for (const ext of ['-tall.webm', '-tall.mp4']) file(ext);
   const still = `<picture class="still">${tall}<source type="image/webp" srcset="${file('.webp')}">`
     + `<img src="${file('.jpg')}" alt="" width="${f.w}" height="${f.h}" decoding="async"${f.first ? ' fetchpriority="high"' : ' loading="lazy"'}></picture>`;
-  const sources = `<source src="${file('.webm')}" type='${webmType(join(SRC, 'media', 'films', `${f.name}.webm`))}'><source src="${file('.mp4')}" type="video/mp4">`;
+  const sources = `<source src="${file('.webm')}" type='${webmType(join(SRC, 'media', folder, `${f.name}.webm`))}'><source src="${file('.mp4')}" type="video/mp4">`;
   return `<div class="film">${still}<video muted${f.once ? '' : ' loop'} playsinline preload="none" width="${f.w}" height="${f.h}"${f.once ? '' : ' data-autoplay'}${f.tall ? ` data-tall="${windows}"` : ''} aria-label="${esc(f.label)}">${sources}</video></div>`;
 }
 
@@ -229,32 +237,62 @@ async function tower(cfg, dist) {
   const files = [...under(join(WEB, 'public')).filter(([name]) => name !== 'index.html'),
     ...under(join(WEB, 'demo')).filter(([name]) => !name.endsWith('.mjs')).map(([name, file]) => [`demo/${name}`, file])]
     .sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, file]) => [name, readFileSync(file)]);
+  const id = lay(files, join(dist, 'tower'));
+  writeFileSync(join(dist, 'tower', 'index.html'), page(readFileSync(join(WEB, 'public', 'index.html'), 'utf8'), {
+    files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/tower/`, image: cfg.site_url && `${cfg.site_url}/media/og-tower.jpg`, listed: Boolean(cfg.site_url && cfg.listed) }));
+  return id;
+}
+const PACKED = /\.bin$/;
+
+// Puts files ([name, bytes], sorted by name) into a folder of `into` that is named after what is in them. Returns its name.
+function lay(files, into) {
   const all = createHash('sha256');
   for (const [name, bytes] of files) all.update(`${name}\0${bytes.length}\0`).update(bytes);
   const id = all.digest('hex').slice(0, 10);
   for (const [name, bytes] of files) {
-    const to = join(dist, 'tower', id, name);
+    const to = join(into, id, name);
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, PACKED.test(name) ? brotliCompressSync(bytes, { params: { [zlib.BROTLI_PARAM_QUALITY]: 9, [zlib.BROTLI_PARAM_SIZE_HINT]: bytes.length } }) : bytes);
   }
-  writeFileSync(join(dist, 'tower', 'index.html'), page(readFileSync(join(WEB, 'public', 'index.html'), 'utf8'), {
-    files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/tower/`, image: cfg.site_url && `${cfg.site_url}/media/og.jpg`, listed: Boolean(cfg.site_url && cfg.listed) }));
-  // Vercel reads this from the folder it publishes. A page that was open before asks for the files of its own build: it
-  // gets today's, not nothing.
-  writeFileSync(join(dist, 'vercel.json'), `${JSON.stringify({
-    headers: [{ source: '/tower/:build([0-9a-f]{10})/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
-      { source: '/tower/(.*)\\.bin', headers: [{ key: 'Content-Encoding', value: 'br' }] }],
-    rewrites: [{ source: '/tower/:build([0-9a-f]{10})/:path*', destination: `/tower/${id}/:path*` }],
-  }, null, 2)}\n`);
   return id;
 }
-const PACKED = /\.bin$/;
+
+// "Try it": see the top of this file. Only what the two pages load goes in (web/clubs/tools/gather.mjs finds it). Returns the folder's name.
+const CLUBS = ['padel', 'soccer'];
+async function clubs(cfg, dist) {
+  const at = join(WEB, 'clubs'), [{ page }, { gather }] = await Promise.all(['demo/page.mjs', 'tools/gather.mjs'].map((f) => import(pathToFileURL(join(at, f)).href)));
+  const own = (club) => readFileSync(join(at, 'public', `${club}.html`), 'utf8'), files = new Map(), work = mkdtempSync(join(tmpdir(), 'office-site-'));
+  try {
+    for (const club of CLUBS) {
+      const got = await gather({ club, out: join(work, club), page: page(club, own(club)), more: { demo: join(at, 'demo') } });
+      for (const name of got.files) if (name !== 'index.html') files.set(name, readFileSync(join(got.out, name)));
+    }
+  } finally { rmSync(work, { recursive: true, force: true }); }
+  const id = lay([...files].sort(([a], [b]) => (a < b ? -1 : 1)), join(dist, 'clubs'));
+  for (const club of CLUBS) {
+    mkdirSync(join(dist, club), { recursive: true });
+    writeFileSync(join(dist, club, 'index.html'), page(club, own(club), {
+      files: `/clubs/${id}/`, url: cfg.site_url && `${cfg.site_url}/${club}/`, image: cfg.site_url && `${cfg.site_url}/media/worlds/og-${club}.jpg`, listed: Boolean(cfg.site_url && cfg.listed) }));
+  }
+  return id;
+}
+
+// Vercel reads this from the folder it publishes. A page that was open before asks for the files of its own build: it
+// gets today's, not nothing.
+function hostRules(dist, builds) {
+  const all = Object.entries(builds).filter(([, id]) => id);
+  writeFileSync(join(dist, 'vercel.json'), `${JSON.stringify({
+    headers: all.flatMap(([at]) => [{ source: `/${at}/:build([0-9a-f]{10})/(.*)`, headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: `/${at}/(.*)\\.bin`, headers: [{ key: 'Content-Encoding', value: 'br' }] }]),
+    rewrites: all.map(([at, id]) => ({ source: `/${at}/:build([0-9a-f]{10})/:path*`, destination: `/${at}/${id}/:path*` })),
+  }, null, 2)}\n`);
+}
 
 async function build(cfg, dist, preview, { alone = false } = {}) {
   const v = values(cfg, preview);
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist, { recursive: true });
-  // media/worlds/ holds the pictures only the clubs show: the build leaves them out while "worlds" is off
+  // media/worlds/ holds the films only the clubs show: the build leaves them out while "worlds" is off
   const worldsOnly = join(SRC, 'media', 'worlds');
   const keep = (f) => cfg.worlds || (f !== worldsOnly && !f.startsWith(worldsOnly + sep));
   for (const e of readdirSync(SRC, { withFileTypes: true })) {
@@ -262,13 +300,13 @@ async function build(cfg, dist, preview, { alone = false } = {}) {
     if (e.isFile() && e.name.endsWith('.html')) writeFileSync(join(dist, e.name), render(readFileSync(from, 'utf8'), v));
     else cpSync(from, join(dist, e.name), { recursive: true, filter: keep });
   }
-  if (!alone) await tower(cfg, dist);
+  if (!alone) hostRules(dist, { tower: await tower(cfg, dist), clubs: cfg.worlds ? await clubs(cfg, dist) : null });
   const listed = Boolean(cfg.site_url && cfg.listed);
   writeFileSync(join(dist, 'robots.txt'), listed
     ? `User-agent: *\nAllow: /\nSitemap: ${cfg.site_url}/sitemap.xml\n`
     : 'User-agent: *\nDisallow: /\n');
   if (listed) {
-    writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(cfg.site_url)}/</loc></url>${alone ? '' : `<url><loc>${esc(cfg.site_url)}/tower/</loc></url>`}</urlset>\n`);
+    writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(cfg.site_url)}/</loc></url>${alone ? '' : ['tower', ...(cfg.worlds ? CLUBS : [])].map((p) => `<url><loc>${esc(cfg.site_url)}/${p}/</loc></url>`).join('')}</urlset>\n`);
   }
   let bytes = 0;
   const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(join(d, e.name)) : (bytes += statSync(join(d, e.name)).size)));
@@ -325,7 +363,7 @@ function serve(dist, port) {
       res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${size}`, 'accept-ranges': 'bytes' });
       return createReadStream(file, { start, end }).pipe(res);
     }
-    if (path.startsWith('/tower/') && PACKED.test(path)) {   // stored compressed (tower() above)
+    if (/^\/(?:tower|clubs)\//.test(path) && PACKED.test(path)) {   // stored compressed (lay() above)
       const br = /\bbr\b/.test(req.headers['accept-encoding'] || '');
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store', ...(br && { 'content-encoding': 'br', 'content-length': size }) });
       return br ? createReadStream(file).pipe(res) : createReadStream(file).pipe(createBrotliDecompress()).pipe(res);

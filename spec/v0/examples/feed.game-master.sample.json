@@ -1,7 +1,7 @@
 {
   "spec": "agent-office-feed/0.1",
-  "generated_at": "2030-01-15T20:00:00Z",
-  "cursor": "83.1",
+  "generated_at": "2030-01-15T20:00:00.000Z",
+  "cursor": "109.1",
   "viewer": {
     "person": "ben",
     "roles": ["member"],
@@ -22,7 +22,8 @@
       "accept",
       "decline",
       "match_result",
-      "practice"
+      "practice",
+      "launch"
     ]
   },
   "office": {"id": "fc-sample", "name": "FC Sample", "timezone": "Europe/Lisbon", "layout": {"ref": "default:soccer_stadium"}},

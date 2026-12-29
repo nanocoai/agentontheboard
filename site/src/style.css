@@ -174,17 +174,17 @@ html:not(.js) video, html:not(.js) .nav-toggle { display: none; }
 
 /* films from edge to edge that melt into the page */
 .band { position: relative; padding-bottom: var(--gap); }
-.band .film {
+.band > .film {
   height: min(56.25vw, 94vh); background: none;
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 54%, rgba(0, 0, 0, .12) 88%, transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 54%, rgba(0, 0, 0, .12) 88%, transparent 100%);
 }
-.band .vid-toggle { bottom: auto; top: calc(min(56.25vw, 94vh) * .5); }
+.band > .vid-toggle { bottom: auto; top: calc(min(56.25vw, 94vh) * .5); }
 .band-in { position: relative; margin-top: clamp(-170px, -9vw, -50px); }
 .band .head { margin-bottom: clamp(26px, 3vw, 44px); }
 
 /* with less motion a film has the browser's own controls at its lower edge: no words over them there */
-.calm .band .film { -webkit-mask-image: none; mask-image: none; }
+.calm .band > .film { -webkit-mask-image: none; mask-image: none; }
 .calm .band-in { margin-top: 44px; }
 .calm .hero-in { padding-bottom: 56px; }
 .calm .final-in { padding-bottom: 96px; }
@@ -283,10 +283,38 @@ html:not(.js) video, html:not(.js) .nav-toggle { display: none; }
 .side-code { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); }
 
 /* clubs */
-.clubs { display: grid; grid-template-columns: 1fr 1fr; gap: 34px clamp(20px, 3vw, 44px); }
-.clubs img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--round); }
-.clubs h3 { margin-top: 20px; font-size: 1.5em; }
-.clubs p { margin-top: 4px; color: var(--soft); }
+.clubs { display: grid; grid-template-columns: 1fr 1fr; gap: 44px clamp(20px, 3vw, 44px); }
+.clubs li { display: flex; flex-direction: column; }
+.clubs .film { aspect-ratio: 16 / 10; border-radius: var(--round); }
+.clubs h3 { margin-top: 22px; font-size: 1.7em; font-weight: 930; }
+.clubs p { margin-top: 6px; color: var(--soft); }
+.clubs .clubs-go { margin-top: auto; padding-top: 20px; }
+.clubs-note { margin-top: 26px; }
+.clubs + .clubs-note + .facts { margin-top: clamp(40px, 4.6vw, 68px); }
+/* what one did today, and the heart that it fills (site.js) */
+.moved { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 26px clamp(28px, 5vw, 76px); align-items: center; margin-bottom: clamp(56px, 7vw, 104px); }
+.moved h3 { font-size: clamp(1.6rem, 1.1rem + 1.7vw, 2.5rem); font-weight: 930; }
+.heart { --full: .12; width: clamp(150px, 19vw, 270px); height: auto; overflow: visible; filter: drop-shadow(0 0 calc(70px * var(--full)) rgba(255, 190, 60, .75)); }
+.heart-back { fill: rgba(120, 205, 255, .13); }
+.heart-level { transform: translateY(calc(172px - 178px * var(--full))); transition: transform .9s cubic-bezier(.3, 1.5, .5, 1); }
+.heart-wave { fill: url(#heart-gold); animation: wave 3.4s linear infinite; }
+@keyframes wave { to { transform: translateX(200px); } }
+.heart-rim { fill: none; stroke: rgba(214, 240, 255, .75); stroke-width: 5; }
+.heart-shine { fill: none; stroke: rgba(255, 255, 255, .85); stroke-width: 9; stroke-linecap: round; }
+.moved.is-full .heart { animation: heart 1.15s ease-in-out infinite; }
+@keyframes heart { 0%, 38%, 100% { transform: scale(1); } 12% { transform: scale(1.09); } 24% { transform: scale(1.01); } 30% { transform: scale(1.05); } }
+.spark { position: fixed; z-index: 40; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; pointer-events: none; background: #ffe48a; box-shadow: 0 0 14px 5px rgba(255, 190, 60, .8); }
+.did { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.did li, .did button { display: inline-flex; align-items: center; gap: .6em; min-height: 50px; border-radius: 999px; font-weight: 760; }
+.did li:not(:has(button)), .did button { padding: .45em 1.15em; background: var(--glass); box-shadow: inset 0 0 0 2px var(--line); }
+.did button { position: relative; border: 0; color: var(--cream); font: inherit; font-weight: 760; cursor: pointer; transition: transform .18s cubic-bezier(.2, .9, .3, 1.4), background-color .18s, color .18s; }
+.did button:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 2px var(--gold); }
+.did button:active { transform: scale(.97); }
+.did button b { color: var(--gold); font-weight: 900; }
+.did button[aria-pressed="true"] { background: var(--gold); box-shadow: none; color: #2a1646; }
+.did button[aria-pressed="true"] b { color: #7c3b00; }
+.moved-say { max-width: 34em; min-height: 3.1em; margin-top: 20px; color: var(--soft); }
+.moved-say strong { color: var(--cream); font-weight: 860; }
 .clubs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: clamp(30px, 3.6vw, 52px); }
 .clubs-foot .tag { background: var(--mint); color: #0b2b1e; box-shadow: none; font-weight: 860; }
 
@@ -385,10 +413,10 @@ html:not(.js) video, html:not(.js) .nav-toggle { display: none; }
   .side, .side-turn { grid-template-columns: 1fr; }
   .side-turn .side-film { order: 0; }
   .side-wide .film { aspect-ratio: 4 / 5; }
-  .band .film { height: auto; aspect-ratio: 4 / 5; }
+  .band > .film { height: auto; aspect-ratio: 4 / 5; }
   .band-in { margin-top: -84px; }
   .litres { grid-template-columns: repeat(3, auto); }
-  .band .vid-toggle { top: 56vw; }
+  .band > .vid-toggle { top: 56vw; }
   .stage { width: 100%; }
   .stage .film { aspect-ratio: 9 / 16; }
   .press-spot { --at: 25vw; left: 73.4%; top: 57.4%; }
@@ -397,6 +425,10 @@ html:not(.js) video, html:not(.js) .nav-toggle { display: none; }
   .shops { grid-template-columns: 1fr; }
   .shop-big { grid-area: auto; aspect-ratio: 8 / 7; }
   .clubs, .facts, .steps, .faq { grid-template-columns: 1fr; }
+  .moved { gap: 24px 22px; }
+  .moved-words { display: contents; }
+  .did, .moved-say { grid-column: 1 / -1; margin-top: 0; }
+  .heart { width: 32vw; }
   .faq h2 { position: static; }
   .faq details p { padding-right: 4px; }
   .footer-grid { grid-template-columns: 1fr 1fr; }

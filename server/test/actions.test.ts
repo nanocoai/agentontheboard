@@ -41,6 +41,29 @@ test('buy: unknown, level, coins, already owned; coins come back in the result',
   assert.equal(b.spent, 25);
 });
 
+test('a racket is worn too: the first one bought is in the hand, another one when its owner says so', async () => {
+  for (const theme of ['padel', 'office']) {
+    const { go, office } = setup({ office: { theme } }), doc = () => snapshot({ office, viewer: { person: 'bob', member: true, admin: false }, base: 'http://localhost', now: office.now() }) as any;
+    const worn = () => { const f = doc(), a = f.shop.inventory.alice?.worn?.racket; assert.equal(f.people.find((p: any) => p.id === 'alice').avatar?.worn?.racket, a, 'everybody sees it'); return a; };
+    assert.equal((await go('alice', { type: 'wear', item: 'rk-soft' })).error?.code, 'forbidden', 'not hers yet');
+    assert.equal(worn(), undefined, 'nothing is kept without a choice');
+    assert.equal((await go('alice', { type: 'buy', item: 'rk-soft' })).ok, true);
+    assert.equal(worn(), 'rk-soft', 'like a hat');
+    assert.equal((await go('alice', { type: 'buy', item: 'rk-basic' })).ok, true);
+    assert.equal(worn(), 'rk-soft', 'also like a hat: it stays');
+    assert.equal((await go('alice', { type: 'wear', item: 'rk-basic', slot: 'hat' })).error?.message, 'This item goes in the racket slot.');
+    assert.equal((await go('alice', { type: 'wear', item: 'rk-basic', slot: 'racket' })).ok, true);
+    assert.equal((await go('alice', { type: 'wear', item: 'rk-basic' })).ok, true);
+    assert.equal(worn(), 'rk-basic');
+    assert.equal((await go('alice', { type: 'unwear', slot: 'racket' })).ok, true);
+    assert.equal(worn(), undefined);
+    // the apps from before: the shop's list says nothing about a slot, so they offer no button for it
+    const f = doc(), racket = f.shop.catalog.find((i: any) => i.id === 'rk-soft');
+    assert.deepEqual([racket.slot, racket.play], [undefined, { power: 5, control: 7, edge: 6 }]);
+    assert.deepEqual(specErrors('feed', f), []);
+  }
+});
+
 test('a price change reprices owned items (collectibles keep the price paid)', async () => {
   const { go, office, file } = setup();
   await go('bob', { type: 'buy', item: 'cap' });

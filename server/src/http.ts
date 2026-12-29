@@ -197,8 +197,8 @@ async function placeRule(o: Office, viewer: Viewer, person: string | null): Prom
 
 /** The office's routes, as an app a server can answer with. `play`: the web build the office serves at /play (play.ts
  * loadPlay), or none; or a function that gives the build of now, read at each request that uses it (/play, /world and
- * /join), for a host whose build can change while it runs. `world`: the build at /world, the Tower's or in a classroom the
- * page for a class (world-page.ts loadWorld, loadClassPage), in the same two ways. `live`: the live hub's options (a host
+ * /join), for a host whose build can change while it runs. `world`: the build at /world, the Tower's, or in a club or a
+ * classroom the page for it (world-page.ts loadPage), in the same two ways. `live`: the live hub's options (a host
  * without timers of its own: timers false). */
 export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() => PlayBuild | null); world?: WorldBuild | null | (() => WorldBuild | null); live?: LiveOptions } = {}): OfficeApp {
   const auth = new Auth(office);

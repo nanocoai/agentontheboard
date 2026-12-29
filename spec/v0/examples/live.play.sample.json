@@ -1,0 +1,22 @@
+[
+  { "t": "play", "op": "join", "v": "padel-1.1", "room": "open", "count": 1, "side": 0 },
+  { "t": "play", "op": "hello", "room": "open", "id": "open", "seats": [0], "level": "normal", "tick": 5412, "game": { "score": [1, 0] }, "hands": [0, 0, [40, -100, 0], 0], "able": [{ "stamina": 68, "speed": 61, "power": 72, "form": 74 }, null, { "stamina": 40, "speed": 55, "power": 38, "form": 61 }, null] },
+  { "t": "play", "op": "people", "list": [{ "person": "alice", "seats": [0] }, { "person": "bob", "seats": [2] }] },
+  { "t": "play", "op": "h", "k": 5421, "r": 5412, "l": [[5420, [0, -100, 0]], [5421, [0, -100, 1]]] },
+  { "t": "play", "op": "now", "tick": 5415, "h": [[1, 2, [100, 0, 0]]], "e": 3 },
+  { "t": "play", "op": "now", "tick": 5430, "game": { "score": [1, 0] }, "hands": [[0, -100, 1], 0, [100, 0, 0], 0] },
+  { "t": "play", "op": "now", "tick": 5580, "game": { "score": [2, 0] }, "hands": [[0, 0, 0], 0, 0, 0], "able": [{ "stamina": 68, "speed": 61, "power": 72, "form": 74 }, null, { "stamina": 40, "speed": 55, "power": 38, "form": 61 }, null], "log": [{ "type": "point", "who": 0, "sure": true, "at": 5511 }] },
+  { "t": "play", "op": "mood", "k": 2 },
+  { "t": "play", "op": "mood", "seat": 0, "k": 2 },
+  { "t": "play", "op": "seat", "seat": 1 },
+  { "t": "play", "op": "more", "seat": 0 },
+  { "t": "play", "op": "less" },
+  { "t": "play", "op": "over", "result": { "side": 0, "score": [5, 3], "best": -1 }, "coins": 0 },
+  { "t": "play", "op": "leave" },
+  { "t": "play", "op": "join", "v": "padel-1.1", "room": "bet:m_4f1c2a90" },
+  { "t": "play", "op": "wait", "until": "2030-01-12T18:33:00.000Z" },
+  { "t": "play", "op": "join", "v": "padel-1.1", "room": "bet:m_4f1c2a90", "away": true },
+  { "t": "play", "op": "wait", "until": "2030-01-12T18:34:20.000Z", "here": "bob", "away": true },
+  { "t": "play", "op": "over", "result": { "side": 1, "score": [2, 5], "best": -1 }, "coins": -30 },
+  { "t": "play", "op": "no", "code": "old", "message": "This page is from before an update. Load it again." }
+]

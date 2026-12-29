@@ -1,0 +1,6 @@
+# the two test clubs' own data (tools/club.sh makes it)
+/dev/data/
+# pictures and films of the tools
+/work/
+# the pages as their clubs get them (tools/gather.mjs, tools/pack.mjs)
+/build/

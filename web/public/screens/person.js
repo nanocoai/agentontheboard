@@ -6,7 +6,7 @@ import { bust, face, hueOf, moodOf } from './face.js'
 import { coin, hourglass, ring } from './money.js'
 import { picture } from './item.js'
 import { Panel } from './panel.js'
-import { bookOf, daily, ranking, rowsOf, stalls, streak, told, toll, weekOf } from './sums.js'
+import { before, bookOf, daily, ranking, rowsOf, stalls, streak, told, toll, weekOf } from './sums.js'
 import { STATE, ago, cap, clock, count, few, list, num, placed, signed, verbs, wearable, weekday, when } from './words.js'
 import { planOf } from '../office/plan-feed.js'
 const ORDER = { working: 0, around: 1, away: 2, offline: 3 }
@@ -77,8 +77,10 @@ export class Person extends Panel {
   }
   // ---- what they did
   week(rows, zone) {
-    const { link } = this, l = daily(rows, link.now, zone), top = Math.max(8, ...l.map(d => d.xp)), sum = weekOf(link.score(this.id), l.reduce((a, d) => a + d.xp - d.lost, 0)), run = streak(rows, link.now, zone, link.feed.office.work_hours?.days), place = ranking(link.feed, link.now).find(r => r.id === this.id); if (l.every(d => !d.xp && !d.lost)) return null // seven empty days say nothing
-    return h('section.block', { key: 'week' }, h('h4', 'The last seven days', h('b.sum', signed(sum))), h('div.bars', { role: 'img', 'aria-label': l.map(d => `${weekday(d.day, 'long')} ${num(d.xp)}`).join(', ') }, l.map((d, i) => h('span', { class: i === 6 ? 'today' : '' }, h('i', { style: { transform: `scaleY(${Math.max(0.035, d.xp / top)})` } }), h('b', { style: { transform: `translateY(${Math.round((1 - d.xp / top) * 72)}px)` } }, d.xp ? num(d.xp) : ''), h('small', weekday(d.day, 'narrow'))))), h('p.small', run.days > 1 && h('span.chip.warn', icon('fire'), `${cap(few(run.days))} days in a row`), place?.xp > 0 && h('span.chip', icon('crown'), `Place ${num(place.place)} this week`)))
+    const { link } = this, l = daily(rows, link.now, zone), old = before(l, link.score(this.id)?.week), top = Math.max(8, ...l.map(d => d.xp), old ? old.xp / old.days : 0), sum = weekOf(link.score(this.id), l.reduce((a, d) => a + d.xp - d.lost, 0)), run = streak(rows, link.now, zone, link.feed.office.work_hours?.days), place = ranking(link.feed, link.now).find(r => r.id === this.id); if (l.every(d => !d.xp && !d.lost)) return null // seven empty days say nothing
+    const bar = (kind, high, n, say, wide = 1) => h('span', { class: kind, style: wide > 1 ? { 'grid-column': `span ${wide}` } : null }, h('i', { style: { transform: `scaleY(${Math.max(0.035, high / top)})` } }), h('b', { style: { transform: `translateY(${Math.round((1 - high / top) * 72)}px)` } }, n ? num(n) : ''), h('small', say))
+    const span = way => old.days > 1 ? `${weekday(l[0].day, way)}${way === 'long' ? ' to ' : ' – '}${weekday(l[old.days - 1].day, way)}` : weekday(l[0].day, way) // (the days that the receipt does not reach any more are one wide bar, as high as they were on average)
+    return h('section.block', { key: 'week' }, h('h4', 'The last seven days', h('b.sum', signed(sum))), h('div.bars', { role: 'img', 'aria-label': [old && `${span('long')} together ${num(old.xp)}`, ...l.slice(old?.days ?? 0).map(d => `${weekday(d.day, 'long')} ${num(d.xp)}`)].filter(Boolean).join(', ') }, old && bar('old', old.xp / old.days, old.xp, span('narrow'), old.days), l.map((d, i) => i >= (old?.days ?? 0) && bar(i === 6 ? 'today' : '', d.xp, d.xp, weekday(d.day, 'narrow')))), h('p.small', run.days > 1 && h('span.chip.warn', icon('fire'), `${cap(few(run.days))} days in a row`), place?.xp > 0 && h('span.chip', icon('crown'), `Place ${num(place.place)} this week`)))
   }
   // what it was, in words that people know: the event behind a line knows the title of its thread or its task
   line_(r, book, number) { const { text, title } = told(r, book); return h('li', { key: r.event ?? r.at }, h('span.what', { dir: 'auto' }, text), h('small', title && [bdi(title), ' · '], ago(r.at, this.link.now)), number) }

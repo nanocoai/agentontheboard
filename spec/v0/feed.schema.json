@@ -257,7 +257,7 @@
             "pull_requests": { "type": "boolean", "description": "False in an office whose only source is its own board: nobody there has a pull request, and a client's words do not speak of one (a match's loser owes a review of the winner's work). Default true." },
             "ambient_banter": { "type": "boolean", "description": "The client's canned lines: catchphrases, card brags, pets' lines, greetings, the lines of idle trips and smacks (default true). False: none of them; events' own text and speech, beats' lines and what the office tells (a smack's wait, a knock's card) still show (docs/model.md, Scenes)." },
             "idle_trips": { "type": "boolean", "description": "The office's life (who is not working: coffee, talks in twos, lounge padel, the whiteboard, the terrace, a smoke break, a rest at the desk; who works stays at the desk) and smacks for show over long waits (default true). False: none of them; people still move for events, beats and what the feed itself shows (a meeting about a long wait, a focus room, the shop). In the padel club, the soccer club and a classroom it also switches the world's life (practice on court 2, on the pitch or in the classroom's corners, talks and trips while people wait): false puts everyone where their presence says." },
-            "flight": { "type": "boolean", "description": "The team's points fill a tank, and everybody flies together when it is full (docs/flight.md): the section flight, the action launch. Default true in an office and in a classroom, false in the other worlds." },
+            "flight": { "type": "boolean", "description": "The team's points fill a tank, and everybody flies together when it is full (docs/flight.md): the section flight, the action launch. Default true. A padel club's flight is its Journey, a soccer club's its Cup Night, a classroom's its Globe Day." },
             "walk": { "type": "boolean", "description": "People who have the office open see each other walk through it (docs/transport.md, Walking together): the live socket's walk messages. Default true in an office and in a classroom, false in the other worlds." },
             "tasks": { "type": "boolean", "description": "A class's tasks (docs/model.md, A class's tasks): the section tasks and the teacher's and the children's actions. Only a classroom can have them." },
             "event_scenes": { "type": "boolean", "description": "A fuller staging of events (default false): an approval walks to the target's desk, a reply or a post visits the person it answers, a doc posted or a task created goes to the whiteboard. An event with its own scene or speech gets it even when this is off (docs/model.md, Scenes)." }
@@ -449,7 +449,7 @@
         "colour": { "$ref": "#/$defs/colour" },
         "worn": {
           "type": "object",
-          "description": "Slot -> shop item id currently worn (hat, glasses, cape, ...).",
+          "description": "Slot -> shop item id currently worn (hat, back, shirt, feet, racket, ...). Ignore a slot you do not know.",
           "additionalProperties": { "type": "string" }
         },
         "companion": { "$ref": "#/$defs/packRef", "description": "A pet or companion that follows this character." }
@@ -811,7 +811,7 @@
         "lock_reason": { "$ref": "#/$defs/sentenceLine", "type": "string", "description": "Why it is locked, a sentence on one line (it may name people and items)." },
         "play": {
           "type": "object",
-          "description": "Game gear (a padel racket): what it changes in play.",
+          "description": "Game gear (a padel racket): what it changes in play. It is worn in the slot racket, also without slot here (docs/packs.md, \"Worn in a match\").",
           "required": ["power", "control", "edge"],
           "properties": {
             "power": { "type": "integer", "minimum": 0, "maximum": 10, "description": "8 and up: harder smashes and a little more speed." },
@@ -1208,7 +1208,22 @@
       "properties": {
         "watchers": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "shoppers": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "people with the shop open now" },
-        "claps": { "type": "integer", "minimum": 0 }
+        "claps": { "type": "integer", "minimum": 0 },
+        "courts": {
+          "type": "array",
+          "description": "In a padel or soccer world: the games that people of the club play together now (docs/transport.md, Playing together). Missing when nobody plays. A new score every few seconds.",
+          "items": {
+            "type": "object",
+            "required": ["id", "seats", "score"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "description": "open, open-2, … or bet: and the id of its challenge" },
+              "seats": { "type": "array", "items": { "oneOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] }, "description": "who plays on each seat; null: a robot. Padel has four, the first two on side 0; soccer eight, the first four on side 0" },
+              "score": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0 }, "description": "[side 0, side 1]" },
+              "waiting": { "const": true, "description": "a bet whose other player is not here yet" }
+            }
+          }
+        }
       }
     },
     "classTasks": {

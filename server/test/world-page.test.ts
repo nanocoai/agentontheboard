@@ -431,7 +431,7 @@ test('in Chrome: the import map, the modules, a worker, the styles and the files
     const t = await chrome.tab();
     await t.goto(`${k.base}/join`);
     await t.click('a[href="/play/signin?go=world"]');
-    await t.until(`location.pathname === '/world/${build.id}/' && document.getElementById('says')?.textContent !== 'nothing yet'`, 'the page\'s modules');
+    await t.until(`location.pathname === '/world/${build.id}/' && ![undefined, 'nothing yet'].includes(document.getElementById('says')?.textContent)`, 'the page\'s modules');
     assert.equal(await t.eval('document.getElementById("says").textContent'), 'three bloom 5002', 'the worker counted 5,000 bytes of light and two robots');
     assert.equal(await t.eval('getComputedStyle(document.getElementById("says")).color'), 'rgb(1, 2, 3)', 'the folder\'s style sheet');
     assert.equal(await t.eval('getComputedStyle(document.body).margin'), '0px', 'the page\'s inline style');

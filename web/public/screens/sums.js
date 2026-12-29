@@ -40,6 +40,12 @@ export function daily(rows, now, zone, n = 7) {
   for (const r of rows) { const d = out[dayOf(r.at, zone) - today + n - 1]; if (!d || brought(r)) continue; if ((r.xp ?? 0) > 0) d.xp += r.xp; else d.lost -= r.xp ?? 0; if (!spent(r)) d.coins += r.coins ?? 0 }
   return out
 }
+// A receipt ends after some lines, and somebody busy fills them in two days. The server's number for the week still knows the days before:
+// { days: how many of the seven stand empty at the start, xp: what they brought together }, or null when the lines tell the whole week
+export function before(l, week) {
+  let days = 0; while (days < l.length - 1 && !l[days].xp && !l[days].lost) days++
+  const xp = Number.isFinite(week) ? Math.round(week - l.reduce((a, d) => a + d.xp - d.lost, 0)) : 0; return days && xp > 0 ? { days, xp } : null
+}
 // Days in a row with points. Days on which the office does not work never break it; today only counts once it has points.
 const NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 export function streak(rows, now, zone, work) {

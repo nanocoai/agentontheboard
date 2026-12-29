@@ -1,0 +1,36 @@
+# The test club of the browser's soccer club: made-up people, on this computer only. Anyone may be anyone here (impersonate),
+# so never run it where others reach it.
+#   web/clubs/tools/club.sh soccer    starts it on port 8495 (data in web/clubs/dev/data, ignored by git)
+#   web/clubs/tools/page.sh soccer    the page: http://localhost:4381/world/?as=ada
+#   node web/clubs/dev/life.mjs      makes something happen (see there)
+office:
+  id: testsoccer
+  name: Orbit United
+  timezone: Europe/Lisbon
+  theme: soccer
+  max_players: 12
+  features: { board: true }
+
+world:
+  teams: { mode: balance, list: [{ id: home, name: Suns, colour: "#ff8a3d" }, { id: away, name: Moons, colour: "#3d6bff" }] }
+  bots: { fill_to: 5, level: normal }
+  calendar: [{ day: sat, time: "10:00" }, { day: tue, time: "20:00" }]
+
+people:
+  - { id: ada, kind: human, name: Ada Example, avatar: { cast: "default:bot-mint", colour: "#3fcf9f" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: ada } }
+  - { id: ben, kind: human, name: Ben Example, avatar: { cast: "default:bot-coral", colour: "#ff6a5c" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: ben } }
+  - { id: cleo, kind: human, name: Cleo Example, avatar: { cast: "default:bot-sky", colour: "#4cc3f7" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: cleo } }
+  - { id: dora, kind: human, name: Dora Example, avatar: { cast: "default:bot-gold", colour: "#e7b13d" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: dora } }
+  - { id: eve, kind: human, name: Eve Example, avatar: { cast: "default:bot-violet", colour: "#9a7bff" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: eve } }
+  - { id: finn, kind: human, name: Finn Example, avatar: { cast: "default:bot-blue", colour: "#4a7dff" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: finn } }
+  - { id: gia, kind: human, name: Gia Example, avatar: { cast: "default:bot-coral" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: gia } }
+  - { id: hugo, kind: human, name: Hugo Example, avatar: { cast: "default:bot-sky" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: hugo } }
+  - { id: iris, kind: human, name: Iris Example, avatar: { cast: "default:bot-gold" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: iris } }
+  - { id: jon, kind: human, name: Jon Example, avatar: { cast: "default:bot-violet" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: jon } }
+  - { id: kai, kind: human, name: Kai Example, avatar: { cast: "default:bot-mint" }, joined_at: "2026-01-05T09:00:00Z", identities: { demo: kai } }
+
+sources:
+  - { id: demo, type: webhook, secret_env: OFFICE_DEMO_SECRET, privacy: public }
+auth: { type: none, impersonate: true, admin_open: true }
+admins: [ada]
+server: { port: 8495, data_dir: ./data/soccer }

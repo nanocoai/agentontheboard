@@ -1,13 +1,14 @@
-# Checks the Tower, the office in the browser (web/): every script is whole and finds what it imports, the page's tests,
-# and the packer (web/tools/pack.mjs) on the page as it is. No packages, no browser, no secrets.
+# Checks the Tower, the office in the browser (web/), and the pages of the two clubs (web/clubs/): every script is whole and
+# finds what it imports, the pages' tests, and the packers (web/tools/pack.mjs, web/clubs/tools/pack.mjs) on the three pages
+# as they are. No packages, no browser, no secrets.
 name: the tower
 
 on:
   push:
     branches: ["main", "office-native"]
-    paths: ["web/**", "server/src/page-files.ts", "server/rules/default.yaml", "spec/v0/feed.schema.json", ".github/workflows/web.yml"]
+    paths: ["web/**", "server/src/page-files.ts", "server/rules/default.yaml", "server/catalog/default.yaml", "packs/default/pack.json", "packs/default/items/**", "spec/v0/feed.schema.json", ".github/workflows/web.yml"]
   pull_request:
-    paths: ["web/**", "server/src/page-files.ts", "server/rules/default.yaml", "spec/v0/feed.schema.json", ".github/workflows/web.yml"]
+    paths: ["web/**", "server/src/page-files.ts", "server/rules/default.yaml", "server/catalog/default.yaml", "packs/default/pack.json", "packs/default/items/**", "spec/v0/feed.schema.json", ".github/workflows/web.yml"]
 
 permissions:
   contents: read
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,5 +37,14 @@ jobs:
       - name: The page's tests
         run: node --test $(ls web/test/*.test.mjs | grep -v /link.test.mjs)
 
+      - name: The clubs' tests
+        run: node --test "web/clubs/test/*.test.mjs"
+
       - name: The page as an office gets it
         run: node web/tools/pack.mjs --out "$RUNNER_TEMP/tower"
+
+      # it prints what a first visit loads, and stops when that is more than web/clubs/DESIGN.md allows
+      - name: The clubs' pages as their clubs get them
+        run: |
+          node web/clubs/tools/pack.mjs padel --fits --out "$RUNNER_TEMP/padel"
+          node web/clubs/tools/pack.mjs soccer --fits --out "$RUNNER_TEMP/soccer"

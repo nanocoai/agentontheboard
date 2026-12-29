@@ -42,9 +42,10 @@ import type { LiveHub } from './live.ts';
 import { cookies, setCookie, hostCookie, random, sha256, safeEqual, sendHtml, sendJson, redirect, nonce, pageCsp, clientIp, rateKey, originOf, esc, nameHtml, isLoopbackHost, REFERRER_POLICY } from './web.ts';
 import { nameIn } from './one-line.ts';
 import { shell, messagePage } from './pages.ts';
-import { brandLine, brandText, clubWord, speaksAsClub } from './brand.ts';
+import { brandLine, brandText, speaksAsClub } from './brand.ts';
 import { clientIdOf, WEB_PAGE } from './oauth.ts';
-import { hashOf, ID_FILE, isClassPage, PLAIN_ORIGIN } from './page-files.ts';
+import { hashOf, ID_FILE, isClassPage, pageOf, PLAIN_ORIGIN } from './page-files.ts';
+import { THEME_PAGE } from './world.ts';
 import { hostRefusal } from './board/api.ts';
 import { PAGE_SESSION_S } from './rp.ts';
 import { log, errMsg } from './log.ts';
@@ -204,7 +205,7 @@ export function playCsp(b: PlayBuild, base: string, packs: string[] = []): strin
   ].join('; ');
 }
 
-/** `build`: the app's web build (/play); `world`: the Tower's (/world, world-page.ts), of the same form, or a class's page. */
+/** `build`: the app's web build (/play); `world`: the page's at /world (world-page.ts: the Tower, a club's or a class's), of the same form. */
 export interface PlayDeps { office: Office; live: LiveHub; build: PlayBuild | null; world?: PlayBuild | null; limited(key: string, max: number): boolean }
 
 const sessionCookie = (base: string): { name: string; path: string; secure: boolean } => hostCookie(base, 'ao_play', '/play');
@@ -250,11 +251,11 @@ export function playLink(o: Office, build: PlayBuild | null, base: string): stri
   return pagesSignIn(o) ? '/play/signin' : o.cfg.auth.type === 'none' ? '/play' : null;
 }
 
-/** Whether the office has a page of its own (/world, world-page.ts): the Tower in an office of the theme office, and in a
- * classroom the page for a class. The build's id says which of the two it is (page-files.ts isClassPage), so neither opens
- * in the other's place. A club and every other theme open in the app's page. */
+/** Whether the office has a page of its own (/world, world-page.ts): the Tower in an office, the club's page in a padel or
+ * soccer club, the page for a class in a classroom. The build's id says which one it is (page-files.ts pageOf), so none
+ * opens in another's place. Without its page a world opens in the app's. */
 export const hasWorld = (o: Office, world: PlayBuild | null | undefined): world is PlayBuild =>
-  !!world && (isClassPage(world.id) ? clubWord(o.cfg.world.theme) === 'class' : o.cfg.world.theme === 'office');
+  !!world && THEME_PAGE[o.cfg.world.theme] === pageOf(world.id);
 
 function options(q: URLSearchParams, choices: Record<string, string[]>): URLSearchParams {
   const out = new URLSearchParams(), tv = q.get('tv');

@@ -4,11 +4,20 @@ Everybody's points fill one tank. A point (XP) that anybody of the office earns 
 goal, any person may launch: every open app counts down to the same moment, everybody who has the office open flies,
 and each of them gets a gift in coins. Then the next tank fills.
 
-A server that has it says `office.features.flight: true`. This repository's server has it on in an office and in a
-classroom, and off in the other worlds, unless office.yaml says otherwise (`office.features.flight`). In a classroom only
-the teacher launches, and a child reads in `by` what they gave themselves ([model](model.md#a-classs-tasks)). There the
-flight is the class's Globe Day: everybody of the class is aboard, whoever has the app open at that moment, so that no
-child misses it.
+A server that has it says `office.features.flight: true`. This repository's server has it on in every world, unless
+office.yaml says otherwise (`office.features.flight: false`). Each world has words of its own for it:
+
+| World | A flight is called | Who begins it | What everybody hears |
+|---|---|---|---|
+| office | Flight 4 | any person launches | Bob launched flight 4 with 3 aboard |
+| padel club | Journey 4 | any person rings the bell | Bob rang the bell for Journey 4, with 3 aboard |
+| soccer club | Cup Night 4 | any person blows the whistle | Bob whistled for Cup Night 4, with 3 on the pitch |
+| classroom | Globe Day 4 | the teacher rings | Globe Day 4: the whole class floats |
+
+In a club a point is a counted minute ([activity](activity.md)), so the club's activity fills the tank, and what pays
+points besides it: the weekly goal, the monthly award and the club's matches. In a classroom a child reads in `by` what
+they gave themselves ([model](model.md#a-classs-tasks)), and everybody of the class is aboard, whoever has the app open
+at that moment, so that no child misses it.
 
 ## In the feed
 
@@ -54,8 +63,10 @@ child misses it.
   litres of all flights and of the tank together are always the points earned since the first tank began.
 - **What burns.** A flight burns the goal, the oldest litres first. The rest stays in the tank, with its people.
 - **The goal** is about what the team earns in a good week: half of its points of the last 14 days, to the nearest 10,
-  within `min` and `max`. It is worked out when a flight takes off and kept until the next one. (An admin who changes
-  `min` or `max` changes the goal at once.)
+  within `min` and `max`. In a club it is all of them. A club's journey takes the evening of everybody who is there, and
+  is something to look forward to: a club of three gets there about once in two weeks, and so does one of fifty. The goal
+  is worked out when a flight takes off and kept until the next one. (An admin who changes `min` or `max` changes it at
+  once.)
 - **The first tank** of an office is not empty when the team has worked: it holds the newest points of the last 7
   days, at most one full tank.
 
@@ -63,7 +74,8 @@ child misses it.
 
 `{ "type": "launch" }` ([actions](transport.md#actions)) presses the button. `viewer.can` lists `launch` for a member who
 is a person. The server refuses it to a guest and to an agent (`forbidden`), and while the tank is not full (`locked`,
-"The tank is not full yet: 134 of 210.").
+"The tank is not full yet: 134 of 210."; in a padel club "The whale's heart is not full yet", in a soccer club "The
+stands are not full yet", in a class "The star jar is not full yet").
 
 The lift-off is `countdown_seconds` after the press. Two people who press at the same moment make one flight: the second
 gets `ok` as well, and finds the first one's flight in `next`. Points earned during the countdown are in the tank for the
@@ -79,11 +91,12 @@ everybody who opens it before the lift-off. Only people fly: an agent's client i
 
 At `next.at` everything happens at once, and one live update brings it:
 
-- everybody aboard gets `gift` coins, once, as a gift in their history ("Flight 4: crew bonus", rule `flight_gift`).
-  Nobody gets points for flying;
+- everybody aboard gets `gift` coins, once, as a gift in their history (rule `flight_gift`, "Flight 4: crew bonus", in
+  the other worlds only the name: "Journey 4"). Nobody gets points for flying;
 - the flight is the first in `flown`, `next` is null again, and the next tank has what was left over;
 - the feed has an event of kind `launched`: `actor` is who pressed, `at` the lift-off, and `subject` names the flight
-  (`ref` is its `id`, `title` "Flight 4"). It earns nothing, and everybody sees it.
+  (`ref` is its `id`, `title` "Flight 4", "Journey 4", …). It earns nothing, and everybody sees it. A client that draws no
+  flight has its `text` for its news.
 
 ```json
 { "id": "e-1020", "at": "2030-01-07T10:01:27Z", "kind": "launched", "actor": "bob", "source": "office",

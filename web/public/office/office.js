@@ -5,6 +5,7 @@ import * as T from 'three/webgpu'
 import { FH, MID, WALK, gateAngle, postAt } from './plan.js'
 import { DESKS, LOBBY, MARKET } from './plan-feed.js'
 import { inTower, turnInTower } from './things.js'
+import { OPEN } from './me.js'
 const { sin, cos, atan2, hypot, abs, max, min, PI, floor } = Math, wrap = a => a - floor(a / (PI * 2) + 0.5) * PI * 2, V = new T.Vector3()
 export class Office {
   constructor(stage, link = null, waits = null) { Object.assign(this, { stage, link, waits, ears: new Map(), near: null, trying: null, wait: 0, more: [], screens: null }); waits?.on('change', () => this.line()); this.line() }
@@ -34,13 +35,18 @@ export class Office {
   }
   // a place to stand: { floor, place, x, z, turn } in the frame of the world
   target(to) {
-    const { stage, link } = this, { tower, people } = stage, ways = this.staff?.ways, F = tower.floors, gate = f => { const a = gateAngle(f) - 0.62; return { floor: f, place: null, x: -cos(a) * 5.7, z: -sin(a) * 5.7, turn: atan2(cos(a), sin(a)) } }
+    const { stage, link } = this, { tower, people } = stage, ways = this.staff?.ways, F = tower.floors, gate = f => { const a = this.stop(f); return { floor: f, place: null, x: -cos(a) * 5.7, z: -sin(a) * 5.7, turn: atan2(cos(a), sin(a)) } }
     if (to === 'lobby') return gate(LOBBY); if (to === 'market') return gate(min(MARKET, F - 1)); if (to === 'roof') return gate(F); if (typeof to === 'number') return gate(max(0, min(F, to))); if (to === 'desk') to = { person: link?.me, desk: true }; if (to?.floor !== undefined && !to.person) return gate(max(0, min(F, to.floor)))
     if (to?.shop) { const place = tower.places.find(p => p.room && (p.room.shop === to.shop || p.kind === to.shop)); return place ? this.front(place, to.shelf) : gate(min(MARKET, F - 1)) }
     if (to?.place) return this.front(to.place); if (!to?.person || !this.staff) return null
     const id = to.person, p = this.staff.by.get(id), d = this.staff.desk(id), g = p?.trip ? p.goal : null, way = !to.desk && g && !g.walks && g.place ? this.staff.spot(g).q ?? (g.x !== undefined ? g : null) : null /* on their way: to where they are going, for example to my desk */; if (!to.desk && p && !way && (p.trip || p.walks || p.remote || !p.place)) { const a = atan2(-p.at.z, -p.at.x) + 0.16, r = max(5.3, min(6, hypot(p.at.x, p.at.z))); return p.place ? this.front(p.place) : { floor: p.floor, place: null, x: -cos(a) * r, z: -sin(a) * r, turn: atan2(p.at.x + cos(a) * r, p.at.z + sin(a) * r) } }
     if (!d && !way) return null; const own = id === link?.me, spot = way ? { place: g.place, x: way.x, z: way.z } : !own && p?.spot && p.place ? { place: p.place, x: p.spot.x, z: p.spot.z } : { place: d.place, x: d.spot.x, z: d.spot.z }, l = ways.around(spot.place, spot.x, spot.z, 3, { from: 0.95, prefer: this.toFront(spot.place, spot) }), at = l[own ? 0 : 1] ?? l[0]; if (!at) return this.front(spot.place); inTower(spot.place.A, spot.place.floor, at[0], 0, at[1], V)
     return { floor: spot.place.floor, place: spot.place, x: V.x, z: V.z, turn: turnInTower(spot.place.A, atan2(spot.x - at[0], spot.z - at[1])) }
+  }
+  // on the walk of a floor, near its gate, with one's back to a room without a glass front: the eye stands in there, and the posts of a front would stand before it
+  stop(f) {
+    const { stage } = this, g = gateAngle(f), l = [-0.62, 0.62, -0.95, 0.95, -1.3, 1.3]; if (f >= stage.tower.floors) return g + l[0]
+    return g + (l.find(q => { const p = stage.game.me.room(f, g + q); return !OPEN.has(p.kind) && abs(wrap(g + q - p.A)) < p.data[8] - 0.1 }) ?? l[0])
   }
   toFront(place, s) { const l = hypot(s.x, MID - s.z); return [s.x * (l - 1.2) / l, MID - (MID - s.z) * (l - 1.2) / l] }
   front(place, shelf = null) { const r = shelf ? null : WALK + 1.1, x = shelf ? shelf.x : 0, z = shelf ? shelf.z : MID - r; inTower(place.A, place.floor, x, 0, z, V); return { floor: place.floor, place, x: V.x, z: V.z, turn: turnInTower(place.A, shelf ? shelf.turn : PI) } }

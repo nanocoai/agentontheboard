@@ -12,6 +12,8 @@
 // flights that are over (FLOWN). A pressed flight is kept with who is aboard, so a server that stops before the lift-off
 // finishes it when it is back. settle() does what is due by now. The office's timers call it, and so does every read of
 // the feed, before it takes its cursor.
+//
+// A class and the clubs have words of their own for it (WORDS), and a club's goal is the points of two weeks (wanted()).
 import type { Office } from './office.ts';
 import type { StoredEvent, Viewer } from './types.ts';
 import { deleteMarks, isDeletedLine, type DeleteMark } from './activity/deleted.ts';
@@ -20,12 +22,13 @@ import { clean, featureOn } from './feed.ts';
 import { DAY, iso, ms } from './time.ts';
 import { log, errMsg } from './log.ts';
 import { nameIn } from './one-line.ts';
+import type { Theme } from './world.ts';
 
 const TANK = 'flight', FLOWN = 'flight:flown';
 interface Tank {
   /** the flight it is for; the first is 1 */
   number: number;
-  /** the goal before the rules' limits: half of the points of the 14 days before it began to fill, to the nearest 10 */
+  /** the goal before the rules' limits, from the points of the 14 days before it began to fill (wanted()) */
   want: number;
   since: string;
   /** the ledger's last line when it began to fill: the points of the lines after it are in this tank */
@@ -42,10 +45,25 @@ interface Flown { id: string; number: number; at: string; by: string; crew: stri
 
 /** The ledger's lines that are fuel: points earned. Not what an office carried over from an earlier system. */
 const FUEL = "xp > 0 AND rule <> 'opening'";
-/** The points of this many days make the goal (half of them), and a new office's first tank. */
+/** The points of this many days make the goal, and a new office's first tank. */
 const GOAL_DAYS = 14, FIRST_DAYS = 7;
 /** Flights kept; people of a crew kept by name with each; people named in the feed, in `by` and in a flight's crew. */
 const KEPT = 50, KEPT_CREW = 200, NAMED = 200, NAMED_CREW = 50;
+
+/** A world's words for its flight: what it is called, what somebody hears who presses too early, what follows the name
+ *  beside the gift, and what everybody hears at the lift-off (no `by`: who pressed has left; `crew`: how many flew). In a
+ *  class the teacher rings. In a padel club somebody rings the bell and the whale carries everybody away, in a soccer club
+ *  somebody whistles and everybody floats over the pitch. */
+interface Words { name: string; early: string; gift: string; told: (n: number, by: string | undefined, crew: number) => string }
+const WORDS: Record<Theme, Words> = {
+  office: { name: 'Flight', early: 'The tank is not full yet', gift: ': crew bonus',
+    told: (n, by, crew) => `${by ? `${by} launched flight ${n}` : `Flight ${n} took off`}${crew > 1 ? ` with ${crew} aboard` : ''}` },
+  school: { name: 'Globe Day', early: 'The star jar is not full yet', gift: '', told: (n) => `Globe Day ${n}: the whole class floats` },
+  padel: { name: 'Journey', early: "The whale's heart is not full yet", gift: '',
+    told: (n, by, crew) => `${by ? `${by} rang the bell for Journey ${n}` : `Journey ${n} began`}${crew > 1 ? `, with ${crew} aboard` : ''}` },
+  soccer: { name: 'Cup Night', early: 'The stands are not full yet', gift: '',
+    told: (n, by, crew) => `${by ? `${by} whistled for Cup Night ${n}` : `Cup Night ${n} began`}${crew > 1 ? `, with ${crew} on the pitch` : ''}` },
+};
 
 type Doc = Record<string, unknown>;
 /** What the feed says of the tank and of the flights so far, before it is made for one viewer. */
@@ -75,17 +93,21 @@ export class Flight {
   private keep(t: Tank): void { this.o.store.setKv(TANK, t); this.kept = null; }
   /** The goal within the rules' limits of now. */
   private goal(want: number): number { const R = this.o.cfg.rules.flight; return Math.min(R.max, Math.max(R.min, want)); }
-  /** Half of the points of the 14 days before `now`, to the nearest 10: about what the team earns in a week. */
-  private half(now: number): number {
+  /** What a tank that begins now shall need, to the nearest 10. In an office and in a class it is half of the points of
+   *  the 14 days before: about what they earn in a week. In a club it is all of them. A club's journey takes the evening
+   *  of everybody who is there, and it is something to look forward to: about once in two weeks. */
+  private wanted(now: number): number {
     const n = Number(this.o.store.get(`SELECT SUM(xp) AS n FROM ledger WHERE at > ? AND at <= ? AND ${FUEL}`, iso(now - GOAL_DAYS * DAY), iso(now))?.n || 0);
-    return Math.round(n / 20) * 10;
+    return Math.round(n / (this.club ? 10 : 20)) * 10;
   }
   /** Only people fly: agents watch the office. */
   private flies(person: string): boolean { return this.o.ids.people.get(person)?.kind === 'human'; }
   /** A class's flight is its Globe Day: the teacher rings, and the whole class is in it, whoever is there at that moment.
    *  Nobody may miss it because they were at the table or asleep: a child's page shows it when they come. */
   private get school(): boolean { return this.o.cfg.world.theme === 'school'; }
-  private name(n: number): string { return this.school ? `Globe Day ${n}` : `Flight ${n}`; }
+  private get club(): boolean { const { theme } = this.o.cfg.world; return theme === 'padel' || theme === 'soccer'; }
+  private get words(): Words { return WORDS[this.o.cfg.world.theme]; }
+  private name(n: number): string { return `${this.words.name} ${n}`; }
 
   /** What is in the tank, oldest first: what the last flight left over, then the ledger's lines since. Litres of nobody
    *  (person null) come from activity that its person deleted afterwards (activity/deleted.ts): they stay in the tank,
@@ -112,7 +134,7 @@ export class Flight {
   /** The office's first tank. A team that has worked together all week does not begin at nothing: its newest points of
    *  the last 7 days are in it, at most one full tank. */
   private begin(now: number): null {
-    const S = this.o.store, marks = deleteMarks(S), tz = this.o.cfg.office.timezone, want = this.half(now);
+    const S = this.o.store, marks = deleteMarks(S), tz = this.o.cfg.office.timezone, want = this.wanted(now);
     const carry = new Map<string, number>();
     let left = this.goal(want), rest = 0, since = iso(now);
     for (const r of S.all(`SELECT seq, person, at, rule, xp FROM ledger WHERE at > ? AND at <= ? AND ${FUEL} ORDER BY at DESC, seq DESC`, iso(now - FIRST_DAYS * DAY), iso(now))) {
@@ -138,15 +160,14 @@ export class Flight {
     }
     const crew = f.crew.filter((p) => this.flies(p)), coins = this.o.cfg.rules.flight.gift;
     for (const p of crew) {
-      if (coins && this.o.ids.isPlayer(p)) S.appendLedger({ id: `gift:flight:${f.number}:${p}`, person: p, at: f.at, rule: 'flight_gift', kind: 'gift', xp: 0, coins, text: this.school ? this.name(f.number) : `${this.name(f.number)}: crew bonus`, group_key: null });
+      if (coins && this.o.ids.isPlayer(p)) S.appendLedger({ id: `gift:flight:${f.number}:${p}`, person: p, at: f.at, rule: 'flight_gift', kind: 'gift', xp: 0, coins, text: this.name(f.number) + this.words.gift, group_key: null });
     }
-    this.keep({ number: f.number + 1, want: this.half(ms(f.at)), since: f.at, from: S.ledgerSeq(), carry: Object.fromEntries(carry), rest, next: null });
+    this.keep({ number: f.number + 1, want: this.wanted(ms(f.at)), since: f.at, from: S.ledgerSeq(), carry: Object.fromEntries(carry), rest, next: null });
     S.setKv(FLOWN, [{ id: f.id, number: f.number, at: f.at, by: f.by, crew: crew.slice(0, KEPT_CREW), crew_count: crew.length, fuel: f.fuel }, ...S.kv<Flown[]>(FLOWN, [])].slice(0, KEPT));
     const by = this.flies(f.by) ? f.by : undefined;
-    const aboard = crew.length > 1 ? ` with ${crew.length} aboard` : '';
     return this.o.gameEvent({
       id: `launched:${f.number}`, kind: 'launched', at: f.at, actor: by, subject: { kind: 'other', ref: f.id, title: this.name(f.number) },
-      text: this.school ? `${this.name(f.number)}: the whole class floats` : by ? `${nameIn(this.o.ids.firstName(by))} launched flight ${f.number}${aboard}` : `Flight ${f.number} took off${aboard}`,
+      text: this.words.told(f.number, by && nameIn(this.o.ids.firstName(by)), crew.length),
     });
   }
 
@@ -159,7 +180,7 @@ export class Flight {
     if (!t) throw new Error('the office has no tank yet');
     if (t.next && ms(t.next.at) <= second + FLIGHT_LIMITS.countdown_seconds[1] * 1000) { this.aboard(person, now); return {}; }
     const goal = this.goal(t.want), { fuel } = this.shown(t);
-    if (fuel < goal) return { refused: `${this.school ? 'The star jar' : 'The tank'} is not full yet: ${fuel} of ${goal}.` };
+    if (fuel < goal) return { refused: `${this.words.early}: ${fuel} of ${goal}.` };
     // at a whole second, as every time in the feed, and never sooner than the countdown says
     const at = iso(second + this.o.cfg.rules.flight.countdown_seconds * 1000), id = `flight-${t.number}${t.next ? `-${ms(at) / 1000}` : ''}`;
     const crew = [...new Set([person, ...(this.school ? this.o.ids.people : this.o.watchers).keys()])].filter((p) => this.flies(p));

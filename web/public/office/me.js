@@ -5,7 +5,9 @@ import * as T from 'three/webgpu'
 import { CEIL, EDGE, FH, KINDS, MID, POST, RAIL, SEG, SLIDE, VOID, WALK, bridgeAngle, gateAngle, postAt } from './plan.js'
 import { SIT } from './rooms.js'
 const { sin, cos, atan2, hypot, abs, max, min, PI, floor, round, sqrt, exp, sign } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, clamp = (x, a, b) => max(a, min(b, x)), mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t)
-const WIDE = 0.36, OPEN = new Set(['meet', 'server', 'studio', 'lab']), G = 9.8
+const WIDE = 0.36, G = 9.8
+// the rooms with a glass front to the walk
+export const OPEN = new Set(['meet', 'server', 'studio', 'lab'])
 export class Me {
   constructor(stage, id = 'bot-mint', f = 13) {
     this.stage = stage; this.tower = stage.tower; this.lift = stage.lift; const r = this.robot = stage.kit.make(id); stage.scene.add(r.group); const pack = this.pack = stage.kit.thing('jetpack'); r.bone.body.add(pack); pack.position.set(0, 0.56, -0.4); try { this.back = new Back(this) } catch (e) { console.error(e) } r.group.traverse(o => o.layers.enable(6)); this.floors = this.tower.floors; r.mesh.pack = true; this.pos = new T.Vector3(); this.v = [0, 0]; this.turn = 0; this.mode = 'walk'; this.jump = 0; this.rise = 0; this.speed = 0; this.steps = 0

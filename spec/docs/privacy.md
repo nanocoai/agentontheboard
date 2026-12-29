@@ -109,8 +109,9 @@ The rule: **the office never shows a person text they could not read at the sour
     their last state with the time at which it began: never a list of visits. These have no end date, and go when the
     person leaves the world or an admin removes them. They are no activity and pay nothing, so "Delete all my activity"
     does not take them.
-13. **The flight** ([flight](flight.md)). Everyone who can read an office's feed sees who put how many points into the
-    tank (points are in the scores too), who pressed the button, and who was aboard the last 50 flights: so also that
+13. **The flight** ([flight](flight.md); a club's Journey or Cup Night). Everyone who can read an office's feed sees who
+    put how many points into the tank (points are in the scores too, and in a club they are mostly counted minutes, which
+    its `activity` shows as well), who pressed the button, and who was aboard the last 50 flights: so also that
     these people had the office open at that moment. The server keeps the ids of the first 200 people of each of these
     flights and how many there were, and each one's gift stays in their history like any other. When a person leaves
     the office, their litres stay without a name, and they go from the crews that the feed shows. "Delete all my
@@ -119,3 +120,8 @@ The rule: **the office never shows a person text they could not read at the sour
     office, and what it does there, goes only to people of the office who have it open themselves and are seen the same
     way. It is a place in the drawn office, never one in the world, and it has no text. The server keeps only the last
     step, with the open connection: not in the feed, the store or a log.
+15. **Playing together** ([transport](transport.md#playing-together-play)). Everyone who can read a club's feed sees who
+    plays right now, on which side, and the score. What somebody's hands do (where a stick points, which button is down)
+    and the moods they show over their head go only to the people who play in the same game, and have no text. The server
+    keeps a game in its memory alone, while it is on: not in the store or a log. Only what a bet came to is kept, as the
+    result of any other match (item 11).

@@ -1,8 +1,8 @@
 // A packed page's folder and the policy its page runs under: what /play (play.ts) and /world (world-page.ts) share of
-// it, and the Tower's own rules: which files a build may hold, the hashes of its page, its policy. A page for a class has
-// the same rules, and an id that says what it is. It imports nothing but Node, so the Tower's packer (web/tools/pack.mjs)
-// packs by these very rules with plain node, and the packer's test (web/test/pack.test.mjs) holds the real page to this
-// policy.
+// it, and the Tower's own rules: which files a build may hold, the hashes of its page, its policy. The pages of the clubs
+// and the page for a class have the same rules, and an id that says which page it is. It imports nothing but Node, so the
+// packer (web/tools/pack.mjs) packs by these very rules with plain node, and the packer's test (web/test/pack.test.mjs)
+// holds the real page to this policy.
 import { createHash } from 'node:crypto';
 
 /** The build's id, written by the packers (docker/pack-play.ts, web/tools/pack.mjs) from its files' contents. */
@@ -12,17 +12,20 @@ export const PLAIN_ORIGIN = /^https?:\/\/(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:\d{1,5})
 /** An inline block's hash, as a policy names it ('sha256-<this>'). */
 export const hashOf = (text: string): string => createHash('sha256').update(text, 'utf8').digest('base64');
 
-// ---- a page for a class ----
+// ---- the pages at /world ----
 
-/** The page that the signed-in members of a class get at /world, and nobody else (world-page.ts). Its id has a shape of its
- * own, "class" and then the packer's 16 of 0-9 and a-f, so it never stands in for the Tower, nor the Tower for it, whoever
- * mixes up two folders or two manifests. The folder itself has the packer's id. */
-export const isClassPage = (id: string): boolean => /^class[a-f0-9]{16}$/.test(id);
-export const classPageId = (packed: string): string => `class${packed}`;
+/** There is one for each kind of world (world.ts THEME_PAGE): the Tower for an office, one for a padel club, one for a
+ * soccer club, and one for a class. A build's id says which one it is: the Tower's is the packer's 16 of 0-9 and a-f, the
+ * others have their name before that. So none of them ever stands in for another, whoever mixes up two folders or two
+ * manifests. The folder itself has the packer's id. */
+export type WorldPage = 'tower' | 'padel' | 'soccer' | 'class';
+export const pageOf = (id: string): WorldPage => (/^(padel|soccer|class)[a-f0-9]{16}$/.exec(id)?.[1] ?? 'tower') as WorldPage;
+export const pageId = (page: WorldPage, packed: string): string => (page === 'tower' ? packed : page + packed);
+/** The page for a class goes to its signed-in members and to nobody else, on every request (world-page.ts). */
+export const isClassPage = (id: string): boolean => pageOf(id) === 'class';
+export const classPageId = (packed: string): string => pageId('class', packed);
 
-// ---- the Tower ----
-
-/** The types of the Tower's files, by extension: the only ones served. */
+/** The types of such a page's files, by extension: the only ones served. */
 export const WORLD_TYPES: Readonly<Record<string, string>> = {
   '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.bin': 'application/octet-stream',
   '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
@@ -51,7 +54,7 @@ export function worldHashes(html: Buffer): { scripts: string[]; styles: string[]
   return { scripts: inline('script'), styles: inline('style') };
 }
 
-/** The Tower's Content-Security-Policy: scripts, styles and fonts from its own build's folder, its inline blocks by hash
+/** The page's Content-Security-Policy: scripts, styles and fonts from its own build's folder, its inline blocks by hash
  * (the import map and the styles in the page), WebAssembly ('wasm-unsafe-eval', never 'unsafe-eval'), pictures from here
  * and made in the page, requests and the live socket to this office only. No frames, forms, plugins or base (and a worker
  * can only be one of the folder's scripts). `base`: the office's public address. */

@@ -1,9 +1,9 @@
 // The live socket (spec/v0/live.schema.json) at /v0/live: the client says hello with its token, the server answers
 // welcome and the feed (full or what changed since the client's cursor), then pushes every change as a `feed`
 // message built for that viewer. Watch and clap messages are relayed to everyone; a match message goes only to the
-// other player of that match. Kickoff is a separate, in-memory soccer room (kickoff.ts), and people see each other walk
-// through the office (walk.ts). All within limits per socket and per person (RELAY_LIMITS): extra messages are dropped, and a socket that keeps flooding is closed
-// (4429). A socket ends when its sign-in expires (at that moment) or its person leaves the office (the client then reconnects
+// other player of that match. Kickoff is a separate, in-memory soccer room (kickoff.ts), people see each other walk
+// through the office (walk.ts), and the people of a club play games that the server decides (court.ts). All within limits
+// per socket and per person (RELAY_LIMITS): extra messages are dropped, and a socket that keeps flooding is closed (4429). A socket ends when its sign-in expires (at that moment) or its person leaves the office (the client then reconnects
 // with a fresh token), and when its sign-in ends: at once on a sign-out of the office in a browser (endFamily), else at
 // the next sweep (every 30 seconds).
 //
@@ -13,7 +13,7 @@
 // change: who it is, its cursor, watching and shopping, whether it walks and where it rests, its sign-in's expiry and
 // family, its conn and the matches it was told it may not send to; rebuild() makes the clients again from the sockets and their records. Not kept, on purpose:
 // the relay buckets and the last clap's time (a bucket idle for 10 seconds is nearly full again). A hub made with
-// `timers: false` holds no timer of its own but the 200 ms coalescing of deltas: it checks the hello time and the
+// `timers: false` holds no timer of its own but the 200 ms coalescing of deltas, and a game's while people play: it checks the hello time and the
 // sign-in's expiry at each message, and its caller runs sweep() from its own scheduler, by nextDue() at the latest.
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -28,6 +28,7 @@ import { TokenBucket } from './limits.ts';
 import { WsLive } from './live-ws.ts';
 import { Kickoff } from './kickoff.ts';
 import { Walk, type Peer as WalkPeer, type Step } from './walk.ts';
+import { Courts, type Clock } from './court.ts';
 
 /** Relay limits: token buckets (a burst, then so many a second) per socket and per person. A live match sends about
  * 20 match messages a second from each player (the reference game sends every third frame at 60 frames a second). */
@@ -43,6 +44,12 @@ export const RELAY_LIMITS = {
   walk: { socket: { burst: 16, perSecond: 8 }, person: { burst: 24, perSecond: 12 } },
   /** to see the others walk, and be seen (saying off again is always heard) */
   walkOn: { socket: { burst: 10, perSecond: 0.5 }, person: { burst: 20, perSecond: 1 } },
+  /** hands in a live game: about 10 messages a second, and up to 30 while a stick moves */
+  play: { socket: { burst: 90, perSecond: 45 }, person: { burst: 90, perSecond: 45 } },
+  /** to sit down, on another seat, or a second person at the same screen (getting up is always heard) */
+  playJoin: { socket: { burst: 8, perSecond: 1 }, person: { burst: 12, perSecond: 1.5 } },
+  /** play messages bigger than this are dropped */
+  playBytes: 2048,
   /** walk messages bigger than this are dropped (a step has at most ten numbers, a word and an id) */
   walkBytes: 512,
   /** match messages bigger than this are dropped (the reference game keeps a snapshot under 4 KB) */
@@ -54,12 +61,12 @@ export const RELAY_LIMITS = {
   /** a sender hears about dropped messages at most this often */
   warnEveryMs: 5000,
 };
-type Relay = 'match' | 'watch' | 'shop' | 'walk' | 'walkOn' | 'kickoff' | 'kickoffJoin';
+type Relay = 'match' | 'watch' | 'shop' | 'walk' | 'walkOn' | 'kickoff' | 'kickoffJoin' | 'play' | 'playJoin';
 type Buckets = Record<Relay, TokenBucket>;
 
 function buckets(forWhom: 'socket' | 'person', now: number): Buckets {
   const make = (kind: Relay) => new TokenBucket(RELAY_LIMITS[kind][forWhom], now);
-  return { match: make('match'), watch: make('watch'), shop: make('shop'), walk: make('walk'), walkOn: make('walkOn'), kickoff: make('kickoff'), kickoffJoin: make('kickoffJoin') };
+  return { match: make('match'), watch: make('watch'), shop: make('shop'), walk: make('walk'), walkOn: make('walkOn'), kickoff: make('kickoff'), kickoffJoin: make('kickoffJoin'), play: make('play'), playJoin: make('playJoin') };
 }
 
 /** The apps' ping, exactly as they send it (office_link.gd, every 25 seconds), and the answer, exactly as the hub sends
@@ -69,7 +76,7 @@ export const PONG = '{"t":"pong"}';
 /** The answer to a message that is not a JSON object. */
 const NOT_JSON = { t: 'error', code: 'invalid', message: 'Not JSON.' };
 /** What a client sends (spec/v0/live.schema.json): only these names of a message's type reach the operator's log. */
-const MESSAGE_TYPES = new Set(['hello', 'ping', 'pong', 'watch', 'shop', 'clap', 'match', 'kickoff', 'walk']);
+const MESSAGE_TYPES = new Set(['hello', 'ping', 'pong', 'watch', 'shop', 'clap', 'match', 'kickoff', 'walk', 'play']);
 /** A message as a transport hands it to the hub. */
 type Data = string | ArrayBuffer | ArrayBufferView | ArrayBufferView[];
 /** The hub's own timers (as a log line names them): the sweep, a socket's hello time, its sign-in's expiry, its feed. */
@@ -127,8 +134,11 @@ interface Waiting { base: string; helloBy: number; checking: boolean; timer: Nod
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export interface LiveOptions {
-  /** false: no timers of the hub's own but the 200 ms coalescing (the caller sweeps, by nextDue() at the latest) */
+  /** false: no timers of the hub's own but the 200 ms coalescing and a game's (the caller sweeps, by nextDue() at the
+   *  latest) */
   timers?: boolean;
+  /** the time of the games (tests have their own) */
+  clock?: Clock;
 }
 
 export class LiveHub {
@@ -138,6 +148,7 @@ export class LiveHub {
   private clients = new Map<Sock, Client>();
   private kickoff: Kickoff | null = null;
   private walk: Walk;
+  private courts: Courts;
   private waiting = new Map<Sock, Waiting>();
   private off: () => void;
   private timers: boolean;
@@ -155,6 +166,7 @@ export class LiveHub {
     this.o = office;
     this.auth = auth;
     this.walk = new Walk(office, (c) => this.save(c as Client));
+    this.courts = new Courts(office, opts.clock);
     this.timers = opts.timers !== false;
     this.off = office.onChange((c) => this.onChange(c));
     office.here.open = () => this.heard();
@@ -168,6 +180,7 @@ export class LiveHub {
     for (const c of this.clients.values()) this.guard('sweep', c.sock, () => { if (!this.ended(c, now) && !this.signedOut(c) && c.sock.state === 'open') c.sock.ping?.(); });
     const t = this.o.now();
     this.kickoff?.sweep(t);
+    this.guard('sweep', null, () => this.courts.sweep(t));
     for (const [p, b] of this.people) if (Object.values(b).every((bucket) => bucket.full(t))) this.people.delete(p);
     for (const [p, at] of this.lastClap) if (t - at >= this.o.cfg.shop.claps.min_interval_seconds * 1000) this.lastClap.delete(p);
   }
@@ -197,6 +210,7 @@ export class LiveHub {
     this.waiting.clear();
     this.clients.clear();
     this.kickoff = null;
+    this.courts.end();
     // every socket, also those before their hello, gets a close; the transport cuts off those that do not answer it
     for (const sock of all) { try { sock.close(1001, 'server stopping'); } catch { /* gone */ } }
     this.ws?.close(this.closeMs);
@@ -445,6 +459,7 @@ export class LiveHub {
     if (c.viewer.person) try { this.o.here.moved(); } catch (e) { log.warn('who was here is not kept', { error: errMsg(e) }); }
     this.clients.delete(c.sock);
     this.kickoff?.sweep(this.o.now(), c);
+    this.courts.leave(c);
     if (c.timer) { clearTimeout(c.timer); c.timer = null; }
     if (c.expiry) { clearTimeout(c.expiry); c.expiry = null; }
     this.walk.leave(c);
@@ -492,6 +507,11 @@ export class LiveHub {
         if (m.op === 'leave' && size <= 512 && Object.keys(m).length === 2) { this.kickoff?.sweep(now, c); return; }
         if (!this.allow(c, m.op === 'join' ? 'kickoffJoin' : 'kickoff', now)) { this.dropped(c, now); return; }
         return (this.kickoff ??= new Kickoff(this.o)).message(c, m, size, now);
+      }
+      case 'play': {
+        // whoever gets up is always heard
+        if (m.op !== 'leave' && (size > RELAY_LIMITS.playBytes || !this.allow(c, m.op === 'h' || m.op === 'mood' ? 'play' : 'playJoin', now))) { this.dropped(c, now); return; }
+        return this.courts.message(c, m, now);
       }
       case 'match': {
         if (!c.viewer.person || typeof m.match !== 'string') return;
