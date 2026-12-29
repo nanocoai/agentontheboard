@@ -87,7 +87,7 @@ export class Heaven {
   foggy(hue = [0.026, 0.046, 0.098], near = [0.05, 0.075, 0.125], lit = [0.3, 0.36, 0.46]) { this.mistHue.value.set(...hue); this.mistNear.value.set(...near); this.mistLit.value.set(...lit) }
   // ---- the colour of the sky now. sharp: with the disc of the sun and all details
   colour(D, lod = 0, sharp = true) {
-    const up = D.y.max(0), h = this.hour, S = this.sunAt, flat = normalize(vec3(D.x, 0.0001, D.z)), a = dot(flat, V3(this.sunFlat)).mul(0.5).add(0.5).toVar(), day = smoothstep(1.15, 0, h).toVar(), dusk = smoothstep(2, 0.7, h).toVar()
+    const up = D.y.max(0), h = this.hour, S = this.sunAt, flat = normalize(vec3(D.x, 0.0001, D.z)), a = dot(flat, V3(this.sunFlat)).mul(0.5).add(0.5).max(0).toVar(), day = smoothstep(1.15, 0, h).toVar(), dusk = smoothstep(2, 0.7, h).toVar()
     const c = D.y.max(0.0).pow(0.42).toVar(), near = pow(a, 3).toVar()
     // evening: fire at the horizon, rose, violet, then blue
     const fire = mix(vec3(0.42, 0.26, 0.42), mix(vec3(2.35, 0.92, 0.26), vec3(1.15, 0.34, 0.2), smoothstep(0, 1, h)), near), rose = mix(vec3(0.34, 0.27, 0.52), vec3(1.05, 0.42, 0.42), near), blue = mix(vec3(0.075, 0.13, 0.34), vec3(0.16, 0.22, 0.46), a), top = vec3(0.035, 0.075, 0.24)

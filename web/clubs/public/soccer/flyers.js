@@ -34,7 +34,7 @@ export class Flyers {
   }
   // ---- one friend, one frame (friend.js calls it in the state 'float')
   step(f, dt) {
-    const o = f.fly, { p, body } = f, t = this.cup.t, eye = f.eye(A), was = o.landed; if (!o) return f.do('stand'); this[t >= BACK ? 'down' : 'where'](o, t, o.c); const { me } = o, up = t < GOLD ? soft(5.6, 7.4, t) * (1 - soft(9.4, 11, t)) : 0; p.big = 1; p.loose = false; p.soon = 5; p.slow = 5; p.rate = 1; p.hands = null; p.foot = null
+    const o = f.fly, { p } = f, t = this.cup.t, eye = f.eye(A), was = o.landed; if (!o) return f.do('stand'); this[t >= BACK ? 'down' : 'where'](o, t, o.c); const { me } = o, up = t < GOLD ? soft(5.6, 7.4, t) * (1 - soft(9.4, 11, t)) : 0; p.big = 1; p.loose = false; p.soon = 5; p.slow = 5; p.rate = 1; p.hands = null; p.foot = null
     // where they look: at the eye, at the cup, at each other
     const cup = B.set(0, 0, 0), to = !me && t > GOLD - 0.6 && sin(t * 0.5 + o.seed * 4) > 0.2 ? cup : eye; f.gaze(t > GOLD - 2.6 && t < GOLD + 1.6 || to === cup ? cup : eye, dt, 5); C.copy(to).sub(o.c); if (up > 0.01) C.lerp(B.set(0, 0, 0).sub(o.c), up); C.addScaledVector(UP, -C.dot(UP)); if (C.lengthSq() > 0.05) o.f.lerp(C.normalize(), 1 - exp(-dt * 4)).normalize()
     if (t < FREE + o.late) { p.clip = 'idle'; p.mien = 'surprised'; p.wide = 1.4; p.low = -0.06; return }

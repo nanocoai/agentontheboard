@@ -46,6 +46,7 @@ export class Stage {
     await Promise.all([renderer.init(), this.demo.load(this)]); performance.mark('loaded')
     this.sound = this.demo.sound
     this.hands.wake = () => this.sound?.wake()
+    this.hands.playing = () => !this.place || this.place.mode === 'play' // the office and the class have no places: there one walks all the time
     // a button beside the world is a touch as well: whoever begins with the panels hears them too. (And a finger may wake a sound only when it is lifted)
     for (const n of ['pointerup', 'click']) addEventListener(n, () => this.hands.wake(), { capture: true })
     this.hands.lost = () => { if (!this.demo.stays) this.pause(true); else if (document.hidden) this.sound?.hush(true) } // (a controller that falls asleep takes nothing with it)

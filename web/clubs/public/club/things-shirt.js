@@ -90,16 +90,17 @@ export function sew(body, model, few) {
   }
   // two of the player's paints are cloth: its shirt and the edges of it
   const paintOf = i => { const r = tint[i * 4], g = tint[i * 4 + 1], b = tint[i * 4 + 2]; return abs(r - 0x2f) + abs(g - 0x6f) + abs(b - 0xd6) < 9 ? 1 : abs(r - 0xf4) + abs(g - 0xf4) + abs(b - 0xf2) < 7 ? 2 : 0 }
-  const triangles = (order, l) => {
+  // (an arm is always drawn as it is, however far away: so a robot's sleeves are never coarser than it, else it would come through them)
+  const sleeves = [], triangles = (order, l) => {
     for (let t = 0; t < order.length; t += 3) {
       const a = order[t], b = order[t + 1], c = order[t + 2], p = part[a]; if (p !== part[b] || p !== part[c] || p === 1 || p > 3) continue; const y0 = pos[a * 3 + 1], y1 = pos[b * 3 + 1], y2 = pos[c * 3 + 1]
       if (small) { const q = paintOf(a), sleeve = p === 2, white = q === 2; if (!q || p === 3 || white && y0 < 0.44 || !sleeve && max(y0, y1, y2) < 0.29) continue; fan([a, b, c], sleeve || white ? 1 : 0, white ? 0 : 1, l); continue }
       if (p === 0) { if (max(y0, y1, y2) >= m.hem && min(y0, y1, y2) <= m.top && shell.of[a] !== shell.plate) finer(a, b, c, l); continue }
-      s = side[a]; const x0 = pos[a * 3] * s, x1 = pos[b * 3] * s, x2 = pos[c * 3] * s; if (max(x0, x1, x2) < arms - 0.03 || min(x0, x1, x2) > end) continue
-      let poly = cut([a, b, c], HOLE); poly = poly && cut(poly, END, cuffs[s], l); if (!poly) continue; const cuff = cut(poly, CUFFS), sleeve = rest; if (sleeve) fan(sleeve, 1, 1, l); if (cuff) fan(cuff, 1, 0, l)
+      if (l) continue; const from = out.order[0].length; s = side[a]; const x0 = pos[a * 3] * s, x1 = pos[b * 3] * s, x2 = pos[c * 3] * s; if (max(x0, x1, x2) < arms - 0.03 || min(x0, x1, x2) > end) continue
+      let poly = cut([a, b, c], HOLE); poly = poly && cut(poly, END, cuffs[s], l); if (!poly) continue; const cuff = cut(poly, CUFFS), sleeve = rest; if (sleeve) fan(sleeve, 1, 1, l); if (cuff) fan(cuff, 1, 0, l); for (let i = from; i < out.order[0].length; i++) sleeves.push(out.order[0][i])
     }
   }
-  triangles(body.order, 0); triangles(few, 1); out.order[2] = out.order[1].slice(); return out
+  triangles(body.order, 0); triangles(few, 1); out.order[1].push(...sleeves); out.order[2] = out.order[1].slice(); return out
 }
 // ---- colours
 const lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b] }, light = h => { const [r, g, b] = lin(h); return r * 0.2126 + g * 0.7152 + b * 0.0722 }

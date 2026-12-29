@@ -2,7 +2,7 @@
 // The goal once more, slowly: the last seconds are kept as they were drawn, and shown from beside the foot and from beside the goal.
 import * as T from 'three/webgpu'
 import { facing } from './look.js'
-const { abs, atan, cos, exp, max, min, PI, sign, sin, tan } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => min(b, max(a, x)), ease = x => { const t = clamp(x); return t * t * (3 - 2 * t) }
+const { atan, cos, exp, max, min, PI, sign, sin, tan } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => min(b, max(a, x)), ease = x => { const t = clamp(x); return t * t * (3 - 2 * t) }
 const PLAY = ['vx', 'vy', 'vz', 'ux', 'uy', 'fx', 'fy', 'hx', 'hy', 'big', 'leg', 'g', 'at', 'b', 'load', 'aim', 'jet', 'early'], ROUND = ['vx', 'vy', 'vz', 'on', 'by', 'last', 'age', 'fire', 'net', 'how'], KEEP = 330, PLACES = [[3.1, 1.15, 4.7], [2.2, 1.6, 5.3], [4.6, 1.5, 3.6], [5.2, 2.3, 1.6], [1.5, 2.1, 5.9]], A = V(), B = V(), X = V()
 const cell = () => ({ t: -1, at: Array.from({ length: 13 }, () => V()), players: Array.from({ length: 8 }, () => ({ act: 'run' })), balls: Array.from({ length: 5 }, () => ({})), pull: 1, wild: '', wn: 0, who: -1 })
 export class Film {
@@ -20,6 +20,8 @@ export class Film {
     if (still) shots.splice(0, 9, { from: max(first + 0.05, goal - 1.2), to: goal + 0.3, cam: 'net', G, way, ball: e.k }); this.still = still; const all = shots.reduce((s, x) => s + x.to - x.from, 0); this.rate = clamp(all / long, 0.22, 0.6); this.shots = shots; this.shot = shots[0]; this.part = 0; this.i = 0; this.now = shots[0].from; this.on = true; this.fresh = true; this.age = 0; this.told = 0
   }
   stop() { this.on = false }
+  // what was kept belongs to another time
+  clear() { for (const c of this.list) c.t = -1; this.n = this.t = 0; this.kept = undefined; this.kicks.length = 0 }
   // the next picture of the film; returns what the bodies should show, or null when it is over
   play(dt) {
     if (!this.on) return null; let s = this.shots[this.i]; this.now += dt * this.rate; this.age += dt; if (this.now > s.to) { if (++this.i >= this.shots.length) { this.on = false; return null } s = this.shots[this.i]; this.now = max(this.now, s.from); this.fresh = true }

@@ -31,17 +31,19 @@ export class Stands {
   give(want) { const l = [...want].map(([id, n]) => ({ id, n: n - (this.have.get(id) ?? 0), all: n, got: 0, T: this.teamOf(id) })).filter(o => o.n > 0), out = []; let left = l.reduce((s, o) => s + o.n, 0); while (left-- > 0) { let best = null, most = -1e9; for (const o of l) { if (o.got >= o.n) continue; const k = (o.got + 0.5 + part(seed(o.id), 3) * 0.4) / -o.n; if (k > most) { most = k; best = o } } if (!best) break; best.got++; const f = this.seat(best.T); if (!f) break; out.push([f, best.id]) } return out }
   // ---- the page opens: who was here at my last visit sits already, the others come as a stream
   begin(calm) {
-    this.mine(); const { tank } = this.club, old = memory.all.stands, same = old && old.number === tank.number, was = !old ? null : same ? tank.by.map(([id, n]) => [id, min(n, old.by?.[id] ?? 0)]).filter(e => e[1] > 0) : []; let now = this.want(); if (!tank.on) return this.keep()
+    this.mine(); const { tank } = this.club, old = memory.all.stands, same = old && old.number === tank.number, was = !old ? null : same ? tank.by.map(([id, n]) => [id, min(n, old.by?.[id] ?? 0)]).filter(e => e[1] > 0) : []; let now = this.want(); if (!tank.on) return this.fair()
     if (was) { const all = this.want({ ...tank }), first = new Map(was.map(([id, n]) => [id, floor((all.get(id) ?? 0) * n / max(1, tank.by.find(e => e[0] === id)?.[1] ?? 1))])); if (tank.fuel > tank.by.reduce((s, e) => s + e[1], 0)) first.set('', all.get('') ?? 0); now = first } for (const [f, id] of this.give(now)) this.sit(f, id); this.come = was ? this.give(this.want()) : []; if (calm || this.come.length < 1) { for (const [f, id] of this.come) this.sit(f, id); this.come = [] } this.open = true; this.keep()
   }
+  // a club that keeps no count of its minutes: its stands are as full as on a good day
+  fair() { this.fans.forEach((f, i) => { if (part(i, 5) < 0.62) this.sit(f, '') }) }
   // the eye has arrived: they stream in from both open sides, along the axis, and spread out over the ring. Never longer than six seconds
-  stream() { const l = this.come ?? []; this.come = []; if (!l.length) return; const n = min(STREAM, l.length), long = min(4.1, 0.6 + n * 0.05), hue = new Map(); for (let i = 0; i < n; i++) { const mine = l.filter((_, k) => k % n === i), [f, id] = mine[0]; if (!hue.has(id)) hue.set(id, this.hue(id)); const z = (i % 2 ? 1 : -1) * 21; this.fly(V((random() - 0.5) * 3, (random() - 0.5) * 3, z), mine, hue.get(id), i / n * long, i, true) } this.stage.sound.flock(long) }
+  stream() { const l = this.come ?? []; this.come = []; if (!l.length) return; const n = min(STREAM, l.length), long = min(4.1, 0.6 + n * 0.05), hue = new Map(); for (let i = 0; i < n; i++) { const mine = l.filter((_, k) => k % n === i), [, id] = mine[0]; if (!hue.has(id)) hue.set(id, this.hue(id)); const z = (i % 2 ? 1 : -1) * 21; this.fly(V((random() - 0.5) * 3, (random() - 0.5) * 3, z), mine, hue.get(id), i / n * long, i, true) } this.stage.sound.flock(long) }
   // the lamps of my fans have my colour
   mine() { this.stage.crowd.my.value.set(...light(hueOf(this.club.person(this.club.me)))) }
   hue(id) { const p = id && this.club.person(id); return light(p ? hueOf(p) : '#ffd9a0') }
   // ---- somebody moved: glad at once, a small sign over the head, and a moment later the lights leave (then the tank knows it too)
   spark({ person, minutes }) {
-    const { home, signs, club, sound, warming } = this.stage; if (!this.open || warming || this.stage.cup?.on) return; const f = home.person(person), p = f?.body.frame.visible ? A.copy(f.body.over) : A.copy(home.middle); signs.rise(p, `+${minutes}`, club.person(person)); if (f?.here) f.cheer(1.6); else f?.meet(); sound.leave(this.near(p)); this.queue.push({ person, minutes, t: 0.28 })
+    const { home, signs, club, sound, warming } = this.stage; if (!this.open || warming || this.stage.cup?.on) return; if (document.hidden) { this.missed = true; return } const f = home.person(person), p = f?.body.frame.visible ? A.copy(f.body.over) : A.copy(home.middle); signs.rise(p, `+${minutes}`, club.person(person)); if (f?.here) f.cheer(1.6); else f?.meet(); sound.leave(this.near(p)); this.queue.push({ person, minutes, t: 0.28 })
   }
   leave({ person, minutes }) {
     const { home } = this.stage, f = home.person(person), b = f?.body, from = b?.frame.visible ? V().copy(b.c).addScaledVector(b.u, 0.12).addScaledVector(b.f, 0.32) : V().copy(home.middle), hue = this.hue(person), l = this.give(new Map([[person, this.want().get(person) ?? 0]])), n = clamp(l.length, 1, min(MOST, max(1, minutes)))
@@ -67,8 +69,10 @@ export class Stands {
     }
     if (busy && !this.lights.length) this.sync(); for (const f of this.fans) if (f.grow < 1 && f.on === true) f.grow = min(1, f.grow + dt * 2.4)
   }
+  // somebody looks at this page again: what came meanwhile flows in as one stream, like at the beginning. Is a ball in play, or with less motion: they sit there already
+  seen() { const { stage: s } = this; if (!this.missed) return; this.missed = false; if (s.cup?.on || !this.club.tank.on) return; this.come = this.give(this.want()); if (s.place.mode === 'home' && !s.look.calm.matches) this.stream(); else { for (const [f, id] of this.come) this.sit(f, id, 0); this.come = [] } this.keep() }
   // the club changed without a spark (another tank began, somebody left): the seats follow quietly
-  sync() { if (!this.open || !this.club.tank.on) return; const { tank } = this.club; if (this.number !== undefined && this.number !== tank.number) { this.number = tank.number; return this.stage.cup?.on ? null : this.renew() } this.number = tank.number; if (this.lights.length || this.queue.length) return; for (const [f, id] of this.give(this.want())) this.sit(f, id, 0) }
+  sync() { if (!this.open || !this.club.tank.on) return; const { tank } = this.club; if (this.number !== undefined && this.number !== tank.number) { this.number = tank.number; return this.stage.cup?.on ? null : this.renew() } this.number = tank.number; if (this.lights.length || this.queue.length) return; if (document.hidden) { this.missed = true; return } for (const [f, id] of this.give(this.want())) this.sit(f, id, 0) }
   // everybody goes home; who already belongs to the next tank stays
   renew() { this.have.clear(); this.many = 0; for (const f of this.fans) { f.on = false; f.of = null; f.mine = false; f.team = f.team0 } this.free = [0, 1].map(k => this.fans.filter(f => f.team0 === k).sort((a, b) => a.next - b.next)); this.lights.length = 0; for (const [f, id] of this.give(this.want())) this.sit(f, id); this.keep() }
   // what I have seen

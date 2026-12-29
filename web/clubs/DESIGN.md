@@ -153,5 +153,5 @@ pressed gives a little. The picture is the hero: a panel covers at most a third 
 
 ## Sizes
 
-The first visit: at most 16 MB on a computer, 9 MB on a phone (as sent, brotli), and the page opens in under six seconds on a normal
+The first visit: at most 12 MB on a computer, 6.5 MB on a phone (as sent, brotli), and the page opens in under six seconds on a normal
 computer once it is there. 60 pictures a second on a laptop of the last four years; a phone finds its own size (`engine/steady.js`).

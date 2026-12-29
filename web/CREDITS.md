@@ -5,7 +5,7 @@ others wrote, and every model, picture and texture. CC BY 4.0 asks for a credit;
 
 | In `web/public/` | Where it comes from | Licence |
 |---|---|---|
-| `vendor/three` | [three.js](https://threejs.org) r188, the files of its npm package as they are | MIT ([its licence](public/vendor/three/LICENSE)) |
+| `vendor/three` | [three.js](https://threejs.org) r188, the files of its npm package as they are (a packed page has them without their comments, and with the licence) | MIT ([its licence](public/vendor/three/LICENSE)) |
 | `vendor/three/examples/jsm/libs/meshopt_decoder.module.js` | [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.3 by Arseny Kapoulkine, as three.js ships it | MIT |
 | `assets/robots` | the robots, two pets and some things of the shop from `packs/default`, the player from `packs/athletes`, packed small | CC BY 4.0, Agent Office contributors |
 | `assets/items` | the things, icons and cards of the shop from `packs/default`, packed small by `tools/pack_items.mjs` | CC BY 4.0, Agent Office contributors |
@@ -16,6 +16,7 @@ others wrote, and every model, picture and texture. CC BY 4.0 asks for a credit;
 | `assets/skin/boucle-bump.webp` | [Wool Boucle](https://polyhaven.com/a/wool_boucle) by colormass and Rico Cilliers, Poly Haven | CC0 1.0 |
 | `assets/skin/soil.webp`, `assets/skin/soil-bump.webp` | [Forest Ground 04](https://polyhaven.com/a/forest_ground_04) by Rob Tuytel and Rico Cilliers, Poly Haven | CC0 1.0 |
 | `assets/skin/grass.webp`, `assets/skin/grass-bump.webp` | [Grass 005](https://ambientcg.com/view?id=Grass005), ambientCG | CC0 1.0 |
+| `assets/skin/phone` | the same pictures, half as large for phones, made by `tools/skin-phone.mjs` | CC0 1.0, as the pictures themselves |
 | `screens/faces` | portraits of the robots, taken by `tools/screens-faces.sh` | CC BY 4.0, Agent Office contributors |
 | `screens/coin.svg`, `screens/drop.svg` | drawn for these pages | CC BY 4.0, Agent Office contributors |
 | `first.webp`, `first-tall.webp` | pictures of the page itself, for the moment before it opens | CC BY 4.0, Agent Office contributors |
@@ -31,4 +32,5 @@ The code in `web/clubs/` is ours too. Everything else in `web/clubs/public`:
 | `assets/padel-first.webp`, `assets/padel-first-tall.webp`, `assets/soccer-first.webp`, `assets/soccer-first-tall.webp` | pictures of the pages themselves, for the moment before they open | CC BY 4.0, Agent Office contributors |
 | `assets/things` | what the clubs sell, from `packs/default`, packed small by `clubs/tools/things-pack.mjs`, and pictures of it, taken by `clubs/tools/things-pics.mjs` | CC BY 4.0, Agent Office contributors |
 | `panels/club.woff2`, `panels/club-OFL.txt` | [Nunito](https://github.com/googlefonts/nunito) by The Nunito Project Authors | SIL Open Font License 1.1 ([its licence](clubs/public/panels/club-OFL.txt)) |
-| `padel/whale.bin` | the whale, made for this page from nothing but numbers | CC BY 4.0, Agent Office contributors |
+| `assets/padel-whale.bin`, `assets/padel-whale-small.bin` | the whale, made for this page from nothing but numbers | CC BY 4.0, Agent Office contributors |
+| `assets/padel-few.bin`, `assets/padel-few.json` | which triangles of the padel club and of its robots a phone draws, worked out from them by `clubs/tools/padel-thin.mjs` | CC BY 4.0, Agent Office contributors |

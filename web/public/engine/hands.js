@@ -9,11 +9,14 @@ const SECOND = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Ente
 const grip = (pad, was = []) => { const on = i => !!pad.buttons[i]?.pressed; return { on, fresh: i => on(i) && !was[i], axes: pad.axes, value: i => pad.buttons[i]?.value ?? 0 } }
 // somebody writes in a field, or a panel has the keys: then they are not for the world
 const typing = e => !!e.target?.closest?.('input, textarea, select, [contenteditable], [data-keys]')
+// Firefox opens its quick search with these two, and the search then has all other keys: not in the middle of a game (playing: is there one?).
+// It goes by what a key writes, not by where the key is: on a Hebrew keyboard they are W and Q
+const SEARCH = new Set(['/', "'"])
 export class Hands {
   constructor(canvas, { stick = false, drag = true } = {}) {
     Object.assign(this, { canvas, stick, drag, keys: new Set(), hit: new Set(), pointers: new Map(), turn: [0, 0], last: phone ? 'touch' : 'mouse', wheel: 0 })
     const place = e => [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]
-    addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.wake?.(); this.last = 'keys'; this.keys.add(e.code); this.hit.add(e.code) })
+    addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || typing(e)) return; if (/^(Arrow|Space|Tab)/.test(e.code) || SEARCH.has(e.key) && this.playing?.()) e.preventDefault(); if (e.repeat) return; this.wake?.(); this.last = 'keys'; this.keys.add(e.code); this.hit.add(e.code) })
     addEventListener('keyup', e => this.keys.delete(e.code))
     addEventListener('blur', () => this.let())
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.let(); this.lost?.() } })

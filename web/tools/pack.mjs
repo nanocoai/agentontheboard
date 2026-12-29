@@ -7,7 +7,8 @@
 //   build-id        16 of 0-9 and a-f and a newline, from all names and contents: the same page has the same id
 //   manifest.json   { id, html, scripts, styles }: the page, and the hashes of its inline blocks
 //   _files.json     the names of all that is served, sorted
-//   the files       each as it is, and beside it <name>.br and <name>.gz where that saves at least 5 %
+//   the files       each as it is, and beside it <name>.br and <name>.gz where that saves at least 5 %. Only the scripts of others
+//                   (vendor/) come without their comments: more than half of three.js is comments (lean() below)
 //
 // public/ is the page and nothing else. The packer follows what loads what, from index.html on, and stops before it writes
 // anything, with all the reasons at once, when it finds
@@ -42,7 +43,7 @@ const EXPECTS = new Set('return typeof instanceof in of new delete void throw ca
 const SPACE = /\s+/y, COMMENT = /\/\/[^\n\r\u2028\u2029]*|\/\*[\s\S]*?\*\//y, REGEX = /\/(?:[^/\\[\n\r]|\\[^\n\r]|\[(?:[^\]\\\n\r]|\\[^\n\r])*\])+\/[a-z]*/y, QUOTED = /'(?:[^'\\\n\r]|\\(?:\r\n|[\s\S]))*'|"(?:[^"\\\n\r]|\\(?:\r\n|[\s\S]))*"/y
 const NUMBER = /0[xob][\da-f_]+n?|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:e[+-]?\d+)?n?/iy, WORD = /[\w$#@\\\u0080-\uffff]+/y, SIGN = /=>|\+\+|--|\?\.(?!\d)|[\s\S]/y
 export function read(src) {
-  const comments = [], parts = [], open = []; let i = 0, free = true, whole = true // free: a / here begins a regular expression
+  const comments = [], blanks = [], parts = [], open = []; let i = 0, free = true, whole = true // free: a / here begins a regular expression
   const take = re => { re.lastIndex = i; const m = re.exec(src); if (m) i += m[0].length; return m?.[0] }, put = (k, v, at) => parts.push({ k, v, at })
   const template = () => {
     const me = { k: 'text', v: [], at: i++ }; let s = ''; parts.push(me)
@@ -59,7 +60,7 @@ export function read(src) {
   const run = hole => {
     const deep = open.length
     while (i < src.length) {
-      if (take(SPACE)) continue; const at = i, c = src[i]
+      const at = i, c = src[i]; if (take(SPACE)) { blanks.push([at, i]); continue }
       if (c === '/') { if (take(COMMENT)) { comments.push([at, i]); continue } if (src[i + 1] === '*') whole = false; if (free && take(REGEX)) { put('rest', '', at); free = false; continue } }
       if (c === '`') { template(); continue }
       if (c === "'" || c === '"') { const q = take(QUOTED); if (q) put('text', [q.slice(1, -1).replace(/\\([\s\S])/g, '$1')], at); else { whole = false; i++ } free = false; continue }
@@ -76,7 +77,20 @@ export function read(src) {
     }
     return !hole
   }
-  run(false); return { src, comments, parts, whole: whole && !open.length }
+  run(false); return { src, comments, blanks, parts, whole: whole && !open.length }
+}
+/** A script without its comments, and with one blank or one new line where there were more: the same program. A new line stays a new
+ *  line (it can end a statement), also when it stood in a comment. The licence in a comment stays. A script that does not come out even
+ *  stays as it is. */
+export function lean(src) {
+  const s = read(src); if (!s.whole) return src; let out = '', at = 0
+  const gaps = [...s.comments.map(([a, b]) => [a, b, true]), ...s.blanks].sort((a, b) => a[0] - b[0])
+  for (let n = 0; n < gaps.length;) {
+    let [from, to] = gaps[n], keep = ''; const first = from
+    for (; n < gaps.length && gaps[n][0] === from; n++) { const [a, b, says] = gaps[n]; if (says && /@license|@preserve|SPDX|^\/\*!/.test(src.slice(a, b))) keep += src.slice(a, b) + '\n'; from = to = b }
+    out += src.slice(at, first) + (keep || (/[\n\r\u2028\u2029]/.test(src.slice(first, to)) ? '\n' : ' ')); at = to
+  }
+  return out + src.slice(at)
 }
 const plain = p => p?.k === 'text' && p.v.length === 1 ? p.v[0] : null, member = p => p?.k === 'sign' && (p.v === '.' || p.v === '?.')
 /** What a script imports: `now` at its top, `later` by import('…'), and `odd`: where it imports a name that it works out. */
@@ -268,7 +282,7 @@ export async function pack({ from = join(WEB, 'public'), out = join(WEB, 'build'
     // the big ones first, a few at a time (node packs four at once)
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let one; (one = left.shift());) {
-        const [name, at] = one, data = readFileSync(at), [br, gz] = await press(name, data), saves = b => b.length <= data.length * 0.95
+        const [name, at] = one, raw = readFileSync(at), data = /^vendor\/.*\.js$/.test(name) ? Buffer.from(lean(raw.toString('utf8'))) : raw, [br, gz] = await press(name, data), saves = b => b.length <= data.length * 0.95
         put(name, data); objects.push(name); if (saves(br)) { put(`${name}.br`, br); objects.push(`${name}.br`) } if (saves(gz)) { put(`${name}.gz`, gz); objects.push(`${name}.gz`) }
         sums.push(`${name} ${sha(data)}`); sizes.set(name, [data.length, saves(br) ? br.length : data.length])
       }
@@ -280,16 +294,20 @@ export async function pack({ from = join(WEB, 'public'), out = join(WEB, 'build'
   } catch (e) { rmSync(part, { recursive: true, force: true }); throw e }
 }
 
-/** What a first visit to the Tower loads: all but the scripts for later, the pictures of the shop, the licences and the other device's
- *  light (light/near is for computers, light/phone for phones). Most of near and phone comes after the page has opened. */
-const VISITS = [['until it opens', /\/light\/(?:near|phone)\/|first-tall/], ['a first visit, desk', /\/light\/phone\/|first-tall/], ['a first visit, phone', /\/light\/near\/|first\.webp$/]].map(([what, not]) => [what, (f, later) => !later && !/\/pics\//.test(f) && !not.test(f)])
+/** Does a phone load this surface, or does a computer? (engine/load.js, skin(): a phone takes skin/phone/<name> where there is one.)
+ *  `all`: the names of all files. What is no surface is for both. */
+export const surface = (f, phone, all) => !/\/skin\//.test(f) || (/\/skin\/phone\//.test(f) ? phone : !phone || !all.has(f.replace('/skin/', '/skin/phone/')))
+/** What a first visit to the Tower loads: all but the scripts for later, the pictures of the shop, the licences and what is for the
+ *  other device: its light (light/near is for computers, light/phone for phones), its first picture and its surfaces. Most of near and
+ *  phone comes after the page has opened. */
+const VISITS = [['desk', /\/light\/phone\/|first-tall/], ['phone', /\/light\/near\/|first\.webp$/]].flatMap(([on, not]) => [[`until it opens, ${on}`, /\/light\/(?:near|phone)\//], [`a first visit, ${on}`, /^$/]].map(([what, wait]) => [what, (f, later, all) => !later && !/\/pics\//.test(f) && !not.test(f) && !wait.test(f) && surface(f, on === 'phone', all)]))
 /** What there is to load, by kinds, and what the `visits` load: [its name, whether it loads this file (its name, is it a script for
- *  later?)] each. */
+ *  later? and all files)] each. */
 export function table({ sizes, page }, visits = VISITS) {
   const rows = new Map(), add = (k, v) => { const r = rows.get(k) ?? rows.set(k, [0, 0, 0]).get(k); r[0]++; r[1] += v[0]; r[2] += v[1] }, own = [page.html.length, page.html.length]
   const where = f => page.now.has(f) ? 'scripts, at once' : page.later.has(f) ? 'scripts, for later' : f.endsWith('.css') ? 'styles' : /^assets\/./.test(f) ? posix.dirname(f) : LICENCE.test(f) ? 'licences' : 'pictures of the page'
   for (const [f, v] of [...sizes].sort(([a], [b]) => (where(a) < where(b) ? -1 : 1))) add(where(f), v); add('all', own); for (const v of sizes.values()) add('all', v)
-  for (const [what, loads] of visits) { add(what, own); for (const [f, v] of sizes) if (!LICENCE.test(f) && loads(f, page.later.has(f))) add(what, v) }
+  for (const [what, loads] of visits) { add(what, own); for (const [f, v] of sizes) if (!LICENCE.test(f) && loads(f, page.later.has(f), sizes)) add(what, v) }
   return [['', 'files', 'as it is', 'with brotli'], ...[...rows].map(([k, [n, a, b]]) => [k, String(n), mb(a), mb(b)])].map(([k, ...v]) => k.padEnd(26) + v.map(x => x.padStart(13)).join('')).join('\n')
 }
 

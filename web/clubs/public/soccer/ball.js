@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The ball: twenty white and twelve coloured pieces of leather, six for each team, with a thread of light in the seams. It rolls as it moves, is pressed flat when it hits, and draws a band of light behind it when it is fast.
 import * as T from 'three/webgpu'
-import { Fn, If, Loop, abs, attribute, cameraPosition, cameraProjectionMatrix, cos, cross, dot, exp, float, length, max, min, mix, normalLocal, normalize, positionGeometry, positionLocal, pow, sin, smoothstep, step, texture, transformNormal, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, Loop, abs, attribute, cos, dot, exp, float, length, mix, normalize, positionGeometry, positionLocal, pow, sin, smoothstep, step, texture, transformNormal, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { own as each, uniform, uniformArray } from '../engine/uniform.js'
 import { phone } from '../engine/load.js'
 import { MOVES, squash } from '../engine/light.js'
@@ -13,7 +13,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { abs: absolute, exp:
 // soft lumps for flames, dust and bands of light: four different ones in one picture
 let lumps; export const noise = renderer => lumps ??= paint(renderer, 256, 256, at => vec4(heap(at, 5, 5, 0.55), heap(at.add(0.37), 9, 4, 0.6), heap(vec2(at.x, at.y.mul(0.999)).add(0.71), 3, 5, 0.6), heap(at.add(0.13), 17, 4, 0.6)), { type: T.UnsignedByteType })
 const pieces = () => { const g = (1 + sqrt(5)) / 2, p = []; for (const a of [1, -1]) for (const b of [g, -g]) p.push(V(0, a, b), V(a, b, 0), V(b, 0, a)); p.forEach(v => v.normalize()); const h = [], edge = 1.0515; for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++) if ([p[i].distanceTo(p[j]), p[j].distanceTo(p[k]), p[i].distanceTo(p[k])].every(d => absolute(d - edge) < 0.01)) h.push(p[i].clone().add(p[j]).add(p[k]).normalize()); const other = p.find(v => absolute(v.distanceTo(p[0]) - edge) < 0.01), t = p[0].clone().multiplyScalar(2).add(other).normalize(), H = h.find(c => c.distanceTo(p[0]) < 0.7 && c.distanceTo(other) < 0.7), w = t.dot(H) / t.dot(p[0]); return [...p.map((v, i) => new T.Vector4(v.x * w, v.y * w, v.z * w, p.indexOf(p.find(q => q.distanceTo(v.clone().negate()) < 0.01)) > i ? 1 : 2)), ...h.map(v => new T.Vector4(v.x, v.y, v.z, 0))] }
-const A = V(), B = V(), C = V(), Q = new T.Quaternion(), Qa = new T.Quaternion(), M = new T.Matrix4(), M2 = new T.Matrix4(), UPY = V(0, 1, 0), ONE = V(1, 1, 1)
+const A = V(), B = V(), C = V(), Q = new T.Quaternion(), Qa = new T.Quaternion(), M = new T.Matrix4(), M2 = new T.Matrix4(), UPY = V(0, 1, 0)
 export class Balls {
   constructor(light) { this.light = light; this.at = Array.from({ length: 5 }, () => V()); this.time = uniform(0) }
   build(renderer) {

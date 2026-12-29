@@ -32,7 +32,12 @@ Rules that never bend:
 
 ## What is where
 
-`web/public` is the page, as it is: plain modules, no build step. `web/tools/pack.mjs` only packs it.
+`web/public` is the page, as it is: plain modules, no build step. `web/tools/pack.mjs` only packs it (and leaves out the comments of
+three.js, which are more than half of it).
+
+A first visit loads only what its screen can show. A phone paints the surfaces half as large, so it loads them so: `assets/skin/phone`,
+made by `tools/skin-phone.mjs`. `assets/robots/club.bin` holds the robots and the few things that a page takes out of it by name;
+`tools/robots-box.mjs` knows which ones. `test/light-start.test.mjs` watches both, and the packer prints what a first visit loads.
 
 | Files | What |
 |---|---|

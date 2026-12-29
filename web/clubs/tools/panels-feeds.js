@@ -116,9 +116,12 @@ export function made(sport = 'padel', state = 'filling', { now = Date.now(), me 
   }
 }
 
+// the same club as somebody sees it who is not signed in: the server names no viewer
+export const unknown = ({ viewer, ...feed }) => feed
+
 // ---- the line: what club.js wants of link.js, without a server. Deeds change the feed a little, so that one sees what follows
 export function line(feed) {
-  const ears = new Map(), tell = (n, m) => { for (const f of ears.get(n) ?? []) f(m) }, me = feed.viewer.person, skew = Date.parse(feed.generated_at) - Date.now(), wait = ms => new Promise(ok => setTimeout(ok, link.quick ? 0 : ms)), set = (...names) => tell('feed', new Set(names)), no = (code, message) => ({ ok: false, error: { code, message } })
+  const ears = new Map(), tell = (n, m) => { for (const f of ears.get(n) ?? []) f(m) }, me = feed.viewer?.person ?? null, skew = Date.parse(feed.generated_at) - Date.now(), wait = ms => new Promise(ok => setTimeout(ok, link.quick ? 0 : ms)), set = (...names) => tell('feed', new Set(names)), no = (code, message) => ({ ok: false, error: { code, message } })
   const earn = (n, rule, text) => { const s = feed.scores[me]; feed.scores = { ...feed.scores, [me]: { ...s, xp: s.xp + n, coins: s.coins + n, history: [{ at: new Date().toISOString(), rule, xp: n, text }, ...s.history] } }; feed.flight = { ...feed.flight, fuel: feed.flight.fuel + n, ready: feed.flight.fuel + n >= feed.flight.goal } }, moved = n => { const a = feed.activity[me], c = Math.min(90, a.today.counted + n); feed.activity = { ...feed.activity, [me]: { ...a, today: { ...a.today, minutes: a.today.minutes + n, counted: c, active: c >= 20 }, week: { ...a.week, counted: a.week.counted + n, minutes: a.week.minutes + n } } } }, dress = worn => { feed.people = feed.people.map(p => p.id === me ? { ...p, avatar: { ...p.avatar, worn } } : p) }
   const inv = () => feed.shop.inventory[me], keep = o => { feed.shop = { ...feed.shop, inventory: { ...feed.shop.inventory, [me]: { ...inv(), ...o } } } }, deeds = {
     buy: ({ item }) => { const i = feed.shop.catalog.find(t => t.id === item), s = feed.scores[me]; if (!i) return no('not_found', 'There is no such item.'); if (s.coins < i.price) return no('not_enough_coins', `You need ${i.price} coins.`); feed.scores = { ...feed.scores, [me]: { ...s, coins: s.coins - i.price } }; keep({ owned: [...inv().owned, item] }); set('shop', 'scores') }, wear: ({ item }) => { const i = feed.shop.catalog.find(t => t.id === item), worn = { ...inv().worn, [i.slot ?? i.tab]: item }; keep({ worn }); dress(worn); set('shop', 'people') }, unwear: ({ slot }) => { const worn = { ...inv().worn }; delete worn[slot]; keep({ worn }); dress(worn); set('shop', 'people') },
@@ -127,11 +130,11 @@ export function line(feed) {
     launch: () => { if (feed.flight.fuel < feed.flight.goal) return no('locked', 'The tank is not full yet.'); feed.flight = { ...feed.flight, next: { id: 'f', number: feed.flight.number, at: new Date(Date.now() + skew + 12_000).toISOString(), by: me } }; set('flight') }
   }
   const link = {
-    feed, me, get now() { return Date.now() + skew }, admin: true, state: 'live', ends: { board: '/v0/board', actions: '/v0/actions' }, about: { auth: { type: 'none' } }, can: a => feed.viewer.can.includes(a), has: f => feed.office.features[f] !== false, person: id => feed.people.find(p => p.id === id) ?? null, at: p => p, headers: async () => ({}), score: () => feed.scores[me], get coins() { return feed.scores[me].coins }, waitsFor: () => [],
-    on(n, f) { ears.set(n, [...ears.get(n) ?? [], f]); return () => ears.set(n, ears.get(n).filter(g => g !== f)) }, tell, set, earn, moved, say: () => true, shopping() {}, signIn() { link.asked = 'sign in' }, async signOut() { link.state = 'signed-out'; tell('state', link.state) },
+    feed, me, get now() { return Date.now() + skew }, admin: true, state: 'live', ends: { board: '/v0/board', actions: '/v0/actions' }, about: { auth: { type: 'none' } }, can: a => !!feed.viewer?.can.includes(a), has: f => feed.office.features[f] !== false, person: id => feed.people.find(p => p.id === id) ?? null, at: p => p, headers: async () => ({}), score: () => feed.scores[me], get coins() { return feed.scores[me].coins }, waitsFor: () => [],
+    on(n, f) { ears.set(n, [...ears.get(n) ?? [], f]); return () => ears.set(n, ears.get(n).filter(g => g !== f)) }, tell, set, earn, moved, say(m) { link.did = [...link.did ?? [], ['say', m]]; return true }, shopping() {}, signIn() { link.asked = 'sign in' }, async signOut() { link.state = 'signed-out'; tell('state', link.state) },
     // the lift-off: what the server does at that moment
     land() { const f = feed.flight, n = f.next; if (!n) return; const crew = [me, ...Object.keys(f.by).filter(id => id !== me)], id = `flight-${n.number}`, s = feed.scores[me]; feed.flight = { ...f, number: n.number + 1, fuel: Math.max(0, f.fuel - f.goal), ready: false, by: {}, next: null, flown: [{ id, number: n.number, at: n.at, by: n.by, crew: crew.slice(0, 50), crew_count: crew.length, fuel: f.goal }, ...f.flown] }; feed.scores = { ...feed.scores, [me]: { ...s, coins: s.coins + 15, history: [{ at: n.at, rule: 'flight_gift', coins: 15, text: `Flight ${n.number}: crew bonus` }, ...s.history] } }; set('flight', 'scores') },
-    async act(type, fields = {}) { await wait(link.slow ?? 220); link.did = [...link.did ?? [], [type, fields]]; if (link.refuse) return no(...link.refuse); return deeds[type]?.(fields) ?? { ok: true } },
+    async act(type, fields = {}) { await wait(link.slow ?? 220); link.did = [...link.did ?? [], [type, fields]]; if (!me) return no('forbidden', 'Sign in as a member of this office to do that.'); if (link.refuse) return no(...link.refuse); return deeds[type]?.(fields) ?? { ok: true } },
     async ask(path, { method = 'GET', body } = {}) {
       await wait(link.slow ?? 220); link.did = [...link.did ?? [], [path, body]]; if (link.refuse) throw Object.assign(new Error(link.refuse[1]), { code: link.refuse[0], status: 409 })
       if (path.startsWith('/v0/activity')) return { days: feed.office.id.match(/fresh|empty/) ? [] : Array.from({ length: 28 }, (_, i) => i).filter(i => i % 7 !== 2 && i % 5 !== 4).map(i => ({ date: iso(Date.parse(feed.generated_at) - (i + 1) * DAY).slice(0, 10), source: i % 3 ? 'health_connect' : 'peer', active_minutes: 12 + (i * 23) % 70 })) }
@@ -141,7 +144,7 @@ export function line(feed) {
     board: null,
     async fetch() { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const g = c.getContext('2d'), s = g.createLinearGradient(0, 0, 0, 1200); s.addColorStop(0, '#f6b27a'); s.addColorStop(0.55, '#7a5a8c'); s.addColorStop(1, '#1d3a52'); g.fillStyle = s; g.fillRect(0, 0, 900, 1200); g.fillStyle = '#2b1d33'; g.beginPath(); g.moveTo(0, 1200); g.lineTo(380, 640); g.lineTo(520, 640); g.lineTo(900, 1200); g.fill(); g.fillStyle = '#ffe9b8'; g.beginPath(); g.arc(640, 380, 70, 0, 7); g.fill(); return new Response(await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8))) }
   }
-  link.board = wall(link, { feed, me, wait, set }); return link
+  link.board = wall(link, { feed, me: me ?? 'ada', wait, set }); return link
 }
 // The board of the example club: some papers on the wall, the diary of who moved, the Game Master's letter; what one writes stays
 function wall(link, { feed, me, wait, set }) {
@@ -152,7 +155,7 @@ function wall(link, { feed, me, wait, set }) {
   ].filter(t => has(t.author.id) || t.author.id[0] === '_'), moves = ['ben', 'cleo', me, 'dora', 'eve', 'ben', 'gia', me].filter(has).map((by, i) => thread(`t_m${i}`, by, `${25 + i * 7} min of padel`, 2 + i * 9, i % 3 ? [post(`q${i}`, i % 2 ? 'cleo' : 'ben', i % 2 ? 'Well done!' : '', 1 + i * 9, { approve: true })] : [], { proof: { state: i === 1 ? 'held' : 'approved', minutes: 25 + i * 7, kind: ['padel', 'running', 'climbing', 'padel', 'yoga', 'cycling'][i % 6], date: at(2 + i * 9).slice(0, 10), source: 'photo' } }))
   const all = /fresh|empty/.test(id) ? [] : /one/.test(id) ? papers.filter(t => t.author.id === me) : [...papers, ...moves], short = ({ posts, body, can, ...t }) => t, TOLD = ['Along the river, and home before the rain.', 'Two sets with Dora, and we ran for every ball!', '']
   return {
-    async list(filter) { await wait(120); return { threads: all.filter(t => filter === 'all' || t.proof?.state !== 'approved').map(short), next: null } },
+    async list(filter) { await wait(120); if (!link.me) { link.did = [...link.did ?? [], ['list', filter]]; throw Object.assign(new Error('Sign in to read the board.'), { code: 'forbidden', status: 403 }) } return { threads: all.filter(t => filter === 'all' || t.proof?.state !== 'approved').map(short), next: null } },
     async get(id) { await wait(120); return /^t_wait/.test(id) ? { id, title: '', author: { id: 'ben' }, body: TOLD[+id.slice(6)] ?? '', posts: [], created_at: feed.generated_at } : { ...(all.find(t => t.id === id) ?? papers[0]) } },
     async reply(id, { body = '', approve } = {}) {
       await wait(link.slow ?? 220); link.did = [...link.did ?? [], ['reply', id]]; const a = feed.activity[me], w = a.proofs.approve.find(p => p.thread === id), t = all.find(t => t.id === id); if (t) { t.posts = [...t.posts, post(`p${Date.now()}`, me, body, 0, { approve, created_at: new Date().toISOString() })]; t.replies++; t.updated_at = new Date().toISOString() }

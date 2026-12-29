@@ -7,10 +7,13 @@ import { head } from './card.js'
 import { calls, callsYou } from './next.js'
 import { mmss } from './words.js'
 const SAY = {
-  unavailable: 'The club cannot open a court now. You play with robots.', offline: 'No line to the club. You play with robots until it is back.', lost: 'The line broke. It comes back by itself, play on!', busy: 'You play on another device now.', forbidden: 'This court belongs to the two of them.', gone: 'The other one is not in the club any more, so your match is off. You keep your coins.', full: 'All courts are full. You play with robots until there is a place.'
+  unavailable: 'The club cannot open a court now. You play with robots.', offline: 'No line to the club. You play with robots until it is back.', lost: 'The line broke. It comes back by itself, play on!', busy: 'You play on another device now.', forbidden: 'This court belongs to the two of them.', gone: 'The other one is not in the club any more, so your match is off. You keep your coins.', idle: 'You were away for a while, so a robot has your place. Go out and in again to join the others.', full: 'All courts are full. You play with robots until there is a place.'
 }
+// Onto the stands, where one sees the club's match. false: the world has nothing to show of it (then its page says more)
+export function see(s, id, live = true) { if (!s.place.watch?.(id, { live })) return false; s.shut(true); s.sound('whistle'); return true }
 // Onto a court. how: { room: 'open' | 'alone' | 'bet:…', team, level }     seat: the place I want there     two: a second person here
-export async function start(s, how, { seat = -1, two = false } = {}) { s.hud.way.want = { seat, two, room: how.room }; s.shut(true); s.sound('whistle'); try { return await s.place.play(how) } catch (e) { console.error(e); return false } }
+// (a guest plays with robots: the courts of the club are for its people)
+export async function start(s, how, { seat = -1, two = false } = {}) { if (s.club.guest) { how = { ...how, room: 'alone' }; s.hud.away.add('guest') } s.hud.way.want = { seat, two, room: how.room }; s.shut(true); s.sound('whistle'); try { return await s.place.play(how) } catch (e) { console.error(e); return false } }
 export class Way {
   constructor(s) { this.s = s; this.el = h('div.wayout'); this.want = null; this.told = null }
   // one line, or null: { who, text, act }
@@ -19,9 +22,9 @@ export class Way {
     const name = p && bdi(p.first); if (g.why === 'away') return { who: rival, text: [name ?? 'The other one', ' is in another window. We called.'] }
     if (g.state === 'joining') return g.why === 'waiting' ? { who: rival, text: [name ?? 'The other one', ' is on the way', g.until ? `: ${mmss(Math.max(0, g.until - club.now) / 1000)}` : '', '. Warm up!'] } : { text: 'Looking for your place' }
     if (g.why === 'missed') return { who: rival, text: ['You and ', name ?? 'the other one', ' missed each other. Your match stays open: try it later.'] }
-    // (the server says the same word to whoever did nothing for minutes on the open court)
-    if (g.why === 'nobody') return g.room.startsWith('bet:') ? { who: rival, text: [name ?? 'The other one', ' did not come. Your match stays open: try it later.'] } : { text: 'You were away for a while, so a robot has your place. Go out and in again to join the others.' }
+    if (g.why === 'nobody') return { who: rival, text: [name ?? 'The other one', ' did not come. Your match stays open: try it later.'] }
     if (g.state === 'old' || g.why === 'old') return { text: 'There is a newer page of the club.', act: ['Open it', () => location.reload()] }
+    if (g.why === 'forbidden' && !g.room.startsWith('bet:')) return { text: 'Only the people of this club play together. You play with robots.' }
     if (g.room !== 'alone' && SAY[g.why || g.state]) return { text: SAY[g.why || g.state] }
     const call = calls(club, place); if (call) return { who: call.other, text: [bdi(club.person(call.other).first), ` ${callsYou(call)}`], act: ['Go', () => start(s, { room: call.room })] }
     const on = club.bets.find(b => b.way === 'on' && b.room !== g.room); return on ? { who: on.other, text: [bdi(club.person(on.other).first), ' is ready for your match.'], act: ['Go', () => { place.leave(); s.show('play', { bet: on.id }, { root: true }) }] } : null

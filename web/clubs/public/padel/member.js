@@ -14,9 +14,9 @@ const AISLE = 5.56, CORNER = 10.95 // from the steps to the court: along the gla
 export class Member {
   constructor(home, person, i) {
     const { s } = home, cast = s.kit.models[person.cast] ? person.cast : 'bot-mint', b = this.b = s.kit.make(cast)
-    Object.assign(this, { home, s, id: person.id, cast, i, at: V(), head: V(), turn: 0, v: 0, legs: [], state: 'off', t: 0, tired: 0, side: 0, seed: i * 0.618 % 1, up: 0, sway: 0, rise: null, shown: '', spot: null, act: null, wants: 'off' }); b.group.scale.setScalar(SIZE); b.group.visible = false; mirrored(b.group); s.scene.add(b.group)
+    Object.assign(this, { home, s, id: person.id, cast, i, at: V(), head: V(), turn: 0, v: 0, legs: [], state: 'off', t: 0, tired: 0, side: 0, seed: i * 0.618 % 1, up: 0, sway: 0, round: 0, rounded: 0, rise: null, shown: '', spot: null, act: null, wants: 'off' }); b.group.scale.setScalar(SIZE); b.group.visible = false; mirrored(b.group); s.scene.add(b.group)
   }
-  get person() { return this.s.club.person(this.id) }
+  get person() { return this.home.person(this.id) }
   // what they wear; more: tried on in the shop, only this page sees it
   wear(more = null) { const p = this.person, worn = { ...p.worn, ...more ?? this.trial }, racket = this.state === 'here' || this.state === 'way' && this.then === 'here', key = JSON.stringify(worn) + racket + p.colour; if (key === this.shown) return; this.shown = key; this.s.things.dress(this.b, armed(worn, racket)) }
 
@@ -31,7 +31,7 @@ export class Member {
   put(state) { const p = state === 'here' ? this.spot : this.seat; if (!p) return; this.at.set(p.x, p.y ?? 0, p.z); this.turn = p.turn; this.b.group.position.copy(this.at); this.b.group.rotation.y = p.turn; this.b.was.copy(this.at) }
   be(state) { this.state = state; this.t = 0; this['to_' + state]?.() }
   // off to somewhere else
-  leave(then) { this.then = then; this.end(); const to = then === 'here' ? this.spot : this.seat; if (!to) return; this.legs = this.path(to); this.be('way'); this.wear() }
+  leave(then) { this.then = then; this.end(); const to = then === 'here' ? this.spot : this.seat; if (!to) return; this.legs = this.path(to); this.went = hypot(to.x - this.at.x, to.z - this.at.z); this.be('way'); this.wear() }
   path(to) {
     const { at } = this, l = [], add = (x, z, more) => l.push({ x, z, y: 0, ...more }), out = p => abs(p.x) > 5.2 && p.z < 10.3; let from = at
     if (at.y > 0.2) { const x = sign(at.x) * AISLE; add(x, at.z, { high: 0.35 }); from = { x, z: at.z } }
@@ -75,9 +75,10 @@ export class Member {
 
   // ---- at the court
   here(dt) {
-    const p = this.spot; if (!p) return; if (this.move && !this.move.leaving) { this.since = this.t; return } this.at_ = this.t - (this.since ?? 0); if (this.act && !this.act.run(this, this.at_, dt)) this.end(); if (!this.act) this.start(this.home.next(this))
-    const { met } = this, o = met ? this.home.eye : this.act === ACTS.talk ? this.mate?.at : this.act === ACTS.greet ? this.toward : null, most = met ? PI : this.person.me ? 0.75 : 1.2 /* the head does the rest: nobody shows the picture their back */, to = p.turn + (o ? clamp(turnBy(p.turn, atan2(o.x - this.at.x, o.z - this.at.z)), -most, most) : 0); this.turn += turnBy(this.turn, to) * (1 - exp(-dt * 4))
+    const p = this.spot; if (!p) return; if (this.move && !this.move.leaving) { this.since = this.t; if (this.person.me && this.s.place.where === 'shop') this.turnTo(p.turn, 9, dt) /* it may have shown its back just now */; return } this.at_ = this.t - (this.since ?? 0); if (this.act && !this.act.run(this, this.at_, dt)) this.end(); if (!this.act) this.start(this.home.next(this))
+    const { met } = this, o = met ? this.home.eye : this.act === ACTS.talk ? this.mate?.at : this.act === ACTS.greet ? this.toward : null, most = met ? PI : this.person.me ? this.s.place.where === 'shop' ? 0.2 : 0.75 : 1.2 /* the head does the rest: nobody shows the picture their back */, to = p.turn + (o ? clamp(turnBy(p.turn, atan2(o.x - this.at.x, o.z - this.at.z)), -most, most) : 0); this.turn += this.round - this.rounded; this.rounded = this.round; this.turnTo(to + this.round, 4, dt)
   }
+  turnTo(to, k, dt) { this.turn += clamp(turnBy(this.turn, to) * (1 - exp(-dt * k)), -9 * dt, 9 * dt) }
   to_here() { this.since = 0; this.stood = this.spot; this.b.lookable = 1; this.b.breath = 1; this.tired = 0; this.wear() }
   start(name) { this.end(); this.act = ACTS[name] ?? ACTS.look; this.doing = name; this.since = this.t; this.at_ = 0; this.act.begin(this) }
   end() { const { act } = this; this.move?.end(); this.act = null; this.doing = ''; act?.end?.(this); this.home.show(this, false) }
@@ -96,6 +97,8 @@ export class Member {
   tick(k) { this.home.tick(this, k) }
   swish() { this.home.swish(this) }
   babble() { this.home.babble(this) }
+  // how high over the feet the middle of the face is: every body has it somewhere else
+  get eyes() { const g = this.b.face.geometry; if (!g.boundingBox) g.computeBoundingBox(); return 0.33 + (g.boundingBox.min.y + g.boundingBox.max.y) / 2 * SIZE }
   get tall() { return 1.56 * SIZE * (this.state === 'dream' || this.state === 'watch' || this.state === 'sink' ? 0.86 : 1) }
 }
 export { PI, V, max, near, turnBy }

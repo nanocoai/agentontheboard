@@ -24,6 +24,9 @@ export async function picture(path, { srgb = false, repeat = false, sharp = phon
   if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping
   return t
 }
+// A surface (wood, cloth, grass: assets/skin). A phone paints it 512 steps wide, so it gets a picture of that size (web/tools/skin-phone.mjs
+// makes them). Bark and soil are not larger for anybody.
+export const skin = (name, how) => picture(phone && !/^(?:bark|soil)/.test(name) ? `skin/phone/${name}.webp` : `skin/${name}.webp`, how)
 // A packed file: [from, length, stride, count] for corners, [from, length, count] for the order of the triangles.
 export async function pack(path) {
   const [raw] = await Promise.all([bytes(path), MeshoptDecoder.ready]), all = new Uint8Array(raw)

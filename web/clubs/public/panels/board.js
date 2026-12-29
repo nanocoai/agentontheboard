@@ -38,13 +38,14 @@ export function paper(s, t, { big = false, onclick = null, inside = null, fresh 
 }
 
 export class Board extends Card {
-  constructor(s, data) { super(s, data); this.tab ??= 'notes'; this.wall = wallOf(s); this.since = s.settings.seen('board') ?? this.club.now - DAY }
-  get title() { return LINES[this.tab] } get sign() { return 'board' } tabs() { return TABS }
+  // (a guest reads the news of the club. What the people write to each other is theirs)
+  constructor(s, data) { super(s, data); this.tab ??= 'notes'; if (this.club.guest) this.tab = 'news'; this.wall = wallOf(s); this.since = s.settings.seen('board') ?? this.club.now - DAY }
+  get title() { return LINES[this.tab] } get sign() { return 'board' } tabs() { return this.club.guest ? null : TABS }
   again(data) { if (data.tab) this.tab = data.tab }
   open() { this.look(); this.clock = setInterval(() => { if (!document.hidden) this.look() }, 30_000) } close() { clearInterval(this.clock); clearTimeout(this.later) }
-  look() { this.wall.load('open'); this.wall.load('all'); this.s.settings.see('board', this.club.now) }
+  look() { if (this.club.guest) return; this.wall.load('open'); this.wall.load('all'); this.s.settings.see('board', this.club.now) }
   happened(e) { if (e.source === 'board') { clearTimeout(this.later); this.later = setTimeout(() => this.look(), 900) } }
-  draw() { const { wall } = this; if (!this.s.link.board) return [h('div.empty', { key: 'no' }, pin('board'), h('b', 'This club has no board.'))]; return [wall.wrong && !wall.lists.open ? h('div.empty', { key: 'wrong' }, pin('bulb'), h('b', 'The board did not answer.'), h('button.soft', { onclick: () => { wall.wrong = null; this.look(); this.soon() } }, 'Try again')) : this[`${this.tab}Page`]()] }
+  draw() { const { wall } = this; if (this.club.guest) return [this.newsPage()]; if (!this.s.link.board) return [h('div.empty', { key: 'no' }, pin('board'), h('b', 'This club has no board.'))]; return [wall.wrong && !wall.lists.open ? h('div.empty', { key: 'wrong' }, pin('bulb'), h('b', 'The board did not answer.'), h('button.soft', { onclick: () => { wall.wrong = null; this.look(); this.soon() } }, 'Try again')) : this[`${this.tab}Page`]()] }
 
   // ---- the wall: two rows of papers beside each other, and the next one always hangs in the shorter row
   notesPage() {
@@ -58,7 +59,7 @@ export class Board extends Card {
   movesPage() {
     const { s, club, wall } = this, o = wall.lists.all; if (!o) return h('ul.diary.wait', { key: 'diary' }); const today = club.day(), l = o.l.filter(t => t.proof && !['rejected', 'deleted'].includes(t.proof.state)), by = new Map(); for (const t of l) { const d = t.proof.date ?? club.day(Date.parse(t.created_at)); by.has(d) ? by.get(d).push(t) : by.set(d, [t]) }
     if (!l.length) return h('div.empty', { key: 'none' }, pin('moved'), h('b', 'Nobody told of a move yet.'), h('span', 'Yours can be the first line in this diary.'))
-    return [...by].sort((a, b) => b[0] < a[0] ? -1 : 1).map(([d, l]) => h('section.came', { key: d }, h('h3.sub', dayName(d, today), h('small', count(l.reduce((n, t) => n + t.proof.minutes, 0), 'minute'))), h('ul.diary', l.map(t => { const p = club.person(t.author.id), mine = club.waiting.some(w => w.thread === t.id); return h('li', { key: t.id }, h('button.went', { onclick: e => mine ? s.show('believe', { thread: t.id }, { from: e.currentTarget }) : s.show('talk', { id: t.id, given: t }, { from: e.currentTarget }) }, head(p, { size: 'l', mood: t.proof.state === 'approved' ? 'joy' : 'happy' }), h('span', h('b', p.me ? 'You' : bdi(p.first)), h('small', did(t.proof.minutes, t.proof.kind))), pin(signOf(t.proof.kind)), mine ? h('span.yes-to', 'Your yes?') : h('span.small-stamp', { class: t.proof.state }, t.proof.state === 'approved' ? icon('yes') : icon('wait')))) }))))
+    return [...by].sort((a, b) => b[0] < a[0] ? -1 : 1).map(([d, l]) => h('section.came', { key: d }, h('h3.sub', dayName(d, today), ' ', h('small', count(l.reduce((n, t) => n + t.proof.minutes, 0), 'minute'))), h('ul.diary', l.map(t => { const p = club.person(t.author.id), mine = club.waiting.some(w => w.thread === t.id); return h('li', { key: t.id }, h('button.went', { onclick: e => mine ? s.show('believe', { thread: t.id }, { from: e.currentTarget }) : s.show('talk', { id: t.id, given: t }, { from: e.currentTarget }) }, head(p, { size: 'l', mood: t.proof.state === 'approved' ? 'joy' : 'happy' }), h('span', h('b', p.me ? 'You' : bdi(p.first)), h('small', did(t.proof.minutes, t.proof.kind))), pin(signOf(t.proof.kind)), mine ? h('span.yes-to', 'Your yes?') : h('span.small-stamp', { class: t.proof.state }, icon(t.proof.state === 'approved' ? 'yes' : 'wait'), h('span.vh', t.proof.state === 'approved' ? 'counts' : 'waits for a yes')))) }))))
       .concat(o.next ? h('button.soft.wide', { key: 'more', onclick: () => wall.load('all', true) }, 'Older ones') : [])
   }
 
@@ -73,7 +74,7 @@ export class Board extends Card {
     for (const n of club.news) out.push({ at: n.at, sign: 'bulb', text: n.title, more: n.body, big: true, ...(/^match:/.test(n.id) && match(n.id.slice(6), n.title)) }); return out.filter(n => n.text).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 60)
   }
   newsPage() {
-    const { s, club } = this, l = this.news_; if (!l.length) return h('div.empty', { key: 'none' }, pin('bulb'), h('b', 'Nothing happened yet.'), h('span', 'Tell the club what you moved, and this page begins with you.'))
+    const { s, club } = this, l = this.news_; if (!l.length) return h('div.empty', { key: 'none' }, pin('bulb'), h('b', 'Nothing happened yet.'), !club.guest && h('span', 'Tell the club what you moved, and this page begins with you.'))
     return h('ol.news', { key: 'news' }, l.map((n, i) => h('li', { key: `${n.at} ${i}`, class: n.big ? 'big-news' : '' }, h('span.news-pin', n.who && !n.big ? head(club.person(n.who), { mood: 'joy' }) : pin(n.sign)), h('div', h('p', { dir: 'auto' }, n.text), n.more && h('div.md', { dir: 'auto' }, grow(markdown(n.more.slice(0, 1200)))), h('small', ago(n.at, club.now)), n.act && h('button.link', { onclick: e => s.show(...n.go, { from: e.currentTarget }) }, n.act)))))
   }
   foot() { const { s, tab } = this; return this.s.link.board && tab === 'notes' ? [h('button.go.wide.tall', { key: 'write', 'data-first': true, onclick: e => s.show('note', {}, { from: e.currentTarget }) }, 'Write something')] : tab === 'moves' ? [h('button.go.wide.tall', { key: 'moved', 'data-first': true, onclick: e => s.show('moved', {}, { from: e.currentTarget }) }, 'I moved')] : [] }
@@ -116,7 +117,7 @@ export class Note extends Card {
   // the first line is what one reads on the wall; whatever is more stands in the note
   async up(b) {
     const { s } = this, text = this.draft.trim(); if (!text) return s.side.querySelector('textarea')?.focus(); const [one, ...more] = text.split('\n'), title = one.length <= 160 ? one : `${one.slice(0, 150).replace(/\s+\S*$/, '')} …`, body = one.length <= 160 ? more.join('\n').trim() : text
-    const r = await s.ask('note', b, () => tries(() => s.link.board.post({ title, body }))); if (!r.ok || r.again) return; this.draft = ''; const t = r.it?.thread ?? r.it; if (t?.id) wallOf(s).add(t); s.sound('stamp'); if (s.stack.length > 1) { s.stack.at(-2).tab = 'notes'; s.back() } else s.show('board', {}, { root: true })
+    const r = await s.ask('note', b, () => tries(() => s.link.board.post({ title, body }))); if (!r.ok || r.again) return; this.draft = ''; const t = r.it?.thread ?? r.it; if (t?.id) wallOf(s).add(t); s.sound('stamp'); if (!this.atop) return s.toast({ sign: 'board', text: 'Your note is on the board.' }); if (s.stack.length > 1) { s.stack.at(-2).tab = 'notes'; s.back() } else s.show('board', {}, { root: true })
     const el = t?.id && s.side?.querySelector('.wall .note'); if (el) move(el, [{ transform: 'translateY(-4rem) scale(1.5) rotate(-6deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { ms: 560 })
   }
 }

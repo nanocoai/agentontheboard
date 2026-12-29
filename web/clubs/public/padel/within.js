@@ -9,6 +9,7 @@ import { squash } from '../engine/light.js'
 import { RIBS } from './build.js'
 import { add, quads } from './lamps.js'
 import { tubes } from './nets.js'
+import { twin } from './shape.js'
 import { mix as lerp, smooth } from '../play/padel.js'
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { PI, atan, max: most, abs: size, sin: si, cos: co } = Math, TAU = PI * 2
 const RX = 5.08, RZ = 10.08, DEEP = 7.6 // the edge of the glass; how far down the keel lies
@@ -22,7 +23,7 @@ export class Within {
   constructor(s) { Object.assign(this, { s, deep: false, since: 9 }); this.burst = uniform(new T.Vector4(0, -90, 0, 9)) }
   build() {
     const { s } = this, { scene, heart, fish, jellies } = s, make = (g, m, name, order = 0) => Object.assign(new T.Mesh(g, m), { name, frustumCulled: false, renderOrder: order })
-    this.group = new T.Group(); this.group.visible = false; const life = this.life = new T.Group(); life.scale.y = s.lagoon.scale.y; life.add(make(fish.mesh.geometry, fish.mesh.material, 'fish near'), make(jellies.shade.geometry, jellies.shade.material, 'jellyfish near', 4))
+    this.group = new T.Group(); this.group.visible = false; const life = this.life = new T.Group(); life.scale.y = s.lagoon.scale.y; life.add(twin(fish.mesh, 'fish near'), twin(jellies.shade, 'jellyfish near'))
     this.group.add(make(this.shell(), this.night(), 'inner skin'), make(this.bones(), this.night(true), 'ribs'), make(new T.PlaneGeometry(RX * 2, RZ * 2).rotateX(PI / 2).translate(0, -0.02, 0), this.roof(), 'glass from below', 2), make(quads(phone ? 5 : 9, { seed: this.seeds(phone ? 5 : 9) }), this.beams(), 'light from above', 3), make(quads(phone ? 60 : 120, { seed: this.seeds(phone ? 60 : 120) }), this.bubbles(), 'bubbles', 5), life); scene.add(this.group)
     s.stands = { ...s.stands, heart: () => { const { x, y, z } = heart.at.value; return { wide: [[x - 1.55, y - 1.9, z + 4.9], [x, y + 0.06, z], 42], tall: [[x - 1.0, y - 1.9, z + 4.9], [x, y + 0.06, z], 42], fits: [1.05, 0.98], least: [1, 1], dive: true } } }; return this
   }
@@ -75,7 +76,7 @@ export class Within {
   beams() {
     const m = new T.NodeMaterial(); Object.assign(m, add, { side: T.DoubleSide }); const S = attribute('seed', 'vec4'), Q = varying(positionGeometry.xy), { sea, court } = this.s, t = court.time, foot = vec3(S.x.sub(0.5).mul(8.6), 0, S.y.sub(0.5).mul(17).sub(1.5)), lean = vec3(0.12, 0, 0.2)
     m.vertexNode = Fn(() => { const y = positionGeometry.y.mul(0.5).sub(0.5).mul(S.z.mul(2.5).add(4.6)), p = foot.add(vec3(0, y, 0)).add(lean.mul(y)).toVar(), side = normalize(cross(vec3(0, 1, 0), cameraPosition.sub(p))); return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(p.add(side.mul(positionGeometry.x).mul(S.w.mul(0.7).add(0.6))), 1))) })(); const live = varying(sin(t.mul(S.w.mul(0.3).add(0.25)).add(S.x.mul(30))).mul(0.4).add(0.6)), id = varying(S.x)
-    m.fragmentNode = Fn(() => { const k = abs(Q.x).oneMinus().max(0), thread = texture(sea.pattern, vec2(Q.x.mul(0.21).add(id.mul(7)), t.mul(0.013).add(id))).b, high = Q.y.mul(0.5).add(0.5); return vec4(squash(vec3(0.07, 0.42, 0.52).mul(k.mul(k)).mul(pow(high, 1.7)).mul(smoothstep(1, 0.9, high)).mul(thread.mul(0.9).add(0.2)).mul(live).mul(0.36).mul(this.lift)), 0) })(); return m
+    m.fragmentNode = Fn(() => { const k = abs(Q.x).oneMinus().max(0), thread = texture(sea.pattern, vec2(Q.x.mul(0.21).add(id.mul(7)), t.mul(0.013).add(id))).b, high = Q.y.mul(0.5).add(0.5).max(0) /* at its very edge it can be less than nothing, and a power of that is no number: black spots in WebGL */; return vec4(squash(vec3(0.07, 0.42, 0.52).mul(k.mul(k)).mul(pow(high, 1.7)).mul(smoothstep(1, 0.9, high)).mul(thread.mul(0.9).add(0.2)).mul(live).mul(0.36).mul(this.lift)), 0) })(); return m
   }
   // bubbles: some rise all the time; a crowd of them where the eye came through
   bubbles() {

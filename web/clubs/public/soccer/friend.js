@@ -8,13 +8,15 @@ import { rowH, rowW } from './build.js'
 import { castOf } from './dress.js'
 import { Walk } from './walk.js'
 const { PI, abs, atan2, cos, exp, floor, hypot, max, min, random, sin } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => min(b, max(a, x)), ease = x => { const t = clamp(x); return t * t * (3 - 2 * t) }, wrap = a => atan2(sin(a), cos(a)), pick = l => l[floor(random() * l.length)], between = (a, b) => a + random() * (b - a)
-const A = V(), B = V(), UP = [0.9, 0.62, 0.24], UPWARDS = V(0, 1)
+const A = V(), B = V(), UP = [0.9, 0.62, 0.24]
+// what flies up from the ground when somebody slides over it on the knees
 export class Friend {
   constructor(home, person) {
     const { stage } = home; this.home = home; this.person = person; this.id = person.id; this.me = person.me; const cast = castOf(person); this.body = new Body(stage.kit, cast); this.walk = new Walk(this.body); this.p = this.walk.p; this.aim = V(0, -10, 0); this.body.aim = this.aim; this.t = 0; this.next = between(2, 6); this.lamp = 0; this.seat = null; this.seed = random() * 9; home.group.add(this.body.frame); this.state = 'dream'; this.here = false; this.likes = 0.4 + ((this.id.length * 7 + (this.id.codePointAt(0) ?? 0) * 13) % 10) / 10 * 3.6
   }
   dress() { const { person, home } = this, key = JSON.stringify([person.worn, person.colour]); if (key === this.wears) return; this.wears = key; home.stage.dress.wear(this.body, this.tried ?? person.worn, { team: home.stage.teams.all[home.stage.teams.of(person) ?? 0] }) }
-  gone() { this.drop(); this.body.frame.removeFromParent() }
+  // Not shown any more. Nothing of them stays behind: a page is open for a day, and in a large club people come and go all the time
+  gone() { const { body, home: { stage } } = this, { all } = body.kit, i = all.indexOf(body.b); this.here = false; this.rise(); this.drop(); this.move?.end(); this.move = null; stage.dress.bare(body); body.frame.removeFromParent(); if (i >= 0) all.splice(i, 1) }
   drop() { this.p.foot = this.p.hands = null }
   // ---- where they are when the page opens
   settle(here) { this.here = here; if (here) { this.state = 'stand'; this.fresh = true } else { this.state = 'dream'; this.home.seat(this); this.walk.put(...this.bench); this.lamp = 1 } }
@@ -37,11 +39,14 @@ export class Friend {
   meet() { if (this.here) return this.wave(null, 1.7); if (this.state === 'dream') { this.stir = 1.6; this.home.stage.sound?.pop?.({ loud: 0.06, hz: 340 }) } }
   // what I try on in the shop; null: my own things again
   try(id) { this.tried = id ? { ...this.person.worn, [this.home.stage.club.thing(id)?.slot ?? 'hat']: id } : null; this.wears = ''; this.dress() }
-  celebrate(move) { const { moves } = this.home.stage.dress, { body } = this; if (!moves || !move || !this.here || this.state !== 'stand') return false; this.rise(); this.drop(); this.doing = null; this.move?.end(); this.move = moves.celebrate(body.b, move, { up: UPWARDS, room: 2.2, ground: (p, up) => body.onto(p, up) }); return true }
+  celebrate(move) { const { dress } = this.home.stage; if (!dress.moves || !move || !this.here || !['stand', 'shop'].includes(this.state)) return false; this.rise(); this.drop(); this.doing = null; this.move?.end(); this.move = dress.celebrate(this.body, move, this.state === 'shop' ? 2.2 : 1.2); return true }
+  // in front of the shop, and home again with one leap
+  shopping(dt) { this.home.stage.shop.guest(this, dt) }
+  homewards() { if (this.walk.leap) { this.p.clip = 'airplane'; return } this.walk.landed = false; this.land(); this.do('stand'); this.say('wave', 1.2) }
   // ---- every frame
   update(dt, quiet) {
     const { walk, p, body, home } = this, { S, stage } = home; this.t += dt; p.clip = null; p.once = p.loose = false; p.when = undefined; p.turn = null; p.mien = null; p.act = 'run'; p.wide = 1; p.blind = false; p.low = 0; p.soon = 9; p.slow = 10; p.free = !!this.move; walk.back = false; walk.tall = HIP
-    const seated = stage.act?.seated(this.id); body.show(!seated); if (seated) { this.away = true; return } if (this.away) { this.away = false; if (this.here && this.state !== 'watch') this.back() }
+    const seated = stage.act?.seated(this.id, this.me); body.show(!seated); if (seated) { this.away = true; return } if (this.away) { this.away = false; if (this.here && this.state !== 'watch') this.back() }
     // a game is on: who is here and does not play sits down in the first row and looks on
     if (!quiet && this.here && !['watch', 'sit down'].includes(this.state)) { this.drop(); this.do('sit down'); walk.to(home.seat(this).a, S * 9.7, 5) } else if (quiet && this.here && this.state === 'watch') this.come()
     if (this.later && (this.later.t -= dt) <= 0) { const { go } = this.later; this.later = null; go() }
@@ -93,8 +98,8 @@ export class Friend {
   begin() { const k = random(); this.next = between(5, 12); this.p.foot = null; if (k < 0.36) return this.start('stretch'); if (k < 0.62 && ![...this.home.friends.values()].some(f => f.play?.kind === 'lie')) return this.start('lie'); if (k < 0.78) return this.say('dance', between(2.4, 4)); if (k < 0.9) return this.say('talk', 2.4, { to: pick([...this.home.friends.values()].filter(f => f !== this && f.here))?.id }); this.say('wave', 1.5) }
   start(kind) { this.play = { kind, t: 0, n: 0, long: between(7, 16) }; this.p.at = 0; this.p.foot = this.p.hands = null; return true }
   stop() { if (this.play?.kind === 'lie') this.body.dip.v += 1; this.play = null; this.drop(); this.next = between(2, 5) }
-  // my own robot: it looks where the pointer is; when nobody has touched anything for a while it plays with the others
-  mine(dt) { const { p, home } = this; p.clip = 'idle'; p.foot = p.hands = null; this.face(0.18); this.gaze(home.idle < 5 ? home.point : this.eye(), dt, home.idle < 5 ? 9 : 3) }
+  // my own robot: it looks where the pointer is, or after the small gardeners; when nobody has touched anything for a while it plays with the others. Whoever has just come back sees its face
+  mine(dt) { const { p, home } = this, { glad, idle } = home; p.clip = 'idle'; p.foot = p.hands = null; this.face(0.18); this.gaze(glad ? this.eye() : idle < 5 ? home.point : home.stage.garden?.mowers?.star ?? this.eye(), dt, glad || idle < 5 ? 9 : 3) }
   // the ball of all of them: who gets it meets it with the foot or the head, the others follow it with their eyes
   touch(dt, r) {
     const { p, body, walk } = this, h = r.part(this), mine = r.to === this || r.from === this, wide = body.player ? 0.2 : 0.27, deep = body.player ? 0.4 : max(0.46, 0.16 - body.L.back), x = body.player ? 0.36 : body.L.thick + 0.32; p.clip = 'idle'; p.wide = 1.12; p.mien = mine ? 'focus' : null; p.soon = 14; walk.back = true; if (mine) this.gaze(r.ball.at, dt, 14); else { this.eye(); this.gaze(B.copy(r.ball.at).lerp(A, this.me ? 0.6 : 0.3), dt, 6) }
@@ -121,4 +126,4 @@ export class Friend {
   // the lamp: a warm light that stands over the head and drifts a little
   light(l) { if (this.lamp < 0.02 || !this.body.frame.visible) return; const { body, home } = this, t = home.time * 0.7 + this.seed * 3; A.copy(body.c).addScaledVector(body.u, 1.02 + 0.05 * sin(t)).addScaledVector(body.x, 0.09 * sin(t * 0.6)).addScaledVector(body.f, 0.1); const b = 0.82 + 0.18 * sin(home.time * 1.15 + this.seed); l.one(A, 0.42, UP, this.lamp * 0.62 * b); l.one(A, 0.1, [1.6, 1.25, 0.8], this.lamp * b) }
 }
-const STATES = { dream: 'dream', wake: 'wake', bye: 'bye', stand: 'stand', go: 'go', watch: 'watch', 'sit down': 'down', count: 'count', float: 'aloft' }
+const STATES = { dream: 'dream', wake: 'wake', bye: 'bye', stand: 'stand', go: 'go', watch: 'watch', 'sit down': 'down', count: 'count', float: 'aloft', shop: 'shopping', back: 'homewards' }

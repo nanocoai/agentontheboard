@@ -2,7 +2,7 @@
 // The two goals: white arches across the pitch with a line of light in them, and one net in the middle that shines a little. It
 // gives when a ball flies in, stretches far, swings back; robots who run through it leave it trembling.
 import * as T from 'three/webgpu'
-import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cross, dot, float, length, max, min, mix, normalize, positionGeometry, positionWorld, screenSize, smoothstep, sqrt, step, texture, varying, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cross, float, length, max, min, mix, normalize, positionGeometry, positionWorld, screenSize, smoothstep, sqrt, step, texture, varying, vec2, vec3 } from 'three/tsl'
 import { uniform } from '../engine/uniform.js'
 import { phone } from '../engine/load.js'
 import { MOVES } from '../engine/light.js'
@@ -27,7 +27,7 @@ export class Goals {
     const a = new T.Mesh(g, m2); a.name = 'arches'; a.castShadow = true; a.layers.enable(MOVES); a.frustumCulled = false; this.group.add(a)
   }
   net() {
-    const { light } = this.stage, A = [], B = [], idx = [], quad = [0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0], add = (g, w0, h0, w1, h1, main) => { A.push(w0, h0, g, main); B.push(w1, h1) }, gap = phone ? 0.36 : 0.24, cut = phone ? 9 : 16
+    const { light } = this.stage, A = [], B = [], quad = [0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0], add = (g, w0, h0, w1, h1, main) => { A.push(w0, h0, g, main); B.push(w1, h1) }, gap = phone ? 0.36 : 0.24, cut = phone ? 9 : 16
     for (const g of [0, 1]) { for (let w = -WIDE + gap * 0.5; w < WIDE - 0.05; w += gap) { const t = top(w), n = Math.max(2, Math.ceil(t / HIGH * cut * 0.6)); for (let i = 0; i < n; i++) add(g, w, t * i / n, w, t * (i + 1) / n, 0) } for (let h = gap * 0.6; h < HIGH - 0.05; h += gap) { const s = side(h), n = cut * 2; for (let i = 0; i < n; i++) add(g, -s + 2 * s * i / n, h, -s + 2 * s * (i + 1) / n, h, 1) } }
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(quad, 3)); g.setIndex([0, 2, 1, 1, 2, 3]); g.setAttribute('one', new T.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('two', new T.InstancedBufferAttribute(new Float32Array(B), 2)); g.instanceCount = A.length / 4
     this.tex = new T.DataTexture(new Uint16Array(NW * NH * 2 * 4), NW, NH * 2, T.RGBAFormat, T.HalfFloatType); Object.assign(this.tex, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, needsUpdate: true })

@@ -4,7 +4,7 @@
 // the axis that takes the colour of whoever scores. The station turns under the sun, always: its pool of light wanders round the
 // ring, the floodlights go out in front of it and come on again behind it.
 import * as T from 'three/webgpu'
-import { Fn, If, abs, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, inverseSqrt, length, max, min, mix, normalize, positionWorld, pow, select, sign, sin, smoothstep, sqrt, step, texture, texture3D, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, abs, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, inverseSqrt, length, max, min, mix, normalize, positionWorld, pow, select, sign, sin, smoothstep, step, texture, texture3D, varying, vec2, vec3 } from 'three/tsl'
 import { uniform } from '../engine/uniform.js'
 import { phone } from '../engine/load.js'
 import { skins, traced } from '../engine/built.js'
@@ -16,7 +16,7 @@ export const ringAt = P => { const r = length(P.xy).max(0.01), n = P.xy.div(r); 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 export const KEY = [1.75, 1.36, 0.9] // what a white floor shows under the lamp of the night
-const PARTS = ['sky', 'sun', 'floods', 'warm', 'heart'], COLS = 2, GOLD = [5.0, 3.72, 2.15] // GOLD: the sun as the eye sees it, a little whiter than what it throws around; COLS: so many slices of the air are mixed anew in every frame
+const PARTS = ['sky', 'sun', 'floods', 'warm', 'heart'], COLS = 2, GOLD = [5.0, 3.72, 2.15], DAWN = [6.6, 4.0, 1.75] // GOLD: the sun as the eye sees it, a little whiter than what it throws around; DAWN: early in the morning; COLS: so many slices of the air are mixed anew in every frame
 
 export class World {
   constructor(stage, made) {
@@ -59,7 +59,7 @@ export class World {
     this.airParts = Array.from({ length: K }, () => new Float32Array(N * 3)); for (let y = 0; y < n[1]; y++) for (let z = 0; z < n[2]; z++) for (let x = 0; x < n[0]; x++) for (let d = 0; d < 6; d++) for (let k = 0; k < K; k++) { const b = ((z * n[1] * 6 + y + d * n[1]) * n[0] + x) * 3, a = ((((y * n[2] + z) * n[0] + x) * 6 + d) * K + k) * 4; for (let c = 0; c < 3; c++) this.airParts[k][b + c] = from ? (from[a + c] / 255) ** 2 * this.tops[k] : 0.12 }
     const t = this.airTexture = new T.Data3DTexture(new Uint16Array(N * 4), n[0], n[1] * 6, n[2]); Object.assign(t, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); this.airGrid = g
     // what the sun throws around, by itself: it is turned, not mixed
-    const own = new Uint8Array(N * 4), top = this.tops[1]; for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) own[i * 4 + c] = Math.round(Math.sqrt(Math.min(1, this.airParts[1][i * 3 + c] / top)) * 255); const u = this.sunTexture = new T.Data3DTexture(own, n[0], n[1] * 6, n[2]); Object.assign(u, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, unpackAlignment: 1, needsUpdate: true })
+    const own = new Uint8Array(N * 4), top = this.tops[1]; for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) own[i * 4 + c] = Math.round(Math.sqrt(Math.min(1, this.airParts[1][i * 3 + c] / top)) * 255); const u = new T.Data3DTexture(own, n[0], n[1] * 6, n[2]); Object.assign(u, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, unpackAlignment: 1, needsUpdate: true })
     const { light } = this.stage; light.air = (P, N) => { const q = ringAt(P); return this.look(t, q, P, N, float(0)).add(this.beat(q, N)).mul(light.fill) }; this.sunAir = (P, N) => { const q = ringAt(P), c = this.look(u, q, P, N, this.shift, true); return c.mul(top).mul(this.w.sun) }
   }
   look(t, q, P, N, shift, square = false) {
@@ -78,14 +78,12 @@ export class World {
   remix() { this.slices(0, this.airGrid.n[0]); this.airTexture.needsUpdate = true; this.next = 0 }
   // the sun stands highest over the angle `noon`; share: how strong
   sun(noon, share = 1) {
-    const { light } = this.stage; this.noon = noon; this.share = share; this.gold.value.set(Math.sin(noon), -Math.cos(noon)); this.shift.value = (noon - this.first) / TAU; light.sunFrom(sunTo(noon), GOLD, share, [0, 0, 0]); this.w.sun.value = share
+    const { light } = this.stage; this.noon = noon; this.share = share; this.gold.value.set(Math.sin(noon), -Math.cos(noon)); this.shift.value = (noon - this.first) / TAU; const d = this.dawn ?? 0; light.sunFrom(sunTo(noon), GOLD.map((v, i) => v + (DAWN[i] - v) * d), share, [0, 0, 0]); this.w.sun.value = share
   }
   update(dt, noon) {
     this.time.value += dt; this.sun(noon, this.share ?? 1); const n = this.airGrid.n[0]; this.slices(this.next, COLS); this.next += COLS; if (this.next >= n) { this.next = 0; this.airTexture.needsUpdate = true }
     this.flash.value.multiplyScalar(Math.exp(-dt * 1.7)); this.heart.value.copy(this.calm).add(this.flash.value); { const c = this.calm, l = (c.x * 0.3 + c.y * 0.6 + c.z * 0.1) * 0.7; this.hush.value.set(c.x * 0.3 + l, c.y * 0.3 + l, c.z * 0.3 + l) }
   }
-  // 0 in the night, 1 where the sun is
-  goldAt(P) { return dot(P.xy.div(length(P.xy).max(0.01)), this.gold) }
   // the lamps of the night: out where the sun is, on again a few steps behind its edge
   lampShare(P) { return mix(1, this.lampDay, smoothstep(6.5, -0.5, this.past(P)[0])) }
   // the light of a corner: four parts of its own, and what the sun throws around, taken from the air
@@ -98,7 +96,7 @@ export class World {
   }
 
   // ---- shell, wood, steel, rubber: picture and relief of the kind, traced light, live sun
-  solid(hull = false) {
+  solid() {
     const { light } = this.stage, m = new T.NodeMaterial(), { pictures } = this; m.shadowSide = T.DoubleSide
     const tint = varying(attribute('tint', 'vec4')), surf = varying(attribute('surf', 'vec4')), Ng = varying(attribute('normal', 'vec4').xyz), E0 = varying(this.traced().mul(mix(1, this.low(ringAt(positionWorld).h), step(11.3, abs(positionWorld.z))))), open = varying(attribute('bake0', 'vec4').a), at = varying(attribute('uv', 'vec2'))
     m.fragmentNode = Fn(() => {
@@ -123,7 +121,7 @@ export class World {
     this.names(); const { light } = this.stage, m = new T.NodeMaterial(), Ng = varying(attribute('normal', 'vec4').xyz), E = varying(this.traced()), at = varying(attribute('uv', 'vec2'))
     const dice = p => fract(sin(dot(p, vec2(12.9898, 78.233))).mul(43758.5453))
     m.fragmentNode = Fn(() => {
-      const P = positionWorld, N0 = normalize(Ng), big = at.mul(vec2(120, 26)), row = floor(big.y), q = vec2(big.x.add(floor(row.mul(0.5)).mul(0.5)), big.y), cell = floor(q), f = fract(q), wide = fwidth(q).max(0.0001), half = dice(cell.add(3.7)).greaterThan(0.62), f2 = fract(vec2(f.x.mul(2), f.y)), g = mix(f, f2, half.select ? half.select(1, 0) : 0), e = min(f, f.oneMinus()), seam = smoothstep(vec2(0.012), vec2(0.012).add(wide.mul(1.5)), e), line = seam.x.mul(seam.y), n = dice(cell.add(floor(f.x.mul(2)).mul(half.select ? half.select(17, 0) : 0)))
+      const P = positionWorld, N0 = normalize(Ng), big = at.mul(vec2(120, 26)), row = floor(big.y), q = vec2(big.x.add(floor(row.mul(0.5)).mul(0.5)), big.y), cell = floor(q), f = fract(q), wide = fwidth(q).max(0.0001), half = dice(cell.add(3.7)).greaterThan(0.62), e = min(f, f.oneMinus()), seam = smoothstep(vec2(0.012), vec2(0.012).add(wide.mul(1.5)), e), line = seam.x.mul(seam.y), n = dice(cell.add(floor(f.x.mul(2)).mul(half.select ? half.select(17, 0) : 0)))
       const tone = mix(0.55, 0.78, n), paint = mix(vec3(0.05, 0.055, 0.06), vec3(tone, tone.mul(1.0), tone.mul(1.01)), line).toVar(), port = step(0.86, dice(cell.add(9.1))).mul(smoothstep(0.02, 0.06, f.x.sub(0.2))).mul(smoothstep(0.02, 0.06, float(0.8).sub(f.x))).mul(smoothstep(0.03, 0.09, f.y.sub(0.36))).mul(smoothstep(0.03, 0.09, float(0.64).sub(f.y))), bars = step(0.12, fract(f.x.mul(9)))
       // a broad stripe in the colour of the side, and the name of the club
       const own = P.z.greaterThan(0), v = select(own, at.y, at.y.oneMinus()), hue = select(own, mural[0][1].mul(0.9), mural[1][1].mul(0.8)), wv = fwidth(v).max(0.0001), stripe = smoothstep(wv.negate(), wv, float(0.011).sub(abs(v.sub(0.255)))).add(smoothstep(wv.negate(), wv, float(0.0035).sub(abs(v.sub(0.274)))))

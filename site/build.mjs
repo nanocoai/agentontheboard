@@ -116,6 +116,7 @@ function values(cfg, preview) {
     film: {},
   };
   for (const f of FILMS) if (!f.worlds || cfg.worlds) v.film[f.name] = film(f);   // {{{film.hero}}}
+  v.whole = cfg.worlds ? whole() : '';           // {{{whole}}}: the link to the film with sound, {{#if whole}}: when there is one
   v.deploy_buttons = deployButtons(cfg, doc);
   for (const p of PLATFORMS) {
     v[`status_${p.id}`] = cfg.downloads[p.id]
@@ -175,6 +176,29 @@ function film(f) {
     + `<img src="${file('.jpg')}" alt="" width="${f.w}" height="${f.h}" decoding="async"${f.first ? ' fetchpriority="high"' : ' loading="lazy"'}></picture>`;
   const sources = `<source src="${file('.webm')}" type='${webmType(join(SRC, 'media', folder, `${f.name}.webm`))}'><source src="${file('.mp4')}" type="video/mp4">`;
   return `<div class="film">${still}<video muted${f.once ? '' : ' loop'} playsinline preload="none" width="${f.w}" height="${f.h}"${f.once ? '' : ' data-autoplay'}${f.tall ? ` data-tall="${windows}"` : ''} aria-label="${esc(f.label)}">${sources}</video></div>`;
+}
+
+// The film with sound: all the worlds one after another. It is too big for the repository: web/clubs/tools/films/whole.sh
+// makes it and puts it into site/film, which git leaves alone, and without it the page has no link to it. The link is one
+// to the file: site.js shows it over the page (the upright cut in a window that is taller than wide), and nothing of it
+// loads before somebody asks for it. Its first picture is the launch's.
+const FILM = join(HERE, 'film'), WHOLE = ['whole.webm', 'whole.mp4', 'whole-tall.webm', 'whole-tall.mp4'];
+function whole() {
+  const missing = WHOLE.filter((f) => !existsSync(join(FILM, f)));
+  if (missing.length === WHOLE.length) return '';
+  if (missing.length) throw new Error(`site/film/${missing[0]} is missing (web/clubs/tools/films/whole.sh cut, and cut tall)`);
+  const secs = Math.round(mp4Seconds(join(FILM, 'whole.mp4'))), long = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  return `<a id="watch" href="film/whole.mp4" data-webm="film/whole.webm" data-type='${webmType(join(FILM, 'whole.webm'))}' data-tall="${UPRIGHT}" data-poster="media/films/launch.webp">`
+    + `${icon('play')}Watch the film <span>${long}, with sound</span></a>`;
+}
+
+// How long an MP4 is, from its header (mvhd: its clock's ticks in a second, and how many of them it lasts).
+function mp4Seconds(file) {
+  const fd = openSync(file, 'r'), head = Buffer.alloc(65536), n = readSync(fd, head, 0, head.length, 0), i = head.subarray(0, n).indexOf('mvhd');
+  closeSync(fd);
+  if (i < 0) throw new Error(`${file}: its header is not at the beginning (ffmpeg -movflags +faststart)`);
+  const at = i + (head[i + 4] === 1 ? 24 : 16);
+  return (head[i + 4] === 1 ? Number(head.readBigUInt64BE(at + 4)) : head.readUInt32BE(at + 4)) / head.readUInt32BE(at);
 }
 
 // The WebM's codec, read from its header, so a browser that cannot play it goes straight to the MP4.
@@ -300,6 +324,7 @@ async function build(cfg, dist, preview, { alone = false } = {}) {
     if (e.isFile() && e.name.endsWith('.html')) writeFileSync(join(dist, e.name), render(readFileSync(from, 'utf8'), v));
     else cpSync(from, join(dist, e.name), { recursive: true, filter: keep });
   }
+  if (v.whole) for (const f of WHOLE) cpSync(join(FILM, f), join(dist, 'film', f));
   if (!alone) hostRules(dist, { tower: await tower(cfg, dist), clubs: cfg.worlds ? await clubs(cfg, dist) : null });
   const listed = Boolean(cfg.site_url && cfg.listed);
   writeFileSync(join(dist, 'robots.txt'), listed
@@ -324,6 +349,7 @@ async function build(cfg, dist, preview, { alone = false } = {}) {
   if (!cfg.hosting) console.log('"hosting" is false: the page has no steps to host an office, and no deploy buttons (set it to true at launch)');
   if (!cfg.worlds) console.log('"worlds" is false: the page has no clubs (set it to true to show them)');
   else if (!cfg.worlds_open) console.log('"worlds_open" is false: the clubs are "By invitation for now", and nothing links the hub (set it to true, with worlds_hub, the hub\'s address, when everyone may sign in there)');
+  if (cfg.worlds && !v.whole) console.log('site/film is empty: the page has no "Watch the film" (web/clubs/tools/films/whole.sh makes it)');
   if (!cfg.worlds && cfg.worlds_open) console.log('"worlds_open" is true, but "worlds" is false: the page links no hub');
   if (!cfg.install_guide) console.log('"install_guide" is false: nothing on opening the apps the first time (docs/install-apps.md has the words)');
   else if (!cfg.downloads.mac || !cfg.downloads.windows) {

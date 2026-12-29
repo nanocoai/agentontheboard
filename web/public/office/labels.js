@@ -22,8 +22,9 @@ export class Labels {
     const X = this.X = uniform(new T.Vector3(1, 0, 0)), Y = this.Y = uniform(new T.Vector3(0, 1, 0)), p = positionGeometry, a = attribute('s0', 'vec4'), k = attribute('s1', 'vec4'), o = attribute('s2', 'vec4'), P0 = a.xyz.add(X.mul(p.x.mul(k.z).mul(k.w).mul(CW / CH).add(o.x))).add(Y.mul(p.y.mul(k.w).add(o.y))), away = length(a.xyz.sub(cameraPosition)), closer = float(1).sub(away.mul(0.3).min(o.z).div(away.max(0.1))), P = cameraPosition.add(P0.sub(cameraPosition).mul(closer)), real = varying(length(P0.sub(cameraPosition))), at = varying(vec2(k.x.add(p.x.mul(k.z).add(0.5).div(COLS)), k.y.add(p.y.oneMinus().sub(0.5).div(ROWS)))), much = varying(a.w), seen = () => texture(sheet, at).bias(-0.35)
     const mesh = (order, more, f) => { const m = new T.NodeMaterial(); Object.assign(m, { transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, blending: T.CustomBlending, ...more }); m.positionNode = P; m.fragmentNode = f(); const q = new T.Mesh(g, m); q.frustumCulled = false; q.renderOrder = order; q.visible = false; q.name = 'signs'; stage.scene.add(q); return q }
     this.meshes = [mesh(24, { blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }, () => Fn(() => { const c = seen(), a = c.a.mul(much); return vec4(squash(c.rgb.mul(1.5)).mul(a), a) })()),
-      // the same once more, only for how far away it is: else the lens would blur a sign as much as what stands behind it
-      mesh(25, { blendSrc: T.ZeroFactor, blendDst: T.OneFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.ZeroFactor }, () => Fn(() => { seen().a.mul(much).lessThan(0.35).discard(); return vec4(vec3(0), real.add(1)) })())]
+      // the same once more, only for how far away it is: else the lens would blur a sign as much as what stands behind it. A sign that
+      // hangs nearer than what the eye looks at is sharp, too: one wants to read it
+      mesh(25, { blendSrc: T.ZeroFactor, blendDst: T.OneFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.ZeroFactor }, () => Fn(() => { seen().a.mul(much).lessThan(0.35).discard(); return vec4(vec3(0), real.max(stage.picture.focus).add(1)) })())]
     void smoothstep; void step
   }
   cell(key, draw) {

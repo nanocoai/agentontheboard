@@ -25,7 +25,7 @@ export class Shop extends Card {
     this.pick = t?.id ?? this.tempt(); this.hold = new Hold({ sound: n => s.sound(n), tell: t => s.say(t), done: () => this.buy(), twice: 'Press again to buy it' })
   }
   get title() { return 'Shop' } get sign() { return 'shop' }
-  tabs() { return this.club.shop.tabs } extra() { return h('span.price.purse', coin(), roll(this.club.purse.coins)) }
+  tabs() { return this.club.shop.tabs } extra() { return this.club.guest ? null : h('span.price.purse', coin(), roll(this.club.purse.coins)) }
   get rows() { const l = this.club.shop.things.filter(t => t.tab === this.tab), out = []; for (let i = 0; i < l.length; i += 3) out.push(l.slice(i, i + 3)); return out }
   get thing() { return this.club.thing(this.pick) }
   // what one would like most, on the first two shelves: the finest thing one can have now, else the next one to get
@@ -34,6 +34,7 @@ export class Shop extends Card {
   close() { this.place.try?.(null) }
   turned() { Shop.last = this.tab; this.pick = this.tempt(); this.wearing() }
   again(data) { const t = this.club.thing(data.id); if (t) { this.tab = t.tab; this.choose(t) } }
+  focus(el) { return this.s.input === 'touch' ? null : el.querySelector('.thing.on') }
   drawn(el) { if (this.first !== this.pick) { this.first = this.pick; this.near(el.querySelector('.thing.on')) } }
   // its shelf stands where one sees all of it
   near(b) { const box = this.s.body, row = b?.closest('.shelf'); if (!row || !box) return; const top = row.offsetTop - 14, low = row.offsetTop + row.offsetHeight + 22 - box.clientHeight, to = top < box.scrollTop ? top : low > box.scrollTop ? low : null; if (to !== null) box.scrollTo({ top: to, behavior: calm() ? 'instant' : 'smooth' }) }
@@ -48,16 +49,16 @@ export class Shop extends Card {
       h('span.slip', { class: t.own ? t.on ? 'worn' : 'mine' : t.can === 'level' || t.can === 'locked' ? 'shut' : '' }, t.own ? t.on ? isTrophy(t) ? 'Shown' : 'On' : 'Yours' : t.can === 'level' || t.can === 'locked' ? [pin('lock'), t.level > 1 ? `Level ${num(t.level)}` : 'Later'] : [coin(), num(t.price)]))
   }
 
-  // ---- the counter
+  // ---- the counter. A guest looks at everything, and reads how one comes to it here
   foot() {
-    const { club, thing: t } = this; if (!t) return [h('p.foot-say', { key: 'say' }, 'The shelves are being filled. Come back a little later.')]; const { purse, sport } = club, level = club.office.levels?.[t.level - 1]
-    const say = { mine: t.on ? isTrophy(t) ? 'It stands on your shelf.' : isMove(t) ? 'You do this when you win.' : 'You have it on.' : 'It is yours.', buy: `You keep ${count(purse.coins - t.price, 'coin')}.`, poor: away(t.need, sport), level: `Opens at level ${num(t.level)}${level ? `, ${level.name}` : ''}. ${level ? `${count(Math.max(1, level.xp - purse.xp), 'more minute')} to go.` : ''}`, locked: t.why ?? 'Not open yet.' }[t.can], share = t.can === 'poor' ? purse.coins / t.price : t.can === 'level' && level ? purse.xp / level.xp : null
+    const { club, thing: t } = this; if (!t) return [h('p.foot-say', { key: 'say' }, 'The shelves are being filled. Come back a little later.')]; const { purse } = club, level = club.office.levels?.[t.level - 1]
+    const say = club.guest ? t.can === 'level' && level ? `Opens at level ${num(t.level)}, ${level.name}.` : t.can === 'locked' ? t.why ?? 'Not open yet.' : 'Moving pays for it.' : { mine: t.on ? isTrophy(t) ? 'It stands on your shelf.' : isMove(t) ? 'You do this when you win.' : 'You have it on.' : 'It is yours.', buy: `You keep ${count(purse.coins - t.price, 'coin')}.`, poor: away(t.need, club), level: `Opens at level ${num(t.level)}${level ? `, ${level.name}` : ''}. ${level ? `${num(Math.max(1, level.xp - purse.xp))} XP to go.` : ''}`, locked: t.why ?? 'Not open yet.' }[t.can], share = club.guest ? null : t.can === 'poor' ? purse.coins / t.price : t.can === 'level' && level ? purse.xp / level.xp : null
     return [h('div.counter', { key: 'counter', class: t.rarity }, h('span.rarity', { key: 'r' }, h('i.gem'), RARE[t.rarity] ?? t.rarity), h('h3.big', { key: `n ${t.id}` }, t.name), h('p.dim', { key: 'p' }, say), share !== null && h('span.lanes', { key: 'l', role: 'img', 'aria-label': `${num(Math.floor(share * 100))} percent of the way` }, h('i', { style: { width: `${Math.max(3, Math.min(100, share * 100)).toFixed(1)}%` } }))),
       h('div.deeds', { key: 'deeds' }, this.deeds(t))]
   }
   deeds(t) {
     const { s } = this, again = isMove(t) ? h('button.soft.tall', { key: 'show', onclick: () => this.place.celebrate?.(t.id) }, 'Show it') : null
-    if (t.can === 'buy') return [again, live(this.hold.say('Hold to buy', h('span.price', coin(), num(t.price))))]
+    if (this.club.guest) return [again]; if (t.can === 'buy') return [again, live(this.hold.say('Hold to buy', h('span.price', coin(), num(t.price))))]
     if (t.own) return [again, h(t.on ? 'button.soft.wide.tall' : 'button.go.wide.tall', { key: t.on ? 'off' : 'on', onclick: e => this.wear(t, !t.on, e.currentTarget) }, h('span', t.on ? isTrophy(t) ? 'Put it away' : isMove(t) ? 'Without a move' : 'Take it off' : isTrophy(t) ? 'Put it on the shelf' : isMove(t) ? 'My victory move' : 'Put it on'))]
     // no coins yet: the way to them is to move
     return [again, h('button.go.wide.tall', { key: 'moved', onclick: e => s.show('moved', {}, { root: true, from: e.currentTarget }) }, 'I moved')]
@@ -67,7 +68,7 @@ export class Shop extends Card {
     const { s, club, thing: t } = this, { el } = this.hold; if (!t || t.can !== 'buy') return; const side = s.side, from = s.hud.el.querySelector('.me .coin') ?? side?.querySelector('.purse'), spot = side?.querySelector('.thing.on .pic')
     const r = await s.ask(`buy ${t.id}`, el, () => club.buy(t.id), { more: { need: t.need, level: t.level } }); if (!r.ok || r.again) return
     // the coins go to the shop, the thing jumps off its shelf, and it is on at once: one has seen it on oneself already
-    s.sound('buy'); fly(s.fx, s.upright ? side?.querySelector('.purse') : from, spot, Math.min(10, 3 + t.price / 25), { land: i => { if (i % 2 === 0) s.sound('tick') } }).then(() => { burst(s.fx, spot, 18, 110); bump(spot, 1.6) }); s.say(`${t.name} is yours.`)
+    s.sound('buy'); if (this.atop) fly(s.fx, s.upright ? side?.querySelector('.purse') : from, spot, Math.min(10, 3 + t.price / 25), { land: i => { if (i % 2 === 0) s.sound('tick') } }).then(() => { burst(s.fx, spot, 18, 110); bump(spot, 1.6) }); s.say(`${t.name} is yours.`)
     setTimeout(() => s.moment({ id: `buy ${t.id}`, tone: 'low', title: t.name, text: isTrophy(t) ? 'Yours. It stands on your shelf.' : isMove(t) ? 'Yours. Win a point and show it.' : 'Yours, and it suits you.', sound: 'mine', many: 40, ms: 2800 }), 520); if (isMove(t)) this.place.celebrate?.(t.id); await club.wear(t.id, true); this.place.try?.(null); s.redraw()
   }
 }

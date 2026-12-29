@@ -4,6 +4,7 @@
 // partner, 2 and 3 are the others. Everything in seconds and metres, smooth between two ticks.
 import { BALL, H, WARN, clamp } from '../play/padel.js'
 const { abs, max } = Math, TURNED = ['x', 'z', 'vx', 'vz', 'px', 'pz', 'dx', 'dz', 'dir'], OF_PLAYER = new Set(['swing', 'hit', 'whiff', 'land', 'leap', 'thrown', 'back', 'counter', 'pearl', 'gift', 'dribble', 'begin'])
+const LATE = 45 // steps: what happened longer ago is over, and nobody is told of it any more
 export class Seen {
   constructor(live) {
     this.live = live; this.me = -9; this.time = 0; this.advance = 0; this.score = { 1: 0, [-1]: 0 }; this.seat = [0, 1, 2, 3]; this.slot = [0, 1, 2, 3]; this.jelly = { x: 0, y: -3, k: 0 }; this.changed = false
@@ -13,7 +14,14 @@ export class Seen {
   get you() { return this.players[0] }
   // the ball that counts most: the one that comes to us, else the first that is alive
   get ball() { const [a, b] = this.balls, A = a.live && !a.dead, B = b.live && !b.dead; return !B ? a : !A ? b : a.by > 0 && b.by < 0 ? b : a }
-  update(dt) { this.live.update(dt); this.read(); return this.live.events.map(e => this.told(e)) }
+  update(dt) { this.late(); this.live.update(dt); this.read(); return this.live.events.map(e => this.told(e)) }
+  // Nobody looked at this page for a while (another tab lay over it), or the line was slow. The others have played on, and now all of it comes at
+  // once: the strokes, the points and the words of a minute in one picture. What is over stays out of it; and the world hears that it missed
+  // something (`gap`), so that it goes on from where the game is now (frame.js)
+  late() {
+    const { live } = this, { log, done, alone } = live; if (!live.time) return; const now = live.time(), away = now - (this.looked ?? now) > LATE * 1000 / 60; this.looked = now; if (alone || !away && !log.some(([, t]) => done - t > LATE)) return
+    live.log = away ? [] : log.filter(([, t]) => done - t <= LATE); this.gap = true
+  }
   // an event as this page tells it: who by slot, sides by us (1) and them (-1), places turned
   told(e) {
     const s = this.turn, of = seat => seat >= 0 ? this.players[this.slot[seat]] : null, o = { ...e }; for (const k of TURNED) if (k in o) o[k] *= s

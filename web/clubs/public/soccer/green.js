@@ -3,7 +3,7 @@
 // trees in the tubs at the corners: on the side of the sun they carry oranges, on the side of the moon fruit that shines at night.
 // All of it is drawn from lists; every leaf hangs on a thread that knows how heavy things are: without weight the vines float.
 import * as T from 'three/webgpu'
-import { Fn, abs, attribute, cameraPosition, cos, cross, dot, float, fract, max, mix, normalLocal, normalize, positionLocal, positionWorld, pow, sin, smoothstep, step, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, cos, dot, float, fract, max, mix, normalLocal, normalize, positionLocal, positionWorld, pow, sin, smoothstep, step, varying, vec3, vec4 } from 'three/tsl'
 import { uniform } from '../engine/uniform.js'
 import { phone } from '../engine/load.js'
 import { BLOCKS, CHEEK, RIM, RING, TUBS } from './build.js'
@@ -47,7 +47,7 @@ class Bed {
   sort(frustum, eye, sphere, zoom, all) { for (const l of this.lots) l.n = 0; for (const o of this.items) { sphere.center.copy(o.at); sphere.radius = o.r; if (!all && !frustum.intersectsSphere(sphere)) continue; let l = this.lots[o.at.distanceTo(eye) * zoom < this.near ? 0 : 1]; if (l.n >= l.most) l = this.lots[1]; if (l.n < l.most) l.data.set(o.data, l.n++ * 8) } for (const l of this.lots) { if (all && !l.n) { l.data.set(this.items[0].data, 0); l.n = 1 } l.mesh.visible = l.n > 0; l.g.instanceCount = l.n; if (l.n) { l.buffer.clearUpdateRanges(); l.buffer.addUpdateRange(0, l.n * 8); l.buffer.needsUpdate = true } } }
 }
 export class Green {
-  constructor(stage) { this.stage = stage; this.time = uniform(0); this.pull = uniform(1); this.gust = uniform(0); this.group = new T.Group(); this.group.name = 'garden'; this.frustum = new T.Frustum(); this.proj = new T.Matrix4(); this.sphere = new T.Sphere() }
+  constructor(stage) { this.stage = stage; this.time = uniform(0); this.pull = uniform(1); this.group = new T.Group(); this.group.name = 'garden'; this.frustum = new T.Frustum(); this.proj = new T.Matrix4(); this.sphere = new T.Sphere() }
   build() {
     // [angle, height, across, size | turn, seed, long, side (1 sun, -1 moon)]
     const one = (a, h, w, size, turn, long, s, r) => { const q = RING - h + long * 0.5; return { at: new T.Vector3(si(a) * q, -co(a) * q, w), r, data: [a, h, w, size, turn, rnd(), long, s] } }, vines = [], beds = [[], [], []], trees = [], thin = phone ? 2.2 : 1, wander = (x, k) => 0.5 + 0.28 * si(x * 2.1 + k) + 0.22 * si(x * 5.3 + k * 2.7)

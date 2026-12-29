@@ -8,21 +8,22 @@ import { SUNS } from './build.js'
 import { COLOURS } from './wild.js'
 import { KEY } from './world.js'
 const { PI, abs, atan2, cos, exp, hypot, max, random, sin } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), wrap = a => atan2(sin(a), cos(a)), A = V(), B = V(), N = V()
-const TURN = 1.15 * PI / 180, DIRT = [0.09, 0.1, 0.05] // TURN: so fast the station turns under the sun, each second
+const DAWN = 0.98, TURN = 1.15 * PI / 180, DIRT = [0.09, 0.1, 0.05] // TURN: so fast the station turns under the sun, each second
 // the light of the whole ring while something crazy goes on: [colour of the heart and of the lamps under the rows, how much, the rows by themselves]
 const AIR = { gravity: [[0.3, 0.56, 1.3], 1, [0.85, 0.3, 1.7]], rain: [[0.62, 0.2, 0.16], 0.85, [1.7, 0.42, 0.08]], puppy: [[1.1, 0.75, 0.35], 0.35], giant: [COLOURS.giant, 0.4], comet: [COLOURS.comet, 0.45], magnet: [COLOURS.magnet, 0.45], ice: [COLOURS.ice, 0.5] }, LAMPS = [1, 0.62, 0.3], NIGHT = [0.1, 0.13, 0.22]
 export class Mood {
-  constructor(stage) { this.stage = stage; this.noon = 0.86; this.much = 0; this.dark = 0; this.tone = this.tone2 = LAMPS; this.storm = 0; this.stones = [] } // noon: when the page opens the sun stands over the side line where one stands
-  // The station turns, always. In a game everybody has the same light: it hangs on the clock of the game
+  constructor(stage) { this.stage = stage; this.noon = DAWN; this.much = 0; this.dark = 0; this.tone = this.tone2 = LAMPS; this.storm = 0; this.stones = []; this.back = false } // noon: when the page opens the sun stands over the side line where one stands
+  // The station turns, always. In a game everybody has the same light: it hangs on the clock of the game. Who comes home has the sun over
+  // home again. And early in the day it stands as high as the seats say: the club sees its own work
   wander(dt) {
-    const { live, station, heaven, look, cup } = this.stage, own = cup?.sky(this.noon, dt) ?? null; if (own !== null) { this.noon = own; station.update(dt, own); return heaven.noon(own) } const game = !live.quiet && live.game, off = game ? wrap(SUNS[0] + game.tick / 60 * TURN - this.noon) : 0, big = abs(off) > 0.35
-    this.noon += dt * TURN + (big && look.calm.matches ? off : off * (1 - exp(-dt * (big ? 3.2 : 0.8)))); station.update(dt, this.noon); heaven.noon(this.noon)
+    const { live, station, heaven, look, cup } = this.stage, own = cup?.sky(this.noon, dt) ?? null; if (own !== null) { this.noon = own; station.update(dt, own); return heaven.noon(own) } const game = !live.quiet && live.game, early = station.dawn = this.stage.garden?.much ?? 0, to = game ? SUNS[0] + game.tick / 60 * TURN : early > 0.02 ? DAWN + 0.34 * (1 - early) : this.back ? DAWN : this.noon, off = wrap(to - this.noon), big = abs(off) > 0.35
+    this.back = game || this.back && abs(off) > 0.02; if (!this.stage.ready && early) this.noon = to; this.noon += dt * TURN * (1 - early) + (big && look.calm.matches ? off : off * (1 - exp(-dt * (big ? 3.2 : 0.8)))); station.update(dt, this.noon); heaven.noon(this.noon)
   }
   // the colour of the light follows what goes on; when weight goes the floodlights flicker and nearly die
   air(dt) {
-    const { live, station, wave, beams, cup } = this.stage, { game } = live, own = cup?.air, [hue, much, rows = hue] = own ?? (game && game.wn >= 0 && AIR[game.wild] || [LAMPS, 0]), off = 1 - (game?.pull ?? 1); this.much += (much - this.much) * (1 - exp(-dt * 3)); if (much) { this.tone = hue; this.tone2 = rows } const t = this.tone, t2 = this.tone2, m = this.much, storm = game?.wild === 'rain' && game.wn >= 0
+    const { live, station, wave, beams, cup, shop, light } = this.stage, { game } = live, own = cup?.air, [hue, much, rows = hue] = own ?? (game && game.wn >= 0 && AIR[game.wild] || [LAMPS, 0]), off = 1 - (game?.pull ?? 1); this.much += (much - this.much) * (1 - exp(-dt * 3)); if (much) { this.tone = hue; this.tone2 = rows } const t = this.tone, t2 = this.tone2, m = this.much, storm = game?.wild === 'rain' && game.wn >= 0
     station.calm.set(...NIGHT.map((v, i) => v + (t[i] * 0.55 - v) * m)); wave.mood.value.set(...LAMPS.map((v, i) => v + (t2[i] * 1.25 - v) * m)); this.dark += (max(off, storm ? 0.55 : 0, cup?.dark ?? 0) - this.dark) * (1 - exp(-dt * 4)); const d = this.dark; station.share = 1 - 0.72 * d
-    const flick = d > 0.04 && d < 0.9 && random() < 0.3 && !cup?.on ? 0.35 : 1; station.w.floods.value = 0.66 * (1 - 0.74 * d) * flick; beams.update(dt, (1 - 0.6 * d) * flick); const cold = m * m * 0.8; station.key.value.set(...KEY.map((v, i) => v + (t[i] * 1.3 - v) * cold)).multiplyScalar((1 - 0.35 * d) * flick * (1 + (cup?.sun ?? 0)))
+    const flick = d > 0.04 && d < 0.9 && random() < 0.3 && !cup?.on ? 0.35 : 1; const calm = shop?.warm ?? 0; station.w.floods.value = 0.66 * (1 - 0.74 * d) * flick * (1 - 0.32 * calm) * (1 - 0.5 * (station.dawn ?? 0)); light.front.value.set(0.34, 0.36, 0.4).multiplyScalar(1 + 0.55 * calm); beams.update(dt, (1 - 0.6 * d) * flick); const cold = m * m * 0.8; station.key.value.set(...KEY.map((v, i) => v + (t[i] * 1.3 - v) * cold)).multiplyScalar((1 - 0.35 * d) * flick * (1 + (cup?.sun ?? 0)))
   }
   // a meteor hits the grass: a flash, a fountain of earth, a burnt place that glows for a while
   crash(at, up, near) {

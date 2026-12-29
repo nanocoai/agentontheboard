@@ -17,7 +17,7 @@ export const frame = {
   },
   // ---- a ball is in play. Answers how many seconds went by in the club
   rally(real, input) {
-    const m = this.match, { story } = this; this.wish(input, m.you, real); const told = m.update(real); if (m.changed) { m.changed = false; this.play.turned(); story.moved() }
+    const m = this.match, { story } = this; this.wish(input, m.you, real); const told = m.update(real); if (m.gap) this.missed(); if (m.changed) { m.changed = false; this.play.turned(); story.moved() }
     if (this.lag.left > 0) { this.lag.left -= real; this.slow = near(this.slow, this.lag.k, 30, real) } else this.slow = near(this.slow, 1, 7, real); this.great = max(0, this.great - real)
     const dt = m.advance * (this.slow > 0.99 ? 1 : this.slow); this.flight(real, dt, input, told); return this.on ? dt : real
   },
@@ -28,6 +28,8 @@ export const frame = {
     // whoever runs makes the fish flee, and wakes the light in the water
     const you = m.you; this.fish.pull = { x: you.x, z: you.z, strong: clamp(hypot(you.vx, you.vz) / 5) }; for (const p of m.players) { const v = hypot(p.vx, p.vz); if (v > 0.8 && p.y < 0.05 && p.out < 0) this.sea.touch(p.x - p.vx * 0.02, p.z - p.vz * 0.02, p.x, p.z, 0.42, -v * 0.02, 0.16 + v * 0.05) }
   },
+  // The game went on while nobody looked: what is left of the moment before goes. The ball draws no line from there to here, and nobody is glad any more about a point of long ago
+  missed() { const { match: m, cast } = this; m.gap = false; this.calm(); this.heat = this.wantHeat = clamp((m.rally - 1) / 12); for (const b of cast.players) { b.party = b.mien = null; b.moodFor = 0 } },
   // nothing is left of the rally before
   calm() { this.heat = this.wantHeat = this.great = 0; this.lag.left = 0; this.slow = 1; for (const o of this.orbs) o.comet.cut() },
   // ---- nobody plays on this page: the whale breathes, everything else is at home; and others may be on the court

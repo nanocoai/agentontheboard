@@ -25,7 +25,7 @@ function faults({ panels, wrong }) {
     if (n.nodeType === 3) { const t = n.data; if (/undefined|\bNaN\b|\[object|\bnull\b|Infinity/.test(t)) out.push(`a word that nobody wrote: "${t}"`); if (/\u2014/.test(t)) out.push(`a long dash: "${t}"`); if (RTL.test(t) && !/\u2068/.test(t)) { let p = n.parentElement; while (p && p.localName !== 'bdi' && p.getAttribute('dir') !== 'auto') p = p.parentElement; if (!p) out.push(`a name that may turn the line round: "${t}"`) } return }
     if (/undefined|\bNaN\b|\[object|\bnull\b/.test(n.getAttribute?.('aria-label') ?? '')) out.push(`a label that nobody wrote: "${n.getAttribute('aria-label')}"`); const id = n.getAttribute?.('id'); if (id) { if (ids.has(id)) out.push(`#${id} twice`); ids.add(id) }
     if (n.closest?.('svg') && n.localName !== 'svg') return; if (/^(button|a|input|textarea|select)$/.test(n.localName) && !n.closest('[hidden]') && !called(n).trim() && n.type !== 'file') out.push(`a ${n.localName} without a name: ${n.outerHTML.slice(0, 160)}`); for (const c of n.childNodes) look(c)
-  }; look(el); for (const e of side.querySelectorAll('[aria-labelledby], [aria-controls], [aria-describedby]')) for (const k of ['aria-labelledby', 'aria-controls', 'aria-describedby']) { const id = e.getAttribute(k); if (id && !el.querySelector(`#${id}`)) out.push(`${k} leads to nothing: ${id}`) } return out
+  }; look(el); for (const [t] of side.textContent.matchAll(/You (?!always\b|miss\b|pass\b|press\b|guess\b)[a-z]+s\b/g)) out.push(`the verb does not go with it: "${t}"`); if (/ and \S+ and (?:\d+|[a-z]+) more/.test(side.textContent)) out.push('"and" twice in one list'); for (const e of side.querySelectorAll('[aria-labelledby], [aria-controls], [aria-describedby]')) for (const k of ['aria-labelledby', 'aria-controls', 'aria-describedby']) { const id = e.getAttribute(k); if (id && !el.querySelector(`#${id}`)) out.push(`${k} leads to nothing: ${id}`) } return out
 }
 
 describe('every panel in every club', () => {
@@ -33,11 +33,42 @@ describe('every panel in every club', () => {
     const page = await quiet(sport, state === 'the sample feed' ? sample(sport) : state, STATES.indexOf(state) % 2 ? { w: 390, h: 844 } : {}), bad = []; assert.deepEqual(page.wrong.splice(0), [], 'home')
     for (const [name, data] of cases(page)) {
       page.panels.show(name, data, { root: true }); if (/board|talk|me|believe/.test(name)) await pause(5); const say = `${name} ${JSON.stringify(data).slice(0, 80)}`; page.panels.redraw(); bad.push(...faults(page).map(f => `${say}: ${f}`))
+      const end = [...page.side?.querySelectorAll('button') ?? []].find(b => /how it ended/.test(b.textContent)); if (end) { end.click(); await pause(2); page.panels.redraw(); bad.push(...faults(page).map(f => `${say}, told: ${f}`)) }
       // drawn again, and nothing happened: then nothing changes
       const was = page.side?.innerHTML; page.panels.redraw(); if (page.side?.innerHTML !== was) bad.push(`${say}: changes although nothing happened`)
     }
     page.panels.shut(); await pause(8); bad.push(...page.wrong.splice(0)); page.close(); assert.deepEqual([...new Set(bad)], [])
   })
+})
+
+// A guest only looks around: every panel stands there too, without a word that somebody wrote for the people of the club, and whatever
+// one presses in it, nobody asks the server for anything (it would say no)
+const THEIRS = ['moved', 'believe', 'me', 'talk', 'note'] // no way leads a guest to these
+describe('every panel for a guest', () => {
+  for (const sport of SPORTS) for (const state of ['filling', 'fresh', 'empty', 'soon', 'live', 'ready', 'over']) it(`${sport}, ${state}`, async () => {
+    const page = await quiet(sport, state, { guest: true, ...(state === 'filling' && { w: 390, h: 844 }) }), { panels, place, link } = page, bad = [], pressed = new Set(['result']), all = () => [...page.side.querySelectorAll('button')], open = async (name, data) => { place.stop(); if (place.game) place.leave(); panels.shut(); panels.show(name, data, { root: true }); await pause(1) }; assert.deepEqual(page.wrong.splice(0), [], 'home')
+    for (const [name, data] of cases(page).filter(([name]) => !THEIRS.includes(name))) {
+      const say = `${name} ${JSON.stringify(data).slice(0, 80)}`; await open(name, data); bad.push(...faults(page).map(f => `${say}: ${f}`)); const text = page.side.textContent, own = /\byour\b(?! best)|\bYour\b|I moved|to go\b|\bare yours/.exec(name === 'prefs' ? '' : text); if (own) bad.push(`${say}: "${text.slice(Math.max(0, own.index - 40), own.index + 40)}"`)
+      if (!pressed.has(name)) for (let i = 0; i < all().length; i++) { const b = all()[i], what = called(b); b.click(); await pause(0); if (THEIRS.includes(panels.panel?.name)) bad.push(`${say}: "${what}" leads to ${panels.panel.name}`); if (link.did) { bad.push(`${say}: "${what}" asks for ${JSON.stringify(link.did.pop())}`); link.did = undefined } await open(name, data) } pressed.add(name)
+    }
+    bad.push(...page.wrong.splice(0)); page.close(); assert.deepEqual([...new Set(bad)], [])
+  })
+})
+
+// what a phone really has: its browser takes a part of the window. There the head of a panel is lower, so that the shop shows its things
+it('a short window has a low head, a usual one has the high one', async () => {
+  for (const [w, h, short, long] of [[375, 553, true, 620], [390, 664, true, 620], [844, 340, true, 620], [390, 844, false, 460], [1280, 720, false, 460], [900, 640, false, 460], [600, 960, false, 600], [768, 1024, false, 780], [600, 690, true, 780]]) {
+    const page = await quiet('padel', 'filling', { w, h }), { panels } = page; panels.show('shop', {}, { root: true }); panels.draw(); const lines = page.side.querySelector('.head-lines').getAttribute('viewBox'); assert.equal(panels.el.classList.contains('short'), short, `${w}x${h}`); assert.equal(lines, `0 0 ${long} 96`, `the lines reach to the end of the panel, ${w}x${h}`); assert.deepEqual(page.wrong, []); page.close()
+  }
+})
+
+// on a phone the faces stand where nothing covers them: above the card, or beside it when the phone lies
+it('the world hears which part of a phone is free, with a card and without one', async () => {
+  for (const [w, h, way] of [[390, 844, 'stands'], [844, 390, 'lies'], [1280, 720, 'wide']]) {
+    const page = await quiet('padel', 'filling', { w, h }), { panels } = page, free = () => { panels.draw(); return panels.free }; assert.ok(panels.hud.now, 'a card is there'); const with_ = free(), whole = { x: 0, y: 0, w, h }
+    if (way === 'lies') assert.deepEqual([with_.y, with_.h, with_.x + with_.w, with_.x > 0], [0, h, w, true]); else if (way === 'stands') assert.ok(with_.x === 0 && with_.w === w && with_.h < h); else assert.deepEqual(with_, whole)
+    panels.hud.away = { has: () => true, add() {}, delete() {} }; panels.draw(); await pause(20); if (way !== 'stands') assert.deepEqual(free(), whole, 'the card is gone'); assert.deepEqual(page.wrong, []); page.close()
+  }
 })
 
 // for people who like it calm nothing rolls to its place, it stands there at once: so things happen in another order

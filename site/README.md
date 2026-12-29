@@ -139,6 +139,15 @@ them with their sizes and what one sees. Each is in `src/media/films/`, and the 
 
 The build stops when a file of a film is missing. Keep each file under 6 MB (the test says so).
 
+**The film with sound** ("Watch the film", all the worlds in a good minute) is too big for the repository. It is in
+`site/film/`, which git leaves alone: `whole.webm`, `whole.mp4` and the upright `whole-tall.webm`, `whole-tall.mp4`. With
+them the page has its link and `site.js` opens it over the page; without them there is no link, and the build says so. So
+whoever publishes the page makes them first (or gets them from whoever published last):
+
+    bash web/clubs/tools/films/whole.sh shoot && bash web/clubs/tools/films/whole.sh shoot tall
+    bash web/clubs/tools/films/whole.sh sound
+    bash web/clubs/tools/films/whole.sh cut && bash web/clubs/tools/films/whole.sh cut tall
+
 ## Pictures
 
 From the repository's top folder, `sh site/tools/make-media.sh` makes the smaller copies of the pictures, the share

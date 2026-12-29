@@ -57,6 +57,15 @@ export class Song extends Sound {
   zap(near = 1) { if (!this.on) return; const t = this.now, b = this.bus(0.16 * near, 0, 0.4); for (let i = 0; i < 5; i++) this.tone(b, 'square', R(300, 1500), t + i * 0.035, 0.05, 0.4, { slide: R(0.4, 2.4) }) }
   freeze(near = 1) { if (!this.on) return; const t = this.now; for (let i = 0; i < 9; i++) this.bell(note(86 + [0, 2, 3, 7, 10][floor(R(0, 5))] + (i % 2) * 12), { loud: 0.04 * near, at: t + i * 0.05, long: 0.9 }) ; this.hiss(this.bus(0.2 * near, 0, 0.6), t, 0.8, 0.7, 5200, 0.7, 'bandpass', 0.6) }
   bark(near = 1, pan = 0) { if (!this.on) return; for (const d of [0, 0.17]) { const t = this.now + d, b = this.bus(0.24 * near, pan, 0.3); this.tone(b, 'sawtooth', 420, t, 0.09, 0.5, { bend: 0.5, slide: 0.55 }); this.hiss(b, t, 0.05, 0.4, 1300, 1.2) } }
+  // the tram: two strokes on a small bell of brass, and wheels on a rail (much: 0 to 1, as fast and as near as it is)
+  ding(near = 1) { if (!this.on || near < 0.02) return; const t = this.now; for (const [i, d] of [0, 0.19].entries()) { this.bell(1318 + i * 6, { loud: 0.1 * near, at: t + d, long: 1.5 }); this.bell(3510, { loud: 0.028 * near, at: t + d, long: 0.5 }) } }
+  rails(much, dt) { if (!this.on) return; (this.wheels ??= this.stream(430, 2.6))(much * 0.03, 0.7 + 0.5 * much); if (much > 0.12 && (this.joint = (this.joint ?? 0) - much * dt * 3.4) < 0) { this.joint = 1; const b = this.bus(0.05 * much, 0, 0.2); for (const d of [0, 0.085]) { this.tone(b, 'sine', 240, this.now + d, 0.05, 0.8, { slide: 0.7 }); this.hiss(b, this.now + d, 0.02, 0.5, 1900) } } }
+  // sprinklers near by: a fine hiss that comes and goes with their beat
+  spray(much) { if (this.on) (this.drizzle ??= this.stream(5600, 0.7))(much * 0.02 * (0.8 + 0.2 * Math.sin(this.now * 19)), 1) }
+  // the small gardeners: a purr, a word (high: how high its voice is), and the knock when one runs into the other
+  mow(much, dt) { if (!this.on) return; (this.purr ??= this.stream(270, 3))(much * 0.026, 0.9 + 0.2 * much); if (much > 0.04 && (this.putt = (this.putt ?? 0) - dt * 9.5) < 0) { this.putt = 1; this.tone(this.bus(0.05 * much, 0, 0.15), 'triangle', 86, this.now, 0.06, 0.9, { slide: 0.8 }) } }
+  peep(high = 1, near = 1, pan = 0) { if (!this.on) return; const t = this.now, b = this.bus(0.07 * near, pan, 0.35); for (const [d, m] of [[0, 1], [0.1, 1.335]]) this.tone(b, 'triangle', 780 * high * m, t + d, 0.09, 0.8, { attack: 0.012, slide: 1.12 }) }
+  bonk(near = 1, pan = 0) { this.mallet(392, { loud: 0.16 * near, long: 0.18, pan, wet: 0.2 }); if (this.on) this.hiss(this.bus(0.1 * near, pan, 0.1), this.now, 0.03, 0.6, 1200, 0.8) }
   // ---- small signs: what one points at, takes, opens; the eye flies somewhere
   tap(k = 1) { if (!this.on) return; const b = this.bus(0.12 * k, 0, 0.2); this.tone(b, 'sine', 190, this.now, 0.07, 1, { slide: 0.62 }); this.hiss(b, this.now, 0.014, 0.4, 1500, 0.9) }
   tick() { this.mallet(note(81), { loud: 0.06, long: 0.16, wet: 0.2 }) }

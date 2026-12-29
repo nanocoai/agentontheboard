@@ -27,3 +27,6 @@ You need `agent-browser`, `ffmpeg` (with SVT-AV1 and x264) and `cwebp`, and abou
 A shot is 30 pictures a second, two steps of the world for each. What it changes (who waits, how full the tank is) it
 changes on its own page only; nothing is told to the office. The shots use the inside of the page, so a change of the page
 can break one: `shoot.sh` prints what went wrong, and a sheet of small pictures of the shot is in `web/work/trailer-<shot>.jpg`.
+
+The clubs have their own shots in `web/clubs/tools/films`, and there `whole.sh` puts the launch, the whale's journey and Cup
+Night together into the film with sound.

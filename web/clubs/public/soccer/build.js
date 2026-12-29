@@ -40,9 +40,9 @@ export function seats(apart = 0.52) {
 export const CHEEK = curve([[STEP[0] - 0.42, 1.25], [STEP[0] + 0.3, 1.95], [15, 4.3], [18.4, 6.25], [19.2, 6.35]], 5)
 
 export function build({ fine = 1, hues: cushions = ROWHUE } = {}) {
-  const k = craft({ fine, seed: 3, cut: 0.6 }), { S, R, rnd, pick, P, vary, at, sheet, board, turned, tube, ball } = k, hull = craft({ fine, seed: 9, cut: 0.9 }), low = fine < 1, warm = []
-  const shell = { ...P('plain', '#f0ece4', { rough: 0.36, coat: 0.45 }), kind: 11 }, shellCool = { ...P('plain', '#e4e7ec', { rough: 0.34, coat: 0.45 }), kind: 11 }, mural = { ...P('plain', '#f0ece4', { rough: 0.4, coat: 0.5 }), kind: 12 }, dark = P('plain', '#24282d', { rough: 0.46, metal: 0.5, coat: 0.25 }), steel = P('plain', '#b9bec3', { rough: 0.3, metal: 1 }), brass = P('plain', '#cfa055', { rough: 0.28, metal: 1 }), rubber = P('plaster', '#3b4046', { rough: 0.9, tile: 1.2 })
-  const larch = ['#c08f58', '#b7844d', '#c99a63', '#ad7a45', '#d0a46d', '#bd8a52'], wood = (c, o = {}) => P('oak', c, { rough: 0.5, coat: 0.35, tile: 1.1, ...o }), glows = (c, s) => P('glow', c.map(sqrt), { rough: s / 12 })
+  const k = craft({ fine, seed: 3, cut: 0.6 }), { S, pick, P, vary, at, sheet, board, turned, ball } = k, hull = craft({ fine, seed: 9, cut: 0.9 }), low = fine < 1, warm = []
+  const shell = { ...P('plain', '#f0ece4', { rough: 0.36, coat: 0.45 }), kind: 11 }, shellCool = { ...P('plain', '#e4e7ec', { rough: 0.34, coat: 0.45 }), kind: 11 }, mural = { ...P('plain', '#f0ece4', { rough: 0.4, coat: 0.5 }), kind: 12 }, dark = P('plain', '#24282d', { rough: 0.46, metal: 0.5, coat: 0.25 }), steel = P('plain', '#b9bec3', { rough: 0.3, metal: 1 })
+  const wood = (c, o = {}) => P('oak', c, { rough: 0.5, coat: 0.35, tile: 1.1, ...o }), glows = (c, s) => P('glow', c.map(sqrt), { rough: s / 12 })
   const on = (a, h, w, make, turn = 0, K = k) => K.at({ p: place(a, h, w), rz: a }, () => K.at({ ry: turn }, make)) // stands on the ring: x along, y up, z across
   const many = (a0, a1, r = 16) => max(1, Math.ceil(abs(a1 - a0) * r / (low ? 1 : 0.55)))
   // Two points close together at every corner of a line keep an edge sharp and still give it a fine shine.
@@ -50,8 +50,6 @@ export function build({ fine = 1, hues: cushions = ROWHUE } = {}) {
   // A line [across, height] from the grass outwards and up, drawn along the ring. flip: its other side is the one that is seen.
   const along = (line, a0, a1, s, paint, { flip = false, K = k, sharp = 0.012, steps = 0 } = {}) => { const l = sharp ? edges(line, sharp) : line, m = l.length - 1; K.sheet((u, v) => { const [w, h] = l[round(v * m)]; return place(mix(a0, a1, u), h, s * w) }, steps || many(a0, a1), m, paint, { back: (s > 0) !== flip }) }
   // a bar along the ring with a closed outline; line runs so that its outside is on the left
-  const bar = (line, a0, a1, s, paint, o) => along([...line, line[0]], a0, a1, s, paint, o)
-  const box = (w0, w1, h0, h1) => [[w0, h0], [w0, h1], [w1, h1], [w1, h0]]
   // a flat wall across the ring at the angle a, under a line [across, height]; face: 1 looks along +a
   const wall = (line, base, a, s, paint, face) => { const m = line.length - 1; sheet((u, v) => { const [w, h] = line[round(u * m)]; return place(a, mix(base(w), h, v), s * w) }, m, 3, paint, { back: (s * face > 0) }) }
 
@@ -111,7 +109,7 @@ export function build({ fine = 1, hues: cushions = ROWHUE } = {}) {
     for (let i = 0; i < 44; i++) { const a = i / 44 * TAU; warm.push({ at: place(a, 0.95, s * 11.7), colour: [1, 0.62, 0.3], power: 0.22, size: 0.1 }); warm.push({ at: place(a, 6.0, s * 18.45), colour: [1, 0.7, 0.42], power: 0.8, size: 0.1 }) }
   }
   // ==== the hull: white plates round everything, dark ribs in the gaps
-  { const { sheet, board, at, P } = hull, white = P('plain', '#dfe2e4', { rough: 0.45, coat: 0.3 }), n = low ? 90 : 180, line = curve([[19.26, RIM[2] - 0.1], [19.42, 4.6], [19.3, 2.4], [18.3, 0.2], [16, -1.15], [13, -1.65], [11.2, -1.8], [6, -2.0], [0, -2.05], [-6, -2.0], [-11.2, -1.8], [-13, -1.65], [-16, -1.15], [-18.3, 0.2], [-19.3, 2.4], [-19.42, 4.6], [-19.26, RIM[2] - 0.1]], low ? 3 : 6), m = line.length - 1
+  { const { sheet, P } = hull, white = P('plain', '#dfe2e4', { rough: 0.45, coat: 0.3 }), n = low ? 90 : 180, line = curve([[19.26, RIM[2] - 0.1], [19.42, 4.6], [19.3, 2.4], [18.3, 0.2], [16, -1.15], [13, -1.65], [11.2, -1.8], [6, -2.0], [0, -2.05], [-6, -2.0], [-11.2, -1.8], [-13, -1.65], [-16, -1.15], [-18.3, 0.2], [-19.3, 2.4], [-19.42, 4.6], [-19.26, RIM[2] - 0.1]], low ? 3 : 6), m = line.length - 1
     // over the windows it is open; there it ends in a white edge
     const mids = []; line.forEach((q, i) => { if (abs(q[0]) <= 11.21) mids.push(i) }); const plate = (a0, a1, i0, i1) => { const j = i1 - i0, c = max(1, round((a1 - a0) / TAU * n)); sheet((u, v) => { const [w, h] = line[i0 + round(v * j)]; return place(mix(a0, a1, u), h, w) }, c, j, white, { back: true, uv: (p, u, v) => [mix(a0, a1, u) / TAU, (i0 + v * j) / m] }) }
     const lo = mids[0], hi = mids.at(-1); for (const [a0, a1] of BLOCKS) { plate(a0, a1, 0, lo); plate(a0, a1, hi, m) }

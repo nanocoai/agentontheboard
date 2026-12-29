@@ -2,10 +2,9 @@
 // One ball for all of them. Who stands on the grass keeps it up together: it goes from one to the other, somebody plays with it for a
 // moment and passes on; now and then it drops, everybody laughs, and the nearest one fetches it. Who is alone keeps it up alone, low,
 // with the feet: it never hangs in front of a face.
-import * as T from 'three/webgpu'
 import { R } from '../play/soccer.js'
 import { spot } from './walk.js'
-const { PI, abs, atan2, cos, exp, floor, hypot, max, min, random, sin, sqrt } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => min(b, max(a, x)), wrap = a => atan2(sin(a), cos(a)), pick = l => l[floor(random() * l.length)], G = 13, MOST = 5, A = V()
+const { PI, abs, atan2, cos, exp, floor, hypot, max, min, random, sin, sqrt } = Math, clamp = (x, a = 0, b = 1) => min(b, max(a, x)), wrap = a => atan2(sin(a), cos(a)), pick = l => l[floor(random() * l.length)], G = 13, MOST = 5
 export class Rondo {
   constructor(home) { Object.assign(this, { home, ball: null, from: null, to: null, last: null, wait: 1e9, t: 0, long: 1, state: 'rest', touches: 0, p0: [0, 0.17, 0], p1: [0, 0.17, 0], v: 0 }) }
   // those who play along: here, on their feet, with nothing else to do

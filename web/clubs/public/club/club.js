@@ -13,6 +13,10 @@ const { max, min, floor, ceil, round } = Math, MIN = 60_000, HOUR = 60 * MIN, DA
 const SECTIONS = { people: ['people'], here: ['live', 'presence'], courts: ['live'], moved: ['activity'], purse: ['scores'], tank: ['flight'], matches: ['matches', 'office'], bets: ['matches'], shop: ['shop', 'people', 'scores'], weekly: ['game_master'], news: ['whats_new'] }
 const no = (code, message) => ({ ok: false, error: { code, message } })
 export const first = name => String(name ?? '').trim().split(/\s+/)[0] ?? ''
+// Whose robot is it? The apps know more figures than these pages: somebody with one of those gets one of the six, always the same one, and the
+// court, the cards and the small heads all ask here
+const SIX = ['bot-mint', 'bot-blue', 'bot-gold', 'bot-violet', 'bot-coral', 'bot-sky'], sum = id => { let n = 7; for (const c of String(id ?? '')) n = (n * 31 + c.codePointAt(0)) >>> 0; return n }
+export const robotOf = (cast, id) => { const c = String(cast ?? '').replace(/^.*:/, ''); return SIX.includes(c) ? c : SIX[sum(id) % 6] }
 // the kinds of activity somebody can tell of, the club's own sport first
 export const KINDS = { padel: 'Padel', soccer: 'Soccer', running: 'Running', walking: 'Walking', cycling: 'Cycling', swimming: 'Swimming', strength: 'Strength', tennis: 'Tennis', basketball: 'Basketball', volleyball: 'Volleyball', badminton: 'Badminton', squash: 'Squash', hiking: 'Hiking', yoga: 'Yoga', pilates: 'Pilates', dancing: 'Dancing', climbing: 'Climbing', martial_arts: 'Martial arts', rowing: 'Rowing', skiing: 'Skiing', other: 'Something else' }
 export const STATS = { stamina: 'Stamina', speed: 'Speed', power: 'Power', form: 'Form' }
@@ -35,6 +39,8 @@ export class Club {
   get name() { return this.office.name ?? '' }
   get me() { return this.link.me }
   get admin() { return this.link.admin }
+  // whoever only looks around: nobody is signed in, or it is somebody whom the club has not taken in
+  get guest() { return !this.me || !!this.feed.viewer?.roles?.includes('guest') }
   // nobody else has joined yet
   get alone() { return !this.players.some(p => !p.me) }
   get now() { return this.link.now } // the server's clock, in milliseconds
@@ -45,8 +51,8 @@ export class Club {
   get players() { return this.keep('players', () => (this.feed.people ?? []).filter(p => p.kind !== 'agent').map(p => this.shape(p))) }
   // one of them, an agent, or a robot of the club ('bot:pixel')
   person(id) { if (!id) return null; const all = this.keep('all', () => new Map([...(this.feed.people ?? []).map(p => [p.id, this.shape(p)]), ...this.robots.map(b => [b.id, b])])); return all.get(id) ?? this.stranger(id) }
-  shape(p) { const a = p.avatar ?? {}, name = p.name ?? p.id; return { id: p.id, name, first: first(name), cast: String(a.cast ?? 'default:bot-mint').replace(/^.*:/, ''), colour: a.colour ?? null, worn: a.worn ?? {}, pet: a.companion ?? null, me: p.id === this.me, here: this.here.has(p.id), fresh: !!p.new_until && Date.parse(p.new_until) > this.now, team: this.teamOf(p.id), bot: false, human: p.kind !== 'agent', owner: p.owner ?? null } }
-  get robots() { return this.keep('robots', () => { const w = this.world, seen = new Map(); for (const b of [...(w?.bots ?? []), ...[w?.next, w?.live, ...(w?.played ?? [])].flatMap(m => m ? [...(m.home?.players ?? []), ...(m.away?.players ?? [])] : []).filter(p => p.bot)]) if (!seen.has(b.id)) seen.set(b.id, { id: b.id, name: b.name ?? 'Robot', first: b.name ?? 'Robot', cast: String(b.cast ?? 'default:bot-sky').replace(/^.*:/, ''), colour: null, worn: {}, pet: null, me: false, here: false, fresh: false, team: this.teamOf(b.id), bot: true, human: false, owner: null }); return [...seen.values()] }) }
+  shape(p) { const a = p.avatar ?? {}, name = p.name ?? p.id; return { id: p.id, name, first: first(name), cast: robotOf(a.cast, p.id), colour: a.colour ?? null, worn: a.worn ?? {}, pet: a.companion ?? null, me: p.id === this.me, here: this.here.has(p.id), fresh: !!p.new_until && Date.parse(p.new_until) > this.now, team: this.teamOf(p.id), bot: false, human: p.kind !== 'agent', owner: p.owner ?? null } }
+  get robots() { return this.keep('robots', () => { const w = this.world, seen = new Map(); for (const b of [...(w?.bots ?? []), ...[w?.next, w?.live, ...(w?.played ?? [])].flatMap(m => m ? [...(m.home?.players ?? []), ...(m.away?.players ?? [])] : []).filter(p => p.bot)]) if (!seen.has(b.id)) seen.set(b.id, { id: b.id, name: b.name ?? 'Robot', first: b.name ?? 'Robot', cast: robotOf(b.cast, b.id), colour: null, worn: {}, pet: null, me: false, here: false, fresh: false, team: this.teamOf(b.id), bot: true, human: false, owner: null }); return [...seen.values()] }) }
   // somebody who has left the club, in an old match
   stranger(id) { return { id, name: 'Somebody', first: 'Somebody', cast: 'bot-sky', colour: null, worn: {}, pet: null, me: false, here: false, fresh: false, team: null, bot: false, human: true, owner: null, gone: true } }
   // who has the club open at this moment

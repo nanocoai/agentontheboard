@@ -3,9 +3,11 @@
 // for thumbs, and what is said when somebody comes or goes. Slots as in seen.js: 0 is me, 1 my partner, 2 and 3 are the others.
 // What somebody typed is text: textContent, with a direction of its own.
 import * as T from 'three/webgpu'
-const { abs, max, hypot } = Math, make = (tag, { id, cls, text, dir } = {}, ...kids) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (text) e.textContent = text; if (dir) e.dir = dir; e.append(...kids); return e }
+const { abs, max, min, hypot, sqrt } = Math, make = (tag, { id, cls, text, dir } = {}, ...kids) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (text) e.textContent = text; if (dir) e.dir = dir; e.append(...kids); return e }
 // what one can say without words: a picture, the face of the robot, the key
 export const MOODS = [['👏', 'proud', 'KeyZ'], ['😂', 'joy', 'KeyX'], ['😱', 'surprised', 'KeyC'], ['❤️', 'love', 'KeyV']]
+// does a body in the window lie over this point? As wide as a robot is, and round at the top
+const covers = (b, x, y) => { const up = 1.1 + (b.y - y) / b.m, top = max(0, (up - 1.2) / 0.42); return up > 0 && top < 1 && abs(x - b.x) < 0.46 * b.m * sqrt(1 - top * top) }
 export class People {
   constructor(s) { Object.assign(this, { s, p: new T.Vector3(), was: null, felt: [0, 0, 0, 0], shown: '', open: false, asked: 0, flick: 0 }) }
   build() {
@@ -19,8 +21,8 @@ export class People {
   }
   show(on) { this.open = on; this.faces.classList.toggle('on', on) }
   say(k) { this.s.live.say(k) }
-  // what somebody is called; '' for a robot
-  name(slot) { const { live, match: m } = this.s, p = live.people.find(x => x.seat === m.players[slot].seat); return p?.name || (slot === 1 && this.s.two ? 'Player 2' : '') }
+  // what somebody is called; '' for a robot. Who is a guest in the club has no name there, and is somebody all the same
+  name(slot) { const { live, match: m } = this.s, p = live.people.find(x => x.seat === m.players[slot].seat); return p?.name || (slot === 1 && this.s.two ? 'Player 2' : p?.me ? 'You' : '') }
   // a tap on a free place: I play there from now on
   chosen(slot) { const { live, match } = this.s; if (live.alone) return; const { seat } = match.players[slot]; if (!live.people.some(p => p.seat === seat)) live.sit(seat) }
   // a number that rolls to the next one
@@ -42,12 +44,19 @@ export class People {
   }
   // names over heads, feelings above them. mine: my own name too, when I look on
   heads(real, all, mine) {
-    const { match: m, view } = this.s, w = innerWidth, h = innerHeight, at = m.players.map((q, i) => { const name = i === 0 && !mine ? '' : this.name(i), p = this.p.set(q.x, q.y + 1.76, q.z).project(view.camera); return { name, z: p.z, x: (p.x + 1) / 2 * w, y: max(64, (1 - p.y) / 2 * h - 9) /* as near to the head from far away as from close by */, on: all && q.out < 0 && p.z < 1 && abs(p.x) < 1.1 && abs(p.y) < 1.1 } })
+    const { match: m, view } = this.s, w = innerWidth, h = innerHeight, at = m.players.map((q, i) => { const name = i === 0 && !mine ? '' : this.name(i), p = this.p.set(q.x, q.y + 1.76, q.z).project(view.camera); return { q, name, z: p.z, x: (p.x + 1) / 2 * w, y: max(64, (1 - p.y) / 2 * h - 9) /* as near to the head from far away as from close by */, on: all && q.out < 0 && p.z < 1 && abs(p.x) < 1.1 && abs(p.y) < 1.1 } }), front = at.some(o => o.on && o.name) ? this.bodies() : []
     this.tags.forEach((e, i) => {
-      const o = at[i], n = o.name; this.felt[i] = max(0, this.felt[i] - real); const felt = this.felt[i] > 0, seen = o.on && (felt || !!n && !at.some(q => q !== o && q.on && q.name && q.z < o.z && abs(q.x - o.x) < 22 + (q.name.length + n.length) * 4 && abs(q.y - o.y) < 22)); if (e.on !== seen) { e.on = seen; e.classList.toggle('on', seen) } if (!seen) return // (of two names on one place the nearer one is to be read)
-      if (e.name !== n) { e.name = n; e.children[1].textContent = n; e.children[1].style.display = n ? '' : 'none' } if (e.felt !== felt) { e.felt = felt; e.children[0].classList.toggle('on', felt) } const to = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px)`; if (to !== e.at) { e.at = to; e.style.transform = to }
+      const o = at[i], n = o.name; this.felt[i] = max(0, this.felt[i] - real); e.veil = min(1, max(0, (e.veil ?? 0) + (o.on && n && this.behind(o, front) ? real : -real) / 0.16)); if (e.veil === 0 || e.veil === 1) e.back = !!e.veil // (not for a moment only, or a name would flicker)
+      const felt = this.felt[i] > 0, told = !!n && !e.back && !at.some(q => q !== o && q.on && q.name && q.z < o.z && abs(q.x - o.x) < 22 + (q.name.length + n.length) * 4 && abs(q.y - o.y) < 22), seen = o.on && (felt || told); if (e.on !== seen) { e.on = seen; e.classList.toggle('on', seen) } if (!seen) return // (of two names on one place the nearer one is to be read)
+      if (e.name !== n) { e.name = n; e.children[1].textContent = n } if (e.told !== told) { e.told = told; e.children[1].style.display = told ? '' : 'none' } if (e.felt !== felt) { e.felt = felt; e.children[0].classList.toggle('on', felt) } const to = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px)`; if (to !== e.at) { e.at = to; e.style.transform = to }
     })
   }
+  // a body as it is in the window: the middle of its head, how many points a metre has there, and how far away it is
+  body(x, y, z) { const { camera } = this.s.view, e = camera.matrixWorldInverse.elements, Y = y + 1.1, far = -(e[2] * x + e[6] * Y + e[10] * z + e[14]), p = this.p.set(x, Y, z).project(camera); return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, m: camera.projectionMatrix.elements[5] * innerHeight / 2 / far, far } }
+  // everybody who can stand in the way: who plays, who is at home here, and the guests on the steps
+  bodies() { const { match, home, cast } = this.s; return [...match.players.filter(q => q.out < 0), ...home.list.filter(m => m.state !== 'off').map(m => m.at), ...cast.fans.filter(g => !g.gone).map(g => g.seat)].map(p => this.body(p.x, p.y, p.z)).filter(b => b.far > 0.3) }
+  // A name belongs to the one it stands over. Does somebody nearer hide that one's face, or would the name lie on somebody nearer, then it goes
+  behind({ q, x, y }, front) { const own = this.body(q.x, q.y, q.z); return front.some(b => b.far < own.far - 0.5 && (covers(b, own.x, own.y) || covers(b, x, y - 10))) }
   feel(slot, k) { const m = MOODS[k], { s } = this; if (slot < 0 || !m) return; const e = this.tags[slot], b = s.cast.players[slot]; e.children[0].textContent = m[0]; e.children[0].classList.remove('on'); void e.offsetWidth; e.felt = null; this.felt[slot] = 2.2; b.feel(m[1]); b.moodFor = 2.4; b.hop(0.5); s.song.pop({ loud: 0.3, hz: 620 + k * 130 }) }
   // somebody came, went, or sits somewhere else now
   came(online) {

@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { brotliCompressSync } from 'node:zlib'
 import { own } from './panels-page.mjs'
-import { STATES, line, made } from '../tools/panels-feeds.js'
+import { STATES, line, made, unknown } from '../tools/panels-feeds.js'
 const [{ Club }, { SIDES }, { offers, lift }, { told, pile }, { PINS }, { Prefs }, words, { rules: padel }, { rules: soccer }] = await Promise.all(['club/club.js', 'panels/court.js', 'panels/next.js', 'panels/me.js', 'panels/signs.js', 'panels/prefs.js', 'panels/words.js', 'play/padel.js', 'play/soccer.js'].map(own)); void Prefs
 const root = fileURLToPath(new URL('../', import.meta.url)), dir = `${root}public/panels/`, files = readdirSync(dir), read = f => readFileSync(dir + f, 'utf8'), code = files.filter(f => f.endsWith('.js')), styles = files.filter(f => f.endsWith('.css'))
 
@@ -18,6 +18,13 @@ test('home has always one thing worth doing, and each of them leads somewhere', 
     const [first, ...rest] = l; assert.deepEqual(offers(club, { place: { game: null }, put: new Set([first.id]) }).map(o => o.id), rest.map(o => o.id), 'whoever puts one away sees the next')
   }
 })
+// 45 minutes that a friend saw are fewer than 45 coins, and each club has its own rule: what is said here is never better than what comes
+test('how far a thing is, in evenings: enough of them, and not one too many, in a club with any rule', () => {
+  for (const peer of [70, 40, 100, undefined]) for (const sport of ['padel', 'soccer']) {
+    const feed = made(sport, 'filling'), club = new Club(line({ ...feed, office: { ...feed.office, rules: { sport: peer && { per_minute: 1, percent: { health_connect: 100, photo: peer, peer } } } } })), hours = n => words.worth(club, 60 * n)
+    for (let coins = 1; coins < 500; coins += 7) { const say = words.away(coins, club), [, some] = /^\d+ more coins?\. That is about (\S+) (?:evening|training)s?\.$/.exec(say) ?? assert.fail(say), n = Array.from({ length: 40 }, (_, i) => i + 1).find(i => words.few(i) === some); assert.ok(hours(n) >= coins && (n === 1 || hours(n - 1) < coins), `${say} ${n} times ${hours(1)}`) }
+  }
+})
 test('what cannot wait comes first', () => {
   const first = state => offers(new Club(line(made('padel', state))), { place: { game: null } })[0].id; assert.match(first('live'), /^live/); assert.match(first('ready'), /^ready/); assert.match(first('waits'), /^in /)
 })
@@ -26,6 +33,14 @@ test('the first one in a club gets a card that lets friends in, after the first 
   for (const sport of ['padel', 'soccer']) {
     const l = at(one(sport), { invite: '/join', steps: [{ id: 'step look' }] }); assert.ok(l.indexOf('invite') === l.indexOf('step look') + 1 && !l.slice(0, l.indexOf('step look')).includes('invite')); assert.ok(l.indexOf('today') < 0 || l.indexOf('today') > l.indexOf('invite'))
     assert.ok(!at(one(sport), {}).includes('invite'), 'who is no admin has no such door'); assert.ok(!at(made(sport, 'fresh'), { invite: '/join' }).includes('invite'), 'friends are here')
+  }
+})
+test('a guest reads why, has robots to play with and matches to see, and is asked for nothing that only the people of the club can do', () => {
+  const say = o => o.line.map(x => typeof x === 'string' ? x : x.team).join('')
+  for (const sport of ['padel', 'soccer']) for (const state of STATES) {
+    const club = new Club(line(unknown(made(sport, state)))), place = { game: null }, l = offers(club, { place }), ids = l.map(o => o.id.split(' ')[0]); assert.equal(club.guest, true); assert.deepEqual(ids.filter(id => !['live', 'soon', 'guest', 'seen', 'next', 'play'].includes(id)), [], `${sport} ${state}`)
+    assert.equal(ids[0], { live: 'live', soon: 'soon' }[state] ?? 'guest', 'only what cannot wait comes before it'); assert.equal(say(l.find(o => o.id === 'guest')), 'You are a guest here. Only the people of this club play together.'); assert.equal(ids.at(-1), 'play'); assert.match(say(l.at(-1)), /^(Three|Seven) robots look for /)
+    for (const o of l) assert.ok(['play', 'match'].includes(o.go[0]) && o.go[1].person === undefined, `${o.id} leads to ${o.go}`)
   }
 })
 test('the seconds to the lift-off never go over what the club counts', () => { const club = new Club(line(made('padel', 'countdown'))), n = lift(club); assert.ok(n >= 0 && n <= 12); assert.equal(lift(new Club(line(made('padel', 'full')))), 0) })
@@ -43,8 +58,14 @@ test('a note on the board is a note, and what somebody moved is none', () => {
 
 // ---- the borders
 test('the panels ask only the club: no server of their own, nothing written into the page as HTML, no loose ends', () => {
-  for (const f of code) { const s = read(f); assert.match(s, /^\/\/ SPDX-License-Identifier: Apache-2\.0\n/, f); for (const no of [/(?<![.\w])fetch\(/, /innerHTML\s*=/, /insertAdjacentHTML|document\.write|\beval\(/, /['"`]\/v0\//, /console\.log/, /[\u2014]/, /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/, /\p{Extended_Pictographic}/u, /https?:\/\/(?!www\.w3\.org)/]) assert.doesNotMatch(s, no, f) }
+  // (one question is the page's own: are its files still there? panels.js, asks)
+  const ASKS = 'const asks = async url => { const r = await fetch(url);'; assert.ok(read('panels.js').includes(ASKS)); assert.deepEqual([...read('panels.js').matchAll(/\basks\(([^()]*(?:\([^()]*\))?)\)/g)].map(m => m[1]).sort(), ['location.href', "new URL('./rest.js', import.meta.url)"])
+  for (const f of code) { const s = read(f).replace(ASKS, ''); assert.match(s, /^\/\/ SPDX-License-Identifier: Apache-2\.0\n/, f); for (const no of [/(?<![.\w])fetch\(/, /innerHTML\s*=/, /insertAdjacentHTML|document\.write|\beval\(/, /['"`]\/v0\//, /console\.log/, /[\u2014]/, /[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/, /\p{Extended_Pictographic}/u, /https?:\/\/(?!www\.w3\.org)/]) assert.doesNotMatch(s, no, f) }
   for (const f of styles) { const s = read(f); assert.match(s, /^\/\* SPDX/, f); assert.doesNotMatch(s, /backdrop-filter|@import|https?:\/\/(?!www\.w3\.org)/, f) }
+})
+test('a panel that opens pushes aside what stands at home: nothing is squeezed, nothing jumps', () => {
+  const all = styles.map(read).join('\n').replace(/\/\*[\s\S]*?\*\//g, ''), l = [...all.matchAll(/([^{}]+)\{([^{}]*var\(--side[^{}]*)\}/g)].map(([, who, how]) => ({ who: who.trim(), how, what: /([\w-]+):[^;]*var\(--side/.exec(how)[1] }))
+  assert.deepEqual(l.map(r => `${r.who} ${r.what}`).sort(), ['.club-top translate', '.count-box inset', '.dock left', '.has-side .me max-width', '.moments padding', '.tv inset']); for (const { who, how, what } of l) if (what !== 'max-width') assert.match(how, new RegExp(`transition: [^;]*\\b${what === 'inset' ? 'right' : what} \\.\\d+s`), `${who} jumps`)
 })
 test('home never waits for the rooms behind it', () => {
   const seen = new Set(), go = f => { if (seen.has(f)) return; seen.add(f); for (const [, to] of read(f).matchAll(/^(?:import|export)\b[^'"\n]*from '\.\/([\w-]+\.js)'/gm)) go(to) }; go('panels.js'); for (const f of ['shop.js', 'journey.js', 'moved.js', 'believe.js', 'play.js', 'match.js', 'tv.js', 'people.js', 'me.js', 'board.js', 'prefs.js', 'rest.js']) assert.ok(!seen.has(f), `${f} comes with home`)

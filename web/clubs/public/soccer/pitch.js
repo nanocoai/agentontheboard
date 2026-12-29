@@ -5,7 +5,7 @@
 import * as T from 'three/webgpu'
 import { Fn, If, Loop, abs, attribute, atan, cameraPosition, clamp, cos, dot, exp, float, floor, fract, fwidth, int, length, max, min, mix, mod, normalize, positionWorld, pow, reflect as bounce, sin, smoothstep, sqrt, step, texture, varying, vec2, vec3 } from 'three/tsl'
 import { uniform, uniformArray } from '../engine/uniform.js'
-import { phone, picture } from '../engine/load.js'
+import { phone, skin } from '../engine/load.js'
 import { GRID, HALF, RIBS, RING, TIP } from './build.js'
 import { cells } from './easel.js'
 import { ICE } from '../play/soccer.js'
@@ -29,7 +29,7 @@ export class Pitch {
     this.scars = list(SCARS * 2); this.scar = 0; this.ages = Array(SCARS).fill(99) // from and to on the grass; how wide, how hot, how strong, burnt or torn
     this.orbs = list(ORBS); this.orbHue = list(ORBS); this.lights0 = 0      // what flies and shines: place and strength, colour
   }
-  async load() { [this.photo, this.bump] = await Promise.all([picture('skin/grass.webp', { srgb: true, repeat: true }), picture('skin/grass-bump.webp', { repeat: true })]) }
+  async load() { [this.photo, this.bump] = await Promise.all([skin('grass', { srgb: true, repeat: true }), skin('grass-bump', { repeat: true })]) }
   // ---- the traced light of the grass: five pictures on top of each other (along the ring, across), one for every kind of light
   lights() {
     const { world } = this, S = world.made.sets.pitch, [n, m] = GRID(phone ? 0.5 : 1), set = world.info?.sets.find(s => s.name === 'pitch'), from = set ? new Uint8Array(world.raw, set.from) : null, w = n + 1, h = m + 1, K = 5, data = new Uint8Array(w * h * K * 4)
@@ -105,7 +105,7 @@ export class Pitch {
       // the ring of light under the own robot, open in front, with an arrow the way it runs
       const M = this.mark, blade = pattern.g.mul(0.55).add(0.35), aw = wide.mul(0.7).add(0.006); If(M.w.greaterThan(0.01), () => { c.addAssign(this.marked(x, w, aw).mul(blade)) })
       // the place where a high ball comes down: four short strokes that close in on it
-      const F = this.fall; If(F.w.greaterThan(0.01), () => { const g = vec2(lost(x.sub(F.x)), w.sub(F.y)), l = length(g); If(l.lessThan(3), () => { const R1 = F.z.mul(0.9).add(0.2), a = abs(abs(g.x).sub(abs(g.y))), cross = min(abs(g.x), abs(g.y)), stroke = smoothstep(aw.add(0.035), float(0.035).sub(aw), cross).mul(smoothstep(R1.sub(aw), R1.add(aw), l)).mul(smoothstep(R1.add(0.34).add(aw), R1.add(0.34).sub(aw), l)), dotIn = smoothstep(aw.add(0.075), float(0.075).sub(aw), l); c.addAssign(vec3(1.5, 1.35, 1.0).mul(stroke.add(dotIn)).mul(blade).mul(F.w)) }) })
+      const F = this.fall; If(F.w.greaterThan(0.01), () => { const g = vec2(lost(x.sub(F.x)), w.sub(F.y)), l = length(g); If(l.lessThan(3), () => { const R1 = F.z.mul(0.9).add(0.2), cross = min(abs(g.x), abs(g.y)), stroke = smoothstep(aw.add(0.035), float(0.035).sub(aw), cross).mul(smoothstep(R1.sub(aw), R1.add(aw), l)).mul(smoothstep(R1.add(0.34).add(aw), R1.add(0.34).sub(aw), l)), dotIn = smoothstep(aw.add(0.075), float(0.075).sub(aw), l); c.addAssign(vec3(1.5, 1.35, 1.0).mul(stroke.add(dotIn)).mul(blade).mul(F.w)) }) })
       return light.finish(c.add(embers))
     })()
     const { sets } = this.world.made; return this.world.pieces(sets.pitch, 'pitch', m, { sides: false })

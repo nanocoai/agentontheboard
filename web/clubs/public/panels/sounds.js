@@ -9,23 +9,23 @@ const ping = (s, hz, loud, wait = 0) => { const b = s.bus(loud, R(-0.12, 0.12), 
 const row = (s, list, { gap = 0.075, loud = 0.16, long = 0.9 } = {}) => list.forEach((hz, i) => s.mallet(hz, { loud: loud * (0.8 + i / list.length * 0.3), at: s.now + i * gap, long, wet: 0.45 }))
 const MAKE = {
   // ---- hands
-  tick: s => { const b = s.bus(0.09, 0, 0.1), t = s.now; s.tone(b, 'sine', R(1500, 1640), t, 0.028, 0.9, { slide: 0.8 }); s.hiss(b, t, 0.012, 0.5, 3400, 0.9) },
-  tap: s => { const b = s.bus(0.12, 0, 0.16), t = s.now; s.tone(b, 'sine', 460, t, 0.07, 0.8, { slide: 1.5 }); s.hiss(b, t, 0.016, 0.3, 2200) },
-  pick: s => s.mallet(up[5 + Math.floor(Math.random() * 5)], { loud: 0.1, long: 0.4, wet: 0.25 }),
-  open: s => { s.hiss(s.bus(0.05, 0, 0.3), s.now, 0.2, 0.7, 900, 0.8, 'bandpass', 2.6); row(s, [A4, D4 * 2], { loud: 0.09, gap: 0.06, long: 0.5 }) },
-  close: s => { s.hiss(s.bus(0.035, 0, 0.2), s.now, 0.16, 0.7, 1900, 0.8, 'bandpass', 0.4); s.mallet(A4, { loud: 0.07, long: 0.35, wet: 0.25 }) },
+  tick: s => { const b = s.bus(0.22, 0, 0.1), t = s.now; s.tone(b, 'sine', R(1500, 1640), t, 0.028, 0.9, { slide: 0.8 }); s.hiss(b, t, 0.012, 0.5, 3400, 0.9) },
+  tap: s => { const b = s.bus(0.3, 0, 0.16), t = s.now; s.tone(b, 'sine', 460, t, 0.07, 0.8, { slide: 1.5 }); s.hiss(b, t, 0.016, 0.3, 2200) },
+  pick: s => s.mallet(up[5 + Math.floor(Math.random() * 5)], { loud: 0.2, long: 0.4, wet: 0.25 }),
+  open: s => { s.hiss(s.bus(0.07, 0, 0.3), s.now, 0.2, 0.7, 900, 0.8, 'bandpass', 2.6); row(s, [A4, D4 * 2], { loud: 0.12, gap: 0.06, long: 0.5 }) },
+  close: s => { s.hiss(s.bus(0.08, 0, 0.2), s.now, 0.16, 0.7, 1900, 0.8, 'bandpass', 0.4); s.mallet(A4, { loud: 0.16, long: 0.35, wet: 0.25 }) },
   // it did not work: two low soft ones, nobody is told off
   error: s => row(s, [E4 / 2, D4 / 2], { loud: 0.2, gap: 0.13, long: 0.5 }),
-  wear: s => { s.squeeze(420, { loud: 0.07, out: true }); s.pop({ loud: 0.09, hz: 640 }) },
+  wear: s => { s.squeeze(420, { loud: 0.17, out: true }); s.pop({ loud: 0.22, hz: 640 }) },
   // ---- paper: a word, a photo, a ticket and its stamp
-  paper: s => paper(s, 3, 0.3), send: s => { paper(s, 2, 0.16); s.hiss(s.bus(0.09, 0.2, 0.4), s.now + 0.05, 0.34, 0.8, 700, 1.1, 'bandpass', 4.2); s.mallet(D4 * 2, { loud: 0.09, at: s.now + 0.22, long: 0.7 }) },
-  photo: s => { const b = s.bus(0.42, 0, 0.1); for (const [wait, hz] of [[0, 2700], [0.075, 1700]]) { s.hiss(b, s.now + wait, 0.03, 0.9, hz, 1.6); s.tone(b, 'triangle', hz * 0.4, s.now + wait, 0.02, 0.3) } },
+  paper: s => paper(s, 3, 0.4), send: s => { paper(s, 2, 0.16); s.hiss(s.bus(0.09, 0.2, 0.4), s.now + 0.05, 0.34, 0.8, 700, 1.1, 'bandpass', 4.2); s.mallet(D4 * 2, { loud: 0.09, at: s.now + 0.22, long: 0.7 }) },
+  photo: s => { const b = s.bus(0.75, 0, 0.1); for (const [wait, hz] of [[0, 2700], [0.075, 1700]]) { s.hiss(b, s.now + wait, 0.03, 0.9, hz, 1.6); s.tone(b, 'triangle', hz * 0.4, s.now + wait, 0.02, 0.3) } },
   stamp: s => { thump(s, 0.46, 128, 0.15); s.mallet(D4, { loud: 0.12, at: s.now + 0.05, long: 0.5 }) },
   // ---- coins and minutes
-  coin: s => { const hz = up[10 + Math.floor(R(1, 4))]; ping(s, hz, 0.07); ping(s, hz * 1.335, 0.075, 0.055) }, spend: s => { ping(s, up[13], 0.06); ping(s, up[10], 0.06, 0.07) },
+  coin: s => { const hz = up[10 + Math.floor(R(1, 4))]; ping(s, hz, 0.12); ping(s, hz * 1.335, 0.125, 0.055) }, spend: s => { ping(s, up[13], 0.12); ping(s, up[10], 0.12, 0.07) },
   buy: s => { thump(s, 0.2, 150, 0.12); row(s, [D4, F4, A4, D4 * 2], { loud: 0.17 }); ping(s, up[13], 0.05, 0.3) }, mine: s => { row(s, [D4, A4, D4 * 2, F4 * 2], { loud: 0.15, gap: 0.09, long: 1.2 }); s.sparkle(up.slice(8), { loud: 0.035, n: 7 }) },
-  spark: s => s.sparkle(up.slice(9), { loud: 0.03, n: 4, gap: 0.05 }), smack: s => { s.pop({ loud: 0.16, hz: 760 }); s.mallet(A4 * 2, { loud: 0.06, long: 0.4 }) },
-  clap: s => { for (let i = 0; i < 9; i++) { const b = s.bus(R(0.18, 0.36), R(-0.6, 0.6), 0.3), t = s.now + i * 0.062 + R(0, 0.045); s.hiss(b, t, 0.03, 0.9, R(950, 1900), 1.4); s.tone(b, 'sine', R(500, 800), t, 0.03, 0.3) } },
+  spark: s => s.sparkle(up.slice(9), { loud: 0.03, n: 4, gap: 0.05 }), smack: s => { s.pop({ loud: 0.32, hz: 760 }); s.mallet(A4 * 2, { loud: 0.12, long: 0.4 }) },
+  clap: s => { for (let i = 0; i < 9; i++) { const b = s.bus(R(0.32, 0.62), R(-0.6, 0.6), 0.3), t = s.now + i * 0.062 + R(0, 0.045); s.hiss(b, t, 0.03, 0.9, R(950, 1900), 1.4); s.tone(b, 'sine', R(500, 800), t, 0.03, 0.3) } },
   // ---- somebody is at the door: two notes, twice
   call: s => row(s, [A4, D4 * 2, A4, D4 * 2], { loud: 0.15, gap: 0.13, long: 0.9 }),
   // ---- something is reached

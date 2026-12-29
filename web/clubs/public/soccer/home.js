@@ -5,13 +5,14 @@
 import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
 import { rules } from '../play/soccer.js'
+import { GUEST } from './dress.js'
 import { Friend } from './friend.js'
 import { facing } from './look.js'
 import { Rondo } from './rondo.js'
 import { spot } from './walk.js'
 const { abs, cos, exp, floor, hypot, max, min, sin } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => min(b, max(a, x)), R = 17, A = V(), B = V(), C = V(), U = V(), Q = new T.Quaternion()
 export const A0 = 0.86
-const AISLES = [0.663, 1.047], ENDS = [0.3, 1.41]
+const AISLES = [0.663, 1.047], ENDS = [0.3, 1.27]
 // Eye and goal of the look: [metres along the ring from the middle of the stand, height, across]; me: where I stand; up: over which place
 // of the ring it is upright; frame: how much the free part of the window shows at least, to the side and up, in tangents; whistle, trophy:
 // where they hang when every seat is taken and after a Cup Night, and how large. In a broad window people stand side by side, in an upright one behind each other. It
@@ -26,16 +27,16 @@ export class Quiet {
 }
 export class Home {
   constructor(stage) {
-    this.stage = stage; this.live = new Quiet(); this.friends = new Map(); this.balls = Array(5).fill(null); this.time = 0; this.group = new T.Group(); this.group.name = 'home'; this.point = V(); this.idle = 99; this.rondo = new Rondo(this); this.view = (dt, out) => this.pose(out); this.seats = []
-    // the seats of three rows, each row from its middle outwards; the second one looks between two heads of the first. a: the angle, k: the row
+    this.stage = stage; this.live = new Quiet(); this.friends = new Map(); this.balls = Array(5).fill(null); this.time = 0; this.group = new T.Group(); this.group.name = 'home'; this.point = V(); this.idle = 99; this.glad = 0; this.rondo = new Rondo(this); this.view = (dt, out) => this.pose(out); this.seats = []
+    // the seats of three rows, each row from its middle outwards (the tram stops before the last ones, tram.js); the second one looks between two heads of the first. a: the angle, k: the row
     for (let k = 0; k < 3; k++) for (let i = 0; i < 40; i++) { const a = A0 + ((i % 2 ? 1 : -1) * floor((i + 1) / 2) * 1.24 + (k % 2) * 0.62) / 16.1; if (a < ENDS[0] || a > ENDS[1] || AISLES.some(x => abs(x - a) * 16.1 < 0.8)) continue; this.seats.push({ a, k }) }
   }
   get S() { return this.stage.teams.mine ? -1 : 1 }
-  get me() { return this.friends.get(this.stage.club?.me) }
+  get me() { return this.friends.get(this.stage.club?.me) ?? this.friends.get(GUEST.id) }
   build(scene) { scene.add(this.group); this.sync(true); return this }
   // ---- who is there. first: the page opens, everybody is where they belong already
   sync(first = false) {
-    const { club } = this.stage, all = club?.players ?? [], here = all.filter(p => p.me || club.here.has(p.id)), away = all.filter(p => !here.includes(p)).sort((a, b) => club.moved(b.id).week.counted - club.moved(a.id).week.counted || (a.id < b.id ? -1 : 1)); here.sort((a, b) => b.me - a.me)
+    const { club } = this.stage, own = club?.players ?? [], all = club?.guest && !own.some(p => p.me) ? [GUEST, ...own] : own, here = all.filter(p => p.me || club.here.has(p.id)), away = all.filter(p => !here.includes(p)).sort((a, b) => club.moved(b.id).week.counted - club.moved(a.id).week.counted || (a.id < b.id ? -1 : 1)); here.sort((a, b) => b.me - a.me)
     const near = here.slice(0, HERE), shown = [...near, ...away.slice(0, MOST - near.length)], want = new Set(shown.map(p => p.id)); for (const [id, f] of this.friends) if (!want.has(id)) { f.gone(); this.friends.delete(id) }
     for (const p of shown) { let f = this.friends.get(p.id); const on = near.includes(p); if (!f) { f = new Friend(this, p); this.friends.set(p.id, f); f.settle(on && first || p.me) } f.person = p; f.dress(); if (on !== f.here) on ? f.come() : f.leave() }
     this.kept(); this.places()
@@ -60,13 +61,13 @@ export class Home {
   }
   // ---- the picture of home, between a broad window and an upright one
   get how() { const k = clamp((1.3 - this.stage.look.shape) / 0.75), a = HOW.wide, b = HOW.tall, m = (x, y) => x + (y - x) * k, all = n => a[n].map((v, i) => m(v, b[n][i])); return { eye: all('eye'), to: all('to'), me: all('me'), frame: all('frame'), whistle: all('whistle'), trophy: all('trophy'), up: m(a.up, b.up) } }
-  still(out) { const { S, how } = this; spot(A0 + how.eye[0] / R, how.eye[1], S * how.eye[2], A); spot(A0 + how.to[0] / R, how.to[1], S * how.to[2], B); const u = A0 + how.up / R; U.set(-sin(u), cos(u), 0); return facing(out, A, B, U, this.stage.look.fit(...how.frame)) }
+  still(out, low = 0) { const { S, how } = this; spot(A0 + how.eye[0] / R, how.eye[1], S * how.eye[2], A); spot(A0 + how.to[0] / R, how.to[1] - 1.3 * low, S * how.to[2], B); const u = A0 + how.up / R; U.set(-sin(u), cos(u), 0); return facing(out, A, B, U, this.stage.look.fit(...how.frame)) }
   // the eye breathes a little, and leans to where the pointer is
-  pose(out) { this.still(out); const { look, time } = this.stage; if (look.calm.matches) return; const { x, y } = this.lean ??= { x: 0, y: 0 }; A.set(1, 0, 0).applyQuaternion(out.q); B.set(0, 1, 0).applyQuaternion(out.q); out.at.addScaledVector(A, x * 0.16 + sin(time * 0.23) * 0.05).addScaledVector(B, y * 0.07 + sin(time * 0.31 + 1) * 0.03) }
+  pose(out) { const { look, time } = this.stage; this.still(out, look.low); if (look.calm.matches) return; const { x, y } = this.lean ??= { x: 0, y: 0 }; A.set(1, 0, 0).applyQuaternion(out.q); B.set(0, 1, 0).applyQuaternion(out.q); out.at.addScaledVector(A, x * 0.16 + sin(time * 0.23) * 0.05).addScaledVector(B, y * 0.07 + sin(time * 0.31 + 1) * 0.03) }
   // ---- what goes on
   update(dt, pointer) {
     const { stage } = this, { look, live } = stage, quiet = live.quiet, cam = stage.camera; this.time += dt
-    if (pointer?.moved) { this.idle = 0; this.point.copy(cam.position).addScaledVector(pointer.dir, 3) } else this.idle += dt
+    this.glad = max(0, this.glad - dt); if (pointer?.moved) { this.idle = 0; this.point.copy(cam.position).addScaledVector(pointer.dir, 3) } else this.idle += dt
     if (pointer) { const l = this.lean ??= { x: 0, y: 0 }, k = 1 - exp(-dt * 2.2), on = this.idle < 6 ? 1 : 0; l.x += (pointer.x * on - l.x) * k; l.y += (pointer.y * on - l.y) * k }
     if (`${look.shape.toFixed(2)} ${this.S}` !== this.shape && !look.flying) this.places()
     this.rondo.update(dt, quiet); for (const f of this.friends.values()) f.update(dt, quiet); this.live.game.tick++
@@ -77,7 +78,9 @@ export class Home {
   }
   // somebody plays now: the balls of home are put away
   quietly() { for (const f of this.friends.values()) f.stop(); this.rondo.stop(); this.balls.fill(null) }
-  back() { this.idle = 0 }
+  back() { this.idle = 0; this.glad = 2.4 }
+  // the eye was somewhere else on the ring and is here again: my own robot forgets the ball, is glad, and looks at it before it looks at anything else
+  again() { const { me, rondo } = this; if (rondo.has(me)) rondo.drop(); this.back(); if (me) { me.body.feel('joy', 1.2); me.body.dip.v -= 1.1 } }
   // the eye arrives: my robot looks up at it, is glad and waves; this is me. A moment later the others
   greet() { let i = 0; this.rondo.wait = 4.5; for (const f of this.friends.values()) if (f.here) { const late = f.me ? 0.05 : 1.5 + 0.35 * i++; f.later = { t: late, go: () => { f.wave(null, f.me ? 2.4 : 1.8); if (f.me) { f.body.feel('joy', 1.1); f.body.dip.v -= 1.6 } } } } }
   // a clap or a hello goes from one body to the other

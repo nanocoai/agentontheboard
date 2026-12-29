@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Agent Office site: the menu on small screens, the films (they play only when motion is welcome and in view), the red
-// button, the row of postcards, the club's heart and the copy buttons. The page works without this file: then the films are
-// pictures.
+// Agent Office site: the menu on small screens, the films (they play only when motion is welcome and in view), the film with
+// sound, the red button, the row of postcards, the club's heart and the copy buttons. The page works without this file: then
+// the films are pictures, and the film with sound is a link.
 (() => {
   document.documentElement.classList.add('js');
   const toggle = document.querySelector('.nav-toggle');
@@ -94,6 +94,48 @@
       for (const v of films) { v.pause(); controls(v); }
     };
     if (calm.addEventListener) calm.addEventListener('change', still); else if (calm.addListener) calm.addListener(still);
+  }
+
+  // The film with sound, over the page. Whoever wants it in a tab of its own gets it there, as with every link. The page's own
+  // films wait until it is closed, and the page stands still: a page that moves under the film would start them again.
+  const watch = document.getElementById('watch');
+  if (watch && 'HTMLDialogElement' in window) {
+    watch.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const box = document.createElement('dialog'), v = document.createElement('video'), shut = document.createElement('button');
+      const cut = (file) => (window.matchMedia(watch.dataset.tall).matches ? file.replace(/(\.\w+)$/, '-tall$1') : file);
+      const wait = films.filter((f) => !f.paused);
+      box.className = 'cinema';
+      box.setAttribute('aria-label', 'The film');
+      v.controls = true;
+      v.playsInline = true;
+      v.poster = cut(watch.dataset.poster);
+      for (const [src, type] of [[watch.dataset.webm, watch.dataset.type], [watch.getAttribute('href'), 'video/mp4']]) {
+        const s = document.createElement('source');
+        s.src = cut(src);
+        s.type = type;
+        v.append(s);
+      }
+      shut.type = 'button';
+      shut.setAttribute('aria-label', 'Close the film');
+      shut.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      shut.addEventListener('click', () => box.close());
+      box.addEventListener('click', (at) => { if (at.target === box) box.close(); }); // beside the film
+      box.addEventListener('close', () => {
+        v.pause();
+        box.remove();
+        document.documentElement.classList.remove('in-film');
+        for (const f of wait) f.play().catch(() => {});
+      });
+      box.append(v, shut);
+      document.body.append(box);
+      for (const f of wait) f.pause();
+      document.documentElement.classList.add('in-film');
+      box.showModal();
+      v.focus({ preventScroll: true });
+      v.play().catch(() => {}); // it has its controls
+    });
   }
 
   // The red button: it plays the launch once, with the countdown over it (the film's own times, in seconds).

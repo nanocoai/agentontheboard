@@ -10,12 +10,17 @@ export class Card {
   get title() { return '' } get sign() { return 'board' }
   draw() { return [] }
   soon() { this.s.soon() }
+  // Is it what one sees now? An answer may come when somebody has closed it already, or opened something else: then nothing flies out of
+  // it, and what stands there now stays
+  get atop() { return this.s.panel === this }
 }
 // a person of the club as the portraits want it
 const of = p => p && { id: p.id, avatar: { cast: `default:${p.cast}`, colour: p.colour } }
 export const head = (p, how = {}) => face(of(p), { badge: false, ...how })
 export const body = (p, how = {}) => bust(of(p), how)
 export const hue = p => p ? hueOf(of(p)) : null
+// I, as the portraits want me. A guest plays too: as one of the club's robots
+export const myself = club => club.guest ? { id: 'guest', name: 'Guest', first: 'Guest', cast: 'bot-mint', colour: null, me: true } : club.person(club.me)
 // what one calls somebody: "You", or the first name
 export const called = (p, you = 'You') => p?.me ? you : p?.first ?? 'Somebody'
 // A part that is made once and looks after itself (dial.js): the first drawing takes it, every later one only finds it again. (An

@@ -3,7 +3,7 @@
 // somebody (padel): the two of them on a title card, for coins or for fun. Then: a short break, and the result.
 import { bdi, h, icon, move } from '../screens/dom.js'
 import { burst, coin, price, roll } from '../screens/money.js'
-import { Card, body, head } from './card.js'
+import { Card, body, head, myself } from './card.js'
 import { SIDES, court } from './court.js'
 import { calls } from './next.js'
 import { track } from './numbers.js'
@@ -14,10 +14,10 @@ import { count, few, list, num } from './words.js'
 const { max, min } = Math, STAKES = [0, 5, 10, 25, 50, 100]
 const TEMPERS = [['easy', 'Easy', 'They let you breathe', 'bot-sky', 'asleep'], ['normal', 'Fair', 'A real game', 'bot-gold', 'happy'], ['hard', 'Hard', 'Bring your best', 'bot-coral', 'neutral']]
 export class Play extends Card {
-  constructor(s, data) { super(s, data); this.soccer = s.sport === 'soccer'; this.two = false; this.stake = null; this.tab = data.tab ?? (data.alone ? 'solo' : data.bet || data.person ? 'duel' : 'all') }
-  again(data) { Object.assign(this, data); if (data.bet || data.person) this.tab = 'duel' }
+  constructor(s, data) { super(s, data); this.soccer = s.sport === 'soccer'; this.two = false; this.stake = null; this.tab = this.club.guest ? 'solo' : data.tab ?? (data.alone ? 'solo' : data.bet || data.person ? 'duel' : 'all') }
+  again(data) { if (this.club.guest) return; Object.assign(this, data); if (data.bet || data.person) this.tab = 'duel' }
   get title() { const b = this.tab === 'duel' && this.the; return b ? { in: 'A match?', out: 'You asked', on: 'It is on!' }[b.way] : 'Play' } get sign() { return this.s.sport }
-  tabs() { return [{ id: 'all', name: 'With the club' }, { id: 'solo', name: 'Alone' }, ...this.soccer ? [] : [{ id: 'duel', name: 'One on one' }]] }
+  tabs() { return this.club.guest ? null : [{ id: 'all', name: 'With the club' }, { id: 'solo', name: 'Alone' }, ...this.soccer ? [] : [{ id: 'duel', name: 'One on one' }]] }
   draw() { return this[this.tab]() }
   foot() { return this[`${this.tab}Foot`]?.() ?? [] }
 
@@ -37,7 +37,7 @@ export class Play extends Card {
   pair() { const { s } = this; return s.phone || s.input === 'touch' ? null : h('button.link.check', { key: 'two', role: 'switch', 'aria-checked': String(this.two), onclick: () => { this.two = !this.two; s.sound('tick'); s.redraw() } }, h('i.box', this.two && icon('check')), 'Two of us at this screen') }
 
   // ---- alone
-  solo() { return [h('div.tempers', { key: 'tempers' }, TEMPERS.map(([level, name, say, cast, mood]) => h('button.temper', { key: level, class: level, 'data-first': level === 'normal' ? true : null, onclick: () => start(this.s, { room: 'alone', level }, { two: this.two }) }, h('span.bust-box', body({ id: level, cast, colour: null }, { mood })), h('b', name), h('small', say)))), h('p.dim.lead', { key: 'say' }, `You and ${this.soccer ? 'seven' : 'three'} robots. No coins, no result: only the game.`)] }
+  solo() { const many = this.soccer ? 'seven' : 'three'; return [h('div.tempers', { key: 'tempers' }, TEMPERS.map(([level, name, say, cast, mood]) => h('button.temper', { key: level, class: level, 'data-first': level === 'normal' ? true : null, onclick: () => start(this.s, { room: 'alone', level }, { two: this.two }) }, h('span.bust-box', body({ id: level, cast, colour: null }, { mood })), h('b', name), h('small', say)))), h('p.dim.lead', { key: 'say' }, this.club.guest ? `You and ${many} robots. Only the people of this club play together.` : `You and ${many} robots. No coins, no result: only the game.`)] }
   soloFoot() { return [this.pair()] }
 
   // ---- one on one. A person has one question open at a time, that is the club's rule
@@ -66,7 +66,7 @@ export class Play extends Card {
     const { s, club } = this, stake = this.stake ?? 0, r = await s.ask('challenge', el, () => club.challenge(p.id, stake), { no: (text, error) => s.toast({ sign: 'bulb', text: error?.code === 'locked' ? club.waiting.length ? 'Somebody waits for your yes. Have a look at it first, then ask again.' : `${p.first} has something to answer first. Try again a little later.` : text }) })
     if (r.ok) { const at = Date.now(); s.sound('send'); s.toast({ who: p.id, text: 'has your question.', still: () => { const b = club.bets.find(b => b.other === p.id); return b ? b.way === 'out' : Date.now() - at < 3000 } }) }
   }
-  async answer(b, yes, el) { const { s, club } = this, p = club.person(b.other), r = await s.ask(`answer ${b.id}`, el, () => club.answer(b, yes)); if (!r.ok) return; if (yes) { s.sound('done'); return start(s, { room: b.room }) } s.sound('close'); s.toast({ who: p.id, text: 'hears that it is not today.' }); s.shut() }
+  async answer(b, yes, el) { const { s, club } = this, p = club.person(b.other), r = await s.ask(`answer ${b.id}`, el, () => club.answer(b, yes)); if (!r.ok) return; if (yes) { s.sound('done'); return start(s, { room: b.room }) } s.sound('close'); s.toast({ who: p.id, text: 'hears that it is not today.' }); if (this.atop) s.shut() }
   // the champion's card, and the way there from a person's card: the one asked for is chosen already
   open() { if (this.person === undefined && !this.the && this.club.champion && this.club.champion !== this.club.me) this.person = this.club.champion }
 }
@@ -76,7 +76,7 @@ export class Pause extends Card {
   stays = true; sign = 'stands'; get title() { return this.place.game?.result ? 'After the game' : 'A short break' }
   draw() {
     const { s, club, place } = this, g = place.game; if (!g) return []; const sport = s.sport, seats = g.seats.map(q => q.robot || q.me ? null : club.person(q.id)), mine = g.seats.findIndex(q => q.me), can = g.state === 'on' && !g.room.startsWith('bet:')
-    return [court({ sport, seats, mine, me: club.person(club.me), pick: can ? i => { place.seat?.(i); s.sound('tick'); s.soon() } : null }), h('p.lead', { key: 'say' }, g.room === 'alone' ? 'The robots wait for you.' : g.room.startsWith('bet:') ? 'The game goes on. When you go, an easy robot plays for you until you are back.' : ['The game goes on.', h('span.dim', ' Tap a free place to change over.')])]
+    return [court({ sport, seats, mine, me: myself(club), pick: can ? i => { place.seat?.(i); s.sound('tick'); s.soon() } : null }), h('p.lead', { key: 'say' }, g.room === 'alone' ? 'The robots wait for you.' : g.room.startsWith('bet:') ? 'The game goes on. When you go, an easy robot plays for you until you are back.' : ['The game goes on.', can && g.seats.some(q => q.robot) && h('span.dim', ' Tap a free place to change over.')])]
   }
   played() { if (!this.place.game) this.s.shut(true) }
   foot() {
@@ -89,9 +89,9 @@ export class Result extends Card {
   stays = true
   get won() { return this.result.won } get title() { return this.won === null ? 'A draw' : this.won ? 'You won!' : 'Good match!' } get sign() { return this.won ? 'trophy' : this.s.sport }
   // the best one: a seat | its number | an id: each world says it in its own way
-  get best() { const { best } = this.result, seat = typeof best === 'number' ? this.seats[best] : best && typeof best === 'object' ? best : this.seats.find(q => q.id && q.id === best); return !seat ? null : seat.robot || !seat.id ? { name: seat.name || 'A robot', robot: true } : this.club.person(seat.id) }
+  get best() { const { best } = this.result, seat = typeof best === 'number' ? this.seats[best] : best && typeof best === 'object' ? best : this.seats.find(q => q.id && q.id === best); return !seat ? null : seat.me ? myself(this.club) : seat.robot || !seat.id ? { name: seat.name || 'A robot', robot: true } : this.club.person(seat.id) }
   draw() {
-    const { result: r, best, club, s } = this, bet = club.results?.[0], other = this.room.startsWith('bet:') && this.seats.find(q => !q.robot && !q.me), p = other && club.person(other.id), me = club.person(club.me)
+    const { result: r, best, club, s } = this, bet = club.results?.[0], other = this.room.startsWith('bet:') && this.seats.find(q => !q.robot && !q.me), p = other && club.person(other.id), me = myself(club)
     return [h('div.end-score', { key: 'score', class: this.won ? 'won' : '' }, h('span.end-bust', body(me, { mood: this.won === false ? 'happy' : 'joy' })), h('div.end-nums', track(r.score[0]), h('i', ':'), track(r.score[1]))),
       best && h('p.end-best', { key: 'best' }, best.robot ? pin('robot') : head(best, { mood: 'joy' }), h('span', h('small', 'Best one today'), h('b', best.me ? 'You!' : bdi(best.robot ? best.name : best.first)))),
       r.coins ? h('p.end-coins', { key: 'coins', class: r.coins > 0 ? '' : 'gave' }, r.coins > 0 ? [coin(), h('b', '+', roll(r.coins))] : [h('span', `${count(-r.coins, 'coin')} went to `, p ? bdi(p.first) : 'the others', '. Next time?')]) : null]

@@ -2,7 +2,7 @@
 // What lies outside: a giant world with rings of ice, its moons, the arm of a galaxy, a low sun. The big world and the galaxy are
 // painted once, ray by ray, while the page opens. When the station turns, all of it wheels round the axis together with the sun.
 import * as T from 'three/webgpu'
-import { Fn, If, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, cross, exp, float, floor, fract, length, max, min, mix, normalize, positionGeometry, positionWorld, pow, screenSize, select, sin, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, dot, cross, exp, float, floor, fract, length, max, mix, normalize, positionGeometry, positionWorld, pow, screenSize, select, sin, smoothstep, sqrt, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { uniform } from '../engine/uniform.js'
 import { phone } from '../engine/load.js'
 import { squash, unsquash } from '../engine/light.js'
@@ -35,7 +35,7 @@ export class Heaven {
     const S = v3(SUNWARD), A = v3(AXIS), C = v3(WORLD), d = normalize(C.add(v3(M0).mul(at.x.sub(0.5).mul(2 * WIDE[0]).add(MID[0]))).add(v3(Y0).mul(at.y.sub(0.5).mul(-2 * WIDE[1]).add(MID[1])))).toVar()
     const b = dot(d, C), under = b.mul(b).sub(1 - BIG * BIG).toVar(), on = smoothstep(-0.0012, 0.0012, under).toVar(), s = b.sub(sqrt(max(under, 0))).toVar(), p = d.mul(s).sub(C).toVar(), n = normalize(p).toVar()
     // the clouds
-    const lat = dot(n, A).asin().toVar(), x = dot(n, v3(E1)), z = dot(n, v3(E2)), lon = z.atan(x).toVar(), spin = vec3(cos(lon), sin(lon), 0).toVar()
+    const lat = dot(n, A).asin().toVar(), x = dot(n, v3(E1)), z = dot(n, v3(E2)), lon = z.atan(x).toVar()
     const eye = vec2(-1.86, -0.36), away = vec2(lon.sub(eye.x), lat.sub(eye.y).mul(1.75)).toVar(), dist = length(away), inEye = smoothstep(0.34, 0, dist).toVar(), twist = inEye.mul(inEye).mul(5.5), c = cos(twist), q = sin(twist), curl = vec2(away.x.mul(c).sub(away.y.mul(q)), away.x.mul(q).add(away.y.mul(c))), L0 = eye.x, l2 = float(L0).add(curl.x).toVar(), a2 = float(eye.y).add(curl.y.div(1.75)).toVar()
     const ringed = (k, o, h) => vec3(cos(l2).mul(k), sin(l2).mul(k), a2.mul(h).add(o)), slow = cloud(ringed(2.2, 3, 7), 4), torn = cloud(ringed(5, 9, 26).add(slow.mul(2.2)), 5, 0.55), fine = cloud(ringed(14, 1, 70).add(torn.mul(3)), 5, 0.6)
     const y = a2.add(slow.sub(0.5).mul(0.13)).add(torn.sub(0.5).mul(0.075)).add(fine.sub(0.5).mul(0.018)).toVar(), band = cloud(vec3(0.5, y.mul(6.2).add(3.1), 0.5), 3, 0.6).toVar(), thin = cloud(vec3(0.5, y.mul(26).add(1.7), 2.5), 2).toVar()
@@ -97,7 +97,7 @@ export class Heaven {
     m.vertexNode = Fn(() => { const c = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(W, 0)).add(vec4(0, 0, 0, 1))), size = L.x.mul(1.5).add(2.3).min(7.5).mul(screenSize.y.div(1080).max(0.62)); return vec4(c.xy.div(c.w).add(positionGeometry.xy.mul(size).mul(2).div(screenSize)).mul(c.w), c.w.mul(0.99999), c.w) })()
     Object.assign(m, { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })
     m.fragmentNode = Fn(() => { const r = dot(P, P), g = exp(r.mul(-5.5)).add(exp(r.mul(-26)).mul(0.9)).sub(0.006).max(0); return vec4(mix(C.yzw, vec3(1), exp(r.mul(-14)).mul(0.6)).mul(C.x).mul(g).mul(this.rich).mul(1.15), 0) })()
-    const mesh = this.starMesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -2; mesh.name = 'stars'; return mesh
+    const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = -2; mesh.name = 'stars'; return mesh
   }
   noon(a) { this.turn.value.set(Math.cos(a), Math.sin(a)) }
 }

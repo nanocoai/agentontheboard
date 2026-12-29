@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,11 +22,12 @@ const MEDIA = join(SITE, 'src', 'media');
 /** Builds a copy of the site with these config changes: { status, out (what the build printed), html, dir files, and
  * files: every path in the build, with / between folders }. The big films are links in the copy: the build only reads
  * them, and its own dist is gone with the folder (look(dist) sees it before). */
-function build(changes, args = [], { without, tower = false, look } = {}) {
+function build(changes, args = [], { without, tower = false, look, film } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'office-site-'));
   try {
-    cpSync(SITE, dir, { recursive: true, filter: (from) => from !== join(SITE, 'dist') && from !== join(SITE, 'dist-preview') && (!without || !from.endsWith(without)) });
+    cpSync(SITE, dir, { recursive: true, filter: (from) => from !== join(SITE, 'dist') && from !== join(SITE, 'dist-preview') && from !== join(SITE, 'film') && (!without || !from.endsWith(without)) });
     writeFileSync(join(dir, 'site.config.json'), JSON.stringify({ ...CONFIG, ...changes }, null, 2));
+    if (film) { mkdirSync(join(dir, 'film')); for (const [name, bytes] of Object.entries(film)) writeFileSync(join(dir, 'film', name), bytes); }
     const r = spawnSync(process.execPath, [join(dir, 'build.mjs'), ...args, ...(tower ? [] : ['--no-tower'])], { cwd: dir, encoding: 'utf8', env: { ...process.env, OFFICE_WEB: join(REPO, 'web') } });
     const outDir = join(dir, args.includes('--launch-preview') ? 'dist-preview' : 'dist');
     const read = (f) => (existsSync(join(outDir, f)) ? readFileSync(join(outDir, f), 'utf8') : null);
@@ -356,6 +357,25 @@ test('the films: each has its still under it (lazy below the first), both format
   assert.ok(once[0][3].includes('launch.webm') && !once[0][2].includes('data-autoplay'));
   for (const [, , video] of films) assert.equal(video.includes(' loop'), video.includes(' data-autoplay'));
   assert.match(html, /<button class="press" id="press" type="button" hidden>/, 'the button is there with its script');
+});
+
+test('the film with sound is not in the repository: with it the page has a link that says how long it is, without it none', () => {
+  // the beginning of an MP4 of 74.4 seconds: a clock with 1000 ticks a second
+  const mp4 = Buffer.alloc(64), webm = Buffer.from('....V_AV1....'); mp4.write('mvhd', 8); mp4.writeUInt32BE(1000, 24); mp4.writeUInt32BE(74400, 28);
+  const film = { 'whole.webm': webm, 'whole.mp4': mp4, 'whole-tall.webm': webm, 'whole-tall.mp4': mp4 };
+  const { html, files } = build({ worlds: true }, [], { film });
+  const [, more, words] = /<p class="watch"><a id="watch" href="film\/whole\.mp4" ([^>]*)>([\s\S]*?)<\/a><\/p>/.exec(html);
+  assert.match(words, /Watch the film <span>1:14, with sound<\/span>/);
+  assert.match(more, /data-webm="film\/whole\.webm" data-type='video\/webm; codecs="av01\.[^']+'/);
+  assert.ok(readFileSync(join(SITE, 'src', 'style.css'), 'utf8').includes(`@media ${/data-tall="([^"]+)"/.exec(more)[1]} {`), 'a window of the style sheet');
+  for (const f of [...Object.keys(film).map((n) => `film/${n}`), 'media/films/launch.webp', 'media/films/launch-tall.webp']) assert.ok(files.includes(f), f);
+  const none = build({ worlds: true });
+  assert.ok(!none.html.includes('id="watch"') && !none.html.includes('class="watch"') && !none.files.includes('film'));
+  assert.match(none.out, /site\/film is empty/);
+  assert.ok(!build(OFF, [], { film }).html.includes('id="watch"'), 'it stays out with the clubs');
+  const half = build({ worlds: true }, [], { film: { 'whole.webm': webm, 'whole.mp4': mp4 } });
+  assert.notEqual(half.status, 0);
+  assert.match(half.out, /site\/film\/whole-tall\.webm is missing/);
 });
 
 test('a film that is missing stops the build', () => {

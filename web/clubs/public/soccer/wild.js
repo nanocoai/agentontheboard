@@ -60,7 +60,7 @@ export class Wild {
   }
   // the dog as rounded sticks, for its shadow under the lamp
   sticks() { const { bone: B } = this.pup, l = this.rods ??= Array.from({ length: 6 }, () => [V(), V(), 0]), S = this.pup.group.scale.x, up = A.copy(this.pupFrame.up).set(0, 1, 0).applyQuaternion(this.pupFrame.quaternion); this.pupFrame.updateMatrixWorld(true); l[0][0].set(0, 0, 0.12).applyMatrix4(B.body.matrixWorld); l[0][1].set(0, 0, -0.13).applyMatrix4(B.body.matrixWorld); l[0][2] = 0.1 * S; l[1][0].set(0, 0.07, 0.04).applyMatrix4(B.head.matrixWorld); l[1][1].copy(l[1][0]); l[1][2] = 0.14 * S; ['legFL', 'legFR', 'legBL', 'legBR'].forEach((n, i) => { const r = l[2 + i]; r[0].setFromMatrixPosition(B[n].matrixWorld); r[1].copy(r[0]).addScaledVector(up, -0.17 * S); r[2] = 0.035 * S }); return l }
-  dog() { const p = this.pup = this.stage.kit.make('robo-pup'), f = this.pupFrame = new T.Group(); f.name = 'puppy'; f.add(p.group); p.group.scale.setScalar(2.5); /* as big as a pony: one sees it from anywhere on the ring */ this.group.add(f); this.pupYaw = 0; this.pupHop = 0 }
+  dog() { const p = this.pup = this.stage.kit.make('robo-pup'), f = this.pupFrame = new T.Group(); f.name = 'puppy'; f.add(p.group); p.group.scale.setScalar(2.5); /* as big as a pony: one sees it from anywhere on the ring */ this.group.add(f); this.pupHop = 0 }
   update(dt, live, balls, show = false) {
     const { stage } = this, { game } = live, eye = stage.camera.position; this.t += dt; this.time.value = this.t
     this.caps.forEach((c, i) => {

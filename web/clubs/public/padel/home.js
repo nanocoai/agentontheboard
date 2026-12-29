@@ -21,6 +21,11 @@ const SEATS = []; for (const s of [1, -1]) for (const r of [0, 1]) for (const z 
 
 // While others play on the court (others.js) we stand outside its glass, where one sees the ball between us; for more than these there are the steps
 const EDGE = { wide: spots([[1.4, 10.7, -0.95], [2.72, 10.75, -1.05], [-3.4, 10.75, 0.85]]), tall: spots([[1.0, 10.9, -0.75], [2.55, 10.9, -0.9], [-2.6, 10.6, 0.7]]) }
+// While I look at things in the shop those beside me stand a little aside: a move takes three steps to my left. (The others stay where they are)
+const aside = (l, o) => ({ wide: l.wide.map((p, i) => o.wide[i] ?? p), tall: l.tall.map((p, i) => o.tall[i] ?? p) }), SHOP = aside(PLACES, { wide: spots([[2.5, 9.7, -0.9]]), tall: spots([[2.2, 9.3, -0.6], [-2.7, 7.4, 0.3]]) }), SHOP_EDGE = aside(EDGE, { wide: spots([[2.6, 10.75, -1.0], [3.9, 10.75, -1.1]]), tall: spots([[2.4, 10.7, -0.8], [3.6, 10.7, -0.9], [-3.5, 10.5, 0.8]]) })
+
+// Who is no member of the club plays all the same, and tries things on: as one of its robots, with no name (the panels show the same one: panels/card.js)
+const GUEST = { id: 'guest', name: 'Guest', first: 'Guest', cast: 'bot-mint', worn: {}, colour: null, me: true }
 
 export class Home {
   constructor(s) { Object.assign(this, { s, club: s.club, list: [], away: new Map(), focus: V(0, 1, 4), eye: V(0, 2, 16), pointer: V(0, 2, 16), moved: 0, fresh: false, next_: 0, wave: 0 }) }
@@ -38,18 +43,19 @@ export class Home {
 
   // ---- who is who
   member(id) { return this.list.find(m => m.id === id) ?? null }
-  get me() { return this.member(this.club.me) }
+  person(id) { return id === GUEST.id ? GUEST : this.club.person(id) }
+  get me() { return this.member(this.club.me) ?? this.member(GUEST.id) }
   awake(p) { return p.here || p.me || (this.away.get(p.id) ?? 99) < GONE }
   wanted(p) { const { s } = this; if ((s.on || s.watching) && s.live.people.some(q => q.me && p.me || q.id === p.id) || !p.me && s.others.at(p.id)) return 'off'; if (p.me) return s.watching ? 'watch' : 'here'; return !this.awake(p) ? 'dream' : s.on || s.watching ? 'watch' : 'here' }
   // everybody who has a body here: I, those who are here, and then the others in the order of the club
   sync(now = false) {
-    const { club, s } = this, all = club.players, mine = all.find(p => p.me), here = all.filter(p => !p.me && this.awake(p)).slice(0, CLOSE), rest = all.filter(p => !p.me && !here.includes(p)), stands = p => this.member(p.id)?.state === 'here' ? 0 : 1; here.sort((a, b) => stands(a) - stands(b)); const want = [...(mine ? [mine] : []), ...here, ...rest].slice(0, MANY); this.fresh = false; this.tall = s.place.narrow; let room = s.others.on ? EDGE[this.tall ? 'tall' : 'wide'].length : CLOSE
+    const { club, s } = this, all = club.players, mine = all.find(p => p.me) ?? (club.guest ? GUEST : null), here = all.filter(p => !p.me && this.awake(p)).slice(0, CLOSE), rest = all.filter(p => !p.me && !here.includes(p)), stands = p => this.member(p.id)?.state === 'here' ? 0 : 1; here.sort((a, b) => stands(a) - stands(b)); const want = [...(mine ? [mine] : []), ...here, ...rest].slice(0, MANY); this.fresh = false; this.tall = s.place.narrow; let room = s.others.on ? EDGE[this.tall ? 'tall' : 'wide'].length : CLOSE
     for (const m of [...this.list]) if (!want.some(p => p.id === m.id) || m.cast !== (s.kit.models[m.person.cast] ? m.person.cast : 'bot-mint')) this.drop(m)
     for (const m of this.list) if (this.wanted(m.person) !== 'here') m.spot = null // their place is free for others
     for (const p of want) { let m = this.member(p.id); const fresh = !m; if (fresh) { this.next_++; m = new Member(this, p, this.next_); this.list.push(m) } let to = this.wanted(p); if (to === 'here' && !p.me && --room < 0) to = 'watch'; this.placed(m, p, to); if (p.me && to === 'here' && m.wants === 'watch') m.want('off', true) /* I am there when the eye comes home, and do not walk */; m.want(to, now || fresh && to === 'dream'); if (!fresh || !now) m.wear() } this.guests()
   }
   // a place at the court for those who are here, a seat for everybody
-  placed(m, p, to) { const shape = this.tall ? 'tall' : 'wide'; if (p.me) m.spot = MINE[shape]; else if (to === 'here') { const l = (this.s.others.on ? EDGE : PLACES)[shape]; if (!l.includes(m.spot)) { const free = l.filter(q => !this.list.some(o => o.spot === q)), far = q => hypot(q.x - m.at.x, q.z - m.at.z); m.spot = (m.state === 'here' ? free.slice(0, 3).sort((a, b) => far(a) - far(b))[0] : free[0]) ?? l[0] } } if (!m.seat) { m.seat = SEATS.find(q => !this.list.some(o => o.seat === q)) ?? SEATS[0]; m.side = m.seat.side } }
+  placed(m, p, to) { const shape = this.tall ? 'tall' : 'wide'; if (p.me) m.spot = MINE[shape]; else if (to === 'here') { const shop = this.s.place?.where === 'shop', l = (this.s.others.on ? shop ? SHOP_EDGE : EDGE : shop ? SHOP : PLACES)[shape]; if (!l.includes(m.spot)) { const free = l.filter(q => !this.list.some(o => o.spot === q)), far = q => hypot(q.x - m.at.x, q.z - m.at.z); m.spot = (m.state === 'here' ? free.slice(0, 3).sort((a, b) => far(a) - far(b))[0] : free[0]) ?? l[0] } } if (!m.seat) { m.seat = SEATS.find(q => !this.list.some(o => o.seat === q)) ?? SEATS[0]; m.side = m.seat.side } }
   drop(m) { m.want('off', true); this.s.things.undress(m.b); m.b.group.removeFromParent(); this.list.splice(this.list.indexOf(m), 1) }
   // the small robots of the club leave the seats that belong to somebody
   guests() { const { cast } = this.s, c = cast.crowd; for (const g of cast.fans) { const q = g.seat, gone = this.list.some(m => m.seat && !m.person.me && hypot(m.seat.x - q.x, m.seat.z - q.z) < 0.72) || !this.s.on && this.list.some(m => m.spot && hypot(m.spot.x - q.x, m.spot.z - q.z) < 0.8); if (gone !== !!g.gone) { g.gone = gone; if (gone) c.hide(g); else c.place(g, q.x, q.y, q.z, q.turn) } } }
@@ -94,7 +100,7 @@ export class Home {
   // ---- what happens in the club
   woke(m) { const { s } = this; s.song.arrive?.(true); s.sparks.mist(V(m.at.x, m.at.y + 1.3, m.at.z), 5, 0.3, lit(m.person.colour ?? '#ffb75e')); for (const o of this.list) if (o !== m && o.state === 'here' && o.doing !== 'talk') this.later(0.4 + random() * 0.6, () => { if (o.state === 'here' && o.act) o.b.lookAt(m.head) }) }
   // somebody has arrived where they wanted to go
-  landed(m) { if (m.state !== 'here' || m.person.me && this.s.story.phase === 'arrive') return; m.start('greet'); const { me } = this; if (me && me !== m && me.state === 'here') this.later(0.5, () => { if (me.state === 'here' && m.state === 'here') { me.toward = m.head; me.start('greet') } }) }
+  landed(m) { if (m.state !== 'here' || m.went < 3 /* a step aside is no arrival */ || m.person.me && this.s.story.phase === 'arrive') return; m.start('greet'); const { me } = this; if (me && me !== m && me.state === 'here') this.later(0.5, () => { if (me.state === 'here' && m.state === 'here') { me.toward = m.head; me.start('greet') } }) }
   heard(e) {
     const a = this.member(e.actor), to = (e.targets ?? []).map(t => this.member(t)).filter(Boolean); if (e.kind === 'hello' && a) { const b = to[0]; if (b) { a.toward = b.head; b.toward = a.head } this.does(a, 'greet'); if (b) this.later(0.9, () => this.does(b, 'greet')) }
     else if (e.kind === 'clap') this.clapped(e.actor, e.targets?.[0]); else if (e.kind === 'gift') for (const m of to) this.does(m, 'cheer'); else if (e.kind === 'level_up') this.shine(a ?? to[0])

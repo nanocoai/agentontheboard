@@ -5,8 +5,10 @@
 //   own     the moving parts: [{ name, at: what it turns about }]
 //   keep    which triangles of the model stay as they are: (paint, middle, how long it is) → true. Without it nothing of the model stays, only its colours
 //   many    so many triangles near, in the middle, far away
-//   simple  [null, parts, parts]: a shape of its own for the middle or for far away, where fewer triangles would be a mess
-//   lies    place → where it will lie on a body. Fewer triangles are chosen there, not in the flat cloth
+//   simple  [near, middle, far], each null or parts: a shape of its own for the middle or for far away, where fewer triangles would be a mess. Or { but, parts }:
+//           everything but these paints (or moving parts, by number) gets fewer triangles, and the parts are put in their place: what is thin
+//           would vanish, and its colour with it; and the two sides of a cloth would come through each other
+//   off     how far the near shape may be from what was made, metres (0.0006)
 import { readFileSync } from 'node:fs'
 import { HATS } from './things-hats.mjs'
 import { KIT } from './things-kit.mjs'

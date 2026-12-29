@@ -5,7 +5,7 @@ import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
 import { HIP, R, ang } from '../play/soccer.js'
 import { DIRT, along } from './mood.js'
-const { PI, abs, cos, hypot, max, min, random, sin } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => min(b, max(a, x)), A = V(), B = V()
+const { PI, cos, hypot, max, min, random, sin } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => min(b, max(a, x)), A = V(), B = V()
 export const CREAM = [1.2, 1.05, 0.8]
 export class Deeds {
   constructor(stage) { this.stage = stage }
@@ -29,9 +29,9 @@ export class Deeds {
   post({ at, up, near, pan }, b, v) { const { sound, balls, sparks } = this.stage; sound.bounce(v, 'post', near, pan); sparks.burst(at, up, 14, 7, CREAM); sparks.flash(at, 0.5, CREAM, 0.12); sound.pity(0.8); balls.hit(b, A.copy(balls.list[b].v), v) }
   // onto the grass
   bounce({ at, up, near, pan }, b, v) { const { sound, balls, sparks, bits } = this.stage; sound.bounce(v, 'grass', near, pan); if (v > 7) { bits.grass(at, up, up, v * 0.7 | 0, 1.8); sparks.dust(at, up, 3, 0.1, DIRT, 1.4) } balls.hit(b, up, v) }
-  // In! T: whose goal, by: who (-1: nobody). The net, the stands, the boards, the light round the whole ring, paper and steam beside the goal
-  goal({ at }, T, by, cheer = 1) {
-    const { stage } = this, { teams, sound, goals, wave, side, axis, station, crowd, trace, bits, sparks } = stage, team = teams.all[T], dye = team.dye, G = at.y < 0 ? 0 : 1; sound.net(); sound.cheer(cheer); if (cheer < 1) sound.pity(0.7); goals.flash.value[G ? 'y' : 'x'] = 1; wave.run(ang(at), dye.map(v => v * 1.2), 4.5); side.loud('GOAL', team.ink); axis.say('GOAL!', team.ink, 3); station.flash.value.set(...dye).multiplyScalar(1.7); crowd.goal(T); trace.heat = 1; trace.vents = { left: 1.5, G }; void by
+  // In! T: whose goal. The net, the stands, the boards, the light round the whole ring, paper and steam beside the goal
+  goal({ at }, T, cheer = 1) {
+    const { stage } = this, { teams, sound, goals, wave, side, axis, station, crowd, trace, bits, sparks } = stage, team = teams.all[T], dye = team.dye, G = at.y < 0 ? 0 : 1; sound.net(); sound.cheer(cheer); if (cheer < 1) sound.pity(0.7); goals.flash.value[G ? 'y' : 'x'] = 1; wave.run(ang(at), dye.map(v => v * 1.2), 4.5); side.loud('GOAL', team.ink); axis.say('GOAL!', team.ink, 3); station.flash.value.set(...dye).multiplyScalar(1.7); crowd.goal(T); trace.heat = 1; trace.vents = { left: 1.5, G }
     for (const w of [-4.4, 4.4]) { const y = G ? 1 : -1; A.set(0, y * (R - 0.4), w); B.set(0, -y, -w * 0.05).normalize(); bits.paper(A, B, phone ? 40 : 130, 10, team.paper); sparks.burst(A, B, 24, 13, dye, 0.02); sparks.flash(A, 1.6, dye, 0.25) }
   }
   // the light of the winners, round everything
@@ -43,4 +43,3 @@ export class Deeds {
 }
 // the Suns win, Orbit wins
 export const wins = name => /s$/i.test(name) ? `${name} win` : `${name} wins`
-void abs

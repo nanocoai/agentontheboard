@@ -2,7 +2,7 @@
 // Single blades of grass, only near the eye: a carpet of tufts that goes along with it. Every tuft always stands in the same place,
 // because its place comes from the number of its cell and not from the eye. Feet and balls press the blades to the side.
 import * as T from 'three/webgpu'
-import { Fn, If, Loop, abs, attribute, cameraPosition, cos, dot, exp, float, floor, fract, instanceIndex, length, max, min, mix, mod, normalize, pow, positionWorld, select, sin, smoothstep, sqrt, step, texture, varying, vec2, vec3 } from 'three/tsl'
+import { Fn, If, Loop, abs, attribute, cameraPosition, cos, dot, float, floor, fract, instanceIndex, length, max, min, mix, mod, normalize, pow, positionWorld, sin, smoothstep, step, texture, varying, vec2, vec3 } from 'three/tsl'
 import { uniform, uniformArray } from '../engine/uniform.js'
 import { phone } from '../engine/load.js'
 import { EYE, HALF, RING } from './build.js'

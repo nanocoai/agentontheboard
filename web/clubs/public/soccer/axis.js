@@ -7,7 +7,7 @@ import { phone } from '../engine/load.js'
 import { MOVES } from '../engine/light.js'
 import { R } from '../play/soccer.js'
 import { moved, solid } from './wild.js'
-const { PI, abs, atan2, cos, exp, hypot, max, min, sin } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), wrap = a => atan2(sin(a), cos(a)), FACE = 1.62, FAR = 13.6, DOTS = 116, SIZE = 512
+const { PI, abs, atan2, cos, exp, max, min, sin } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), wrap = a => atan2(sin(a), cos(a)), FACE = 1.62, FAR = 13.6, DOTS = 116, SIZE = 512
 const A = V(), B = V(), C = V(), U = V(), M = new T.Matrix4(), Q = new T.Quaternion()
 export class Axis {
   constructor(stage) { this.stage = stage; this.group = new T.Group(); this.group.name = 'axis'; this.up = V(0, 1); this.text = ''; this.hue = '#ffffff'; this.left = 0; this.told = ''; this.time = 0 }

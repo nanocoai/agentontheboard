@@ -3,6 +3,7 @@
 import * as T from 'three/webgpu'
 import { ask, phone } from '../engine/load.js'
 import { CAST, Crowd, PETS } from './crowd.js'
+import { cornered } from './frame.js'
 import { FH, postAt } from './plan.js'
 import { DOES, Staff, castOf } from './staff.js'
 import { inTower, turnInTower } from './things.js'
@@ -72,8 +73,8 @@ export class People {
       // they notice you: eyes and head first, and a wave from those who have a hand free
       if (me && (!p.lean || p.fly)) { const l = p.at.distanceTo(me.pos), same = abs(p.at.y - me.pos.y) < 1.5, sees = same && l < 6; r.lookAt(sees ? this.eye ??= new T.Vector3() : null); if (sees) { this.eye.copy(me.pos); this.eye.y += 1.15; if (l < 3.5 && this.now - p.met > 16 && (me.mode === 'walk' || me.mode === 'float')) { p.met = this.now; r.feel(['joy', 'excited', 'happy'][p.id % 3], 2.2); this.stage.noise?.hello(p, r); if ((!p.sits || p.fly) && !p.load && !p.pet) { p.wait = p.walks ? 1.5 : 0; if (p.walks) p.turn = atan2(me.pos.x - p.at.x, me.pos.z - p.at.z); r.play('wave', { loop: false, then: p.clip, again: true }) } else r.hop?.(0.5) } } }
       r.update(dt)
-      // who stands right in front of the eye makes room for it
-      { const c = camera.position, h = r.model.tall * 0.5, d = hypot(r.at.x - c.x, r.at.z - c.z, (r.at.y + h - c.y) * 0.8), o = this.me?.pos, ux = o ? o.x - c.x : 0, uz = o ? o.z - c.z : 0, L = hypot(ux, uz), t = L ? ((r.at.x - c.x) * ux + (r.at.z - c.z) * uz) / L : 0, off = L ? abs((r.at.x - c.x) * uz - (r.at.z - c.z) * ux) / L : 9, want = d < 1.25 || t > 0 && t < L - 0.95 && t < 2.4 && off < 0.62 && abs(r.at.y - o.y) < 1 ? 0 : 1; r.gone = max(0, min(1, (r.gone ?? 0) + (want ? -dt : dt) * 5)); r.group.visible = r.gone < 1; if (r.gone > 0 || r.shrunk) r.group.scale.setScalar((p.size ?? 1) * (1 - r.gone * 0.6)); r.shrunk = r.gone > 0 }
+      // who stands right in front of the eye makes room for it; and near it, of whom only a round back is in a corner of the picture
+      { const c = camera.position, h = r.model.tall * 0.5, d = hypot(r.at.x - c.x, r.at.z - c.z, (r.at.y + h - c.y) * 0.8), o = this.me?.pos, ux = o ? o.x - c.x : 0, uz = o ? o.z - c.z : 0, L = hypot(ux, uz), t = L ? ((r.at.x - c.x) * ux + (r.at.z - c.z) * uz) / L : 0, off = L ? abs((r.at.x - c.x) * uz - (r.at.z - c.z) * ux) / L : 9, want = d < 1.25 || !p.queue && cornered(camera, r.at.x, r.at.y + h, r.at.z, r.gone > 0) || t > 0 && t < L - 0.95 && t < 2.4 && off < 0.62 && abs(r.at.y - o.y) < 1 ? 0 : 1; r.gone = max(0, min(1, (r.gone ?? 0) + (want ? -dt : dt) * 5)); r.group.visible = r.gone < 1; if (r.gone > 0 || r.shrunk) r.group.scale.setScalar((p.size ?? 1) * (1 - r.gone * 0.6)); r.shrunk = r.gone > 0 }
     }
     this.shade(camera)
   }

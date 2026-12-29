@@ -3,7 +3,7 @@
 import * as T from 'three/webgpu'
 import { Fn, If, abs, cos, dot, float, floor, fract, length, max, min, mix, mod, pow, screenUV, select, sin, smoothstep, sqrt, step, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { uniform } from '../engine/uniform.js'
-import { phone, picture } from '../engine/load.js'
+import { phone, skin } from '../engine/load.js'
 // in the order of KIND in kit.js, from 1 on: how deep the relief is
 export const DEPTH = [0.5, 0.75, 0.1, 0.16, 0.5, 1.9, 2.3, 0.85, 0.55, 0.8, 1.0, 0.5], LAYERS = DEPTH.length
 const h1 = p => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)), h2 = p => fract(sin(vec2(dot(p, vec2(269.5, 183.3)), dot(p, vec2(113.5, 271.9)))).mul(43758.5453))
@@ -12,7 +12,7 @@ const heap = (p, n, o) => { let s = float(0), a = 0.5, q = p.mul(n), m = n; for 
 // the nearest and second nearest of points strewn over n x n cells: [distance, second distance, number of the cell]
 const cells = (p, n, wild = 0.8) => { const q = p.mul(n), i = floor(q), f = fract(q); let a = float(9), b = float(9), id = vec2(0); for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const c = mod(i.add(vec2(x, y)), n), o = h2(c).sub(0.5).mul(wild).add(0.5), d = length(vec2(x, y).add(o).sub(f)); b = min(max(a, d), b); id = select(d.lessThan(a), c, id); a = min(a, d) } return [a, b, id] }
 export async function surfaces(renderer) {
-  const size = phone ? 512 : 1024, load = (n, o) => picture(`skin/${n}.webp`, { repeat: true, ...o }), [oak, plaster, oakB, plasterB, linenB, woolB, soilB, grassB] = await Promise.all([load('oak', { srgb: true }), load('plaster', { srgb: true }), ...['oak', 'plaster', 'linen', 'boucle', 'soil', 'grass'].map(n => load(n + '-bump'))])
+  const size = phone ? 512 : 1024, load = (n, o) => skin(n, { repeat: true, ...o }), [oak, plaster, oakB, plasterB, linenB, woolB, soilB, grassB] = await Promise.all([load('oak', { srgb: true }), load('plaster', { srgb: true }), ...['oak', 'plaster', 'linen', 'boucle', 'soil', 'grass'].map(n => load(n + '-bump'))])
   const photo = (map, bump, at, strong = 0.6) => { const m = map ? texture(map, at).rgb.div(texture(map, vec2(0.5)).level(12).rgb.max(0.01)) : null, b = texture(bump, at); return { c: m ?? vec3(b.b.div(texture(bump, vec2(0.5)).level(12).b.max(0.05)).mul(strong).add(1 - strong).max(0.05)), rough: b.b, slope: b.rg.mul(2).sub(1), high: b.b } }
   // for worked out ones: height(p) gives the relief, colour(p) the paint
   const made = (high, paint) => at => { const e = 1 / size, s = vec2(high(at.sub(vec2(e, 0))).sub(high(at.add(vec2(e, 0)))), high(at.sub(vec2(0, e))).sub(high(at.add(vec2(0, e))))), o = paint(at); return { slope: s, high: high(at), ...o } }

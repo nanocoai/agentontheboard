@@ -24,20 +24,20 @@ export class Place {
   get busy() { const { stage: s } = this; return s.opening?.on || s.cup?.on || (s.game ? !s.game.result : !!s.match?.hot) || false }
   get game() { return this.stage.game?.told ?? null }
   // ---- where the eye stands
-  view(name, who) { const { stage: s } = this; return name === 'home' ? s.home.view : name === 'heart' ? heart(s) : name === 'stands' ? stands(s) : name === 'person' ? person(s, who) : name === 'shop' ? s.tram?.view?.() ?? null : null }
+  view(name, who) { const { stage: s } = this; return name === 'home' ? s.home.view : name === 'heart' ? heart(s) : name === 'stands' ? stands(s) : name === 'person' ? person(s, who) : name === 'shop' ? s.shop.view : null }
   go(to) {
-    const { stage: s } = this, who = to?.person ?? null, name = who ? 'person' : to; if (s.game || s.opening?.on || s.cup?.on || who && !s.home.person(who)) return false; if (s.match) { if (name !== 'home') return name === 'stands'; s.match.close(); s.match = null }
-    if (name === this.where && who === this.who) return true; const view = this.view(name, who); if (!view) return false; const was = this.where; this.where = name; this.who = who; s.look.to(view, was === 'heart' || name === 'heart' || name === 'stands' || was === 'stands' ? 1.2 : 0.95); s.sound.swoosh?.(0.4); s.tram?.at?.(name); if (who) s.home.person(who).meet(); this.tell('where', name); return true
+    const { stage: s } = this, who = to?.person ?? null, name = who ? 'person' : to; if (s.game || s.opening?.on || s.cup?.on || who && !s.home.person(who)) return false; if (s.match) return name === 'home' ? this.leave() : name === 'stands'
+    if (name === this.where && who === this.who) return true; const view = this.view(name, who); if (!view) return false; const was = this.where; this.where = name; this.who = who; s.look.to(view, was === 'heart' || name === 'heart' || name === 'stands' || was === 'stands' ? 1.2 : 0.95); s.sound.swoosh?.(0.4); s.shop.go(name); if (who) s.home.person(who).meet(); if (name === 'home') s.home.again(); this.tell('where', name); return true
   }
   // ---- a ball in play, and back
   // room: 'open' (everybody of the club), 'alone' (only robots, in this page) or that of a challenge. team: for whom I play
   async play({ room = 'open', team = null, level } = {}) {
     const { stage: s } = this; if (s.opening?.on || s.cup?.on) return false; if (s.game) { if (s.game.room === room) return true; s.game.close(); s.game = null } if (s.match) { s.match.close(); s.match = null }
-    const mine = s.teams.of(team ? { team } : this.me); s.home.quietly(); this.taps.quiet(); s.game = new Game(s, { room, side: mine, level }); s.cast.show(true); this.where = 'court'; this.who = null; document.body.classList.add('playing'); s.look.to((dt, out) => s.game?.view(dt, out) ?? s.home.pose(out), 1.15); s.game.open(); s.sound.swoosh?.(0.6); this.tell('where', 'court'); this.tell('game'); return true
+    const mine = s.teams.of(team ? { team } : this.me); s.home.quietly(); s.shop.go('court'); this.taps.quiet(); s.game = new Game(s, { room, side: mine, level }); s.cast.show(true); this.where = 'court'; this.who = null; document.body.classList.add('playing'); s.look.to((dt, out) => s.game?.view(dt, out) ?? s.home.pose(out), 1.15); s.game.open(); s.sound.swoosh?.(0.6); this.tell('where', 'court'); this.tell('game'); return true
   }
   leave() {
     const { stage: s } = this; if (s.game) { s.game.close(); s.game = null } else if (s.match) { s.match.close(); s.match = null } else return this.go('home')
-    s.cast.show(false); s.bits.calm?.(); document.body.classList.remove('playing', 'quiet'); this.where = 'home'; this.who = null; s.home.back(); s.look.to(s.home.view, 1.1); s.sound.swoosh?.(0.5); this.tell('where', 'home'); this.tell('game'); return true
+    s.cast.show(false); document.body.classList.remove('playing', 'quiet'); this.where = 'home'; this.who = null; s.home.back(); s.look.to(s.home.view, 1.1); s.sound.swoosh?.(0.5); this.tell('where', 'home'); this.tell('game'); return true
   }
   seat(i) { this.stage.game?.live.sit(i) }
   two(on) { const { stage: s } = this, g = s.game; if (!g || String(g.room).startsWith('bet')) return false; if (on === g.live.seats.length > 1) return true; if (on) { if (!g.live.more()) return false } else g.live.less(); s.hands.two = !!on; s.signs.hint(on ? 'two' : ''); this.tell('game'); return true }
@@ -49,7 +49,7 @@ export class Place {
   // ---- the great whistle: the club asks the server, the countdown comes back to everybody
   async ring() { return this.stage.club?.launch() ?? { ok: false } }
   // ---- what I wear, and my moves
-  try(thing) { const id = thing?.id ?? thing ?? null; this.stage.home.me?.try(id); this.stage.tram?.show?.(id) }
+  try(thing) { const id = thing?.id ?? thing ?? null; this.stage.home.me?.try(id); this.stage.shop.show(id) }
   celebrate(move) { this.stage.home.me?.celebrate(move) }
   // ---- where something is in the window, in points. near: 1 beside the eye, 0 thirty metres away. null: not to be seen
   spot(what) {
@@ -70,7 +70,7 @@ export class Place {
   }
   // every frame: hands first
   hands(dt, input) {
-    const { stage: s } = this, way = s.opening; if (way) { if (input.press || input.hits.size || input.pointers.some(p => p.fresh)) way.short(); if (way.left < 0.5 && !this.waved) { this.waved = true; s.home.greet() } if (!way.on) { s.opening = null; document.body.classList.remove('quiet'); s.look.cut(s.home.view); s.stands.stream(); this.tell('where', 'home') } return this.taps.quiet() }
+    const { stage: s } = this, way = s.opening; if (way) { if (input.press || input.hits.size || input.pointers.some(p => p.fresh)) way.short(); if (way.left < 0.5 && !this.waved) { this.waved = true; s.home.greet() } if (!way.on) { s.opening = null; document.body.classList.remove('quiet'); s.stands.stream(); if (this.where === 'home' && !s.cup?.on) { s.look.cut(s.home.view); this.tell('where', 'home') } } return this.taps.quiet() } // (whoever has pressed Play in this very moment is at the court already)
     if (s.cup?.on) s.cup.hold(dt, input); if (s.game || s.match || s.cup?.on || this.panels?.busy) this.taps.quiet(); else this.taps.update(dt, input)
   }
   // at the end of a frame: what has changed

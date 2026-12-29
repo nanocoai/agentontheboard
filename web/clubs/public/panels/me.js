@@ -39,7 +39,8 @@ export class Me extends Card {
   again(data) { if (data.tab) this.tab = data.tab }
   news(names) { if (names.has('moved')) this.load() }
   // four whole weeks, from a Monday on, the last one is this one
-  async load() { const { club } = this, today = nth(club.day()), first = (today + 3) % 7 + 22, l = await club.days(first); if (l) { this.days = l; this.s.soon() } }
+  async load() { const { club } = this, today = nth(club.day()), first = (today + 3) % 7 + 22, l = await club.days(first); if (this.shut) return; if (l) { this.days = l; this.s.soon() } else this.once = setTimeout(() => this.load(), 5000) } // (the line was away: it looks again)
+  close() { this.shut = true; clearTimeout(this.once) }
   get title() { return TITLE[this.tab] } get sign() { return SIGN[this.tab] } tabs() { return TABS }
   draw() { return this[`${this.tab}Page`]() }
 
@@ -53,8 +54,8 @@ export class Me extends Card {
   // ---- my week
   weekPage() {
     const { club, days } = this, { week, streak, today } = club.moved(), l = days?.slice(-((nth(club.day()) + 3) % 7 + 1)).filter(d => d.active).map(d => d.date) ?? [], n = week.days, left = Math.max(0, week.goal - n), tasks = club.weekly
-    return [h('div.goal4', { key: 'goal' }, h('ol.four', { 'aria-label': `${num(n)} of ${count(week.goal, 'active day')}` }, Array.from({ length: week.goal }, (_, i) => h('li', { key: i, class: i < n ? 'on' : i === n ? 'due' : '' }, h('span', i < n ? l[i] ? short(l[i]) : pin('moved') : null))), h('li.prize', { key: 'prize', class: week.bonus ? 'on' : '' }, coin(), h('b', num(week.xp))))),
-      h('p.lead', { key: 'say' }, week.bonus ? [h('b', 'A full week.'), ` ${count(week.xp, 'coin')} are yours.`] : n ? [h('b', count(n, 'active day')), `. ${left === 1 ? 'One more' : `${cap(few(left))} more`}, and the week gives you ${num(week.xp)} coins.`] : [h('b', `${cap(few(week.goal))} active days`), ` fill the week, any ${few(week.goal)}. An active day has ${num(today.goal)} minutes.`]),
+    return [h('div.goal4', { key: 'goal' }, h('ol.four', { 'aria-hidden': 'true' /* the line under it says it */ }, Array.from({ length: week.goal }, (_, i) => h('li', { key: i, class: i < n ? 'on' : i === n ? 'due' : '' }, h('span', i < n ? l[i] ? short(l[i]) : pin('moved') : null))), h('li.prize', { key: 'prize', class: week.bonus ? 'on' : '' }, coin(), h('b', num(week.xp))))),
+      h('p.lead', { key: 'say' }, week.bonus ? [h('b', 'A full week.'), ` ${count(week.xp, 'coin')} are yours.`] : n ? [h('b', count(n, 'active day')), `. ${left === 1 ? 'One more' : `${cap(few(left))} more`}, and the week gives you ${num(week.xp)} coins.`] : [h('b', `${cap(few(week.goal))} active days`), ` fill the week, any ${few(week.goal)}. An active day has ${num(today.goal)} minutes that count.`]),
       this.month(), streak.days > 1 || streak.weeks > 1 ? h('p.hint.center', { key: 'streak' }, pin('form'), h('span', streak.weeks > 1 ? `${cap(few(streak.weeks))} full weeks in a row. ` : `${cap(few(streak.days))} active days in a row. `, 'Rest days are fine too.')) : null,
       tasks.length ? h('h3.sub', { key: 'h' }, 'To win this week') : null, tasks.length ? h('ul.quests', { key: 'quests' }, tasks.map(t => this.quest(t))) : null]
   }
@@ -74,7 +75,7 @@ export class Me extends Card {
     const { club, s } = this, { coins, history } = club.purse, today = club.day(), by = new Map(), { unit } = pile(coins); for (const e of history) { const q = told(e, s.sport); if (!q.n) continue; const d = club.day(Date.parse(e.at)); by.has(d) ? by.get(d).push(q) : by.set(d, [q]) }
     this.heap ??= new Pile(coins); this.heap.set(coins)
     return [h('div.hoard', { key: 'hoard' }, live(this.heap), h('div.hoard-say', h('b.big', roll(coins)), h('span', coins === 1 ? 'coin' : 'coins'), unit > 1 && h('small', `Each one here is ${num(unit)}`))),
-      ...by.size ? [...by].map(([d, l]) => h('section.came', { key: d }, h('h3.sub', dayName(d, today)), h('ul', l.map((q, i) => h('li', { key: `${q.date} ${i}` }, pin(q.sign), h('span', h('b', q.text), q.small && h('small', q.small)), h('b.much', { class: q.n < 0 ? 'less' : '' }, `${q.n < 0 ? '−' : '+'}${num(Math.abs(q.n))}`)))))) : [h('div.empty', { key: 'none' }, h('b', 'Your first coins are close.'), h('span', 'Each minute you move is a coin, up to 90 a day.'))]]
+      ...by.size ? [...by].map(([d, l]) => h('section.came', { key: d }, h('h3.sub', dayName(d, today)), h('ul', l.map((q, i) => h('li', { key: `${q.date} ${i}` }, pin(q.sign), h('span', h('b', q.text), q.small && h('small', q.small)), h('b.much', { class: q.n < 0 ? 'less' : '' }, `${q.n < 0 ? '−' : '+'}${num(Math.abs(q.n))}`)))))) : [h('div.empty', { key: 'none' }, h('b', 'Your first coins are close.'), h('span', 'The minutes you move become coins.'))]]
   }
 
   drawn(el) { if (this.tab === 'me') turns(el) }

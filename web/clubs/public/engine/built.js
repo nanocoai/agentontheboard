@@ -8,7 +8,8 @@
 import * as T from 'three/webgpu'
 import { Fn, abs, attribute, cameraPosition, clamp, cross, dFdx, dFdy, dot, faceDirection, float, floor, inverseSqrt, log2, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect as bounce, screenUV, select, smoothstep, step, texture, uv, varying, vec2, vec3, vec4, length } from 'three/tsl'
 import { uniform, uniformArray } from './uniform.js'
-import { ask, json, once, phone, picture } from './load.js'
+import { chain, keep, soft } from './few.js'
+import { ask, json, once, phone, skin } from './load.js'
 import { STILL, squash, unsquash } from './light.js'
 import { readAir, readCorners } from '../office/light-pack.js'
 import { sway } from './room.js'
@@ -21,7 +22,7 @@ const kinds = [['oak', 'oak', 0.55], ['oak', 'oak', 0.42], ['oak', 'oak', 0.8], 
 let stack
 export async function skins(renderer) {
   if (stack) return stack
-  const size = phone ? 512 : 1024, got = new Map(), own = k => got.get(k) ?? got.set(k, picture(`skin/${k}.webp`, { srgb: !k.endsWith('bump'), repeat: true })).get(k), all = await Promise.all(kinds.map(async ([m, b]) => [m && await own(m), await own(b + '-bump')]))
+  const size = phone ? 512 : 1024, got = new Map(), own = k => got.get(k) ?? got.set(k, skin(k, { srgb: !k.endsWith('bump'), repeat: true })).get(k), all = await Promise.all(kinds.map(async ([m, b]) => [m && await own(m), await own(b + '-bump')]))
   const make = () => { const r = new T.RenderTarget(size, size, { depth: kinds.length, type: T.UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), t = r.texture; t.isArrayTexture = true; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = phone ? 4 : 12; return r }
   const A = make(), B = make(), was = renderer.getRenderTarget()
   // one shader draws all of them; `what`: pattern or relief, `has`: whether there is a colour picture
@@ -37,9 +38,9 @@ const bytesOf = (a, f = x => x) => { const o = new Uint8Array(a.length); for (le
 // about nine over the whole width, unless the caller wants another size.
 function cells(S, shared, material, cell, name) {
   if (!cell) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < S.pos.length; i += 3) { a = Math.min(a, S.pos[i]); b = Math.max(b, S.pos[i]); c = Math.min(c, S.pos[i + 2]); d = Math.max(d, S.pos[i + 2]) } cell = Math.max(4, b - a, d - c) / 2.98 }
-  const lists = new Map(), { idx, pos } = S; for (let i = 0; i < idx.length; i += 3) { const v = idx[i] * 3, k = `${Math.round(pos[v] / cell)} ${Math.round(pos[v + 2] / cell)}`; let l = lists.get(k); if (!l) lists.set(k, l = []); l.push(idx[i], idx[i + 1], idx[i + 2]) }
+  const lists = new Map(), { idx, pos, levels = [[0, idx.length]] } = S; levels.forEach(([from, many], n) => { for (let i = from; i < from + many; i += 3) { const v = idx[i] * 3, k = `${Math.round(pos[v] / cell)} ${Math.round(pos[v + 2] / cell)}`; let l = lists.get(k); if (!l) lists.set(k, l = levels.map(() => [])); l[n].push(idx[i], idx[i + 1], idx[i + 2]) } })
   const group = new T.Group(); group.name = name
-  for (const list of lists.values()) { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(shared)) g.setAttribute(k, a); g.setIndex(new T.BufferAttribute(Uint32Array.from(list), 1)); const b = new T.Box3(), p = new T.Vector3(); for (const v of list) b.expandByPoint(p.set(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new T.Sphere()); g.boundingSphere.radius += 0.1; const m = new T.Mesh(g, material); m.name = name; m.matrixAutoUpdate = false; group.add(m) }
+  for (const l of lists.values()) { const g = new T.BufferGeometry(), all = chain(l), list = all.idx; for (const [k, a] of Object.entries(shared)) g.setAttribute(k, a); g.setIndex(new T.BufferAttribute(list, 1)); const b = new T.Box3(), p = new T.Vector3(); for (const v of list) b.expandByPoint(p.set(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new T.Sphere()); g.boundingSphere.radius += 0.1; const m = new T.Mesh(g, material); m.name = name; m.matrixAutoUpdate = false; if (S.levels) { g.levels = all.levels; m.onBeforeRender = soft } group.add(m) }
   return group
 }
 const attributes = (S, count, sides, parts, raw, extra) => {
@@ -61,8 +62,8 @@ export async function traced(name) {
     at += many(s); return o
   }); return [{ ...info, sets }, all.buffer]
 }
-export async function raise(stage, name, build, { cell = 0, mirror = !phone && !ask.has('plain'), wet = 0.9, glare = [1, 0.16, 0] } = {}) { // glare: how strong and how wide the low sun shines in the lacquer of the floor; how much full sun on it is held back, so that the wood keeps its pattern
-  const { light } = stage, renderer = stage.picture.renderer, made = build({ fine: phone ? 0.5 : 1 }), pictures = await skins(renderer); let info = null, raw = null
+export async function raise(stage, name, build, { cell = 0, mirror = !phone && !ask.has('plain'), wet = 0.9, glare = [1, 0.16, 0], few = null } = {}) { // few: for each set the lists of few.js. glare: how strong and how wide the low sun shines in the lacquer of the floor; how much full sun on it is held back, so that the wood keeps its pattern
+  const { light } = stage, renderer = stage.picture.renderer, made = build({ fine: phone ? 0.5 : 1 }), pictures = await skins(renderer); let info = null, raw = null; for (const [set, lists] of Object.entries(few ?? {})) made.sets[set] = keep(made.sets[set], lists)
   try { let l; [info, ...l] = await Promise.all([json(`light/${name}${phone ? '-small' : ''}.json`), ...[1, 2, 3].map(n => once(`light/${name}${phone ? '-small' : ''}-${n}.bin`))]); raw = joined(l); for (const s of info.sets) if (s.name !== 'air' && made.sets[s.name]?.pos.length / 3 !== s.count) throw Error(`the light of "${s.name}" belongs to an older room: run the bake of this world`); if (info.packed !== 3) throw Error('the light is as the bake made it: run tools/small-light.mjs') } catch (e) { console.warn('no traced light yet:', e.message); info = null }
   const world = { group: new T.Group(), made, info, parts: {}, meshes: {} }, plan = info ?? { parts: made.light.parts.map(p => ({ name: p.name, top: 1, to: p.sun, sun: p.colour })), grid: made.light.grid }, K = plan.parts.length
   // ---- the parts of the light, each with its own strength and colour

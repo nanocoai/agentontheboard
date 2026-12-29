@@ -10,7 +10,7 @@ import { WAYS } from './game.js'
 import { Pictures } from './pictures.js'
 import { Plan } from './plan.js'
 import { TURN, WIND, clamp, ease } from './story.js'
-const { PI, abs, cos, hypot, max, min, random, sin } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), pick = l => l[Math.floor(random() * l.length)], A = V(), UP = V(0, 1), GRASS = '#4f9a3c', HIDE = 0.16, OFF = { on: 0 }, GLAD = ['cheer', 'robot', 'heart', 'cheer', 'bow']
+const { PI, abs, cos, hypot, max, min, random, sin } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), pick = l => l[Math.floor(random() * l.length)], A = V(), HIDE = 0.16, OFF = { on: 0 }, GLAD = ['cheer', 'robot', 'heart', 'cheer', 'bow']
 const thing = () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, on: 0, by: -1, fire: 0, net: false, how: '', big: 1, g: 1, act: '' })
 export class Match {
   // match: as the club has it. live: the server's clock leads
@@ -21,13 +21,13 @@ export class Match {
     this.live = { quiet: false, tv: true, men: n, seat: -1, seats: [], people, names: new Set(), mine: people.find(p => p.me)?.seat ?? -1, events: [], moods: [], hands: [], left: 1 / 60, alone: false, state: 'match', game: { players, balls, pup: OFF, caps: [OFF, OFF, OFF], phase: 'ready', tick: 0, n: 0, score: [0, 0], clock: 0, golden: 0, wild: '', wn: -1, who: -1, pull: 1, mid: 1, round: 1, won: -1 }, at: i => i < n ? players[i] : balls[i - n] ?? balls[4] }
   }
   open() {
-    const { stage, plan, live } = this, { cast, dress, signs, side } = stage; cast.field(plan.men.length, plan.story.n[0]); cast.calm(); for (const m of cast.men) dress.player(m, live.people.find(p => p.seat === m.i)?.person ?? null); signs.clear(); side.score([0, 0]); document.body.classList.add('watching'); if (this.on) this.t = this.clock()
+    const { stage, plan, live } = this, { cast, dress, signs, side, teams } = stage; cast.field(plan.men.length, plan.story.n[0]); cast.calm(); for (const m of cast.men) dress.player(m, live.people.find(p => p.seat === m.i)?.person ?? null); signs.clear(); teams.called = [this.m.home?.name, this.m.away?.name]; signs.colours(); side.score([0, 0]); document.body.classList.add('watching'); if (this.on) this.t = this.clock()
     this.i = this.index(this.t); this.fresh()
   }
-  close() { const { stage } = this, { cast, signs, axis, goals, sound } = stage; this.closed = true; for (const [i] of this.moves) this.rest(i); for (const m of cast.men) stage.dress.player(m, null); goals.swap.value = 0; stage.crowd.ola = null; signs.clear(); signs.hint(''); axis.text = ''; sound.mode = ''; document.body.classList.remove('watching', 'quiet') }
+  close() { const { stage } = this, { cast, signs, axis, goals, sound } = stage; this.closed = true; for (const [i] of this.moves) this.rest(i); for (const m of cast.men) stage.dress.player(m, null); goals.swap.value = 0; stage.crowd.ola = null; stage.teams.called = null; signs.colours(); signs.clear(); signs.hint(''); axis.text = ''; sound.mode = ''; document.body.classList.remove('watching', 'quiet') }
   seated(id) { return this.live.people.some(p => p.id === id) }
-  // ---- for the panels
-  get told() { const { id, long, on, paused, t } = this; return { id, t: clamp(t, 0, long), long, live: on, paused } }
+  // ---- for the panels. While the teams come in it is the moment right before the kick-off: at 0 the voice of the club says that they are off
+  get told() { const { id, long, on, paused, t } = this; return { id, t: t < 0 ? -0.001 : min(t, long), long, live: on, paused } }
   // a ball is in play: nothing opens by itself
   get hot() { return !this.paused && this.t < this.plan.end + 1 }
   seek(t) { if (this.on) return; this.t = clamp(t, this.plan.from, this.plan.to); this.i = this.index(this.t); this.fresh() }
@@ -41,11 +41,12 @@ export class Match {
   rest(i) { const m = this.moves.get(i); m?.move?.end(); m?.move?.finish(); this.moves.delete(i) }
 
   // ---- one frame
-  step(dt, input) {
-    const { stage, plan, pictures } = this, was = this.t; void input; if (this.on) { const t = this.clock(); this.t = t; if (abs(t - was) > 0.6) { this.i = max(this.i, this.index(t) - 1); this.fresh() } } else if (!this.paused && !stage.paused && !(stage.look.flying && was <= plan.from)) this.t = min(plan.to, was + dt * this.rate)
+  step(dt) {
+    const { stage, plan, pictures } = this, was = this.t; if (this.on) { const t = this.clock(); this.t = t; if (abs(t - was) > 0.6) { this.i = max(this.i, this.index(t) - 1); this.fresh() } } else if (!this.paused && !stage.paused && !(stage.look.flying && was <= plan.from)) this.t = min(plan.to, was + dt * this.rate)
     const { t } = this, seen = pictures.at(t), last = this.seen, cut = last?.shot !== seen.shot; if (last && cut) { stage.look.cut(); if (seen.again !== last.again || seen.shot.kind === 'wave' || last.shot.kind === 'wave' || seen.shot.kind === last.shot.kind) this.settle = 2; document.body.classList.toggle('quiet', seen.again || seen.shot.kind === 'wave') }
     const { next } = seen; if (last && next?.wipe !== undefined && next.t - t < HIDE * this.rate && this.wiped !== next) { this.wiped = next; stage.signs.wipe(next.wipe) }
-    this.put(seen.show, dt); if (last) for (const e of plan.events) { if (e.t > seen.show) break; if (e.t > (cut && seen.again !== last.again ? seen.show - 0.02 : last.show)) this.happen(e, seen.again) } this.seen = { ...seen }
+    // (what has been told is told, also when something goes wrong in it: else the picture would stand still there)
+    this.seen = { ...seen }; this.put(seen.show, dt); if (last) for (const e of plan.events) { if (e.t > seen.show) break; if (e.t > (cut && seen.again !== last.again ? seen.show - 0.02 : last.show)) this.happen(e, seen.again) }
     { const { L } = plan.story; while (this.i + 1 < L.length && L[this.i + 1].t <= t) { this.i++; stage.place.tell('match', { i: this.i }) } }
     const rate = this.paused ? 0 : seen.rate * (this.on ? 1 : this.rate); if (this.settle > 0) { this.settle--; return { live: this.live, slow: 1 } } return { live: this.live, slow: rate }
   }
@@ -80,15 +81,15 @@ export class Match {
   // after the bodies stand: a victory move has the puppet of whoever does it. Everybody shows the one that they wear
   after(dt, input, slow) {
     dt *= slow; const { stage, plan, live } = this, { cast, dress, deeds, side, look } = stage, { men } = plan.now
-    men.forEach((q, i) => { const { act } = q, now = this.moves.get(i); if (act?.kind === 'move' && dress.moves && cast.men[i]) { if (now?.act !== act || !now.move && this.t > now.again) { if (now?.move) return; const body = cast.men[i], id = live.people.find(p => p.seat === i)?.person.worn?.celebration ?? GLAD[i % GLAD.length]; this.moves.set(i, { act, again: 0, move: dress.moves.celebrate(body.b, id, { up: UP, room: 1.5, ground: (p, up) => body.onto(p, up), grains: GRASS }) }) } } else if (now?.move && !now.move.leaving) now.move.end() })
-    for (const [i, m] of this.moves) { if (!m.move) continue; if (!m.move.update(dt)) { m.move = null; m.again = this.t + 1.6; if (men[i].act !== m.act) this.moves.delete(i) } const body = cast.men[i]; body.outof(A.copy(body.b.group.position), body.over).addScaledVector(body.u, 1.75 * body.big + 0.25) } // the name goes with it
+    men.forEach((q, i) => { const { act } = q, now = this.moves.get(i); if (act?.kind === 'move' && dress.moves && cast.men[i]) { if (now?.act !== act || !now.move && this.t > now.again) { if (now?.move) return; const body = cast.men[i], id = live.people.find(p => p.seat === i)?.person.worn?.celebration ?? GLAD[i % GLAD.length]; this.moves.set(i, { act, again: 0, move: dress.celebrate(body, id, 1.5) }) } } else if (now?.move && !now.move.leaving) now.move.end() })
+    for (const [i, m] of this.moves) { if (!m.move) continue; if (!m.move.update(dt)) { m.move = null; m.again = this.t + 1.6; if (men[i].act !== m.act) this.moves.delete(i) } cast.men[i].carried() }
     // nobody fills the picture of a camera that stands: whoever goes by right before it is not there for that moment
     { const still = this.seen?.shot.hold !== undefined; for (const m of cast.men) { const on = !still || m.c.distanceTo(look.at) > 2.4; if (m.frame.visible !== on) m.frame.visible = on } }
     if (this.boards > 0 && (this.boards -= dt) <= 0) side.score(live.game.score); const { won } = plan.story; if (won && this.t > plan.end + 1.6 && this.t < plan.end + 11 && !this.paused) { const m = cast.men[won.row[0]]; A.set(1, 0, 0).applyQuaternion(look.now.q); deeds.rain(m, dt, A.clone(), A.set(0, 0, -1).applyQuaternion(look.now.q).clone()); if ((this.fire -= dt) <= 0) { this.fire = 0.25 + random() * 0.3; const { at, q } = look.now; deeds.rocket(V().copy(at).add(A.set((random() - 0.5) * 16, 2.5 + random() * 5, -10 - random() * 7).applyQuaternion(q)), pick([stage.teams.all[max(0, won.T)].dye, CREAM, stage.teams.all[won.T < 0 ? 1 : won.T].dye])) } }
   }
   // ---- what one hears and sees of it. again: the goal is shown once more, a little quieter and without any words
   happen(e, again) {
-    const { stage, live, plan } = this, { deeds, sound, signs, cast, teams, crowd, trace, wave, side, station, goals } = stage, man = cast.men[e.who], w = e.at ? deeds.at(sin(e.at[0] / R) * (R - e.h), -cos(e.at[0] / R) * (R - e.h), e.at[1]) : man ? deeds.at(...Object.values(this.middle(e.who))) : null, hot = k => { trace.heat = max(trace.heat, k) }
+    const { stage, plan } = this, { deeds, sound, signs, cast, teams, crowd, trace, wave, side, station, goals } = stage, man = cast.men[e.who], w = e.at ? deeds.at(sin(e.at[0] / R) * (R - e.h), -cos(e.at[0] / R) * (R - e.h), e.at[1]) : man ? deeds.at(...Object.values(this.middle(e.who))) : null, hot = k => { trace.heat = max(trace.heat, k) }
     if (again && !['kick', 'goal', 'dive', 'jump', 'slide', 'touch', 'post'].includes(e.type)) return
     switch (e.type) {
       case 'whistle': sound.whistle(e.n); break
@@ -107,7 +108,7 @@ export class Match {
       case 'save': deeds.save(w, 0, 16); hot(0.85); signs.big('SAVED!', { small: this.name(e.who), hue: teams.all[man.T].ink, long: 1, size: 0.42 }); break
       case 'post': deeds.post(w, 0, 16); hot(0.8); if (!again) crowd.surge(0.6); break
       case 'wide': sound.pity(0.7); hot(0.6); crowd.surge(0.35); break
-      case 'goal': if (again) { sound.net(); goals.flash.value[w.at.y < 0 ? 'x' : 'y'] = 1; break } deeds.goal(w, e.T, e.who); sound.goal(true); this.boards = 5; signs.big('GOAL!', { small: `${this.name(e.who)}${WAYS[e.kind] ? ' · ' + WAYS[e.kind] : ''}`, hue: teams.all[e.T].ink, long: 1.12 }); break // gone before the camera is with whoever scored
+      case 'goal': if (again) { sound.net(); goals.flash.value[w.at.y < 0 ? 'x' : 'y'] = 1; break } deeds.goal(w, e.T); sound.goal(true); this.boards = 5; signs.big('GOAL!', { small: `${this.name(e.who)}${WAYS[e.kind] ? ' · ' + WAYS[e.kind] : ''}`, hue: teams.all[e.T].ink, long: 1.12 }); break // gone before the camera is with whoever scored
       case 'half': signs.big('Half time', { small: `${e.score?.join(' : ') ?? ''}`, long: 2.4, size: 0.62 }); sound.cheer(0.5); break
       case 'end': { const { T: T1 } = e; if (T1 < 0) { sound.cheer(0.9); wave.run(0, CREAM, 5); side.loud('A DRAW', '#fff3dc') } else { deeds.won(T1, wins(teams.name(T1))); crowd.goal(T1); station.flash.value.multiplyScalar(0.8) } signs.big(T1 < 0 ? 'A DRAW' : `${wins(teams.name(T1))}!`.toUpperCase(), { small: e.score?.join(' : ') ?? '', hue: T1 < 0 ? '#fff3dc' : teams.all[T1].ink, long: 2.6, size: 0.6 }); sound.got(); this.boards = 9; break }
     }

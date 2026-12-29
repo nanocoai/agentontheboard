@@ -6,20 +6,22 @@ import { draw, h } from '../screens/dom.js'
 // deed: [name, { how it is done with the keys, a finger, the controller }, when it helps]
 export const DEEDS = {
   padel: {
-    run: ['Run', { keys: 'W A S D, or the mouse leads', touch: 'Left thumb, anywhere', pad: 'Left stick' }, 'Lean to a side while you hit, and the ball goes there.'],
+    run: ['Run', { keys: 'W A S D, the arrows, or the mouse leads', touch: 'Left thumb, anywhere', pad: 'Left stick' }, 'Lean to a side while you hit, and the ball goes there.'],
     hit: ['Hit', { keys: 'Click, or Space', touch: 'Tap', pad: 'A' }, 'Press just before the ball is there.'],
     lob: ['Lob', { keys: 'Right button, or E', touch: 'Pull down', pad: 'X' }, 'High over both of them.'],
     jump: ['Jump', { keys: 'Shift', touch: 'Flick up', pad: 'B' }, 'For the balls that fly too high.'],
     fire: ['Pearl', { keys: 'Q, or click twice', touch: 'Tap twice', pad: 'LB or RB' }, 'Great hits fill your ring. Then the ball burns, or you give the pearl to your partner.']
   },
   soccer: {
-    run: ['Run', { keys: 'W A S D', touch: 'Left thumb, anywhere', pad: 'Left stick' }, 'Up the shell too: the ring has no end.'],
+    run: ['Run', { keys: 'W A S D, or the arrows', touch: 'Left thumb, anywhere', pad: 'Left stick' }, 'Up the shell too: the ring has no end.'],
     hit: ['Kick', { keys: 'Click, or J', touch: 'Kick', pad: 'X' }, 'A tap is a pass. Hold it, and it is a shot.'],
     jump: ['Fly', { keys: 'Space', touch: 'Fly', pad: 'A' }, 'A tap is a jump. Hold it, and you fly over the sky.'],
     lob: ['Dash', { keys: 'Shift', touch: 'Dash', pad: 'B' }, 'Quicker for a moment. At the ball it is a slide.'],
     fire: ['Power', { keys: 'E, or right button', touch: 'Power', pad: 'Y' }, 'When you have caught one.']
   }
 }
+// and at the club's match, seen again
+export const REMOTE = { keys: 'When you see a match again: Space stops it, the arrows go to and fro, Escape brings you home.', pad: 'When you see a match again: A stops it, left and right go to and fro, B brings you home.' }
 export const WAYS = [{ id: 'keys', name: 'Keys' }, { id: 'touch', name: 'Fingers' }, { id: 'pad', name: 'Controller' }]
 const g = (cls, ...inside) => draw('g', { class: cls }, inside), rect = (x, y, w, h, r, cls) => draw('rect', { x, y, width: w, height: h, rx: r, class: cls }), dot = (x, y, r, cls) => draw('circle', { cx: x, cy: y, r, class: cls }), path = (d, cls) => draw('path', { d, class: cls }), word = (x, y, t, cls = 'k-name') => draw('text', { x, y, class: cls }, t)
 // a key has a side, so one sees that it can be pressed

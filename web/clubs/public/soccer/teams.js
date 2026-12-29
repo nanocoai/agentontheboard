@@ -29,7 +29,8 @@ function side(t, other) {
 // for the shaders: the light of a team, two tones of its scarf, four of its wall
 export const light = [V([1, 0.46, 0.08]), V([0.22, 0.34, 1])].map(v => uniform(v)), scarf = [0, 1].map(() => [0, 1].map(() => uniform(V([1, 1, 1])))), mural = [0, 1].map(() => [0, 1, 2, 3].map(() => uniform(V([1, 1, 1]))))
 export class Teams {
-  constructor(club) { this.club = club; this.read() }
+  // called: while a match is on, the names of its two sides. In a practice "Bots" play in the colours of the other team
+  constructor(club) { this.club = club; this.called = null; this.read() }
   // answers whether something is new
   read() {
     const l = this.club?.teams ?? [], key = JSON.stringify(l.slice(0, 2).map(t => [t.id, t.name, t.colour])); if (key === this.key) return false; this.key = key; const a = side(l[0] ?? PLAIN[0]), b = side(l[1] ?? PLAIN[1], a); this.all = [a, b]
@@ -38,5 +39,5 @@ export class Teams {
   // 0 or 1: the team of a person of this club; null: none yet
   of(person) { const id = typeof person === 'string' ? this.club?.teamOf(person) : person?.team, i = this.all.findIndex(t => t.id === id); return id && i >= 0 ? i : null }
   get mine() { return this.of(this.club?.me) ?? 0 }
-  name(i) { return this.all[i].name }
+  name(i) { return this.called?.[i] || this.all[i].name }
 }

@@ -4,7 +4,8 @@
 import * as T from 'three/webgpu'
 import { Fn, If, Loop, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, cross, dot, exp, float, floor, fract, length, max, min, mix, normalLocal, normalize, positionGeometry, positionLocal, positionWorld, pow, reflect, screenSize, screenUV, sin, smoothstep, sqrt, step, texture, transformNormal, varying, vec2, vec3, vec4, Discard } from 'three/tsl'
 import { uniform, uniformArray } from '../engine/uniform.js'
-import { phone } from '../engine/load.js'
+import { soft } from '../engine/few.js'
+import { once, phone } from '../engine/load.js'
 import { MOVES, squash, unsquash } from '../engine/light.js'
 import { MIRROR } from './twice.js'
 import { cells, heap, named, paint } from './heaven.js'
@@ -22,11 +23,10 @@ const BONES = 30, HEAD = 5.45, TAIL = -6.9, LONG = HEAD - TAIL
 const spin = (q, p) => p.add(cross(q.xyz, cross(q.xyz, p).add(p.mul(q.w))).mul(2))
 export class Whale {
   constructor(light, sea, heaven) { Object.assign(this, { light, sea, heaven }); this.fog = uniform(new T.Vector2(-999, 0)); this.waves = uniformArray(Array.from({ length: 3 }, () => new T.Vector4(99, 0, 0, 0)), 'vec4'); this.rim = uniform(new T.Vector3(0.5, 0.62, 0.6)); this.night = uniform(0); this.size = 1; this.time = 0; this.flap = 0; this.head = new T.Vector3(0, -40, 0); this.bones = Array.from({ length: BONES }, () => ({ p: new T.Vector3(0, -60, 0), q: new T.Quaternion(), v: new T.Vector3() })) }
-  async load() { this.raw = await fetch(new URL('./whale.bin', import.meta.url)).then(r => { if (!r.ok) throw Error('The whale did not arrive.'); return r.arrayBuffer() }) }
+  async load() { this.raw = await once(phone ? 'padel-whale-small.bin' : 'padel-whale.bin') } // (tools/padel-whale.mjs says what is in it)
   build() {
-    const head = new Uint32Array(this.raw, 0, 4), pick = phone ? 1 : 0; let at = 16; for (let i = 0; i < pick; i++) at += head[i * 2] * 12 + head[i * 2 + 1] * 4
-    const n = head[pick * 2], m = head[pick * 2 + 1], P = new Uint16Array(this.raw, at, n * 4), Q = new Int8Array(this.raw, at + n * 8, n * 4), I = new Uint32Array(this.raw.slice(at + n * 12, at + n * 12 + m * 4)), pos = new Float32Array(n * 3), fin = new Float32Array(n); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) pos[i * 3 + k] = P[i * 4 + k] / 65535 * 16 - 8; fin[i] = P[i * 4 + 3] / 65535 }
-    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(Q, 4, true)); g.setAttribute('fin', new T.BufferAttribute(fin, 1)); g.setIndex(new T.BufferAttribute(I, 1))
+    const { raw } = this, [n, many, soften] = new Uint32Array(raw, 0, 3), P = new Uint16Array(raw, 16, n * 4), Q = new Int8Array(raw, 16 + n * 8, n * 4), I = new Uint32Array(raw, 16 + n * 12, many + soften), pos = new Float32Array(n * 3), fin = new Float32Array(n); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) pos[i * 3 + k] = P[i * 4 + k] / 65535 * 16 - 8; fin[i] = P[i * 4 + 3] / 65535 }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(Q, 4, true)); g.setAttribute('fin', new T.BufferAttribute(fin, 1)); g.setIndex(new T.BufferAttribute(I, 1)); g.levels = [[0, many], [many, soften]]; this.raw = null
     this.place = uniformArray(Array.from({ length: BONES }, () => new T.Vector4(0, -60, 0, 0)), 'vec4'); this.turns = uniformArray(Array.from({ length: BONES }, () => new T.Vector4(0, 0, 0, 1)), 'vec4'); this.beat = uniform(0); this.clock = uniform(0); this.glow = uniform(1); this.water = uniform(0); this.joy = uniform(0); this.lid = uniform(0.62); this.fan = uniform(0.05); this.pour = uniform(new T.Vector2(0, 0)) // white water that runs off it: how much, since when
     this.hue1 = uniform(new T.Vector3(0.02, 0.2, 0.62)); this.hue2 = uniform(new T.Vector3(0.3, 0.07, 0.62)); this.hue3 = uniform(new T.Vector3(0.05, 0.8, 0.78))
     const material = this.material = new T.NodeMaterial(), p0 = positionGeometry, fin0 = attribute('fin', 'float'), nn = attribute('normal', 'vec4'), s = p0.z.negate().add(HEAD).div(LONG).mul(BONES - 1).clamp(0, BONES - 1.001), i = s.floor().toInt(), f = s.fract(), { light, heaven, sea } = this
@@ -96,7 +96,7 @@ export class Whale {
       return light.finish(c, { P })
     })()
     material.fragmentNode = skin(sea.under, this.fog); const plain = new T.NodeMaterial(); plain.positionNode = material.positionNode; plain.fragmentNode = skin(texture(new T.Texture()), uniform(new T.Vector2(-999, 0)))
-    const make = q => { const m = new T.Mesh(g, q); m.frustumCulled = false; m.name = 'whale'; return m }
+    const make = q => { const m = new T.Mesh(g, q); m.frustumCulled = false; m.name = 'whale'; if (soften) m.onBeforeRender = soft; return m }
     this.mesh = make(material); this.mesh.layers.enable(MIRROR); this.shade = make(plain); return this
   }
   // The body follows the way of the head: every bone stands where the head was before it.
@@ -208,7 +208,7 @@ export class Crown {
     const W = varying(uv), D = varying(dye), A = varying(age.div(life)), wide = varying(floor(fling.x.mul(3.4)).add(2)), H0 = varying(fling.y)
     Object.assign(material, { transparent: true, side: T.DoubleSide, forceSinglePass: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor })
     material.fragmentNode = Fn(() => {
-      const h = W.y, V = normalize(cameraPosition.sub(Pv)), n1 = normalize(N0), at = vec2(W.x.mul(wide), h.mul(H0.mul(0.13).add(0.2)).add(D.w)), c1 = texture(sea.pattern, at.mul(vec2(1, 1))).b, c2 = texture(sea.pattern, at.mul(vec2(2, 1.7)).add(vec2(0, 0.31))), rip = texture(sea.fine, at.mul(vec2(1, 2.2))).xy
+      const h = W.y.max(0), V = normalize(cameraPosition.sub(Pv)), n1 = normalize(N0), at = vec2(W.x.mul(wide), h.mul(H0.mul(0.13).add(0.2)).add(D.w)), c1 = texture(sea.pattern, at.mul(vec2(1, 1))).b, c2 = texture(sea.pattern, at.mul(vec2(2, 1.7)).add(vec2(0, 0.31))), rip = texture(sea.fine, at.mul(vec2(1, 2.2))).xy
       // where it is torn: first at the tips, then everywhere
       const body = c1.mul(0.62).add(c2.b.mul(0.38)), cut = A.mul(0.78).add(pow(h, 1.7).mul(0.42)).add(0.05).sub(smoothstep(0.16, 0, h).mul(0.25)).toVar(), wet = body.sub(cut), cover = smoothstep(0, 0.035, wet), rim = smoothstep(0.13, 0.012, wet).mul(cover), string = smoothstep(0.35, 0.75, c2.r).mul(smoothstep(-0.16, -0.02, wet)).mul(0.8), seen = max(cover, string).toVar()
       Discard(seen.lessThan(0.01))

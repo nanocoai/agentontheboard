@@ -10,7 +10,7 @@ export function page(html, { files = './', home = '/', run = '/#run', url = '', 
   swap('<title>The Tower</title>', `<title>${esc(TITLE)}</title>\n${about}`)
   swap('<link rel="stylesheet" href="./screens/panels.css">', '<link rel="stylesheet" href="./screens/panels.css">\n<link rel="stylesheet" href="./demo/demo.css">')
   swap('<a href="/play">The office without the tower</a>', `<a href="${esc(home)}">Back to the page</a>`)
-  swap('<p id="oops" role="alert"></p>', '<p id="madeup-say">A made-up office to look around in. No sign-in, and nothing leaves your browser.</p><p id="oops" role="alert"></p>')
+  swap('<p id="oops" role="alert"></p>', '<p id="madeup-say">A made-up office to look around in. No sign-&#8288;in, and nothing leaves your browser.</p><p id="oops" role="alert"></p>')
   swap('<div id="stopped">', `<aside id="madeup" aria-label="About this office">
 <section id="madeup-card" role="status" aria-labelledby="madeup-title" tabindex="-1" hidden><h2 id="madeup-title">This office is made up</h2><p>Now with your own team? Then everybody at a desk is a colleague, or one of their AI agents, and finished work fills the tank: merged code, closed tasks, answered questions.</p><p>It is free and open source, and runs on your own server.</p><div class="do"><a class="go" id="madeup-run" href="${esc(run)}">Run your own</a><button id="madeup-on" type="button">Look around</button></div></section>
 <div class="line"><button id="madeup-what" type="button" aria-expanded="false" aria-controls="madeup-card">A made-up office</button><a class="go" href="${esc(run)}">Run your own</a></div>

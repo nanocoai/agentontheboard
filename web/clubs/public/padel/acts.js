@@ -18,6 +18,10 @@ export const bend = (m, ahead, side) => { const { body } = m.b.bone; qc.setFromE
 const arm = (m, right, x, y, z, much, out) => { const { bone } = m.b; reach(...(right ? [bone.cardS, bone.cardE, bone.cards] : [bone.armS, bone.armE, bone.hand]), at(m, x, y, z), way(m, ...(out ?? [right ? -1 : 1, -0.3, -0.4]), q), much, 1.25) }
 const ease = (t, long, a = 0.35) => smooth(0, a, t) * (1 - smooth(long - a, long, t))
 
+// how far it turns to show its back, and for the look over its shoulder; when it looks, when it comes home, and how long all of it takes; how high it hops
+export const BACK = { behind: 2.9, over: 2.05, look: 1.5, home: 2.75, long: 3.4, hop: 0.1 }
+const up = m => { m.leap(BACK.hop); m.swish() }, down = m => m.home.step(m, 1), BEATS = [[0.02, up], [0.32, down], [BACK.look + 0.1, m => m.b.feel('wink', 1.1)], [BACK.home + 0.02, up], [BACK.home + 0.32, down]]
+
 export const ACTS = {
   // a ball that hops on the racket. Every now and then a high one, and the eyes go after it
   bounce: {
@@ -59,6 +63,17 @@ export const ACTS = {
   // coins come down: each hand takes the next one (rain.js)
   catch: { begin(m) { m.b.play('idle', { fade: 0.3 }); m.b.feel('wonder', 1.1); m.long = 6 }, run(m, t) { const { rain } = m.s.story, a = rain?.next(m, 1), b = rain?.next(m, -1), o = a && (!b || a.k > b.k) ? a : b; m.b.lookAt(o?.p ?? m.home.eye); if (t > 1.1 && m.b.now === 'wonder') m.b.feel('joy'); return t < m.long && !!rain?.on }, hands(m, t) { const { rain } = m.s.story; for (const side of [1, -1]) { const o = rain?.next(m, side), k = m['held' + side] = mix(m['held' + side] ?? 0, o?.k ?? 0, 0.3), p = m['to' + side] ??= V(); if (o) p.copy(o.p); arm(m, side < 0, side * 0.55, 0.95 + sin(t * 1.7 + side) * 0.06, 0.2, smooth(0, 0.6, t) * 0.75, [side, -0.4, -0.2]); if (k > 0.02) { const { bone } = m.b; reach(...(side < 0 ? [bone.cardS, bone.cardE, bone.cards] : [bone.armS, bone.armE, bone.hand]), p, way(m, side, -0.3, -0.4, q), k, 1.35) } } } },
   cheer: { begin(m) { m.b.play('cheer', { fade: 0.14, again: true }); m.long = R(1.8, 2.4); m.b.feel(['joy', 'excited', 'proud'][floor(random() * 3)], 2.2); m.b.hop(1); m.leaps = 0.1 }, run(m, t) { m.b.lookAt(m.toward ?? null); if (t > m.leaps && t < m.long - 0.5) { m.leaps = t + R(0.45, 0.7); m.leap(0.14 + random() * 0.14) } return t < m.long }, end(m) { m.toward = null } },
+  // what sits on its back is not to be seen from the front: a hop and round, there it stands in the light; then a look over the shoulder, and round again. (The
+  // racket goes round on the far side.) With less motion it stands turned, for as long as somebody looks at the thing (shop.js)
+  back: {
+    begin(m) { m.b.play('idle'); m.b.feel('proud'); m.long = m.s.place.still ? 1e9 : BACK.long; m.beat = 0 },
+    run(m, t) {
+      if (m.s.place.still) { m.round = BACK.behind; m.b.lookAt(null); return true } const { behind, over, look, home } = BACK; m.round = behind * smooth(0, 0.46, t) - (behind - over) * smooth(look, look + 0.4, t) - over * smooth(home, home + 0.44, t)
+      m.sway = sin((t - 0.5) * 8.5) * 0.09 * smooth(0.45, 0.65, t) * (1 - smooth(1.1, 1.5, t)); m.b.lookAt(t > look ? m.home.eye : null)
+      while (t > (BEATS[m.beat]?.[0] ?? Infinity)) BEATS[m.beat++][1](m); return t < m.long
+    },
+    end(m) { m.sway = 0; if (m.s.place.still) m.turn -= m.rounded; m.round = m.rounded = 0 }
+  },
   // my own robot: it has eyes for me only
   attend: { begin(m) { m.b.play('idle'); m.long = 1e9; m.b.feel('happy') }, run(m, t) { m.b.lookAt(m.home.pointer); if (floor(t / 7) !== m.word) { m.word = floor(t / 7); if (t > 5) m.b.feel(['happy', 'content', 'wink', 'happy', 'excited'][floor(random() * 5)], 2.4) } return true } }
 }

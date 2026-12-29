@@ -2,14 +2,14 @@
 // What makes each player somebody one knows from far away: the colour of the helmet with a number on it, what shines on the antenna,
 // a scarf that flies behind, and the tail light of the jetpack, which draws a line through the air when it burns.
 import * as T from 'three/webgpu'
-import { Fn, abs, attribute, exp, faceDirection, float, fract, fwidth, mix, normalLocal, normalize, positionLocal, pow, sin, smoothstep, step, texture, transformNormal, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
-import { own as each, uniform } from '../engine/uniform.js'
+import { Fn, abs, attribute, exp, faceDirection, float, fract, fwidth, mix, positionLocal, pow, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { own as each } from '../engine/uniform.js'
 import { phone } from '../engine/load.js'
 import { MOVES, squash } from '../engine/light.js'
 import { R as RING } from '../play/soccer.js'
 import { added } from './side.js'
 import { SEATS } from './cast.js'
-const { PI, cos, floor, sin: si, min, max, exp: ex, random, hypot, sqrt } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lin = h => { const c = new T.Color(h); return V(c.r, c.g, c.b) }
+const { PI, cos, floor, sin: si, min, max, exp: ex, hypot } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), lin = h => { const c = new T.Color(h); return V(c.r, c.g, c.b) }
 // ---- the back half of the shell of the head, a little larger than the shell itself
 function helmet(model) {
   const { position: P, normal: N, tint: C } = model.g.attributes, I = model.g.index.array, to = new Map(), pos = [], nrm = [], at = [], idx = [], shell = i => C.array[i * 4] === 0xf3 && C.array[i * 4 + 1] === 0xf5 && C.array[i * 4 + 2] === 0xf7 && P.getY(i) > 0.655

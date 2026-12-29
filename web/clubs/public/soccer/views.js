@@ -13,7 +13,7 @@ export function stands(stage) { const { look, home } = stage; return (dt, out) =
 // In front of somebody: near enough to see the eyes, from the side where nobody stands in the way
 export function person(stage, id) {
   const { look, home } = stage, eye = V(), to = V(); let set = false, side = 0; return (dt, out) => {
-    const f = home.person(id); if (!f) return home.pose(out); const { body: b } = f, up = b.u, far = (b.player ? 2.5 : 2.7) * (look.shape < 0.9 ? 1.18 : 1), S = home.S, seat = !f.here, T = B.set(cos(b.a), sin(b.a), 0).clone()
+    const f = home.person(id); if (!f) return home.pose(out); const { body: b } = f, up = b.u, far = (b.player ? 2.5 : 2.7) * (look.shape < 0.9 ? 1.18 : 1) * (1 + 0.5 * look.low), S = home.S, seat = !f.here, T = B.set(cos(b.a), sin(b.a), 0).clone()
     // from the pitch: who sits looks to it, who stands turns to us
     const from = (q, o) => { o.copy(b.c).addScaledVector(T, sin(q) * far); o.z -= S * cos(q) * far; return o.addScaledVector(up, seat ? 0.75 : 0.42) }
     if (seat) side = -0.35; else { let least = 1e9, best = side; for (let i = -6; i <= 6; i++) { const q = i * 0.2; let c = abs(q + 0.5) * 0.35 + (set ? abs(q - side) * 0.5 : 0); from(q, A); C.copy(b.c).sub(A); for (const o of home.bodies()) { if (o === b) continue; D.copy(o.c).sub(A); const t = clamp(D.dot(C) / C.lengthSq()); if (t < 0.85) c += max(0, 1.25 - D.addScaledVector(C, -t).length()) * 3 } if (c < least) { least = c; best = q } } side = set ? side + clamp(best - side, -dt, dt) : best }

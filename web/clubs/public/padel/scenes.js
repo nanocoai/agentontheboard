@@ -13,14 +13,14 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { PI, atan2, hypot, s
 const ROW = [1, 0, 2, 3], LIGHT = [0.98, 0.21] // who stands where in the row, from the left; the first one gets the light after so many seconds, the next ones follow
 const HELLO = ['wave', 'cheer', 'dance', 'cheer'], OWN = ['cheer', 'robot', 'heart', 'cheer', 'bow'] // for whoever has no move from the shop
 const PASS = [0.6, 0.3, 3.7], LANE = [6.36, 5.72] // changing ends: when the first two meet, how much later the others, how fast they run; the way of each side past the post
-const CLAP = 0.24 // seconds from meeting each other to the clap
+const CLAP = 0.2, APART = 0.88, NEAR = 0.15, HIGH = 1.0, OPEN = 0.42 // seconds from meeting each other to the clap; so far from each other they stay (their heads are large, their arms short); the hands meet so far on our side of the line between them, and so high; how far they turn to us with it
 export const FIRST = 0.95 // so long one sees the whole club before the row
 const LOOK = { row: V(0, 1.1, 1.4), ends: V(5.6, 1, 0), glory: V(0, 1.1, 2.3) } // where everybody on the steps looks
 
 export class Scenes {
   constructor(s, watch) { Object.assign(this, { s, watch, name: '', u: 0, moves: [], met: 0, p: V(), q: V() }); this.did = [] }
   // name: 'row' 'ends' 'glory' 'cup', or '' for a rally. u: how many seconds of it are over. won: 1 when our side has won the match
-  set(name, u, won) { if (name !== this.name) { this.stop(); this.name = name; this.won = won; this.did = []; const { cast } = this.s; cast.stage = name && name !== 'cup' ? (b, p, dt) => this[name](b, p, dt) : null; cast.hands = name ? null : (b, p) => this.after(b, p); cast.watch = LOOK[name] ?? null; this['to_' + name]?.(u) } this.u = u }
+  set(name, u, won) { if (name !== this.name) { this.stop(); this.name = name; this.won = won; this.did = []; const { cast } = this.s; cast.stage = name && name !== 'cup' ? (b, p, dt) => this[name](b, p, dt) : null; cast.watch = LOOK[name] ?? null; this['to_' + name]?.(u) } this.s.cast.hands = name ? null : this.clapping ??= (b, p) => this.after(b, p); this.u = u } // (every clip begins with stop(): so this is said each time)
   stop() {
     const { s, name, watch } = this, { cast } = s; for (const b of cast.players) b.props?.off(); this.moves = []; this.met = 0; cast.stage = cast.hands = cast.watch = null; if (name === 'cup') { s.story.leavePodium(); if (this.morning) { this.morning = false; s.story.mask = 1; s.veil(1, 'dawn'); s.story.reset() } }
     if (name === 'row' && ![0, 1, 2, 3].every(i => this.did[i])) watch.flip = null; if (name === 'glory' || name === 'cup') for (const b of cast.players) { cast.arm(b.i, true); b.group.rotation.z = 0 } if (name) for (const b of cast.players) { b.stroke = null; b.wound = 0; b.yaw = undefined; b.shows = ''; b.moodFor = 0; b.play('padel_ready', { fade: 0 }) } this.name = ''
@@ -30,13 +30,18 @@ export class Scenes {
     const { s, name, u } = this, m = s.match; if (name === 'cup') { s.story.u = u - dt; s.story.honour(real, dt); return }
     // a point is over: do the two who have won it stand together?
     const [a, b] = m.players.filter(p => p.team === m.won); for (const p of m.players) p.turn = undefined; if (name || m.state !== 'point' || !a || hypot(a.x - b.x, a.z - b.z) > 1.2 && !this.met) { if (m.state !== 'point') this.met = 0; return }
-    const was = this.met; this.met += dt; if (this.met < CLAP + 0.3) { a.turn = atan2(b.x - a.x, b.z - a.z); b.turn = a.turn + PI } else a.turn = b.turn = 0 // (then they look at us) if (was < CLAP && this.met >= CLAP) this.clapped((a.x + b.x) / 2, 1.42, (a.z + b.z) / 2)
+    const was = this.met; this.met += dt; if (this.met < CLAP + 0.3) { const way = atan2(b.x - a.x, b.z - a.z), { position: eye } = s.view.camera, side = sin(atan2(eye.x - a.x, eye.z - a.z) - way) > 0 ? OPEN : -OPEN; a.turn = way + side; b.turn = way + PI - side } else a.turn = b.turn = 0 // (then they look at us)
+    if (was < CLAP && this.met >= CLAP) { const q = this.between(a, b); this.clapped(q.x, q.y, q.z) }
   }
+  // where their hands meet: between the two, on the side from which we look, or a head would hide it
+  between(a, b) { const { position: eye } = this.s.view.camera, x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, d = hypot(eye.x - x, eye.z - z) || 1; return this.q.set(x + (eye.x - x) / d * NEAR, HIGH, z + (eye.z - z) / d * NEAR) }
   clapped(x, y, z) { const { s } = this; s.sparks.flash(this.q.set(x, y, z), 0.42, [1.2, 1, 0.7], 0.16); s.sparks.burst(this.q, V(0, 1, 0), phone ? 3 : 7, 2.2, [1, 0.8, 0.45], 0.012); s.song.say('clap') }
   // after a body has moved: the free hand of whoever has won goes up to that of the partner
-  after(b, p) { const { met } = this, m = this.s.match; if (!met || p.team !== m.won || met > CLAP + 0.4) return; const o = m.players[p.i ^ 1]; this.hand(b, p, o, bell(met, 0, CLAP * 0.8, CLAP + 0.1, CLAP + 0.38), 1 - smooth(CLAP - 0.09, CLAP, met)) }
+  after(b, p) {
+    const { met } = this, m = this.s.match; if (!met || p.team !== m.won) return; const o = m.players[p.i ^ 1], far = hypot(o.x - p.x, o.z - p.z); if (far < APART && far > 0.01) { const k = (APART - far) / 2 / far * smooth(0, 0.16, met); b.group.position.x -= (o.x - p.x) * k; b.group.position.z -= (o.z - p.z) * k; this.soles(b) } if (met > CLAP + 0.4) return; this.hand(b, p, o, bell(met, 0, CLAP * 0.8, CLAP + 0.1, CLAP + 0.38), 1 - smooth(CLAP - 0.09, CLAP, met))
+  }
   // the free hand of b reaches for the middle between two people. k: how far, away: how much it still holds back
-  hand(b, p, o, k, away) { if (k < 0.01) return; const d = hypot(o.x - p.x, o.z - p.z) || 1; this.q.set((p.x + o.x) / 2 - (o.x - p.x) / d * 0.24 * away, 1.42 - 0.1 * away, (p.z + o.z) / 2 - (o.z - p.z) / d * 0.24 * away); reach(b.bone.armS, b.bone.armE, b.bone.hand, this.q, this.p.set(0, -1, 0), k, 1.25) }
+  hand(b, p, o, k, away) { if (k < 0.01) return; const d = hypot(o.x - p.x, o.z - p.z) || 1, q = this.between(p, o); q.set(q.x - (o.x - p.x) / d * 0.24 * away, q.y - 0.1 * away, q.z - (o.z - p.z) / d * 0.24 * away); reach(b.bone.armS, b.bone.armE, b.bone.hand, this.q, this.p.set(0, -1, 0), k, 1.25) }
 
   // one of the four stands here. Then come the arms, then the floor
   put(b, p, x, y, z, turn, dt, look) { const g = b.group; b.yaw = turn; g.position.set(x, y, z); g.rotation.set(0, turn, 0, 'YXZ'); b.lookAt(look); b.update(dt); Object.assign(p, { x, y: y > 0.01 ? y : 0, z, vx: 0, vz: 0 }); this.soles(b) }

@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Club } from '../public/club/club.js'
+import { Club, robotOf } from '../public/club/club.js'
 const sample = n => JSON.parse(readFileSync(new URL(`../../../spec/v0/examples/feed.${n}.sample.json`, import.meta.url), 'utf8'))
 const line = (feed, more = {}) => { const ears = new Map(); return { feed, me: feed.viewer?.person ?? feed.people.find(p => p.kind !== 'agent').id, admin: false, now: Date.parse(feed.generated_at), ends: { board: '/v0/board' }, can: () => true, on(n, f) { ears.set(n, [...(ears.get(n) ?? []), f]) }, tell(n, m) { for (const f of ears.get(n) ?? []) f(m) }, act: async (type, f) => ({ ok: true, type, ...f }), ask: async () => ({}), ...more } }
 for (const sport of ['padel', 'soccer']) test(`${sport}: people, teams, matches`, () => {
@@ -11,8 +11,17 @@ for (const sport of ['padel', 'soccer']) test(`${sport}: people, teams, matches`
   for (const p of club.players) { assert.ok(p.name && p.first && p.cast && !p.cast.includes(':')); const s = club.stats(p.id); assert.ok(s.overall >= 1 && s.overall <= 99) }
   const { next, live, last } = club.fixture, m = live ?? last; assert.ok(next || live || last); for (const k of ['home', 'away']) for (const p of m[k].players) assert.ok(club.person(p.id).name !== 'Somebody', `nobody knows ${p.id}`)
 })
+test('a robot that these pages do not know: one of the six, always the same one, for people and for the club\'s robots', () => {
+  const link = line(sample('padel')), of = cast => { link.feed = { ...link.feed, people: link.feed.people.map(p => p.id === link.me ? { ...p, avatar: { ...p.avatar, cast } } : p) }; return new Club(link).person(link.me).cast }
+  assert.equal(of('default:bot-gold'), 'bot-gold'); const a = of('default:fox'); assert.match(a, /^bot-(mint|blue|gold|violet|coral|sky)$/); assert.equal(of('mypack:owl'), a); assert.equal(of(undefined), a)
+  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => robotOf('default:fox', `p${i}`))).size > 3, 'not everybody the same'); assert.equal(robotOf('constructor', 'x'), robotOf(null, 'x'))
+})
 test('alone: nobody else has joined yet; an agent is no company', () => {
   const link = line(sample('padel')), club = new Club(link); assert.equal(club.alone, false); link.feed = { ...link.feed, people: link.feed.people.filter(p => p.id === link.me || p.kind === 'agent') }; assert.equal(new Club(link).alone, true)
+})
+test('a guest: nobody is signed in, or the club has not taken them in', () => {
+  const { viewer, ...feed } = sample('padel'), as = v => new Club(line({ ...feed, ...(v && { viewer: v }) }, { me: v?.person ?? null })).guest; void viewer
+  assert.equal(as(null), true); assert.equal(as({ person: 'zoe', roles: ['guest'], can: [] }), true); assert.equal(as({ person: 'ada', roles: ['member'], can: [] }), false); assert.equal(as({ person: 'ada', roles: ['member', 'admin'], can: [] }), false)
 })
 test('the shop: what one can have, and why not; nothing of the office', () => {
   const feed = sample('padel'), me = feed.viewer?.person ?? feed.people.find(p => p.kind !== 'agent').id

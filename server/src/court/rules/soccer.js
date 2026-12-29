@@ -319,23 +319,26 @@ function plan(g, p, i) {
   if (p.m === 'cap' && p.tt > 0 && g.caps[p.hold]?.on) return
   let rank = 0; for (let j = T * 4; j < i; j++) if (j !== b.by && j !== b.to && first(g, k, T) !== j) rank++
   turn(g.tick / 60 * 0.7 + i * 1.7); const sway = SN * 1.3; p.m = 'go'
-  if (ours) { const s = sign(wrap(ab - their)) || 1, far = abs(wrap(ab - their)) * R; if (rank === 0) { p.ta = their - s * (far < 30 ? 7.5 : 15) / R; p.tw = clamp(-b.z * 0.4 + sway + (T ? 1.6 : -1.6), -8, 8) } else { p.ta = ab + s * 6.5 / R; p.tw = clamp(b.z + (b.z > 0 ? -6 : 6) + sway, -9, 9) } }
+  if (ours) { const s = sign(wrap(ab - their)) || 1, far = abs(wrap(ab - their)) * R; if (rank === 0) { p.ta = their - s * (far < 30 && !opening(g, far) ? 7.5 : 15) / R; p.tw = clamp(-b.z * 0.4 + sway + (T ? 1.6 : -1.6), -8, 8) } else { p.ta = ab + s * 6.5 / R; p.tw = clamp(b.z + (b.z > 0 ? -6 : 6) + sway, -9, 9) } }
   else { const s = sign(wrap(ab - own)) || 1, far = abs(wrap(ab - own)) * R; if (rank === 0) { p.ta = own + s * clamp(far * 0.5, 3.5, 13) / R; p.tw = clamp(b.z * 0.55 + sway, -8, 8) } else { p.ta = own - s * 8 / R; p.tw = sway * 1.5; let d = 15; for (let j = (1 - T) * 4; j < (1 - T) * 4 + 3; j++) { const q = g.players[j], e = wrap(A[j] - own) * -s * R; if (e > 0 && e < d) { d = e; p.ta = own - s * max(2.5, e - 1.6) / R; p.tw = q.z * 0.8 } } } }
 }
+// The first seconds after a kick-off belong to both teams: whoever has won the ball in the middle goes back with it and plays it back, and
+// nobody shoots. Whoever has stolen it in the other half goes on
+const OPEN = ticks(5), opening = (g, far) => g.n < OPEN && far > 22 && g.wild !== 'rain'
 function carry(g, p, i) {
-  const T = i >> 2, their = T ? 0 : PI, d = wrap(their - A[i]), way = d < 0 ? -1 : 1, far = abs(d) * R, G = T ? -1 : 1, D = hyp(p.x, p.y - G * (R - 1), p.z), kp = g.players[(1 - T) * 4 + 3], tight = foeNear(g, p, T), open = kp.x * p.x < 0 || abs(kp.x) > 4 || kp.act === 'tumble', mid = !p.g && high(p) > 6
+  const T = i >> 2, their = T ? 0 : PI, d = wrap(their - A[i]), way = d < 0 ? -1 : 1, far = abs(d) * R, early = opening(g, far), G = T ? -1 : 1, D = hyp(p.x, p.y - G * (R - 1), p.z), kp = g.players[(1 - T) * 4 + 3], tight = foeNear(g, p, T), open = kp.x * p.x < 0 || abs(kp.x) > 4 || kp.act === 'tumble', mid = !p.g && high(p) > 6
   if (p.m === 'shoot' && p.load) return; const k = p.had / 60
   // a shot
   let q = 1.08 - D / 19 + (open ? 0.45 * clamp((25 - D) / 9) : 0) + (mid ? 0.16 : 0) + (tight < 1.7 ? 0.1 : 0) + min(0.25, k * 0.05) + (g.wild === 'comet' && g.who === i ? 0.8 : 0) + (g.golden ? 0.2 : 0); if (D > 33) q -= 1
-  if (p.had > 18 + LV[T].wait * 0.6 && q > p.mood + 0.2 + LV[T].mood) { p.m = 'shoot'; p.hold = 14 + ((luck(g, 320 + i) * 24) | 0); p.tw = kp.z > 0 ? -1 : 1; if (luck(g, 325 + i) < 0.25) p.tw *= -1; return }
+  if (!early && p.had > 18 + LV[T].wait * 0.6 && q > p.mood + 0.2 + LV[T].mood) { p.m = 'shoot'; p.hold = 14 + ((luck(g, 320 + i) * 24) | 0); p.tw = kp.z > 0 ? -1 : 1; if (luck(g, 325 + i) < 0.25) p.tw *= -1; return }
   // a pass
-  let best = -1, most = tight < 2.6 ? 0.62 : 1.02 - min(0.35, k * 0.08)
-  for (let j = T * 4; j < T * 4 + 4; j++) { if (j === i) continue; const f = g.players[j]; if (f.act === 'tumble') continue; const e = wrap(their - A[j]), fd = abs(e) * R, free = min(foeNear(g, f, T), 6) / 6, other = e * d < 0 && fd < 13 && far < 26 ? 0.55 : 0, s = (far - fd) / 34 + free * 0.62 + other + (human[j] ? 0.22 : 0) + luck(g, 330 + i * 4 + j) * 0.3 - ((j & 3) === 3 ? 0.9 : 0) - (hyp(f.x - p.x, f.y - p.y, f.z - p.z) < 4 ? 0.5 : 0); if (s > most) { most = s; best = j } }
+  let best = -1, most = early ? 0.5 : tight < 2.6 ? 0.62 : 1.02 - min(0.35, k * 0.08)
+  for (let j = T * 4; j < T * 4 + 4; j++) { if (j === i) continue; const f = g.players[j]; if (f.act === 'tumble') continue; const e = wrap(their - A[j]), fd = abs(e) * R, free = min(foeNear(g, f, T), 6) / 6, other = e * d < 0 && fd < 13 && far < 26 ? 0.55 : 0, s = (early ? min(fd - far, 12) : far - fd) / 34 + free * 0.62 + other + (human[j] ? 0.22 : 0) + luck(g, 330 + i * 4 + j) * 0.3 - ((j & 3) === 3 ? 0.9 : 0) - (hyp(f.x - p.x, f.y - p.y, f.z - p.z) < 4 ? 0.5 : 0); if (s > most) { most = s; best = j } }
   if (best >= 0 && p.had > (tight < 2 ? 14 : 34) + LV[T].wait * (tight < 2 ? 0.4 : 1)) { p.m = 'pass'; p.pt = best; p.hold = 4; return }
   // over the sky: the shortest way behind their goal
-  if (p.g && p.fuel >= 58 && heavy(g) && far > 27 && luck(g, 340 + i) < (tight < 4 ? 0.09 : 0.035)) { p.m = 'sky'; p.tt = 170; return }
+  if (!early && p.g && p.fuel >= 58 && heavy(g) && far > 27 && luck(g, 340 + i) < (tight < 4 ? 0.09 : 0.035)) { p.m = 'sky'; p.tt = 170; return }
   if (p.m === 'sky' && !p.g) return
-  p.m = 'carry'; let w = p.z * 0.85, block = 0; for (let j = (1 - T) * 4; j < (1 - T) * 4 + 4; j++) { const f = g.players[j], a = wrap(A[j] - A[i]) * R * way, dw = f.z - p.z; if (a > -0.5 && a < 6.5 && abs(dw) < 2.6 && f.g) { w += (dw > 0 ? -1 : 1) * (7 - a) * 0.5; block = max(block, 7 - a) } } p.ta = A[i] + way * min(5, far) / R; p.tw = clamp(far < 11 ? w * 0.7 : w, -9.5, 9.5); p.th = block
+  p.m = 'carry'; if (early) { p.ta = g.mid * (PI / 2 + (T ? 7 : -7) / R); p.tw = clamp(p.z + (p.z < 0 ? -4 : 4), -8, 8); p.th = 0; return } let w = p.z * 0.85, block = 0; for (let j = (1 - T) * 4; j < (1 - T) * 4 + 4; j++) { const f = g.players[j], a = wrap(A[j] - A[i]) * R * way, dw = f.z - p.z; if (a > -0.5 && a < 6.5 && abs(dw) < 2.6 && f.g) { w += (dw > 0 ? -1 : 1) * (7 - a) * 0.5; block = max(block, 7 - a) } } p.ta = A[i] + way * min(5, far) / R; p.tw = clamp(far < 11 ? w * 0.7 : w, -9.5, 9.5); p.th = block
 }
 function keep(g, p, i, h) {
   const T = i >> 2, Y = T ? 1 : -1; look(g)
@@ -359,7 +362,7 @@ function keep(g, p, i, h) {
 }
 // How good the robots of a team are. Only those who play against people are easier or harder; the friends of a person are as always.
 // slow: how fast they run, eye: how often they look about, late: how much later a keeper sees the shot, sure: how surely he holds it
-const LEVELS = { easy: { slow: 0.84, eye: 13, late: 9, sure: 0.72, dare: 0.35, wait: 26, mood: 0.12 }, normal: { slow: 1, eye: 7, late: 0, sure: 1, dare: 1, wait: 0, mood: 0 }, hard: { slow: 1, eye: 4, late: -5, sure: 1.12, dare: 2.2, wait: -14, mood: -0.09 } }, LV = [LEVELS.normal, LEVELS.normal]
+const LEVELS = { easy: { slow: 0.8, eye: 14, late: 11, sure: 0.68, dare: 0.3, wait: 28, mood: 0.16 }, normal: { slow: 1, eye: 7, late: 0, sure: 1, dare: 1, wait: 0, mood: 0 }, hard: { slow: 1, eye: 4, late: -5, sure: 1.12, dare: 2.2, wait: -14, mood: -0.09 } }, LV = [LEVELS.normal, LEVELS.normal]
 function levels(g) { const n = [0, 0]; g.players.forEach((p, i) => { n[i >> 2] += p.man }); for (const T of [0, 1]) LV[T] = LEVELS[Array.isArray(g.level) ? g.level[T] : n[T] || !n[1 - T] ? 'normal' : g.level] ?? LEVELS.normal }
 function mind(g, p, i) {
   const h = HANDS[i]; h.x = h.y = 0; h.kick = h.dash = h.jump = h.power = false; if (g.phase === 'ready') return h
@@ -372,7 +375,7 @@ function mind(g, p, i) {
     if (foe && d < 2.9 && p.rest <= 0 && p.g && luck(g, 410 + i) < 0.035 * lv.dare) { const q = g.players[b.by], l = d / 12; go(g, p, h, ang(b) + (q.vx * q.uy - q.vy * q.ux) * l / R, b.z + q.vz * l, true); h.dash = true }
     if (p.th > 1.5 && b.by < 0 && heavy(g)) { if (p.g) { if (p.tt / 60 <= lift(p.th - 1.5) + 0.03 && p.fuel > 20 && !p.hj) h.jump = true } else meet(p, h) }
     // a ball that comes near their goal is shot at once
-    if (b.by < 0 && d < 5 && b.last !== i && hyp(p.x, p.y - (T ? -1 : 1) * (R - 1), p.z) < 15 && p.mood < 0.62) { h.kick = d > 1.05 || !p.load; if (p.load && d <= 1.15) h.kick = false } } }
+    if (g.n >= OPEN && b.by < 0 && d < 5 && b.last !== i && hyp(p.x, p.y - (T ? -1 : 1) * (R - 1), p.z) < 15 && p.mood < 0.62) { h.kick = d > 1.05 || !p.load; if (p.load && d <= 1.15) h.kick = false } } }
   else if (m === 'cap') { const c = g.caps[p.hold], a = ang(c); if (!c.on || p.tt <= 0) p.m = 'go'; else { const w = c.z; if (p.g) { go(g, p, h, A[i] = ang(p), w); if (abs(p.z - w) < 1.6 && !p.hj) h.jump = true } else { const dx = c.x - p.x, dy = c.y - p.y; hold(h, clamp((w - p.z - p.vz * 0.3) * 0.8, -1, 1), clamp((dx * p.uy - dy * p.ux) * 0.5, -1, 1)); h.jump = p.vx * p.ux + p.vy * p.uy < RISE - 0.4 && dx * p.ux + dy * p.uy > 2 } } }
   else if (has && m === 'shoot') { const d = wrap((T ? 0 : PI) - ang(p)), way = p.g ? sign(d) || 1 : sign(d) || 1; hold(h, p.tw * 0.75, way * 0.66); h.kick = p.load < p.hold }
   else if (has && m === 'pass') { const q = g.players[max(0, p.pt)], y = wrap(ang(q) - ang(p)) * R, x = q.z - p.z, l = hyp(x, y) || 1; hold(h, x / l, y / l); h.kick = p.load < p.hold }
@@ -380,7 +383,7 @@ function mind(g, p, i) {
   else if (has) { go(g, p, h, p.ta, p.tw, true, true); if (p.th > 3.6 && p.rest <= 0 && luck(g, 420 + i) < 0.05) h.dash = true }
   if (!p.g && !h.jump && m !== 'cap' && heavy(g)) brake(p, h)
   // the power
-  if (p.pow && g.wild === '' && g.phase === 'play' && !p.hp) { const k = p.pow, b = g.balls[0], G = T ? -1 : 1, d = b.on ? hyp(b.x - p.x, b.y - p.y, b.z - p.z) : 99, near = b.on && hyp(b.x, b.y - G * R, b.z) < 19; if (k === 'giant' ? d < 9 : k === 'comet' ? has && hyp(p.x, p.y - G * R, p.z) < 27 : k === 'magnet' ? d < 13 && !has && b.by >= 0 && b.by >> 2 !== T : near && b.by >= 0 && b.by >> 2 === T) h.power = luck(g, 430 + i) < 0.06 * lv.dare }
+  if (p.pow && g.wild === '' && g.phase === 'play' && !p.hp) { const k = p.pow, b = g.balls[0], G = T ? -1 : 1, d = b.on ? hyp(b.x - p.x, b.y - p.y, b.z - p.z) : 99, near = b.on && hyp(b.x, b.y - G * R, b.z) < 19; if (k === 'giant' ? d < 9 : k === 'comet' ? has && g.n >= OPEN && hyp(p.x, p.y - G * R, p.z) < 27 : k === 'magnet' ? d < 13 && !has && b.by >= 0 && b.by >> 2 !== T : near && b.by >= 0 && b.by >> 2 === T) h.power = luck(g, 430 + i) < 0.06 * lv.dare }
   if (lv.slow < 1) { h.x *= lv.slow; h.y *= lv.slow }
   return h
 }
@@ -402,7 +405,7 @@ function load(g, s) { put(g, GAME, s.g);[g.score[0], g.score[1], g.wins[0], g.wi
 const num = v => typeof v === 'number' && v === v ? round(clamp(v, -1, 1) * 100) / 100 + 0 : 0
 const clean = h => ({ x: num(h?.x), y: num(h?.y), kick: h?.kick === true, dash: h?.dash === true, jump: h?.jump === true, power: h?.power === true })
 // VERSION: a new one whenever a number in here changes: only pages with the same rules as the server play together
-export const VERSION = 'soccer-2'
+export const VERSION = 'soccer-3'
 // the end of a round: null while they play. side -1: nobody won. best: who did the most for the team that won; a person before a robot
 const result = g => g.phase === 'end' ? { side: g.won, score: [...g.score], best: best(g) } : null
 const best = g => { let who = -1, most = 0; g.players.forEach((p, i) => { const k = p.good * (p.man ? 1.7 : 1); if (i >> 2 === g.won && k > most) { most = k; who = i } }); return who }

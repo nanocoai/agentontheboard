@@ -44,7 +44,7 @@ export const voyage = {
 
   // ==== THE FILM: one shot after the other
   to_journey() {
-    const { s } = this, { view: v, place } = s, from = { at: v.seenAt.clone(), to: v.seenTo.clone(), fov: v.seenFov }, list = WAYS[place.still ? 'calm' : s.aloft ? 'on' : 'out']; if (place.where !== 'home') { s.leaves?.(place.where); place.where = 'home'; place.who = null; place.tell('where', 'home') } place.flight = null; place.touch.quiet(); this.title(0); this.remember()
+    const { s } = this, { view: v, place } = s, from = { at: v.seenAt.clone(), to: v.seenTo.clone(), fov: v.seenFov }, list = WAYS[place.still ? 'calm' : s.aloft ? 'on' : 'out']; if (place.where !== 'home') { place.where = 'home'; place.who = null; place.tell('where', 'home') } place.flight = null; place.touch.quiet(); this.title(0); this.remember()
     Object.assign(this, { takes: false, plays: true, eyes: true, told: {}, back: 0, step: -1, scene: null, from: from.at.y < 0.3 ? null : from, holds: 0, held: -9, inhale: 0 }); let t = 0; this.shots = list.map(name => ({ ...SHOTS[name], name, from: t, until: t += SHOTS[name].long })); this.lasts = t; s.hint(''); s.cast.watch = null
   },
   journey(real, dt, input) {

@@ -8,7 +8,7 @@ import { phone } from '../engine/load.js'
 import { squash } from '../engine/light.js'
 import { added } from './side.js'
 import { noise } from './ball.js'
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { random, PI } = Math, R = 17, K = Math.sqrt(13 / 17)
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { random } = Math, R = 17, K = Math.sqrt(13 / 17)
 // where something is that was thrown `age` seconds ago; heavy: 1 falls like a ball, 0 floats
 const flight = (B, F, age, drag, heavy) => { const damp = exp(age.mul(drag).negate()), k = damp.oneMinus().div(drag), e = age.mul(K).mul(sqrt(heavy.max(0))).min(4), ch = exp(e).add(exp(e.negate())).mul(0.5), late = k.mul(e.mul(e).div(6).add(1)), xy = B.xy.mul(ch).add(F.xy.mul(late)), l = length(xy).max(0.01), hold = min(1, float(R - 0.012).div(l)); return { at: vec3(xy.mul(hold), B.z.add(F.z.mul(k)).clamp(-19, 19)), way: vec3(F.xy.mul(damp).add(B.xy.mul(e.mul(K))), F.z.mul(damp)), rest: smoothstep(R - 0.05, R - 0.012, l) } }
 const instanced = (n, names) => { const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); const data = names.map(k => { const a = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, a); return a }); g.instanceCount = n; for (let i = 0; i < n; i++) data[0].array[i * 4 + 3] = -999; return [g, data] }

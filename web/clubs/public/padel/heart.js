@@ -10,6 +10,7 @@ import { squash } from '../engine/light.js'
 import { light as lit } from './colours.js'
 import { add, quads } from './lamps.js'
 import { egg, melt, skin, stem, tubes } from './nets.js'
+import { twin } from './shape.js'
 import { clamp, mix as lerp, smooth } from '../play/padel.js'
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), near = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k)), TAU = Math.PI * 2
 export const SIZE = 1.34, WIDE = [0.2, -1.95, 0.2], TALL = [0.75, -1.95, -0.8] // metres of one of its own measures; where it lies, in a wide window and in an upright one
@@ -32,7 +33,7 @@ export class Heart {
     const { s } = this; this.sea = s.sea; const body = new T.Mesh(skin(form, [-1.36, -1.5, -0.86], [1.36, 1.42, 0.86], phone ? 0.074 : 0.05), this.flesh()), veins = this.pipes = new T.Mesh(new T.BufferGeometry(), this.gold()); this.lay(s.place?.narrow ?? innerWidth < innerHeight)
     const vessels = new T.Mesh(this.vessels(), this.gold(true)); this.parts = [this.halo(), veins, body, vessels, this.minutes()]; ['halo', 'veins', 'heart', 'vessels', 'minutes'].forEach((name, i) => Object.assign(this.parts[i], { name, frustumCulled: false })); this.group = new T.Group(); this.group.add(...this.parts); s.twice.below.add(this.group)
     // the same forms once more, for the eye that is down there
-    this.near = new T.Group(); this.near.add(...this.parts.map(m => Object.assign(new T.Mesh(m.geometry, m.material), { frustumCulled: false, renderOrder: m.renderOrder, name: m.name + ' near' }))); this.near.visible = false; s.scene.add(this.near); this.club(); s.club.on('change', n => { if (n.has('tank') || n.has('people')) this.club() }); return this
+    this.near = new T.Group(); this.near.add(...this.parts.map(m => twin(m, m.name + ' near'))); this.near.visible = false; s.scene.add(this.near); this.club(); s.club.on('change', n => { if (n.has('tank') || n.has('people')) this.club() }); return this
   }
   // the place it lies at, and the veins from there
   lay(narrow) { if (this.narrow === narrow) return; this.narrow = narrow; this.at.value.set(...narrow ? TALL : WIDE); const old = this.pipes.geometry; this.pipes.geometry = this.veins(); if (this.near) this.near.children[1].geometry = this.pipes.geometry; old.dispose() }
@@ -64,7 +65,7 @@ export class Heart {
       // the rings: thin gold, bright where the light is behind them
       const w = wide.mul(0.75).max(0.0058), ring = smoothstep(w.mul(1.7), w.mul(0.4), off).mul(float(0.0058).div(w)).mul(rings).mul(0.72); c.assign(mix(c, vec3(1.7, 0.85, 0.25).mul(e.mul(0.9).add(0.14)).add(vec3(0.1, 0.16, 0.16).mul(N.y.max(0))), ring.min(1)))
       // the water shines on it from above, its edge is lit, and it is wet
-      const wet = normalize(N.add(vec3(turn.r.sub(0.5), 0, curl.sub(0.5)).mul(0.22))), shine = pow(reflect(D, wet).y.max(0), 22); c.addAssign(vec3(0.02, 0.1, 0.13).mul(pow(N.y.mul(0.5).add(0.5), 2))); c.addAssign(mix(vec3(0.12, 0.4, 0.5), vec3(1.35, 0.5, 0.2), this.share.mul(0.75).add(0.1)).mul(pow(nv.oneMinus(), 3)).mul(0.55)); c.addAssign(vec3(0.75, 0.95, 1).mul(shine).mul(0.32))
+      const wet = normalize(N.add(vec3(turn.r.sub(0.5), 0, curl.sub(0.5)).mul(0.22))), shine = pow(reflect(D, wet).y.max(0), 22); c.addAssign(vec3(0.02, 0.1, 0.13).mul(pow(N.y.mul(0.5).add(0.5).max(0), 2))); c.addAssign(mix(vec3(0.12, 0.4, 0.5), vec3(1.35, 0.5, 0.2), this.share.mul(0.75).add(0.1)).mul(pow(nv.oneMinus(), 3)).mul(0.55)); c.addAssign(vec3(0.75, 0.95, 1).mul(shine).mul(0.32))
       return vec4(squash(c.mul(this.power).mul(this.dim(P))), far.add(1))
     })(); return m
   }

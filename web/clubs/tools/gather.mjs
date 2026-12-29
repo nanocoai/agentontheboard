@@ -49,7 +49,7 @@ export async function olderLight(page, club) {
   let build; try { ({ build } = await import(pathToFileURL(page.get(`${club}/build.js`)).href)) } catch (e) { return [`${club}/build.js cannot make the world, so nobody can tell whether the light is as new as it is: ${e.message}`] }
   return worlds(club).flatMap(([name, fine]) => {
     const info = book(page, `${LIGHT}/${name}.json`); if (!info?.packed) return [`${LIGHT}/${name}.json: the light is as the bake made it, and the page reads the small one. Run web/clubs/tools/small-light.mjs`]
-    const lit = new Map(info.sets.filter(s => s.name !== 'air').map(s => [s.name, s.count])), is = new Map(Object.entries(build({ fine }).sets).map(([n, { pos }]) => [n, pos.length / 3]))
+    const lit = new Map(info.sets.filter(s => s.name !== 'air').map(s => [s.name, s.of ?? s.count])) /* of: so many it had before a phone's thin lists left some out (padel-thin.mjs) */, is = new Map(Object.entries(build({ fine }).sets).map(([n, { pos }]) => [n, pos.length / 3]))
     const old = [...new Set([...is.keys(), ...lit.keys()])].filter(n => is.get(n) !== lit.get(n)); return old.length ? [`${LIGHT}/${name}.json: the light of "${old.join('", "')}" is not as new as the world, so the page would show the world without any. Bake it again`] : []
   })
 }

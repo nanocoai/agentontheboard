@@ -5,6 +5,7 @@
 // T: seconds since the ring stopped, by the clock of the club. t: the same second of the show; with less motion it leaves some out.
 import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
+import { ahead } from './ahead.js'
 import { A0 } from './home.js'
 import { BACK, COUNT, FREE, GATHER, GOLD, LAND, LONG, mix, soft } from './cupspace.js'
 import { CupEye } from './cupeye.js'
@@ -36,7 +37,7 @@ export class Cup {
   get lift() { const { t } = this; return t < BACK ? clamp((t - FREE) / 3.6) : 1 - clamp((t - BACK) / 2.5) }
   get whistle() { return this.gold.whistle }
   // for a day after the last night the stadium wears its night dress: 1, and slowly less in the last two hours
-  get dress() { const f = this.last ?? this.stage.club?.tank.flown?.[0], h = f ? (this.stage.club.now - Date.parse(f.at)) / HOUR : -1; return h < 0 ? 0 : clamp((DAY - h) / 2) }
+  get dress() { const f = this.last ?? this.stage.club?.tank.flown?.[0], h = f ? (this.stage.club.now - Date.parse(f.at)) / HOUR : -1; return h >= 0 ? clamp((DAY - h) / 2) : 0 }
   // ---- the club's word
   sync(first = false) {
     const { club, keeps } = this.stage; if (!club?.tank.on) return; const { tank } = club; if (tank.next && this.T === null && tank.next.left > 300) this.start(tank.number, -tank.next.left / 1000, club.now + tank.next.left); if (this.T === null || first) keeps.sync(tank.number - 1, first)
@@ -49,7 +50,7 @@ export class Cup {
     if (this.made === number) return; this.free(); this.made = number; const { stage: s, clock } = this, kind = this.kind = nightOf(number); this.shells = new Shells(s, clock, programme(GOLD + 1.5 - FREE, BACK - 1.1 - FREE, number + 3), s.home.S); this.halo = new Halo(s); this.parts = [...kind.make(s, clock), paper(s, clock), this.shells, gather(s, clock), this.halo]; for (const p of this.parts) this.group.add(p.mesh); this.gold.make(); this.ahead()
   }
   // the card builds its programs for all of it while the count runs
-  ahead() { const { picture, camera, scene } = this.stage, { renderer } = picture, l = [...this.parts.map(p => p.mesh), ...this.gold.meshes], was = l.map(o => o.visible); if (!picture.lit?.renderTarget) return; l.forEach(o => { o.visible = true }); const to = renderer.getRenderTarget(), mrt = renderer.getMRT?.() ?? null; renderer.setRenderTarget(picture.lit.renderTarget); renderer.setMRT?.(picture.lit.getMRT?.() ?? null); try { renderer.compileAsync(this.group, camera, scene).catch(() => {}) } finally { renderer.setRenderTarget(to); renderer.setMRT?.(mrt); l.forEach((o, i) => { o.visible = was[i] }) } }
+  ahead() { ahead(this.stage, this.group, [...this.parts.map(p => p.mesh), ...this.gold.meshes]) }
   free() { for (const p of this.parts) { p.mesh.removeFromParent(); p.mesh.geometry.dispose(); p.mesh.material.dispose() } this.parts = []; this.made = null }
   // ---- once a frame, before everything else
   update(dt) {

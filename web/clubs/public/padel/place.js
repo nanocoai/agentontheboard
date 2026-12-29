@@ -3,6 +3,8 @@
 // touch the world, and the world knows nothing of panels; this is the door between them.
 import * as T from 'three/webgpu'
 import { ask } from '../engine/load.js'
+import { front } from './front.js'
+import { past } from './past.js'
 import { Touch } from './touch.js'
 import { clamp, mix, smooth } from '../play/padel.js'
 import { chime } from '../panels/sounds.js'
@@ -17,11 +19,13 @@ const STAND = {
   stands: { wide: [[0, 5.0, 15.9], [0, 1.12, -2.4], 41], tall: [[0, 8.6, 18.4], [0, 0.4, -0.6], 62] }
 }
 const KEY = 'court-on-the-whale', store = { get: () => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? {} } catch { return {} } }, set: o => { try { localStorage.setItem(KEY, JSON.stringify({ ...store.get(), ...o })) } catch { /* a page without a memory works too */ } } }
+// everybody who stands or sits here; whoever is on the way counts where they go
+const around = ({ cast, home }, but = () => true) => [...cast.fans.filter(g => !g.gone).map(g => g.seat), ...home.list.filter(o => o.state !== 'off' && but(o)).map(o => o.state === 'way' && (o.then === 'here' ? o.spot : o.seat) || o.at)]
 
 export class Place {
   constructor(s, club) {
     Object.assign(this, { s, club, where: 'home', who: null, ears: new Map(), panels: null, flight: null, free: null, told: '', drift: [0, 0] }); this.known = !!store.get().seen; new Settings().start() // (the opening is already as somebody wants it, before the panels are there)
-    this.touch = new Touch(s).add({ kind: 'heart', size: 1.25, behind: 3, at: () => s.heart.world(0, 0.1, 0), act: () => s.heart.touched() }, { kind: 'heart', id: 'bell', size: 0.85, wide: 0.9, at: () => s.club.tank.ready && !s.club.tank.next ? s.bell.at : null, act: () => s.bell.strike(0.35) }, { all: () => this.where === 'home' ? s.keep.list.map(o => o.hand ??= { kind: 'heart', id: o.n, size: 0.34, at: () => o.p, act: () => s.keep.nudge(o) }) : [] }, { all: () => this.where === 'heart' ? [] : s.home.list.filter(m => m.state !== 'off').map(m => m.target ??= { kind: 'person', id: m.id, first: m.person.me, size: 0.62, wide: 0.72, at: () => m.state === 'off' ? null : V(m.at.x, m.at.y + m.tall * 0.5, m.at.z), ground: () => m.at, act: () => s.home.does(m, m.state === 'dream' ? 'cheer' : 'greet') }) }, { all: () => this.where === 'heart' ? [] : s.others.targets })
+    this.touch = new Touch(s).add({ kind: 'heart', size: 1.25, behind: 3, at: () => s.heart.world(0, 0.1, 0), act: () => s.heart.touched() }, { kind: 'heart', id: 'bell', size: 0.85, wide: 0.9, at: () => s.club.tank.ready && !s.club.tank.next ? s.bell.at : null, act: () => s.bell.strike(0.35) }, { all: () => this.where === 'home' ? s.keep.list.map(o => o.hand ??= { kind: 'heart', id: o.n, size: 0.34, at: () => o.p, act: () => s.keep.nudge(o) }) : [] }, { all: () => this.where === 'heart' ? [] : s.home.list.filter(m => m.state !== 'off').map(m => m.target ??= { kind: 'person', id: m.id, first: m.person.me, quiet: m.id === 'guest' /* (nobody can read about a guest) */, size: 0.62, wide: 0.72, at: () => m.state === 'off' ? null : V(m.at.x, m.at.y + m.tall * 0.5, m.at.z), ground: () => m.at, act: () => s.home.does(m, m.state === 'dream' ? 'cheer' : 'greet') }) }, { all: () => this.where === 'heart' ? [] : s.others.targets })
   }
   // ---- both directions
   on(name, fn) { let l = this.ears.get(name); if (!l) this.ears.set(name, l = new Set()); l.add(fn); return () => l.delete(fn) }
@@ -42,26 +46,24 @@ export class Place {
   // ---- where the eye is
   // One standpoint in the shape of the free part of the window: { at, to, fov, lens }
   stay(name = this.where, who = this.who) {
-    const { s } = this, W = innerWidth, H = innerHeight, r = this.free ?? { x: 0, y: 0, w: W, h: H }, aspect = r.w / r.h, up = +this.narrow, o = this.special(name, who, up) ?? STAND[name] ?? STAND.home, tall = o.fits ? up : 1 - smooth(0.55, 1.35, aspect), a = o.wide, b = o.tall ?? o.wide, m = i => V(...a[i].map((v, k) => mix(v, b[i][k], tall))), at = m(0), to = m(1); let fov = mix(a[2], b[2], tall)
+    const { s } = this, W = innerWidth, H = innerHeight, r = this.free ?? { x: 0, y: 0, w: W, h: H }, aspect = r.w / r.h, up = +this.narrow, o = this.special(name, who, up) ?? STAND[name] ?? STAND.home; if (o.eye) return { ...o.eye, dive: false, kind: null } // (it has looked at the window itself)
+    const tall = o.fits ? up : 1 - smooth(0.55, 1.35, aspect), a = o.wide, b = o.tall ?? o.wide, m = i => V(...a[i].map((v, k) => mix(v, b[i][k], tall))), at = m(0), to = m(1); let fov = mix(a[2], b[2], tall); if (o.face) to.y = mix(to.y, o.face, smooth(0.3, 0.14, r.h / H)) // only a strip is left over the card of a phone: then the face, not the belt
     if (aspect > 2) fov /= 1 + (aspect - 2) * 0.12 // very wide: closer, or everybody is small
     fov = 2 * atan(tan(fov * PI / 360) * (o.fits ? max(o.least[up], o.fits[up] / aspect) : 1) * H / r.h) * 180 / PI; return { at, to, fov: min(fov, 86), lens: o.lens ?? (o.dive ? at.distanceTo(to) : at.distanceTo(s.home?.me?.at ?? to)), dive: !!o.dive, kind: o.kind ?? null }
   }
   // an upright window. It is the window that counts, not its free part: nobody changes places because a card came
   get narrow() { return innerWidth / innerHeight < 0.86 }
   special(name, who) { return name === 'person' ? this.facing(who) : this.s.stands?.[name]?.() ?? null }
-  // In front of somebody: from the side of the picture, so no wall stands between. Who sits on the steps is seen from the court, and the cage
-  // lets the eye through; who plays, from the door at the net, through a long lens that goes with them.
+  // In front of somebody, and nobody between (front.js): from the side of the picture, or who sits on the steps from the court, and the cage lets
+  // the eye through; who plays, from the door at the net, through a long lens that goes with them
   facing(id) {
-    const { s } = this, m = s.home.member(id), q = s.others.at(id); if (q) { const at = [6.2, 1.75, q.z > 0 ? -0.3 : 0.3], far = hypot(at[0] - q.x, at[2] - q.z); return { kind: 'court', wide: [at, [q.x, 0.74, q.z], atan(1.25 / far) * 360 / PI], lens: far } }
-    if (!m) return null; const p = m.at, up = p.y > 0.2 && m.state !== 'way'; if (up) {
-      // from the side where nobody sits close
-      const free = k => min(9, ...[...s.cast.fans.filter(g => !g.gone), ...s.home.list.filter(o => o !== m && o.state !== 'off').map(o => o.at)].filter(o => abs(o.x - p.x) < 1.1 && (o.z - p.z) * k > 0.1).map(o => (o.z - p.z) * k)), x = Math.sign(p.x), k = free(1) >= free(-1) ? 1 : -1; return { kind: 'steps' + k, wide: [[p.x - x * 2.1, p.y + 1.45, p.z + k * 2.6], [p.x - x * 0.1, p.y + 0.82, p.z - k * 0.05], 38], lens: 3.2 }
-    }
-    const dx = -2.8 - p.x, dz = 16.6 - p.z, l = hypot(dx, dz) || 1, far = 3.1; return { kind: 'deck', wide: [[p.x + dx / l * far, 1.42, p.z + dz / l * far], [p.x, 0.86, p.z], 38], lens: far }
+    const { s } = this, m = s.home.member(id), q = s.others.at(id); if (q) { const at = [6.2, 1.75, q.z > 0 ? -0.3 : 0.3], far = hypot(at[0] - q.x, at[2] - q.z); return { kind: 'court', wide: [at, [q.x, 0.74, q.z], atan(1.25 / far) * 360 / PI], lens: far, face: 0.9 } }
+    if (!m) return null; const way = m.state === 'way', up = m.at.y > 0.2 && !way, was = this.side?.id === id && this.side.up === up ? this.side.way : -1, others = way && was >= 0 ? [] : around(s, o => o !== m)
+    const o = front(m.at, up, others, was); this.side = { id, up, way: o.way }; return { kind: o.name + o.way, wide: [o.at, o.to, o.fov], lens: o.lens, face: m.at.y + m.eyes }
   }
   go(where) {
     const who = where?.person ?? null, name = who ? 'person' : where; if (this.mode === 'film' || this.s.on || this.s.watching && name !== 'home') return false; if (name === 'person' ? !this.s.home.member(who) : name !== 'home' && !STAND[name] && !this.s.stands?.[name]) return false; if (name === this.where && who === this.who) return true
-    this.fly(() => { this.s.leaves?.(this.where); this.where = name; this.who = who; this.s.enters?.(name) }); if (who) this.meets(who); this.tell('where', name); return true
+    this.fly(() => { this.where = name; this.who = who }); if (who) this.meets(who); this.tell('where', name); return true
   }
   // whoever is awake greets when the eye comes
   meets(id) { const { home } = this.s; home.later(this.still ? 0 : 0.5, () => { const m = home.member(id); if (this.who === id && (m?.state === 'here' && m.doing !== 'greet' || m?.state === 'watch' && !m.until)) home.does(m, 'greet') }) }
@@ -69,7 +71,7 @@ export class Place {
   eyeNow() { const v = this.s.view; return { at: v.seenAt.clone(), to: v.seenTo.clone(), fov: v.seenFov, lens: this.s.picture.focus.value } }
   // from there to the next standpoint. swap: what changes meanwhile
   fly(swap, long) {
-    const from = this.eyeNow(), was = this.stay().dive; swap?.(); const to = this.stay(), far = from.at.distanceTo(to.at) + from.to.distanceTo(to.to) * 0.4; if (this.still) { this.flight = null; return } if (to.dive !== was) { const low = to.dive ? to.at : from.at; from.over = V(low.x * 0.7, 2.6, low.z + 2.4) } // through the glass goes the way over the middle of the court, not through its edge
+    const from = this.eyeNow(), was = this.stay().dive; swap?.(); const to = this.stay(), far = from.at.distanceTo(to.at) + from.to.distanceTo(to.to) * 0.4; if (this.still) { this.flight = null; return } if (to.dive !== was) { const low = to.dive ? to.at : from.at; from.over = V(low.x * 0.7, 2.6, low.z + 2.4) } /* through the glass goes the way over the middle of the court, not through its edge */ else { const o = past(from.at.toArray(), to.at.toArray(), around(this.s)); if (o) from.over = V(...o) }
     this.flight = { ...from, t: 0, long: long ?? clamp(0.5 + far * 0.075, 0.6, 1.2) }; this.s.song.swoosh?.(0.5)
   }
   // the eye, once a frame, while nobody plays
@@ -88,8 +90,8 @@ export class Place {
 
   // ---- every frame: first what hands want, at the end what has changed
   update(real, input) {
-    const { s } = this, o = this.space; s.view.free = [0.5 - (o.x + o.w / 2) / innerWidth, 0.5 - (o.y + o.h / 2) / innerHeight]; if (this.free) for (const k of ['x', 'y', 'w', 'h']) this.free[k] = this.still ? o[k] : near(this.free[k], o[k], 9, real); s.court.table.value = this.narrow || s.story.part ? 0 : 1; s.court.clear.value = near(s.court.clear.value, this.where === 'person' && this.kind !== 'deck' ? 2.4 : 1, 5, real)
-    if (this.mode === 'home' && !this.panels?.busy) this.touch.update(real, input); else this.touch.quiet()
+    const { s } = this, o = this.space; s.view.free = [0.5 - (o.x + o.w / 2) / innerWidth, 0.5 - (o.y + o.h / 2) / innerHeight]; if (this.free) for (const k of ['x', 'y', 'w', 'h']) this.free[k] = this.still ? o[k] : near(this.free[k], o[k], 9, real); s.court.table.value = this.narrow || s.story.part ? 0 : near(s.court.table.value, this.where === 'shop' ? 0 : 1, 7, real) /* (in the shop it would stand before my moves) */; s.court.clear.value = near(s.court.clear.value, this.where === 'person' && !this.kind?.startsWith('deck') ? 2.4 : 1, 5, real)
+    s.shop.update(real); if (this.mode === 'home' && !this.panels?.busy) this.touch.update(real, input); else this.touch.quiet()
   }
   after() { const { s } = this; s.play.update(); const m = this.mode; if (m !== this.told) { this.told = m; this.tell('mode', m) } }
   // the arrival is over
@@ -119,7 +121,7 @@ export class Place {
   async ring() { return this.club.launch() }
 
   // ---- what I wear, and moves
-  try(thing) { const id = thing?.id ?? thing ?? null; this.s.home.try(id); this.s.shop?.show(id) }
+  try(thing) { const id = thing?.id ?? thing ?? null; this.s.home.try(id); this.s.shop.show(id) }
   celebrate(move) { this.s.home.celebrate(move) }
 
   // ---- where something is in the window: { x, y } in points, near: 1 beside the eye, 0 far away

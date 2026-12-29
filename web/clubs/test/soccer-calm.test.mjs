@@ -24,11 +24,19 @@ test('in play it follows softly and never loses the own robot', () => {
     const turn = high(turns, 0.99); assert.ok(out / all < 0.025, `${name}: the own robot is out of the picture ${(out / all * 100).toFixed(1)} of 100 times`); assert.ok(turn < 70, `${name}: it turns with ${turn.toFixed(0)} degrees a second`); assert.ok(hops / (all / 3600) < 10, `${name}: ${hops} dark moments in ${(all / 3600).toFixed(1)} minutes`)
   }
 })
+// a match of so many a side
+const spots = [['gk', 0.04, 0.5], ['def', 0.19, 0.33], ['def', 0.19, 0.67], ['mid', 0.31, 0.5], ['fwd', 0.43, 0.5], ['fwd', 0.43, 0.2], ['mid', 0.3, 0.8]], team = (k, n) => ({ players: spots.slice(0, n).map(([role, x, y], i) => ({ id: k + i, role, spot: [x, y], stats: { speed: 50 + i * 5, power: 60 - i * 4, stamina: 50, form: 50 } })) })
+const match = (seed, n = 5, m = n) => { const home = team('h', n), away = team('a', m), r = simulateSoccer({ home: home.players, away: away.players, seed }); return { r, p: new Plan({ id: 'm' + seed, seed, home, away, ...r }) } }
 test('the club\'s match: cameras that stand or slide, and every goal once more', () => {
-  const at = [['gk', 0.04, 0.5], ['def', 0.19, 0.33], ['def', 0.19, 0.67], ['mid', 0.31, 0.5], ['fwd', 0.43, 0.5]], team = k => ({ players: at.map(([role, x, y], i) => ({ id: k + i, role, spot: [x, y], stats: { speed: 50 + i * 5, power: 60 - i * 4, stamina: 50, form: 50 } })) }), home = team('h'), away = team('a')
   for (const seed of [977, 1954, 2931]) for (const [name, aspect] of SHAPES) {
-    const r = simulateSoccer({ home: home.players, away: away.players, seed }), p = new Plan({ id: 'm' + seed, seed, home, away, ...r }), c = new Pictures(p, looks(aspect)), o = { at: new T.Vector3(), q: new T.Quaternion(), lens: 60 }, was = { shot: null, q: new T.Quaternion() }; let most = 0
+    const { r, p } = match(seed), c = new Pictures(p, looks(aspect)), o = { at: new T.Vector3(), q: new T.Quaternion(), lens: 60 }, was = { shot: null, q: new T.Quaternion() }; let most = 0
     assert.equal(c.list.filter(s => s.kind === 'again').length, r.timeline.filter(e => e.kind === 'goal').length); assert.ok(c.list.length < c.lists[0].length, 'fewer pictures than for everybody else')
     for (let t = p.from; t < p.to; t += 0.05) { const s = c.at(t); assert.ok(s.show <= t + 1e-9); c.pose(t, s, o); if (was.shot === s.shot) most = max(most, was.q.angleTo(o.q) * 180 / PI * 20); was.shot = s.shot; was.q.copy(o.q) } assert.ok(most < 24, `${name}, match ${seed}: a camera turns with ${most.toFixed(0)} degrees a second`)
+  }
+})
+test('the line-up: both teams are in the picture from head to foot, however many they are', () => {
+  for (const [n, m] of [[3, 3], [5, 5], [5, 3], [7, 7]]) for (const [name, aspect] of SHAPES) {
+    const { p } = match(977, n, m), c = new Pictures(p, looks(aspect)), cam = new T.PerspectiveCamera(60, aspect, 0.1, 400), o = { at: cam.position, q: cam.quaternion, lens: 60 }, P = new T.Vector3()
+    for (const t of [-5, -3.5]) { const s = c.at(t); assert.equal(s.shot.kind, 'row'); c.pose(t, s, o); cam.fov = o.lens; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); for (const q of p.at(t).men) for (const h of [0.05, 1.85]) { const a = q.s / 17, r = 17 - q.h - h; P.set(sin(a) * r, -cos(a) * r, q.w).project(cam); assert.ok(max(abs(P.x), abs(P.y)) < 0.97 && P.z < 1, `${name}, ${n} against ${m}: somebody stands at ${P.x.toFixed(2)}, ${P.y.toFixed(2)}`) } }
   }
 })

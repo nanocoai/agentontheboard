@@ -12,7 +12,7 @@ import { after, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { hashOf, worldCsp, worldType } from '../../server/src/page-files.ts'
-import { ASIDE, folders, imports, look, names, olderLight, pack, read, Stopped, table, workers } from '../tools/pack.mjs'
+import { ASIDE, folders, imports, lean, look, names, olderLight, pack, read, Stopped, table, workers } from '../tools/pack.mjs'
 
 const PACKER = fileURLToPath(new URL('../tools/pack.mjs', import.meta.url)), REAL = fileURLToPath(new URL('../public', import.meta.url))
 const made = []; after(() => { for (const d of made) rmSync(d, { recursive: true, force: true }) })
@@ -41,7 +41,7 @@ import { bytes, json, picture } from '../engine/load.js'
 const phone = matchMedia('(pointer: coarse)').matches, shaper = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' })
 export async function run(floor) {
   const info = await json('light/rooms.json'), far = await bytes(\`light/\${info.desks.far}\`), air = await picture(\`air/\${phone ? 'small' : 'large'}.webp\`)
-  const skins = await Promise.all(['oak', 'grass'].map(n => picture(\`skin/\${n}.webp\`)))
+  const skins = await Promise.all(['oak', 'grass'].map(n => picture(phone && n === 'oak' ? \`skin/phone/\${n}.webp\` : \`skin/\${n}.webp\`)))
   shaper.postMessage(far); if (floor > 9) await (await import('./far.js')).far(T, bloom, info, air, skins)
 }
 `,
@@ -58,7 +58,7 @@ export async function run(floor) {
   // the light: an index that names its files, one for everybody, the others for computers or for phones
   'assets/light/rooms.json': JSON.stringify({ made: 'tools/office-bake.js', desks: { far: 'far/desks.bin', near: 'near/desks.bin', phone: 'phone/desks.bin' }, sets: Array(40).fill([0, 1, 2]) }),
   'assets/light/far/desks.bin': noise(4000, 'far'), 'assets/light/near/desks.bin': Buffer.alloc(9000, '\x01\x02\x03'), 'assets/light/phone/desks.bin': noise(2000, 'phone'),
-  'assets/air/small.webp': noise(300, 'small'), 'assets/air/large.webp': noise(600, 'large'), 'assets/skin/oak.webp': noise(900, 'oak'), 'assets/skin/grass.webp': noise(900, 'grass'),
+  'assets/air/small.webp': noise(300, 'small'), 'assets/air/large.webp': noise(600, 'large'), 'assets/skin/oak.webp': noise(900, 'oak'), 'assets/skin/grass.webp': noise(900, 'grass'), 'assets/skin/phone/oak.webp': noise(300, 'oak'),
   'first.webp': noise(700, 'first'), 'first-tall.webp': noise(700, 'tall'),
 }
 const NOISE = ['assets/light/far/desks.bin', 'assets/light/phone/desks.bin', 'assets/skin/oak.webp', 'first.webp']
@@ -70,15 +70,30 @@ function page(changes = {}) {
 const START = '<script type="module" src="./start.js"></script>', LINKS = ['vendor/three/build/three.js', 'start.js', 'office/main.js', DEEP, 'engine/load.js'].map(n => `<link rel="modulepreload" fetchpriority="low" href="./${n}">\n`).join(''), SERVED = PAGE['index.html'].replace(START, LINKS + START)
 const more = (name, text) => ({ [name]: PAGE[name] + text }), html = (a, b) => { assert.ok(PAGE['index.html'].includes(a)); return { 'index.html': PAGE['index.html'].replace(a, b) } }
 
+describe('a library without its comments', () => {
+  const kept = (src, now) => assert.equal(lean(src), now)
+  it('is the same program', () => {
+    kept('/* one */ a = 1 // two\n\n\n   b = 2', ' a = 1\nb = 2'); kept("u = 'https://x.y/*z*/' // where", "u = 'https://x.y/*z*/' ")
+    // a comment can lie in the hole of a template; the template's own lines stay
+    kept('s = `// no\n   comment ${ a /* yes */ + 1 }\n  end`', 's = `// no\n   comment ${ a + 1 }\n  end`')
+    kept('r = /[/*]\\/\\/x/g.test(s) // y', 'r = /[/*]\\/\\/x/g.test(s) '); kept('a = b / c / d /* e */ / f', 'a = b / c / d / f')
+  })
+  it('keeps a new line where a statement can end', () => { kept('return /* a\n b */ 1', 'return\n1'); kept('a = b\n// c\n(d)', 'a = b\n(d)'); kept('x /* y */ ++', 'x ++') })
+  it('keeps its licence, and stays as it is when something does not come out even', () => {
+    kept('/**\n * @license\n * MIT\n */\nlet a // b', '/**\n * @license\n * MIT\n */\nlet a '); kept('// SPDX-License-Identifier: MIT\nlet a', '// SPDX-License-Identifier: MIT\nlet a')
+    kept('f( // a\n', 'f( // a\n')
+  })
+})
 describe('a packed page', () => {
   it('has exactly what an office and the upload read', async () => {
     const from = page(), out = join(fresh(), 'tower'), got = await pack({ from, out }), text = n => readFileSync(join(out, n), 'utf8'), list = JSON.parse(text('_files.json'))
     assert.deepEqual(under(out).sort(), ['_files.json', 'build-id', 'index.html', 'manifest.json', ...list].sort())
     assert.equal(text('_files.json'), JSON.stringify([...list].sort())); assert.match(text('build-id'), /^[0-9a-f]{16}\n$/); assert.equal(text('build-id').trim(), got.id)
     assert.equal(text('index.html'), SERVED); assert.equal(text('manifest.json'), JSON.stringify({ id: got.id, html: SERVED, scripts: [hashOf(MAP)], styles: [hashOf(SOFT)] }))
-    // every file as it is; the licence with a type that offices serve
+    // every file as it is, but a library without its comments; the licence with a type that offices serve
     const plain = list.filter(n => !/\.(?:br|gz)$/.test(n)); assert.deepEqual(plain, Object.keys(PAGE).filter(n => n !== 'index.html').map(n => n === 'vendor/three/LICENSE' ? `${n}.txt` : n).sort())
-    for (const n of plain) { assert.ok(worldType(n), `${n} is served`); assert.deepEqual(readFileSync(join(out, n)), Buffer.from(PAGE[n.replace(/LICENSE\.txt$/, 'LICENSE')]), n) }
+    for (const n of plain) { assert.ok(worldType(n), `${n} is served`); assert.deepEqual(readFileSync(join(out, n)), Buffer.from(/^vendor\/.*\.js$/.test(n) ? lean(PAGE[n]) : PAGE[n.replace(/LICENSE\.txt$/, 'LICENSE')]), n) }
+    assert.equal(text('vendor/three/build/three.js').trim(), "export const REVISION = '188'", 'its long comments stay here')
     assert.ok(plain.includes(DEEP), 'six folders deep')
     // the copies: whole, and only where they save something
     for (const n of plain) for (const [end, open] of [['br', brotliDecompressSync], ['gz', gunzipSync]]) if (list.includes(`${n}.${end}`)) { const b = readFileSync(join(out, `${n}.${end}`)), a = readFileSync(join(out, n)); assert.deepEqual(open(b), a); assert.ok(b.length <= a.length * 0.95, `${n}.${end} saves 5 %`) }
@@ -104,9 +119,9 @@ describe('a packed page', () => {
     const from = page(); await assert.rejects(pack({ from, out: join(from, 'build') }), /lie in each other/); await assert.rejects(pack({ from, out: dirname(from) }), /lie in each other/); assert.ok(existsSync(join(from, 'index.html')))
   })
   it('says what a first visit loads, on a computer, on a phone, and until the page opens', async () => {
-    const got = await pack({ from: page(), out: join(fresh(), 'tower') }), row = what => new RegExp(`^${what} +(\\d+)`, 'm').exec(table(got))?.[1], n = Number(row('until it opens'))
-    // not among them: the script for later, the worker and what it imports, the licence, and the other device's first picture and light
-    assert.equal(n, Object.keys(PAGE).length - 3 - 1 - 1 - 2); assert.equal(Number(row('a first visit, desk')), n + 1, 'the near light'); assert.equal(Number(row('a first visit, phone')), n + 1, 'the phone\'s light'); assert.equal(Number(row('all')), Object.keys(PAGE).length)
+    const got = await pack({ from: page(), out: join(fresh(), 'tower') }), row = what => new RegExp(`^${what} +(\\d+)`, 'm').exec(table(got))?.[1], n = Number(row('until it opens, desk'))
+    // not among them: the script for later, the worker and what it imports, the licence, and the other device's first picture, light and wood
+    assert.equal(n, Object.keys(PAGE).length - 3 - 1 - 1 - 2 - 1); assert.equal(Number(row('until it opens, phone')), n, 'grass is the same for both, oak is not'); assert.equal(Number(row('a first visit, desk')), n + 1, 'the near light'); assert.equal(Number(row('a first visit, phone')), n + 1, 'the phone\'s light'); assert.equal(Number(row('all')), Object.keys(PAGE).length)
   })
   it('from the command line', async () => {
     const from = page(), out = join(fresh(), 'tower'), run = (...a) => spawnSync(process.execPath, [PACKER, ...a], { encoding: 'utf8' }), good = run('--from', from, '--out', out); assert.equal(good.status, 0, good.stderr)

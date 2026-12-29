@@ -4,9 +4,9 @@
 import * as T from 'three/webgpu'
 import { Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cos, dot, exp, float, fract, fwidth, length, max, min, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, pow, screenSize, sin, smoothstep, step, texture, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { uniform } from '../engine/uniform.js'
-import { phone } from '../engine/load.js'
 import { squash } from '../engine/light.js'
 import { lean, unmoved } from './lean.js'
+import { ball } from './shape.js'
 const TAU = Math.PI * 2
 export const add = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }
 export const quads = (n, parts) => { const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); for (const [k, a] of Object.entries(parts)) g.setAttribute(k, new T.InstancedBufferAttribute(a, 4)); g.instanceCount = n; return g }
@@ -17,19 +17,19 @@ export class Floats {
   build() {
     const n = this.list.length, at = new Float32Array(n * 4), hue = new Float32Array(n * 4), kinds = [[1.0, 0.5, 0.17], [1.0, 0.62, 0.28], [0.5, 0.86, 0.62]]; this.at = new T.InstancedBufferAttribute(at, 4).setUsage(T.DynamicDrawUsage)
     this.list.forEach(([x, y, z, r, k], i) => { at.set([x, y === 'sea' ? 0 : y, z, r], i * 4); hue.set([...kinds[k % 3], (i * 0.618) % 1], i * 4) })
-    const s = new T.SphereGeometry(1, phone ? 18 : 28, phone ? 12 : 18), g = new T.InstancedBufferGeometry(); g.index = s.index; g.setAttribute('position', s.attributes.position); g.setAttribute('at', this.at); g.setAttribute('hue', new T.InstancedBufferAttribute(hue, 4)); g.instanceCount = n
-    const m = new T.NodeMaterial(), A = attribute('at', 'vec4'), H = varying(attribute('hue', 'vec4')), N0 = varying(positionGeometry), C = varying(A), { light, heaven } = this; m.positionNode = A.xyz.add(positionGeometry.mul(A.w))
+    const { g, turn, ready } = ball([28, 18], [3, 20], [2, 10]); g.setAttribute('at', this.at); g.setAttribute('hue', new T.InstancedBufferAttribute(hue, 4)); g.instanceCount = n
+    const m = new T.NodeMaterial(), A = attribute('at', 'vec4'), H = varying(attribute('hue', 'vec4')), skin = turn(positionGeometry, A.xyz), N0 = varying(skin), C = varying(A), { light, heaven } = this; m.positionNode = A.xyz.add(skin.mul(A.w))
     m.fragmentNode = Fn(() => {
       const P = positionWorld, N = normalize(N0), V = normalize(cameraPosition.sub(P)), nv = dot(N, V).clamp(0.01, 1), far = length(P.sub(cameraPosition)), seed = H.w.mul(6.28), flick = sin(this.time.mul(7).add(seed.mul(5))).mul(0.05).add(sin(this.time.mul(3.1).add(seed)).mul(0.07)).add(1)
       // the flame stands a little under the middle: how near the eye's ray passes it
       const o = P.sub(C.xyz).div(C.w).sub(vec3(0, -0.18, 0)), near = length(o.sub(V.mul(dot(o, V))).mul(vec3(1, 0.62, 1))), core = exp(near.mul(near).mul(-26)), warm = exp(near.mul(-2.6)), thick = nv.oneMinus()
       const own = H.xyz.mul(H.xyz), inner = mix(vec3(1, 0.72, 0.42), H.xyz, 0.25).mul(core.mul(5.5)).add(H.xyz.mul(warm).mul(1.05)).mul(mix(vec3(1), own, thick.mul(0.9))).add(own.mul(pow(thick, 2.2)).mul(0.5)).mul(flick).mul(this.power)
       // a net of rope round it: two families of lines that cross
-      const a = N.x.atan(N.z).div(TAU).mul(9), h = N.y.asin().div(Math.PI).mul(9), w = max(fwidth(a), fwidth(h)).max(1e-3).min(0.5), knot = v => { const d = abs(fract(v).sub(0.5)), k = max(float(0.06), w.mul(0.5)); return smoothstep(k.add(w.mul(0.5)), k.sub(w.mul(0.5)).max(0), d).mul(float(0.06).div(k)) }, net = max(knot(a.add(h)), knot(a.sub(h))).mul(smoothstep(0.96, 0.8, abs(N.y))).add(smoothstep(0.93, 0.96, abs(N.y))).clamp(), air = light.air(P, N)
+      const a = N.x.atan(N.z).div(TAU).mul(9), h = N.y.clamp(-1, 1).asin().div(Math.PI).mul(9), w = max(fwidth(a), fwidth(h)).max(1e-3).min(0.5), knot = v => { const d = abs(fract(v).sub(0.5)), k = max(float(0.06), w.mul(0.5)); return smoothstep(k.add(w.mul(0.5)), k.sub(w.mul(0.5)).max(0), d).mul(float(0.06).div(k)) }, net = max(knot(a.add(h)), knot(a.sub(h))).mul(smoothstep(0.96, 0.8, abs(N.y))).add(smoothstep(0.93, 0.96, abs(N.y))).clamp(), air = light.air(P, N)
       const R = N.mul(nv.mul(2)).sub(V), f = pow(nv.oneMinus(), 5).mul(0.95).add(0.05), shine = heaven.at(normalize(vec3(R.x, abs(R.y), R.z)), float(0.04)).mul(f), glass = inner.add(shine).add(vec3(1).mul(pow(dot(N, normalize(V.add(vec3(0.3, 0.9, 0.2)))).clamp(), 180)).mul(0.25)), rope = vec3(0.42, 0.33, 0.22).mul(air.mul(0.9)).add(H.xyz.mul(vec3(0.5, 0.32, 0.18)).mul(warm).mul(0.35).mul(this.power))
       return vec4(squash(mix(glass, rope, net).mul(light.exposure)), far.add(1))
     })()
-    const mesh = this.mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.name = 'glass floats'; return mesh
+    const mesh = this.mesh = ready(new T.Mesh(g, m)); mesh.frustumCulled = false; mesh.name = 'glass floats'; return mesh
   }
   update(dt) { this.time.value += dt; const a = this.at.array, t = this.time.value; this.list.forEach(([x, y, z, r], i) => { if (y === 'sea') { const s = this.sea.at(x, z); const p = lean.back(this.p.set(x + Math.sin(t * 0.3 + i) * 0.2, this.sea.level.value + s.y + r * 0.35, 0)); a[i * 4] = p.x; a[i * 4 + 1] = p.y; a[i * 4 + 2] = z + Math.cos(t * 0.23 + i * 2) * 0.2 } else { a[i * 4] = x + Math.sin(t * 0.9 + z) * 0.02 + lean.s * 0.42; a[i * 4 + 2] = z + Math.sin(t * 0.7 + x) * 0.02 } }); this.at.needsUpdate = true }
 }
@@ -54,7 +54,7 @@ export class Fire {
     const g = quads(n, { at, how }), m = new T.NodeMaterial(); Object.assign(m, add); const A = attribute('at', 'vec4'), W = varying(attribute('how', 'vec4')), Q = varying(positionGeometry.xy), t = this.time, side = normalize(vec3(cameraPosition.z.sub(A.z), 0, A.x.sub(cameraPosition.x)))
     m.positionNode = A.xyz.add(side.mul(positionGeometry.x.mul(0.5).mul(A.w))).add(vec3(0, 1, 0).mul(positionGeometry.y.mul(0.5).add(0.5).mul(1.35).mul(A.w))); const far = varying(length(A.xyz.sub(cameraPosition)))
     m.fragmentNode = Fn(() => {
-      const v = Q.y.mul(0.5).add(0.5), pat = (x, y, s) => texture(this.sea.pattern, vec2(x, y).div(s)), n1 = pat(Q.x.mul(0.5).add(W.x), v.mul(0.8).add(t.mul(0.95)).add(W.x), 2.3).b, n2 = pat(Q.x.add(W.x.mul(3)), v.mul(1.1).add(t.mul(1.5)), 1.55).a, bend = n1.sub(0.5).mul(v.mul(1.5).add(0.12)), x = Q.x.add(bend.mul(0.9)).toVar()
+      const v = Q.y.mul(0.5).add(0.5).max(0), pat = (x, y, s) => texture(this.sea.pattern, vec2(x, y).div(s)), n1 = pat(Q.x.mul(0.5).add(W.x), v.mul(0.8).add(t.mul(0.95)).add(W.x), 2.3).b, n2 = pat(Q.x.add(W.x.mul(3)), v.mul(1.1).add(t.mul(1.5)), 1.55).a, bend = n1.sub(0.5).mul(v.mul(1.5).add(0.12)), x = Q.x.add(bend.mul(0.9)).toVar()
       const wide = mix(float(0.62), float(0.06), pow(v, 0.8)).mul(n2.mul(0.7).add(0.62)), body = smoothstep(wide, wide.mul(0.15), abs(x)).mul(smoothstep(0, 0.09, v)).mul(smoothstep(1.0, 0.35, v.add(n2.sub(0.5).mul(0.7)))), hot = body.mul(v.oneMinus().mul(0.8).add(0.35)).toVar(), torn = smoothstep(0.12, 0.6, body.sub(smoothstep(0.35, 0.85, n1).mul(v).mul(0.9)))
       const c = mix(vec3(0.9, 0.11, 0.01), mix(vec3(1.9, 0.55, 0.08), vec3(2.6, 1.5, 0.5), smoothstep(0.55, 1.0, hot)), smoothstep(0.1, 0.6, hot)).mul(torn).mul(hot).mul(W.y); return vec4(squash(c.mul(1.25).mul(this.power).mul(this.light.exposure)), 0)
     })()

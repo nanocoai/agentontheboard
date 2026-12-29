@@ -14,8 +14,8 @@ export const signOf = k => KINDS[k] ? k : 'other'
 
 // ---- what a minute is worth: as the club's rules say it
 export const worth = (club, minutes, how = 'peer') => { const S = club.office.rules?.sport ?? {}; return Math.floor(minutes * (S.per_minute ?? 1) * (S.percent?.[how === 'phone' ? 'health_connect' : how] ?? (how === 'phone' ? 100 : 70)) / 100) }
-// "35 more coins: that is one evening." A good evening is about 45 minutes that somebody else saw
-export function away(coins, sport) { const n = max(1, ceil(coins / 45)), what = sport === 'soccer' ? ['one training', 'trainings'] : ['one evening', 'evenings']; return `${count(coins, 'more coin')}. That is about ${n === 1 ? what[0] : `${few(n)} ${what[1]}`}.` }
+// "35 more coins: that is one evening." An evening is an hour that a friend saw, and what an hour is worth the club's rules say
+export function away(coins, club) { const n = max(1, ceil(coins / max(1, worth(club, 60)))), what = club.sport === 'soccer' ? ['one training', 'trainings'] : ['one evening', 'evenings']; return `${count(coins, 'more coin')}. That is about ${n === 1 ? what[0] : `${few(n)} ${what[1]}`}.` }
 
 // ---- days: "Today", "Yesterday", "Sunday"
 export const dayName = (date, today) => { const d = Math.round((Date.parse(today) - Date.parse(date)) / DAY); return d === 0 ? 'Today' : d === 1 ? 'Yesterday' : d > 1 && d < 7 ? weekday(Date.parse(date) / DAY, 'long') : `${+date.slice(8)} ${new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(Date.parse(date))}` }
@@ -27,6 +27,8 @@ export const mmss = s => { s = max(0, Math.floor(s)); return `${Math.floor(s / 6
 // ---- the journey. Where the whale carries the club, one flight after the other; the ring stays where it is and has its night
 const FAR = [['the Moon', 'moon'], ['the Red Planet', 'mars'], ['the Rings', 'planet'], ['the Comet', 'comet'], ['the Nebula', 'nebula']]
 export const goal = (sport, n = 1) => sport === 'soccer' ? { name: n === 1 ? 'Cup Night' : `Cup Night ${n}`, to: 'until Cup Night', sign: 'trophy' } : (([name, sign]) => ({ name, to: `to ${name}`, sign }))(FAR[n - 1] ?? [`the far lights ${n - FAR.length > 1 ? n - FAR.length : ''}`.trim(), 'nebula'])
+// the end of a match, as its umpire calls it (one line, or two that read well)
+export const over = sport => sport === 'soccer' ? 'Full time' : 'Game,\u00a0set, match'
 export const fuel = (sport, n) => sport === 'soccer' ? count(n, 'seat') : count(n, 'spark')
 
 // ---- what makes each of the four grow, and how it feels (spec/docs/matches.md)
@@ -40,13 +42,8 @@ const WHY = {
 }
 export const why = (error, more = {}) => WHY[error?.code]?.(more) ?? (error?.message ? /[.!?]$/.test(error.message) ? error.message : `${error.message}.` : 'That did not work. Try again in a moment.')
 
-// ---- what a number of minutes means today: said when the ring stands there. Never a reproach
-export function today({ counted = 0, goal: g = 20, cap = 90 } = {}) {
-  if (!counted) return { head: 'A new day', say: `${count(g, 'minute')} make it an active one.` }
-  if (counted < g) return { head: `${count(g - counted, 'more minute')}`, say: 'and today is an active day.' }
-  if (counted < cap) return { head: 'An active day', say: `Your ring is closed. Up to ${num(cap)} minutes count.` }
-  return { head: 'What a day', say: 'Everything that counts is in. Now rest.' }
-}
+// ---- what the minutes of today mean, for whoever hears the ring and does not see it. Never a reproach
+export const today = ({ counted = 0, goal: g = 20, cap = 90 } = {}) => !counted ? 'A new day' : counted < g ? count(g - counted, 'more minute') : counted < cap ? 'An active day' : 'What a day'
 // somebody pinned up a note on the board (what one moved is told there too, and has its own card)
 export const isNote = e => e.kind === 'post' && e.source === 'board' && !!e.subject?.ref && !!e.subject.title && e.actor !== '_game_master' && !/^\d+ min of /.test(e.subject.title)
 export const percent = v => `${round(v * 100)} %`

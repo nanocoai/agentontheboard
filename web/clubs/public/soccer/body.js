@@ -6,7 +6,7 @@ import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
 import { spring } from '../engine/robots.js'
 import { HIP, R } from '../play/soccer.js'
-const { PI, abs, acos, atan2, cos, exp, floor, hypot, max, min, random, sin, sqrt } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
+const { PI, abs, atan2, cos, exp, floor, hypot, max, min, random, sin, sqrt } = Math, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, k) => a + (b - a) * k, soft = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }, turnBy = (a, b) => atan2(sin(b - a), cos(b - a)), near = (a, b, k, dt) => a + (b - a) * (1 - exp(-dt * k)), part = x => x - floor(x)
 export const tall = id => id === 'player-bot' ? 1.4 : 1.07 // so many times as large as in their file: about 1.7 m, all of them
 // ---- what is measured on a model: the two bones of a leg, the sole, how broad the shoes, how deep the back, how thick the body
@@ -50,17 +50,22 @@ export class Body {
   // the jetpack, on the back of whoever plays
   wing() { if (this.jet) return this.jet; const j = this.jet = this.kit.thing('jetpack'); if (this.player) { j.position.set(0, 0.42, -0.17); j.scale.setScalar(0.8) } else { j.position.set(0, 0.56, this.L.back - 0.02); j.scale.setScalar(1.05) } this.b.bone.body.add(j); return j }
   show(on) { this.frame.visible = on }
-  // other colours, and its own ones again
-  paint(dress) { const { b, kit } = this, key = JSON.stringify(dress ?? null); if (key === this.painted) return; this.painted = key; const m = kit.models[this.id]; b.mesh.geometry = dress ? kit.dressed(m, dress) : m.g }
+  // Other colours, and its own ones again. A player has a shape of his own (kit.make), and each new paint goes over the old one in it. A new
+  // shape for every game would stay on the graphics card; and whoever puts shoes on these feet (club/things.js) starts from this one
+  paint(dress) {
+    const { kit, b: { model } } = this, key = JSON.stringify(dress ?? null); if (key === this.painted) return; this.painted = key; const m = kit.models[this.id], { tint } = model.g.attributes; tint.array.set((dress ? kit.dressed(m, dress) : m.g).attributes.tint.array); tint.needsUpdate = true
+  }
   // from the world to the space of the feet, and back
   into(p, out) { out.copy(p).sub(this.frame.position); return out.set(out.dot(this.x), out.dot(this.u), out.dot(this.f)) }
   outof(p, out) { return out.copy(this.frame.position).addScaledVector(this.x, p.x).addScaledVector(this.u, p.y).addScaledVector(this.f, p.z) }
   // a place in its own space, laid down on the bent grass; up: which way is up there
   onto(p, up) { this.outof(p, F); const l = hypot(F.x, F.y) || 1; F.x *= R / l; F.y *= R / l; if (up) { G.set(-F.x / R, -F.y / R, 0); up.set(G.dot(this.x), G.dot(this.u), G.dot(this.f)) } this.into(F, p) }
+  // a victory move has carried it a little: there is its middle in this picture (mid), and its name goes with it
+  carried() { const { b, big, u } = this; this.outof(b.group.position, this.over).addScaledVector(u, 1.75 * big + 0.25); F.set(b.group.position.x, 0, b.group.position.z); this.mid = this.outof(F, this.there ??= V()).addScaledVector(u, HIP * big) }
   // p: what it does, as the rules tell it. c: where its middle is drawn. all: what everybody shares { game, ball, balls, last }.
   // k: how much of the newest tick is over (-1 to 0)
   follow(p, c, all, k, dt) {
-    const m = this, { b } = m, { game } = all, big = m.big = p.big, fresh = m.act !== p.act || p.at < m.at - 2, free = !['swing', 'slide', 'tumble', 'dive', 'lie'].includes(p.act), jumped = m.c.distanceToSquared(c) > 9; m.p = p; m.at = p.at; m.time += dt; m.since = fresh ? 0 : m.since + dt; m.c.copy(c); m.all = all; const tick = max(0, p.at + k)
+    const m = this, { b } = m, { game } = all, big = m.big = p.big, fresh = m.act !== p.act || p.at < m.at - 2, free = !['swing', 'slide', 'tumble', 'dive', 'lie'].includes(p.act), jumped = m.c.distanceToSquared(c) > 9; m.p = p; m.at = p.at; m.time += dt; m.since = fresh ? 0 : m.since + dt; m.c.copy(c); m.mid = null; m.all = all; const tick = max(0, p.at + k)
     // where its up is, where it looks
     { const want = p.g ? atan2(c.x, -c.y) : atan2(-p.ux, p.uy); m.a = p.g && !jumped ? m.a + turnBy(m.a, want) * (1 - exp(-dt * 60)) : jumped ? want : m.a + turnBy(m.a, want) * (1 - exp(-dt * 26)) } const yaw = atan2(p.fx, p.fy); m.yaw = jumped ? yaw : m.yaw + turnBy(m.yaw, p.act === 'dive' ? m.yaw : yaw) * (1 - exp(-dt * (p.slow ?? 24)))
     const sa = sin(m.a), ca = cos(m.a), sy = sin(m.yaw), cy = cos(m.yaw); m.u.set(-sa, ca, 0); m.f.set(ca * cy, sa * cy, sy); m.x.set(ca * sy, sa * sy, -cy); m.frame.quaternion.setFromRotationMatrix(M.makeBasis(m.x, m.u, m.f)); m.frame.position.copy(c).addScaledVector(m.u, -HIP * big); m.over.copy(c).addScaledVector(m.u, (1.75 * big - HIP * big) + 0.25)
@@ -90,7 +95,7 @@ export class Body {
     const m = this, { b } = m, { game } = all, like = n => b.moves[n] ? n : LIKE[n] ?? 'idle', { spin } = m
     const now = (name, t, fade = 0.07) => { const n = like(name); if (b.doing !== n) b.play(n, { fade, speed: 0, loop: false }); const c = b.clips.at(-1); c.speed = 0; c.loop = false; c.t = min(t, c.m.long - 1e-3) }, go = (name, speed = 1, fade = 0.16) => { const n = like(name); if (b.doing !== n) b.play(n, { fade, speed, loop: true, from: random() }); else { const c = b.clips.at(-1); c.speed = speed; c.loop = true } }, back = (r = 9) => { for (const k of ['x', 'y', 'z']) { spin[k] = turnBy(0, spin[k]); spin[k] = near(spin[k], 0, r, dt) } }
     m.kick = null; m.legs = true; m.hug = 0; m.crouch = 0
-    if (p.free) { m.legs = false; back(9); return } // a victory move has the puppet (club/moves.js)
+    if (p.free || m.free) { m.legs = false; back(9); return } // a victory move has the puppet (club/moves.js)
     // ---- somebody else than the rules knows what it does: a move by its name, its legs on the grass or as the move has them
     if (p.clip) { const n = like(p.clip); if (p.when !== undefined) now(n, p.when, p.fade ?? 0.2); else if (p.once) { if (b.doing !== n || fresh || m.nth !== p.nth) { m.nth = p.nth; b.play(n, { fade: p.fade ?? 0.2, speed: p.rate ?? 1, loop: false, again: true }) } } else go(n, p.rate ?? 1, p.fade ?? 0.25); m.legs = !p.loose; m.crouch = p.low ?? 0; if (p.turn) for (const [i, k] of ['x', 'y', 'z'].entries()) spin[k] = near(spin[k], p.turn[i], p.soon ?? 9, dt); else back(p.soon ?? 9); return }
     if (p.act === 'swing') {

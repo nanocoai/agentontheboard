@@ -9,6 +9,7 @@
 //   state   alone | joining | on | full | old (this page is from before an update) | lost (it asks again by itself)
 //   why     alone: '', or why we do not play together: unavailable offline forbidden busy (I play on another device) nobody (the other one
 //           of the bet did not come) missed (they came, and one of us never looked) gone (they are not in the club any more: no match, no coins)
+//           idle (I did nothing for minutes, and a robot has my place)
 //           joining: waiting (a bet, and the other one is not here yet. `until` says how long; meanwhile one warms up with robots) or away
 //           (they are here, in a window that they do not look at). Is it this page that nobody looks at? Then its title says who is here until
 //           somebody does, and live.oncall() is called once: the world rings
@@ -18,6 +19,7 @@ const { abs, exp, hypot, max, min, round, sign } = Math, DT = 1 / HZ
 const AIM = 2.8 // so many steps before their time my hands should be at the server
 const MOST = 150 // more steps ahead of the server than this: one of us was away
 const QUIET = 2.5, AGAIN = 4000 // no word for so many seconds: the line is broken. How often we ask again (ms)
+const EARLY = 60_000 // the server gives up a bet in the first seconds of its game, and somebody who does nothing after five minutes: it says `nobody` to both
 const GLIDE = 9 // metres a second: so quickly somebody glides to where they really are. Things (a ball) are quicker
 const PLACED = 1.2 // metres in one step: nobody runs like that, the rules put them there
 const NONE = { x: 0, y: 0, z: 0 }, copy = p => ({ x: p.x, y: p.y, z: p.z }), put = (a, b) => { a.x = b.x; a.y = b.y; a.z = b.z }, far = (a, b) => hypot(a.x - b.x, a.y - b.y, a.z - b.z)
@@ -26,7 +28,7 @@ export class Live {
   // able: what the players can when the page decides alone; else the server says it. side: on which side I want to play.
   // seats: where I play when I am alone ([]: nowhere, robots play by themselves). time: a clock in milliseconds, and page: the document, for tests
   constructor(rules, { club = null, room = 'open', side = null, seed = (Math.random() * 1e9) | 0, count = 1, seats = [0], able = null, level = 'normal', time = () => performance.now(), page = globalThis.document } = {}) {
-    Object.assign(this, { rules, club, room, side, count, able, level, time, page, looks: null, title: null, both: false, rang: false, talk: handsOf(rules), game: rules.fresh(seed, { able, level }), tick: 0, left: 0, alone: true, state: 'alone', why: '', message: '', until: 0, result: null, seats: [...seats], hands: [rules.clean({})], people: [], moods: [], events: [], told: [], early: AIM, odd: 0, ahead: 0, wrong: 0, ears: [] })
+    Object.assign(this, { rules, club, room, side, count, able, level, time, page, looks: null, title: null, both: false, since: Infinity, rang: false, talk: handsOf(rules), game: rules.fresh(seed, { able, level }), tick: 0, left: 0, alone: true, state: 'alone', why: '', message: '', until: 0, result: null, seats: [...seats], hands: [rules.clean({})], people: [], moods: [], events: [], told: [], early: AIM, odd: 0, ahead: 0, wrong: 0, ears: [] })
     // the server's game after its step `done`, with the hands that it held there. Alone everybody else is a robot
     Object.assign(this, { base: null, next: null, done: 0, got: 0, held: Array(rules.seats).fill(null), log: [], stale: false, fresh: true })
     // my own hands in each step; what of them is not sent yet; when I spoke last, and heard last
@@ -40,12 +42,12 @@ export class Live {
   // Asks the club for a seat. Answers whether we play together (true), or alone: `state` and `why` say more. In a bet the
   // answer comes when the other one is here too
   async open(wait = 4000) {
-    if (!this.club || this.room === 'alone') return false; this.out = this.both = this.rang = false
+    if (!this.club || this.room === 'alone') return false; this.out = this.rang = false
     if (!this.ears.length) this.ears = [this.club.on('play', m => this.hear(m)), this.club.on('line', up => up ? this.out || this.ask() : this.lost())]
     this.be('joining'); return new Promise(done => { this.ends = setTimeout(() => this.stop('alone', 'unavailable'), wait); this.joined = ok => { clearTimeout(this.ends); this.joined = null; done(ok) }; if (!this.ask()) this.stop('alone', 'offline', false) })
   }
   // and again every few seconds until there is an answer (a server that slept forgot who waits)
-  ask() { clearInterval(this.asks); this.asks = setInterval(() => this.join(), AGAIN); this.watch(true); return this.join() }
+  ask() { clearInterval(this.asks); this.both = false; this.since = Infinity; this.asks = setInterval(() => this.join(), AGAIN); this.watch(true); return this.join() }
   join() { this.asked = this.time(); return !this.closed && this.send({ op: 'join', v: version(this.rules), room: this.room, count: this.count, ...(this.side !== null && { side: this.side }), ...(this.bet && this.page?.hidden && { away: true }) }) }
   answered() { if (this.asked !== null) this.trip = this.time() - this.asked; this.asked = null }
   // The page decides alone: robots go on from where the game is
@@ -78,10 +80,10 @@ export class Live {
     else if (m.op === 'mood') this.moods.push({ seat: m.seat, k: m.k, at: performance.now() })
     else if (m.op === 'over') { this.result = { ...m.result, coins: m.coins ?? 0 }; this.onresult?.(this.result) }
     else if (m.op === 'wait') { this.answered(); clearTimeout(this.ends); this.until = Date.parse(m.until); this.both ||= !!m.here; this.be('joining', m.away ? 'away' : 'waiting'); this.call(m.here) }
-    else if (m.op === 'no') { this.message = m.message ?? ''; if (m.code === 'lost') this.lost(); else this.stop(m.code === 'full' || m.code === 'old' ? m.code : 'alone', m.code === 'nobody' && this.both ? 'missed' : m.code) }
+    else if (m.op === 'no') { this.message = m.message ?? ''; if (m.code === 'lost') this.lost(); else this.stop(m.code === 'full' || m.code === 'old' ? m.code : 'alone', m.code !== 'nobody' ? m.code : this.time() - this.since > EARLY ? 'idle' : this.both ? 'missed' : 'nobody') }
   }
   begin(m) {
-    this.answered(); clearInterval(this.asks); this.watch(false); this.both = this.bet; this.fresh = this.state !== 'lost'; Object.assign(this, { alone: false, seats: m.seats, level: m.level, until: 0, result: null, early: AIM, odd: 0, unheard: 0, spoke: 0 })
+    this.answered(); clearInterval(this.asks); this.watch(false); this.both = this.bet; this.since = this.time(); this.fresh = this.state !== 'lost'; Object.assign(this, { alone: false, seats: m.seats, level: m.level, until: 0, result: null, early: AIM, odd: 0, unheard: 0, spoke: 0 })
     this.bodies(m.able); this.whole(m); this.log.length = this.line.length = 0; this.mine.clear(); this.tick = m.tick + 3 + min(60, round(this.trip / 1000 * HZ)); this.be('on'); this.joined?.(true)
   }
   bodies(able) { this.able = able; this.base = this.rules.fresh(1, { able, level: this.level }); this.next = this.rules.fresh(1, { able, level: this.level }) }

@@ -9,6 +9,7 @@ import { phone } from '../engine/load.js'
 import { mirrored } from '../engine/built.js'
 import { squash } from '../engine/light.js'
 import { placeOf } from './places.js'
+import { ball, listed } from './shape.js'
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { PI, exp: fade, sin: si } = Math, TAU = PI * 2, near = (a, b, k, dt) => a + (b - a) * (1 - fade(-dt * k)), HIGH = 9.1
 const MOST = 8, SPOTS = { wide: [[3.7, 3.45, 7.7], [-4.35, 3.55, 6.9], [5.3, 3.75, 5.0], [-4.9, 2.95, 3.5], [6.0, 3.5, 2.3], [-5.2, 4.2, 0.2], [6.2, 3.8, -0.4], [-5.3, 3.1, -3]], tall: [[1.62, 4.05, 7.4], [-1.95, 4.2, 6.2], [2.35, 3.6, 4.2], [-2.5, 3.6, 2.6], [2.9, 4.1, 0.8], [-3.0, 4.2, -0.8], [3.4, 3.7, -2.4], [-3.6, 3.6, -4]] }
 // what is in the ball: 0 rock 1 bands 2 sea and land 3 ice 4 embers (as in places.js), 5 a comet, 6 clouds and young stars, 7 lanterns over a lake
@@ -17,11 +18,11 @@ const looks = n => { const p = placeOf(n), g = p.keep ?? p.globe, kind = g ? g.k
 export class Keepsakes {
   constructor(s) { Object.assign(this, { s, list: [], told: '', time: 0 }); this.clock = uniform(0); this.power = uniform(1) }
   build() {
-    const { s } = this, { light, sea, sky } = s, ball = new T.SphereGeometry(1, phone ? 22 : 36, phone ? 14 : 24), rope = new T.CylinderGeometry(1, 1, 1, 6, 1, true).translate(0, 0.5, 0), cap = new T.SphereGeometry(1, 14, 8, 0, TAU, 0, 0.42), pos = [], nrm = [], part = [], idx = []
-    for (const [g, k] of [[ball, 0], [cap, 1], [rope, 2]]) { const from = pos.length / 3; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); part.push(...Array(g.attributes.position.count).fill(k)); idx.push(...[...g.index.array].map(i => i + from)) }
-    const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('part', new T.Float32BufferAttribute(part, 1)); g.setIndex(idx); for (const k of ['at', 'one', 'two', 'three']) { const a = this[k] = new T.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, a) } g.instanceCount = MOST
-    const m = new T.NodeMaterial(), A = attribute('at', 'vec4'), p = positionGeometry, R = A.w, which = attribute('part', 'float'), t = this.clock, one = varying(attribute('one', 'vec4')), two = varying(attribute('two', 'vec4')), three = varying(attribute('three', 'vec4')), kindOf = varying(which), N0 = varying(attribute('normal', 'vec3')), along = varying(p.y)
-    m.positionNode = select(which.greaterThan(1.5), vec3(A.x.add(p.x.mul(0.008)), mix(A.y.add(R), float(HIGH), p.y), A.z.add(p.z.mul(0.008))), A.xyz.add(p.mul(R).mul(which.mul(0.035).add(1)))).mul(step(0.001, R))
+    const { s } = this, { light, sea, sky } = s, { g, turn, ready } = ball([36, 24], [4, 24], [2, 12]), rope = new T.CylinderGeometry(1, 1, 1, phone ? 4 : 6, 1, true).translate(0, 0.5, 0), cap = new T.SphereGeometry(1, phone ? 10 : 14, phone ? 3 : 8, 0, TAU, 0, 0.42), pos = [], nrm = [], part = []
+    const put = (o, k, n = o.attributes.normal) => { const from = pos.length / 3; pos.push(...o.attributes.position.array); nrm.push(...n.array); part.push(...Array(o.attributes.position.count).fill(k)); return o.index.array.map(i => i + from) }, round = put(g, 0, g.attributes.position), rest = [...put(cap, 1), ...put(rope, 2)]
+    listed(g, g.levels.map(([at, many]) => [...round.subarray(at, at + many), ...rest])); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setAttribute('part', new T.Float32BufferAttribute(part, 1)); for (const k of ['at', 'one', 'two', 'three']) { const a = this[k] = new T.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute(k, a) } g.instanceCount = MOST
+    const m = new T.NodeMaterial(), A = attribute('at', 'vec4'), p = positionGeometry, R = A.w, which = attribute('part', 'float'), t = this.clock, one = varying(attribute('one', 'vec4')), two = varying(attribute('two', 'vec4')), three = varying(attribute('three', 'vec4')), kindOf = varying(which), own = v => select(which.lessThan(0.5), turn(v, A.xyz), v), N0 = varying(own(attribute('normal', 'vec3'))), along = varying(p.y)
+    m.positionNode = select(which.greaterThan(1.5), vec3(A.x.add(p.x.mul(0.008)), mix(A.y.add(R), float(HIGH), p.y), A.z.add(p.z.mul(0.008))), A.xyz.add(own(p).mul(R).mul(which.mul(0.035).add(1)))).mul(step(0.001, R))
     const pat = (x, y) => texture(sea.pattern, vec2(x, y)).level(0)
     m.fragmentNode = Fn(() => {
       const P = positionWorld, N = normalize(N0), D = normalize(P.sub(cameraPosition)), nv = dot(N, D).negate().clamp(0.01, 1), air = light.air(P, N).toVar(), c = vec3(0).toVar(), far = length(P.sub(cameraPosition))
@@ -45,7 +46,7 @@ export class Keepsakes {
         // the glass round it: a bright edge, the sky in it, and the lamps as small windows
         const Rf = reflect(D, N), f = pow(nv.oneMinus(), 4); c.mulAssign(smoothstep(0, 0.35, nv).mul(0.75).add(0.25)); c.addAssign(sky.at(normalize(vec3(Rf.x, abs(Rf.y), Rf.z)), float(0.06)).mul(f.mul(0.9).add(0.03))); c.addAssign(vec3(0.6, 0.8, 1).mul(f).mul(air).mul(0.9)); c.addAssign(vec3(1, 0.95, 0.85).mul(pow(dot(Rf, normalize(vec3(-0.35, 0.85, 0.4))).clamp(), 160).mul(1.6).add(pow(dot(Rf, normalize(vec3(0.5, 0.7, 0.5))).clamp(), 90).mul(0.7)))); c.mulAssign(this.power)
       }); return vec4(squash(c.mul(light.exposure)), far.add(1))
-    })(); const mesh = this.mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.name = 'where the club has been'; mirrored(mesh); s.scene.add(mesh); return this
+    })(); const mesh = this.mesh = ready(new T.Mesh(g, m)); mesh.frustumCulled = false; mesh.name = 'where the club has been'; mirrored(mesh); s.scene.add(mesh); return this
   }
   // which journeys there were, the newest first. now: they hang there already; else a new one comes down
   set(l, now = false) {

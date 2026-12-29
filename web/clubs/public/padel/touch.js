@@ -2,7 +2,7 @@
 // Hands on the world while nobody plays: what the mouse is over, what a finger or a click takes, and what the arrow keys or a stick
 // go to, one thing after the other, from the left to the right. The world says only what was taken (place.tell('use')); what comes
 // then is for the panels.
-//   touch.add({ kind, id, at: () => V or null, size: metres, act: what the thing itself does })
+//   touch.add({ kind, id, at: () => V or null, size: metres, act: what the thing itself does, quiet: the panels need not know })
 import * as T from 'three/webgpu'
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), { abs, hypot, max, tan, PI } = Math, p = V(), q = V()
 export class Touch {
@@ -15,7 +15,7 @@ export class Touch {
   pick(x, y, thick = 0) { const { aspect } = this.s.view.camera; let best = null; for (const o of this.all()) { const a = this.spot(o); if (!a) continue; const d = hypot((x - a.x) * aspect / (o.wide ?? 1), y - a.y); if (d < a.r + thick && (!best || a.far + (o.behind ?? 0) < best.far)) best = { o, far: a.far + (o.behind ?? 0) } } return best?.o ?? this.court(x, y) }
   // the floor between the walls is the court
   court(x, y) { this.ray.setFromCamera({ x, y }, this.s.view.camera); const h = this.ray.ray.intersectPlane(this.floor, p); return h && abs(h.x) < 5 && abs(h.z) < 10 && this.s.place.where === 'home' ? { ...(this.s.others.what?.m ? { kind: 'match', id: this.s.others.what.id } : { kind: 'court', id: null }), at: () => V(h.x, 0, h.z), size: 1 } : null }
-  use(o) { if (!o) return; o.act?.(); this.s.song.pop({ loud: 0.1, hz: 560 }); this.s.place.tell('use', { kind: o.kind, id: o.id ?? null }) }
+  use(o) { if (!o) return; o.act?.(); this.s.song.pop({ loud: 0.1, hz: 560 }); if (!o.quiet) this.s.place.tell('use', { kind: o.kind, id: o.id ?? null }) }
   // once a frame, only when the world listens
   update(real, input) {
     const { s } = this, { canvas } = s.hands; let over = null; this.seen = max(0, this.seen - real)

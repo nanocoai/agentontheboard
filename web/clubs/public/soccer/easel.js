@@ -2,7 +2,7 @@
 // Pictures that are painted once while the page opens, and the noise they are made of. Their shaders are built side by side while
 // the rest of the station is made: a shader that is asked for and used at once stops the whole card until it is there.
 import * as T from 'three/webgpu'
-import { Fn, Loop, abs, dot, float, floor, fract, int, length, max, min, mix, positionGeometry, screenUV, sin, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, Loop, dot, float, floor, fract, int, length, max, min, mix, positionGeometry, screenUV, sin, vec2, vec3, vec4 } from 'three/tsl'
 import { phone } from '../engine/load.js'
 // Real functions of the shader language: written once in a program, however often they are called. That is ten times less to build.
 export const named = (name, type, inputs, f) => Fn(f).setLayout({ name, type, inputs: Object.entries(inputs).map(([name, type]) => ({ name, type })) })

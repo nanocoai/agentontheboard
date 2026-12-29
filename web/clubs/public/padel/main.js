@@ -12,6 +12,7 @@ import { balls } from './balls.js'
 import { NAMES } from './cast.js'
 import { Whale } from './deep.js'
 import { eyes } from './eye.js'
+import { Few } from './few.js'
 import { frame } from './frame.js'
 import { painted } from './heaven.js'
 import { hits } from './hits.js'
@@ -20,6 +21,7 @@ import { Others } from './others.js'
 import { People } from './people.js'
 import { Place } from './place.js'
 import { Play } from './play.js'
+import { Shop } from './shop.js'
 import { Song } from './song.js'
 import { stand } from './stand.js'
 import { Watch } from './watch.js'
@@ -28,10 +30,10 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 
 const demo = {
   light: { reach: 11.2, deep: 46, blobs: true }, hands: { stick: true, drag: false }, picture: { far: true }, sound: new Song(), stays: true,
-  async load(s) { s.kit = new Robots(s.light); s.whale = new Whale(); s.things = s.kit.things = new Things(s); await Promise.all([s.kit.load(...NAMES), s.kit.open('club'), s.whale.load(), s.things.load()]) },
+  async load(s) { s.kit = new Robots(s.light); s.whale = new Whale(); s.things = s.kit.things = new Things(s); s.few = phone ? new Few() : null; await Promise.all([s.kit.load(...NAMES), s.kit.open('club'), s.whale.load(), s.things.load(), s.few?.load()]); s.few?.robots(s.kit) },
   async build(s) {
     const { scene, picture } = s, r = picture.renderer; Object.assign(s, airs, balls, eyes, frame, hits, wishes); s.club = demo.club; s.song = demo.sound; s.on = false; await stand(s)
-    s.place = new Place(s, demo.club); s.play = new Play(s); s.others = new Others(s); s.play.sides(); s.home = new Home(s).build(); s.people = new People(s).build(); s.watch = new Watch(s)
+    s.place = new Place(s, demo.club); s.play = new Play(s); s.others = new Others(s); s.play.sides(); s.home = new Home(s).build(); s.people = new People(s).build(); s.watch = new Watch(s); s.shop = new Shop(s)
     // What the deep shows is not part of the scene: its shaders are built here, all at once. Nothing may be drawn before the shaders are
     // ready, or they are built one after the other.
     for (const root of [scene, s.twice.below]) root.traverse(o => { if (o.material && !o.material.name) o.material.name = o.name || o.parent?.name || '' })
@@ -47,7 +49,7 @@ const demo = {
   },
   start(s) { s.play.idle(); s.home.settle(); s.story.go('arrive'); s.place.open(demo.panels) },
   pass(dt, input, s) { s.turn(dt, input) },
-  before(dt, s) { const c = s.view.camera; if (s.aloft) s.clouds.row.value = c.fov * Math.PI / 180 / Math.max(8, s.twice.under.height); s.sea.look(c); s.sea.update(s.dt, 0, 0); s.sky.update(s.dt, c); s.far.update(s.dt, c); s.drift.update(s.dt); if (!s.within.deep) { s.house.update(dt, c); s.twice.update(c) } s.things.update(s.dt); s.people.update(s.real, s.input); s.place.after(s.real) },
+  before(dt, s) { const c = s.view.camera; if (s.aloft) s.clouds.row.value = c.fov * Math.PI / 180 / Math.max(8, s.twice.under.height); s.sea.look(c); s.sea.update(s.dt, 0, 0); s.sky.update(s.dt, c); s.far.update(s.dt, c); s.drift.update(s.dt); if (!s.within.deep) { s.house.update(dt, c); s.twice.update(c) } s.things.update(s.dt); s.few?.worn(s.things); s.people.update(s.real, s.input); s.place.after(s.real) },
   menu(s) { s.place.menu() }
 }
 // club: club/club.js. panels: a promise of (place => the panels), or of null

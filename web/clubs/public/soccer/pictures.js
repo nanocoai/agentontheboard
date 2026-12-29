@@ -7,7 +7,7 @@ import { R } from '../play/soccer.js'
 import { facing } from './look.js'
 import { BACK, LONG, TURN, clamp, ease, lerp } from './story.js'
 import { ALONG, BEHIND, OVER } from './tele.js'
-const { abs, cos, exp, floor, max, min, sign, sin } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), E = V(), F = V(), G = V(), U = V(), TICK = 0.1, MID = LONG / 2
+const { abs, cos, exp, floor, max, min, sign, sin, sqrt } = Math, V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), E = V(), F = V(), G = V(), U = V(), TICK = 0.1, MID = LONG / 2
 const place = (out, s, w, h) => { const a = s / R; return out.set(sin(a) * (R - h), -cos(a) * (R - h), w) }, upAt = (out, s) => out.set(-sin(s / R), cos(s / R), 0)
 export class Pictures {
   constructor(plan, look) { this.plan = plan; this.look = look; const h = plan.events.find(e => e.type === 'half'); this.half = h && { t: h.t + TURN, s: this.around(h.t) }; this.path(); this.lists = [this.lively(), this.quiet()] }
@@ -61,8 +61,12 @@ export class Pictures {
   // a team comes in: low on the grass, and they fly over the boards and over the eye
   come(t, { t: t0, T }) { const S = T ? -1 : 1, u = (t - t0) / 3.1; return [[MID - 2.6 + 0.9 * u, S * lerp(3.4, 2.2, ease(u)), lerp(0.75, 1.15, u)], [MID + 0.25, S * lerp(13.2, 10.5, ease(u)), lerp(2.7, 1.7, ease(u))], 0.72, 0.46] }
   // both teams in one line, before the home stand
-  // (the one that stands is beside them: the home team comes out of the gate and over the boards right here)
-  row(t, { t: t0, hold }) { const u = ease((t - t0) / 5); return [hold === undefined ? [MID + lerp(-2.6, 1.4, u), lerp(9.9, 9, u), lerp(2.5, 1.6, u)] : [MID + 5.6, 8.8, 2.2], [MID + (hold === undefined ? lerp(-0.6, 0.2, u) : -0.25), 0.4, 1.0], this.tall ? 0.44 : 0.8, 0.4] }
+  row(t, { t: t0, hold }) { if (hold !== undefined) return this.beside(); const u = ease((t - t0) / 5); return [[MID + lerp(-2.6, 1.4, u), lerp(9.9, 9, u), lerp(2.5, 1.6, u)], [MID + lerp(-0.6, 0.2, u), 0.4, 1.0], this.tall ? 0.44 : 0.8, 0.4] }
+  // the one that stands is beside them, because the home team comes out of the gate and over the boards right before the row. It sees both ends of
+  // it, however many they are; on an upright picture it looks along the row
+  beside() {
+    const { story } = this.plan, [r, l] = [1, 0].map(T => [...story.line(T, story.n[T] - 1), 1]), eye = this.tall ? [r[0] + 3.4, max(6, r[0] - MID + 0.5), 2] : [r[0] - 0.4, 8.8, 2.2], c = place(F, ...r).sub(place(E, ...eye)).normalize().dot(place(G, ...l).sub(E).normalize()); return [eye, [r, l], sqrt((1 - c) / (1 + c)) + 0.09, this.tall ? 0.3 : 0.38]
+  }
   man(i, t) { return this.plan.body(i, t, this.one ??= {}) }
   scorer(t, { e, t: t0 }) { const m = this.man(e.who, min(t, e.t + BACK - 0.02)), S = e.T ? -1 : 1, u = ease((t - t0) / 2), d = e.dir; return [[m.s + d * lerp(5.6, 4.1, u), m.w - S * lerp(3, 2.5, u), lerp(1.6, 1.1, u)], [m.s - d * 0.3, m.w + S * 0.25, 1.05], 0.52, 0.37] }
   // once more, slowly: behind the net, low beside the post, or over the shoulder of whoever shoots

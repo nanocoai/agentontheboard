@@ -20,7 +20,9 @@ export class Look {
   get flying() { return this.t < 1 }
   // The part of the window that no panel covers: the middle of the picture goes there. A gap over an open sheet is no picture; then
   // everything stays where it is
-  room(r) { const W = innerWidth, H = innerHeight, o = r ?? { x: 0, y: 0, w: W, h: H }; if (o.w < W * 0.24 || o.h < H * 0.24) return; Object.assign(this.goal, { x: o.x / W, y: o.y / H, w: min(1, o.w / W), h: min(1, o.h / H) }); if (this.calm.matches || !this.source) Object.assign(this.part, this.goal) }
+  room(r) { const W = innerWidth, H = innerHeight, o = r ?? { x: 0, y: 0, w: W, h: H }; if (o.w < W * 0.24 || o.h < H * 0.15) return; Object.assign(this.goal, { x: o.x / W, y: o.y / H, w: min(1, o.w / W), h: min(1, o.h / H) }); if (this.calm.matches || !this.source) Object.assign(this.part, this.goal) }
+  // 0 to 1: only a low strip is left over an open sheet, on a very short phone. The lens can show no more there, so the eye takes a step back
+  get low() { return clamp((0.3 - this.part.h) / 0.12) }
   // how much one sees across for what one sees from the top of the window to its bottom; the lens is that of the whole window
   get aspect() { return this.part.w * innerWidth / max(1, innerHeight) }
   // the shape of the window itself
@@ -32,7 +34,7 @@ export class Look {
     if (this.t < 1) { this.t = min(1, this.t + dt / this.long); const t = this.t, k = t * t * t * (t * (t * 6 - 15) + 10), s = this.t * this.long; A.copy(from.at).addScaledVector(this.v0, (1 - exp(-s * 5)) / 5); now.at.lerpVectors(A, want.at, k); now.q.slerpQuaternions(from.q, want.q, k); now.lens = from.lens + (want.lens - from.lens) * k } else { now.at.copy(want.at); now.q.copy(want.q); now.lens = want.lens }
     if (dt > 0 && !this.cuts) this.speed.copy(now.at).sub(was).divideScalar(dt); else if (this.cuts) this.speed.set(0, 0, 0); this.cuts = false; this.up.set(0, 1, 0).applyQuaternion(now.q)
     // the middle of the picture goes to the middle of what is free
-    const free = stage.view.free ??= [0, 0], { goal } = this; free[0] = clamp(0.5 - (goal.x + goal.w / 2), -0.34, 0.34); free[1] = clamp(0.5 - (goal.y + goal.h / 2), -0.34, 0.34); stage.view.over(dt)
+    const free = stage.view.free ??= [0, 0], { goal } = this; free[0] = clamp(0.5 - (goal.x + goal.w / 2), -0.34, 0.34); free[1] = clamp(0.5 - (goal.y + goal.h / 2), -0.43, 0.43); stage.view.over(dt)
   }
   put(cam) { const { now } = this; cam.position.copy(now.at); cam.quaternion.copy(now.q); if (abs(cam.fov - now.lens) > 1e-3) { cam.fov = now.lens; cam.updateProjectionMatrix() } }
 }
