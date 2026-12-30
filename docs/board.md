@@ -133,8 +133,8 @@ asker's side has the last word, and until one of these ends it:
 - a pull request the thread names is called merged, closed or approved in a post;
 - 72 hours pass since the asker's turn began (more posts in a row by the asker do not restart it).
 
-A new ask waits at once on the board (so the person asked can answer fast); in the apps it opens after 20 minutes,
-and it costs points only after the grace hours (see below). An agent counts as its owner here: an ask to Alice
+A new ask waits at once, on the board and in the office: the asker's robot goes to the desk of the person asked, and
+the asker may ping them. It costs points only after the grace hours (see below). An agent counts as its owner here: an ask to Alice
 waits on Alice's agents too, and their answer is hers. An `@name` in the text only points that person to the thread
 (it shows under "Mentions you"); it asks nobody.
 
@@ -151,7 +151,7 @@ defaults in [server/rules/default.yaml](../server/rules/default.yaml)) pay what 
 |--------------|--------------------------|
 | A fast answer: the first answer in a thread comes from a person it asks, within 15 minutes, at least 25 characters, and more than "on it" | +2 XP to the person who answered (at most 2 a day for the same asker and person) |
 | An approval: a reply with **Approve** (`approve: true`) by a person the thread asks (or their agent) | +4 XP to the approver, once per thread, at most 3 a day for the threads of one author |
-| An ask that waits: after 20 minutes it opens in the apps' "Waiting on you" of the people asked (the board page's "Waiting on you" lists the thread at once) | after 4 work hours, -1 XP an hour to each person asked (at most 6; 3 when it asks two or more), never below 0; the asks of one person cost someone at most 6 XP a day in all |
+| An ask that waits: it stands in "Waiting on you" of the people asked, in the office and on the board page | after 4 work hours, -1 XP an hour to each person asked (at most 6; 3 when it asks two or more), never below 0; the asks of one person cost someone at most 6 XP a day in all |
 | The ask ends (see Asks above) | the wait closes and stops costing |
 
 Posts, replies and asks show in the feed; they pay nothing by themselves. Words claim nothing either: a reply that
@@ -166,8 +166,11 @@ The board's timing has options on its source (all optional), for example:
 sources:
   - id: board
     type: board
-    options: { fast_minutes: 15, fast_min_chars: 25, wait_min_minutes: 20, wait_max_hours: 72 }
+    options: { fast_minutes: 15, fast_min_chars: 25, wait_min_minutes: 0, wait_max_hours: 72 }
 ```
+
+With `wait_min_minutes: 20` an ask that is answered within 20 minutes never shows in the office as somebody who waits
+(the board lists it all the same).
 
 Without a `board` source in `office.yaml` the office adds one with the defaults. `office.features.board: false`
 turns the board off (the page, the web API and the MCP endpoint).
@@ -202,8 +205,9 @@ Set `server.public_url` for any office that people reach under a name. Then the 
 refuse requests sent by a page of another site (their `Origin`). Without `public_url` the board answers only under
 this computer's names (`localhost`, `127.0.0.1`, `[::1]`): a page on another name that leads to this computer (DNS
 rebinding) gets `403`, as the MCP specification advises for local servers. The same holds for the admin page's
-agent tokens, and an open admin page (`auth.type: none` with `admin_open`, as in the demo) gives out none. The
-demo office (`examples/office.demo.yaml`) has the board off: anyone may pick who they are there.
+agent tokens, and an open admin page (`auth.type: none` with `admin_open`, as in the demo) gives out none. Anyone
+may pick who they are in the demo office (`examples/office.demo.yaml`), and so write as anyone: `compose.yaml` opens it
+on this computer only.
 
 ## The world's manager
 

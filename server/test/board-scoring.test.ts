@@ -76,9 +76,18 @@ test('an ask in the feed names the people it asks; asks from before they had tar
   await office.syncSource('board');
   assert.deepEqual(told, [], 'nobody hears of the old ask again');
   await b.post(as('bob'), { title: 'And the doors?', ask: ['alice'] });
-  assert.deepEqual(told.length, 1, 'a new one is told');
+  assert.deepEqual(told.map((id) => /(^|:)wait:/.test(id)).sort(), [false, true], 'a new one is told, and that somebody waits');
   assert.deepEqual(JSON.parse(String(kinds(office, 'ask')[1].targets)), ['alice']);
   stop();
+  office.close();
+});
+
+test('with wait_min_minutes a question counts as a wait only after so long', async () => {
+  const { office, clock } = testOffice({ sources: [{ id: 'board', type: 'board', privacy: 'members', options: { wait_min_minutes: 20 } }] }, '2026-12-02T10:00:00Z');
+  const b = new Board(office), t = await b.post(as('alice'), { title: 'Can you pick the date for the launch party?', ask: ['bob'] });
+  clock.set('2026-12-02T10:19:00Z'); await office.syncNow('board'); assert.equal(waitsOf(office, 'bob').length, 0, 'not before the rules\' minutes');
+  assert.deepEqual(b.list(as('bob'), 'waiting').threads.map((x) => x.id), [t.id], 'the board lists it at once');
+  clock.set('2026-12-02T10:20:00Z'); await office.syncNow('board'); assert.equal(waitsOf(office, 'bob').length, 1);
   office.close();
 });
 
@@ -403,18 +412,18 @@ test('an ask opens a wait, costs the person asked while it waits, and closes whe
 
   clock.set('2026-12-02T10:00:00Z');
   const t = await b.post(as('alice'), { title: 'Can you pick the date for the launch party?', body: 'Thursday or Friday next week.', ask: ['bob'] });
-  clock.set('2026-12-02T10:10:00Z');
-  await office.syncNow('board');
-  assert.equal(waitsOf(office, 'bob').length, 0, 'not before the rules\' minutes');
-  clock.set('2026-12-02T10:30:00Z');
-  await office.syncNow('board');
+  // at once: Alice's robot goes to Bob's desk when she has asked, and she may ping him (it costs him nothing yet)
   const w = waitsOf(office, 'bob');
   assert.equal(w.length, 1, 'Waiting on you');
+  clock.set('2026-12-02T10:30:00Z');
+  await office.syncNow('board');
+  assert.deepEqual(waitsOf(office, 'bob').map((x) => x.id), [w[0].id], 'the same one');
   assert.equal(w[0].from, 'alice');
   assert.deepEqual(w[0].to, ['bob']);
   assert.ok(w[0].reply, 'the apps can answer it from Waiting on you');
   assert.equal(w[0].reply.thread_url, `${BASE}/board/t/${t.id}`, 'with a link to the thread on the board page');
-  assert.equal(kinds(office, 'wait_opened').length, 1);
+  const news = (kind: string) => kinds(office, kind).map((e) => JSON.parse(String(e.data))).filter((d) => d.wait === `board:${t.id}`);
+  assert.equal(news('wait_opened').length, 1);
   assert.deepEqual(b.list(as('bob'), 'waiting').threads.map((x) => x.id), [t.id]);
 
   // after the grace hours of the work-hours clock, one point an hour (10:00 + 4 h grace, then 15:00 and 16:00)
@@ -427,9 +436,7 @@ test('an ask opens a wait, costs the person asked while it waits, and closes whe
   clock.set('2026-12-02T16:40:00Z');
   await b.reply(as('bob'), t.id, { body: 'Friday works best: the team is back from the offsite.' });
   assert.equal(waitsOf(office, 'bob').length, 0, 'answered');
-  const closed = kinds(office, 'wait_closed');
-  assert.equal(closed.length, 1);
-  assert.equal(JSON.parse(String(closed[0].data)).reason, 'answered');
+  assert.deepEqual(news('wait_closed').map((d) => d.reason), ['answered']);
   clock.set('2026-12-03T16:00:00Z');
   office.tick();
   assert.deepEqual(paid(office, 'bob', 'wait_penalty'), [-1, -1], 'no more once answered');

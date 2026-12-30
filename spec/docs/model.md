@@ -65,6 +65,23 @@ Being here is only being seen. It is not activity: `working` and `last_active_at
 and nothing is paid for it. Reading the feed without a live connection is not being here, because other programs do
 that all day.
 
+### A look from outside
+
+An office can also be made of what a public source says of people who never joined it, such as everybody who worked on a
+public repository. Its feed has `office.features.joined: false` (default true). They did not ask to be watched, and they
+do not know this office. So a client
+
+- says nothing about who is here, at work or away, and shows no mark for it. The state only says how somebody is drawn
+  (at the desk, or on a break), and that is play;
+- asks them nothing: no ping, no smack, no answer in their name. The subject of a wait has a `url`, where one can answer;
+- says of a wait when its subject was opened. Its `since` is that moment, because a public source seldom says when
+  somebody was asked;
+- says when somebody was last active only where `last_active_at` is there: when the source says that they did something
+  themselves.
+
+It goes well with `ranks: false` and `ambient_banter: false` (Scenes, Office flags). A server that knows its own people
+leaves it alone.
+
 ## Events
 
 Connectors turn source activity into normalized **events** (`post`, `reply`, `ask`, `answer`, `approved`,
@@ -97,6 +114,8 @@ card brags, pets' lines, greetings). A server can change that:
   about a long wait, a focus room, the shop). In the padel club, the soccer club and a classroom it also switches the
   world's life (practice on court 2, on the pitch or in the classroom's corners, talks and trips while people wait):
   false puts everyone where their presence says.
+  `ranks` (default true): false gives nobody a place: no podium and no order of who earned most, only what each one did.
+  `joined` (default true): false for a look from outside, below.
   `event_scenes` (default false): true stages events more: on an approval the reviewer walks to the author's desk
   for a high five (on changes requested, a talk there), a reply or a post is a visit to the person it answers, and a
   doc posted or a task created is a scene at the whiteboard.

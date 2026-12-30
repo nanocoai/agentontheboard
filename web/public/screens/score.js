@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // What work was worth: the receipt (what paid, what did not, and why), the week and who leads it, what pays how much, the levels;
 // and "Ask why", a question to the office about one's own score. The receipt of somebody else opens from their card.
+import { joined } from '../link/who.js'
 import { bdi, h, icon, line, move } from './dom.js'
 import { bust, face, hueOf } from './face.js'
 import { coin, ring } from './money.js'
 import { Panel } from './panel.js'
-import { bookOf, daily, ranking, rowsOf, stalls, streak, told, weekOf, worth } from './sums.js'
+import { bookOf, daily, ranking, ranks, rowsOf, stalls, streak, told, weekOf, worth } from './sums.js'
 import { inHouse, words } from './looks.js'
 import { DID, cap, clock, count, day, dayOf, did, few, list, num, signed, when } from './words.js'
 const DAYS = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }
@@ -39,8 +40,9 @@ export class Score extends Panel {
   total(name, n, coins) { return h('div', { key: name }, h('dt', name), h('dd', signed(n), coins && coin())) }
   // ---- the week: who did most
   week() {
-    const { s, link, folk } = this, { feed } = link, all = ranking(feed, link.now), l = all.filter(r => r.xp > 0), top = l.slice(0, 3), rest = l.slice(3), mine = all.find(r => r.id === link.me), best = l[0]?.xp || 1, why = r => { const k = [...r.kinds].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([rule, n]) => { const e = feed.office.rules?.earn?.find(q => q.id === rule); return `${num(n)} ${did(e?.on ?? rule, n)}` }); return k.length ? list(k) : '' }
-    if (!l.length) return [h('div.empty', { key: 'none' }, icon('crown'), h('b', 'Nobody has points this week yet'), h('span', 'The first one who finishes something stands on top.'), h('button.btn.dark', { onclick: () => { this.tab = 'how'; this.soon() } }, 'See what pays'))]
+    const { s, link, folk } = this, { feed } = link, order = ranks(feed), all = ranking(feed, link.now), l = all.filter(r => r.xp > 0), top = l.slice(0, 3), rest = l.slice(3), mine = all.find(r => r.id === link.me), best = l[0]?.xp || 1, why = r => { const k = [...r.kinds].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([rule, n]) => { const e = feed.office.rules?.earn?.find(q => q.id === rule); return `${num(n)} ${did(e?.on ?? rule, n)}` }); return k.length ? list(k) : '' }
+    if (!l.length) return [h('div.empty', { key: 'none' }, icon('crown'), h('b', order ? 'Nobody has points this week yet' : 'A quiet week'), h('span', order ? 'The first one who finishes something stands on top.' : 'Nothing was finished in the last seven days.'), h('button.btn.dark', { onclick: () => { this.tab = 'how'; this.soon() } }, 'See what pays'))]
+    if (!order) return [h('p.faint.small', { key: 'span' }, `${joined(feed) ? 'What people did in' : 'What is public of'} the last seven days, the newest first. Nobody has a place here.`), h('ul.fillers', { key: 'did' }, l.map(r => ({ r, t: Math.max(...rowsOf(feed, r.id).map(q => Date.parse(q.at) || 0)) })).sort((a, b) => b.t - a.t).map(({ r }) => { const p = folk.of(r.id); return h('li', { key: r.id }, h('button.filler', { class: r.id === link.me ? 'me' : '', onclick: () => s.show('person', { id: r.id }) }, face(p, { size: 's' }), h('span.main', h('b', folk.say(p, true)), h('small', why(r))), h('b.num', signed(r.xp)))) }))]
     return [h('ol.podium', { key: 'podium', class: `of-${top.length}` }, top.map((r, i) => { const p = folk.of(r.id); return h('li', { key: r.id, class: `p${i + 1}`, style: { '--hue': hueOf(p) } }, h('button', { 'aria-label': `Place ${r.place}: ${folk.name(p, true)}, ${count(r.xp, 'point')}`, onclick: () => s.show('person', { id: r.id }) }, i === 0 && h('span.crown', icon('crown')), bust(p, { mood: i ? 'happy' : 'joy' }), h('span.stair', h('b', num(r.place)), h('bdi', folk.name(p, r.id === link.me)), h('small', num(r.xp))))) })),
       h('p.faint.small', { key: 'span' }, 'Points of the last seven days. It never starts at zero on a Monday.'),
       rest.length > 0 && h('ul.fillers.board', { key: 'rest' }, rest.map(r => { const p = folk.of(r.id); return h('li', { key: r.id }, h('button.filler', { class: r.id === link.me ? 'me' : '', onclick: () => s.show('person', { id: r.id }) }, h('b.place', num(r.place)), face(p, { size: 's' }), h('span.main', h('b', folk.say(p, true)), h('span.bar', h('i', { style: { transform: `scaleX(${Math.max(0.02, r.xp / best)})`, background: hueOf(p) } })), h('small', why(r))), h('b.num', num(r.xp)))) })),

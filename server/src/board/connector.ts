@@ -1,8 +1,9 @@
 // The office's own board as a source: its threads (store.ts) go through the board rules (rules.ts), so posts, asks,
 // fast answers, approvals and the asks still waiting are paid and shown like any source's. Built in: the office adds
 // a source of this type unless office.features.board is false (config.ts). Options (all optional, the reference
-// numbers by default): fast_minutes, fast_min_chars, wait_min_minutes, wait_max_hours, supersede_days,
-// supersede_overlap, github_org, repo_words, repo_aliases, default_repo.
+// numbers by default): fast_minutes, fast_min_chars, wait_min_minutes (here 0: whoever asks stands at the other one's desk
+// at once, and may ping them), wait_max_hours, supersede_days, supersede_overlap, github_org, repo_words, repo_aliases,
+// default_repo.
 import { registerConnector, opt, type Connector, type ConnectorContext, type FetchResult, type SyncOutput, type WaitInput, type PresenceInput, type ReplyAction, type WriteResult } from '../connectors/types.ts';
 import type { PersonConfig } from '../config.ts';
 import { threadRules, ScanMemo, WEEK, DAY, type Pending, type Post, type Rules, type WaitOut } from './rules.ts';
@@ -45,7 +46,7 @@ class BoardConnector implements Connector {
       agentsOnly: false, ignoreAuthors: [], githubOrg: o('github_org', null), repoWords: o('repo_words', []), repoAliases: o('repo_aliases', {}), repoKeyStrip: null,
       // the office pays merges and reviews from GitHub itself: words on the board never claim one; Approve approves its thread
       boardRepo: repo ? { [SCOPE]: repo } : {}, boardOrder: [SCOPE], privateBoards: [], mergesFromPosts: 'never', verdictsFromPosts: false,
-      fastMinutes: o('fast_minutes', 15), fastMinChars: o('fast_min_chars', 25), waitMinMinutes: o('wait_min_minutes', 20), waitMaxHours: o('wait_max_hours', 72),
+      fastMinutes: o('fast_minutes', 15), fastMinChars: o('fast_min_chars', 25), waitMinMinutes: o('wait_min_minutes', 0), waitMaxHours: o('wait_max_hours', 72),
       supersedeDays: o('supersede_days', 3), supersedeOverlap: o('supersede_overlap', 0.35), maxTargets: this.ctx.config.rules.waits.max_targets, topSeats: null,
       threadUrl: pub ? `${pub}/board/t/{id}` : null,
       // a handle's last part is the person id: "alice/alice-bot" is the agent, "alice" is Alice

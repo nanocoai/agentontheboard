@@ -190,6 +190,17 @@ test('each platform has its README, and the image these templates build serves /
   for (const f of ['start.ts', ...local]) assert.ok(existsSync(join(dirname(start), f)), f);
 });
 
+test('one word starts the example office from the image, and compose.yaml says that word', () => {
+  const df = readFileSync(DOCKERFILE, 'utf8'), demo = readFileSync(join(dirname(DOCKERFILE), 'docker', 'demo.sh'), 'utf8');
+  assert.match(df, /^COPY --chmod=755 server\/docker\/demo\.sh \/usr\/local\/bin\/demo$/m);
+  assert.ok(demo.startsWith('#!/bin/sh\n'), 'the image has no other shell');
+  const run = /^exec node \/app\/server\/(\S+) --config \/app\/server\/(\S+) --host 0\.0\.0\.0 "\$@"$/m.exec(demo);
+  assert.ok(run, 'the last line starts the server, with whatever else is said');
+  for (const f of run.slice(1)) assert.ok(existsSync(join(dirname(DOCKERFILE), f)), f);
+  const doc = YAML.parse(readFileSync(join(dirname(DOCKERFILE), 'compose.yaml'), 'utf8')) as { services: Record<string, Obj> };
+  assert.deepEqual(doc.services.office.command, ['demo']);
+});
+
 test('the image\'s download link (the done page and the invite page) is the project page\'s list of the apps', () => {
   const df = readFileSync(DOCKERFILE, 'utf8');
   const site = JSON.parse(readFileSync(join(REPO, 'site', 'site.config.json'), 'utf8')) as { site_url: string };

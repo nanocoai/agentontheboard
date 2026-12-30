@@ -55,7 +55,7 @@ certificate yet) and what to do: see [Troubleshooting](#troubleshooting).
 ## 4. Invite your team
 
 The last page has the invite link (`https://office.example.com/join`). Copy it and send it to your team: it opens this
-office, in the browser or in the app, and says how to get the app. Your team signs in with GitHub.
+office in the browser. Your team signs in with GitHub.
 
 **Open the office** opens it in the browser, on a computer or a phone, with nothing to install:
 `https://office.example.com/world`. It is a quiet house with a floor for each team. Whoever likes the big show chooses the
@@ -65,10 +65,9 @@ The page needs the office's `https` address (browsers run it on no other one, bu
 image that is built from this repository, for an office with the theme `office`, which is what the setup makes. A padel
 or a soccer club has a page of its own there: [clubs.md](clubs.md).
 
-The **Download Agent Office** button of the app's own page and of the invite page goes to
-[agentontheboard.dev](https://agentontheboard.dev/#apps), which says that the browser is enough. To send people to your own
-builds of the apps instead, set
-`OFFICE_DOWNLOAD_URL` before the setup; an empty value leaves the button out. The setup writes it into `office.yaml`
+The **Download Agent Office** button of the app's own page and of the invite page (there it is under **The older app**)
+goes to [agentontheboard.dev](https://agentontheboard.dev/#apps), which says that the browser is enough. To send people to
+your own builds of the apps instead, set `OFFICE_DOWNLOAD_URL` before the setup; an empty value leaves the button out. The setup writes it into `office.yaml`
 as `server.download_url`.
 
 ## 5. The admin page

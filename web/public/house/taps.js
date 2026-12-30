@@ -28,7 +28,7 @@ export class Taps extends Smacks {
     for (const wait of [0, 0.36]) this.after(wait, () => r?.play?.('poke', { loop: false, then: p.you ? 'idle' : p.clip, again: true, speed: 1.7, fade: 0.06 }))
     return new Promise(done => this.after(0.17, () => {
       noise?.nudge?.(b); for (const wait of [0, 0.36]) this.after(wait, () => { o?.hop?.(0.34); this.shake(q, 0.12, 0.3); if (this.seen(q)) bits?.burst({ at: { x: b.x + (a.x - b.x) * 0.3, y: b.y + 1.15, z: b.z + (a.z - b.z) * 0.3 }, kind: 'spark', n: 6, fast: 0.9, up: 0.9, long: 0.45 }) })
-      o?.feel?.('surprised', 1.1); if (q.you) game.rest = 0; this.after(0.5, () => { this.faces(q, p, 3.2); this.round(q, p, 3.2); if (q.you) names?.say(p, HELLO[this.k++ % HELLO.length], { tone: 'calm', long: 3.4 }); else names?.say(q, SORRY[this.k++ % SORRY.length], { tone: 'calm', long: 3 }) }); this.after(1.2, () => o?.feel?.('happy', 2.4)); this.after(0.7, () => { this.faces(p, q, 2.6); this.round(p, q, 2.8) }); done(true)
+      o?.feel?.('surprised', 1.1); if (q.you) game.rest = 0; this.after(0.5, () => { this.faces(q, p, 3.2); this.round(q, p, 3.2); if (q.you) names?.jokes(p, HELLO[this.k++ % HELLO.length], { tone: 'calm', long: 3.4 }); else names?.jokes(q, SORRY[this.k++ % SORRY.length], { tone: 'calm', long: 3 }) }); this.after(1.2, () => o?.feel?.('happy', 2.4)); this.after(0.7, () => { this.faces(p, q, 2.6); this.round(p, q, 2.8) }); done(true)
     }))
   }
   tap(p, q, o) { super.tap(p, q, o); return new Promise(done => this.after(0.57, () => done(true))) }
@@ -38,10 +38,10 @@ export class Taps extends Smacks {
     this.faces(q, p, 3.4); this.shake(q, 0.5, 0.75); this.after(0.3, () => this.round(q, p, 3.6)); if (seen) { bits?.burst({ at: { x: at.x, y: at.y + 1.5, z: at.z }, kind: 'star', n: 12, fast: 2.7, up: 1.2, long: 0.8 }); if (p.you || q.you) this.kick = calm() ? 0 : 1 }
     // whoever is near looks what that was: the nearest first
     const near = people.all.filter(o => o !== q && o !== p && !o.you && o.robot && !o.trip && Math.round(o.floor) === (q.you ? this.stage.game.me.floor : Math.round(q.floor)) && !['offline', 'away'].includes(o.state)).map(o => [hypot(o.at.x - at.x, o.at.z - at.z), o]).filter(([l]) => l < SEES).sort((a, b) => a[0] - b[0]); if (!seen) near.length = 0
-    near.forEach(([l, o], i) => this.after(0.12 + l * 0.05, () => { this.faces(o, q, 2.6 + (i % 3) * 0.4); o.robot?.feel('surprised', 0.9); this.after(0.9, () => o.robot?.feel('joy', 2)); if (i === 1 || i === 4) this.after(0.5 + i * 0.1, () => names?.say(o, AROUND[this.k++ % AROUND.length], { tone: 'joy', long: 1.8 })) }))
+    near.forEach(([l, o], i) => this.after(0.12 + l * 0.05, () => { this.faces(o, q, 2.6 + (i % 3) * 0.4); o.robot?.feel('surprised', 0.9); this.after(0.9, () => o.robot?.feel('joy', 2)); if (i === 1 || i === 4) this.after(0.5 + i * 0.1, () => names?.jokes(o, AROUND[this.k++ % AROUND.length], { tone: 'joy', long: 1.8 })) }))
     // and then it is funny
     this.after(0.95, () => { this.faces(p, q, 2.8); this.round(p, q, 3); this.body(p)?.feel?.('joy', 3) })
-    this.after(d.pancake ? d.pancake + 0.5 : 1.15, () => { this.laughs(q, 3); if (q.you) return; r?.play?.('cheer', { loop: false, then: q.clip, again: true, speed: 1.25 }); names?.say(q, this.answer(d), { tone: 'joy', long: 2.6 }) })
+    this.after(d.pancake ? d.pancake + 0.5 : 1.15, () => { this.laughs(q, 3); if (q.you) return; r?.play?.('cheer', { loop: false, then: q.clip, again: true, speed: 1.25 }); names?.jokes(q, this.answer(d), { tone: 'joy', long: 2.6 }) })
   }
   // how a robot is turned besides the way it stands: it shakes itself, less and less, and it turns round to somebody (who sits only a little)
   twist(q, more) { const r = this.body(q); if (!r?.group) return; let w = this.shaken.find(w => w.r === r); if (!w) this.shaken.push(w = { r, now: null, turn: r.group.rotation.y, l: [] }); w.l.push({ t: 0, ...more }) }

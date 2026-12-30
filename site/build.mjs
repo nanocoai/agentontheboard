@@ -43,7 +43,7 @@ const WEB = process.env.OFFICE_WEB || join(HERE, '..', 'web');   // the office: 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
-const SWITCHES = ['listed', 'worlds_open', 'hosting', 'clubs_by_address', 'curl'], WORDS = ['_fill_at_launch', 'site_url', 'made_by', 'repo', 'branch', 'railway_template', 'worlds_hub', 'sign_in'];
+const SWITCHES = ['listed', 'worlds_open', 'hosting', 'clubs_by_address', 'curl'], WORDS = ['_fill_at_launch', 'site_url', 'made_by', 'repo', 'branch', 'railway_template', 'server_image', 'worlds_hub', 'sign_in'];
 const PREVIEW = { listed: true, worlds_open: true, hosting: true };
 function readConfig(raw) {
   const url = (v, key) => {
@@ -55,9 +55,10 @@ function readConfig(raw) {
   const madeBy = { name: String(raw.made_by?.name || '').trim(), url: url(raw.made_by?.url, 'made_by.url') };
   if (!madeBy.name) madeBy.url = '';   // the credit shows only with both a name and an address
   const cfg = { site_url: url(raw.site_url, 'site_url'), repo: url(raw.repo, 'repo'), branch: String(raw.branch || 'main'), made_by: madeBy,
-    railway_template: url(raw.railway_template, 'railway_template'), worlds_hub: url(raw.worlds_hub, 'worlds_hub'), sign_in: String(raw.sign_in || 'Google').trim() };
+    railway_template: url(raw.railway_template, 'railway_template'), worlds_hub: url(raw.worlds_hub, 'worlds_hub'), sign_in: String(raw.sign_in || 'Google').trim(), server_image: String(raw.server_image || '').trim() };
   for (const key of SWITCHES) cfg[key] = raw[key] === true;
   if (!cfg.repo) throw new Error('site.config.json: repo is empty: every way to an office leads to it');
+  if (cfg.server_image && !/^[a-z0-9.-]+\.[a-z]+(\/[a-z0-9]+([._-][a-z0-9]+)*)+$/.test(cfg.server_image)) throw new Error('site.config.json: server_image must be the name of an image, like ghcr.io/owner/name, or empty');
   if (cfg.worlds_open && !cfg.worlds_hub) throw new Error('site.config.json: "worlds_open" is true, but worlds_hub is empty: "Create your office" leads there');
   return cfg;
 }
@@ -93,6 +94,8 @@ function values(cfg, page, preview) {
       spec: `${cfg.repo}/tree/${cfg.branch}/spec`, credits: doc('web/CREDITS.md'), license: doc('LICENSE'),
       create: `${cfg.worlds_hub}/new`, office_domain: cfg.worlds_hub ? new URL(cfg.worlds_hub).host.replace(/^app\./, '') : '', world_table: `${cfg.worlds_hub}/api/world-table`,
     },
+    run_line: runLine(cfg.server_image),
+    office_host: new URL(cfg.site_url || 'https://agentontheboard.dev').host,
     v: { css: hashOf(join(SRC, 'style.css')), js: hashOf(join(SRC, 'site.js')), terminal: hashOf(join(SRC, 'terminal.js')) },
     og_image: cfg.site_url ? `${cfg.site_url}/media/og.jpg` : '',
     noindex: cfg.site_url && cfg.listed ? '' : '1',
@@ -108,6 +111,9 @@ function values(cfg, page, preview) {
     deploy_buttons: deployButtons(cfg, doc),
   };
 }
+
+// The example office from the server's image, in one line (server/docker/demo.sh). Only this computer can open it: everybody may be anybody in it.
+const runLine = (image) => image ? `docker run --rm -p 127.0.0.1:8480:8080 ${image} demo` : '';
 
 // What search engines and other machines read about the office (schema.org), in the head of the first page.
 function aboutIt({ site_url, repo, made_by }) {
@@ -266,9 +272,13 @@ async function tower(cfg, dist) {
   const id = lay(files, join(dist, 'tower'));
   const html = page(readFileSync(join(WEB, 'public', 'index.html'), 'utf8'), {
     look: 'house', open: cfg.worlds_open, files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/house/`, image: cfg.site_url && `${cfg.site_url}/media/${DEMO_PICTURE}`, listed: Boolean(cfg.site_url && cfg.listed) });
-  for (const at of ['house', 'tower']) { mkdirSync(join(dist, at), { recursive: true }); writeFileSync(join(dist, at, 'index.html'), html); }
+  // and any public repository as an office (web/demo/repo.js), at its own address: see REPO
+  const repo = page(readFileSync(join(WEB, 'public', 'index.html'), 'utf8'), { repo: true, open: cfg.worlds_open, files: `/tower/${id}/`, image: cfg.site_url && `${cfg.site_url}/media/${DEMO_PICTURE}` });
+  for (const [at, text] of [['house', html], ['tower', html], ['repo', repo]]) { mkdirSync(join(dist, at), { recursive: true }); writeFileSync(join(dist, at, 'index.html'), text); }
   return id;
 }
+// agentontheboard.dev/<owner>/<repo>, and whatever stands behind that on GitHub: its address with our name in it. Not what is ours
+const OURS = 'house|tower|clubs|padel|soccer|repo|start|media', REPO = `/:owner((?!(?:${OURS})/)[A-Za-z0-9][A-Za-z0-9-]{0,38})/:repo([\\w.-]{1,100})`, IS_REPO = new RegExp(`^/(?!(?:${OURS})/)[A-Za-z0-9][A-Za-z0-9-]{0,38}/[\\w.-]{1,100}(?:/.*)?$`);
 const PACKED = /\.bin$/;
 
 // Puts files ([name, bytes], sorted by name) into a folder of `into` that is named after what is in them. Returns its name.
@@ -314,7 +324,7 @@ function hostRules(dist, builds, curl) {
     ...(curl && { routes: [{ src: '^/$', has: [{ type: 'header', key: 'user-agent', value: TOOLS }], dest: '/office.txt' }] }),
     headers: all.flatMap(([at]) => [{ source: `/${at}/:build([0-9a-f]{10})/(.*)`, headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       { source: `/${at}/(.*)\\.bin`, headers: [{ key: 'Content-Encoding', value: 'br' }] }]),
-    rewrites: all.map(([at, id]) => ({ source: `/${at}/:build([0-9a-f]{10})/:path*`, destination: `/${at}/${id}/:path*` })),
+    rewrites: all.map(([at, id]) => ({ source: `/${at}/:build([0-9a-f]{10})/:path*`, destination: `/${at}/${id}/:path*` })).concat(builds.tower ? [{ source: REPO, destination: '/repo/index.html' }, { source: `${REPO}/:rest(.*)`, destination: '/repo/index.html' }] : []),
   }, null, 2)}\n`);
 }
 
@@ -379,8 +389,10 @@ function serve(dist, port, curl) {
   createServer((req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/' && curl && new RegExp(`^${TOOLS}$`).test(req.headers['user-agent'])) path = '/office.txt';   // as the host does (hostRules)
+    const asked = path;
     if (path.endsWith('/')) path += 'index.html';
-    const file = normalize(join(dist, path));
+    let file = normalize(join(dist, path));
+    if (!existsSync(file) && IS_REPO.test(asked) && existsSync(join(dist, 'repo'))) file = join(dist, 'repo', 'index.html');   // as the host does, too
     if (!file.startsWith(dist + sep) || !existsSync(file) || !statSync(file).isFile()) {
       res.writeHead(404, { 'content-type': TYPES['.html'] });
       return res.end(readFileSync(join(dist, '404.html')));

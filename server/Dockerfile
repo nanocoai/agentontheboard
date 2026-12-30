@@ -6,6 +6,8 @@
 #   docker build -f server/Dockerfile -t agent-office-server .
 # With no office.yaml the server starts in setup mode and prints a setup link with a code (docs/self-hosting.md):
 #   docker run -p 8080:8080 -v office-data:/data agent-office-server
+# To look around first, in an office with made-up people (docker/demo.sh):
+#   docker run --rm -p 127.0.0.1:8480:8080 agent-office-server demo
 # Or run it with your own office.yaml:
 #   docker run -p 8080:8080 -v ./office.yaml:/config/office.yaml:ro -v office-data:/data \
 #     -e GITHUB_TOKEN -e OFFICE_CONFIG=/config/office.yaml agent-office-server
@@ -84,6 +86,7 @@ COPY --from=deps /app/server/node_modules ./node_modules
 COPY server/package.json server/LICENSE server/DEPENDENCIES.md ./
 COPY server/src ./src
 COPY server/docker/start.ts server/docker/chown-tree.ts ./docker/
+COPY --chmod=755 server/docker/demo.sh /usr/local/bin/demo
 COPY server/rules ./rules
 COPY server/catalog ./catalog
 COPY server/schema ./schema

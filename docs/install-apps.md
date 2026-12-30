@@ -54,8 +54,9 @@ these addresses always give the newest release (pre-releases do not count):
 
 ## Words for an office's invite page (`/join`)
 
-Shorter, under "Download Agent Office". The page can show only the visitor's system (from the browser's
-`navigator.userAgentData.platform` or `navigator.userAgent`), or both lines.
+Shorter, under "Download Agent Office" (in an office that opens in the browser it is under "The older app"). The page can
+show only the visitor's system (from the browser's `navigator.userAgentData.platform` or `navigator.userAgent`), or both
+lines.
 
 > **Mac, the first time**: if your Mac says it cannot check Agent Office, open System Settings, then Privacy &
 > Security, and choose **Open Anyway**. (On macOS 14: right-click the app and choose **Open**.)

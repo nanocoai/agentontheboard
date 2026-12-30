@@ -4,6 +4,7 @@
 // gives it back to the one that has not been seen for the longest time.
 import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
+import { crowd, joined } from '../link/who.js'
 import { lookOf } from './plan.js'
 const W = 1024, H = 512, K = phone ? 0.5 : 1, { max, min, round } = Math, SANS = '"Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Roboto, system-ui, sans-serif'
 // where each of them lies on a picture: [left, top, wide, high] as parts of it. sign, band, week: the order that paint.js asks for
@@ -48,6 +49,6 @@ export class Words {
 const day = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en', { weekday: 'narrow', timeZone: 'UTC' })
 /** What the boards of a floor say: only what the feed knows. */
 export function told(feed, floor) {
-  const ids = floor.seats.filter(Boolean), points = ids.reduce((s, id) => s + (feed.scores?.[id]?.week ?? 0), 0), busy = ids.filter(id => feed.presence?.[id]?.state === 'working').length, week = (feed.team?.daily ?? []).slice(-7), done = d => (d.messages ?? 0) + (d.approvals ?? 0) + (d.merges ?? 0) + (d.asks ?? 0)
-  return { number: floor.f + 1, name: floor.name, sign: lookOf(floor).sign, week: { a: points < 1e5 ? round(points).toLocaleString('en') : points.toLocaleString('en', { notation: 'compact', maximumFractionDigits: 1 }), an: 'points', b: busy, bn: ids.length ? `of ${ids.length} at work` : 'nobody here yet', line: feed.team?.totals ? (n => `${n.toLocaleString('en')} ${n === 1 ? 'merge' : 'merges'} in the whole office`)(feed.team.totals.merges ?? 0) : 'A new week', bars: week.length ? week.map(done) : [0, 0, 0, 0, 0, 0, 0], days: week.map(d => day(d.date)) } }
+  const ids = floor.seats.filter(Boolean), points = ids.reduce((s, id) => s + (feed.scores?.[id]?.week ?? 0), 0), here = joined(feed), busy = ids.filter(id => feed.presence?.[id]?.state === 'working').length, [folk, are] = here ? [] : crowd(feed.people.filter(p => ids.includes(p.id))), week = (feed.team?.daily ?? []).slice(-7), done = d => (d.messages ?? 0) + (d.approvals ?? 0) + (d.merges ?? 0) + (d.asks ?? 0)
+  return { number: floor.f + 1, name: floor.name, sign: lookOf(floor).sign, week: { a: points < 1e5 ? round(points).toLocaleString('en') : points.toLocaleString('en', { notation: 'compact', maximumFractionDigits: 1 }), an: 'points', b: here ? busy : folk, bn: !here ? are : ids.length ? `of ${ids.length} at work` : 'nobody here yet', line: !here ? 'From what is public' : feed.team?.totals ? (n => `${n.toLocaleString('en')} ${n === 1 ? 'merge' : 'merges'} in the whole office`)(feed.team.totals.merges ?? 0) : 'A new week', bars: week.length ? week.map(done) : [0, 0, 0, 0, 0, 0, 0], days: week.map(d => day(d.date)) } }
 }

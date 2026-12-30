@@ -7,7 +7,7 @@
 // life.drone … Nothing in here knows what a purchase is.
 import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
-import { ranking } from '../screens/sums.js'
+import { ranking, ranks } from '../screens/sums.js'
 import { FH, SLIDE, bridgeAngle, gateAngle } from './plan.js'
 import { PLATES } from './prints.js'
 const { sin, cos, PI, abs, max, min, exp, hypot, atan2, acos, floor, round, sqrt } = Math, TAU = PI * 2, Y = new T.Vector3(0, 1, 0), X = new T.Vector3(1, 0, 0), Z = new T.Vector3(0, 0, 1), V = new T.Vector3(), W = new T.Vector3(), Q = new T.Quaternion(), QA = new T.Quaternion(), QB = new T.Quaternion(), clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, soft = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t) }, near = (dt, fast) => 1 - exp(-dt * fast), die = n => { const x = sin(n * 127.1 + 11.7) * 43758.5453; return x - floor(x) }
@@ -143,7 +143,7 @@ export class Alive {
     // my coins on seven wires, ones below. Beads that count are pushed to the left
     const coins = max(0, round(link?.coins ?? 0)); L.beads ??= new Float32Array(a.wires * a.beads); const step = 0.098, all = s.point(a.x, a.y, a.z, V).distanceTo(this.camera.position) < (phone ? 9 : 17), S = sin(a.turn), C = cos(a.turn); if (all) for (let i = 0; i < a.wires; i++) { const n = floor(coins / 10 ** (a.wires - 1 - i)) % 10, y = a.y + a.top - i * a.step; for (let j = 0; j < a.beads; j++) { const o = i * a.beads + j, to = j < n ? 1 : 0; L.beads[o] += (to - L.beads[o]) * near(dt, 7 + j * 0.5); const left = -a.w / 2 + 0.05 + j * step, right = a.w / 2 - 0.05 - (a.beads - 1 - j) * step, x = mix(right, left, L.beads[o]); this.put(s, 'bead', a.x + x * C, y, a.z - x * S, a.turn, null, { dye: BEADS[i % 7] }) } }
     // the open boxes belong to the best of the week: a pile of coins for what each of them earned
-    if (feed && (L.feed !== feed.cursor || !L.best)) { L.feed = feed.cursor; const l = ranking(feed, link.now).filter(r => r.xp > 0).slice(0, 6), most = l[0]?.xp || 1; L.best = l.map(r => ({ name: r.name, xp: r.xp, n: clamp(round(r.xp / most * 9), 1, 9) })) }
+    if (feed && (L.feed !== feed.cursor || !L.best)) { L.feed = feed.cursor; const l = !ranks(feed) ? [] : ranking(feed, link.now).filter(r => r.xp > 0).slice(0, 6), most = l[0]?.xp || 1; L.best = l.map(r => ({ name: r.name, xp: r.xp, n: clamp(round(r.xp / most * 9), 1, 9) })) }
     s.shelves.forEach((q, i) => { const b = L.best?.[i]; if (!b || q.at.distanceTo(this.camera.position) > (phone ? 8 : 14)) return; const { x, y, z, turn } = q.s, S = sin(turn), C = cos(turn); for (let j = 0; j < b.n; j++) { const u = (j % 3 - 1) * 0.115 + (floor(j / 3) & 1 ? 0.03 : -0.02), w = 0.09 - floor(j / 3) * 0.105; this.put(s, 'stack', x + u * C + w * S, y, z - u * S + w * C, turn + j) } tag(this, s, b, x, y, z, turn) })
   }
 }

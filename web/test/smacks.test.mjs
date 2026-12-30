@@ -14,7 +14,7 @@ const robot = () => { const did = [], held = []; return { did, held, group: { ro
 function office({ late = true, smack = true } = {}) {
   const said = [], heard = [], props = Object.fromEntries(Object.keys(DOES).map(k => [k, {}])), me = { pos: at(0, 0), turn: 1, mode: 'sit', busy: 0, robot: robot() }, ben = { soul: { id: 'ben' }, worn: { smack: 'smack-pan' }, at: at(1, 0.5), robot: robot(), clip: 'talk' }, mine = { you: true, robot: me.robot, at: me.pos }
   const stage = { kit: { props, thing: n => ({ name: n, visible: true, quaternion: { fromArray(q) { this.is = q } }, scale: { x: 1, setScalar(v) { this.x = v } } }) }, people: { mine, staff: { queue: [{ p: ben, waits: [{ cost: { late } }] }] } }, game: { me, mode: 'me' }, launch: { film: false, state: 'ground' }, link: { has: f => f === 'smack' && smack },
-    office: { busy: false, worn: () => ({ smack: 'smack-anvil' }) }, names: { say: (p, t) => said.push([p.soul?.id ?? 'me', t]), top: () => at(0, 0) }, noise: { smack: w => heard.push(w) }, bits: { burst() {}, trail() {} } }
+    office: { busy: false, worn: () => ({ smack: 'smack-anvil' }) }, names: { say: (p, t) => said.push([p.soul?.id ?? 'me', t]), jokes(...l) { this.say(...l) }, top: () => at(0, 0) }, noise: { smack: w => heard.push(w) }, bits: { burst() {}, trail() {} } }
   const smacks = new Smacks(stage), run = s => { for (let i = 0; i < s * 20; i++) smacks.update(0.05) }; return { stage, smacks, run, said, heard, me, ben, mine }
 }
 

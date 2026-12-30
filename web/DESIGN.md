@@ -223,6 +223,25 @@ work on are in `demo/folk.js`.
   leaves the story and the life out, for pictures, and `?peek` gives the office to the console (`demoOffice`).
 - `test/demo.test.mjs` holds it against `spec/v0/feed.schema.json` and plays every way through the story.
 
+### A public repository as an office (`demo/github.js`, `repo-office.js`, `repo.js`)
+
+The same office with real people: `/<owner>/<repo>` on the web site, `/repo/?repo=<owner>/<repo>` on the page server above. `github.js` asks GitHub
+four questions (what it is, the last hundred commits, the open pull requests, what happened lately) and its search a fifth (the last
+hundred merged pull requests), and makes people, deeds and waits of them; `repo-office.js` makes the office. `?as=<login>` is "I am one of them", `?calm` and `?peek` (`repoOffice`) are as above.
+
+These people did not ask for a robot. So:
+
+- Whatever is said of somebody is on GitHub: a title, a time, who asked whom. No invented word, no answer, no "last seen" that nobody knows.
+- A merge belongs to whoever wrote it, never to whoever pressed the button. Where GitHub does not say who that is, it belongs to nobody.
+- They are not in here (`features.joined` is false): no word about who is here, at work or away, and no dot for it. Who worked on it in the
+  last week types, the others have a break: that is play, and the card says when somebody was last active on GitHub, if it is known.
+- Their robots say nothing (`features.ambient_banter` is false): a joke in the mouth of a real person is an invented word, too.
+- A bot is a bot. Somebody is an AI agent only when a commit is signed with the name and the address that this agent uses.
+- Nobody gets a rank (`features.ranks` is false: no podium, no "Place 3"), and nobody loses a point because somebody waits for them. The floors say when ("This week", "Before that"), never who counts more.
+- They cannot be pinged: the card of a wait has the way to the pull request instead. What the robots wear is play, by lot, and only friendly things.
+- Nothing is saved but the answers of GitHub, for an hour at most, in the visitor's own tab. While the page is open it asks for news every four minutes. No search engine lists the page.
+- `test/repo.test.mjs` holds all of this, with made-up people only.
+
 ## The line to the office (`public/link/link.js`)
 
     link.feed                       the newest snapshot (spec/v0/feed.schema.json), always whole: people, presence, events, waits,

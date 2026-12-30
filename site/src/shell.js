@@ -105,6 +105,25 @@ export class Shell {
   }
 }
 
+// 'owner/repo' from what somebody typed or pasted, a name or an address of GitHub; null when there is none in it. And where it is an office.
+// (Both as in web/demo/github.js: site/test holds the two together)
+export function repoIn(text) {
+  let t = String(text ?? '').trim().replace(/^git@github\.com:/i, '').replace(/^(?:https?:\/\/)?(?:www\.)?github\.com\//i, '').replace(/^\/+/, '');
+  if (/^https?:/i.test(t)) return null;
+  t = t.split(/[?#]/)[0]; const [owner, repo = ''] = t.split('/'), name = repo.replace(/\.git$/i, '');
+  return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(owner) && /^[\w.-]{1,100}$/.test(name) && !/^\.+$/.test(name) ? `${owner}/${name}` : null;
+}
+
+export const wayTo = (name) => /^(?:house|tower|clubs|padel|soccer|repo|start|media)\//i.test(name) ? `/repo/?repo=${name}` : `/${name}`;
+
+// Which repository somebody means. An address of GitHub always is one; what belongs to an option ("-b fix/it") is none. A bare "a/b" can be
+// something else: a path, or two words
+const VALUE = /^(?:-[bocju]|--(?:branch|origin|depth|config|jobs|template|reference))$/, NONE = /^(?:\d+\/\d+|(?:and|n|w|he|she|his|they|it|yes|on|tcp|i|ci|a|client|input|read)\/(?:or|a|o|she|he|her|hers|him|them|theirs?|its|no|off|ip|cd|b|server|output|write)|[\w.-]+\/[\w.-]+\.(?:html?|css|[jt]sx|ts|json|ya?ml|toml|md|txt|py|rb|go|rs|java|sh|lock|png|jpe?g|svg)|(?:src|lib|docs?|tests?|bin|dist|build|app|public|scripts?|packages|node_modules)\/.*)$/i;
+export function repoOf(words, bare = false) {
+  const plain = words.filter((w, i) => !w.startsWith('-') && !VALUE.test(words[i - 1] ?? '') && !/^[/~.]/.test(w) && !(bare && NONE.test(w)));
+  return [plain.find((w) => /github\.com[/:]/i.test(w) && repoIn(w)), plain.find((w) => repoIn(w))].map(repoIn).find(Boolean) ?? null;
+}
+
 // how many letters are different (only small words, only "one letter off" counts)
 function far(a, b) {
   if (Math.abs(a.length - b.length) > 1) return 9;
@@ -115,6 +134,12 @@ function far(a, b) {
 
 // In this order: the first that fits answers.
 const COMMANDS = [
+  // any public repository, as an office (web/demo/repo.js)
+  [/^(?:(?:open|git clone|gh repo (?:clone|view)) .*\S\/\S.*|\S+\/\S+)$/, function (_, typed) {
+    const words = typed.split(' '), to = repoOf(words, words.length === 1);
+    if (to && / clone /.test(typed) && /\/agentontheboard$/i.test(to)) return null; // (our own one has an answer of its own)
+    return to && { say: [['', `${to}, as an office. Its people are robots now:`]], open: wayTo(to) };
+  }],
   // the story
   [/^git push(.*)$/, function ([, how]) {
     this.seen.add('push');
@@ -166,7 +191,7 @@ const COMMANDS = [
   [/^git rebase.*$/, function () { return { say: [['good', 'Successfully rebased.'], ['', 'Do not move. Do not touch anything.']] }; }],
   [/^git (checkout|switch).*$/, function () { return { say: [['', 'Switched to a new branch. It has a nice view.']], scene: { do: 'floor', floor: this.floors } }; }],
   [/^git reset.*$/, function () { return { say: [['', 'HEAD is now at your desk.']], scene: { do: 'me' } }; }],
-  [/^git clone.*$/, function () { return { say: [['', 'That one is real. The three lines are waiting for you:']], go: 'start' }; }],
+  [/^git clone.*$/, function () { return { say: [['', 'That one is real. It is waiting for you, further down:']], go: 'start' }; }],
   [/^git add.*$/, function () { return { say: [['', 'Added. Also the file that you did not mean.']] }; }],
   [/^git branch.*$/, function () { return { say: [['good', '* main'], ...dim('  fix-login', '  fix-login-2', '  fix-login-2-final')] }; }],
   [/^git fetch.*$/, function () { return { say: [['', 'The robot dog is on it.']] }; }],
@@ -221,6 +246,6 @@ const COMMANDS = [
   [/^clear$/, function () { return { wipe: true }; }],
   [/^(help|\?|-h|--help|h|commands)$/, function () {
     this.seen.add('help');
-    return { say: [['', 'git push     somebody needs your review'], ['', 'approve      +4, and a high five'], ['', 'merge        +5 for the next floor'], ['', 'build        when the bar is full'], ['', 'ping ben     Ben lets you wait'], ['', 'ping -f ben  the less gentle way'], ['', 'git blame, coffee, dance, ls'], ['dim', 'And whatever you always wanted to type.']] };
+    return { say: [['', 'git push     somebody needs your review'], ['', 'approve      +4, and a high five'], ['', 'merge        +5 for the next floor'], ['', 'build        when the bar is full'], ['', 'ping ben     Ben lets you wait'], ['', 'ping -f ben  the less gentle way'], ['', 'open owner/repo   your own team, in there'], ['', 'git blame, coffee, dance, ls'], ['dim', 'And whatever you always wanted to type.']] };
   }],
 ];

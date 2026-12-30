@@ -7,21 +7,30 @@
     </header>
     <h3 class="steps-title">On your computer, with made-up people <span>about 5 minutes</span></h3>
     <ol class="steps">
-      <li><h4>Check that you have git and Docker</h4>
-        <p>Open a terminal and type <code>docker compose version</code>. It answers with a number? Good. If not, install Docker
+      <li><h4>Check that you have {{#if run_line}}Docker{{else}}git and Docker{{/if}}</h4>
+        <p>Open a terminal and type <code>{{#if run_line}}docker version{{else}}docker compose version{{/if}}</code>. It answers with a number? Good. If not, install Docker
           first, start it, and come back.</p></li>
-      <li><h4>Copy the three lines</h4>
+{{#if run_line}}      <li><h4>Copy the line</h4>
+        <p>It downloads the office and starts it. The first time, the download takes a few minutes. This is the moment for a coffee.</p>
+        <div class="code">
+          <div class="code-head"><span>One line, with Docker</span>
+            <button class="copy" type="button" data-copy="code-step" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+<pre id="code-step" tabindex="0"><code>{{run_line}}</code></pre>
+        </div></li>
+{{else}}      <li><h4>Copy the three lines</h4>
         <p>They get the office, go into its folder and start it. The first start builds everything and takes a few minutes. This is
           the moment for a coffee.</p>
         <pre tabindex="0"><code>git clone --depth 1 {{links.clone}}
 cd {{links.clone_folder}}
 docker compose -f server/compose.yaml up --build</code></pre></li>
-      <li><h4>Open the office</h4>
+{{/if}}      <li><h4>Open the office</h4>
         <p>Open <code>http://localhost:8480/world</code> in your browser. Nobody has to sign in. You are
-          Alice there, and everybody else is made up, too. Press <b>Build</b>, and a crane brings the next floor.</p></li>
+          Alice there, and everybody else is made up, too. Answer Carol, ping Bob, and press <b>Build</b>: a crane brings the next
+          floor. In a second window you can be Bob: <code>http://localhost:8480/world?as=bob</code></p></li>
       <li><h4>Close the door</h4>
-        <p>Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal, and it stops. To take it all away again:
-          <code>docker compose -f server/compose.yaml down -v</code></p></li>
+        <p>Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal, and it stops. {{#if run_line}}The office is gone then, too. Only the
+          download stays, for the next time: <code>docker rmi {{server_image}}</code> takes it away.{{else}}To take it all away again:
+          <code>docker compose -f server/compose.yaml down -v</code>{{/if}}</p></li>
     </ol>
     <h3 class="steps-title" id="team">For your team, on a server <span>about 15 minutes</span></h3>
     <p class="need"><strong>You need</strong> an owner of your GitHub organization (your own account works, too), and one of the places below.

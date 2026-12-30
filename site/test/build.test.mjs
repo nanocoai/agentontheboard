@@ -82,7 +82,7 @@ function sound(r, file) {
 }
 
 test('the settings as committed: nobody lists it, hosted offices and the deploy buttons are not open yet', () => {
-  for (const [key, is] of Object.entries({ listed: false, worlds_open: false, hosting: false, clubs_by_address: true, curl: true, railway_template: '' })) assert.equal(CONFIG[key], is, key);
+  for (const [key, is] of Object.entries({ listed: false, worlds_open: false, hosting: false, clubs_by_address: true, curl: true, railway_template: '', server_image: '' })) assert.equal(CONFIG[key], is, key);
   assert.equal(HUB, 'https://app.agentontheboard.dev');
 });
 
@@ -103,10 +103,10 @@ test('the page is about one thing', () => {
   }
 });
 
-test('what one can do has one name everywhere: "Get your office" and "Try the demo" are the first and the last thing on the page', () => {
+test('what one can do has one name everywhere: "Get your office" and "Try the demo" are at the top and at the end of the page', () => {
   for (const r of [closed(), open()]) {
     const html = r.text('index.html'), go = [...html.matchAll(/<div class="go">([\s\S]*?)<\/div>/g)].map((m) => [...m[1].matchAll(/<a class="([^"]+)" href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(([, kind, to, say]) => [kind, to, say]));
-    for (const at of [0, -1]) assert.deepEqual(go.at(at), [['btn', 'start/', 'Get your office'], ['btn btn-line', 'house/', 'Try the demo']]);
+    for (const [at, kind] of [[0, 'btn btn-line'], [-1, 'btn']]) assert.deepEqual(go.at(at), [[kind, 'start/', 'Get your office'], ['btn btn-line', 'house/', 'Try the demo']]);
     assert.match(html, /<a class="nav-go" href="start\/">Get your office<\/a>/);
     for (const f of FILES) for (const [, to, say] of r.text(f).matchAll(/<a [^>]*href="([^"]*house\/)"[^>]*>([^<]+)<\/a>/g)) assert.equal(say.trim(), 'Try the demo', `${f}: ${to}`);
   }
@@ -154,6 +154,17 @@ test('a server of one\'s own: the three lines work in this repository, and each 
   }
   // the line in the log that the steps show is the server's own
   assert.match(read('docs', 'self-hosting.md'), /Open https:\/\/office\.example\.com\/setup\?code=BCDF-2345 to set up your office/);
+});
+
+test('once the server\'s image is public, one line with Docker takes the place of the three with git, everywhere', () => {
+  const IMAGE = 'ghcr.io/acme/office-server', r = state('image', { server_image: IMAGE }), line = `docker run --rm -p 127.0.0.1:8480:8080 ${IMAGE} demo`, demo = read('server', 'docker', 'demo.sh');
+  assert.ok(demo.includes(line.replace(IMAGE, '<image>')), 'the line of the image\'s own script'); assert.match(read('server', 'Dockerfile'), /docker\/demo\.sh \/usr\/local\/bin\/demo[\s\S]*EXPOSE 8080/);
+  const self = section(sound(r, 'start/index.html'), 'self'), front = sound(r, 'index.html'), llms = r.text('llms.txt'), letters = plain(r.text('office.txt')).replace(/\\\n\s*/g, '');
+  for (const [name, text] of Object.entries({ front, self, llms, letters })) { assert.ok(text.includes(line), name); assert.ok(!/git clone|compose\.yaml|git and Docker|[Tt]hree lines/.test(text), `${name} says one way only`); assert.ok(text.includes('http://localhost:8480/world'), name); }
+  assert.ok(self.includes(`docker rmi ${IMAGE}`) && llms.includes(`docker rmi ${IMAGE}`), 'and how to take it away again');
+  assert.ok(Math.max(...plain(r.text('office.txt')).split('\n').map((l) => l.length)) <= 80);
+  for (const f of [...FILES, 'llms.txt', 'office.txt']) assert.ok(!/docker run|One line, with|Copy the line/.test(closed().text(f)), `${f}: not before`);
+  for (const bad of ['office-server', 'https://ghcr.io/acme/office', 'ghcr.io/acme/office:latest', 'ghcr.io/acme/office; rm -rf /', 'ghcr.io/acme/']) assert.match(build({ server_image: bad }, '--no-tower').out, /server_image must be the name of an image/, bad);
 });
 
 test('the deploy buttons: Render\'s with "hosting", Railway\'s with a template, and a guide for every other place', () => {
@@ -255,6 +266,14 @@ test('nothing in the build that no page uses, and no file that is too big', () =
   for (const f of r.files) assert.ok(statSync(join(r.at, f)).size < 6e6, `${f} is under 6 MB`);
 });
 
+test('one field for any public repository: on the first page and on the start page, and it works without a script', () => {
+  for (const [f, at] of [['index.html', ''], ['start/index.html', '../']]) {
+    const form = /<form class="repo"[\s\S]*?<\/form>/.exec(closed().text(f))[0];
+    assert.ok(form.includes(`action="${at}repo/" method="get"`) && /<label for="repo">/.test(form) && /<input id="repo" name="repo"/.test(form), f);
+  }
+  assert.match(closed().text('office.txt'), /agentontheboard\.dev\/owner\/repo/); assert.match(closed().text('llms.txt'), /agentontheboard\.dev\/<owner>\/<repo>/);
+});
+
 test('curl gets the house in letters: plain ones, 80 columns, with the same three lines', () => {
   for (const r of [closed(), open()]) {
     const raw = r.text('office.txt'), text = plain(raw);
@@ -287,6 +306,7 @@ test('search engines and machines: nothing is listed until the switch is on, and
   const on = build({ listed: true }, '--no-tower');
   for (const f of ['index.html', 'start/index.html']) assert.ok(!on.text(f).includes('noindex'), f);
   assert.match(on.text('404.html'), /noindex/, 'what is not there is never listed');
+  assert.match(on.text('404.html'), /<div id="lost-owner" hidden>\s*<form class="repo" data-repo action="\/repo\/"/, 'only the name of an owner in the address: the page asks for the repository, and it asks nothing at any other address');
   assert.match(on.text('robots.txt'), /llms\.txt[\s\S]*Allow: \/[\s\S]*sitemap\.xml/);
   assert.ok(on.text('sitemap.xml').includes(`<loc>${CONFIG.site_url}/start/</loc>`));
 });
@@ -340,7 +360,12 @@ test('the clubs by their address: both are there for trying them out, nothing li
 test('the host: files that never change stay, an old page finds today\'s files, and only the tools of a terminal get the letters', () => {
   const r = all(), { routes, headers, rewrites } = JSON.parse(r.text('vercel.json'));
   const id = (at) => readdirSync(join(r.at, at)).find((name) => /^[0-9a-f]{10}$/.test(name));
-  assert.deepEqual(rewrites, ['tower', 'clubs'].map((at) => ({ source: `/${at}/:build([0-9a-f]{10})/:path*`, destination: `/${at}/${id(at)}/:path*` })));
+  assert.deepEqual(rewrites.slice(0, 2), ['tower', 'clubs'].map((at) => ({ source: `/${at}/:build([0-9a-f]{10})/:path*`, destination: `/${at}/${id(at)}/:path*` })));
+  // everything else with two names in it is a repository, but nothing that the site has itself
+  const [one, more] = rewrites.slice(2), ours = /\(\?!\(\?:([^)]+)\)\/\)/.exec(one.source)[1].split('|'), name = /:owner\((.*)\)\/:repo\((.*)\)$/.exec(one.source), repo = new RegExp(`^/(${name[1]})/(${name[2]})$`);
+  assert.equal(more.source, `${one.source}/:rest(.*)`, 'also an address with a slash at its end'); for (const r of [one, more]) assert.equal(r.destination, '/repo/index.html'); assert.equal(rewrites.length, 4);
+  assert.deepEqual([...new Set(r.files.filter((f) => f.includes('/')).map((f) => f.split('/')[0]))].filter((at) => !ours.includes(at)), [], 'each folder of the site is named there');
+  for (const yes of ['/acme/rocket', '/a/b', '/Acme-1/rocket.js', '/house-of-code/house', '/acme/house']) assert.match(yes, repo); for (const not of ['/house/x', '/media/icon.png', '/start/x', '/tower/abc', '/repo/x', '/acme', '/-acme/x', '/ac.me/x']) assert.doesNotMatch(not, repo);
   assert.deepEqual(headers.map((h) => `${h.source} ${h.headers.map((x) => `${x.key}: ${x.value}`).join()}`), ['tower', 'clubs'].flatMap((at) => [`/${at}/:build([0-9a-f]{10})/(.*) Cache-Control: public, max-age=31536000, immutable`, `/${at}/(.*)\\.bin Content-Encoding: br`]));
   const [{ src, has: [{ type, key, value }], dest }, ...others] = routes;
   assert.deepEqual([src, type, key, dest, others], ['^/$', 'header', 'user-agent', '/office.txt', []]);

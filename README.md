@@ -11,6 +11,13 @@ floor, and everybody sees how fast you ship.
 
 ## Try it first
 
+**See your own team in it.** Take the address of any public repository and change `github.com` to `agentontheboard.dev`:
+
+    https://agentontheboard.dev/<owner>/<repo>
+
+The people who really work there are robots with a desk, whoever waits for a review waits there, too, and their merges build the
+next floor. Your own browser asks GitHub for what everybody may see. No sign-in, and we save nothing.
+
 **[The demo](https://agentontheboard.dev/house/)** opens in your browser: made-up people, no sign-in, nothing is saved.
 Somebody waits at your desk already.
 
@@ -20,8 +27,9 @@ On your own computer you need git and [Docker](https://docs.docker.com/get-start
     cd agentontheboard
     docker compose -f server/compose.yaml up --build
 
-Then open <http://localhost:8480/world>. It works on your machine. You are Alice there: press **Build**, and a crane
-brings the next floor. (The board is off in this office. It is on in your own.)
+Then open <http://localhost:8480/world>. It works on your machine. You are Alice there. Carol waits for your answer, Bob
+owes you a review (ping him), and when you press **Build**, a crane brings the next floor. In a second window you can be
+Bob: <http://localhost:8480/world?as=bob>.
 
 ## Ship work, grow the office
 

@@ -8,7 +8,7 @@
 //    folder goes to the node user without following them, the server runs as that user, and the setup link has the
 //    platform's address.
 // 3. Started as the node user on that kind of volume: it stops at once and says what to do.
-// 4. An office (the demo config) with a live client that stays silent: docker stop -t 10 ends it at once, cleanly.
+// 4. The example office (the word `demo` after the image's name) with a live client that stays silent: docker stop -t 10 ends it at once, cleanly.
 //    Before it stops, the office in a browser: with --web (an image built with the web build, as CI builds it) /play
 //    opens the app, its page has the CSP the build needs, and the engine comes pre-compressed and kept a year; without
 //    --web /play says that this server has no web build. The same for the Tower at /world, which every image has, as it has
@@ -167,7 +167,7 @@ function silentSocket(port: string): Promise<Socket> {
 async function officeStopsWithSilentClient(): Promise<void> {
   // the demo office (made-up people, a webhook source the demo feeds itself): an office with a live socket
   const name = `${RUN}-office`;
-  start(name, ['-v', `${volume()}:/data`, '-p', '127.0.0.1::8080', '-e', 'OFFICE_DEMO_SECRET=smoke-test-only'], ['node', 'docker/start.ts', '--host', '0.0.0.0', '--config', 'examples/office.demo.yaml']);
+  start(name, ['-v', `${volume()}:/data`, '-p', '127.0.0.1::8080'], ['demo']);
   await until(() => { if (!status(name).running) throw new Error('the office stopped'); return logs(name).includes('office server started'); }, 'the office starts');
   const port = docker('port', name, '8080/tcp').split('\n')[0].replace(/^.*:/, '');
   await play(name, port);

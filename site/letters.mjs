@@ -40,24 +40,28 @@ const HOUSE = () => {
   return out;
 };
 
-export function houseInLetters({ repo, site_url, worlds_open, worlds_hub }) {
-  const folder = repo.split('/').pop();
+// how one starts the example office on one's own computer: one line when the server's image is public, else three. In letters the one line is
+// broken with a backslash, so that it fits on every terminal and can still be copied
+const start = (repo, image, broken) => image ? [`docker run --rm -p 127.0.0.1:8480:8080 ${broken ? '\\\n      ' : ''}${image} demo`] : [`git clone --depth 1 ${repo}`, `cd ${repo.split('/').pop()}`, 'docker compose -f server/compose.yaml up --build'];
+
+export function houseInLetters({ repo, site_url, worlds_open, worlds_hub, server_image }) {
+  const how = server_image ? 'one line, with Docker' : 'three lines, with git and Docker';
   return paint([
     '', ...HOUSE(), '',
     '  {b|Your merges build this house.}',
     '  An open-source 3D office for your team and your AI agents. In the browser.', '',
-    ...(worlds_open ? [`  {b|We host it:}    {a|${worlds_hub}/new}`, '  {b|You host it:}   three lines, with git and Docker'] : ['  {b|Get yours.} Three lines, with git and Docker:']), '',
-    `    {y|git clone --depth 1 ${repo}}`,
-    `    {y|cd ${folder}}`,
-    '    {y|docker compose -f server/compose.yaml up --build}', '',
-    '  Then open http://localhost:8480/world',
+    ...(worlds_open ? [`  {b|We host it:}    {a|${worlds_hub}/new}`, `  {b|You host it:}   ${how}`] : [`  {b|Get yours.} ${how[0].toUpperCase() + how.slice(1)}:`]), '',
+    ...start(repo, server_image, true).map((line) => `    {y|${line}}`), '',
+    '  Then open http://localhost:8480/world', '',
+    '  {b|Your own team in it, now?} A public repository is enough:',
+    `    {y|${site_url}/owner/repo}`, '',
     `  {d|With pictures:  ${site_url}}`,
     `  {d|For AI agents:  ${site_url}/llms.txt}`, '', '',
   ].join('\n'));
 }
 
-export function llms({ repo, branch, site_url, worlds_open, worlds_hub }) {
-  const doc = (path) => `${repo}/blob/${branch}/${path}`, folder = repo.split('/').pop();
+export function llms({ repo, branch, site_url, worlds_open, worlds_hub, server_image }) {
+  const doc = (path) => `${repo}/blob/${branch}/${path}`;
   return `# Agent Office
 
 > An open-source 3D office for a software team and its AI agents, live in the browser. Work that is finished (merges, reviews, fast answers) earns points, and the same points build the next floor of a house that the team shares. Apache-2.0. It runs on your own server${worlds_open ? ', or we host it' : ''}.
@@ -66,15 +70,15 @@ This page is for AI agents. Somebody has probably asked you one of two things: "
 
 ## Look at it first: made-up people, on this computer, about 5 minutes
 
-You need git and Docker. \`docker compose version\` answers with a number when Docker is there.
+You need ${server_image ? 'Docker. \`docker version\`' : 'git and Docker. \`docker compose version\`'} answers with a number when Docker is there.
 
-    git clone --depth 1 ${repo}
-    cd ${folder}
-    docker compose -f server/compose.yaml up --build
+${start(repo, server_image).map((line) => `    ${line}`).join('\n')}
 
-The first start builds everything and takes a few minutes. Then open http://localhost:8480/world. Nobody has to sign in, and nothing in it is real. Ctrl+C stops it. To take it all away again: \`docker compose -f server/compose.yaml down -v\`
+The first start ${server_image ? 'downloads the office' : 'builds everything'} and takes a few minutes. Then open http://localhost:8480/world. Nobody has to sign in, and nothing in it is real. Ctrl+C stops it. To take ${server_image ? `the download away, too: \`docker rmi ${server_image}\`` : 'it all away again: \`docker compose -f server/compose.yaml down -v\`'}
 
 There is a demo without any of this, too: ${site_url}/house/
+
+The quickest look at their own team: any public repository opens as an office at ${site_url}/<owner>/<repo>, the address on GitHub with another name in front. It shows what GitHub shows to everybody, in the browser, and keeps nothing. Give your person that link.
 ${worlds_open ? `
 ## An office that we host, about 1 minute
 

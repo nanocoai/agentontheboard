@@ -388,24 +388,27 @@ test('without server.public_url the board answers only under this computer\'s na
   }
 });
 
-test('the demo office has no board, and its open admin page gives out no agent tokens', async () => {
+test('the demo office has its board on, for whoever tries it on their own computer; its open admin page gives out no agent tokens', async () => {
   process.env.OFFICE_DEMO_SECRET = 'demo-only';
   const dir = mkdtempSync(join(tmpdir(), 'office-demo-'));
   const demo = loadConfig(join(ROOT, 'examples', 'office.demo.yaml'));
-  assert.equal(demo.office.features?.board, false);
   assert.equal(demo.auth.type === 'none' && demo.auth.impersonate && demo.auth.admin_open, true, 'the demo lets anyone pick who they are');
   assert.equal(demo.auth.type === 'none' && demo.auth.viewer, 'alice', 'and whoever picks nobody is Alice');
   const o = new Office(demo, { dataDir: dir });
   const s = await startServer(o, { port: 0, host: '127.0.0.1' });
   try {
     const d = await (await fetch(`${s.url}/.well-known/agent-office`)).json() as { endpoints: Record<string, string> };
-    assert.equal(d.endpoints.board, undefined);
+    assert.equal(d.endpoints.board, '/v0/board');
     // whoever tries the office at home can do what it is about
     const { viewer } = await (await fetch(`${s.url}/v0/feed`)).json() as { viewer: { person: string; can: string[] } };
     assert.equal(viewer.person, 'alice');
-    for (const what of ['launch', 'buy', 'buy_home', 'ping']) assert.ok(viewer.can.includes(what), `at home one can ${what}`);
-    assert.equal((await fetch(`${s.url}/v0/board/threads`, { method: 'POST', headers: { 'x-office-as': 'alice', 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Posted by a visitor' }) })).status, 404);
-    assert.equal((await fetch(`${s.url}/board`, { headers: { 'x-office-as': 'bob' } })).status, 404);
+    for (const what of ['launch', 'buy', 'buy_home', 'ping', 'reply']) assert.ok(viewer.can.includes(what), `at home one can ${what}`);
+    const post = (headers: Record<string, string>): Promise<Response> => fetch(`${s.url}/v0/board/threads`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ title: 'Is the coffee machine free?', ask: ['bob'] }) });
+    const r = await post({}); assert.equal(r.status, 201); assert.equal((await r.json() as { author: { id: string } }).author.id, 'alice');
+    assert.equal((await fetch(`${s.url}/board`)).status, 200);
+    // another site's page in the same browser writes nothing, whatever name it uses for this computer
+    assert.equal((await post({ origin: 'https://elsewhere.example' })).status, 403);
+    assert.equal(await new Promise((ok, no) => request(`${s.url}/v0/board/threads`, { headers: { host: 'elsewhere.example' } }, (x) => { x.resume(); ok(x.statusCode); }).on('error', no).end()), 403);
     for (const as of [null, 'alice']) {
       const r = await fetch(`${s.url}/admin/api/agent`, { method: 'POST', headers: { ...(as ? { 'x-office-as': as } : {}), 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Visitor bot', owner: 'bob' }) });
       assert.equal(r.status, 403, `as ${as}`);

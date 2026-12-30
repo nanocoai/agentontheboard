@@ -60,7 +60,7 @@ export const STATE = { working: 'Working', around: 'Around', away: 'Away', offli
 export const DID = {
   merged: ['merge', 'merges', 'A pull request of yours is merged'], approved: ['review that says yes', 'reviews that say yes', 'You approve somebody’s change'], changes_requested: ['review that asks for changes', 'reviews that ask for changes', 'You ask for changes in a review'],
   fast_answer: ['fast answer', 'fast answers', 'You answer somebody’s question fast'], task_done: ['finished task', 'finished tasks', 'You finish a task'], doc_posted: ['document', 'documents', 'You post a document'], design_approved: ['approved design', 'approved designs', 'A design of yours is approved'],
-  fix_shipped: ['shipped fix', 'shipped fixes', 'A fix of yours ships'], post: ['claim', 'claims', 'You claim points for something special'], released: ['release', 'releases', 'A release of yours goes out'], closed: ['closed issue', 'closed issues', 'You close an issue'], answer: ['answer', 'answers', 'You answer a question']
+  fix_shipped: ['shipped fix', 'shipped fixes', 'A fix of yours ships'], post: ['claim', 'claims', 'You claim points for something special'], released: ['release', 'releases', 'A release of yours goes out'], closed: ['closed issue', 'closed issues', 'You close an issue'], answer: ['answer', 'answers', 'You answer a question'], commit: ['commit', 'commits', 'You commit something without a pull request']
 }
 export const did = (kind, n = 1) => { const w = DID[kind]; return w ? w[n === 1 ? 0 : 1] : String(kind).replace(/_/g, ' ') }
 

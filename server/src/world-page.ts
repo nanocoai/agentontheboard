@@ -154,7 +154,7 @@ export async function worldPageRoutes(d: PlayDeps, req: IncomingMessage, res: Se
   }
   if (notSecure(d, res, base, b) || noPages(d, res) || notHere(d, req, res, base, b)) return true;
   if (name) { await buildFile(d, req, res, base, b, m![1], name); return true; }
-  const opts = worldQuery(url.search), page = `/world/${b.id}/${opts}`;
+  const opts = worldQuery(url.search, o), page = `/world/${b.id}/${opts}`;
   if (path === '/world' || path === '/world/') { await start(d, req, res, base, b, page, opts ? `${opts}&go=world` : '?go=world'); return true; }
   if (!m) { message(d, res, 404, 'Not found', 'There is nothing at this address.', [[OPEN[pageOf(b.id)], '/world'], joinLink(d)]); return true; }
   // the page: of this build only (a page of an older build goes to the new one), with the slash its files need

@@ -5,6 +5,7 @@
 // One looks where one likes at once; one's own robot comes after, on foot and with the lift. Any key that walks puts it there.
 import * as T from 'three/webgpu'
 import { ask, phone } from '../engine/load.js'
+import { joined } from '../link/who.js'
 import { num } from '../screens/words.js'
 import { hallOf } from './halls.js'
 import { BASE } from './house.js'
@@ -124,7 +125,7 @@ export class Game {
   at(input) { const m = input.pointers.find(p => !p.touch && !p.ended); return m ? this.over(m) : null }
   // the name of the floor one points at, beside it
   sign() {
-    const f = this.mode === 'tower' ? this.pick : null; if (f === null || f === undefined) { this.words('tag', ''); return } const { plan, people } = this.s, p = plan.floors[f], l = p ? p.seats.filter(Boolean) : [], here = l.filter(id => id === this.s.link.me || ['working', 'around'].includes(people.staff.by.get(id)?.state)).length, e = $('tag'); this.words('tag', !p ? 'Roof Garden' : p.kind === 'hall' ? `${p.name} · build ${num(p.n)}` : `${p.name} · ${num(l.length)} ${l.length === 1 ? 'person' : 'people'}${here ? `, ${num(here)} here now` : ''}`); if (!e) return
+    const f = this.mode === 'tower' ? this.pick : null; if (f === null || f === undefined) { this.words('tag', ''); return } const { plan, people } = this.s, p = plan.floors[f], l = p ? p.seats.filter(Boolean) : [], here = !joined(this.s.link?.feed) ? 0 : l.filter(id => id === this.s.link.me || ['working', 'around'].includes(people.staff.by.get(id)?.state)).length, e = $('tag'); this.words('tag', !p ? 'Roof Garden' : p.kind === 'hall' ? `${p.name} · build ${num(p.n)}` : `${p.name} · ${num(l.length)} ${l.length === 1 ? 'person' : 'people'}${here ? `, ${num(here)} here now` : ''}`); if (!e) return
     A.set(4, this.house.y(f) + (p ? 4.9 : 3.2), Z1).project(this.s.camera); e.style.left = `${clamp((A.x + 1) / 2 * 100, 10, 90)}%`; e.style.top = `${clamp((1 - A.y) / 2 * 100, 8, 94)}%`
   }
   // ---- nobody presses anything: it looks at you, does something small, and after a while it goes back to its desk

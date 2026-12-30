@@ -2,6 +2,7 @@
 // What is always there, small, at the edges: me with my level and coins, what everybody brings together (in the house the next floor,
 // build.js; in the Tower the fuel of a rocket), who waits for me, where I am, the
 // row of round buttons, what one can do right here (E), and a word when the line to the office is not good.
+import { joined } from '../link/who.js'
 import { bar } from './build.js'
 import { bdi, fill, h, icon, line, live, move } from './dom.js'
 import { face, moodOf } from './face.js'
@@ -73,7 +74,7 @@ export class Hud {
   // ---- who waits for me
   queue() {
     const { s } = this, rules = s.link.feed.office.rules?.waits, room = s.phone ? 3 : 5, by = new Map(); for (const w of s.office.waits?.mine ?? []) by.has(w.from) ? by.get(w.from).push(w) : by.set(w.from, [w]); const l = [...by.values()]; if (!l.length || s.tv) return null; const most = l.length > room ? room - 1 : room, rest = l.slice(most).reduce((n, q) => n + q.length, 0)
-    return h('ul.queue', { key: 'queue', 'aria-label': 'Who waits for you' }, l.slice(0, most).map(q => { const [w] = q, p = s.folk.of(w.from), t = toll(w.cost, rules), name = s.folk.name(p ?? w.from), on = q.find(w => w.id === s.waitCard.id); return h('li', { key: w.from }, h('button.waiter', { class: `${t.phase} ${on ? 'on' : ''} ${q.some(w => w.pings.length) ? 'pinged' : ''}`, 'aria-label': `${name} waits for you${q.length > 1 ? ` with ${num(q.length)} questions` : ''}: ${full(w.title)} ${t.line}`, onclick: () => s.waitCard.toggle((on ?? w).id) }, h('span.who', face(p, { mood: t.phase === 'free' ? 'neutral' : 'oops' }), hourglass(t), q.length > 1 && h('b.many', num(q.length))), h('span.tell', h('bdi', name), h('small', ago(w.since, s.link.now).replace(' ago', ''))))) }), l.length > most && h('li', { key: 'more' }, h('button.waiter.more', { 'aria-label': count(rest, 'more question'), onclick: () => s.waitCard.show(l[most][0].id) }, `+${num(rest)}`)))
+    return h('ul.queue', { key: 'queue', 'aria-label': 'Who waits for you' }, l.slice(0, most).map(q => { const [w] = q, p = s.folk.of(w.from), t = toll(w.cost, rules), name = s.folk.name(p ?? w.from), on = q.find(w => w.id === s.waitCard.id); return h('li', { key: w.from }, h('button.waiter', { class: `${t.phase} ${on ? 'on' : ''} ${q.some(w => w.pings.length) ? 'pinged' : ''}`, 'aria-label': `${name} waits for you${q.length > 1 ? ` with ${num(q.length)} questions` : ''}: ${full(w.title)} ${t.line}`, onclick: () => s.waitCard.toggle((on ?? w).id) }, h('span.who', face(p, { mood: t.phase === 'free' ? 'neutral' : 'oops' }), hourglass(t), q.length > 1 && h('b.many', num(q.length))), h('span.tell', h('bdi', name), h('small', joined(s.link.feed) ? ago(w.since, s.link.now).replace(' ago', '') : w.ref)))) }), l.length > most && h('li', { key: 'more' }, h('button.waiter.more', { 'aria-label': count(rest, 'more question'), onclick: () => s.waitCard.show(l[most][0].id) }, `+${num(rest)}`)))
   }
   // ---- the next floor, or the flight
   flight() {
@@ -95,8 +96,8 @@ export class Hud {
   // ---- what one can do right here
   offer() {
     const { s } = this, n = s.near, key = n ? `${n.kind} ${n.id ?? ''}` : ''; if (s.tv) return; if (!n || s.itemCard.shows(n)) { if (this.shown.offer) { this.shown.offer = ''; fill(this.prompt) } return }
-    const p = n.kind === 'person' || n.kind === 'wait' ? s.folk.of(n.kind === 'wait' ? (s.office.waits?.mine ?? []).find(w => w.id === n.id)?.from ?? n.id : n.id) : null, waits = p && (s.office.waits?.mine ?? []).some(w => w.from === p.id), say = p ? line`${waits ? 'Answer ' : 'Talk to '}${s.folk.say(p)}` : n.say || SAY[n.kind] || 'Look'
-    const words = p ? [waits ? 'Answer ' : 'Talk to ', bdi(s.folk.name(p))] : say, cap = s.input === 'touch' ? h('span.tap', icon('hand')) : h('span.cap', { class: s.input === 'pad' ? 'pad' : '' }, s.input === 'pad' ? 'B' : 'E'), el = h('button.offer.glass', { key, tabindex: '-1', onclick: () => s.press() }, p ? face(p, { size: 's', mood: waits ? 'neutral' : moodOf(s.folk.is(p.id)) }) : null, cap, h('span', words))
+    const p = n.kind === 'person' || n.kind === 'wait' ? s.folk.of(n.kind === 'wait' ? (s.office.waits?.mine ?? []).find(w => w.id === n.id)?.from ?? n.id : n.id) : null, waits = p && (s.office.waits?.mine ?? []).some(w => w.from === p.id), does = waits ? 'Answer ' : joined(s.link.feed) ? 'Talk to ' : 'Look at ', say = p ? line`${does}${s.folk.say(p)}` : n.say || SAY[n.kind] || 'Look'
+    const words = p ? [does, bdi(s.folk.name(p))] : say, cap = s.input === 'touch' ? h('span.tap', icon('hand')) : h('span.cap', { class: s.input === 'pad' ? 'pad' : '' }, s.input === 'pad' ? 'B' : 'E'), el = h('button.offer.glass', { key, tabindex: '-1', onclick: () => s.press() }, p ? face(p, { size: 's', mood: waits ? 'neutral' : moodOf(s.folk.is(p.id)) }) : null, cap, h('span', words))
     fill(this.prompt, el); if (this.shown.offer !== key) { this.shown.offer = key; move(live(this.prompt), [{ opacity: 0, transform: 'translateY(18px) scale(.9)' }, { opacity: 1, transform: 'none' }], { ms: 420 }) }
   }
 }

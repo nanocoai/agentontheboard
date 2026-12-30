@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// The sign of the demo: the people in here are made up, and one can have a real office. It is always there. After twenty seconds, or when
+// The sign of the demo: the people in here are made up, and one can have a real office. (In the office of a public repository, repo.js: they are real, and where it is from.) It is always there. After twenty seconds, or when
 // one has answered somebody, it is only one line. Whoever presses it reads more, and after the first floor that they built it asks once by itself. It makes room for whatever the office shows (demo.css).
 // And one small help for the first minute: whoever stays at the desk while the first question waits gets its card opened.
 import { inHouse } from '../screens/looks.js'
 const $ = id => document.getElementById(id)
 export class Sign {
   constructor(stage) {
-    Object.assign(this, { stage, el: $('madeup'), what: $('madeup-what'), card: $('madeup-card'), text: $('madeup-text').textContent, saw: false, told: false }); const { el, what, card } = this
+    Object.assign(this, { stage, el: $('madeup'), what: $('madeup-what'), card: $('madeup-card'), title: $('madeup-title').textContent, text: $('madeup-text').textContent, saw: false, told: false }); const { el, what, card } = this
     what.addEventListener('click', () => { this.open(card.hidden); if (!card.hidden) card.focus({ preventScroll: true }) }); $('madeup-on').addEventListener('click', () => this.open(false))
     // a press beside the card closes it (and does what it does there), and so does Back of the browser (way-back.js)
     addEventListener('pointerdown', e => { if (!card.hidden && !el.contains(e.target) && performance.now() - this.since > 700) this.open(false) }, true); stage.above = () => card.hidden ? [] : [['demo', () => this.open(false)]]
@@ -22,7 +22,7 @@ export class Sign {
   }
   open(on, asks = false) {
     const { card, what, screens: s } = this; if (on === !card.hidden) return; if (on) { s?.waitCard?.hide(); s?.shut() } // (one card at a time)
-    if (on) { $('madeup-title').textContent = asks ? 'Like it?' : 'This is a demo.'; $('madeup-text').textContent = asks ? 'You have just built a floor for people who do not exist. Your own team would like one, too.' : this.text }
+    if (on) { $('madeup-title').textContent = asks ? 'Like it?' : this.title; $('madeup-text').textContent = asks ? card.dataset.asks : this.text }
     card.hidden = !on; this.since = performance.now(); /* (it may open by itself while somebody taps) */ what.setAttribute('aria-expanded', String(on)); if (!on && this.el.contains(document.activeElement)) $('view').focus({ preventScroll: true })
   }
   get screens() { return this.stage.office?.screens ?? null }

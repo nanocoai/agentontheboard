@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Who is that? In a floor everybody has a small sign: the name, a dot (green: works, yellow: around, blue: away, grey: offline),
-// "AI" for an agent; from near, or under the pointer, also what they do (on a narrow window only who waits for you and who
+// "AI" for an agent ("BOT" for a bot); from near, or under the pointer, also what they do (on a narrow window only who waits for you and who
 // stands beside you: else it is a wall of words). In the picture of the whole house only you, and whoever
 // waits for you. All signs are as big as text on a page, however far away the eye is. Who waits has an hourglass over the head.
 import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
+import { chipOf } from '../link/who.js'
 import { inside, leaves } from '../office/frame.js'
 import { pill, shout } from '../office/labels.js'
 import { Names as Signs } from '../office/names.js'
@@ -38,8 +39,8 @@ export class Names extends Signs {
     // one: how many metres one point of the screen is there. All sizes below are points
     const one = at => 2 * half * max(0.5, -((at.x - c.x) * e[8] + (at.y - c.y) * e[9] + (at.z - c.z) * e[10])) / innerHeight, near = smooth(clamp((eye.in - 0.3) / 0.35, 0, 1)), whole = game.mode !== 'me', high = (phone ? 24 : 26) + 8 * near, edge = camera.aspect * half, rects = [], l = this.order, few = innerWidth < 640 && !game.tv?.on
     for (const p of l) {
-      const at = this.top(p, p.sign ??= new T.Vector3()), s = p.signS = one(at), you = !!p.you, { soul } = p, state = you ? 'you' : p.remote ? 'working' : p.state, doing = you ? '' : this.doing(p), close = !few || p.queue || !you && p.floor === game.me.floor && hypot(p.at.x - game.me.pos.x, p.at.z - game.me.pos.z) < 2.4 ? 1 : 0, k = p.near = doing ? max(near * (p.close_ = p.close_ === undefined ? close : p.close_ + (close - p.close_) * this.soft), p === game.hover ? 1 : 0) : 0, name = you ? 'You' : soul.name; p.keyN = `h ${this.hour} ${name} ${soul?.kind ?? ''} ${state}`; p.keyD = k > 0 ? `i ${this.hour} ${doing}` : null
-      p.pillN = you ? () => pill({ text: name, ink: '#fff', paper: '#c4572f', line: 'rgba(255,255,255,.5)' }) : () => pill({ text: name, dot: state, chip: soul.kind === 'agent' ? 'AI' : null, ink: look.ink, paper: look.paper, line: look.line }); p.pillD = () => pill({ text: doing, size: 27, weight: 600, ink: look.soft, paper: look.paper, line: null, high: 42 })
+      const at = this.top(p, p.sign ??= new T.Vector3()), s = p.signS = one(at), you = !!p.you, { soul } = p, state = you ? 'you' : p.remote ? 'working' : p.state, doing = you ? '' : this.doing(p), close = !few || p.queue || !you && p.floor === game.me.floor && hypot(p.at.x - game.me.pos.x, p.at.z - game.me.pos.z) < 2.4 ? 1 : 0, k = p.near = doing ? max(near * (p.close_ = p.close_ === undefined ? close : p.close_ + (close - p.close_) * this.soft), p === game.hover ? 1 : 0) : 0, name = you ? 'You' : soul.name, chip = chipOf(soul?.person), dot = this.dot(state); p.keyN = `h ${this.hour} ${name} ${chip ?? ''} ${dot}`; p.keyD = k > 0 ? `i ${this.hour} ${doing}` : null
+      p.pillN = you ? () => pill({ text: name, ink: '#fff', paper: '#c4572f', line: 'rgba(255,255,255,.5)' }) : () => pill({ text: name, dot, chip, ink: look.ink, paper: look.paper, line: look.line }); p.pillD = () => pill({ text: doing, size: 27, weight: 600, ink: look.soft, paper: look.paper, line: null, high: 42 })
       const x = at.x - c.x, y = at.y - c.y, z = at.z - c.z, deep = max(0.5, -(x * e[8] + y * e[9] + z * e[10])), r = p.rect = { x: (x * e[0] + y * e[1] + z * e[2]) / deep, y: (x * e[4] + y * e[5] + z * e[6]) / deep, w: max(labels.wide(p.keyN) * high, p.keyD ? labels.wide(p.keyD) * high * 0.9 * k : 0) * s / 2 / deep, h: high * (0.94 + 0.76 * k) * s / deep, deep, tall: 1.25 / s, order: (you ? 0 : p.queue ? 1 : 2) + deep * 0.01 + (p.lift_ > 2 ? 0.05 : 0) }, to = inside(r.x, r.w, edge); p.stays = leaves(r.x, edge); r.x += to; p.aside = to * deep
     }
     // the first ones keep their place, the others move up out of their way

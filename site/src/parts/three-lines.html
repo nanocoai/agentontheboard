@@ -1,7 +1,7 @@
 <div class="code">
-  <div class="code-head"><span>Three lines, with git and Docker</span>
+  <div class="code-head"><span>{{#if run_line}}One line, with Docker{{else}}Three lines, with git and Docker{{/if}}</span>
     <button class="copy" type="button" data-copy="code-run" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
-<pre id="code-run" tabindex="0"><code>git clone --depth 1 {{links.clone}}
+<pre id="code-run" tabindex="0"><code>{{#if run_line}}{{run_line}}{{else}}git clone --depth 1 {{links.clone}}
 cd {{links.clone_folder}}
-docker compose -f server/compose.yaml up --build</code></pre>
+docker compose -f server/compose.yaml up --build{{/if}}</code></pre>
 </div>

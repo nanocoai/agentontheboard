@@ -56,6 +56,8 @@ export function streak(rows, now, zone, work) {
 }
 // The points of the last seven days: the server's own number, because the receipt ends after 50 lines. An older server does not say it.
 export const weekOf = (score, counted) => Number.isFinite(score?.week) ? score.week : counted
+/** Do people stand in an order here? An office can switch it off (features.ranks): then we say what somebody did, and nobody has a place. */
+export const ranks = feed => feed?.office?.features?.ranks !== false
 // Who did most in the last seven days. Same points: who has more in all, then the name, so that the order never jumps.
 export function ranking(feed, now) {
   const from = now - 7 * DAY, out = []

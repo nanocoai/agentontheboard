@@ -9,7 +9,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { choicesFor as theirs } from '../../web/demo/builds.js';
 import { officeNow } from '../office.mjs';
-import { POINTS, Shell, TEAMS, choicesFor, logOf, toneOf } from '../src/shell.js';
+import { POINTS, Shell, TEAMS, choicesFor, logOf, repoIn, repoOf, toneOf, wayTo } from '../src/shell.js';
+import { repoIn as repoIn2, wayTo as wayTo2 } from '../../web/demo/github.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..'), read = (...path) => readFileSync(join(REPO, ...path), 'utf8');
 const shell = (more = {}) => new Shell({ ...officeNow(), day: 2, ...more }), text = (a) => [...a.say.map((l) => l[1]), ...(a.slow ?? []), ...(a.after ?? []).map((l) => l[1])].join('\n');
@@ -95,6 +96,17 @@ test('the page sends it to places that there are, and a command that a part of t
   const said = [...html.matchAll(/data-run="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(said.length >= 7);
   for (const c of said) assert.ok(!/command not found|not a git command/.test(text(shell().run(c))), c);
+});
+
+test('a repository, by its name or with the command that one has at hand: the way to its office', () => {
+  for (const line of ['acme/rocket', 'open acme/rocket', 'open https://github.com/acme/rocket', 'git clone https://github.com/acme/rocket.git', 'git clone --depth 1 https://github.com/acme/rocket', 'git clone git@github.com:acme/rocket.git', 'gh repo clone acme/rocket', 'https://github.com/acme/rocket/pull/12',
+    'git clone https://github.com/acme/rocket my-rocket', 'git clone https://github.com/acme/rocket work/rocket', 'git clone -b main https://github.com/acme/rocket', 'git clone --branch fix/it --depth 1 https://github.com/acme/rocket.git', 'gh repo view acme/rocket --web', 'gh repo clone acme/rocket -- --depth=1', 'gh repo view --branch fix/it acme/rocket']) assert.equal(shell().run(line).open, '/acme/rocket', line);
+  for (const line of ['git clone x', 'cd ..', 'cd src/x', 'cat README.md', 'git checkout -b a/b', 'open https://example.com/a/b', 'rm -rf /', 'echo a/b', '../x', './x', '/etc/passwd', '~/work/x', 'and/or', 'n/a', 'he/she', 'he/him', 'they/them', '24/7', 'web/index.html', 'client/app.ts', '1/2', 'src/index.js', 'docs/README.md', 'node_modules/x', 'git clone x -b fix/it', 'gh repo view --web']) assert.equal(shell().run(line).open, undefined, line);
+  assert.equal(repoOf(['src/index.js'], true), null); assert.equal(repoOf(['git', 'clone', 'src/index.js']), 'src/index.js', 'after a command it is meant as one');
+  assert.equal(shell().run(`git clone --depth 1 ${JSON.parse(read('site', 'site.config.json')).repo}`).go, 'start', 'our own one is the way to an office of one\'s own');
+  // the page and the office read the same out of it, and an owner who is called like one of our folders has another address
+  for (const t of ['acme/rocket', ' /Acme-1/rocket.js/issues?q=1 ', 'www.github.com/a/b', 'https://example.com/a/b', 'a', '-a/b', 'a/..', 'a/b c', '', null]) assert.equal(repoIn(t), repoIn2(t), String(t));
+  const ours = /const OURS = '([^']+)'/.exec(read('site', 'build.mjs'))[1].split('|'); for (const way of [wayTo, wayTo2]) { for (const at of ours) assert.equal(way(`${at}/x`), `/repo/?repo=${at}/x`); assert.equal(way('acme/rocket'), '/acme/rocket'); assert.equal(way('housework/x'), '/housework/x'); }
 });
 
 test('a fork costs what the four things cost in the shop', () => {

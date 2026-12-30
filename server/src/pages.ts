@@ -168,18 +168,23 @@ export const appLink = (base: string): string => `agentoffice://connect?office=$
  * download. On a phone (a touch screen; the office in a browser is made for computers) and where the office does not
  * open in a browser, the app and its download as before: `app` and `download` say what those buttons say there.
  * `world`: where the office's page at /world opens (world-page.ts worldLink), or by its `theme` a club's or a class's,
- * made for both: then it is the first button everywhere, and the others follow. The page of the app then says that it is
- * the app's, and in a club that it is the old one. */
-export function openButtons(o: { base: string; play?: string | null; world?: string | null; theme?: string; download?: string; app: string; downloadText: string }): string {
+ * made for both: then it is the first button everywhere. In an office it is the only one, and the app, which nobody needs
+ * there, is folded away below it (not at all on an iPhone, which has none). In a club and a class the others follow; the
+ * page of the app then says that it is the app's, and in a club that it is the old one. `address`: the card with the
+ * address that one gives the app. */
+export function openButtons(o: { base: string; play?: string | null; world?: string | null; theme?: string; download?: string; app: string; downloadText: string; address?: string }): string {
   const play = safeHref(o.play || undefined), world = safeHref(o.world || undefined), download = safeHref(o.download);
-  const own = world ? worldButton(world, o.theme) : '', first = world ? 'button' : 'button primary big';
+  const folded = !!world && !speaksAsClub(o.theme);
+  const own = world && !folded ? worldButton(world, o.theme) : '', first = world ? 'button' : 'button primary big';
   const phone = `${own}<a class="${first}" href="${esc(appLink(o.base))}">${esc(o.app)}</a>
 ${download ? `<a class="button" href="${esc(download)}">${esc(o.downloadText)}</a>` : ''}`;
-  if (!play) return `<div class="stack">${phone}</div>`;
-  return `<div class="stack on-computer">${own}<a class="${first}" href="${esc(play)}">${!world || clubWord(o.theme) === 'class' ? 'Open in your browser' : isSportWorld(o.theme) ? 'The old app' : 'The app in your browser'}</a>
+  const ways = !play ? `<div class="stack">${phone}</div>` : `<div class="stack on-computer">${own}<a class="${first}" href="${esc(play)}">${!world || clubWord(o.theme) === 'class' ? 'Open in your browser' : isSportWorld(o.theme) ? 'The old app' : 'The app in your browser'}</a>
 <a class="button" href="${esc(appLink(o.base))}">Open in the app</a>
 ${download ? `<a class="button" href="${esc(download)}">Download the app</a>` : ''}</div>
 <div class="stack on-phone">${phone}</div>`;
+  return folded ? `<div class="stack">${worldButton(world, o.theme)}</div>
+<details class="help no-ios"><summary>The older app</summary>
+${ways}${o.address ? `\n${o.address}` : ''}</details>` : `${ways}${o.address ? `\n${o.address}` : ''}`;
 }
 
 const worldButton = (href: string, theme?: string): string => `<a class="button primary big" href="${esc(href)}">Open the ${isSportWorld(theme) ? 'club' : clubWord(theme) === 'class' ? 'classroom' : 'office'}</a>\n`;
@@ -209,7 +214,11 @@ export function joinPage(o: { nonce: string; office: string; base: string; downl
         : 'Your team\'s office: see who is working on what, and what is waiting for you.';
   // the apps' buttons; at a hosted world's own address an iPhone or an iPad (which has no app) gets the page at /world, or
   // else the board, first
-  const apps = openButtons({ base: o.base, play: o.play, world, theme: o.theme, download: o.download, app: 'Open in Agent Office', downloadText: 'Download Agent Office' });
+  const page = !!world && !club, address = `<div class="card${home && !page ? ' no-ios' : ''}">
+<label for="addr">${club ? (clubWord(o.theme) === 'class' ? 'Class' : 'Club') : 'Office'} address<span class="hint">For the app: paste it into the app's first screen and press Connect.</span></label>
+<div class="copy"><input type="text" id="addr" readonly value="${esc(o.base)}"><button type="button" data-copy="addr">Copy</button></div>
+</div>`;
+  const apps = openButtons({ base: o.base, play: o.play, world, theme: o.theme, download: o.download, app: 'Open in Agent Office', downloadText: 'Download Agent Office', address: page ? address : undefined });
   // a club's or a classroom's page names the world (its heading), not the product (brand.ts)
   const body = `<div class="join center">
 ${club ? '' : brandLine(PRODUCT)}
@@ -219,16 +228,13 @@ ${club ? '' : brandLine(PRODUCT)}
 ${o.full && !home ? `<p class="note bad" role="status">${esc(o.full)}</p>` : ''}
 ${home ? `<div class="ios-only"><div class="stack">${world ? worldButton(world, o.theme) : ''}<a class="button${world ? '' : ' primary big'}" href="/board">Open the board</a>
 <a class="button" href="${esc(home)}">People and the invite link</a></div>
-<p class="muted">There is no iPhone or iPad app yet: your ${club ? clubWord(o.theme) : 'office'} is ${world ? 'in your browser and ' : ''}on its board page. To keep the board at hand: open it, then choose Add to Home Screen in Safari's Share menu.</p></div>
+<p class="muted">${page ? '' : `There is no iPhone or iPad app yet: your ${club ? clubWord(o.theme) : 'office'} is ${world ? 'in your browser and ' : ''}on its board page. `}To keep the board at hand: open it, then choose Add to Home Screen in Safari's Share menu.</p></div>
 <div class="no-ios">${apps}
 <div class="row"><a class="button" href="/board">Open the board</a>
 <a class="button" href="${esc(home)}">People and the invite link</a></div></div>
 <p class="muted">Not in it yet? ${esc(o.full || 'Ask someone in it for the invite link.')}</p>` : apps}
-<div class="card${home ? ' no-ios' : ''}">
-<label for="addr">${club ? (clubWord(o.theme) === 'class' ? 'Class' : 'Club') : 'Office'} address<span class="hint">For the app: paste it into the app's first screen and press Connect.</span></label>
-<div class="copy"><input type="text" id="addr" readonly value="${esc(o.base)}"><button type="button" data-copy="addr">Copy</button></div>
-</div>
-${qr ? `<figure class="qr${home ? ' no-ios' : ''}">${qr}<figcaption>Scan to open this page on your phone</figcaption></figure>` : ''}
+${page ? '' : `${address}
+`}${qr ? `<figure class="qr${home ? ' no-ios' : ''}">${qr}<figcaption>Scan to open this page on your phone</figcaption></figure>` : ''}
 </div>`;
   return shell({ nonce: o.nonce, title: home ? nameIn(o.office) : `Join ${nameIn(o.office)}`, body, script: `${IOS_SCRIPT}\n${COPY_SCRIPT}`, look: 'site', home: o.office });
 }

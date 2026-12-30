@@ -5,6 +5,7 @@
 //   path({ feed, … })        the house has ONE way through the first minute: somebody is answered, the bar gets full, a floor is built, and then once what coins are for
 //   FirstSteps               the small line over the round buttons: the next of three, one at a time, until they are done
 //   Steps                    the whole list, as a panel
+import { joined } from '../link/who.js'
 import { calm, draw, fill, h, icon, line, move } from './dom.js'
 import { doors, outside } from './doors.js'
 import { Panel } from './panel.js'
@@ -39,7 +40,7 @@ function words(s, t) {
     build: { sign: 'build', title: !t.full ? 'Fill the bar, get a floor' : t.seen ? 'You built a floor' : 'All there: time to build', yes: t.full ? 'Done!' : 'Good to know', say: t.full ? 'Press here and pick your next floor' : fuel ? `${num(fuel.fuel)} of ${num(fuel.goal)}. Finished work fills it.` : '', go: () => s.show('flight', {}, { root: true }) },
     room: { sign: 'room', title: 'Your coins buy a room of your own', yes: 'Have fun', say: `You have ${count(coins ?? 0, 'coin')}. Have a look`, go: () => s.show('home', {}, { root: true }) },
     desk: { sign: 'desk', title: 'Find your desk', say: s.input === 'touch' ? 'Tap here: your robot knows the way' : 'Press here: your robot knows the way', go: () => office.go('desk') },
-    hello: () => ({ sign: 'hello', title: link.can('hello') && folk.fresh(t.who) ? line`Say hello to ${folk.name(t.who)}` : office.wave && folk.sees(t.who) ? line`Wave to ${folk.name(t.who)}` : line`Meet ${folk.name(t.who)}`, say: folk.awake(t.who.id) ? 'They are here right now' : 'Have a look at who works here', go: () => folk.awake(t.who.id) ? office.go({ person: t.who.id }) : s.show('people', {}, { root: true }) }),
+    hello: () => ({ sign: 'hello', title: link.can('hello') && folk.fresh(t.who) ? line`Say hello to ${folk.name(t.who)}` : office.wave && folk.sees(t.who) ? line`Wave to ${folk.name(t.who)}` : line`Meet ${folk.name(t.who)}`, say: !joined(link.feed) ? 'See what they did lately' : folk.awake(t.who.id) ? 'They are here right now' : 'Have a look at who works here', go: () => folk.awake(t.who.id) ? office.go({ person: t.who.id }) : s.show('people', {}, { root: true }) }),
     shop: { sign: 'market', title: t.done || !coins ? looks().look : 'Buy your first thing', say: coins ? `You have ${count(coins, 'coin')} to spend` : 'Hats, wings, pets and more', go: () => s.show('market', { shop: 'hats' }, { root: true }) },
     tank: { sign: inHouse() ? 'build' : 'flight', title: inHouse() ? 'Look at your next floor' : 'Look at the tank', say: !fuel ? '' : inHouse() ? fuel.ready ? 'All there. One press, and the crane comes' : `${count(Math.ceil(fuel.goal - fuel.fuel), 'point')}, and the crane comes` : fuel.ready ? 'It is full. One press, and up it goes' : `${num(fuel.goal - fuel.fuel)} litres, and ${looks().flies}`, go: () => s.show('flight', {}, { root: true }) },
     invite: { sign: 'people', title: 'Invite a colleague', say: looks().grows, href: door.invite },

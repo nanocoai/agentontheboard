@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Who waits for whom, as one list. The board says at once who waits for me; the feed knows it after 20 minutes, but also what
-// comes from other tools and what each wait costs by now. Both together:
+// Who waits for whom, as one list. The board says who waits for me, and each can be answered right here; the feed also knows
+// what comes from other tools and what each wait costs by now (a board with wait_min_minutes tells it only after a while). Both together:
 //   waits.mine    → [{ id, from, title, text, since, kind, choices, cost: { now, cap, late, left }, thread, url }]   oldest first
 //   waits.others  → the same for everybody else (from, to)       waits.asked → what my side waits for
 //   waits.on('change', () => …)          await waits.answer(id, 'yes' | 'no' | 'message', text) → { ok, error }

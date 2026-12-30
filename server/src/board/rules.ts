@@ -477,7 +477,7 @@ export function threadRules<X = unknown>(S: ThreadInput, O: Rules) {
         // the thread waits on `to` now; it becomes a wait (one that costs points) once it is older than waitMinMinutes
         const open = now - since < O.waitMaxHours * HOUR && !isSettled(m.body, m.createdAt) && !(answered(posts, to) && !reAsked(last)) && kind !== 'Update' && !verdictGiven(posts, i, to) && !superseded(m, to) && (!explicitAsk || to.length > 0);
         if (open) pending.push({ thread: m.id, from: id(human(m.author)), to: to.map(id), since });
-        if (open && now - since > O.waitMinMinutes * MIN) {
+        if (open && now - since >= O.waitMinMinutes * MIN) {
           const w: WaitOut = { id: m.id, from: id(root(m.author)), to: to.map(id), since, kind, title: th, text: th, full: rd.full, refs: rd.refs, board: m._b || '', thread: m.id, prLinks: [], followUps: [], asker: human(m.author), seat: last.author };
           waitsAll.push({ id: m.id, key: m.id + ':' + last.id, asker: m.author, posts, since, to, m, w });
           seatOf.set(m.id, last.author);

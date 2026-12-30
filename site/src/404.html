@@ -22,7 +22,10 @@
   <div class="wrap lost-in">
     <p class="cmd"><i>$</i> cd <span id="lost-where">there</span></p>
     <h1 id="lost-title">No such floor.</h1>
-    <p class="lead">404. The lift is confused, too. Maybe your team has not built this one yet.</p>
+    <p class="lead" id="lost-say">404. The lift is confused, too. Maybe your team has not built this one yet.</p>
+    <div id="lost-owner" hidden>
+{{> repo}}
+    </div>
     <div class="go">
       <a class="btn" href="/">Back to the ground floor</a>
       <a class="btn btn-line" href="/house/">Try the demo</a>
@@ -36,6 +39,13 @@
 <script>
   // what was asked for, as a developer would see it
   (function (w) { if (w && w.length < 41) document.getElementById('lost-where').textContent = w; })(decodeURIComponent(location.pathname.replace(/[^\w./-]/g, '')));
+  // only an owner's name, as in github.com/acme: a house is one repository, so it asks which one
+  (function (owner) {
+    if (!owner) return;
+    var box = document.getElementById('lost-owner'), field = document.getElementById('repo');
+    document.getElementById('lost-say').textContent = '404. Is ' + owner + ' an account on GitHub? A house is one repository. Say which one:';
+    box.hidden = false; field.value = owner + '/'; field.focus({ preventScroll: true }); field.setSelectionRange(field.value.length, field.value.length);
+  })((/^\/([a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38})\/?$/i.exec(location.pathname) || [])[1]);
 </script>
 </body>
 </html>

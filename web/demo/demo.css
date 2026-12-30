@@ -39,6 +39,15 @@ body:has(.scr.film) #madeup, body:has(.moments > *) #madeup, .paused #madeup { o
 #madeup-say { max-width: 25em; padding: 0; font-size: 15.5px; font-weight: 650; line-height: 1.45; text-wrap: balance }
 @media (max-aspect-ratio: 10/11) { #madeup-say { max-width: 19em; margin: 0 auto; text-align: center } } .failed #madeup-say { display: none }
 .house #madeup-say { margin-top: 18px; max-width: 21em; font-size: 15px; font-weight: 500; color: var(--soft); text-shadow: none }
+/* the office of a public repository (repo.js): a field for another one, on the card and where none opened. Which of them one is */
+.repo-form { font-size: 14px; color: var(--text, #33251a) } .repo-form label, .repo-me label { font-weight: 700; color: var(--text, #33251a) } .repo-form label { display: block; margin-bottom: 6px }
+.repo-form .row { display: flex; align-items: center; gap: 0; padding: 4px 4px 4px 13px; border-radius: 15px; background: #fff; color: #33251a; box-shadow: inset 0 0 0 1.5px rgba(92, 64, 36, .3) } .repo-form .row:focus-within { box-shadow: inset 0 0 0 2.5px var(--focus, #2f7fb8) }
+.repo-form i { font-style: normal; font-weight: 600; color: #6b5846 } .repo-form input { flex: 1; width: 4em; min-width: 0; height: 40px; padding: 0 8px 0 1px; border: 0; outline: 0; background: none; font: inherit; font-size: 16px; font-weight: 650; color: inherit } .repo-form input::placeholder { color: #8d7a66; opacity: 1; font-weight: 500 }
+#madeup .repo-form button, #curtain .repo-form button { flex: none; min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: #5a4733; color: #fff8ee; font: inherit; font-weight: 750; cursor: pointer } .repo-form .no { margin: 0; padding: 0; font-weight: 650 } .repo-form .no:not(:empty) { margin-top: 6px } #madeup-card .repo-form .no, #curtain .repo-form .no { color: #a9341a }
+#madeup-card .repo-form { margin: 14px 0 12px } .repo-me { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px } .repo-me[hidden] { display: none } .repo-me select { flex: 1 1 8em; width: 8em; min-width: 0; height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: #fff; color: #33251a; box-shadow: inset 0 0 0 1.5px rgba(92, 64, 36, .3); font: inherit; font-size: 15px; font-weight: 650 }
+#curtain .repo-form { display: none } .no-repo #curtain .repo-form { display: block; width: min(400px, 84vw); margin: 20px 0 4px; text-align: left; text-shadow: none } .no-repo #curtain #why, .no-repo #curtain div:has(> #bar), .no-repo:not(.unreachable) #ways a[href=""], .no-repo:not(.not-public) #ways .own { display: none } .house #ways .own ~ a { color: var(--on-dark); background: var(--dark) }
+@media (max-width: 359px) { .repo-form i { display: none } } /* (room for a name) */
+@media (max-height: 519px) { #madeup-card .repo-form { display: none } #madeup-card .repo-me:not([hidden]) { display: flex } } /* (a phone that lies has no room for both) */
 /* the picture beside the terminal of the web page (stage.js): only the picture. The page around it has the words */
 .staged body > :not(#view) { display: none !important }
 .staged, .staged body { overflow: hidden; cursor: default }

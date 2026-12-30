@@ -17,7 +17,7 @@ import { testOffice } from './helpers.ts';
 import { findChrome, launch } from './chrome.ts';
 import { serve, officeApp } from '../src/http.ts';
 import { WEB_PAGE } from '../src/oauth.ts';
-import { loadPlay, PLAY_HEADER } from '../src/play.ts';
+import { loadPlay, PLAY_HEADER, worldQuery } from '../src/play.ts';
 import { fromWorldManifest, loadWorld, worldLink, worldManifest, WORLD_FILES_PER_MINUTE, type WorldBuild } from '../src/world-page.ts';
 import { worldCsp, worldType, WORLD_FOLDERS } from '../src/page-files.ts';
 import type { Office } from '../src/office.ts';
@@ -136,10 +136,14 @@ describe('the Tower on a GitHub office', () => {
   });
   after(async () => { await k.close(); });
 
-  test('the invite page: "Open the office" first, on a computer and on a phone, and the other buttons kept', async () => {
+  test('the invite page: one button, "Open the office", on a computer and on a phone; the older app is folded away below it', async () => {
     const r = await new Browser().req(`${k.base}/join`);
-    assert.match(r.body, /<div class="stack on-computer"><a class="button primary big" href="\/play\/signin\?go=world">Open the office<\/a>\n<a class="button" href="\/play\/signin">The app in your browser<\/a>\n<a class="button" href="agentoffice:[^"]+">Open in the app<\/a>\n<a class="button" href="https:\/\/example.com\/apps">Download the app<\/a><\/div>/);
-    assert.match(r.body, /<div class="stack on-phone"><a class="button primary big" href="\/play\/signin\?go=world">Open the office<\/a>\n<a class="button" href="agentoffice:[^"]+">Open in Agent Office<\/a>/);
+    const [open, older] = r.body.split('<details class="help no-ios"><summary>The older app</summary>');
+    assert.match(open, /<div class="stack"><a class="button primary big" href="\/play\/signin\?go=world">Open the office<\/a>\n<\/div>\n$/);
+    assert.equal(r.body.match(/class="button primary/g)?.length, 1, 'one loud button');
+    assert.doesNotMatch(open, /<a [^>]*href="(agentoffice:|\/play\/signin")|id="addr"/);
+    assert.match(older, /<div class="stack on-computer"><a class="button" href="\/play\/signin">The app in your browser<\/a>\n<a class="button" href="agentoffice:[^"]+">Open in the app<\/a>\n<a class="button" href="https:\/\/example.com\/apps">Download the app<\/a><\/div>/);
+    assert.match(older, /<div class="stack on-phone"><a class="button" href="agentoffice:[^"]+">Open in Agent Office<\/a>[^]*id="addr"[^]*<\/details>/);
   });
 
   test('signed out: /world is a page to sign in from; the page and its files are not served', async () => {
@@ -319,13 +323,16 @@ test('an office without sign-in: /world opens the page at once, and its files ar
   const srv = await serve(officeApp(office, { world: build }), { port: 0, host: '127.0.0.1' });
   try {
     const b = new Browser();
-    assert.equal((await b.req(`${srv.url}/world?lang=he&as=ada`)).location, `/world/${build.id}/?lang=he`);
+    // everybody may choose who they are here (impersonate): "be Bob in a second window" is a link. Elsewhere the name is dropped
+    assert.equal((await b.req(`${srv.url}/world?lang=he&as=ada`)).location, `/world/${build.id}/?lang=he&as=ada`);
+    assert.equal((await b.req(`${srv.url}/world?as=%3Cb%3E`)).location, `/world/${build.id}/`);
+    for (const auth of [{ type: 'none' }, { type: 'none', impersonate: false }, { type: 'github', impersonate: true }]) assert.equal(worldQuery('?as=ada&floor=2', { cfg: { auth } } as unknown as Office), '?floor=2');
     assert.equal((await b.req(`${srv.url}/world?home=ada-l_2`)).location, `/world/${build.id}/?home=ada-l_2`, 'a link to somebody\'s room');
     for (const look of ['house', 'tower']) assert.equal((await b.req(`${srv.url}/world?look=${look}&floor=2`)).location, `/world/${build.id}/?look=${look}&floor=2`, 'which look of the office');
     assert.equal((await b.req(`${srv.url}/world/${build.id}/?as=ada`)).status, 200);
     const f = await raw(`${srv.url}/world/${build.id}/office/main.js`);
     assert.deepEqual([f.status, f.headers['cache-control']], [200, 'public, max-age=31536000, immutable']);
-    assert.match((await b.req(`${srv.url}/join`)).body, /<div class="stack"><a class="button primary big" href="\/world">Open the office<\/a>\n<a class="button" href="agentoffice:/);
+    assert.match((await b.req(`${srv.url}/join`)).body, /<div class="stack"><a class="button primary big" href="\/world">Open the office<\/a>\n<\/div>\n<details class="help no-ios"><summary>The older app<\/summary>\n<div class="stack"><a class="button" href="agentoffice:/);
     for (const q of ['floor=401', 'floor=-3', 'floor=1.5', 'floor=x', 'floor=', 'quality=ultra', 'lang=xx', 'look=castle', 'tv=0', 'go=world', 'home=', 'home=Ada%20L', 'home=..%2Fadmin', 'home=%0d%0ax']) assert.equal((await b.req(`${srv.url}/world?${q}`)).location, `/world/${build.id}/`, q);
   } finally { await srv.close(); office.close(); }
 });
@@ -374,8 +381,8 @@ test('setup\'s done page offers the office\'s page first', async () => {
   const k = await setupKit({ world: loadWorld(pageDir()), play: loadPlay(playDir()) });
   try {
     const { done } = await walkSetup(k);
-    assert.match(done.body, /<div class="stack on-computer"><a class="button primary big" href="\/play\/signin\?go=world">Open the office<\/a>\n<a class="button" href="\/play\/signin">The app in your browser<\/a>/);
-    assert.match(done.body, /It opens the office in their browser or in the app\./);
+    assert.match(done.body, /<div class="stack"><a class="button primary big" href="\/play\/signin\?go=world">Open the office<\/a>\n<\/div>\n<details class="help no-ios"><summary>The older app<\/summary>\n<div class="stack on-computer"><a class="button" href="\/play\/signin">The app in your browser<\/a>/);
+    assert.match(done.body, /It opens the office in their browser\./);
     assert.equal((await k.browser.req(`${k.base}/world`)).status, 200);
   } finally { await k.close(); }
 });

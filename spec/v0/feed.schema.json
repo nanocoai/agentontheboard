@@ -275,6 +275,8 @@
             "tasks": { "type": "boolean", "description": "A class's tasks (docs/model.md, A class's tasks): the section tasks and the teacher's and the children's actions. Only a classroom can have them." },
             "homes": { "type": "boolean", "description": "Rooms of one's own (docs/homes.md): shop.homes, the section homes, the actions buy_home, arrange and star. Only an office can have them, and there they are on by default." },
             "looks": { "type": "boolean", "description": "People choose how they and their agents look (docs/looks.md): person.avatar.look, the action look, the office's files. Only an office can have it, and there it is on by default." },
+            "ranks": { "type": "boolean", "description": "People stand in an order, by what they earned in the last seven days (default true). False: an app shows what each of them did, and gives nobody a place (docs/model.md, Office flags)." },
+            "joined": { "type": "boolean", "description": "The people in here know this office (default true). False: it is a look from outside, made of what a public source says of them. Then an app does not say who is here, at work or away, asks them nothing, and says of a wait only when its subject was opened (docs/model.md, A look from outside)." },
             "event_scenes": { "type": "boolean", "description": "A fuller staging of events (default false): an approval walks to the target's desk, a reply or a post visits the person it answers, a doc posted or a task created goes to the whiteboard. An event with its own scene or speech gets it even when this is off (docs/model.md, Scenes)." }
           },
           "additionalProperties": { "type": "boolean" }

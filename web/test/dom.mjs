@@ -10,6 +10,7 @@ class Thing {
   constructor(tag) { this.localName = tag; this.nodeName = tag.toUpperCase(); const n = this.#names; this.classList = { add: (...l) => l.forEach(x => n.add(x)), remove: (...l) => l.forEach(x => n.delete(x)), contains: x => n.has(x), toggle: (x, on = !n.has(x)) => { if (on) n.add(x); else n.delete(x) } } }
   append(...l) { for (const c of l) this.childNodes.push(c?.nodeType ? c : new Words(String(c))) }
   replaceChildren(...l) { this.childNodes = []; this.append(...l) }
+  get firstChild() { return this.childNodes[0] ?? null } insertBefore(c, at) { const i = this.childNodes.indexOf(at); if (i < 0) this.append(c); else this.childNodes.splice(i, 0, c) } contains(e) { return e === this || this.childNodes.some(c => c.contains?.(e)) }
   setAttribute(k, v) { if (k === 'class') this.classList.add(...String(v).split(' ').filter(Boolean)); this.#says.set(k, String(v)) }
   getAttribute(k) { return this.#says.get(k) ?? null }
   addEventListener() {}
@@ -18,7 +19,7 @@ class Thing {
 }
 export function paper(...names) {
   const had = Object.getOwnPropertyDescriptor(globalThis, 'document'), root = new Thing('html'); root.classList.add(...names)
-  Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: { documentElement: root, body: new Thing('body'), activeElement: null, createElement: t => new Thing(t), createElementNS: (_, t) => new Thing(t), getElementById: () => null } })
+  Object.defineProperty(globalThis, 'document', { configurable: true, writable: true, value: { documentElement: root, body: new Thing('body'), activeElement: null, createElement: t => new Thing(t), createDocumentFragment: () => new Thing('fragment'), addEventListener() {}, removeEventListener() {}, createElementNS: (_, t) => new Thing(t), getElementById: () => null } })
   return () => { if (had) Object.defineProperty(globalThis, 'document', had); else delete globalThis.document }
 }
 export function all(list, what) {

@@ -42,8 +42,9 @@
     <h1 id="hero-title">Your merges <br>build this house.</h1>
     <p class="lead">An open-source 3D office for your team and your AI agents. Ship work, get a bigger room. Ship together,
       get the next floor.{{#if worlds_open}} We host it, or you do.{{/if}}</p>
+    {{> repo}}
     <div class="go">
-      <a class="btn" href="start/" data-go="start">Get your office</a>
+      <a class="btn btn-line" href="start/" data-go="start">Get your office</a>
       <a class="btn btn-line" href="house/" data-go="demo">Try the demo</a>
     </div>
   </div>
@@ -221,6 +222,14 @@
     <div class="faq-head"><a class="cmd" href="#term" data-run="man office"><i>$</i> man office</a>
       <h2 id="questions-title">Fair questions.</h2></div>
     <div class="faq-list">
+      <details>
+        <summary>How can I see my own team before I installed anything?</summary>
+        <p>Take the address of a public repository and change <code>github.com</code> to <code>{{office_host}}</code>. Your browser
+          asks GitHub for what everybody may see there: the last commits, pull requests and reviews. Then the people who wrote
+          them have a desk, and whoever waits for a review waits there, too.</p>
+        <p>Nothing of it comes to us: your browser keeps the answers in that tab, and nowhere else. A private repository needs an
+          office of your own.</p>
+      </details>
       <details>
         <summary>Is this surveillance?</summary>
         <p>No. It records no screens and no keystrokes, it keeps no time sheets, and nobody earns a point for being online.</p>

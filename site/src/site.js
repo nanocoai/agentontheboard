@@ -3,7 +3,7 @@
 // view), the copy buttons and the world table. The page works without this file: then the films are pictures. The terminal at the top
 // has a file of its own (terminal.js).
 (() => {
-  const root = document.documentElement;
+  const root = document.documentElement, here = document.currentScript.src;
   root.classList.add('js');
   const toggle = document.querySelector('.nav-toggle');
   const links = document.getElementById('nav-links');
@@ -17,6 +17,14 @@
     document.addEventListener('click', (e) => { if (!e.target.closest('.nav')) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && links.classList.contains('is-open')) { close(); toggle.focus(); } });
   }
+
+  // Any public repository as an office: a name or an address of GitHub leads to its page (web/demo/repo.js). Without this script the form does it
+  for (const form of document.querySelectorAll('form[data-repo]')) form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { repoIn, wayTo } = await import(new URL('shell.js', here)), field = form.elements.repo, to = repoIn(field.value);
+    form.querySelector('[role="alert"]').textContent = to ? '' : 'Write it like this: owner/repo';
+    if (to) location.assign(wayTo(to)); else field.focus();
+  });
 
   // The lamp. The page has the light of the visitor's clock (the script in the head); pull the cord, and it has the other one, with the
   // house in it. The demo opens in the same light then. Only the picture of the light that is on has loaded: the other one loads now, both

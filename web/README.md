@@ -28,7 +28,7 @@ OFFICE=http://127.0.0.1:8490 node web/tools/serve.mjs    # in a second terminal:
 | folder | what |
 |---|---|
 | `public/` | the page, as it is: JavaScript modules on three.js, both looks, the panels, the models and pictures |
-| `demo/` | "Walk in": the made-up office that lives in the page |
+| `demo/` | "Walk in": the made-up office that lives in the page, and the office of any public repository |
 | `clubs/` | the padel club and the soccer club |
 | `tools/` | the page server, the packer, and what makes the models, the light and the pictures |
 | `dev/`, `test/` | the test office, the tests |

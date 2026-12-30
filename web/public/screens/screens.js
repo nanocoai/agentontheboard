@@ -145,7 +145,7 @@ export class Screens {
   // an answer to what I pressed just now: a phone shows it also over an open panel
   toast(t) { this.toasts.add({ now: true, ...t }) } moment(m) { this.moments.add(m) }
   // ---- keys
-  get typing() { const a = document.activeElement; return !!a && this.el.contains(a) && a.matches(TYPES) }
+  get typing() { const a = document.activeElement; return !!a?.matches?.(TYPES) } // (also into the field of the sign: web/demo/page.mjs)
   get busy() { if (this.filming && !this.written) return false; const a = document.activeElement, holds = this.side ?? this.waitCard.shown; if (this.typing || this.moments.holds || this.ended.holds) return true; if (this.input === 'pad') return !!holds || this.itemCard.held || this.pad.on || this.pad.took; return !!a && a !== document.body && !!(this.side?.contains(a) || this.waitCard.el.contains(a) || this.itemCard.held && this.itemCard.el.contains(a)) }
   // First of all listeners: what the screens take, the world does not hear.
   key(e) {

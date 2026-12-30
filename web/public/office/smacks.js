@@ -64,7 +64,7 @@ export class Smacks {
     if (d.dizzy) this.dizzy.push({ q, t: 0, long: d.dizzy }); if (seen) { bits?.burst({ ...d.bits, at: { x: at.x, y: at.y + 1.6, z: at.z } }); this.shout(p, q, d) } return { d, r, at }
   }
   land(p, q) {
-    const { names, game } = this.stage, { d, r } = this.strike(p, q); if (q.you) { game.rest = 0; r.lookAt?.({ x: p.at.x, y: p.at.y + 1.1, z: p.at.z }); this.after(2.2, () => r.lookAt?.(null)) } else this.after(0.75, () => names?.say(q, this.answer(d), { tone: 'late' })) // who was that?
+    const { names, game } = this.stage, { d, r } = this.strike(p, q); if (q.you) { game.rest = 0; r.lookAt?.({ x: p.at.x, y: p.at.y + 1.1, z: p.at.z }); this.after(2.2, () => r.lookAt?.(null)) } else this.after(0.75, () => names?.jokes(q, this.answer(d), { tone: 'late' })) // who was that?
     this.stares(p, q, 2.4); this.after(1.7, () => this.laughs(q))
   }
   answer(d) { return d.says[this.n++ % d.says.length] }
@@ -94,6 +94,6 @@ export class Smacks {
   wait(dt) {
     const { people: { staff, mine }, game: { me, mode }, launch, office, link, names } = this.stage; if ((this.rest -= dt) > 0 || !staff?.queue?.length || !mine) return
     const free = mode === 'me' && (me.mode === 'walk' || me.mode === 'sit') && !(me.busy > 0 && me.act) && !launch.film && launch.state === 'ground' && !office?.busy && link?.has?.('smack'), q = free ? impatient(staff.queue, me.pos, this.t, this.last) : null
-    if (!q) { this.near = 0; return } if ((this.near += dt) < CALM) return; this.near = 0; this.rest = REST; this.last.set(q.p, this.t); names?.say(q.p, LATE[this.n++ % LATE.length], { tone: 'late' }); this.after(1.2, () => { if (staff.queue.some(o => o.p === q.p) && q.p.at.distanceTo(me.pos) < REACH && !office?.busy) this.tap(q.p, mine) })
+    if (!q) { this.near = 0; return } if ((this.near += dt) < CALM) return; this.near = 0; this.rest = REST; this.last.set(q.p, this.t); names?.jokes(q.p, LATE[this.n++ % LATE.length], { tone: 'late' }); this.after(1.2, () => { if (staff.queue.some(o => o.p === q.p) && q.p.at.distanceTo(me.pos) < REACH && !office?.busy) this.tap(q.p, mine) })
   }
 }

@@ -4,7 +4,7 @@
 #   curl http://localhost:8480/healthz
 #   curl http://localhost:8480/v0/feed          (anonymous: public scopes)
 #   curl -H 'X-Office-As: alice' http://localhost:8480/v0/feed   (the demo lets a viewer pick a made-up person)
-# Set OFFICE_PORT to use another host port.
+# Only this computer can open it: anyone may pick who they are here. Set OFFICE_PORT to use another port.
 name: agent-office-demo
 services:
   office:
@@ -12,12 +12,9 @@ services:
       context: ..
       dockerfile: server/Dockerfile
     image: agent-office-server:dev
-    command: ["node", "src/main.ts", "--config", "examples/office.demo.yaml", "--host", "0.0.0.0"]
-    environment:
-      # signs the seeder's webhook posts; a demo value, not a secret
-      OFFICE_DEMO_SECRET: demo-only-not-a-secret
+    command: ["demo"]
     ports:
-      - "${OFFICE_PORT:-8480}:8080"
+      - "127.0.0.1:${OFFICE_PORT:-8480}:8080"
     volumes:
       - office-data:/data
     read_only: true

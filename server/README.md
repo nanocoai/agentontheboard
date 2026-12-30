@@ -17,7 +17,7 @@ the office from that feed and act through `/v0/actions`.
 cd server
 pnpm install
 node src/main.ts                                 # no office.yaml yet: prints a setup link (see "Set up in the browser")
-pnpm demo                      # made-up office on http://localhost:8480 (auth none: you are Alice; demo seeder on)
+pnpm demo                      # made-up office on http://localhost:8480 (auth none: you are Alice, or Bob at /world?as=bob; the others ask you things and answer you)
 node src/main.ts --config office.yaml            # your office
 node src/main.ts --config office.yaml --check    # validate the config and exit
 node src/main.ts --config office.yaml --once     # sync every source once, print balances, exit
@@ -57,8 +57,8 @@ The first admin opens it and clicks through (a phone works too):
 4. **Sign in**: the admin signs in with GitHub and becomes the first admin (they must be a member).
 5. **Done**: the invite link (`/join`), "Open the office in the app" and "Download Agent Office"
    (`OFFICE_DOWNLOAD_URL`); with a web build (the image has one), "Open in your browser" comes first on a computer.
-   With the office's page (`web/`, at `/world`), "Open the office" is the first button, on a phone too, and the web
-   build is "The app in your browser".
+   With the office's page (`web/`, at `/world`), "Open the office" is the one button, on a phone too, and all of the above
+   is folded away under "The older app".
    Then what comes next: the admin page, the invite page and the board. The page is at `/setup/done`: after GitHub's
    sign-in the browser goes there (a `303`), so GitHub's one-time code is not left in the address bar or the history,
    and a reload shows the page again.
@@ -122,9 +122,11 @@ Docker (build from the repository root; the image also carries `spec/v0`):
 docker compose -f server/compose.yaml up --build     # the demo office on http://localhost:8480
 docker build -f server/Dockerfile -t agent-office-server .
 docker build -f server/Dockerfile --build-context play=client/build/web -t agent-office-server .   # with the web build
+docker run --rm -p 127.0.0.1:8480:8080 agent-office-server demo       # the same demo office, from an image
 docker run -p 8080:8080 -v office-data:/data agent-office-server      # no office.yaml: setup mode
 docker run -p 8080:8080 -v ./office.yaml:/config/office.yaml:ro -v office-data:/data -e GITHUB_TOKEN agent-office-server
 node server/docker/smoke.ts agent-office-server      # smoke-tests a built image (CI: amd64 and arm64; --web for /play)
+node server/docker/example.ts                        # starts the demo office with compose.yaml, answers a question in it, stops it
 ```
 
 The image's web build (the office in a browser, `/play`) is the app's "Web" export from the same commit
@@ -299,7 +301,7 @@ The server follows `../spec/docs/privacy.md`:
 | `GET /v0/packs/<id>/<version>/<file>` | pack files with sha256 (folders get a generated `manifest.json`) |
 | `POST /v0/hooks/<source>` | webhook input |
 | `GET /admin` | admin page: the invite link, people (add a person, admins, sign-ins), agents, settings, sources, unmapped identities, rules |
-| `GET /join` | the invite page: the office's name, "Open in Agent Office" (`agentoffice://connect?office=<address>`), the download link, the address to copy and a QR code of the page. With a web build, a computer gets "Open in your browser" first (then "Open in the app" and "Download the app"); a phone keeps the app's buttons. With the office's page (`/world`), "Open the office" is the first button on both, and the web build is "The app in your browser" (in a classroom with its own page, "Open the classroom", in a club with its sport's page, "Open the club"). For an office whose people are kept elsewhere (`OFFICE_PEOPLE_PAGE`) it welcomes who is in, and leads to the board and to the page that has the invite link. Public, nothing secret. `GET /` goes there. |
+| `GET /join` | the invite page: the office's name, "Open in Agent Office" (`agentoffice://connect?office=<address>`), the download link, the address to copy and a QR code of the page. With a web build, a computer gets "Open in your browser" first (then "Open in the app" and "Download the app"); a phone keeps the app's buttons. With the office's page (`/world`), "Open the office" is the one button on both, and the app's buttons and the address are folded away under "The older app". (A classroom with its own page has "Open the classroom" first, a club with its sport's page "Open the club", and the others follow.) For an office whose people are kept elsewhere (`OFFICE_PEOPLE_PAGE`) it welcomes who is in, and leads to the board and to the page that has the invite link. Public, nothing secret. `GET /` goes there. |
 | `GET /play`, `/play/<build>/…`, `/play/signin`, `/play/callback`, `POST /play/token`, `POST /play/signout` | the office in a browser (`src/play.ts`): the app's web build on the office's own origin. The page signs in as the board page does (a cookie of its own); the app gets 10-minute access tokens from `/play/token` (from this office's own page only: `Origin`, `Sec-Fetch-Site` and an `X-Agent-Office: play` header; never CORS), keeps them in memory and uses them as the apps do. The answer also names the token's person, so the app sees when the browser is signed in as someone else now. The tokens do not work on the admin page's API. Sign-out ends the sign-in and its live sockets. The page's CSP allows its own files and inline script by hash, WebAssembly (`'wasm-unsafe-eval'`, no `'unsafe-eval'`) and this office only; the files are pre-compressed and kept a year (their address has the build's id). Browsers run it only on https or on this computer: on plain http elsewhere `/play` says so and the invite page offers the apps only. The address's own options (`tv`, `quality`, `evening`) go through its redirects and the sign-in. |
 | `GET /world`, `/world/<build>/`, `/world/<build>/<path>` | the office's page (`src/world-page.ts`), made of many small files (`web/`), in an office with the theme `office`. It has `/play`'s sign-in, cookie, tokens and sign-out (`/play/signin?go=world` comes back to `/world`). A file's address is its path in the build, up to six folders deep, of ten types (`src/page-files.ts`); files are pre-compressed and kept a year, and only a signed-in browser gets them (in an office without sign-in, everybody). The page's CSP lets scripts and styles come from this build's folder only, and the page's inline blocks by hash (the import map too). The address's own options (`tv`, `quality`, `lang`, `look`, `floor`) go through its redirects and the sign-in; `look` (`house` or `tower`) is which of its two looks the office has, whatever the person chose on that device. A padel and a soccer club open their own page here in the same way (`OFFICE_PADEL_DIR`, `OFFICE_SOCCER_DIR`; their builds' ids begin with `padel` and `soccer`). A classroom with a page for a class (`OFFICE_CLASS_DIR`) opens that here instead: its build's id begins with `class`; every request is checked for a member's sign-in (`401` without one), and the browser asks again each time (`private, no-cache`); in a class without a sign-in it opens only on the computer that runs the server. |
 | `GET /.well-known/openid-configuration`, `/oauth/*` | sign-in with GitHub (`auth.type github`): the office is the apps' OpenID Connect provider, see `../spec/docs/auth.md` |

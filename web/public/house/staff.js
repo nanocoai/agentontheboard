@@ -2,6 +2,7 @@
 // Who is where in the house, and why. As in the Tower (office/staff.js) everybody does what the feed says; only the places are
 // others: sixteen desks on each floor, the coffee bar, the lounge, the court, the library, the garden on the roof, and the lift.
 import { chance, hash } from '../office/plan-feed.js'
+import { joined } from '../link/who.js'
 import { MID } from '../office/plan.js'
 import { DOES, Staff, wrap } from '../office/staff.js'
 import { RISE } from './plan.js'
@@ -20,7 +21,7 @@ export class Crew extends Staff {
     if (p.visit) return p.visit; const at = (kind, more) => desk && { key: `desk ${kind} ${desk.place.id} ${desk.i}`, place: desk.place, i: desk.i, ...more }
     if (p.state === 'working') return at('work', { clip: 'type', speed: 0.94 + chance(id, 2) * 0.12, mood: moods(DOES.type[2]) })
     if (p.state === 'around') { const g = this.pause(p, slot); if (g) return g }
-    if (p.state === 'away') return at('rest', { clip: 'sit', speed: 0.6, mood: 'content' })
+    if (p.state === 'away' || p.state === 'around' && !joined(this.feed)) return at('rest', { clip: 'sit', speed: 0.6, mood: 'content' }) // (nothing is free, and nobody can say that they sleep)
     return at('sleep', { clip: 'sit', speed: 0.35, mood: 'asleep' })
   }
   // a break: on one's own floor, now and then in the garden on the roof, and often in what the office built together

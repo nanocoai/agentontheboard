@@ -5,7 +5,8 @@
 //   PORT=4320 OFFICE=http://127.0.0.1:8080 node web/tools/serve.mjs      then http://localhost:4320/world/?as=alice
 // OVER=<folder>: another page that is made from this one's parts. Its own public/, tools/ and work/ are looked at first.
 // INDEX=<file>: which page it is, when that folder has several (web/clubs: padel.html, soccer.html).
-// http://localhost:4320/house/ and /tower/ are "Walk in" (demo/), as the web page has it: it needs no Office Server.
+// http://localhost:4320/house/ and /tower/ are the demo (demo/), as the web page has it: it needs no Office Server. /repo/?repo=owner/name
+// is the office of that public repository.
 import { createServer, request } from 'node:http'
 import { createReadStream, createWriteStream, readFileSync, statSync, mkdirSync } from 'node:fs'
 import { connect } from 'node:net'
@@ -28,7 +29,7 @@ const server = createServer((req, res) => {
   }
   // the page's address in real life is /world/<build>/: here the build is always the files as they are now
   if (file === '/world') return res.writeHead(302, { location: '/world/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '') }).end(); if (file.startsWith('/world/')) file = file.slice(6)
-  if (file === '/house/' || file === '/tower/') return res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' }).end(page(readFileSync(join(root, 'public/index.html'), 'utf8'), { look: file.slice(1, -1), files: '/world/' }))
+  if (['/house/', '/tower/', '/repo/'].includes(file)) return res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-cache' }).end(page(readFileSync(join(root, 'public/index.html'), 'utf8'), { look: file === '/tower/' ? 'tower' : 'house', repo: file === '/repo/', files: '/world/' }))
   // a tool that node reads too names the page's scripts by their place in the folders: ../../public/office/x.js
   if (file.startsWith('/public/')) file = file.slice(7)
   for (const base of file.startsWith('/demo/') ? [root] : ['public', 'tools', 'work'].flatMap(b => roots.map(r => join(r, b)))) {

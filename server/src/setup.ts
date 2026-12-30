@@ -388,7 +388,7 @@ ${st.github?.account_type === 'user' ? '' : '<p class="muted">With everyone chec
     page(res, 200, n, frame(n, 'done', `<h1>Your office is ready</h1>
 <p class="lead">${st.office?.name ? nameHtml(st.office.name) : 'The office'} has ${people} ${people === 1 ? 'person' : 'people'}${agents ? ` and ${agents} agent${agents > 1 ? 's' : ''}` : ''}, and reads GitHub ${esc(st.github?.account || '')}.</p>
 ${notes.map((t) => `<p class="note">${esc(t)}</p>`).join('')}
-<div class="card"><h2>Invite your team</h2><p class="muted">Send them this link. ${web ? 'It opens the office in their browser or in the app.' : 'It opens the office in the app, or helps them get it.'}</p>
+<div class="card"><h2>Invite your team</h2><p class="muted">Send them this link. ${runs && o.world ? 'It opens the office in their browser.' : web ? 'It opens the office in their browser or in the app.' : 'It opens the office in the app, or helps them get it.'}</p>
 <div class="copy"><input type="text" id="invite" readonly value="${esc(join)}"><button type="button" data-copy="invite">Copy</button></div></div>
 ${openButtons({ base, play: runs && o.play ? '/play/signin' : null, world: runs && o.world ? '/play/signin?go=world' : null, download: o.downloadUrl, app: 'Open the office in the app', downloadText: 'Download Agent Office' })}
 <div class="card after"><h2>Next</h2><ul class="next">

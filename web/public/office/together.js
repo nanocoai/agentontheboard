@@ -23,7 +23,7 @@ export class Together {
   // something that I do to somebody: the others see it, and they notice
   did(what, to) { const { me } = this.stage.game, { at } = me.robot; if (!this.link.walking) return; this.since = 0; this.last = ''; this.link.step({ f: max(0, round(me.floor)), p: [r2(at.x), r2(at.y), r2(at.z), r2(me.turn)], do: what, to, ...(this.base && { n: this.base }) }) }
   // somebody waves at me: from anywhere in the tower. Whoever has them in view sees it, all others get a line
-  waved(p) { const { names, noise, game, office } = this.stage, { me } = game, near = p.floor === me.floor && p.at.distanceTo(me.pos) < 8, { camera } = this.stage, v = p.at.clone().sub(camera.position), seen = near && v.dot(camera.getWorldDirection(me.pos.clone())) > v.length() * 0.92; noise?.hello?.(near ? p : null); if (seen) { names?.say(p, 'hello!', { tone: 'joy' }); me.feel('joy', 2.4) } else office?.toast({ icon: 'hello', who: p.soul.id, text: `${p.soul.name} waves at you`, tone: 'good' }) }
+  waved(p) { const { names, noise, game, office } = this.stage, { me } = game, near = p.floor === me.floor && p.at.distanceTo(me.pos) < 8, { camera } = this.stage, v = p.at.clone().sub(camera.position), seen = near && v.dot(camera.getWorldDirection(me.pos.clone())) > v.length() * 0.92; noise?.hello?.(near ? p : null); if (seen) { names?.jokes(p, 'hello!', { tone: 'joy' }); me.feel('joy', 2.4) } else office?.toast({ icon: 'hello', who: p.soul.id, text: `${p.soul.name} waves at you`, tone: 'good' }) }
   // somebody taps somebody with what they carry
   hit(p, to) { const { people, smacks } = this.stage, q = to === this.link.me ? people.mine : people.staff.by.get(to); if (q && q !== p) smacks.came(p, q) }
   say(dt) {

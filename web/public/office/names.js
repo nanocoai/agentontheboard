@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Who is that? The name over the head, with a dot (green: works, yellow: around, blue: away, grey: offline) and "AI" for an agent;
+// Who is that? The name over the head, with a dot (green: works, yellow: around, blue: away, grey: offline) and "AI" for an agent ("BOT" for a bot);
 // from near also what they do right now. And what just happened to somebody rises over them: names.say(p, '+5 XP').
 import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
+import { banter, chipOf, joined } from '../link/who.js'
 import { CAST } from './crowd.js'
 import { inside, leaves } from './frame.js'
 import { Labels, pill, shout } from './labels.js'
@@ -17,6 +18,10 @@ export class Names {
   }
   // something flies up over somebody. tone: good, coin, late, calm
   say(p, text, { tone = 'good', long = 2.6, wait = 0 } = {}) { if (!p || this.says.length > 12) return; this.says.push({ p, text, tone, long, t: -wait, n: this.says.filter(s => s.p === p && s.t < s.long).length }) }
+  // the lines that nobody said: an office can do without them
+  jokes(p, text, o) { if (banter(this.stage.link?.feed)) this.say(p, text, o) }
+  // the dot on somebody's sign
+  dot(state) { return joined(this.stage.link?.feed) ? state : null }
   update(dt, camera) {
     this.t += dt; this.soft = 1 - exp(-dt * 7); const { stage, labels } = this, { people, game, tower, launch } = stage, c = camera.position, show = !launch?.film && game?.mode === 'me' && !people.hidden
     // who: the nearest ones whom one can see; looked up a few times a second
@@ -24,7 +29,7 @@ export class Names {
     if (!show) for (const p of this.order) p.named = false; this.order = this.order.filter(p => { p.tag = clamp((p.tag ?? 0) + (p.named ? dt : -dt) * 4, 0, 1); return p.tag > 0 || p.named })
     // first how big each sign is and where it stands in the picture; the near ones keep their place, the others move up out of their way
     const e = camera.matrixWorld.elements, edge = 1 / camera.projectionMatrix.elements[0], l = this.order, rects = []; for (const p of l) {
-      const at = this.top(p, p.sign ??= new T.Vector3()), d = p.signD = at.distanceTo(c), s = p.signS = clamp(d / 4.2, 0.74, 2.3), { soul } = p, state = p.remote ? 'working' : p.state, doing = this.doing(p), near = p.near = doing ? smooth(clamp((7.6 - d) / 1.6, 0, 1)) : 0; p.keyN = `n ${soul.name} ${soul.kind} ${state}`; p.keyD = near > 0 ? `d ${doing}` : null; p.pillN = () => pill({ text: soul.name, dot: state, chip: soul.kind === 'agent' ? 'AI' : null }); p.pillD = () => pill({ text: doing, size: 27, weight: 600, ink: '#dfe6f5', paper: 'rgba(17,20,30,.55)', line: null, high: 42 })
+      const at = this.top(p, p.sign ??= new T.Vector3()), d = p.signD = at.distanceTo(c), s = p.signS = clamp(d / 4.2, 0.74, 2.3), { soul } = p, state = p.remote ? 'working' : p.state, doing = this.doing(p), near = p.near = doing ? smooth(clamp((7.6 - d) / 1.6, 0, 1)) : 0; const chip = chipOf(soul?.person), dot = this.dot(state); p.keyN = `n ${soul.name} ${chip ?? ''} ${dot}`; p.keyD = near > 0 ? `d ${doing}` : null; p.pillN = () => pill({ text: soul.name, dot, chip }); p.pillD = () => pill({ text: doing, size: 27, weight: 600, ink: '#dfe6f5', paper: 'rgba(17,20,30,.55)', line: null, high: 42 })
       const x = at.x - c.x, y = at.y - c.y, z = at.z - c.z, deep = max(0.3, -(x * e[8] + y * e[9] + z * e[10])), wide = max(labels.wide(p.keyN) * 0.17 * s, p.keyD ? labels.wide(p.keyD) * 0.15 * s * near : 0) / 2 / deep, low = (0.05 * s + 0.02) / deep; p.rect = { x: (x * e[0] + y * e[1] + z * e[2]) / deep, y: (x * e[4] + y * e[5] + z * e[6]) / deep + low, w: wide, h: (0.17 + 0.135 * near) * s / deep, deep, order: d - (p.queue ? 1.5 : 0) + (p.lift_ > 0.03 ? 0.35 : 0) }
       const r = p.rect, to = inside(r.x, r.w, edge); p.stays = leaves(r.x, edge); r.x += to; p.aside = to * deep
     }

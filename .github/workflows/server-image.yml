@@ -149,6 +149,12 @@ jobs:
       - name: Smoke test
         run: node server/docker/smoke.ts agent-office-server:ci --platform ${{ matrix.platform }} --timeout 180 --web
 
+      # what the README tells somebody to do who wants to see an office on their own computer, word for word: it builds the
+      # image again, without the web build
+      - name: The example, as the README starts it
+        if: matrix.arch == 'amd64'
+        run: node server/docker/example.ts
+
   # The office in a browser, end to end: the web build served by a test office (GitHub is a stand-in), headless
   # Chrome drawing with its software renderer. It keeps its pictures (the invite page, the office) for 14 days.
   e2e:

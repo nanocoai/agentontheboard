@@ -120,6 +120,7 @@ async function run(text, byButton = false) {
   if (a.scene) office.play(a.scene);
   for (const [kind, t] of a.say) { put(kind, t); if (!quick) await sleep(70); }
   if (a.slow) { let hurry; const now = new Promise((r) => { hurry = r; }); writes = { hurry, over: log(a, quick, now) }; await writes.over; writes = null; }
+  if (a.open) { const p = put('', ''), link = document.createElement('a'); link.href = a.open; link.textContent = location.host + a.open; p.replaceChildren(link); }
   if (a.go) { const p = put('', ''), link = document.createElement('a'), to = pick(`a[data-go="${a.go}"]`)[0]; link.href = to?.getAttribute('href') ?? 'house/'; link.textContent = to?.textContent.trim() ?? 'Try the demo'; p.replaceChildren(link); }
   out.scrollTop = out.scrollHeight;
 }

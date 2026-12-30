@@ -10,6 +10,7 @@ import { bdi, h, icon } from './dom.js'
 import { doors, outside } from './doors.js'
 import { Score } from './score.js'
 import { houseOf, kindOf } from './size.js'
+import { ranks } from './sums.js'
 import { ago, count, num } from './words.js'
 const FRESH = 10 * 60_000, SAYS = { paid: 'What my work was worth', week: 'Who did most in the last seven days', teams: 'Which floor ships fastest?', world: 'How fast does our office ship?', how: 'What pays how much' }
 const fast = v => Number(v).toLocaleString('en', { maximumFractionDigits: 1 })
@@ -21,7 +22,7 @@ export function among(offices, us) { const others = offices.filter(o => o.name !
 export class World extends Score {
   tab = this.data?.tab ?? (this.link.score(this.link.me) ? 'paid' : 'week'); sign = 'world'; failed = false
   get mine() { return !this.data?.id || this.me } get speed() { return this.link.feed.team?.velocity ?? null }
-  get title() { return this.mine ? 'World' : super.title } get sub() { return this.mine ? SAYS[this.tab] : super.sub }
+  get title() { return this.mine ? 'World' : super.title } get sub() { return !this.mine ? super.sub : this.tab === 'week' && !ranks(this.link.feed) ? 'What people did in the last seven days' : SAYS[this.tab] }
   tabs() {
     if (!this.mine) return super.tabs(); const { feed } = this.link, v = this.speed
     return [this.link.score(this.who) && { id: 'paid', name: 'Me' }, { id: 'week', name: 'People' }, v?.teams?.length > 1 && { id: 'teams', name: 'Teams' }, v && feed.office.links?.world && { id: 'world', name: 'World' }, this.tab === 'how' && { id: 'how', name: 'What pays' }].filter(Boolean)

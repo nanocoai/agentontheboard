@@ -8,6 +8,7 @@ dependencies, no trackers and no analytics, and it loads nothing from another ho
 | `/` | the page: a terminal, and beside it the office that does what one types | `src/index.html`, `src/shell.js`, `src/terminal.js`, `src/site.js` |
 | `/start/` | "Get your office": every step, for both ways, in words | `src/start.html`, `src/parts/` |
 | `/house/` | the demo: the real office, with made-up people | `web/public`, `web/demo` |
+| `/<owner>/<repo>` | any public repository of GitHub, as an office: its people and their last work | `web/public`, `web/demo` (`repo.js`) |
 | `/404` | this floor does not exist | `src/404.html` |
 | `/office.txt` | the house in letters, for whoever comes with `curl` | `letters.mjs`, `office.mjs` |
 | `/llms.txt`, `/robots.txt` | for machines | `letters.mjs`, `build.mjs` |
@@ -46,6 +47,18 @@ one does there leaves the browser. A small sign says so all the time. `web/DESIG
   good. The light and the models (`.bin`) are stored compressed with Brotli, because hosts do not compress such files by themselves.
 - To work on it: `PORT=4360 node web/tools/serve.mjs`, then http://localhost:4360/house/ shows the files as they are.
 
+## Any public repository, as an office
+
+`agentontheboard.dev/<owner>/<repo>` is the address on GitHub with another name in front. The page is one file, `dist/repo/index.html`; the
+visitor's browser asks `api.github.com` for what everybody may see there, and nothing of it comes to this site. GitHub answers sixty
+questions an hour to one internet connection. A repository takes four of them (and one of its search, which it counts apart: ten a
+minute), and a page that stays open takes one more every four minutes. So a company behind one address can open ten or twelve an
+hour; the page says so when they are used up. `web/DESIGN.md` says what it reads, and what it never says about anybody.
+
+- The front page, the start page and the terminal have the way there (`src/parts/repo.html`, `src/shell.js`).
+- A new folder at the top of the site needs its name in `OURS` (`build.mjs`): else its address belongs to a repository. A test says so.
+- On your computer: `node site/build.mjs --serve`, then http://127.0.0.1:8484/<owner>/<repo>, or http://localhost:4360/repo/?repo=<owner>/<repo>.
+
 ## Switches
 
 All of them are in `site.config.json`, and `node site/build.mjs` says what each of them does to the page right now.
@@ -59,6 +72,7 @@ All of them are in `site.config.json`, and `node site/build.mjs` says what each 
 | `sign_in` | what one signs in with there, in words: `GitHub or Google`, or only `Google` as long as the hub has no button for GitHub |
 | `hosting` | the button "Deploy to Render", once the public repository has `render.yaml` and `deploy/`. Until then, a link to each guide |
 | `railway_template` | with `hosting`: the address of Railway's template, for a second button |
+| `server_image` | the name of the server's image once everybody may download it, such as `ghcr.io/owner/name`, without a version. Then one line with Docker starts the example office, on every page, in `office.txt` and in `llms.txt`; while it is empty, three lines with git do |
 | `curl` | `curl agentontheboard.dev` answers with the house in letters (`routes` in `dist/vercel.json`). The page does not need it |
 | `clubs_by_address` | the two clubs are in the build |
 | `repo`, `branch`, `made_by` | where the source is, and who is named in the footer |
@@ -109,10 +123,11 @@ people who ask their system for less motion get stills.
 Publish the page after the public repository's sync, never before: it links files there. `node site/build.mjs`, then upload `site/dist/`
 to any static host. Keep the cache time of the `index.html` files short; everything else carries a hash in its address or its folder.
 
-The demo asks two things of the host. Vercel reads them from `dist/vercel.json`; another host needs the same:
+The demo asks three things of the host. Vercel reads them from `dist/vercel.json`; another host needs the same:
 
 - `/tower/**.bin` and `/clubs/**.bin` go out with `Content-Encoding: br`. Without it the office does not open.
 - A page that was open before an upload still asks for the files of its own folder: send it the same file from today's folder.
+- An address with two names that is no file of the site, `/<owner>/<repo>` and whatever follows, gets `/repo/index.html`.
 
 `curl` in `dist/vercel.json` depends on who asks (the `user-agent`). Try it on a preview deployment before it goes out.
 
