@@ -178,6 +178,9 @@ What the office keeps of it is in `spec/docs/homes.md`: the size, a wall, a floo
 - **And it goes again.** Whoever leaves gives all of the room back (`Room.free`), so one can look into as many as one likes, also with a phone.
   three.js keeps a note of whatever it drew once, and with that the whole room, until its paint is given back: a new paint, picture or lamp in
   a room needs its `dispose` there (`test/home-free.test.mjs` says when one is missing). The programs stay, so the next door opens as fast.
+- **What stands there can be changed right there.** A press on a thing of one's own uses it, and "Move it" stands at its foot for some seconds. Whoever holds the
+  thing for a moment has it in the hand at once. So nobody has to know the word "Furnish" to change what they have put down. Beside a chosen thing stand words, not only
+  signs: "Drag it, or", "Turn", "Put away" (the first one goes when somebody has dragged a thing). Whatever stands in front gets the press, also when a robot sits behind it.
 - **The light is worked out while one furnishes.** Nothing can be baked, as everybody puts things where they like. A worker (`trace.js`) follows
   the light through the room as boxes of ten centimetres, each thing brings its own (`cells`), and the new picture comes in softly.
 - **Many at a time.** `many.js` draws all copies of a thing at once, with four rows of numbers for each: what a room costs depends on how many
@@ -226,8 +229,12 @@ work on are in `demo/folk.js`.
 ### A public repository as an office (`demo/github.js`, `repo-office.js`, `repo.js`)
 
 The same office with real people: `/<owner>/<repo>` on the web site, `/repo/?repo=<owner>/<repo>` on the page server above. `github.js` asks GitHub
-four questions (what it is, the last hundred commits, the open pull requests, what happened lately) and its search a fifth (the last
-hundred merged pull requests), and makes people, deeds and waits of them; `repo-office.js` makes the office. `?as=<login>` is "I am one of them", `?calm` and `?peek` (`repoOffice`) are as above.
+two questions (the open pull requests, what happened lately) and its search two (the last hundred commits, the last hundred merged pull
+requests), and makes people, deeds and waits of them; `repo-office.js` makes the office. GitHub answers sixty questions an hour to one
+internet connection, and its search ten a minute. When the sixty are used up, the search alone opens the office, and the sign says
+until when it is only a part: who waits for whom is missing then. `?as=<login>` is "I am one of them", `?calm` and `?peek` (`repoOffice`) are as above.
+In a very large repository the search sometimes stops before it has looked everywhere, and says so (`incomplete_results`). Then the newest
+commits can be missing, so its answer does not count: nobody hears that they did nothing for months, only because GitHub was in a hurry.
 
 These people did not ask for a robot. So:
 
@@ -239,7 +246,7 @@ These people did not ask for a robot. So:
 - A bot is a bot. Somebody is an AI agent only when a commit is signed with the name and the address that this agent uses.
 - Nobody gets a rank (`features.ranks` is false: no podium, no "Place 3"), and nobody loses a point because somebody waits for them. The floors say when ("This week", "Before that"), never who counts more.
 - They cannot be pinged: the card of a wait has the way to the pull request instead. What the robots wear is play, by lot, and only friendly things.
-- Nothing is saved but the answers of GitHub, for an hour at most, in the visitor's own tab. While the page is open it asks for news every four minutes. No search engine lists the page.
+- Nothing is saved but the answers of GitHub, for an hour at most, in the visitor's own tab. While the page is open it asks for news every four minutes, after a quarter of an hour every ten. No search engine lists the page.
 - `test/repo.test.mjs` holds all of this, with made-up people only.
 
 ## The line to the office (`public/link/link.js`)

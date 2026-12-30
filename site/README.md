@@ -51,9 +51,10 @@ one does there leaves the browser. A small sign says so all the time. `web/DESIG
 
 `agentontheboard.dev/<owner>/<repo>` is the address on GitHub with another name in front. The page is one file, `dist/repo/index.html`; the
 visitor's browser asks `api.github.com` for what everybody may see there, and nothing of it comes to this site. GitHub answers sixty
-questions an hour to one internet connection. A repository takes four of them (and one of its search, which it counts apart: ten a
-minute), and a page that stays open takes one more every four minutes. So a company behind one address can open ten or twelve an
-hour; the page says so when they are used up. `web/DESIGN.md` says what it reads, and what it never says about anybody.
+questions an hour to one internet connection. A repository takes two of them (and two of its search, which it counts apart: ten a
+minute), and a page that stays open takes three in the first quarter of an hour and then six an hour. When they are used up, for
+everybody behind that connection, the office opens with the search alone: without who waits for whom, and the page says until when.
+`web/DESIGN.md` says what it reads, and what it never says about anybody.
 
 - The front page, the start page and the terminal have the way there (`src/parts/repo.html`, `src/shell.js`).
 - A new folder at the top of the site needs its name in `OURS` (`build.mjs`): else its address belongs to a repository. A test says so.

@@ -2,7 +2,7 @@
 // A public repository, as people and their work: what GitHub shows to everybody, asked by this browser itself, without a sign-in.
 //
 //   repoIn('https://github.com/acme/rocket/pulls')  'acme/rocket'        from a word, an address, or the path of this page
-//   await look('acme/rocket')                       { name, about, people, deeds, waits, open, titles, known, at, left, resets }
+//   await look('acme/rocket')                       { name, about, people, deeds, waits, open, titles, known, told, part, at, left, resets }
 //     people  [{ id, name, agent, ai, owner, core, door, wrote, code, open, asked, did, last, seen }]      id: the login in small letters
 //       ai: an AI agent, no other bot. owner: whose helper it is. core: they belong to the project. door: here with an open pull request, the first one
 //       wrote: merges and commits. code: wrote a commit. asked: when the newest pull request was opened that they are asked to review
@@ -10,19 +10,20 @@
 //       seen: when they did something here themselves, and only where GitHub's list shows that nothing came after it
 //     deeds   [{ id, kind, by, at, title, ref, direct }]   oldest first      kind: merged, approved, changes_requested. direct: a commit, no pull request
 //     waits   [{ id, from, to, since, title, ref }]        an open pull request, and who was asked to review it. since: when it was opened
-//     open    { ada: 'Fix the parser' }                    of everybody the open pull request that moved last
-//     titles  { '#12': 'Fix the parser' }                  known: ['m#12', …]      what these answers told already
-//   await news('acme/rocket')                       { deeds, over, left, resets }   what happened last, the oldest first: one question more. over: ['#12', …], pull requests that are closed now
+//     open    { ada: ['#14', '#12'] }                      everybody's open pull requests, the one that moved last first
+//     titles  { '#12': 'Fix the parser' }                  known: ['m#12', …]      what these answers told already. told: GitHub's list of what happened was among them. part: nobody knows who waits for whom
+//   await news('acme/rocket')                       { deeds, over, seen, left, resets }   what happened last, the oldest first: one question more. over: ['#12', …], pull requests that are closed now. seen: [['ada', when], …]
 //                                                   among the deeds: commented, a review without a yes or a no. It is no work that counts, but it is an answer
 //
 // Whose work a merge is, GitHub's search knows: it has the author of every merged pull request. A commit does not say it: a merge has the name
 // of whoever pressed the button. What we cannot find out belongs to nobody here.
 //
-// Four questions for a repository, and one for the search, which GitHub counts apart. It answers sixty an hour to one address that has not
-// signed in, and says each time how many are left. So the answers stay in this tab: for four minutes, and for an hour when only a few
-// questions are left, or when GitHub does not answer. Only the commits have to come: without the others the office opens, too, with fewer
-// people in it.
-const API = 'https://api.github.com/', HOUR = 3_600_000, DAY = 24 * HOUR, KEY = 'aob.repo ', MOST = 60, SLOW = 5000, FRESH = 240_000, FEW = 20
+// Two questions for a repository, and two for GitHub's search. GitHub answers sixty an hour to one internet connection that has not signed
+// in, and says each time how many are left. The search counts apart: ten a minute. So whatever it knows, it is asked for. When the sixty are
+// used up (in a company, others use them, too), the office opens with the search alone. Then it is only a part: who was asked to review
+// what is not in it. The answers stay in this tab: for four minutes, and for an hour when only a few questions are left, or when GitHub does
+// not answer. Only the commits have to come: without the others the office opens, too, with fewer people in it.
+const API = 'https://api.github.com/', HOUR = 3_600_000, DAY = 24 * HOUR, KEY = 'aob.repo ', MOST = 60, SLOW = 5000, FRESH = 240_000, FEW = 20, LEFT = 'aob.left'
 export class Closed extends Error { constructor(why, more = {}) { super(why); Object.assign(this, { why }, more) } }
 
 const OWNER = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i, REPO = /^[\w.-]{1,100}$/
@@ -36,29 +37,39 @@ export function repoIn(text) {
 export const wayTo = name => /^(?:house|tower|clubs|padel|soccer|repo|start|media)\//i.test(name) ? `/repo/?repo=${name}` : `/${name}`
 
 // ---- asking
-async function ask(path, fetch) {
+async function ask(path, fetch, note) {
   let r; try { r = await fetch(API + path, { headers: { accept: 'application/vnd.github+json' }, credentials: 'omit', referrerPolicy: 'no-referrer' }) } catch { throw new Closed('unreachable') }
   const left = Number(r.headers.get('x-ratelimit-remaining') ?? 1), resets = Number(r.headers.get('x-ratelimit-reset') ?? 0) * 1000
+  if (r.headers.has('x-ratelimit-remaining')) note?.(left, resets)
   // (too many questions at once: then it says so only in words)
   if (r.status === 403 || r.status === 429) throw left === 0 || r.status === 429 || r.headers.has('retry-after') || /rate limit/i.test(await r.text().catch(() => '')) ? new Closed('used-up', { resets: left === 0 ? resets : 0 }) : new Closed('not-public')
-  if (r.status === 404 || r.status === 451) throw new Closed('not-public'); if (r.status === 409) return { body: [], left, resets } /* (a repository without a single commit) */; if (!r.ok) throw new Closed('unreachable')
+  if (r.status === 404 || r.status === 451) throw new Closed('not-public'); if (r.status === 409) return { body: [], left, resets } /* (a repository without a single commit) */; if (!r.ok) throw new Closed('unreachable', { status: r.status })
   try { return { body: await r.json(), left, resets } } catch { throw new Closed('unreachable') }
 }
 const soon = (answer, ms) => new Promise(done => { const t = setTimeout(done, ms, null); answer.then(a => { clearTimeout(t); done(a) }) }), list = a => Array.isArray(a) ? a.filter(Boolean) : []
+// How many questions are left, as the newest answer says it: a page that opens again knows it, too. (Answers do not come in the order of the questions: within one hour the lowest number is the newest)
+const noted = keep => (left, resets) => { const l = keep.read(LEFT); if (l?.resets !== resets || left < l.left) keep.write(LEFT, { left, resets }) }
+// who waits for whom is worth the most, then the list of what happened
+const worth = a => (a.part ? 0 : 2) + (a.told ? 1 : 0)
+/** When GitHub answers again (ms): on the next full minute, as one reads it on a clock. 0: it has answers left, or nobody knows it. */
+export const goesOn = ({ left = 0, resets = 0 }, now = Date.now()) => left || !(resets > now) ? 0 : Math.ceil(resets / 60_000) * 60_000
 /** Everything that the office needs of a repository. now: the visitor's clock, for tests. slow: how long (ms) it waits for the search. */
 export async function look(name, { fetch = globalThis.fetch.bind(globalThis), now = Date.now(), keep = box(), slow = SLOW } = {}) {
-  const key = KEY + name.toLowerCase(), had = keep.read(key), old = had ? now - had.at : Infinity; if (old < (had?.left < FEW && now < had.resets ? HOUR : FRESH)) return had
-  const or = p => p.catch(() => null), of = path => ask(`repos/${name}${path}`, fetch)
-  const about = or(of('')), find = n => ask(`search/issues?q=repo:${n}+is:pr+is:merged&sort=updated&order=desc&per_page=100`, fetch)
-  // (the search does not know a repository by the name that it had before)
-  const merged = or(find(name).catch(async e => { const is = (await about)?.body?.full_name; if (!is || is.toLowerCase() === name.toLowerCase()) throw e; return find(is) }))
-  const [commits, repo, pulls, events, found] = await Promise.all([of('/commits?per_page=100').catch(e => { if (old < HOUR && e.why !== 'not-public') return null; throw e }), about, or(of('/pulls?state=open&sort=updated&direction=desc&per_page=20')), or(of('/events?per_page=100')), soon(merged, slow)]), got = [commits, repo, pulls, events]; if (!commits) return had // (no answer now: the ones from before are better than none)
-  const all = { at: now, ...read({ repo: repo?.body ?? { full_name: name }, commits: commits.body, pulls: pulls?.body, events: events?.body, merged: found?.body?.items }, now), left: Math.min(...got.map(a => a?.left ?? 0)), resets: commits.resets }; if (got.every(Boolean)) keep.write(key, all); return all
+  const key = KEY + name.toLowerCase(), had = keep.read(key), old = had ? now - had.at : Infinity, before = () => ({ ...had, ...keep.read(LEFT) }), last = before(); if (old < (last.left < FEW && now < last.resets ? HOUR : FRESH)) return last
+  let left = 60, resets = 0, about = null; const note = noted(keep), or = p => p.catch(() => null), of = path => ask(`repos/${name}${path}`, fetch, (l, r) => { note(l, r); if (l < left) [left, resets] = [l, r] }).then(a => a.body), whole = () => about ??= or(of('')), gone = e => e.why === 'not-public' ? false : null
+  const find = (what, q, most, n = name) => ask(`search/${what}?q=repo:${n}+${q}&order=desc&per_page=${most}`, fetch).then(a => what === 'commits' && a.body.incomplete_results ? [] /* (it stopped looking, as in a very large repository: then the newest ones can be missing) */ : list(a.body.items)), merges = n => find('issues', 'is:pr+is:merged&sort=updated', 100, n)
+  // The commits, and with each of them what the repository is. The search does not know every one: not a fork, not one without commits, and none by the name that it had before
+  const commits = soon(find('commits', 'committer-date:%3E2000-01-01&sort=committer-date', 100).catch(e => e), slow / 2).then(async l => { if (l?.length) { about ??= Promise.resolve(l[0].repository); return l } whole(); try { return list(await of('/commits?per_page=100')) } catch (e) { e.soon = l?.why === 'used-up'; if (old < HOUR && e.why !== 'not-public') return null; throw e } })
+  const merged = or(merges(name).catch(async e => { const is = e.status === 422 && (await whole())?.full_name; if (!is || is.toLowerCase() === name.toLowerCase()) throw e; return merges(is) }))
+  const pulls = of('/pulls?state=open&sort=updated&direction=desc&per_page=20').catch(e => e.why === 'used-up' ? or(find('issues', 'is:pr+is:open&sort=updated', 20)) : gone(e))
+  const [c, p, e, m] = await Promise.all([commits, pulls, of('/events?per_page=100').catch(gone), soon(merged, slow)]); if ([p, e].includes(false) && ![p, e].some(Array.isArray)) throw new Closed('not-public') // (the search can know it for a moment longer)
+  if (!c) return before() // (no answer now: the ones from before are better than none)
+  const repo = await whole(), all = { at: now, ...read({ repo: repo ?? { full_name: name }, commits: c, pulls: p, events: e, merged: m }, now), left, resets }; if (old < HOUR && worth(all) < worth(had)) return before() /* (and better than less) */; if (repo && p && (e || !left)) keep.write(key, all); return all
 }
 /** What happened last: merged pull requests and reviews, the oldest first. The office knows which of them are new. */
-export async function news(name, { fetch = globalThis.fetch.bind(globalThis) } = {}) {
-  const { body, left, resets } = await ask(`repos/${name}/events?per_page=50`, fetch), l = list(body), last = new Map(); for (const { type, payload: p } of l) if (type === 'PullRequestEvent' && ['opened', 'reopened', 'closed', 'merged'].includes(p?.action) && !last.has(p.number)) last.set(p.number, p.action)
-  return { deeds: [...heard(l), ...remarks(l)].sort((a, b) => a.at - b.at), over: [...last].filter(([, a]) => a === 'closed' || a === 'merged').map(([n]) => `#${n}`), left, resets }
+export async function news(name, { fetch = globalThis.fetch.bind(globalThis), keep = box() } = {}) {
+  const { body, left, resets } = await ask(`repos/${name}/events?per_page=100`, fetch, noted(keep)), l = list(body), last = new Map(); for (const { type, payload: p } of l) if (type === 'PullRequestEvent' && ['opened', 'reopened', 'closed', 'merged'].includes(p?.action) && !last.has(p.number)) last.set(p.number, p.action)
+  return { deeds: [...heard(l), ...remarks(l)].sort((a, b) => a.at - b.at), over: [...last].filter(([, a]) => a === 'closed' || a === 'merged').map(([n]) => `#${n}`), seen: here(l), left, resets }
 }
 // (a browser that keeps nothing asks again)
 const box = () => ({ read: k => { try { return JSON.parse(sessionStorage.getItem(k) ?? 'null') } catch { return null } }, write: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* then the next visit asks again */ } } })
@@ -74,7 +85,7 @@ const helperIn = name => HELPERS.find(([sign]) => sign.test(name))?.[1], helpers
 const MERGE = /^(?:Merge pull request|(?:Auto|Rollup) merge of|Merge) #(\d+)\b(?:(?: from| -) ([^/:\s]+)[/:])?/i
 function step(c) { const [first, , third = ''] = String(c.commit?.message ?? '').split('\n'), m = MERGE.exec(first), s = m ? null : /\(#(\d+)\)\s*$/.exec(first); return { c, n: (m ?? s)?.[1], fork: m?.[2], two: !!m || c.parents?.length > 1, at: Date.parse(c.commit?.committer?.date ?? c.commit?.author?.date), says: m ? third : s ? first.slice(0, s.index) : first } }
 // What arrived one by one: from the newest commit back, always along the first parent. A merge with a number is one pull request, and what came with it is inside it. One without a number only brings two lines together
-function arrived(commits, by) { const out = [], seen = new Set(), next = [commits[0]]; while (next.length) { const c = next.pop(); if (!c || seen.has(c.sha)) continue; seen.add(c.sha); const s = step(c); out.push(s); next.push(...(c.parents ?? []).slice(0, s.n ? 1 : 9).map(p => by.get(p?.sha))) } return out }
+function arrived(commits, by) { const out = [], seen = new Set(), inner = new Set(commits.flatMap(c => (c.parents ?? []).map(p => p?.sha))), next = [commits.find(c => !inner.has(c.sha))]; while (next.length) { const c = next.pop(); if (!c || seen.has(c.sha)) continue; seen.add(c.sha); const s = step(c); out.push(s); next.push(...(c.parents ?? []).slice(0, s.n ? 1 : 9).map(p => by.get(p?.sha))) } return out }
 // Reviews and merges, from the list of what happened. (In a "merged" the actor is whose pull request it was, not whoever pressed the button. A review that is written again is no second one)
 const REVIEWS = ['approved', 'changes_requested']
 function heard(events) {
@@ -85,6 +96,8 @@ function heard(events) {
   } return out
 }
 const remarks = events => events.filter(e => e.type === 'PullRequestReviewEvent' && (e.payload?.action ?? 'created') === 'created' && e.actor?.login && e.payload.pull_request?.number && !REVIEWS.includes(e.payload.review?.state)).map(e => ({ id: `r${e.id}`, kind: 'commented', by: idOf(e.actor.login), at: Date.parse(e.created_at), title: '', ref: `#${e.payload.pull_request.number}` }))
+// Who did anything at all, also a label or a deleted branch, and when. (Of a merge GitHub names somebody else)
+const here = events => events.filter(e => e.actor?.login && e.payload?.action !== 'merged').map(e => [idOf(e.actor.login), Date.parse(e.created_at)])
 // What else one can do here. A label or a new title is no reason to have a desk
 const DID = { 'IssueCommentEvent created': 'Commented', 'PullRequestReviewCommentEvent created': 'Commented', 'CommitCommentEvent created': 'Commented', 'PullRequestReviewEvent created': 'Commented', PushEvent: 'Pushed', CreateEvent: 'Pushed', 'ReleaseEvent published': 'Published a release', 'IssuesEvent opened': 'Opened an issue', 'IssuesEvent closed': 'Closed an issue', 'PullRequestEvent opened': 'Opened a pull request' }
 const CORE = ['OWNER', 'MEMBER', 'COLLABORATOR'], MAY_PUSH = ['PushEvent', 'CreateEvent', 'ReleaseEvent']
@@ -117,19 +130,19 @@ export function read({ repo, ...answers }, now) {
   const pressed = new Set(line.filter(s => s.n).map(s => s.c.sha)); for (const c of commits) if (c.author?.login && !(c.parents?.length > 1)) { const p = (pressed.has(c.sha) ? meet : does)(c.author, Date.parse(c.commit?.author?.date)); if (p) p.code = true }
   // open pull requests: whose they are, and who was asked to look. (When it "moved" last says nothing of these two: anybody can write to it)
   const waits = [], open = new Map(); for (const p of pulls) {
-    const at = Date.parse(p.created_at), a = does(p.user, at); if (!a) continue; a.open++; if (!open.has(a.id)) open.set(a.id, text(p.title)); if (CORE.includes(p.author_association)) a.core = true; else if (p.author_association !== 'CONTRIBUTOR') a.door = true
+    const at = Date.parse(p.created_at), a = does(p.user, at); if (!a) continue; a.open++; open.set(a.id, [...open.get(a.id) ?? [], `#${p.number}`]); if (CORE.includes(p.author_association)) a.core = true; else if (p.author_association !== 'CONTRIBUTOR') a.door = true
     const to = list(p.requested_reviewers).filter(r => !isBot(r) && r.login !== p.user.login).map(r => meet(r)).filter(Boolean); for (const q of to) { q.core = true; q.asked = Math.max(q.asked, at) } if (to.length && !p.draft && !a.agent) waits.push({ id: `w${p.number}`, from: a.id, to: to.slice(0, 3).map(q => q.id), since: at, title: text(p.title), ref: `#${p.number}` })
   }
   // what happened lately, the newest first: talk, reviews, and who may push here
   for (const e of events) { const { payload: { action, review, comment } = {}, actor } = e, word = DID[`${e.type} ${action}`] ?? DID[e.type]; if (!word || !actor?.login) continue; const p = does({ login: actor.login, type: [review, comment].some(q => isBot(q?.user)) ? 'Bot' : 'User' }, Date.parse(e.created_at)); if (!p) continue; p.did ??= word; if (MAY_PUSH.includes(e.type)) p.core = true }
   for (const { login, id, kind, ref, at, title } of lately) if (kind !== 'merged' || !deeds.has(ref)) { const p = meet({ login }, at); if (p) deed(p, kind, ref, at, titles.get(ref) || title, { id: kind === 'merged' ? undefined : id }) }
-  // a label, a deleted branch: no work, but whoever is here anyway did something then. (Of a merge GitHub names somebody else)
-  for (const { actor, payload, created_at } of events) if (actor?.login && payload?.action !== 'merged' && people.has(idOf(actor.login))) does(actor, Date.parse(created_at))
+  // a label is no work, but whoever has a desk anyway did something then
+  for (const [login, at] of here(events)) if (people.has(login)) does({ login }, at)
   if (repo.owner?.type === 'User') { const p = meet(repo.owner); p.core = true; p.did ??= 'Owner' }
   // GitHub's list has no gap: whoever did something in its time did nothing after that. What came before it, we do not know
   const since = Math.min(...events.map(e => Date.parse(e.created_at)).filter(Number.isFinite)); for (const p of people.values()) { if (!(p.seen >= since)) p.seen = 0; if (p.core || p.wrote || p.code || p.agent) p.door = false }
   // a floor has sixteen desks. In a very large repository those stay who did most, and most lately; whoever somebody waits for stays too
-  const shown = waits.slice(0, 12), needed = new Set(shown.flatMap(w => [w.from, ...w.to])), worth = p => (needed.has(p.id) ? 1e6 : 0) + (p.core ? 40 : 0) + p.wrote * 10 + p.open * 6 + Math.max(0, 30 - (now - p.last) / DAY), some = [...people.values()].filter(p => !p.owner).sort((a, b) => worth(b) - worth(a) || (a.id < b.id ? -1 : 1)).slice(0, MOST), here = new Set(some.map(p => p.id))
-  const helpers = [...people.values()].filter(p => here.has(p.owner)).sort((a, b) => b.wrote - a.wrote || (a.id < b.id ? -1 : 1)).slice(0, 14)
-  return { name: repo.full_name, about: text(repo.description, 140), people: [...some, ...helpers], deeds: [...deeds.values()].filter(d => here.has(d.by) && d.at <= now).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)), waits: shown, open: Object.fromEntries(open), titles: Object.fromEntries(titles), known: [...new Set([...deeds.values(), ...lately, ...remarks(events)].map(d => d.id))] }
+  const shown = waits.slice(0, 12), needed = new Set(shown.flatMap(w => [w.from, ...w.to])), worth = p => (needed.has(p.id) ? 1e6 : 0) + (p.core ? 40 : 0) + p.wrote * 10 + p.open * 6 + Math.max(0, 30 - (now - p.last) / DAY), some = [...people.values()].filter(p => !p.owner).sort((a, b) => worth(b) - worth(a) || (a.id < b.id ? -1 : 1)).slice(0, MOST), stay = new Set(some.map(p => p.id))
+  const helpers = [...people.values()].filter(p => stay.has(p.owner)).sort((a, b) => b.wrote - a.wrote || (a.id < b.id ? -1 : 1)).slice(0, 14)
+  return { name: repo.full_name, about: text(repo.description, 140), people: [...some, ...helpers], deeds: [...deeds.values()].filter(d => stay.has(d.by) && d.at <= now).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1)), waits: shown, open: Object.fromEntries(open), titles: Object.fromEntries(titles), known: [...new Set([...deeds.values(), ...lately, ...remarks(events)].map(d => d.id))], told: Array.isArray(answers.events), part: !answers.pulls || pulls.some(p => !p.requested_reviewers) }
 }

@@ -387,7 +387,7 @@ const TYPES = {
 // Safari needs to play a video.
 function serve(dist, port, curl) {
   createServer((req, res) => {
-    let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let path; try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); return res.end(); }   // ("/%" is no address)
     if (path === '/' && curl && new RegExp(`^${TOOLS}$`).test(req.headers['user-agent'])) path = '/office.txt';   // as the host does (hostRules)
     const asked = path;
     if (path.endsWith('/')) path += 'index.html';

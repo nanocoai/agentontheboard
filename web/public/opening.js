@@ -4,8 +4,8 @@
 // "Walk in" (web/demo/start.js).
 import { aside, inHouse, words } from './screens/looks.js'
 const $ = id => document.getElementById(id), house = inHouse(), title = document.querySelector('#curtain h1')
-/** Whose office it is. The house opens with that name, big; over the Tower's own name it stands small. */
-export const name = text => { const e = house ? title : $('whose'); e.textContent = text; e.classList.add('on') }
+/** Whose office it is. The house opens with that name, big; over the Tower's own name it stands small. ("acme/rocket" may go on after the "/") */
+export const name = text => { const e = house ? title : $('whose'), l = text.split('/'); e.replaceChildren(...l.flatMap((t, i) => i < l.length - 1 ? [`${t}/`, document.createElement('wbr')] : [t])); e.classList.add('on') }
 /** It does not open: why, in words for whoever stands before it. */
 export const sorry = text => { $('oops').textContent = text; if (house && !title.textContent) name('The office'); document.body.classList.add('failed') }
 if (house) { const say = words(), other = $('ways').lastElementChild; title.dir = 'auto'; title.textContent = ''; $('view').setAttribute('aria-label', say.view); $('whole').setAttribute('aria-label', say.seeAll); if (other.getAttribute('href') === '/play') other.textContent = say.other }
