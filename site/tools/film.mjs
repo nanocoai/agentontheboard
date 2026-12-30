@@ -13,8 +13,9 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ours } from '../../web/tools/ours.mjs';
 import { B, LOOP, PAGES, SCENES } from './film-cut.js';
 
 const TOOLS = dirname(fileURLToPath(import.meta.url)), REPO = dirname(dirname(TOOLS)), args = process.argv.slice(2), has = (x) => args.includes(`--${x}`), value = (x, d) => { const i = args.indexOf(`--${x}`); return i < 0 ? d : args[i + 1]; };
@@ -43,7 +44,8 @@ async function take(s, cut) {
   p.setDefaultTimeout(0); p.on('pageerror', (e) => said.push(e.message.slice(0, 300))); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GL Driver|deprecated/.test(m.text())) said.push(m.text().slice(0, 300)); });
   if (s.built ?? page.built) await p.route('**/demo/builds.js', async (route) => { const r = await route.fetch(), t = await r.text(); await route.fulfill({ response: r, body: t.replace(/^export const BUILT = .*$/m, `export const BUILT = ${JSON.stringify((s.built ?? page.built).map((x) => [x, 'ada']))}`) }); });
   // (3D models that somebody brings along: our own ones, under the names of films)
-  if (s.files) await p.route('**/film/*.glb', (route) => { const f = s.files[route.request().url().split('/').pop().replace('.glb', '')]; return f ? route.fulfill({ path: join(REPO, f), contentType: 'model/gltf-binary' }) : route.abort(); });
+  // (the models of the pack, in the colours that they have in the shop)
+  if (s.files) await p.route('**/film/*.glb', (route) => { const f = s.files[route.request().url().split('/').pop().replace('.glb', '')]; return f ? route.fulfill({ body: ours(basename(f, '.glb'), readFileSync(join(REPO, f))), contentType: 'model/gltf-binary' }) : route.abort(); });
   for (let i = 0; ; i++) try { await p.goto(`${DEMO}/house/?${page.ask}&hour=${s.hour ?? 'day'}`); break; } catch (e) { if (i > 40) throw e; await sleep(250); }
   await p.waitForFunction(() => globalThis.game?.ready || globalThis.game?.failed, null, { timeout: 240_000 });
   const inject = async () => { await p.addScriptTag({ type: 'module', content: readFileSync(join(TOOLS, 'film-shots.js'), 'utf8') }); await p.waitForFunction(() => globalThis.film?.SCENES, null, { timeout: 60_000 }); }, how = { tall: cut === 'tall', fps: FPS, long: s.long, sound: !rough && !SHEET && cut === 'wide' && s.name !== 'loop', ...s.how };

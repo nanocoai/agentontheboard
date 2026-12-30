@@ -394,11 +394,16 @@ test('the demo office has no board, and its open admin page gives out no agent t
   const demo = loadConfig(join(ROOT, 'examples', 'office.demo.yaml'));
   assert.equal(demo.office.features?.board, false);
   assert.equal(demo.auth.type === 'none' && demo.auth.impersonate && demo.auth.admin_open, true, 'the demo lets anyone pick who they are');
+  assert.equal(demo.auth.type === 'none' && demo.auth.viewer, 'alice', 'and whoever picks nobody is Alice');
   const o = new Office(demo, { dataDir: dir });
   const s = await startServer(o, { port: 0, host: '127.0.0.1' });
   try {
     const d = await (await fetch(`${s.url}/.well-known/agent-office`)).json() as { endpoints: Record<string, string> };
     assert.equal(d.endpoints.board, undefined);
+    // whoever tries the office at home can do what it is about
+    const { viewer } = await (await fetch(`${s.url}/v0/feed`)).json() as { viewer: { person: string; can: string[] } };
+    assert.equal(viewer.person, 'alice');
+    for (const what of ['launch', 'buy', 'buy_home', 'ping']) assert.ok(viewer.can.includes(what), `at home one can ${what}`);
     assert.equal((await fetch(`${s.url}/v0/board/threads`, { method: 'POST', headers: { 'x-office-as': 'alice', 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Posted by a visitor' }) })).status, 404);
     assert.equal((await fetch(`${s.url}/board`, { headers: { 'x-office-as': 'bob' } })).status, 404);
     for (const as of [null, 'alice']) {

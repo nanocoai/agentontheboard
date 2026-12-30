@@ -40,8 +40,8 @@ the visitor's: day from seven to six, or the other one with `lights off` and wit
 `dist/house/` is the office from `web/public` with an office that lives in its page (`web/demo`): no server, no sign-in, and nothing
 one does there leaves the browser. A small sign says so all the time. `web/DESIGN.md` says how the office itself is made.
 
-- `?hour=day` and `?hour=evening` choose the light; without it, the visitor's clock does. `dist/tower/` is the same office in its
-  other look, and `dist/padel/` and `dist/soccer/` are the two clubs (`clubs_by_address`). Nothing on the page links them.
+- `?hour=day` and `?hour=evening` choose the light; without it, the visitor's clock does. `/tower/`, an address of before, shows the
+  house too. `dist/padel/` and `dist/soccer/` are the two clubs (`clubs_by_address`). Nothing on the page links them.
 - `build.mjs` puts the files into one folder named after what is in them (`dist/tower/<build id>/`), so a browser may keep them for
   good. The light and the models (`.bin`) are stored compressed with Brotli, because hosts do not compress such files by themselves.
 - To work on it: `PORT=4360 node web/tools/serve.mjs`, then http://localhost:4360/house/ shows the files as they are.

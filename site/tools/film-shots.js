@@ -83,8 +83,6 @@ const quiet = ({ words = false, who: l = [], near = 1 } = {}) => {
 };
 /** The whole house from outside, with everything that lives in its halls: the neon, the screens, the water. */
 async function outside() { G.whole(true); const l = s.plan.floors.filter((q) => q.kind === 'hall'); for (let i = 0; i < 400 && !l.every((q) => s.halls?.on(q.f)); i++) { await go(2); await rest(20); } if (!l.every((q) => s.halls?.on(q.f))) throw new Error('a hall did not come'); }
-// (a pack beside a chair in the garden stays where it was when the garden flies away: it hangs in the air)
-{ const add = s.items.add.bind(s.items); s.items.add = (id, o, ...r) => o?.spot === false && o.place?.at && abs(o.place.at.y - o.at.y) > 1.2 ? undefined : add(id, o, ...r); }
 /** The fine shapes of a floor, whatever the eye does. */
 async function fine(...floors) { for (const f of floors) await house.fetch(f); Object.defineProperty(house, 'close', { get: () => floors, set() {}, configurable: true }); for (let i = 0; i < 400 && !(s.items.here && s.items.grow.value >= 1); i++) { await go(2); await rest(15); } }
 const css = (text) => { const e = document.createElement('style'); e.textContent = text; document.head.append(e); return e; };
@@ -209,17 +207,23 @@ function rides(p, f, line, from = 0) {
 const hallOf = (id) => [...s.halls.all.values()].find((h) => h.q.hall === id);
 /** Into a hall: the eye of its floor, its fine shapes, and what moves in it. */
 async function into(id) { const f = s.plan.floors.findIndex((q) => q.hall === id); await fine(f); G.mode = 'me'; me.at(0, 9, 5); eye.go('floor', { floor: f, now: true }); await secs(0.5); for (let i = 0; i < 400 && !hallOf(id); i++) { await go(2); await rest(20); } if (!hallOf(id)) throw new Error(`${id} did not come`); return { f, y: f * RISE, P: place(f), h: hallOf(id) }; }
+/** Only these people are on a floor, in every take the same. Whoever else comes there for a break is on another floor: two would sit in one seat, and swim to one place. */
+function nobodyElse(f, mine) { let n = 0; const all = () => { for (const q of people.all) if (!q.you && q.floor === f && !mine.has(q)) { q.visit = { key: 'film elsewhere', place: place(0), x: 1 + n++ % 9, z: -5 + MID, turn: 0, clip: 'idle', speed: 1, mood: 'happy' }; there(q, 0); } }; all(); each.push(all); }
 SCENES.pool = async () => {
   bare('.hud .right { display: none }'); quiet(); look = null; const { f, y, P, h } = await into('pool'), { HALLS } = await import('/world/house/halls.js'), duck = h.floats[0], SPLASH = 2.4 * B;
   const a = tall ? { to: [6.3, y + 1.4, 4.9], a: 1.12, b: 0.3, high: 11.6, lens: 24 } : { to: [7.0, y + 2.0, 1.9], a: 0.36, b: 0.28, high: 9.3, lens: 24 }, way = move(a, { ...a, to: tall ? [6.8, y + 1.2, 5.0] : [7.15, y + 1.8, 2.5], high: a.high * (tall ? 0.86 : 0.91) }, -0.5, 4 * B + 0.5, { push: 0, turn: -0.02 }); look = way(0);
   const p = who('finn'), i = staff.spots(P).findIndex((q) => q.what === 'float'); p.visit = { key: 'film pool', place: P, i, clip: 'sit', speed: 0.8, mood: 'joy' }; there(p); const line = HALLS.pool.tail(6.4, 6.0).line, wet = line.findIndex((q) => q[1] < 1), go_ = rides(p, f, line, 0); let from = 0; from = SPLASH - go_.marks[wet];
   const r = who('alma'); r.visit = { key: 'film duck', place: P, x: 0, z: MID, turn: 0, clip: 'sit', speed: 0.6, mood: 'content' }; there(r, 0);
+  const cast = { abel: 15, lena: 2, rio: 21, hugo: 10, ...(!tall && { luca: 17, wren: 18 }) }, mine = new Set([p, r]);
+  for (const [id, k] of Object.entries(cast)) { const q = who(id); mine.add(q); q.visit = { key: `film pool ${k}`, place: P, i: k, clip: staff.spots(P)[k].clip ?? 'idle', speed: 0.8, mood: 'joy' }; there(q); }
+  nobodyElse(f, mine);
+  if (tall) { const q = who('abel'); each.push(() => { q.at.x = 10.1; q.at.z = 7.8; q.turn = q.face = 1.6; q.robot?.place(q.at.x, q.at.z, q.turn, q.at.y); }); } // (in front, with the face to us)
   each.push(() => go_(max(0, T - from))); each.push(() => { const { x, z, m } = duck; r.at.set(x + 0.06, y + m.position.y + 0.62, z); r.turn = r.face = m.rotation.y + 0.5; r.robot?.place(r.at.x, r.at.z, r.turn, r.at.y); }); notes.push(`slide ${go_.long.toFixed(1)}, water after ${go_.marks[wet].toFixed(1)}`); await dressed(); await secs(2.5); const at = once();
   await roll(4 * B, (t) => { look = way(t); at(t, SPLASH, () => { h.splash(p.at.x, p.at.z, 1.3); const o = { at: { x: p.at.x, y: y + 0.1, z: p.at.z, floor: y - 0.1 }, kind: 'spark', colours: ['#ffffff', '#e4fbff', '#a9ecf7'], fall: 9.8, drag: 0.3 }; s.bits.burst({ ...o, n: 90, fast: 3.4, up: 5.6, wide: 1.1, long: 1.3, size: 0.12 }); s.bits.burst({ ...o, n: 40, fast: 1.3, up: 8, wide: 0.6, long: 1.6, size: 0.16 }); }); });
 };
 SCENES.cinema = async () => {
-  bare('.hud .right { display: none }'); quiet(); look = null; const { y, P, h } = await into('cinema'), l = staff.spots(P).map((q, i) => [q, i]).filter(([q]) => q.what === 'film');
-  ['ben', 'dora', 'juno', 'cleo', 'kai', 'gia', 'finn', 'uma', 'vera', 'eve', 'tess', 'ravi', 'pia', 'otis', 'noor', 'ivy'].forEach((id, k) => { const p = who(id), i = l[[9, 10, 12, 14, 18, 19, 21, 22, 11, 13, 20, 16, 1, 3, 4, 6][k]]?.[1]; if (i === undefined) return; p.visit = { key: `film seat ${i}`, place: P, i, clip: 'sit', speed: 0.7, mood: 'joy' }; there(p); });
+  bare('.hud .right { display: none }'); quiet(); look = null; const { f, y, P, h } = await into('cinema'), mine = new Set(), l = staff.spots(P).map((q, i) => [q, i]).filter(([q]) => q.what === 'film');
+  ['ben', 'dora', 'juno', 'cleo', 'kai', 'gia', 'finn', 'uma', 'vera', 'eve', 'tess', 'ravi', 'pia', 'otis', 'noor', 'ivy'].forEach((id, k) => { const p = who(id), i = l[[9, 10, 12, 14, 18, 19, 21, 22, 11, 13, 20, 16, 1, 3, 4, 6][k]]?.[1]; if (i === undefined) return; mine.add(p); p.visit = { key: `film seat ${i}`, place: P, i, clip: 'sit', speed: 0.7, mood: 'joy' }; there(p); }); nobodyElse(f, mine);
   const a = tall ? { to: [3.8, y + 2.5, -3], a: -0.14, b: 0.12, high: 8.8, lens: 36, at: [0.5, 0.47] } : { to: [3.6, y + 2.2, -2.5], a: -0.16, b: 0.2, high: 6.4, lens: 34 }, way = move(a, { ...a, to: [a.to[0] + 0.2, a.to[1] + 0.15, a.to[2] - 0.5], a: -0.1, high: a.high * 0.9 }, -0.5, 3 * B + 0.5, { push: 0, turn: 0 });
   const c = tall ? { to: [2.9, y + 1.45, 0.2], a: 2.95, b: 0.24, high: 4.7, lens: 34 } : { to: [3.4, y + 1.2, 0.6], a: 2.95, b: 0.2, high: 3.2, lens: 34 }, faces = move(c, { ...c, high: c.high * 0.9 }, 2 * B, 4.5 * B, { push: 0, turn: 0 }); look = way(0); await dressed([faces(3 * B), way(0)]); await secs(1); h.begin(); await secs(3.3 + 4.6 + 7.3 - 1 * B); const at = once(), crowd = h.crowd();
   const all = (k) => crowd.forEach((p, i) => { if ((i + k) % 2 && k) return; p.robot?.play('cheer', { again: true, speed: 1.1 + 0.05 * (i % 4) }); p.robot?.hop(0.9 + 0.3 * (i % 3)); p.robot?.feel('joy', 3); }), corn = (k) => crowd.forEach((p, i) => { if (i % 3 === k) h.fly(p.at.x, p.at.y - h.group.position.y + 1.15, p.at.z - 0.25, 14, 5.4, 4.8, 1.7); });

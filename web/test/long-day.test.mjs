@@ -13,7 +13,7 @@ import { LIFT, PER, RISE, SIT, X0, X1, Z0, Z1, planOf, seatAt, spotsFor } from '
 // (three.js is what a page finds by its import map)
 const web = new URL('../public/', import.meta.url); registerHooks({ resolve: (name, at, next) => next(name === 'three/webgpu' ? new URL('vendor/three/build/three.webgpu.js', web).href : name, at) })
 const T = await import('three/webgpu'), { MID, storeys } = await import('../public/office/plan.js'), { Crew } = await import('../public/house/staff.js')
-const { PI, abs, floor, max, min } = Math, HOURS = 8, STILL = 17 /* seconds: so long one waits for the lift */; globalThis.document ??= { hidden: false }; storeys(RISE)
+const { PI, abs, floor, max, min } = Math, HOURS = 8, STILL = 17 /* seconds: so long one waits for the lift */, STEP = 1.22 /* the longest step of the clock here: whoever is new stands for two of them before the wait counts */; globalThis.document ??= { hidden: false }; storeys(RISE)
 const deep = s => ({ ...s, z: s.z + MID }), spot = s => deep({ ...s, y: (s.y ?? 0) + (s.sit ? s.sit - SIT : 0), sit: !!s.sit }), desks = Array.from({ length: PER }, (_, i) => deep({ ...seatAt(i), what: 'desk', move: 'type', clip: 'type', desk: i }))
 /** The house without its picture (public/house/building.js), its people, and a clock that one can turn. */
 class Day {
@@ -34,7 +34,7 @@ class Day {
     for (const p of staff.by.values()) {
       const { x, y, z } = p.at, up = p.lift ?? p.floor; if (!(x > LIFT.x - 1.2 && x < X1 + 0.3 && z > Z0 - 0.3 && z < Z1 + 0.3 && y > -0.9 && y < floors * RISE + 2.5)) no(p, 'outside of the house'); if (abs(y - up * RISE - 1.2) > 2.6) no(p, `not on their floor (${up})`)
       if (p.remote) continue; const [a, b, c] = was.get(p) ?? []; if (p.trip !== p.last) { p.last = p.trip; p.still = p.long = 0 } if (!p.trip) { if (!p.goal) no(p, 'has nothing to do'); const { at } = staff.spot(p.goal); if (at.distanceTo(p.at) > 0.02) no(p, 'does not go where they want to be'); if (p.floor !== p.goal.place.floor) no(p, 'on another floor than they think'); continue }
-      if (!staff.trips.has(p)) no(p, 'on the way, but nobody moves them'); if (dt < 5) { p.still = p.late > 0 || abs(x - a) + abs(y - b) + abs(z - c) > 1e-4 ? 0 : p.still + dt; p.long += dt } /* (not in the one step after a pause, and not while somebody new lets the others go in first) */ most.still = max(most.still, p.still); most.trip = max(most.trip, p.long); if (p.still > STILL + 2 * dt) no(p, `stands still on the way for ${p.still.toFixed(1)} s`)
+      if (!staff.trips.has(p)) no(p, 'on the way, but nobody moves them'); if (dt < 5) { p.still = p.late > 0 || abs(x - a) + abs(y - b) + abs(z - c) > 1e-4 ? 0 : p.still + dt; p.long += dt } /* (not in the one step after a pause, and not while somebody new lets the others go in first) */ most.still = max(most.still, p.still); most.trip = max(most.trip, p.long); if (p.still > STILL + 2 * STEP) no(p, `stands still on the way for ${p.still.toFixed(1)} s`)
     }
     const ways = [...staff.trips].map(p => p.trip); if (me.trip) ways.push(me.trip); for (const t of cabin.tickets) assert.ok(ways.some(w => w.ticket === t), `after ${this.t.toFixed(1)} s: a place in the lift (${t.state}) that belongs to nobody`); for (const w of staff.ways.line) assert.ok(ways.includes(w), 'somebody in the line who is not there'); assert.ok(cabin.tickets.filter(t => t.place >= 0).length <= 4); assert.deepEqual(this.said, [])
   }
@@ -68,7 +68,7 @@ class Day {
   }
 }
 test(`${HOURS} hours in the house, and all the time something happens to somebody: nobody gets lost or stuck, and nothing breaks`, () => {
-  const day = new Day(), kinds = [() => 0.05, () => 0.5, () => 0.25, () => 1 / 120 + day.rnd() * 0.04, () => 0.02 + day.rnd() * 1.2]; try {
+  const day = new Day(), kinds = [() => 0.05, () => 0.5, () => 0.25, () => 1 / 120 + day.rnd() * 0.04, () => 0.02 + day.rnd() * (STEP - 0.02)]; try {
     assert.ok(day.tower.floors >= 7); assert.ok(day.staff.by.size > 60); let next = 0, dt = kinds[1], left = 0; while (day.t < HOURS * 3600) { if (left-- <= 0) { dt = day.any(kinds); left = 200 + day.rnd() * 800 } if (day.t > next) { day.chance(); next = day.t + day.rnd() * 6 } if (day.t > HOURS * 1800 && day.plan.floors.length === 8) { day.way(); day.grow('arcade') } day.step(dt()) }
   } finally { day.over() }
 })

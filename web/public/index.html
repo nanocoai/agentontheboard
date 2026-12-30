@@ -8,11 +8,11 @@
 <script id="look">
 // Which of its two looks the office has (screens/looks.js), before the first picture: what the address says, else what one chose on
 // this device (screens/settings.js), else the house. A tower that is made up (?plan) is a tower.
-// A page that stands for one look says so itself, with data-look ("Walk in": house/ and tower/): there one chooses for this visit only
+// A page that stands for one look says so itself, with data-look (the demo, the team hub's page): there nothing is chosen, and nothing remembered
 (() => {
   const ask = new URLSearchParams(location.search), html = document.documentElement, of = v => v === 'house' || v === 'tower' ? v : '', $ = id => document.getElementById(id), own = of(html.dataset.look)
-  let kept = ''; try { kept = of(own ? sessionStorage.getItem('aob.look') : JSON.parse(localStorage.getItem('aob.tower.screens') ?? '{}').look) } catch {}
-  const look = of(ask.get('look')) || (ask.has('plan') ? 'tower' : kept || own || 'house'), h = new Date().getHours(), hour = /^(?:day|evening)$/.test(ask.get('hour')) ? ask.get('hour') : h >= 7 && h < 18 ? 'day' : 'evening'
+  let kept = ''; if (!own) try { kept = of(JSON.parse(localStorage.getItem('aob.tower.screens') ?? '{}').building) } catch {}
+  const look = of(ask.get('look')) || (ask.has('plan') ? 'tower' : own || kept || 'house'), h = new Date().getHours(), hour = /^(?:day|evening)$/.test(ask.get('hour')) ? ask.get('hour') : h >= 7 && h < 18 ? 'day' : 'evening'
   if (own) html.dataset.page = own; html.dataset.look = look; document.title = look === 'tower' ? 'The Tower' : 'The office'; $('tint').content = look === 'tower' ? '#1a1626' : hour === 'day' ? '#fbf2e5' : '#344479'; if (look === 'house') { html.classList.add('house'); html.dataset.hour = hour }
 })()
 </script>

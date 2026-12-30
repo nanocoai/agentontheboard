@@ -12,6 +12,10 @@ const web = new URL('../public/', import.meta.url); registerHooks({ resolve: (na
 const { Ways } = await import('../public/house/ways.js'), { Trip } = await import('../public/office/way.js'), { Crew } = await import('../public/house/staff.js')
 const ALL = Object.entries(HALLS), made = ALL.filter(([, h]) => h.made), far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
 test('every hall has a name, a dry line and something to do', () => { for (const [id, h] of ALL) { assert.match(id, /^[a-z]+$/); assert.ok(h.name && h.line.length <= 60, id); assert.ok(h.spots.length > 3, id); if (h.pic) { assert.ok(h.made); const size = statSync(new URL(`assets/house/hall-${id}.webp`, web)).size; assert.ok(size > 9000 && size < 40_000, `${id}: the picture on its card`) } assert.equal(hallOf(`hall-${id}`), h) } assert.equal(hallOf('hall-nonsense'), HALLS.plain); assert.equal(hallOf('library'), null); assert.equal(hallOf('roof'), null) })
+test('a way looks at each square of a floor about once', () => {
+  let seed = 7, most = 0; const any = wide => ((seed = seed * 48271 % 2147483647) / 2147483647 - 0.5) * wide
+  for (const kind of ['court', ...made.map(([id]) => `hall-${id}`)]) for (let n = 0; n < 60;) { const p = [any(40), any(30), any(40), any(30)]; if (!standable(kind, p[0], p[1]) || !standable(kind, p[2], p[3])) continue; n++; route.looked = 0; route(kind, ...p); most = Math.max(most, route.looked); assert.ok(route.looked < 6208, `${kind}: ${route.looked} squares for one way`) } assert.ok(most > 500)
+})
 test('the ground of a hall goes up in steps that one can climb', () => {
   for (const [id, h] of made) if (h.ground) for (const q of h.spots) {
     const end = h.tail?.(q.x, q.z)?.at ?? [q.x, q.z]; let [x, z] = LIFT.out, was = h.ground(x, z); assert.equal(was, 0, `${id}: the lift stops at the floor`)
@@ -24,6 +28,15 @@ test('one gets into every place to which nobody walks, and out of it again', () 
     for (const l of [way.line, out.line]) for (let i = 0; i < l.length; i++) { assert.ok(l[i].every(Number.isFinite) && l[i][3] > 0.2 && l[i][3] < 6, `${id}: how fast`); if (i) assert.ok(far(l[i].slice(0, 3), l[i - 1].slice(0, 3)) < 14) }
     assert.ok(Math.hypot(way.line[0][0] - way.at[0], way.line[0][2] - way.at[1]) < 0.4, `${id}: it goes on where the walk ends`); assert.ok(Math.hypot(way.line.at(-1)[0] - q.x, way.line.at(-1)[2] - q.z) < 0.5); assert.ok(standable(`hall-${id}`, ...way.at) && standable(`hall-${id}`, ...out.at), id)
   }
+})
+test('whoever swims goes around the end of the slide, not through it', () => {
+  const { tail, head, spots } = HALLS.pool, rings = spots.filter(q => q.what === 'float').map(q => [q.x, q.z]), bar = [], [p, q] = [[8.35, 2], [8.95, 4.9]]; for (let i = 0; i <= 20; i++) bar.push([p[0] + (q[0] - p[0]) * i / 20, p[1] + (q[1] - p[1]) * i / 20])
+  const near = (l, x, z) => Math.min(...l.map(([a, b]) => Math.hypot(a - x, b - z))), wet = l => l.filter(([, y, z]) => y < POOL.water && z > 2.5), places = [...rings]; for (let x = -2.9; x < 14.2; x += 0.6) for (let z = 2.3; z < 9.3; z += 0.5) places.push([x, z])
+  let bent = 0; for (const [x, z] of places) for (const l of [wet(tail(x, z).line).slice(3), wet(head(x, z).line)]) {
+    const [a, b] = [l[0], l.at(-1)], least = Math.min(0.9, near(bar, a[0], a[2]), near(bar, b[0], b[2])); if (l.length > 2) bent++
+    for (let i = 1; i < l.length; i++) for (let k = 0; k <= 20; k++) assert.ok(near(bar, l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k / 20, l[i - 1][2] + (l[i][2] - l[i - 1][2]) * k / 20) > least - 0.02, `through the slide, ${x.toFixed(1)} ${z.toFixed(1)}`)
+  }
+  assert.ok(bent > 50); assert.ok(head(11.7, 5.6).line.length > 6, 'the ring at the right has the slide between itself and the ladder'); assert.equal(head(0.4, 4.4).line.length, 5, 'and who sits beside the ladder has it not')
 })
 test('somebody goes from the lift down the slide, and later back to their floor', () => {
   const kinds = ['library', 'hall-pool'], cabin = new Cabin(0), building = { cabin, byFloor: [...kinds, 'roof'].map(kind => [{ kind }]) }, ways = new Ways(building), run = w => { let t = 0, high = 0; const how = new Set(); while (!w.over && t < 90) { w.step(1 / 30); cabin.step(1 / 30); t += 1 / 30; how.add(w.how); high = Math.max(high, w.at.y); assert.ok(Number.isFinite(w.at.x + w.at.y + w.at.z)) } assert.ok(w.over, 'it arrives'); return { t, how, high } }

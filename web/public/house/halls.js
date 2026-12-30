@@ -26,6 +26,12 @@ export const POOL = {
 export function slideLine(n = 5) {
   const P = POOL.slide, o = [], at = (i, k) => P[max(0, min(P.length - 1, i))][k]; for (let i = 0; i < P.length - 1; i++) for (let j = i ? 1 : 0; j <= n; j++) { const t = j / n, q = [0, 1, 2].map(k => { const [a, b, c, d] = [at(i - 1, k), at(i, k), at(i + 1, k), at(i + 2, k)]; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) }); o.push([q[0], q[1] - 0.2, q[2], 1.2 + 2.4 * sqrt(max(0, P[0][1] - q[1]))]) } return o
 }
+// The end of the slide reaches into the water, between two places where one sits in a ring: whoever wants to its other side swims around it, not through it
+const FLOATS = [[0.4, 4.4, 0.9], [3.6, 7.9, 0.2], [6.4, 4.9, -0.5], [11.7, 5.6, -0.9], [-1.3, 7.2, 1.0]], SPOUT = [8.35, 2, 8.95, 4.9, 1], AROUND = [[10.1, 5.3], [9.1, 6.15], [7.9, 5.6], [7.35, 3.9]]
+const off = ([a, b, c, d], x, z) => { const u = c - a, w = d - b, t = max(0, min(1, ((x - a) * u + (z - b) * w) / (u * u + w * w || 1))); return hypot(x - a - u * t, z - b - w * t) }
+const free = (x, z, gx, gz, bars = [SPOUT, ...FLOATS.map(([a, b]) => [a, b, a, b, 0.65])]) => bars.every(q => { const r = min(q[4], off(q, x, z), off(q, gx, gz)) - 1e-6; for (let i = 1; i < 30; i++) if (off(q, x + (gx - x) * i / 30, z + (gz - z) * i / 30) < r) return false; return true })
+/** The corners of the way from a place in the water to another one: none where the slide is not in between. */
+export function swim(x, z, gx, gz) { if (free(x, z, gx, gz, [SPOUT])) return []; const l = gx < 8.65 ? AROUND : [...AROUND].reverse(), o = []; for (let i = 0; i < l.length && !free(x, z, gx, gz); i++) { let k = l.length - 1; while (k > i && !free(x, z, ...l[k])) k--; o.push(l[k]); [x, z] = l[i = k] } return o }
 const pool = (() => {
   const { deck, steps: s, tower: t, x0, bar: b } = POOL, front = POOL.z0, foot = s.x + s.n * s.deep
   const ground = (x, z) => {
@@ -33,19 +39,19 @@ const pool = (() => {
     if (x >= foot) return deck; if (x <= s.x) return 0
     const u = (x - s.x) / s.deep, i = floor(u); return min(deck, (i + smooth(0.5, 1, u - i)) * s.high)
   }
-  const { x1, z0: z, z1, float: low } = POOL, wet = (x, y) => x > x0 && x < x1 && y > z && y < z1, inside = (x, y) => [max(x0 + 0.7, min(x1 - 0.7, x)), max(z + 0.7, min(z1 - 0.7, y))]
+  const { x1, z0: z, z1, float: low } = POOL, wet = (x, y) => x > x0 && x < x1 && y > z && y < z1, beside = (x, y) => off(SPOUT, x, y) < 1 && y < 5.3 ? [8.65 + (x < 8.35 + (y - 2) * 0.207 ? -1.35 : 1.4), y] : [x, y], inside = (x, y) => beside(max(x0 + 0.7, min(x1 - 0.7, x)), max(z + 0.7, min(z1 - 0.7, y)))
   return {
     // down the slide, faster and faster, under the water for a moment, up again and slowly to one's place
-    tail(x, y) { if (!wet(x, y)) return null; const l = slideLine(), [a, b, c] = l.at(-1), [p, , q] = l.at(-3), d = hypot(a - p, c - q), u = (a - p) / d, w = (c - q) / d, [gx, gz] = inside(x, y); return { at: [4.1, -5.2], line: [[4.1, t.y, -5.2, 0.9], [4.45, t.y - 0.1, -5.2, 0.8], ...l, [a + u * 0.5, b - 0.16, c + w * 0.5, 4], [a + u * 0.85, low - 0.42, c + w * 0.85, 2.2], [a + u * 1.05, low - 0.5, c + w * 1.05, 0.9], [a + u * 1.2, low + 0.05, c + w * 1.2, 1.3], [a + u * 1.35, low, c + w * 1.35, 0.8], [gx, low, gz, 0.35]] } },
+    tail(x, y) { if (!wet(x, y)) return null; const l = slideLine(), [a, b, c] = l.at(-1), [p, , q] = l.at(-3), d = hypot(a - p, c - q), u = (a - p) / d, w = (c - q) / d, [gx, gz] = inside(x, y), e = [a + u * 1.35, c + w * 1.35]; return { at: [4.1, -5.2], line: [[4.1, t.y, -5.2, 0.9], [4.45, t.y - 0.1, -5.2, 0.8], ...l, [a + u * 0.5, b - 0.16, c + w * 0.5, 4], [a + u * 0.85, low - 0.42, c + w * 0.85, 2.2], [a + u * 1.05, low - 0.5, c + w * 1.05, 0.9], [a + u * 1.2, low + 0.05, c + w * 1.2, 1.3], [e[0], low, e[1], 0.8], ...swim(...e, gx, gz).map(([x, z]) => [x, low, z, 0.8]), [gx, low, gz, 0.35]] } },
     // to the ladder and up
-    head(x, y) { if (!wet(x, y)) return null; const { x: lx, z: lz } = POOL.ladder, [a, b] = inside(x, y); return { at: [lx, lz - 0.75], line: [[a, low, b, 0.7], [lx, low, lz + 0.55, 1], [lx, low + 0.1, lz + 0.34, 0.7], [lx, deck + 0.02, lz + 0.02, 0.7], [lx, deck, lz - 0.75, 1.2]] } },
+    head(x, y) { if (!wet(x, y)) return null; const { x: lx, z: lz } = POOL.ladder, [a, b] = inside(x, y); return { at: [lx, lz - 0.75], line: [[a, low, b, 0.7], ...swim(a, b, lx, lz + 0.55).map(([x, z]) => [x, low, z, 0.9]), [lx, low, lz + 0.55, 1], [lx, low + 0.1, lz + 0.34, 0.7], [lx, deck + 0.02, lz + 0.02, 0.7], [lx, deck, lz - 0.75, 1.2]] } },
     levels: [t.y, deck], name: 'The Pool', line: 'At most 10 connections. Please close yours.', pic: true, made: true, rail: false, ground,
     spots: [
       // on the edge, the feet in the water
       ...rows([-1.9, -0.9, 2.2, 5.4, 6.4], x => at('edge', x, 1.86, 0, { clip: 'sit', sit: 0.12 })), ...rows([3.2, 7.4], z => at('edge', -3.36, z, PI / 2, { clip: 'sit', sit: 0.12 })),
       at('lounge', -8.6, -4.5, PI / 2, { clip: 'sit', sit: 0.4 }), at('lounge', -8.6, -2.75, PI / 2, { clip: 'sit', sit: 0.4 }), at('lounge', -2.53, -2.45, 0.14, { clip: 'sit', sit: 0.4 }), at('lounge', -0.96, -2.6, -0.08, { clip: 'sit', sit: 0.4 }),
       ...rows([0.3, 1.3, 2.3], a => at('bar', b.x + cos(a) * 1.42, b.z + sin(a) * 1.42, atan2(-cos(a), -sin(a)), { clip: 'sit', sit: 0.72 })),
-      ...[[0.4, 4.4, 0.9], [3.6, 7.9, 0.2], [6.4, 4.9, -0.5], [11.7, 5.6, -0.9], [-1.3, 7.2, 1.0]].map(([x, z, turn]) => at('float', x, z, turn, { y: POOL.float, clip: 'sit', sit: SIT })),
+      ...FLOATS.map(([x, z, turn]) => at('float', x, z, turn, { y: POOL.float, clip: 'sit', sit: SIT })),
       at('steps', -5.4, 1.4, -PI / 2, { clip: 'sit', sit: 0.3 }), at('steps', -5.4, 4.6, -PI / 2, { clip: 'sit', sit: 0.3 }), at('stand', 0.9, -2.6, 0.3), at('stand', 5.2, -0.8, 0.5), at('stand', -3.3, -0.6, 2.4)
     ],
     hard: [

@@ -1,25 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // The office has two looks: the house (calm, everybody in sight) and the Tower (the big show). The first lines of index.html
 // choose one before the first picture: what the address says (?look=house, ?look=tower), else what one chose on this device
-// (Settings), else the house. "Walk in" has a page for each look (house/, tower/): there one chooses for this visit, and the page
-// itself says the rest. Here are the words that are not the same in both. house.css dresses these same panels for the house.
+// (Settings), else the house. The demo stands for one look, the house: nobody chooses there, and nothing is remembered. Here are the
+// words that are not the same in both. house.css dresses these same panels for the house.
 const root = () => globalThis.document?.documentElement
 /** The house opens with its name beside it: on a wide window it stands to the right of the middle, always by the same part of its height. (To the
  *  left and up, as parts of the window: engine/stage.js, aside.) The first pictures are taken so, too (tools/first-house.js). Upright, the name
  *  stands above it; house.css lays the tall one of them where house/eye.js (free) lets the house stand on this window. */
 export const aside = (w = innerWidth, h = innerHeight) => w * 11 > h * 10 ? [-0.2133 * h / w, 0] : [0, 0]
 export const look = () => root()?.classList.contains('house') ? 'house' : 'tower', inHouse = () => look() === 'house'
-/** Can one choose here? The page of a club and of a class have one look. */
-export const choice = () => !!root()?.dataset?.look
+/** Can one choose here? The page of a club and of a class have one look, and so has a page that stands for one. */
+export const choice = () => !!root()?.dataset?.look && !visit()
 /** The address of the page in this look. What it says about a look, a floor and a view was for the one before. kept: this device keeps
  *  what one chose; a browser that keeps nothing gets it in the address. */
 export function at(href, look, kept = true) { const to = new URL(href); for (const k of ['look', 'floor', 'view', 'plan']) to.searchParams.delete(k); if (!kept) to.searchParams.set('look', look); return to.href }
 /** Does the page itself stand for one look? */
 export const visit = () => !!root()?.dataset?.page
-/** One chose this look: it is kept, and the page opens again. */
-export function choose(look, settings) { let kept; if (visit()) { try { sessionStorage.setItem('aob.look', look); kept = true } catch { kept = false } } else { settings.look = look; kept = settings.kept } again(look, kept) }
-/** Opens the page again in this look. */
-export function again(look, kept) { const to = at(location.href, look, kept); if (to === location.href) location.reload(); else location.replace(to) }
+/** One chose this look: it is kept, and the page opens again in it. */
+export function choose(look, settings) { settings.building = look; const to = at(location.href, look, settings.kept); if (to === location.href) location.reload(); else location.replace(to) }
 
 export const WORDS = {
   tower: {

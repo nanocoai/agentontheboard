@@ -19,8 +19,8 @@
 //   curl          the host answers `curl agentontheboard.dev` with the house in letters (office.txt). If a host does not take that rule
 //                 (`routes` in vercel.json), turn it off: the page itself does not need it.
 // --launch-preview turns the first three on and never touches site/dist or the config: a look at the launch before the launch.
-// The demo (dist/house/, and the other look in dist/tower/): the office itself, from web/public, with the made-up office of web/demo
-// that lives in its page. Both share one folder of files, dist/tower/<build id>/, named after what is in them, so a browser may keep
+// The demo (dist/house/): the office itself, from web/public, with the made-up office of web/demo that lives in its page. An address
+// of before, /tower/, shows the same page. Its files are in dist/tower/<build id>/, named after what is in them, so a browser may keep
 // them for good. The light and the models (.bin) are stored compressed (Brotli), because a host does not compress them by itself:
 // dist/vercel.json says so to Vercel, and another host has to send "Content-Encoding: br" with them (site/README.md, Publish). The
 // clubs come from web/clubs, with the made-up clubs of web/clubs/demo, in one folder of their own (dist/clubs/<build id>/).
@@ -254,8 +254,8 @@ function render(tpl, v) {
   return out;
 }
 
-// The demo: see the top of this file. Its two pages, each with the picture that a link to it shows. Returns the folder's name.
-const LOOKS = { house: 'og-house.jpg', tower: 'og-tower.jpg' };
+// The demo: see the top of this file. A link to it shows this picture. Returns the name of its folder of files.
+const DEMO_PICTURE = 'og-house.jpg';
 async function tower(cfg, dist) {
   const { page } = await import(pathToFileURL(join(WEB, 'demo', 'page.mjs')).href);
   const under = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.'))
@@ -264,12 +264,9 @@ async function tower(cfg, dist) {
     ...under(join(WEB, 'demo')).filter(([name]) => !name.endsWith('.mjs')).map(([name, file]) => [`demo/${name}`, file])]
     .sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, file]) => [name, readFileSync(file)]);
   const id = lay(files, join(dist, 'tower'));
-  const html = readFileSync(join(WEB, 'public', 'index.html'), 'utf8');
-  for (const [look, picture] of Object.entries(LOOKS)) {
-    mkdirSync(join(dist, look), { recursive: true });
-    writeFileSync(join(dist, look, 'index.html'), page(html, {
-      look, open: cfg.worlds_open, files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/${look}/`, image: cfg.site_url && `${cfg.site_url}/media/${picture}`, listed: Boolean(cfg.site_url && cfg.listed) }));
-  }
+  const html = page(readFileSync(join(WEB, 'public', 'index.html'), 'utf8'), {
+    look: 'house', open: cfg.worlds_open, files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/house/`, image: cfg.site_url && `${cfg.site_url}/media/${DEMO_PICTURE}`, listed: Boolean(cfg.site_url && cfg.listed) });
+  for (const at of ['house', 'tower']) { mkdirSync(join(dist, at), { recursive: true }); writeFileSync(join(dist, at, 'index.html'), html); }
   return id;
 }
 const PACKED = /\.bin$/;
@@ -345,8 +342,7 @@ async function build(cfg, dist, preview, { alone = false } = {}) {
     cpSync(join(SRC, e.name), join(dist, e.name));
     if (/\.(?:css|js)$/.test(e.name)) texts.push(readFileSync(join(SRC, e.name), 'utf8'));
   }
-  const looks = alone ? {} : LOOKS;
-  media(dist, [...texts, ...Object.values(looks).map((f) => `media/${f}`)]);
+  media(dist, [...texts, ...(alone ? [] : [`media/${DEMO_PICTURE}`])]);
   if (!alone) hostRules(dist, { tower: await tower(cfg, dist), clubs: cfg.clubs_by_address ? await clubs(cfg, dist) : null }, cfg.curl);
   writeFileSync(join(dist, 'office.txt'), houseInLetters(cfg));
   writeFileSync(join(dist, 'llms.txt'), llms(cfg));

@@ -123,16 +123,16 @@ export function nearest(kind, x, z, most = 3) {
 }
 // can one go from a to b in a straight line?
 const straight = (F, ax, az, bx, bz) => { const l = hypot(bx - ax, bz - az), n = ceil(l / (CELL * 0.45)); for (let k = 0; k <= n; k++) { const [i, j] = cell(ax + (bx - ax) * k / n, az + (bz - az) * k / n); if (!F[j * WIDE + i]) return false } return true }
-/** The way from a to b on one floor: points [x, z], without a. Both may lie where one cannot stand (a chair). */
+/** The way from a to b on one floor: points [x, z], without a. Both may lie where one cannot stand (a chair). route.looked: how many squares the last one took. */
 export function route(kind, ax, az, bx, bz) {
   const F = net(kind), s = standable(kind, ax, az) ? [ax, az] : nearest(kind, ax, az) ?? [ax, az], e = standable(kind, bx, bz) ? [bx, bz] : nearest(kind, bx, bz) ?? [bx, bz], end = e[0] === bx && e[1] === bz ? [] : [[bx, bz]], begin = s[0] === ax && s[1] === az ? [] : [s]
   if (straight(F, ...s, ...e)) return [...begin, e, ...end]
-  const [si, sj] = cell(...s), [ei, ej] = cell(...e), N = WIDE * DEEP, from = new Int32Array(N).fill(-1), cost = new Float32Array(N).fill(1e9), goal = ej * WIDE + ei, h = (i, j) => { const a = abs(i - ei), b = abs(j - ej); return max(a, b) + 0.414 * min(a, b) }
+  const [si, sj] = cell(...s), [ei, ej] = cell(...e), N = WIDE * DEEP, from = new Int32Array(N).fill(-1), cost = new Float64Array(N).fill(1e9) /* (with 32 bits two equal ways are not equal, and each square comes again and again) */, goal = ej * WIDE + ei, h = (i, j) => { const a = abs(i - ei), b = abs(j - ej); return max(a, b) + 0.414 * min(a, b) }
   // a heap of [how long at least, place]
   const Q = [], push = (k, v) => { let i = Q.length; Q.push([k, v]); while (i) { const u = i - 1 >> 1; if (Q[u][0] <= Q[i][0]) break; [Q[u], Q[i]] = [Q[i], Q[u]]; i = u } }, pop = () => { const t = Q[0], l = Q.pop(); if (Q.length) { Q[0] = l; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= Q.length) break; if (c + 1 < Q.length && Q[c + 1][0] < Q[c][0]) c++; if (Q[i][0] <= Q[c][0]) break; [Q[i], Q[c]] = [Q[c], Q[i]]; i = c } } return t[1] }
-  cost[sj * WIDE + si] = 0; push(h(si, sj), sj * WIDE + si); let ok = false
+  cost[sj * WIDE + si] = 0; push(h(si, sj), sj * WIDE + si); let ok = false; route.looked = 0
   while (Q.length) {
-    const v = pop(), i = v % WIDE, j = floor(v / WIDE); if (v === goal) { ok = true; break }
+    const v = pop(), i = v % WIDE, j = floor(v / WIDE); route.looked++; if (v === goal) { ok = true; break }
     for (let q = 0; q < 8; q++) { const di = [1, -1, 0, 0, 1, 1, -1, -1][q], dj = [0, 0, 1, -1, 1, -1, 1, -1][q], a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= WIDE || b >= DEEP) continue; const w = b * WIDE + a; if (!F[w] || q > 3 && (!F[j * WIDE + a] || !F[b * WIDE + i])) continue; const c = cost[v] + (q > 3 ? 1.414 : 1); if (c < cost[w] - 1e-6) { cost[w] = c; from[w] = v; push(c + h(a, b), w) } }
   }
   if (!ok) return [...begin, e, ...end]

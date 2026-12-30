@@ -302,7 +302,7 @@ test('the launch preview: listed, open and with the deploy buttons, and a bar th
 const under = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.')).map((e) => join(e.parentPath, e.name).slice(dir.length + 1).split(sep).join('/'));
 let whole; const all = () => whole ??= build({ listed: true });
 
-test('the demo: a page for each look with an office that lives in it, from one folder named after what is in it', () => {
+test('the demo: the house with an office that lives in it, from one folder named after what is in it', () => {
   const r = all(), web = (...p) => join(REPO, 'web', ...p);
   assert.equal(r.status, 0, r.out);
   const [id, ...more] = readdirSync(join(r.at, 'tower')).filter((name) => name !== 'index.html');
@@ -316,15 +316,15 @@ test('the demo: a page for each look with an office that lives in it, from one f
     if (f.endsWith('.bin')) { raw += was.length; packed += is.length; assert.ok(brotliDecompressSync(is).equals(was), f); } else assert.ok(is.equals(was), f);
   }
   assert.ok(packed < raw * 0.45, `the light is stored small: ${packed} of ${raw} bytes`);
-  for (const [look, picture] of [['house', 'og-house.jpg'], ['tower', 'og-tower.jpg']]) {
-    const html = r.text(`${look}/index.html`);
-    assert.ok(html.includes(`<html lang="en" data-look="${look}">`) && /<title>Demo: The \w+<\/title>/.test(html), look);
-    assert.ok(html.includes(`src="/tower/${id}/demo/start.js"`) && html.includes('href="/start/"'), `${look}: its script, and the way to a real office`);
-    assert.ok(html.includes(`content="${CONFIG.site_url}/media/${picture}"`) && r.has(`media/${picture}`), picture);
-    const named = [...html.matchAll(/"\/tower\/[0-9a-f]{10}\/([^"]+\.\w+)"/g)].map((m) => m[1]);
-    assert.ok(named.length >= 14, `${look} names ${named.length} files`);
-    for (const f of named) assert.ok(r.has(`tower/${id}/${f}`), `${look}: ${f}`);
-  }
+  const html = r.text('house/index.html'), picture = 'og-house.jpg';
+  assert.ok(html.includes('<html lang="en" data-look="house">') && html.includes('<title>Demo: The office</title>'));
+  assert.ok(html.includes(`<link rel="canonical" href="${CONFIG.site_url}/house/">`));
+  assert.ok(html.includes(`src="/tower/${id}/demo/start.js"`) && html.includes('href="/start/"'), 'its script, and the way to a real office');
+  assert.ok(html.includes(`content="${CONFIG.site_url}/media/${picture}"`) && r.has(`media/${picture}`), picture);
+  const named = [...html.matchAll(/"\/tower\/[0-9a-f]{10}\/([^"]+\.\w+)"/g)].map((m) => m[1]);
+  assert.ok(named.length >= 14, `it names ${named.length} files`);
+  for (const f of named) assert.ok(r.has(`tower/${id}/${f}`), f);
+  assert.equal(r.text('tower/index.html'), html, 'who still has the address of the Tower gets the house');
 });
 
 test('the clubs by their address: both are there for trying them out, nothing links them, and no search engine lists them', () => {

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// The page of the demo, made from the office's own page (public/index.html), so that the two never differ by accident. There is one
-// for each look of the office, at an address of its own (house/ and tower/), from the same files: data-look on <html> says which. In
-// both one can choose the other look, in the address (?look=) or in the settings.
+// The page of the demo, made from the office's own page (public/index.html), so that the two never differ by accident. The demo is the
+// house: data-look on <html> says so. (web/tools/serve.mjs shows the other look, too, at tower/, for whoever works on it.)
 //   page(html, { look: 'house', files: './1a2b3c4d5e/', home: '/', start: '/start/', open, url, image }) -> the page. start: how one gets a real office. open: we host offices for everybody, so one can create one there
 //   (site/site.config.json, worlds_open; until then its button says what the web page says). files: where public/ and demo/ lie, as seen from the page
 import { createHash } from 'node:crypto'

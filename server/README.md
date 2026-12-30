@@ -17,7 +17,7 @@ the office from that feed and act through `/v0/actions`.
 cd server
 pnpm install
 node src/main.ts                                 # no office.yaml yet: prints a setup link (see "Set up in the browser")
-pnpm demo                      # made-up office on http://localhost:8480 (auth none, demo seeder on)
+pnpm demo                      # made-up office on http://localhost:8480 (auth none: you are Alice; demo seeder on)
 node src/main.ts --config office.yaml            # your office
 node src/main.ts --config office.yaml --check    # validate the config and exit
 node src/main.ts --config office.yaml --once     # sync every source once, print balances, exit

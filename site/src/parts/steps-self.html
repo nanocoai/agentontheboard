@@ -17,8 +17,8 @@
 cd {{links.clone_folder}}
 docker compose -f server/compose.yaml up --build</code></pre></li>
       <li><h4>Open the office</h4>
-        <p>Open <code>http://localhost:8480/world</code> in your browser. Everybody in there is made up, and nobody has to sign
-          in.</p></li>
+        <p>Open <code>http://localhost:8480/world</code> in your browser. Nobody has to sign in. You are
+          Alice there, and everybody else is made up, too. Press <b>Build</b>, and a crane brings the next floor.</p></li>
       <li><h4>Close the door</h4>
         <p>Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal, and it stops. To take it all away again:
           <code>docker compose -f server/compose.yaml down -v</code></p></li>

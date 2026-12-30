@@ -39,12 +39,12 @@ Rules that never bend:
 
 ## The two looks
 
-Some people love the Tower, for others it is too much. So the calm look is the one that opens, and the other is one press away: in
-the settings, under "Look". What decides, in this order (the script `look` in `index.html`, before anything is painted):
+The house is the office. The Tower is another building, for an office that has become very big: its admin finds it in the settings,
+under "Another building". What decides, in this order (the script `look` in `index.html`, before anything is painted):
 
 1. the address: `?look=house` or `?look=tower`;
-2. what one chose on this device (`screens/settings.js`); in "Walk in" what one chose in this visit;
-3. the page's own word, `data-look` on `<html>`: "Walk in" has a page for each look (`house/`, `tower/`);
+2. the page's own word, `data-look` on `<html>`: the demo is the house. Nobody chooses there, and nothing is remembered;
+3. what one chose on this device (`screens/settings.js`, `building`). Only the admin of an office with 13 floors or more is asked;
 4. the house.
 
 - `<html>` gets the class `house` (and `data-hour`), or it does not. `inHouse()` in `screens/looks.js` asks for it. Everything
@@ -80,7 +80,7 @@ made by `tools/skin-phone.mjs`. `assets/robots/club.bin` holds the robots and th
 | `public/office/game.js, me.js, lift.js, arrive.js, weightless.js, throws.js` | the player: walking, the lift, the slide, the way in, floating in space |
 | `public/office/tank.js, queue.js, launch.js, journey.js, planets.js, patches.js, patchwall.js …` | the fuel, who waits at my desk, the flight, where it goes, and its patches |
 | `public/office/market*.js, prints.js` | the shops: their keepers, prices, and the show of a purchase |
-| `public/office/items.js, wear.js, desk.js, pets.js, upgrades.js`, `public/assets/items/`, `tools/pack_items.mjs` | everything one can buy, on robots, desks, shelves and in the tower |
+| `public/office/items.js, wear.js, desk.js, pets.js, upgrades.js`, `public/assets/items/`, `tools/pack_items.mjs`, `tools/ours.mjs` (this page's own colours for a few of them) | everything one can buy, on robots, desks, shelves and in the tower |
 | `public/screens/` | everything that is text and buttons, in both looks |
 
 ## The house (`public/house/`)

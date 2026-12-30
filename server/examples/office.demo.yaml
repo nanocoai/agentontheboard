@@ -26,7 +26,9 @@ sources:
 
 auth:
   type: none
-  # demo only: a viewer picks who they are with the X-Office-As header (or the live hello token)
+  # demo only: whoever opens it is Alice, so one can press Build, buy things and have a room
+  viewer: alice
+  # demo only: one is somebody else with the X-Office-As header (or the live hello token)
   impersonate: true
   admin_open: true
 

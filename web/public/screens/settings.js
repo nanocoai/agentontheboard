@@ -3,7 +3,7 @@
 // the picture is, which look the office has (house or tower: index.html reads it before the first picture), and what they have seen
 // already. The world reads `screens.settings` too: settings.on(name => …) says what changed.
 import { speak } from './words.js'
-const KEY = 'aob.tower.screens', BASE = { sound: true, loud: 80, calm: 'auto', lang: '', quality: 'auto', look: '', toasts: 'all', seen: {}, done: {} }
+const KEY = 'aob.tower.screens', BASE = { sound: true, loud: 80, calm: 'auto', lang: '', quality: 'auto', building: '', toasts: 'all', seen: {}, done: {} }
 export class Settings {
   constructor(s, store = null) { this.s = s; this.ears = new Set(); try { this.store = store ?? globalThis.localStorage } catch { this.store = null } let old = {}; try { const was = this.store?.getItem(KEY); this.known = !!was /* somebody who was here before */; old = JSON.parse(was ?? '{}') } catch {} this.all = { ...BASE, ...old, seen: { ...old.seen }, done: { ...old.done } }; for (const k of Object.keys(BASE)) if (k !== 'seen' && k !== 'done') Object.defineProperty(this, k, { get: () => this.all[k], set: v => this.set(k, v) }) }
   start() { this.still = matchMedia('(prefers-reduced-motion: reduce)'); this.still.addEventListener?.('change', () => this.use()); this.use() }

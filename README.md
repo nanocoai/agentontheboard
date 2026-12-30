@@ -20,8 +20,8 @@ On your own computer you need git and [Docker](https://docs.docker.com/get-start
     cd agentontheboard
     docker compose -f server/compose.yaml up --build
 
-Then open <http://localhost:8480/world>. It works on your machine. (You can be anybody in it, so the board is off there. It
-is on in your own office.)
+Then open <http://localhost:8480/world>. It works on your machine. You are Alice there: press **Build**, and a crane
+brings the next floor. (The board is off in this office. It is on in your own.)
 
 ## Ship work, grow the office
 
