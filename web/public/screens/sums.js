@@ -68,6 +68,16 @@ export function ranking(feed, now) {
   }
   out.sort((a, b) => b.xp - a.xp || b.total - a.total || (a.name < b.name ? -1 : 1)); let place = 0; out.forEach((r, i) => { if (!i || r.xp !== out[i - 1].xp) place = i + 1; r.place = place }); return out
 }
+/**
+ * One person among all of them, for the corner of the screen: { xp, place, of }, the points of the last seven days, the place that they
+ * give (the same as in ranking), and how many people have a score. Nobody has points yet: null. It is asked with every change of the
+ * office, so it only adds up receipts where a server does not say the week itself.
+ */
+export function standing(feed, id, now) {
+  const from = now - 7 * DAY, all = []; let xp = null
+  for (const p of feed?.people ?? []) { const s = feed.scores?.[p.id]; if (!s) continue; const n = weekOf(s) ?? rowsOf(feed, p.id).reduce((a, r) => ms(r.at) < from || brought(r) ? a : a + (r.xp ?? 0), 0); all.push(n); if (p.id === id) xp = n }
+  return xp === null || !all.some(n => n > 0) ? null : { xp, place: all.filter(n => n > xp).length + 1, of: all.length }
+}
 // coins a day, over the last week: only work counts, a gift does not come every day
 export function pace(rows, now) { const from = now - 7 * DAY; let sum = 0, old = now; for (const r of rows) { const t = ms(r.at); if (t < from) break; if ((r.xp ?? 0) > 0 && !brought(r)) { sum += r.xp + (r.coins ?? 0); old = Math.min(old, t) } } const span = Math.max(1, (now - old) / DAY); return sum / span }
 

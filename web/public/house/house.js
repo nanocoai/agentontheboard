@@ -171,8 +171,10 @@ export class House {
   }
   /** Whose shapes throw their shadows: those of the floor one looks at. f null: one looks at the whole house, and only what the teams' floors share does it. */
   casting(f) {
-    const on = f === null || f >= this.n ? ['base', 'desks'] : this.made(f), key = on.join(); if (this.shadows === key) return; this.shadows = key; for (const [part, l] of Object.entries(this.casts)) if (part !== 'top') for (const m of l) m.visible = on.includes(part); this.light.still.shadow.needsUpdate = true
+    const on = !this.n ? [] : f === null || f >= this.n ? ['base', 'desks'] : this.made(f), key = on.join(); if (this.shadows === key) return; this.shadows = key; for (const [part, l] of Object.entries(this.casts)) if (part !== 'top') for (const m of l) m.visible = on.includes(part); this.light.still.shadow.needsUpdate = true
   }
+  /** The bare land, as if no floor were here yet (on), or all of them again: for the crane that brings the first one. */
+  none(on) { this.count.value = this.n = on ? 0 : this.plan.floors.length; this.away = on; this.shadows = null; this.light.still.shadow.needsUpdate = true }
   // ---- one floor more
   async grow(q) {
     const { plan, sets, polish } = this, n = this.n + 1; if (q.f !== this.n || n > this.wide || min(MOST, n) > this.words.holds.length) return false

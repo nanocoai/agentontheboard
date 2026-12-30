@@ -10,6 +10,8 @@ import { HALLS } from '../public/house/halls.js'
 import { nextPing } from '../public/link/waits.js'
 import { Landed, nameOf } from '../public/screens/build.js'
 import { path } from '../public/screens/first.js'
+import { doors } from '../public/screens/doors.js'
+import { brandNew } from '../public/link/who.js'
 import { mine } from '../public/screens/ping.js'
 import { kindOf, logOf } from '../public/screens/size.js'
 import { WaitCard } from '../public/screens/waits.js'
@@ -31,6 +33,27 @@ it('the first minute is one path: somebody is answered, the bar gets full, a flo
   // whoever looked at the bar knows it. Full for the first time it is a step again, until a floor was built
   did.add('tank'); assert.equal(next(), 'room'); feed.flight = { goal: 40, fuel: 41, ready: true }; assert.equal(next(), 'build'); assert.equal(now()[1].full, true); did.add('build'); assert.equal(next(), 'room'); did.add('room'); assert.equal(next(), undefined)
   assert.deepEqual(path({ feed: {}, did: () => false }), [], 'an office that counts nothing has no path')
+})
+it('whoever has just made an office connects GitHub and invites the team before anything else; nobody else is asked, and never again after the first floor', () => {
+  const did = new Set(), feed = { people: [{ id: 'ana', kind: 'human' }], events: [{ source: 'office' }], flight: { goal: 40, fuel: 0, ready: false, flown: [] } }, all = more => path({ feed, me: 'ana', runs: true, homes: true, did: w => did.has(w), ...more }), ids = l => l.map(t => t.id), next = more => all(more).find(t => !t.seen)?.id
+  assert.deepEqual(ids(all()), ['tools', 'invite', 'build', 'room']); assert.deepEqual(ids(all({ runs: false })), ['build', 'room']); assert.equal(next({ wait: { id: 'w' } }), 'tools')
+  // who went to the page of a step goes on to the next one, but nothing is called done before the office knows it
+  did.add('tools'); assert.equal(next(), 'invite'); assert.deepEqual(all().slice(0, 2).map(t => t.done), [false, false]); did.add('invite'); assert.equal(next(), 'build'); did.clear()
+  feed.events.push({ source: 'code' }); assert.deepEqual([all()[0].done, next()], [true, 'invite']); feed.people.push({ id: 'bot', kind: 'agent', owner: 'ana' }); assert.equal(next(), 'invite', 'an AI agent is no colleague'); feed.people.push({ id: 'ben', kind: 'human' }); assert.deepEqual([all()[1].done, next()], [true, 'build'])
+  feed.events = []; feed.people.length = 1; feed.flight.flown = [{ number: 1 }]; assert.deepEqual(ids(all()), ['build', 'room'], 'a quiet week does not make an old office new')
+})
+it('brand-new is an office with nobody else in it, that has heard of nothing and built nothing', () => {
+  const feed = { people: [{ id: 'ana', kind: 'human' }, { id: 'bot', kind: 'agent', owner: 'ana' }], events: [{ source: 'office' }, { source: 'board' }, {}], flight: { built: [], flown: [] } }
+  assert.equal(brandNew(feed, 'ana'), true); assert.equal(brandNew({ ...feed, events: undefined, flight: undefined }, 'ana'), true); assert.equal(brandNew(feed, null), false, 'a guest'); assert.equal(brandNew(null, 'ana'), false)
+  for (const more of [{ people: [...feed.people, { id: 'ben', kind: 'human' }] }, { events: [{ source: 'github' }] }, { flight: { built: [{ n: 1 }] } }, { flight: { flown: [{ number: 1 }] } }]) assert.equal(brandNew({ ...feed, ...more }, 'ana'), false, JSON.stringify(more))
+})
+it('the doors of an office that a service hosts lead to its page there, right to the step', () => {
+  const link = { origin: 'https://acme.example', at: p => `https://acme.example${p}`, about: { invite: 'https://hub.example/w/acme#invite', office: { world: { theme: 'office' } } }, admin: true, feed: { office: {} } }, own = 'https://acme.example/admin'
+  assert.deepEqual(doors(link), { invite: 'https://hub.example/w/acme?at=team', tools: 'https://hub.example/w/acme?at=github', agents: 'https://hub.example/w/acme?at=agents', admin: own, table: null })
+  assert.deepEqual(doors({ ...link, admin: false }), { invite: 'https://hub.example/w/acme#invite', tools: null, agents: null, admin: null, table: null }, 'whoever only works here finds the invite link')
+  for (const theme of ['soccer', 'school']) assert.deepEqual(doors({ ...link, about: { ...link.about, office: { world: { theme } } } }), { invite: 'https://hub.example/w/acme#invite', tools: own, agents: own, admin: own, table: null }, 'the page of a club or a class has no such steps')
+  assert.deepEqual(doors({ ...link, about: {} }), { invite: 'https://acme.example/join', tools: own, agents: own, admin: own, table: null }, 'an office on a machine of one’s own')
+  assert.deepEqual(doors({ ...link, about: null, admin: false }), { invite: null, tools: null, agents: null, admin: null, table: null })
 })
 it('a card that nobody asked for opens only where one looks at a floor or at the whole house', () => {
   const s = { stack: [], filming: false, moments: { now: null }, itemCard: { id: null }, tv: false, ui: null, office: { waits: { mine: [], asked: [] } } }, c = Object.create(WaitCard.prototype, { s: { value: s }, id: { value: null, writable: true }, show: { value(id) { this.id = id } } }), opens = () => { c.id = null; const ok = c.offer('w1'); assert.equal(c.id, ok ? 'w1' : null); return ok }

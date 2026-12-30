@@ -58,7 +58,7 @@ export class Stage {
     picture.build(this.scene, this.camera, this.demo.picture)
     this.view.cut()
     const done = await picture.ready(this.light); performance.mark('compiled')
-    clearInterval(told); waiting.at(0.92)
+    clearInterval(told); waiting.at(0.92); await this.demo.first?.(this)
     // A few pictures nobody sees: the first one of anything is slow.
     for (let i = 0; i < 6; i++) { this.demo.warm?.(this, i); this.frame(1 / 60, blank()); await new Promise(r => setTimeout(r)) }
     renderer.backend.gl?.finish() // WebGL: else the first real picture waits for all of them

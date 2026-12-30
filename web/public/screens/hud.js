@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// What is always there, small, at the edges: me with my level and coins, what everybody brings together (in the house the next floor,
+// What is always there, small, at the edges: me with my level and coins, my points of the week and my place, what everybody brings together (in the house the next floor,
 // build.js; in the Tower the fuel of a rocket), who waits for me, where I am, the
 // row of round buttons, what one can do right here (E), and a word when the line to the office is not good.
 import { joined } from '../link/who.js'
@@ -8,8 +8,8 @@ import { bdi, fill, h, icon, line, live, move } from './dom.js'
 import { face, moodOf } from './face.js'
 import { Gauge } from './gauge.js'
 import { bump, coin, fly, hourglass, ring, rise, roll, rollTo } from './money.js'
-import { stalls, toll } from './sums.js'
-import { ago, count, full, num } from './words.js'
+import { ranks, stalls, standing, toll } from './sums.js'
+import { ago, count, full, nth, num } from './words.js'
 import { flightOf } from './flight.js'
 import { inHouse, words } from './looks.js'
 import { newsFresh } from './news.js'
@@ -51,7 +51,7 @@ export class Hud {
   draw() {
     const { s } = this, { link } = s, { feed } = link; if (!feed) return; this.count()
     // (in the house the place stands beside my card: the floor's own sign hangs in the middle, and nothing covers it)
-    const me = link.me ? this.me() : this.guest(), side = inHouse() && !s.tv; fill(this.left, side ? h('div.top-row', { key: 'top' }, me, this.place()) : me, this.queue(), asked(this)); fill(this.top, this.state(), !side && this.place()); fill(this.right, this.flight()); if (!s.tv) fill(this.dock, this.row.map((b, i) => this.button(b, i))); fill(this.front, this.nameplate()); this.offer()
+    const me = link.me ? this.me() : this.guest(), side = inHouse() && !s.tv; fill(this.left, side ? h('div.top-row', { key: 'top' }, me, link.me && this.week(), this.place()) : me, this.queue(), asked(this)); fill(this.top, this.state(), !side && this.place()); fill(this.right, this.flight()); if (!s.tv) fill(this.dock, this.row.map((b, i) => this.button(b, i))); fill(this.front, this.nameplate()); this.offer()
   }
   /** Beside the house, while one looks at all of it: what this office is called, how big it is, and how far it is to the next name. */
   nameplate() {
@@ -68,6 +68,15 @@ export class Hud {
   me() {
     const { s } = this, { link } = s, p = link.person(link.me), l = link.score()?.level; if (!p) return null; const say = `${p.name}${l ? `, level ${l.n}, ${l.name}` : ''}, ${count(link.coins, 'coin')}`
     return h('button.me', { key: 'me', 'aria-label': `Me: ${say}`, onclick: () => s.show('person', { id: p.id }, { root: true }) }, ring(l?.progress ?? 0, face(p, { mood: 'happy', size: 'fill' })), h('span.plate', h('bdi.name', p.name), h('span.purse', coin(), this.pursed())), l && h('b.level', { title: l.name }, h('span.vh', 'Level '), num(l.n)))
+  }
+  /**
+   * My points of the last seven days, and my place among everybody: in sight, without a press. Who did how much is behind it.
+   * An office without places (features.ranks) shows the points only; one where nothing paid yet shows nothing.
+   */
+  week() {
+    const { s } = this, { feed, me, now } = s.link, q = standing(feed, me, now); if (!q || s.tv) return null; const order = ranks(feed), place = order && q.xp > 0 && q.of > 1 ? q.place : 0
+    if (q.xp > this.points && !s.filming) queueMicrotask(() => { const el = this.left.querySelector('.my-week'); if (el) bump(el, 0.5) }) /* (when the new number is in it) */; this.points = q.xp
+    return h('button.my-week', { key: 'week', title: 'The last seven days', 'aria-label': `My score of the last seven days: ${count(q.xp, 'point')}${place ? `, place ${num(place)} of ${num(q.of)}` : ''}. ${order ? 'See everybody' : 'See what paid'}.`, onclick: () => s.show('score', { tab: order ? 'week' : 'paid' }, { root: true }) }, icon('star'), h('b', roll(q.xp)), h('span.unit', q.xp === 1 ? 'point' : 'points'), place > 0 && h('span.nth', { class: place < 4 ? `p${place}` : '' }, nth(place)))
   }
   pursed() { const r = roll(this.purse._own.value); if (this.purse.isConnected) return r; return this.purse }
   guest() { const { s } = this; return s.link.about?.auth?.type === 'none' ? null : h('button.btn.small', { key: 'guest', onclick: () => s.link.signIn() }, icon('exit'), 'Sign in') }

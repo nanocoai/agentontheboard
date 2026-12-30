@@ -10,9 +10,9 @@ import { inline, markdown, plain, safeUrl } from '../public/screens/markdown.js'
 import { fresh, sorted } from '../public/screens/news.js'
 import { Settings } from '../public/screens/settings.js'
 import { shelves } from '../public/screens/shelves.js'
-import { Once, before, bookOf, contrast, crew, daily, feeds, grouped, inkOn, missed, pace, ranking, room, rowsOf, stalls, stand, streak, threadOf, toll, told, until, ways, weekOf } from '../public/screens/sums.js'
+import { Once, before, bookOf, contrast, crew, daily, feeds, grouped, inkOn, missed, pace, ranking, room, rowsOf, stalls, stand, standing, streak, threadOf, toll, told, until, ways, weekOf } from '../public/screens/sums.js'
 import { KINDS, several } from '../public/screens/toasts.js'
-import { ago, clock, count, day, dayOf, few, first, full, list, long, num, offsetOf, placed, said, signed, speak, verbs, wearable, when } from '../public/screens/words.js'
+import { ago, clock, count, day, dayOf, few, first, full, list, long, nth, num, offsetOf, placed, said, signed, speak, verbs, wearable, when } from '../public/screens/words.js'
 const H = 3_600_000, D = 24 * H, iso = t => new Date(t).toISOString(), NOW = Date.parse('2026-06-17T10:00:00Z') // a Wednesday
 const row = (back, xp, more = {}) => ({ at: iso(NOW - back), rule: 'merge', xp, text: 'merged', event: `e${back}`, ...more })
 speak('en')
@@ -46,6 +46,13 @@ describe('what one earned', () => {
   })
   const feed = { people: [{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Cleo' }, { id: 'bot', name: 'Scout', kind: 'agent' }], scores: { a: { xp: 90, history: [row(H, 5), row(8 * D, 80)] }, b: { xp: 12, history: [row(H, 12)] }, c: { xp: 70, history: [row(H, 5)] } }, events: [] }
   it('ranks the last seven days: the same points share a place, and agents do not stand on it', () => { const l = ranking(feed, NOW); assert.deepEqual(l.map(r => [r.id, r.xp, r.place]), [['b', 12, 1], ['a', 5, 2], ['c', 5, 2]]) })
+  it('tells one person their points and their place, as the ranking has them', () => {
+    const own = Array.from({ length: 50 }, (_, i) => row(i * 60_000, 1, { event: `y${i}` })), more = { ...feed, scores: { ...feed.scores, a: { xp: 300, week: 140, history: [row(H, 5)] }, b: { xp: 60, history: own } }, events: [{ id: 'older', at: iso(NOW - D), text: 'merged', score: { person: 'b', xp: 7, rule: 'merge' } }] }
+    for (const f of [feed, more]) for (const r of ranking(f, NOW)) assert.deepEqual(standing(f, r.id, NOW), { xp: r.xp, place: r.place, of: 3 }, r.id)
+    assert.deepEqual(['a', 'b', 'c'].map(id => standing(more, id, NOW).xp), [140, 57, 5]); assert.equal(standing(feed, 'bot', NOW), null, 'who has no score has no place'); assert.equal(standing(feed, undefined, NOW), null); assert.equal(standing(undefined, 'a', NOW), null)
+    const quiet = { people: feed.people, scores: { a: { xp: 80, history: [row(8 * D, 80)] }, b: { xp: 9, history: [row(H, 9, { rule: 'opening' })] } } }; assert.equal(standing(quiet, 'a', NOW), null, 'nobody earned anything yet'); assert.deepEqual(standing({ ...quiet, scores: { ...quiet.scores, c: { week: 3 } } }, 'a', NOW), { xp: 0, place: 2, of: 3 }); assert.equal(standing({ people: feed.people, scores: { a: { week: 0, history: [row(H, 5)] }, b: { week: 3 } } }, 'a', NOW).xp, 0, 'the number of the server counts, also when it is 0')
+  })
+  it('counts places in words', () => assert.deepEqual([1, 2, 3, 4, 10, 11, 12, 13, 21, 22, 103, 111, 1500].map(nth), ['1st', '2nd', '3rd', '4th', '10th', '11th', '12th', '13th', '21st', '22nd', '103rd', '111th', '1,500th']))
   it('takes the events when the receipt is too short for the week', () => { const own = Array.from({ length: 50 }, (_, i) => row(i * 60_000, 1, { event: `x${i}` })), f = { ...feed, scores: { a: { xp: 60, history: own } }, events: [{ id: 'old', at: iso(NOW - D), text: 'merged', score: { person: 'a', xp: 7, rule: 'merge' } }, { id: 'x3', at: iso(NOW - 180_000), score: { person: 'a', xp: 1 } }] }; assert.equal(rowsOf(f, 'a').length, 51); assert.equal(ranking(f, NOW)[0].xp, 57) })
   it('works out coins a day from work alone', () => { assert.equal(pace([row(H, 10), row(4 * D, 10), row(5 * D, 0, { coins: 500, xp: undefined })], NOW), 5); assert.equal(pace([], NOW), 0); assert.equal(pace([row(H, 9)], NOW), 9, 'a first day is a day') })
 })
@@ -128,6 +135,8 @@ it('the first day: every step is done when the office knows it, and three of the
   const person = (id, more) => ({ id, name: id, kind: 'human', ...more }), base = { people: [person('ada')], shop: { catalog: [{}], inventory: {} }, scores: {}, flight: { goal: 40, fuel: 0 }, events: [], presence: {} }, now = Date.parse('2026-03-02T10:00:00Z')
   // alone, and nothing done: the shops instead of a hello, and what only an admin can do is there
   const l = todo({ feed: base, me: 'ada', now, admin: true, invite: '/join' }); assert.deepEqual(l.map(t => t.id), ['desk', 'shop', 'tank', 'invite', 'agent', 'tools']); assert.ok(l.every(t => !t.done && !t.seen)); assert.deepEqual(three(l).map(t => t.id), ['desk', 'shop', 'tank'])
+  // in the house whoever runs the office finds what only they can do at the top
+  assert.deepEqual(todo({ feed: base, me: 'ada', now, admin: true, invite: '/join', house: true }).map(t => t.id), ['tools', 'invite', 'agent', 'desk', 'shop', 'tank'])
   // an office without shops never sends anybody shopping
   assert.deepEqual(todo({ feed: { ...base, office: { features: { shop: false } } }, me: 'ada', now }).map(t => t.id), ['desk', 'tank'])
   // a member sees nothing that only an admin can do

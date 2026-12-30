@@ -3,7 +3,7 @@
 
 /* ---- in a room everything of the house rests */
 .in-room > :is(#meter, #where, #floors, #hint, #words, #tag, #count, #nub, #whole, #up, #down, #ship), .in-room .names { display: none !important }
-.in-room #screens > .hud :is(.middle, .right, .low, .top-row > .line, .queue, .asked, .front) { display: none }
+.in-room #screens > .hud :is(.middle, .right, .low, .top-row > .line, .my-week, .queue, .asked, .front) { display: none }
 .in-room #screens .r-top { display: flex } .furnish :is(#madeup, .r-top, .r-back) { opacity: 0; visibility: hidden } .r-top, .r-back { transition: opacity .25s, visibility 0s .25s, transform .35s var(--spring) } .in-room:not(.furnish) :is(.r-top, .r-back) { transition: opacity .25s, transform .35s var(--spring) }
 
 .room-ui { position: absolute; inset: 0; pointer-events: none; z-index: 3; color: var(--text) } .room-ui button { pointer-events: auto }

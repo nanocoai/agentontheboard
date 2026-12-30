@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Before the crane comes (public/house/grow.js, crane.js): all of the show is fetched and made while the countdown runs, and nobody sees any of it too early,
-// whatever is ready first. With a made-up house and a clock that one turns by hand, no browser.
+// whatever is ready first. The same crane brings an office that somebody has just made. With a made-up house and a clock that one turns by hand, no browser.
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { test } from 'node:test'
@@ -19,9 +19,9 @@ class Stage {
       n: 6, bald: false, sets: { few: {}, tiny: {}, near: { top: [top] } },
       // like the real one (house.js): out of sight while it is made, then in the picture, and the house does not draw its own roof any more
       piece: q => { const roof = q === 'roof', group = new T.Group(), p = { roof, group, floor: q, lamps() {}, free: () => { if (roof) house.bald = false; scene.remove(group); this.pieces.splice(this.pieces.indexOf(p), 1) } }, name = roof ? 'roof' : 'floor'; group.visible = false; scene.add(group); return after(long[name], () => { if (lost === name) throw new Error('it did not come'); this.pieces.push(p); group.visible = true; if (roof) house.bald = true; return p }) },
-      prepare: l => after(l === all ? long.crane : 1), grow: () => after(4, () => { house.n++; house.bald = false; return true })
+      plan: { floors: [{ f: 0 }] }, none: on => { house.n = on ? 0 : 1 }, prepare: l => after(l === all ? long.crane : 1), grow: () => after(4, () => { house.n++; house.bald = false; return true })
     }
-    const s = { scene, house, pile: { group: new T.Group() } }, site = this.site = Object.assign(Object.create(Site.prototype), { stage: s, man: {}, all, group: new T.Group(), stand() {} }); site.group.visible = false
+    const s = { scene, house, pile: { group: new T.Group() } }, site = this.site = Object.assign(Object.create(Site.prototype), { stage: s, man: {}, all, group: new T.Group(), stand() {}, foundation() { this.plate_ = true } }); site.group.visible = false
     this.grow = Object.assign(new Grow(s), { site, dust: { mesh: {} }, shade: {}, what: CINEMA, higher() {} /* (who stands in the garden goes up with it: long-day.test.mjs) */ }); this.top = top
   }
   /** Picture after picture, until it is so. see: what has to be true in each of them. */
@@ -42,4 +42,14 @@ test('without the show the floor is there from one picture to the next, and the 
 })
 test('one of the two does not come: the other one is given back, and the house stands there as before', async () => {
   for (const lost of ['floor', 'roof']) for (const long of ORDERS) { const s = new Stage(long, lost), { grow, house } = s; const said = await quiet(async () => { let over = false; grow.prepare(CINEMA).then(() => { over = true }); await s.until(() => over, p => assert.deepEqual(p, { gardens: 1, floor: false, crane: false })) }); assert.deepEqual(said, ['the build: it did not come']); assert.ok(!grow.set && !grow.key && !s.pieces.length && !house.bald && house.n === 6) }
+})
+test('an office that somebody has just made: the land is bare until the crane has set it down, then the house stands there as always', async () => {
+  for (const long of ORDERS) {
+    const s = new Stage(long), { grow, house, site } = s; house.n = 1; let came = null; grow.first().then(ok => { came = ok }); assert.equal(house.n, 0, 'at once: nobody has seen anything yet'); await s.until(() => came !== null, p => assert.deepEqual([p.floor, p.crane], [false, false], JSON.stringify(long)))
+    assert.equal(came, true); assert.ok(grow.set && grow.floor && grow.roof && site.plate_); assert.equal(grow.floor.floor, house.plan.floors[0], 'its own first floor, not one more')
+    await grow.settle(); assert.deepEqual([house.n, house.bald, s.pieces.length, grow.set, grow.key], [1, false, 0, false, null])
+  }
+})
+test('… and when one part of the show does not come, it simply stands there', async () => {
+  for (const lost of ['floor', 'roof']) for (const long of ORDERS) { const s = new Stage(long, lost), { grow, house } = s; house.n = 1; let came = null; await quiet(async () => { grow.first().then(ok => { came = ok }); await s.until(() => came !== null, () => {}) }); assert.deepEqual([came, house.n, house.bald, s.pieces.length], [false, 1, false, 0], JSON.stringify({ lost, long })) }
 })

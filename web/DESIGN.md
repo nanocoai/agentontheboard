@@ -112,8 +112,8 @@ tests read the same ones.
 | `eye.js`, `game.js`, `me.js`, `mark.js`, `lift.js`, `tv.js` | the camera, what happens when, one's own robot, the ring where one tapped, the lift, the show for a screen on a wall |
 | `building.js`, `people.js`, `staff.js`, `names.js`, `wear.js`, `items.js`, `desk.js`, `pets.js` | the people: who is where, their signs, what they wear and what stands at their desks. `building.js` says to the parts of `office/` where a place is and what light falls there |
 | `corner.js`, `mirror.js` | the corner to dress up, which is the shop of the house |
-| `upgrades.js`, `hoops.js`, `closer.js` | what everybody bought together, the patches of the flights, and the eye that goes near when somebody opens one of them |
-| `ship.js`, `tank.js`, `launch.js`, `sky.js`, `voyage.js`, `together.js` | the rocket and its fuel, the flight, the places it goes to (those of the Tower), and that everybody flies in the same second |
+| `upgrades.js`, `closer.js` | what everybody bought together, and the eye that goes near when somebody opens one of them |
+| `pile.js`, `grow.js`, `crane.js`, `dust.js`, `together.js` | the planks for the next floor, the crane that puts it on the house, and that everybody sees it in the same second |
 | `director.js`, `noise.js` | what one sees and what one hears when something happened at work |
 | `office.js` | the words for the panels |
 
@@ -126,8 +126,6 @@ What people own and what they reached together has its place in the house:
   meeting room, the skyline in the canteen and over the meeting table, the arcade and the mirror ball at the court. If there is no such
   floor, they stand in the canteen, which every house has. While people still pay for it, it stands there pale and fills up from the
   ground, and a small sign says how far it is. Something that the page does not know is a present.
-- **The patches of the flights** (`hoops.js`) hang in wooden hoops over the sofa. Each floor has those of the flights that somebody of it
-  was aboard, at most thirteen, the last one large in the middle. A tap opens that flight.
 
 All of this is fetched only when there is any. And in every picture the polished boards come last (`main.js`, `varnish`): three.js reads the bones
 of a robot only once, for whoever draws it first, so nothing may draw the robots before they have moved.
@@ -147,6 +145,11 @@ belongs to the team:
   Small things are made inside `near(...)`: they stay out of the first picture. Water and the fan move by a mark (`moves.js`, `MARK`), and
   stand still with less motion.
 
+**The crane brings a new office, too.** Whoever has just made an office stands before a bare lawn with a plate that says "deploy here", and
+the crane sets the first floor down on it (`grow.js`, `first`). It is the show of every other floor, so there is one crane to look
+after. It comes once on each device, and only to an admin whose office has nobody else in it, has heard of nothing and has built
+nothing (`link/who.js`, `brandNew`). Any key or tap ends it. With less motion the office simply stands there.
+
 Every part of the house is there twice: `few.bin` and one `<room>-few.bin` for each kind of room in it, the whole house from far away, open the page; `<part>-near.bin`, one floor from close by, comes
 while one looks at the first one. How the files are made (`tools/house/`):
 
@@ -162,7 +165,7 @@ while one looks at the first one. How the files are made (`tools/house/`):
 The page over it is of paper (`screens/house.css`): warm white cards, thin lines, brown ink, one accent, and in the evening dark wood.
 The colours stand at its top, once for the day and once for `body[data-hour=evening]`; text has a contrast of at least 4.5 to 1 in both.
 
-- Every corner has one task. Left top: me, where I am, who waits for me. Right top: the flight. Middle, at the bottom: the round buttons.
+- Every corner has one task. Left top: me with my coins, my points of the last seven days and my place, where I am, who waits for me. Right top: the next floor. Middle, at the bottom: the round buttons.
   Left bottom: the next first step, how to move, short news. Right: the floors as a ladder of strokes, and for a finger up and down.
   The middle belongs to the people.
 - With many floors: slide along the ladder, stay on "up" or "down", or open "Where to?" (F), which has a search from ten floors on.

@@ -159,7 +159,8 @@ test('a server of one\'s own: the three lines work in this repository, and each 
 test('once the server\'s image is public, one line with Docker takes the place of the three with git, everywhere', () => {
   const IMAGE = 'ghcr.io/acme/office-server', r = state('image', { server_image: IMAGE }), line = `docker run --rm -p 127.0.0.1:8480:8080 ${IMAGE} demo`, demo = read('server', 'docker', 'demo.sh');
   assert.ok(demo.includes(line.replace(IMAGE, '<image>')), 'the line of the image\'s own script'); assert.match(read('server', 'Dockerfile'), /docker\/demo\.sh \/usr\/local\/bin\/demo[\s\S]*EXPOSE 8080/);
-  const self = section(sound(r, 'start/index.html'), 'self'), front = sound(r, 'index.html'), llms = r.text('llms.txt'), letters = plain(r.text('office.txt')).replace(/\\\n\s*/g, '');
+  // (what stands under "For your team, on a server" is another thing: its own three lines)
+  const all = section(sound(r, 'start/index.html'), 'self'), self = all.slice(0, all.indexOf('id="team"')), front = sound(r, 'index.html'), llms = r.text('llms.txt'), letters = plain(r.text('office.txt')).replace(/\\\n\s*/g, ''); assert.ok(self.length > 1000 && self.length < all.length);
   for (const [name, text] of Object.entries({ front, self, llms, letters })) { assert.ok(text.includes(line), name); assert.ok(!/git clone|compose\.yaml|git and Docker|[Tt]hree lines/.test(text), `${name} says one way only`); assert.ok(text.includes('http://localhost:8480/world'), name); }
   assert.ok(self.includes(`docker rmi ${IMAGE}`) && llms.includes(`docker rmi ${IMAGE}`), 'and how to take it away again');
   assert.ok(Math.max(...plain(r.text('office.txt')).split('\n').map((l) => l.length)) <= 80);
@@ -242,8 +243,8 @@ test('the light: day and evening by the clock, at the hours of the house, and th
 });
 
 test('the films: each has its still under it and both formats, and nothing of it loads before somebody comes near', () => {
-  const r = closed(), html = r.text('index.html'), css = r.text('style.css');
-  for (const [, still, video, sources] of html.matchAll(/<div class="film"><picture class="still">([\s\S]*?)<\/picture>(<video [^>]*>)([\s\S]*?)<\/video><\/div>/g)) {
+  const r = closed(), html = r.text('index.html') + r.text('start/index.html'), css = r.text('style.css'), seen = [...html.matchAll(/<div class="film"><picture class="still">([\s\S]*?)<\/picture>(<video [^>]*>)([\s\S]*?)<\/video><\/div>/g)]; assert.ok(seen.length >= 4);
+  for (const [, still, video, sources] of seen) {
     const name = /media\/parts\/([\w-]+)\.webm/.exec(sources)[1], tall = / data-tall="([^"]+)"/.exec(video)?.[1];
     assert.match(still, /<img [^>]*loading="lazy"/, name);
     assert.match(video, / muted loop playsinline preload="none" [^>]* aria-label="[^"]{40,}"/, name);
@@ -253,6 +254,11 @@ test('the films: each has its still under it and both formats, and nothing of it
   assert.ok(!/<video[^>]* (?:controls|poster)/.test(html));
 });
 
+test('the office on a server of one\'s own: the lines to copy are those of its guide, and the film shows the way', () => {
+  const html = closed().text('start/index.html'), lines = /<pre id="code-server"[^>]*><code>([\s\S]*?)<\/code>/.exec(html)[1].replaceAll('&amp;', '&').replaceAll('&gt;', '>').split('\n'), guide = read('deploy', 'compose', 'README.md').split('\n').map((l) => l.trim());
+  assert.equal(lines.length, 3); const at = guide.indexOf(lines[0]); assert.ok(at > 0); assert.deepEqual(guide.slice(at, at + 3), lines); assert.match(read('deploy', 'compose', '.env.example'), /^OFFICE_DOMAIN=office\.example\.com$/m, 'the one setting that the second line writes');
+  const team = html.slice(html.indexOf('id="team"')); assert.ok(team.includes('media/parts/selfhost.webm') && team.indexOf('selfhost.webm') < team.indexOf('code-server')); assert.ok(html.includes('data-copy="code-server"'));
+});
 test('the three floors to pick from are those that the terminal offers, each with its picture and its film', () => {
   const r = closed(), { choice } = new Shell(officeNow());
   assert.deepEqual([...section(r.text('index.html'), 'floors').matchAll(/media\/parts\/(\w+)\.jpg" alt="[^"]{40,}"[^>]*><\/picture><h4>/g)].map((m) => m[1]), choice);

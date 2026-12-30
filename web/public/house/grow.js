@@ -8,6 +8,7 @@
 //   LID    the drones bring the garden back. One of them lets go too early
 //   LIGHT  the lamps go on, one after the other, and everybody cheers
 // The crane and the dust are fetched when a build begins (crane.js, dust.js); this file is small.
+// An office that somebody has just made comes the same way: the land is bare, and the crane brings the first floor (first()).
 import * as T from 'three/webgpu'
 import { MOVES } from '../engine/light.js'
 import { between } from './eye.js'
@@ -18,6 +19,8 @@ const { sin, cos, max, min, exp, PI, sqrt, abs, sign, floor } = Math, V = (x = 0
 export const CAB = 4.7, DOWN = 6.5, TOCK = 7.35, JUMP = 8.15, THUMP = 9.0, LID = 10.0, LET = 11.2, SHUT = 11.55, LIGHT = 12.2, CHEER = 13.5, LONG = 16
 const SHOTS = [['come', CAB], ['cab', DOWN - CAB], ['down', LID - DOWN], ['lid', LIGHT - LID], ['light', LONG - LIGHT]]
 const MID = V((X0 + X1) / 2, 0, (Z0 + Z1) / 2), FAR = 1.32 /* so far round the crane begins */, CROOKED = 0.058, HANG = 30, STEP = 1 / 120
+// where one waits for one's own office: on the path in front of it
+const PATH = [1.5, 12.4], ON_PATH = -0.835
 export class Grow {
   constructor(s) { Object.assign(this, { s, state: 'ground', film: null, i: 0, t: 0, at: 0, ears: new Set(), floor: null, crowd: [] }) }
   // ---- for whoever looks on from outside (the web page): what happens now
@@ -30,13 +33,15 @@ export class Grow {
   prepare(what) {
     const key = `${what.n} ${what.hall}`; if (this.key === key) return this.job; this.key = key; this.what = what; this.set = false; this.clear()
     return this.job = (async () => {
-      const { s } = this, { house } = s; site_ ??= await import('./crane.js'); const { Dust } = await import('./dust.js'); this.site ??= new site_.Site(s); this.dust ??= new Dust(s); this.site.stand(house.n * RISE)
+      const { s } = this, { house } = s; site_ ??= await import('./crane.js'); const { Dust } = await import('./dust.js'); this.site ??= new site_.Site(s); this.dust ??= new Dust(s); this.site.stand(house.n * RISE); if (what.floor) this.site.foundation()
       // (a piece is in the picture as soon as it is made: out of it at once, the others may take longer. And what came is given back when the other one did not: without its roof the house would stand there bald)
       const hide = p => { p.group.visible = false; if ('bald' in house) house.bald = false; return p }
-      const [floor, roof] = await Promise.allSettled([house.piece(hallFloor(what, house.n)).then(hide), house.piece('roof').then(hide), this.site.ready()]), bad = [floor, roof].find(r => r.reason); if (bad || this.key !== key) { floor.value?.free(); roof.value?.free(); if (bad) throw bad.reason; return }
+      const [floor, roof] = await Promise.allSettled([house.piece(what.floor ?? hallFloor(what, house.n)).then(hide), house.piece('roof').then(hide), this.site.ready()]), bad = [floor, roof].find(r => r.reason); if (bad || this.key !== key) { floor.value?.free(); roof.value?.free(); if (bad) throw bad.reason; return }
       this.floor = floor.value; this.roof = roof.value; await house.prepare([this.dust.mesh]); this.shade ??= this.shadow(); if (this.key === key) this.set = true
     })().catch(e => { console.warn('the build:', e.message); this.set = false; this.key = null })
   }
+  /** The first floor of all, before the page opens: from now on nothing stands on the land but its garden, and begin() brings the rest. False: it cannot be, and the house stands there as always. */
+  async first() { const { house } = this.s; house.none(true); await this.prepare({ n: 0, hall: null, floor: house.plan.floors[0] }); if (!this.set) house.none(false); return this.set }
   // the pieces of a show that is over
   clear() { this.floor?.free(); this.roof?.free(); this.floor = this.roof = null; this.home = false }
   // the shadow of the floor in the air: a plain board that only the sun sees
@@ -44,7 +49,7 @@ export class Grow {
   // ---- the show. late: so many seconds of it are over already
   begin(late = 0) {
     const { s } = this, { game, people, eye, office } = s, { me } = game; if (this.film || !this.set) return false; office?.leave(); document.body.classList.add('film'); this.was = { mode: eye.mode, floor: eye.floor, near: eye.inTo, turn: eye.turn }; game.greet = game.opens = null; me.robot.lookAt(null); s.hint(''); game.words('where', ''); game.words('tag', '')
-    this.film = SHOTS.map(q => q[0]); this.at = 0; this.lines = []; this.done = new Set(); people.hide(true); eye.go('film', { floor: s.house.n, long: 1.5 }); this.start(); if (late > 0.05) { eye.go('film', { floor: s.house.n, now: true }); this.quietly = true; for (let k = 0; k < late; k += 0.05) this.world(min(0.05, late - k)); this.quietly = false } s.noise?.arm?.(); this.tell('crane'); return true
+    if (this.what.floor) { s.together.first(); this.stands = [me.pos.x, me.pos.z, me.turn]; me.robot.place(...PATH, 0.86 * PI, ON_PATH); me.robot.feel('wonder') } else if (this.site.base) this.site.base.visible = false; this.film = SHOTS.map(q => q[0]); this.at = 0; this.lines = []; this.done = new Set(); people.hide(true); eye.go('film', { floor: s.house.n, long: 1.5 }); this.start(); if (late > 0.05) { eye.go('film', { floor: s.house.n, now: true }); this.quietly = true; for (let k = 0; k < late; k += 0.05) this.world(min(0.05, late - k)); this.quietly = false } s.noise?.arm?.(); this.tell('crane'); return true
   }
   start() {
     const { s, site } = this, { house, people } = s; this.floor.group.visible = true; if (this.roof) { this.roof.group.visible = true; if ('bald' in house) house.bald = true } site.show(true); this.swing = { x: 0, z: 0, vx: 0, vz: 0 }; this.sag = { x: 0.016, v: 0 }; this.bend = 0.016; this.shakes = 0; this.hop = -9; this.dust.hour(document.body.dataset.hour === 'evening'); this.dust.clean(); this.last = null; this.floor.lamps?.(1)
@@ -61,7 +66,7 @@ export class Grow {
   enter(b) { const { office, plan } = this.s, f = () => plan.floors.findIndex(q => q.kind === 'hall' && q.n === b.n); if (f() >= 0 || !this.settled || this.what?.n !== b.n) return false; this.settled.then(() => { if (f() >= 0) office.go({ floor: f() }) }); return true }
   end() {
     if (!this.film) return; const { s } = this, { game, people, eye, noise } = s, { me } = game; this.film = null; document.body.classList.remove('film'); this.rest(); noise?.hush_?.(); this.riders(); this.dust.clean(); this.shade.visible = false; people.hide(false)
-    me.robot.group.visible = !game.tv?.on; game.whole(); game.mode = 'tower'; if (!s.office?.screens) this.back(); this.tell('done'); s.office?.tell('built', this.what); this.settle()
+    me.robot.group.visible = !game.tv?.on; game.whole(); game.mode = 'tower'; if (this.what.floor) { this.settle(); me.at(0, ...this.stands); me.robot.lookAt(null); me.feel('happy'); this.tell('done'); game.begin(); return } if (!s.office?.screens) this.back(); this.tell('done'); s.office?.tell('built', this.what); this.settle()
   }
   /** Back to where one was before it: whoever looks at the whole house stays there. */
   back() { const w = this.was, { eye, game } = this.s; this.was = null; if (!w || w.mode === 'house' || this.film) return; eye.go('floor', { floor: w.floor, near: w.near }); eye.turn = w.turn; game.mode = 'me' }
@@ -75,7 +80,8 @@ export class Grow {
   // The house takes the new floor in. Until it can, my two pieces stay where they are, and go up with the lid like the floor under them
   settle() { return this.settled = this.takes() }
   async takes() {
-    const { house } = this.s, old = house.n; let ok = false; try { ok = await house.grow(this.floor.floor) } catch (e) { console.warn('the new floor:', e.message) } if (!ok) return false; this.clear(); this.set = false; this.key = null; this.higher(old); return true
+    const { house } = this.s, old = house.n; let ok = false; if (this.what.floor) { this.clear(); this.set = false; this.key = null; house.none(false); return true }
+    try { ok = await house.grow(this.floor.floor) } catch (e) { console.warn('the new floor:', e.message) } if (!ok) return false; this.clear(); this.set = false; this.key = null; this.higher(old); return true
   }
   // the garden is one floor higher, and so is whoever stands there or is on the way to it. The list of the floors has one more
   higher(old) {
@@ -117,13 +123,18 @@ export class Grow {
     // the driver: at the levers; and then not any more
     const r = site.man; if (r) { const cab = this.q ??= V(); site.cab.localToWorld(cab.set(-0.15, -1.29, -0.18)); const a = turn(t); if (t < JUMP) { r.at.copy(cab); r.group.rotation.set(0, a, 0); site.levers[0].rotation.x = -0.35 * sin(t * 2.2) - 0.1; site.levers[1].rotation.x = 0.3 * sin(t * 1.4 + 1) } else { const k = clamp((t - JUMP) / (THUMP - JUMP)), to = (this.l ??= V()).set(X1 - 1.3, 0.02, Z1 - 1.1).applyMatrix4(M), b = t - THUMP, jumps = b > 0 && b < 0.5 ? 0.9 * sin(b / 0.5 * PI) : 0; r.at.set(mix(cab.x, to.x, k), mix(cab.y, to.y, k * k) + 3.2 * k * (1 - k) + jumps, mix(cab.z, to.z, k)); r.group.rotation.set(0, mix(a, a + PI * 2 + 0.9, ease(k, 0, 1)) , 0); if (t > THUMP) r.group.rotation.set(0, 0.45, 0) } if (this.done.has('jump')) void 0; r.update(dt) }
     // ---- what one hears, and what happens once
-    const no = house.n + 1, say = (at, line) => this.once(at, `say ${line}`, () => this.say(line)); say(0.3, 'lifting the roof ...'); say(1.9, `mounting floor ${no} ...`); say(CAB + 0.25, 'lowering by hand ...'); say(TOCK + 0.3, 'warning: not level'); say(JUMP, 'retrying with a kick ...'); say(THUMP + 0.35, `ok: floor ${no} is level`); say(LID, 'putting the roof back ...'); say(SHUT + 0.25, 'ok: that was close'); say(LIGHT, 'lights: on'); say(LIGHT + 0.95, `ok: ${this.name} is live`)
+    const no = house.n + 1, own = this.what.floor && s.link.feed.office.name, say = (at, line) => this.once(at, `say ${line}`, () => this.say(line)); say(0.3, own ? 'clearing the lawn ...' : 'lifting the roof ...'); say(1.9, own ? `unloading ${own} ...` : `mounting floor ${no} ...`); say(CAB + 0.25, 'lowering by hand ...'); say(TOCK + 0.3, 'warning: not level'); say(JUMP, 'retrying with a kick ...'); say(THUMP + 0.35, own ? 'ok: it is level' : `ok: floor ${no} is level`); say(LID, own ? 'putting the garden on top ...' : 'putting the roof back ...'); say(SHUT + 0.25, 'ok: that was close'); say(LIGHT, 'lights: on'); say(LIGHT + 0.95, `ok: ${own || this.name} is live`)
     this.once(0.35, 'motor', () => noise?.crane?.(4.4)); this.once(0.6, 'drones', () => noise?.drones?.(3.4)); this.once(0.85, 'birds', () => noise?.wings?.()); this.once(CAB + 0.1, 'levers', () => { r?.feel('focus'); noise?.lever?.() }); this.once(CAB + 0.95, 'hm', () => { r?.feel('thinking'); noise?.lever?.() })
     this.once(TOCK, 'tock', () => { noise?.tock?.(); this.dust.ring({ x: MID.x, z: MID.z, w: X1 - X0, d: Z1 - Z0, y: top - 0.3 }, 0.35, 34, (ox, _, px) => ox < 0 || px < -7); r?.feel('surprised') }); this.once(TOCK + 0.35, 'creak', () => noise?.creak?.())
     this.once(JUMP, 'jump', () => { r?.play('cheer', { again: true, fade: 0.05, speed: 1.4 }); r?.feel('excited'); noise?.falls?.(THUMP - JUMP) }); this.once(THUMP + 0.03, 'thump', () => { this.hits(1, top - 0.3); r?.play('idle', { again: true }); r?.hop(1.4); r?.feel('joy', 3); bits.burst({ at: { x: X1 - 1.3, y: top + 0.6, z: Z1 }, kind: 'star', n: 14, fast: 4, up: 4, size: 0.2 }) }); this.once(THUMP + 0.6, 'waves', () => r?.play('wave', { loop: false, then: 'idle', again: true }))
     this.once(LID - 0.4, 'back', () => noise?.drones?.(2.2)); this.once(LET, 'let', () => noise?.oops?.()); this.once(LET + 0.19, 'corner', () => { this.shakes = max(this.shakes, 0.4); noise?.tock?.() }); this.once(SHUT, 'shut', () => { this.hits(0.8, top + RISE - 0.3); this.leaves(top + RISE) })
     this.once(CAB + 0.5, 'rally', () => this.rally()); const lamps = clamp(floor((t - LIGHT) / 0.21 + 1) / 6); if (t > THUMP + 0.03) q.lamps?.(t < LIGHT ? 0 : lamps); for (let k = 0; k < 6; k++) this.once(LIGHT + k * 0.21, `lamp ${k}`, () => noise?.lamp?.(k)); this.once(CHEER, 'cheer', () => { people.excite(true); for (const p of this.crowd) this.does(p, p.id % 3 ? 'cheer' : 'wave', 'joy'); noise?.cheer?.(); this.paper(top); r?.play('cheer', { again: true }) }); this.once(SHUT + 0.4, 'in', () => this.tell('in', { lines: [...this.lines] }))
-    this.hops()
+    if (this.what.floor) this.waits(t); this.hops()
+  }
+  // Whoever has just made the office stands before it, and looks up at what comes
+  waits(t) {
+    const { robot: r } = this.s.game.me, q = this.floor.group, see = this.sees ??= V(); see.set(MID.x, 2, Z1).applyMatrix4(q.matrixWorld); if (t < CHEER) r.lookAt(see); this.once(1.7, 'oh', () => r.feel('surprised', 1.6)); this.once(TOCK, 'me: tock', () => { r.hop(0.8); r.feel('surprised', 1.4) }); this.once(THUMP + 0.05, 'me: thump', () => { r.hop(1.5); r.feel('excited') })
+    this.once(LIGHT + 0.3, 'me: joy', () => { r.feel('joy'); r.play('cheer', { again: true }) }); if (t > LIGHT) r.group.rotation.y = mix(0.86 * PI, 0.1 * PI, ease(t, LIGHT, LIGHT + 0.6)); this.once(CHEER, 'me: look', () => r.lookAt(this.s.game.viewer()))
   }
   // Whoever is in the garden goes along with it, and so does whoever is put there meanwhile. Who has gone from there does not. Without a place (R): all are back
   riders(top, R) {

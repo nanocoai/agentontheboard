@@ -136,6 +136,7 @@ const PREVIEW_BAR = '<div role="note" style="position:relative;z-index:60;backgr
 const NARROW = '(max-width: 720px)';
 const FILMS = [
   { name: 'build', w: 1600, h: 900, tall: [720, 900], what: 'the crane', label: 'A film from the game: a crane swings a whole finished floor onto the wooden house while four drones hold the roof garden. The garden lands on it, and the robots cheer' },
+  { name: 'selfhost', w: 1600, h: 900, tall: [720, 900], what: 'the way to an office on your own server', label: 'A film of the whole way: three lines in a terminal start the server, and the last one prints a link. In the browser somebody names the office, makes a GitHub app of their own, sees their people, signs in and copies one link for the team. The office opens with last week\'s work in it, and a crane brings the next floor' },
   { name: 'ping', w: 960, h: 720, what: 'the gentle ping', label: 'A film from the game: a green robot walks over to a colleague in a dinosaur costume at the coffee bar and taps them on the shoulder. The dinosaur turns around' },
   { name: 'smack', w: 960, h: 720, what: 'the less gentle ping', label: 'A film from the game: the green robot taps the dinosaur with a big rubber chicken. Stars fly, and both laugh' },
 ];

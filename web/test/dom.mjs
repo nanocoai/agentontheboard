@@ -9,6 +9,7 @@ class Thing {
   nodeType = 1; childNodes = []; style = { setProperty() {} }; #names = new Set(); #says = new Map()
   constructor(tag) { this.localName = tag; this.nodeName = tag.toUpperCase(); const n = this.#names; this.classList = { add: (...l) => l.forEach(x => n.add(x)), remove: (...l) => l.forEach(x => n.delete(x)), contains: x => n.has(x), toggle: (x, on = !n.has(x)) => { if (on) n.add(x); else n.delete(x) } } }
   append(...l) { for (const c of l) this.childNodes.push(c?.nodeType ? c : new Words(String(c))) }
+  prepend(...l) { const had = this.childNodes; this.replaceChildren(...l, ...had) }
   replaceChildren(...l) { this.childNodes = []; this.append(...l) }
   get firstChild() { return this.childNodes[0] ?? null } insertBefore(c, at) { const i = this.childNodes.indexOf(at); if (i < 0) this.append(c); else this.childNodes.splice(i, 0, c) } contains(e) { return e === this || this.childNodes.some(c => c.contains?.(e)) }
   setAttribute(k, v) { if (k === 'class') this.classList.add(...String(v).split(' ').filter(Boolean)); this.#says.set(k, String(v)) }

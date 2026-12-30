@@ -10,6 +10,9 @@ const format = (Kind, how) => { const k = Kind.name + JSON.stringify(how); let f
 export const num = (n, how) => format(Intl.NumberFormat, { numberingSystem: 'latn', maximumFractionDigits: 0, ...how }).format(n)
 export const signed = n => n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : '0'
 // 1 coin, 40 coins
+const ORDER = new Intl.PluralRules('en', { type: 'ordinal' }), END = { one: 'st', two: 'nd', few: 'rd', other: 'th' }
+/** 1st, 2nd, 3rd, 4th, 11th, 21st */
+export const nth = n => `${num(n)}${END[ORDER.select(n)]}`
 export const count = (n, one, more = `${one}s`) => `${num(n)} ${Math.abs(n) === 1 ? one : more}`
 // one, two … twelve, then figures
 export const few = n => FEW[n] ?? num(n)

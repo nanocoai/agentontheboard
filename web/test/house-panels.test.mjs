@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { after, before, test } from 'node:test'
 import { planOf } from '../public/house/plan.js'
 import { Landing } from '../public/screens/flight.js'
+import { Hud } from '../public/screens/hud.js'
 import { WORDS } from '../public/screens/looks.js'
 import { Folk } from '../public/screens/people.js'
 import { Places } from '../public/screens/person.js'
@@ -26,6 +27,19 @@ function office(teams, { shop = true, me = 'p1-0' } = {}) {
 }
 const places = (s, find = '') => { const p = new Places(s); p.find = find; const l = p.draw(); return { l, rows: all(l, 'button.row').map(e => ({ e, says: says(e), here: e.classList.contains('here') })), box: all(l, 'input')[0], none: all(l, 'p.empty')[0], faces: all(l, 'span.face').length } }
 const floors = rows => rows.map(r => /^(\d+) (.+?) \d+ (?:person|people)/.exec(r.says)?.slice(1, 3).join(' ')).filter(Boolean)
+
+// my points and my place, beside my coins
+const corner = (week, { me = 'p0-0', ranks, tv } = {}) => { const s = office(1, { me }), opened = []; s.tv = tv; s.link.feed.scores = Object.fromEntries(week.map((n, i) => [`p0-${i}`, { week: n }])); if (ranks !== undefined) s.link.feed.office.features = { ranks }; s.show = (...a) => opened.push(a); const el = Hud.prototype.week.call({ s, left: { querySelector: () => null } }); return { el, opened, says: el && says(el), label: el?.getAttribute('aria-label') } }
+
+test('my points of the last seven days and my place are always in sight, and a press shows everybody', () => {
+  const a = corner([69, 86, 99, 86]); assert.match(a.says, /points\s*4th$/); assert.equal(a.label, 'My score of the last seven days: 69 points, place 4 of 4. See everybody.'); assert.ok(!['p1', 'p2', 'p3'].some(c => all(a.el, '.nth')[0].classList.contains(c))); press(a.el); assert.deepEqual(a.opened, [['score', { tab: 'week' }, { root: true }]])
+  const first = corner([99, 86]); assert.match(first.label, /99 points, place 1 of 2\./); assert.ok(all(first.el, '.nth')[0].classList.contains('p1')); assert.match(corner([1, 0]).label, /: 1 point, place 1 of 2\./)
+})
+test('no place where there is none: nobody else, no points of mine, or an office that wants no order', () => {
+  for (const [c, label] of [[corner([12]), /: 12 points\. See everybody\./], [corner([0, 5]), /: 0 points\. See everybody\./], [corner([12, 5], { ranks: false }), /: 12 points\. See what paid\./]]) { assert.match(c.label, label); assert.equal(all(c.el, '.nth').length, 0) }
+  const own = corner([12, 5], { ranks: false }); press(own.el); assert.deepEqual(own.opened, [['score', { tab: 'paid' }, { root: true }]], 'my own receipt, not a list of people')
+  for (const none of [corner([]), corner([0, 0]), corner([5], { me: 'p0-7' }), corner([5, 6], { tv: true })]) assert.equal(none.el, null, 'nothing to say yet, or nobody it belongs to')
+})
 
 test('where one can go: my desk, the whole house, the roof, the mirror, and then the floors as they stand, from the roof down', () => {
   const s = office(3), { rows, box, l } = places(s); assert.equal(box, undefined, 'three floors need no search')

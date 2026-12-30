@@ -27,7 +27,9 @@ body:has(.scr.film) #madeup, body:has(.moments > *) #madeup, .paused #madeup { o
 @media (max-width: 699px) and (orientation: portrait) {
   #madeup { --pad: 12px; right: 12px; bottom: auto; top: calc(106px + env(safe-area-inset-top)) } #madeup .line { gap: 0; padding: 3px; border-radius: 15px } #madeup .long, #madeup-what span { display: none } #madeup .short { display: inline }
   #madeup-what { min-height: 38px; padding: 0 7px 0 4px } #madeup .line .go { min-height: 38px; padding: 0 13px }
-  body:has(.scr.has-side) #madeup { top: calc(64px + env(safe-area-inset-top)) }
+  body:has(.scr.has-side) #madeup { top: calc(64px + env(safe-area-inset-top)) } body:has(.scr.has-side) .hud .top-row .where { max-width: calc(100vw - 246px) } body:has(.scr.has-side) .hud .top-row .all { display: none } /* (the word stands in the same row as my points and the place) */
+  body:has(.queue li + li):has(.asks):not(:has(.scr.has-side)) #madeup { top: calc(162px + env(safe-area-inset-top)) } /* two people wait for me, and I for somebody: that row is full */
+  @media (max-width: 359px) { body:has(.asks):not(:has(.scr.has-side)) #madeup { top: calc(162px + env(safe-area-inset-top)) } }
   #madeup:has(#madeup-card:not([hidden])) { left: 12px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)) } #madeup-card { width: 100% } /* (over the round buttons: one can still press them) */
 }
 /* a phone that lies: there is little room beside the round buttons */

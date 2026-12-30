@@ -6,6 +6,7 @@ import { ask, phone } from '../engine/load.js'
 import { Robots } from '../engine/robots.js'
 import { uniform } from '../engine/uniform.js'
 import { Waits } from '../link/waits.js'
+import { brandNew } from '../link/who.js'
 import { Bits } from '../office/bits.js'
 import { CAST } from '../office/crowd.js'
 import { storeys } from '../office/plan.js'
@@ -18,7 +19,7 @@ import { Corner } from './corner.js'
 import { Desks } from './desk.js'
 import { Director } from './director.js'
 import { Eye } from './eye.js'
-import { Game } from './game.js'
+import { Game, calm } from './game.js'
 import { Goods } from './items.js'
 import { Grow } from './grow.js'
 import { Lift } from './lift.js'
@@ -41,12 +42,17 @@ const nub = (input, on) => { const w = on && input.walks, e = document.getElemen
 const quiet = input => ({ ...input, move: [0, 0], act: false, calm: false, press: false, next: false, up: 0, run: false, codes: new Set(), hits: new Set(), pad: null })
 // the office grew or shrank by a floor: the page opens again when nobody is busy with it, and one stands where one stood
 const KEEP = 'house.at', keep = s => { try { sessionStorage.setItem(KEEP, JSON.stringify({ t: Date.now(), ...s.game.kept })) } catch {} }, kept = () => { try { const o = JSON.parse(sessionStorage.getItem(KEEP) ?? 'null'); sessionStorage.removeItem(KEEP); return o && Date.now() - o.t < 90_000 ? o : null } catch { return null } }
+// An office that somebody has just made is not here yet: the crane brings it, once. (Whoever likes less movement finds it standing there)
+const HERE = 'house.here', brought = ({ link, plan }) => {
+  if (!link.admin || visit() || calm() || plan.floors.length !== 1 || !brandNew(link.feed, link.me) || ['view', 'floor', 'still', 'peek', 'tv', 'bare', 'home'].some(k => ask.has(k))) return false
+  try { return !localStorage.getItem(HERE) } catch { return false }
+}
 // day or evening: by the clock on the wall of whoever looks
 const hourNow = () => { const h = ask.get('hour'); if (h === 'day' || h === 'evening') return h; const n = new Date().getHours(); return n >= 7 && n < 18 ? 'day' : 'evening' }
 const demo = {
   stays: true, menu: s => { if (!s.launch.film) s.office?.tell('menu', true) }, hands: { stick: true }, sound: new Noise(), light: { box: true, blobs: true, reach: 15.5, deep: 74 }, picture: { far: false },
   async load(s) {
-    s.link = demo.link; s.Staff = Crew; s.plan = planOf(s.link.feed); s.cast = CAST[castOf(s.link.person(s.link.me), CAST)]; s.light.share = uniform(1); s.kit = new Robots(s.light); s.tower = s.house = new Building(s, s.plan); s.house.tell(s.link.feed); s.items = new Goods(s); await Promise.all([s.house.load(), s.kit.load(...CAST), s.items.load()])
+    s.link = demo.link; s.Staff = Crew; s.plan = planOf(s.link.feed); s.cast = CAST[castOf(s.link.person(s.link.me), CAST)]; s.light.share = uniform(1); s.kit = new Robots(s.light); s.tower = s.house = new Building(s, s.plan); s.house.tell(s.link.feed); s.items = new Goods(s); s.comes = brought(s); if (s.comes) for (const f of [import('./crane.js'), import('./dust.js')]) f.catch(() => {}); /* (on their way already, while the rest loads) */ await Promise.all([s.house.load(), s.kit.load(...CAST), s.items.load()])
   },
   async build(s) {
     const { house, plan, light } = s; house.build(); s.lift = new Lift(s, house); house.hour(hourNow()); house.time(); s.eye = new Eye(s, house); s.floor = ask.has('floor') ? min(plan.floors.length, max(0, (Math.round(+ask.get('floor')) || 1) - 1)) : homeOf(plan, s.link.me); const view = ask.get('view')
@@ -54,6 +60,8 @@ const demo = {
     s.desk = new Desks(s); s.market = new Corner(s)
     light.near.shadow.needsUpdate = true; s.eye.update(9); house.see(s.camera); house.tidy()
   },
+  // (everything has its shader now, and nobody sees anything yet)
+  async first(s) { if (s.comes) s.comes = await s.grow.first() },
   // what comes from the office: people and what they do, events, who waits, where the others walk
   join(s) {
     const { link, house, people: { staff } } = s; if (ask.has('fuel')) { s.tank.shown = true; s.tank.litres = [Math.round(+ask.get('fuel') * 480), 480]; s.tank.set(+ask.get('fuel'), { now: true }) }
@@ -64,7 +72,7 @@ const demo = {
     this.calm = input.hits.size || input.pointers.some(p => p.down) || hypot(...input.move) > 0.1 ? 0 : (this.calm ?? 0) + dt; if ((this.looked = (this.looked ?? 0) - dt) > 0) return; this.looked = 2; s.house.time(); const hour = hourNow(); if (hour !== this.hour && !s.launch.film) { if (this.hour) (s.house.change ?? s.house.hour).call(s.house, hour, s.house.change ? 9 : 1); this.hour = hour }
     if (this.people !== s.link.feed.people) { this.people = s.link.feed.people; const now = planOf(s.link.feed), { seats } = s.plan; this.grown = now.sign !== s.plan.sign; if (!this.grown && (now.seats.size !== seats.size || [...now.seats].some(([id, q]) => { const o = seats.get(id); return !o || o.f !== q.f || o.i !== q.i }))) { now.floors.forEach((f, i) => { s.plan.floors[i].seats = f.seats }); s.office.reseat(now.seats); s.house.tell(s.link.feed) } } if (this.grown && !s.launch.film && !s.launch.home && !s.together?.going && !s.office.busy && !visit() /* (the made-up office lives in this page: it would be gone) */ && (document.hidden || this.calm > 12)) { keep(s); location.reload() }
   },
-  start(s) { s.house.ball(); s.house.ball(); this.hour = hourNow(); const at = kept(); s.game.begin(at && at.f <= s.house.n ? at : null); s.waits?.start(); s.together?.start(); s.looks.begin(); if (!ask.has('bare')) new Screens(s.office).open(); if (ask.has('tv') && ask.get('tv') !== '0') s.game.show_(true) },
+  start(s) { s.house.ball(); s.house.ball(); this.hour = hourNow(); const at = kept(); if (s.comes && s.grow.begin()) try { localStorage.setItem(HERE, '1') } catch {} else s.game.begin(at && at.f <= s.house.n ? at : null); s.waits?.start(); s.together?.start(); s.looks.begin(); if (!ask.has('bare')) new Screens(s.office).open(); if (ask.has('tv') && ask.get('tv') !== '0') s.game.show_(true) },
   pass(dt, input, s) { if (input.pad?.fresh(7) && !input.pad.fresh(0) && !input.hits.has('Space') && !input.hits.has('Enter')) input = { ...input, press: false } /* the trigger goes nearer here, it does not jump */; this.grow(dt, s, input); if (s.office.busy) input = quiet(input); s.light.clearBlobs(); each(MOVE, s, dt, input); nub(input, s.game.mode === 'me' && !s.launch.film) },
   before(dt, s) { each(DRAW, s, dt) },
   // the graphics card was taken away (a phone that slept, a driver that started again): the page opens again, and one stands where one stood. Twice in a short time: with less on the screen

@@ -33,11 +33,21 @@ docker compose -f server/compose.yaml up --build</code></pre></li>
           <code>docker compose -f server/compose.yaml down -v</code>{{/if}}</p></li>
     </ol>
     <h3 class="steps-title" id="team">For your team, on a server <span>about 15 minutes</span></h3>
+    <figure class="show is-below">{{{film.selfhost}}}<figcaption>The whole way in 30 seconds. The server and its pages are real. The team is made up, and the waiting is cut out.</figcaption></figure>
     <p class="need"><strong>You need</strong> an owner of your GitHub organization (your own account works, too), and one of the places below.
-      There is no config file to write.</p>
+      What the office has to know, it asks you in the browser.</p>
     <ol class="steps">
       <li><h4>Put it on a server</h4>
-        <p>Pick a place, and follow its page. Each of them keeps your data on a disk and brings HTTPS.</p>
+        <p>A machine of your own, with Docker and a domain name: copy these three lines, with your name in place of
+          <code>office.example.com</code>. HTTPS comes by itself.</p>
+        <div class="code">
+          <div class="code-head"><span>Three lines, on your server</span>
+            <button class="copy" type="button" data-copy="code-server" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+<pre id="code-server" tabindex="0"><code>git clone --depth 1 {{links.clone}}
+cd {{links.clone_folder}}/deploy/compose &amp;&amp; echo OFFICE_DOMAIN=office.example.com &gt; .env
+docker compose up -d --build &amp;&amp; docker compose logs -f office</code></pre>
+        </div>
+        <p>Or pick a place, and follow its page. Each of them keeps your data on a disk and brings HTTPS.</p>
         <p class="places">{{{deploy_buttons}}}</p></li>
       <li><h4>Open the setup link</h4>
         <p>When the server starts, it prints one line in its log. Open that link in your browser. It works once.</p>

@@ -26,6 +26,8 @@ export class Together extends Live {
   news() {
     const n = this.flight?.next; if (n && this.going?.id !== n.id && !this.far(Date.parse(n.at))) { const { house, launch } = this.stage, at = Date.parse(n.at), what = { n: n.number, hall: n.hall ?? 'plain', by: n.by, at: n.at }; this.going = { id: n.id, number: n.number, hall: what.hall, at, by: n.by, flew: false, log: logOf(house.n + 1), film: [], long: max(1, Math.min(this.long, (at - this.link.now) / 1000)) }; this.n = 0; launch.what = what; launch.tell?.('countdown', { lines: [] }); if (!calm()) launch.prepare(what) } this.tell()
   }
+  /** The crane brings the office itself, for whoever has just made it (grow.js, first): nobody pressed anything, so this page is alone with it. */
+  first() { this.going = { id: 'first', number: 0, hall: null, at: this.link.now, by: null, flew: true, log: [], film: [], long: 1 } }
   get left() { return this.going ? (this.going.at - this.link.now) / 1000 : 0 }
   /** What the build has written so far. */
   get log() { const g = this.going; if (!g) return []; if (this.stage.launch.film) return g.film; const k = 1 - this.left / g.long; return g.log.filter(l => l[0] <= k + 0.02).map(l => l[1]) }

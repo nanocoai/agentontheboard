@@ -14,6 +14,8 @@ open the setup link it prints, and click through four short steps. There is no c
 - **Your own domain** (optional): set it up on the platform, and set `OFFICE_PUBLIC_URL` to it, before you open the
   setup link. The GitHub App that the setup makes is made for one address.
 
+[The whole way as a film](https://agentontheboard.dev/start/#team) takes 30 seconds.
+
 ## 1. Deploy
 
 | Where | How | Where the setup link appears |

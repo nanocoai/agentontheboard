@@ -12,3 +12,11 @@ export const crowd = l => { const n = l.filter(p => p.kind !== 'agent').length, 
 export const joined = feed => feed?.office?.features?.joined !== false
 /** May the robots say the lines that we wrote for them? (features.ambient_banter) */
 export const banter = feed => feed?.office?.features?.ambient_banter !== false
+/** Does the office hear of work already? (What it writes down itself does not count.) */
+export const hears = feed => (feed?.events ?? []).some(e => e.source && !['board', 'office'].includes(e.source))
+/** Is somebody else in it, a person? */
+export const company = (feed, me) => (feed?.people ?? []).some(p => p.kind !== 'agent' && p.id !== me)
+/** Has it built anything yet? */
+export const built = feed => (feed?.flight?.built ?? feed?.flight?.flown ?? []).length > 0
+/** An office that its maker has just made: nobody else is in it, nothing has come in, nothing was built. */
+export const brandNew = (feed, me) => !!feed && !!me && !company(feed, me) && !hears(feed) && !built(feed)

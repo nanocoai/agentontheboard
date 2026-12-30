@@ -5,6 +5,7 @@
 //   const site = new Site(stage); await site.ready()          its shaders are made: call it before the show
 //   site.stand(top)                                           the crane is there, for a roof that is so high
 //   site.turn(a, r, { sag })                                  its arm points to a (0: to the front), its trolley is r metres out
+//   site.foundation()                                         (before ready) the plate on the bare land for the first floor of all
 import * as T from 'three/webgpu'
 import { texture, uv } from 'three/tsl'
 import { MOVES } from '../engine/light.js'
@@ -65,12 +66,17 @@ export class Site {
     const make = (shape, to = g, material = m) => { const o = new T.Mesh(shape, material); o.frustumCulled = false; o.castShadow = true; o.layers.enable(MOVES); to.add(o); this.all.push(o); return o }; this.make = make
     // the crane: the mast is as long as the house is high (stand), its arm turns, bends a little under what it carries, and has everything else on it
     this.mast = make(new T.BufferGeometry()); const top = this.top = new T.Group(); g.add(top); this.arm = make(arm(), top); const w = make(weight(), top); w.position.set(WEIGHT.x, WEIGHT.y, WEIGHT.z)
-    const told = map => light.mover(new T.NodeMaterial(), ({ N }) => ({ albedo: texture(map, uv()).rgb, normal: N, rough: uv().x.mul(0).add(0.8) })), plate = (paint, wide, high, x, y, z, turn, to = top) => { const o = make(new T.PlaneGeometry(wide, high), to, paint); o.position.set(x, y, z); o.rotation.y = turn; o.castShadow = false; o.layers.disable(MOVES); return o }
+    const told = map => light.mover(new T.NodeMaterial(), ({ N }) => ({ albedo: texture(map, uv()).rgb, normal: N, rough: uv().x.mul(0).add(0.8) })), plate = (paint, wide, high, x, y, z, turn, to = top) => { const o = make(new T.PlaneGeometry(wide, high), to, paint); o.position.set(x, y, z); o.rotation.y = turn; o.castShadow = false; o.layers.disable(MOVES); return o }; Object.assign(this, { told, plate })
     const heavy = told(words('#d3cabb', 768, 512, [['node_modules', 92, '#2d3036', 226], ['max. 1 per crane', 56, '#8a5a3c', 340]])); plate(heavy, 3.7, 2.47, WEIGHT.w / 2 + 0.02, WEIGHT.y, WEIGHT.z, PI / 2); plate(heavy, 3.7, 2.47, -WEIGHT.w / 2 - 0.02, WEIGHT.y, WEIGHT.z, -PI / 2); this.back = plate(heavy, 2.44, 1.63, 0, WEIGHT.y, WEIGHT.z + WEIGHT.d / 2 + 0.02, 0)
     this.cab = new T.Group(); this.cab.position.set(CAB.x, CAB.y, CAB.z); top.add(this.cab); make(cab(), this.cab); plate(told(words('#e39a10', 1024, 256, [['it fit in staging', 88, '#2d3036', 132]])), 2.24, 0.56, 0, -CAB.h / 2 + 0.43, CAB.d / 2 + 0.056, 0, this.cab); this.levers = [-0.66, 0.36].map(x => { const o = make(lever(), this.cab); o.position.set(x, -CAB.h / 2 + 0.76, CAB.d / 2 - 0.42); return o }); this.trolley = make(trolley(), top); this.hook = make(hook())
     this.frame = make(frame()); const line = new Shape().box(0, 0.5, 0, 1, 1, 1, '#3b3e45', [0.55]).done(); this.ropes = Array.from({ length: 10 }, () => make(line)); this.slings = Array.from({ length: 4 }, () => make(line))
     const D = drone(), B = blades(); this.drones = Array.from({ length: 4 }, () => { const o = make(D); o.fans = [0, 1, 2, 3].map(i => { const a = PI / 4 + i * PI / 2, b = make(B, o); b.position.set(sin(a) * 1.6, 0.4, cos(a) * 1.6); b.castShadow = false; return b }); return o })
     const F = bird(), W = wing(); this.birds = Array.from({ length: 7 }, () => { const o = make(F); o.wings = [0, 1].map(k => { const w = make(W, o); w.position.set(0, 0.04, 0.02); if (k) w.scale.x = -1; return w }); o.visible = false; return o })
+  }
+  /** What the very first floor is set down on: a plate of concrete with a dashed line round it, and what a developer would write there. (Under a house the land is painted dark: without the plate that would be a hole.) */
+  foundation() {
+    if (this.base) return; const w = X1 - X0, d = Z1 - Z0, wide = 1024, high = round(wide * d / w), map = words('#cfc6b8', wide, high, [['deploy here', 136, '#81786b', high * 0.6]]), g = map.image.getContext('2d'); g.strokeStyle = '#d5562f'; g.lineWidth = 9; g.setLineDash([34, 22]); g.strokeRect(46, 46, wide - 92, high - 92); map.needsUpdate = true
+    const slab = this.base = this.make(new Shape().box(MID.x, -0.76, MID.z, w, 0.26, d, STONE, [0.92]).done()); slab.castShadow = false; slab.layers.disable(MOVES); this.plate(this.told(map), w, d, MID.x, -0.6, MID.z, 0, slab).rotation.x = -PI / 2
   }
   /** The driver: a robot of the house in a helmet, as big as the cab lets it be. */
   driver(id = 'bot-mint') { const r = this.man = this.stage.kit.make(id), b = r.model.bones; r.group.scale.setScalar(1.25); let at = 0; for (let i = b.findIndex(q => q.name === 'body'); i >= 0; i = b[i].up) at += b[i].at[1]; const h = this.hat = new T.Mesh(helmet(), this.paint); h.castShadow = true; h.layers.enable(MOVES); h.position.set(0, 1.3 - at, 0.01); h.rotation.x = -0.1; r.bone.body.add(h); this.group.add(r.group); this.all.push(r.mesh, r.face, h); return r }

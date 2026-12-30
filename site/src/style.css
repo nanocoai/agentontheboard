@@ -251,6 +251,9 @@ html:not(.js) video { display: none; }
 .part img { width: 100%; height: auto; border-radius: var(--round); background: var(--glass); }
 .part .film { border-radius: var(--round); }
 .show { position: relative; border-radius: var(--round); box-shadow: var(--shade); }
+/* (words under the picture, where they would cover something in it) */
+.show.is-below { margin-top: 22px; box-shadow: none; } .show.is-below > :first-child { box-shadow: var(--shade); }
+.show.is-below figcaption { position: static; max-width: none; padding: 12px 2px 0; background: none; color: var(--soft); }
 .show figcaption { position: absolute; left: 18px; bottom: 18px; max-width: calc(100% - 36px); padding: 8px 14px; border-radius: 10px; background: rgba(40, 28, 18, .82); color: #fff4e2; font: 500 .86rem/1.5 var(--mono); }
 
 .pick { margin: clamp(34px, 4vw, 56px) 0 20px; }

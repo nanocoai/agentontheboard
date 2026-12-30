@@ -57,6 +57,8 @@ controller. It is made with [three.js](https://threejs.org) for WebGPU and falls
 
 ### You host it
 
+[See the whole way in 30 seconds](https://agentontheboard.dev/start/#team), from the first line in a terminal to the first floor by crane.
+
 1. **Deploy the Office Server.** Pick a place and follow its guide: Docker Compose on a machine of your own, Render,
    Railway or Fly.io ([`deploy/`](deploy) compares them). Each keeps the office's data on a disk that survives restarts
    and updates, and puts HTTPS in front of it.

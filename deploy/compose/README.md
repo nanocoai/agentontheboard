@@ -13,14 +13,19 @@ Encrypt and renews it. It takes about 15 minutes.
 
 ## Deploy
 
-1. Get the code: `git clone https://github.com/nanocoai/agentontheboard`, then `cd agentontheboard/deploy/compose`.
-2. `cp .env.example .env`, and set `OFFICE_DOMAIN` in `.env` (for example `office.example.com`).
-3. `docker compose up -d --build` (the first build takes a few minutes).
-4. `docker compose logs office` shows one line:
+1. On the machine, with your name in place of `office.example.com`:
+
+       git clone --depth 1 https://github.com/nanocoai/agentontheboard
+       cd agentontheboard/deploy/compose && echo OFFICE_DOMAIN=office.example.com > .env
+       docker compose up -d --build && docker compose logs -f office
+
+   The first build takes a few minutes. Then the log of the office runs along; Ctrl+C ends the log, not the office.
+2. The log shows one line:
 
        Open https://office.example.com/setup?code=BCDF-2345 to set up your office
 
-   Open it and do the setup ([docs/self-hosting.md](../../docs/self-hosting.md), step 3).
+   Open it and do the setup ([docs/self-hosting.md](../../docs/self-hosting.md), step 3). `docker compose logs office`
+   shows it again.
 
 Caddy gets the certificate within a minute or two of the start. Until the address works, the office's log says
 what is missing, from about a minute after the start: no DNS record yet, nothing answering on the ports, or no
