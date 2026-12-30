@@ -45,7 +45,7 @@ const way = (x, y, k) => x > 0 && y > 0 ? x * (y / x) ** k : x * (1 - k) ** 2 + 
 export class House {
   constructor(stage, plan) {
     Object.assign(this, { stage, light: stage.light, plan, group: new T.Group(), n: plan.floors.length, lo: Infinity, hi: Infinity, mid: 0, up: 0, hole: null, tops: TOPS, rooms: {}, jobs: new Map(), sets: { few: {}, tiny: {}, near: {} } }); this.group.name = 'house'
-    this.lids = uniform(new T.Vector4(1e6, 1e6, 0, 0)); this.clock = uniform(new T.Vector2()); this.lit = uniform(0) /* the red button: the glass is full */; this.flame = uniform(1); this.wet = uniform(0) /* the clock of the ponds */; this.film = uniform(V(0.6, 0.72, 0.9)); this.hush = uniform(1) /* the cinema: what light its screen gives, and how far its lamps are on */; this.desks = uniformArray(desksOf(), 'vec4'); this.weights = [0, 1, 2].map(() => uniform(V(1, 1, 1)))
+    this.lids = uniform(new T.Vector4(1e6, 1e6, 0, 0)); this.clock = uniform(new T.Vector2()); this.lit = uniform(0) /* the red button: the glass is full */; this.flame = uniform(1); this.wet = uniform(0) /* the clock of the ponds */; this.dark = null /* the floor that has no current */; this.film = uniform(V(0.6, 0.72, 0.9)); this.hush = uniform(1) /* the cinema: what light its screen gives, and how far its lamps are on */; this.desks = uniformArray(desksOf(), 'vec4'); this.weights = [0, 1, 2].map(() => uniform(V(1, 1, 1)))
     this.count = uniform(this.n)
     // the facts of all floors
     const w = this.wide = max(1, this.n) + SPARE; this.numbers = new Float32Array(w * ROWS * 4); this.facts = new T.DataTexture(this.numbers, w, ROWS, T.RGBAFormat, T.FloatType); this.facts.needsUpdate = true
@@ -63,6 +63,10 @@ export class House {
     set(ROW.panel, [...lin(l.panel).slice(0, 3), l.tiles === false ? 0 : 1]); set(ROW.rugA, [...lin(l.rugs[0]).slice(0, 3), max(0, this.patterns.indexOf(l.rug ?? 'kilim'))]); set(ROW.rugB, [...lin(l.rugs[1]).slice(0, 3), l.rug === null ? 0 : 1]); set(ROW.dotA, lin(l.dots[0])); set(ROW.dotB, lin(l.dots[1])); set(ROW.wood, part(l.wood, BUILT.wood)); set(ROW.wall, part(l.wall, BUILT.wall)); set(ROW.board, part(l.band, INK.paper)); set(ROW.cloth, dye(l.cloth)); set(ROW.drape, dye(l.drape)); set(ROW.name, lin(l.name ?? INK.name)); set(ROW.number, lin(l.number ?? INK.number))
     set(ROW.room, [zone, sun, 1, film]); for (const [part, i] of Object.entries(SHARED)) for (const k of [0, 1, 2]) set(ROW.gain + (i - 1) * 3 + k, [...gain[part]?.[k] ?? [1, 1, 1], 0]); this.facts.needsUpdate = true
   }
+  /** How far the lamps of floor f are on, 0 to 1. */
+  /** The current of floor f: k 0 to 1, how far its lamps are on; below a half its screens are black, and nothing turns. */
+  power(f, k) { this.dark = k < 0.5 ? f : null; this.lamps(f, k) }
+  lamps(f, k) { this.numbers[(ROW.room * this.wide + f) * 4 + 2] = k; this.facts.needsUpdate = true }
   // ---- the light. Every floor has the sun, the air and the reflections of the first one: what is asked at a place of the fourth floor is answered for the same place of the first
   base(P) { const up = this.liftAt(P); return down(P.y.sub(up).sub(BASE).div(RISE)).clamp(0, this.count).mul(RISE).add(up) }
   /** How strong sky (0), sun (1) and lamps (2) are on a floor. on: how far its lamps are on; film: 1 where a film runs: its light takes the place of the sun, and the lamps go down for it. */
@@ -116,7 +120,7 @@ export class House {
     for (let f = 0; f <= this.n; f++) { const y = this.y(f); a.b.min.set(X0 - 3.4, y + BASE, Z0 - 1); a.b.max.set(X1 + 0.6, y + (f === this.n ? 11 : RISE), Z1 + 0.6); if (!a.f.intersectsBox(a.b)) continue; seen.push(f); if (points / max(1, a.b.distanceToPoint(camera.position)) < (small.has(f) ? 47 : 43)) small.add(f); else small.delete(f) } if (seen.length > this.most) { const c = camera.position.y, mid = this.look ?? c; seen.sort((p, q) => abs(this.y(p) - mid) - abs(this.y(q) - mid)); seen.length = this.most; seen.sort((p, q) => p - q) } this.seen = seen
     if (this.turning) this.turn()
     // the fire in the stoves and the water of the ponds are never quite still, but for whoever wants a quiet picture
-    const t = this.stage.time, still = ask.has('calm') || document.documentElement.classList.contains('calm'); if (!still) this.wet.value = t; this.flame.value = still ? 1 : 1 + 0.1 * sin(t * 6.1) * sin(t * 2.3 + 1) + 0.06 * sin(t * 13.7 + sin(t * 3.1) * 2)
+    const t = this.stage.time, still = ask.has('calm') || document.documentElement.classList.contains('calm'); if (!still && this.dark === null) this.wet.value = t; this.flame.value = still ? 1 : 1 + (this.heat ?? 0) /* (somebody has put wood on it) */ + 0.1 * sin(t * 6.1) * sin(t * 2.3 + 1) + 0.06 * sin(t * 13.7 + sin(t * 3.1) * 2)
     const floors = seen.filter(f => f < this.n), fine = part => floors.filter(f => close.includes(f) && this.ready(part)), coarse = part => floors.filter(f => !(close.includes(f) && this.ready(part))), far = (part, l) => { this.put('few', part, l.filter(f => !small.has(f))); this.put('tiny', part, l.filter(f => small.has(f))) }
     for (const part of this.kinds_ ??= [...new Set(this.plan.floors.flatMap(partsOf))]) { const mine = l => l.filter(f => this.made(f).includes(part)); far(part, mine(coarse(part))); this.put('near', part, mine(fine(part))) }
     const top = seen.includes(this.n) && !this.bald, topNear = top && close.includes(this.n) && this.ready('top'); far('top', top && !topNear ? [this.n] : []); this.put('near', 'top', topNear ? [this.n] : []); far('ground', (seen.includes(0) || !floors.length) ? [0] : [])
@@ -139,7 +143,7 @@ export class House {
   /** New numbers for the boards of all floors. */
   tell(feed) { this.feed = feed; this.sayings = new Map(this.plan.floors.map(p => [p.f, told(feed, p)])) }
   /** What the screen of desk i on floor f shows (0: off, 1 to 8), and its chair: 0 it stands there, 1 somebody sits on it, 2 it is gone. */
-  desk(f, i, screen, chair) { const o = ((ROW.desk + i) * this.wide + f) * 4; if (this.numbers[o] === screen && this.numbers[o + 1] === chair) return; this.numbers[o] = screen; this.numbers[o + 1] = chair; this.facts.needsUpdate = true }
+  desk(f, i, screen, chair) { if (f === this.dark) screen = 0; const o = ((ROW.desk + i) * this.wide + f) * 4; if (this.numbers[o] === screen && this.numbers[o + 1] === chair) return; this.numbers[o] = screen; this.numbers[o + 1] = chair; this.facts.needsUpdate = true }
   /** What is taken away from desk i on floor f because its owner put something else there, added up: 1 mug and lamp, 2 keyboard and mouse, 4 the screen, 8 the table itself, 16 the books, 32 the plant at the left, 64 the photo. */
   bare(f, i, bits) { const o = ((ROW.desk + i) * this.wide + f) * 4 + 2; if (this.numbers[o] === bits) return; this.numbers[o] = bits; this.facts.needsUpdate = true }
   time(date = new Date()) { const m = date.getMinutes() + date.getSeconds() / 60, h = date.getHours() % 12 + m / 60; this.clock.value.set(h / 12 * Math.PI * 2, m / 60 * Math.PI * 2) }

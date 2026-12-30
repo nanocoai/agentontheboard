@@ -10,18 +10,20 @@ export const HOW = {
 }
 export class Walker {
   constructor(room, robot, { id = null, me = false } = {}) { Object.assign(this, { room, robot, id, me, pos: new T.Vector3(), v: [0, 0], turn: 0, mode: 'walk', jump: 0, rise: 0, speed: 0, busy: 0, steps: 0, use: null, fast: 1 }); room.scene.add(robot.group) }
-  at(x, z, turn = 0) { this.pos.set(x, 0, z); this.turn = turn; this.v = [0, 0]; this.mode = 'walk'; this.use = null; this.show(0); this.robot.was?.copy?.(this.robot.group.position); return this }
+  at(x, z, turn = 0) { this.pos.set(x, 0, z); this.turn = turn; this.v = [0, 0]; this.jump = this.rise = 0; this.mode = 'walk'; this.use = null; this.show(0); this.robot.was?.copy?.(this.robot.group.position); return this }
   show(y, lean = 0) { const { robot: r, pos } = this; (r.at ?? r.group.position).set(pos.x, y, pos.z); r.group.rotation.set(lean, this.turn, 0, 'YXZ') }
   feel(m, long) { this.robot.feel(m, long) }
   do(clip, long, mood) { this.busy = long; this.robot.play(clip, { again: true }); if (mood) this.feel(mood, long + 0.6) }
-  hop(force = 4.2) { if (this.jump || this.mode !== 'walk') return; this.rise = force; this.jump = 0.001; this.robot.hop(0.6); this.room.sound?.('hop', this) }
+  // jump: how high its feet are over the floor, in the air or on a thing; rise: how fast they go up
+  hop(force = 4.2) { if (this.rise || this.mode !== 'walk') return; this.rise = force; this.jump += 0.001; this.robot.hop(0.6); this.room.sound?.('hop', this) }
   // ---- walking. go: which way, x and z of the room, 0 to 1 long
   walk(dt, go, run) {
     const { pos, robot: r } = this, l = hypot(...go), fast = (run ? 4.4 : 2.5) * this.fast, k = 1 - exp(-dt * (l > 0.05 ? 9 : 12)); this.v[0] += (go[0] * fast - this.v[0]) * k; this.v[1] += (go[1] * fast - this.v[1]) * k; const s = this.speed = hypot(...this.v); let real = 0
-    if (s > 0.02) { const x = pos.x + this.v[0] * dt, z = pos.z + this.v[1] * dt, [a, b] = this.jump > 0.5 ? this.room.within(x, z) : this.room.ways.settle(x, z); real = hypot(a - pos.x, b - pos.z) / max(dt, 1e-4); pos.x = a; pos.z = b; if (l > 0.05) this.turn += wrap(atan2(this.v[0], this.v[1]) - this.turn) * (1 - exp(-dt * 11)); this.steps += min(s, real) * dt; if (this.steps > 0.74) { this.steps = 0; this.room.sound?.('step', this) } } this.real = real
+    if (s > 0.02) { const x = pos.x + this.v[0] * dt, z = pos.z + this.v[1] * dt, to = this.room.ways.settle(x, z, this.jump), off = hypot(to[0] - x, to[1] - z), slip = this.jump > 0 && off > dt * 4 ? dt * 4 / off : 1 /* (down from a table: beside it, not with one jerk) */, [a, b] = this.room.within(x + (to[0] - x) * slip, z + (to[1] - z) * slip); real = hypot(a - pos.x, b - pos.z) / max(dt, 1e-4); pos.x = a; pos.z = b; if (l > 0.05) this.turn += wrap(atan2(this.v[0], this.v[1]) - this.turn) * (1 - exp(-dt * 11)); this.steps += min(s, real) * dt; if (this.steps > 0.74) { this.steps = 0; this.room.sound?.('step', this) } } this.real = real
     this.fall(dt); if (this.busy > 0) this.busy -= dt; else if (s > 0.35 && real > 0.15) r.play(s > 3.4 ? 'run' : 'walk', { speed: clamp(s / (s > 3.4 ? 3.4 : 1.75), 0.6, 2.4) }); else r.play('idle'); this.show(this.jump)
   }
-  fall(dt) { if (!(this.jump > 0 || this.rise)) return; this.rise -= FALL * dt; this.jump = max(0, this.jump + this.rise * dt); if (!this.jump) { this.rise = 0; this.robot.hop(-0.7); this.room.sound?.('land', this) } }
+  // up, and down again: to the floor, or on what is under it. Over the edge of that it falls
+  fall(dt) { if (!(this.jump > 0 || this.rise)) return; const g = this.jump > 0.15 ? this.room.ways.ground(this.pos.x, this.pos.z, this.jump) : 0; if (!this.rise && this.jump < g + 0.03) { this.jump = g; return } this.rise -= FALL * dt; this.jump = max(g, this.jump + this.rise * dt); if (this.jump === g && this.rise < 0) { this.rise = 0; this.robot.hop(-0.7); this.room.sound?.('land', this) } }
   // ---- goes there by itself. then: what it does when it is there
   go(x, z, { then = null, run = false, turn = null } = {}) { if (this.use) this.off(); const way = this.room.ways.way([this.pos.x, this.pos.z], [x, z]); if (!way) { then?.(); return false } this.way = { l: way, i: 1, then, run, turn, t: 0 }; this.mode = 'way'; return true }
   halt() { if (this.mode === 'way') { this.mode = 'walk'; this.way = null } }

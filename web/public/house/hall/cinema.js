@@ -67,8 +67,7 @@ export class Hall {
   begin() { this.t = 0; this.drawn = -1; this.show = this.film.long; this.sound('count') }
   // to a seat: the one tapped on, or the free one that is nearest to it
   seat(p) {
-    const { s, q } = this, { game, house, office: { staff } } = s, { me } = game, place = house.byFloor[q.f][0], l = staff.spots(place).map((o, i) => ({ o, i, d: hypot(o.x - p[0], o.z - MID - p[2]) })).filter(({ o, i }) => o.what === 'film' && staff.free(place, i, null)).sort((a, b) => a.d - b.d)[0]; if (!l) return; const { at, turn } = staff.spot({ place, i: l.i }), sit = () => { if (me.mode === 'walk' && me.floor === q.f) me.sit(at.clone(), turn, 'sit') }
-    if (me.mode === 'sit' && me.floor === q.f && hypot(me.pos.x - at.x, me.pos.z - at.z) < 0.2) return; if (me.mode === 'walk' && me.floor === q.f && hypot(me.pos.x - at.x, me.pos.z - at.z) < 1.2) { sit(); return } game.visit({ floor: q.f, x: at.x, z: at.z, turn }, sit)
+    const { s, q } = this, { game, house, office: { staff } } = s, { me } = game, place = house.byFloor[q.f][0], l = staff.spots(place).map((o, i) => ({ o, i, d: hypot(o.x - p[0], o.z - MID - p[2]) })).filter(({ o, i }) => o.what === 'film' && staff.free(place, i, null)).sort((a, b) => a.d - b.d)[0]; if (l && !(me.mode === 'sit' && me.floor === q.f && hypot(me.pos.x - l.o.x, me.pos.z - l.o.z + MID) < 0.2)) s.office.seat(place, l.i)
   }
   toss(me) { const y = me.robot.at.y - this.group.position.y + 1.15; me.robot.play('cheer', { then: 'sit', again: true, speed: 1.5 }); me.busy = 0.9; this.fly(me.pos.x, y, me.pos.z - 0.25, 14, 5.4, 4.8, 1.7); me.feel('joy', 2); this.sound('toss') }
   /** n pieces from x, y, z: forward (to the screen) and up so many metres in a second. */

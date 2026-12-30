@@ -10,4 +10,5 @@ export const SIT = 0.25 // robots have short legs: the height at which they sit 
 /** A place where one can do something. sit: how high the seat is. what: the word others ask for. turn 0: one looks to the front. */
 export const at = (what, x, z, turn, o = {}) => ({ what, x, z, turn, clip: 'idle', ...o }), rows = (xs, make) => xs.map(make)
 /** What one cannot walk through, by its middle and its size: [x0, z0, x1, z1]. */
-export const box = (x, z, w, d) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2]
+/** What one cannot walk through: [x0, z0, x1, z1]. tall: so high is its top, when one can jump on it; and 1 after that: it is soft, one bounces on it (me.js). */
+export const box = (x, z, w, d, ...tall) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2, ...tall]

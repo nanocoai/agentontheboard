@@ -38,6 +38,8 @@ export class Noise extends Office {
     if (what < 0.84) { for (let i = 0; i < 2; i++) this.bell(2200 + random() * 700, { loud: 0.016 * l, pan: 0.3, at: t + i * 0.1, long: 0.3 }); return 2 + random() * 4 } if (what < 0.93) { this.hiss(this.bus(0.05 * l, pan, 0.3), t, 0.24, 0.5, 2800, 0.7, 'bandpass', 1.7); return 2 + random() * 3 } this.babble([1, 0.86, 1.22, 1.08][floor(random() * 4)], { loud: 0.018 * l, pan, n: 2 + floor(random() * 3) }); return 2.5 + random() * 4
   }
   // wood under the feet, a little softer than in the Tower; on the roof the boards of the garden
+  // up again from something soft
+  boing(me, v = 3) { if (!this.on) return; const t = this.now, b = this.bus(0.12, 0, 0.2); this.tone(b, 'sine', 120 + v * 14, t, 0.22, 0.9, { slide: 1.9 }); this.tone(b, 'triangle', 240 + v * 26, t + 0.01, 0.14, 0.3, { slide: 2.2 }); this.hiss(b, t, 0.07, 0.14, 700, 0.8) }
   step() { if (!this.on) return; const t = this.now, b = this.bus(0.05, this.foot = -(this.foot ?? 0.12), 0.25); this.tone(b, 'sine', 150 + random() * 25, t, 0.09, 0.8, { slide: 0.6 }); this.hiss(b, t, 0.03, 0.26, 1300 + random() * 300, 0.9) }
   unfold(on) { if (!this.on) return; const t = this.now; this.hiss(this.bus(0.07, 0, 0.6), t, 1.1, 0.45, on ? 420 : 900, 0.6, 'bandpass', on ? 2 : 0.5); for (let i = 0; i < 4; i++) this.mallet(note([65, 69, 72, 76][on ? i : 3 - i]), { loud: 0.045, at: t + 0.08 + i * 0.09, long: 0.8, wet: 0.6 }) }
   fly() { if (!this.on) return; this.hiss(this.bus(0.07, 0, 0.5), this.now, 0.7, 0.45, 600, 0.7, 'bandpass', 1.6) }

@@ -11,7 +11,9 @@ import { HALLS } from './halls.js'
 import { LIFT, X0, X1, Z0, Z1, at, box, rows } from './measures.js'
 import { STYLES } from './styles.js'
 export { EDGE, H, LIFT, RISE, ROOF, SIT, SUN, T, X0, X1, Z0, Z1 } from './measures.js'
-const { abs, ceil, floor, hypot, max, min, round, PI } = Math
+const { abs, ceil, cos, floor, hypot, max, min, round, sin, PI } = Math
+export const LAWN = [-9.72, -6.72, 5.32, -1.38], GOAL = { x: -1.0, z: -6.2, w: 2.5, h: 1.2, d: 0.75 } // the grass on the roof, a step higher than its boards; and on it a goal: the middle of its back, open to the front
+const GARDEN = { ground: (x, z) => x > LAWN[0] && x < LAWN[2] && z > LAWN[1] && z < LAWN[3] ? 0.15 : 0.04 }
 export const PAD = { x: 9.6, z: 1.4, r: 3.4 } // the round place on the roof: what the next floor is made of piles up there
 export const COURT = { x0: 11.9, x1: 14.9, z0: -1.6, z1: 4.4 }
 export const MIRROR_AT = { x: -8.35, z: 3.95, r: 1.28 } // the corner to dress up: a round step, the mirror at its left
@@ -53,7 +55,7 @@ export const SPOTS = {
   ],
   calm: [
     at('sofa', 8.2, -5.0, -PI / 2, { clip: 'sit', sit: 0.45 }), at('sofa', 8.2, -4.15, -PI / 2, { clip: 'sit', sit: 0.45 }), at('sofa', 8.2, -3.3, -PI / 2, { clip: 'sit', sit: 0.45 }), at('chair', 4.95, -5.15, 1.15, { clip: 'sit', sit: 0.45 }),
-    at('books', -5.45, -5.85, PI), at('books', 1.75, -5.85, PI), at('stand', 9.0, 0.2, 1.2), at('stand', 9.15, 2.9, 1.7)
+    at('books', -5.45, -5.85, PI), at('books', 1.75, -5.85, PI), at('stand', 9.0, 0.2, 1.2), at('stand', 9.15, 2.9, 1.7), at('warm', 7.38, -5.42, 2.75)
   ],
   court: [
     at('play', 13.4, -0.75, 0, { clip: 'pong' }), at('play', 13.4, 3.55, PI, { clip: 'pong' }), at('watch', 11.2, -0.4, PI / 2), at('watch', 11.15, 3.1, PI / 2, { clip: 'cheer' }),
@@ -62,7 +64,7 @@ export const SPOTS = {
   meet: [
     ...rows([[11.8, -5.4, 0], [12.55, -5.45, 0], [13.3, -5.4, 0], [11.8, -3.5, PI], [13.3, -3.5, PI], [14.3, -4.45, -PI / 2]], ([x, z, a]) => at('meet', x, z, a, { clip: 'talk', sit: 0.46 })),
     ...rows([[11.4, 1.25, 0], [12.6, 1.25, 0], [13.8, 1.25, 0], [11.4, 2.95, PI], [12.6, 2.95, PI], [13.8, 2.95, PI]], ([x, z, a]) => at('table', x, z, a, { clip: 'sit', sit: 0.78 })),
-    ...rows([11.85, 12.6, 13.35], x => at('sofa', x, 8.15, PI, { clip: 'sit', sit: 0.45 }))
+    ...rows([11.85, 12.6, 13.35], x => at('sofa', x, 8.15, PI, { clip: 'sit', sit: 0.45 })), at('slides', 10.95, -6.0, 0.75, { clip: 'talk' })
   ],
   library: [
     ...rows([-1.4, 0.1, 1.6], z => at('read', 11.35, z, PI / 2, { clip: 'sit', sit: 0.46 })), ...rows([-1.4, 0.1, 1.6], z => at('read', 13.55, z, -PI / 2, { clip: 'sit', sit: 0.46 })),
@@ -76,34 +78,37 @@ export const SPOTS = {
     ...rows([-6.1, -4.9, -3.7], x => at('table', x, 4.75, 0, { clip: 'sit', sit: 0.5, y: 0.04 })), ...rows([-6.1, -4.9, -3.7], x => at('table', x, 6.45, PI, { clip: 'sit', sit: 0.5, y: 0.04 })),
     at('chair', 0.2, 5.2, 2.6, { clip: 'sit', sit: 0.45, y: 0.04 }), at('chair', 2.6, 5.8, -2.5, { clip: 'sit', sit: 0.45, y: 0.04 }), at('bag', -1.2, 2.0, 0.4, { clip: 'sit', sit: 0.42, y: 0.04 }), at('bag', 0.4, 1.4, -1.2, { clip: 'sit', sit: 0.42, y: 0.04 }), at('bag', -3.2, 1.6, 1.4, { clip: 'sit', sit: 0.42, y: 0.04 }),
     at('rail', -1.0, 9.3, 0, { y: 0.04 }), at('rail', 1.6, 9.3, 0.2, { y: 0.04 }), at('stand', 4.6, 1.6, PI / 2, { y: 0.04 }), at('button', 5.55, 4.45, PI / 2, { y: 0.04 }),
-    ...rows([2.55, 3.3, 4.05], z => at('chair', 14.0, z, -PI / 2, { clip: 'sit', sit: 0.48, y: 0.04 })), at('watch', 9.3, -2.35, PI, { y: 0.04 }), at('watch', 6.9, -5.1, PI, { y: 0.04 }), at('watch', 10.4, -5.1, PI, { y: 0.04 })
+    ...rows([2.55, 3.3, 4.05], z => at('chair', 14.0, z, -PI / 2, { clip: 'sit', sit: 0.48, y: 0.04 })), at('watch', 9.3, -2.35, PI, { y: 0.04 }), at('watch', 6.9, -5.1, PI, { y: 0.04 }), at('watch', 10.4, -5.1, PI, { y: 0.04 }),
+    at('grass', -5.9, -4.4, 0.35, { clip: 'sit', sit: 0.12, y: 0.15 }), at('grass', 2.7, -4.6, -0.3, { clip: 'sit', sit: 0.12, y: 0.15 }), at('ball', -0.3, -2.0, -2.9, { y: 0.15 }), at('ball', -2.3, -2.5, 2.2, { y: 0.15 }), at('keeper', GOAL.x, GOAL.z + 0.62, 0, { clip: 'keeper', y: 0.15 })
   ]
 }
 const first = way => way.split(' ')[0], hall = way => way.startsWith('hall-') ? HALLS[way.slice(5)] : null
+/** How the ground of a floor goes, for a floor that is not flat: ground(x, z), and tail and head: how one gets into its water and out again (halls.js says how). A hall has them, and a look (styles.js) may have them too. */
+export const landOf = way => way === 'roof' ? GARDEN : hall(first(way)) ?? STYLES[first(way)] ?? {}
 /** Everything one can do where the way has this name. */
 export const spotsFor = way => way === 'roof' ? SPOTS.roof : [...(hall(way)?.rail === false ? [] : SPOTS.every), ...(hall(way) ? hall(way).spots : [...SPOTS.desks, ...(SPOTS[way] ? [...SPOTS.calm, ...SPOTS[way]] : STYLES[way].spots)])]
 /** Everything one can do on floor f (roof: one above the last floor). */
 export const spotsOf = (plan, f) => spotsFor(plan.floors[f]?.way ?? 'roof')
-// ---- what one cannot walk through: [x0, z0, x1, z1]
+// ---- what one cannot walk through: [x0, z0, x1, z1], and how high its top is, when one can jump on it
 export const HARD = {
   desks: [...DESKS.map(d => box(d.x, d.z, 2, 1)), ...DESKS.map(d => box(d.x, d.z - 0.86, 0.5, 0.5)), [X0, -4.35, X0 + 0.86, 1.25], [X0, 2.7, -9.35, 5.0], [-8.75, 2.9, -8.4, 4.1], [-9.45, 4.95, -8.0, 5.25], box(-8.85, 5.85, 0.5, 0.5), box(-8.35, -5.55, 2.7, 0.95), [X0, -7, -7.05, -6.5]],
   calm: [
     [-6.35, -7, -4.55, -6.5], [-2.85, -7, -0.65, -6.55], [0.85, -7, 2.65, -6.5], [3.6, -7, 6.75, -6.4],
-    box(4.95, -5.15, 0.8, 0.9), box(8.4, -4.15, 1.0, 2.75), box(6.72, -4.2, 0.9, 1.45), box(7.75, -6.3, 1.0, 0.9), box(8.6, -6.42, 0.6, 0.5),
+    [4.38, -5.6, 5.35, -4.7], box(8.4, -4.15, 1.0, 2.75), box(6.72, -4.2, 0.9, 1.45), box(7.75, -6.3, 1.0, 0.9), box(8.6, -6.42, 0.6, 0.5),
     ...[[-9.3, -4.95], [-9.1, 9.0], [-3.62, -6.35], [-9.2, 2.35], [9.15, -2.45]].map(([x, z]) => box(x, z, 0.5, 0.5)), box(0.65, 9.25, 1.1, 1.1), box(8.3, 1.3, 1.2, 1.2) /* leaves as wide as a robot */, [3.4, 9.4, 5.8, 10], [7.0, 9.4, 10.8, 10], [11.7, 9.4, 15, 10], [14.4, 4.3, 15, 8.9], [14.4, -5.9, 15, -0.5], box(9.35, 5.5, 0.4, 0.4)
   ],
-  court: [[COURT.x0 - 0.05, COURT.z0 - 0.1, COURT.x0 + 0.05, 0.85], [COURT.x0 - 0.05, 1.95, COURT.x0 + 0.05, COURT.z1], [COURT.x0, COURT.z0 - 0.1, COURT.x1, COURT.z0 + 0.03], [COURT.x0, COURT.z1 - 0.03, COURT.x1, COURT.z1 + 0.05], [COURT.x1 - 0.05, COURT.z0, COURT.x1 + 0.05, COURT.z1], [COURT.x0 + 0.75, 1.36, COURT.x1, 1.44], box(12.6, 6.85, 0.9, 0.9), ...[[11.35, 6.5], [12.75, 8.15], [13.95, 6.75]].map(([x, z]) => box(x, z, 0.9, 0.9)), box(9.55, -6.3, 0.5, 0.5), box(14.3, -6.2, 0.6, 0.6), box(14.3, 9.0, 0.6, 0.6), box(10.35, -6.3, 0.5, 0.5), box(11.0, 9.3, 0.5, 0.5)],
-  meet: [[10.1, -7, 10.2, -2.9], [11.3, -1.95, 15, -1.85], box(12.55, -4.45, 2.7, 1.25), ...[[-0.75, -0.95], [0, -1.0], [0.75, -0.95], [-0.75, 0.95], [0.75, 0.95], [1.75, 0]].map(([x, z]) => box(12.55 + x, -4.45 + z, 0.5, 0.5)), box(12.6, 2.1, 3.4, 0.95), ...[-1.2, 0, 1.2].flatMap(x => [0.85, -0.85].map(z => box(12.6 + x, 2.1 + z, 0.4, 0.4))), box(12.6, 8.3, 2.5, 0.95), box(12.6, 6.6, 0.95, 0.95), box(14.3, 9.0, 0.6, 0.6), box(11.0, 9.3, 0.5, 0.5)],
-  library: [[9.95, -7, 14.95, -6.5], [12.6, -6.5, 13.4, -5.6], box(12.45, 0.1, 1.25, 4.6), ...[-1.5, 0, 1.5].flatMap(z => [-1.1, 1.1].map(x => box(12.45 + x, 0.1 + z, 0.5, 0.5))), box(11.2, 7.0, 0.85, 0.85), box(13.7, 7.0, 0.85, 0.85), box(12.45, 6.6, 0.45, 0.45), box(12.45, 8.2, 0.4, 0.4), box(14.3, 9.0, 0.6, 0.6), box(11.0, 9.3, 0.5, 0.5)],
+  court: [[COURT.x0 - 0.05, COURT.z0 - 0.1, COURT.x0 + 0.05, 0.85], [COURT.x0 - 0.05, 1.95, COURT.x0 + 0.05, COURT.z1], [COURT.x0, COURT.z0 - 0.1, COURT.x1, COURT.z0 + 0.03], [COURT.x0, COURT.z1 - 0.03, COURT.x1, COURT.z1 + 0.05], [COURT.x1 - 0.05, COURT.z0, COURT.x1 + 0.05, COURT.z1], [COURT.x0 + 0.7, 1.36, COURT.x1, 1.44, 0.42] /* the net */, box(12.6, 6.85, 0.9, 0.9, 0.45), ...[[11.35, 6.5], [12.75, 8.15], [13.95, 6.75]].map(([x, z]) => box(x, z, 0.9, 0.9, 0.42, 1)), box(9.55, -6.3, 0.5, 0.5), box(14.3, -6.2, 0.6, 0.6), box(14.3, 9.0, 0.6, 0.6), box(10.35, -6.3, 0.5, 0.5), box(11.0, 9.3, 0.5, 0.5)],
+  meet: [[10.1, -7, 10.2, -1.85], [11.07, -1.97, 15, -1.83], [11.07, -1.9, 12.0, -1.68] /* the door, open all the way */, box(12.55, -4.45, 2.7, 1.25), ...[[-0.75, -0.95], [0, -1.0], [0.75, -0.95], [-0.75, 0.95], [0.75, 0.95], [1.75, 0]].map(([x, z]) => box(12.55 + x, -4.45 + z, 0.5, 0.5)), box(12.6, 2.1, 3.4, 0.95), ...[-1.2, 0, 1.2].flatMap(x => [0.85, -0.85].map(z => box(12.6 + x, 2.1 + z, 0.4, 0.4))), box(12.6, 8.3, 2.5, 0.95), box(12.6, 6.6, 0.95, 0.95, 0.4), box(14.3, 9.0, 0.6, 0.6), box(11.0, 9.3, 0.5, 0.5)],
+  library: [[9.95, -7, 14.95, -6.5], [12.6, -6.5, 13.4, -5.6], box(12.45, 0.1, 1.25, 4.6), ...[-1.5, 0, 1.5].flatMap(z => [-1.1, 1.1].map(x => box(12.45 + x, 0.1 + z, 0.5, 0.5))), [10.68, 6.57, 11.63, 7.43], [13.27, 6.57, 14.22, 7.43], box(12.45, 6.6, 0.45, 0.45, 0.43), box(12.45, 8.2, 0.4, 0.4), box(14.3, 9.0, 0.6, 0.6), box(11.0, 9.3, 0.5, 0.5)],
   canteen: [box(12.55, -5.65, 4.2, 0.95), [10.4, -7, 14.7, -6.6], box(12.5, 2.4, 1.1, 6.4), ...[-2.4, -0.8, 0.8, 2.4].flatMap(z => [-1, 1].map(x => box(12.5 + x, 2.4 + z, 0.5, 0.5))), box(14.3, 9.0, 0.6, 0.6), box(11.0, 9.3, 0.5, 0.5)],
-  roof: [[-9.75, -6.75, 5.35, -1.35], box(-4.9, 5.6, 3.6, 1.0), ...[-6.1, -4.9, -3.7].flatMap(x => [4.75, 6.45].map(z => box(x, z, 0.4, 0.4))), ...[-7.7, -4.9, -2.1].flatMap(x => [3.7, 7.5].map(z => box(x, z, 0.15, 0.15))), ...[[0.2, 5.2], [2.6, 5.8], [-1.2, 2.0], [0.4, 1.4], [-3.2, 1.6]].map(([x, z]) => box(x, z, 0.85, 0.85)), box(1.4, 4.6, 0.45, 0.45), ...[[-9.2, 1.2], [4.6, 8.8], [-1.6, 9.0], [5.6, -3.4], [13.8, 7.0], [14.0, -4.2]].map(([x, z]) => box(x, z, 0.65, 0.65)), box(PAD.x, PAD.z, 5.4, 5.4), box(6.3, 4.35, 0.5, 0.5), box(4.85, 5.35, 0.25, 0.25) /* the post of the lamp over the button */, box(12.9, -5.65, 1.4, 1.4), box(6.95, -6.1, 2.65, 1.0), box(10.4, -6.1, 2.45, 1.0), box(8.15, -3.3, 0.3, 0.3), box(9.35, -3.15, 1.15, 0.25), box(14.5, -1.6, 0.45, 0.45), box(14.1, 3.3, 0.75, 2.4)]
+  roof: [...[[-8.2, -5.2], [-3.6, -5.7], [1.6, -5.2], [4.2, -3.0]].map(([x, z]) => box(x, z, 0.24, 0.24)) /* the trees */, [-9.75, -6.75, 5.35, -6.25] /* and what grows behind them */, ...[-8.7, -5.3, -1.9, 1.5, 4.7].map(x => box(x, -1.44, 0.12, 0.12)), box(5.16, -1.66, 0.2, 0.2), ...[-1, 1].map(e => box(GOAL.x + e * GOAL.w / 2, GOAL.z + GOAL.d / 2, 0.1, GOAL.d)), box(-4.9, 5.6, 3.6, 1.0), ...[-6.1, -4.9, -3.7].flatMap(x => [4.75, 6.45].map(z => box(x, z, 0.4, 0.4))), ...[-7.7, -4.9, -2.1].flatMap(x => [3.7, 7.5].map(z => box(x, z, 0.15, 0.15))), [-0.23, 4.77, 0.63, 5.77], [2.17, 5.37, 3.03, 6.37], ...[[-1.2, 2.0], [0.4, 1.4], [-3.2, 1.6]].map(([x, z]) => box(x, z, 0.85, 0.85, 0.46, 1)), box(1.4, 4.6, 0.45, 0.45, 0.41), ...[[-9.2, 1.2], [4.6, 8.8], [-1.6, 9.0], [5.6, -3.4], [13.8, 7.0], [14.0, -4.2]].map(([x, z]) => box(x, z, 0.65, 0.65)), box(PAD.x, PAD.z, 5.4, 5.4), box(6.3, 4.35, 0.5, 0.5), box(4.85, 5.35, 0.25, 0.25) /* the post of the lamp over the button */, box(12.9, -5.65, 1.4, 1.4), box(6.95, -6.1, 2.65, 1.0), box(10.4, -6.1, 2.45, 1.0), box(8.15, -3.3, 0.3, 0.3), box(9.35, -3.15, 1.15, 0.25), box(14.5, -1.6, 0.45, 0.45), box(14.1, 3.3, 0.75, 2.4), [14.58, -4, 15, 9.2] /* the edge of the roof, where the flowers are */]
 }
 /** What of it belongs to this way alone. */
 export const ownOf = way => HARD[way] ?? hall(way)?.hard ?? STYLES[way].hard
 /** What is hard on a floor. Its way may have a longer name when people put something there (desk.js: its first word is the way, and HARD[all of it] what is its own, with those things). */
 export const hardOf = way => { const w = first(way), own = HARD[way] ?? ownOf(w); return w === 'roof' || hall(w) ? own : [...HARD.desks, ...(SPOTS[w] ? HARD.calm : []), ...own] }
 // ---- the ways: a net of small squares, half a robot away from everything hard
-export const CELL = 0.25, WIDE = round((X1 - X0) / CELL), DEEP = round((Z1 - Z0) / CELL), BODY = 0.3
+export const CELL = 0.25, WIDE = round((X1 - X0) / CELL), DEEP = round((Z1 - Z0) / CELL), BODY = 0.27
 const nets = {}, cell = (x, z) => [min(WIDE - 1, max(0, floor((x - X0) / CELL))), min(DEEP - 1, max(0, floor((z - Z0) / CELL)))]
 /** kind: the way of a floor, or 'roof'. 1: one can stand there. */
 export function net(kind) {
@@ -121,6 +126,20 @@ export function nearest(kind, x, z, most = 3) {
   const F = net(kind), [ci, cj] = cell(x, z); let best = null, far = most * most; const r = ceil(most / CELL)
   for (let j = max(0, cj - r); j <= min(DEEP - 1, cj + r); j++) for (let i = max(0, ci - r); i <= min(WIDE - 1, ci + r); i++) { if (!F[j * WIDE + i]) continue; const a = X0 + (i + 0.5) * CELL, b = Z0 + (j + 0.5) * CELL, d = (a - x) ** 2 + (b - z) ** 2; if (d < far) { far = d; best = [a, b] } } return best
 }
+// ---- a seat is not a place to walk to: one gets on it with a small hop, from the free place before it, else from its side; from behind (there is its back) only when there is no other way
+const doors = new Map(), REACH = 2.2
+/** From where one gets on a seat, and where one stands after it: [x, z]. q: { x, z, turn }. to: [x, z], when one wants to go on from there in that direction. */
+export function onto(kind, q, to = null) {
+  const key = `${kind} ${q.x} ${q.z} ${q.turn}`, had = doors.get(key); if (had && !to) return had; const F = net(kind), [ci, cj] = cell(q.x, q.z), r = ceil(REACH / CELL), fx = sin(q.turn), fz = cos(q.turn), others = hardOf(kind).filter(h => q.x < h[0] || q.x > h[2] || q.z < h[1] || q.z > h[3]), l = to && hypot(to[0] - q.x, to[1] - q.z); let best = null, low = 1e9
+  for (let j = max(0, cj - r); j <= min(DEEP - 1, cj + r); j++) for (let i = max(0, ci - r); i <= min(WIDE - 1, ci + r); i++) {
+    if (!F[j * WIDE + i]) continue; const x = X0 + (i + 0.5) * CELL, z = Z0 + (j + 0.5) * CELL, dx = x - q.x, dz = z - q.z, d = hypot(dx, dz); if (d > REACH) continue; const front = d > 0.05 ? (dx * fx + dz * fz) / d : 1
+    let bad = d * d * 0.8 + d * 0.4 + (front > 0.4 ? 0 : front > -0.3 ? 0.15 : 0.9); if (l > 0.05) bad += 0.5 * (1 - (dx * (to[0] - q.x) + dz * (to[1] - q.z)) / l / max(d, 0.05)); if (bad >= low) continue
+    for (let k = 0.1; k < d; k += 0.1) { const a = q.x + dx * k / d, b = q.z + dz * k / d; if (others.some(h => a > h[0] - 0.12 && a < h[2] + 0.12 && b > h[1] - 0.12 && b < h[3] + 0.12)) bad += 0.35 } if (bad < low) { low = bad; best = [x, z] }
+  }
+  best ??= nearest(kind, q.x, q.z); if (!to) doors.set(key, best); return best
+}
+/** How high one hops to get on a seat, or down from it: over an arm of it from the side, over its back from behind. at: [x, z], where one stands. */
+export const leap = (q, [x, z]) => { const d = hypot(x - q.x, z - q.z), front = d > 0.05 ? ((x - q.x) * sin(q.turn) + (z - q.z) * cos(q.turn)) / d : 1; return front > 0.4 ? 0.26 : front > -0.3 ? 0.4 : 0.66 }
 // can one go from a to b in a straight line?
 const straight = (F, ax, az, bx, bz) => { const l = hypot(bx - ax, bz - az), n = ceil(l / (CELL * 0.45)); for (let k = 0; k <= n; k++) { const [i, j] = cell(ax + (bx - ax) * k / n, az + (bz - az) * k / n); if (!F[j * WIDE + i]) return false } return true }
 /** The way from a to b on one floor: points [x, z], without a. Both may lie where one cannot stand (a chair). route.looked: how many squares the last one took. */

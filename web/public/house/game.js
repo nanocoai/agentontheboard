@@ -59,8 +59,8 @@ export class Game {
   next(d) { if (this.mode === 'tower') this.eye.levelTo = clamp(this.eye.levelTo + d, 0, this.floors); else this.go(this.eye.floor + d) }
   // ---- going somewhere: t { floor, x, z, turn } (office.js). The robot runs and rides there by itself
   travel(t, hurry = 1.45) {
-    const { me, s } = this, { ways } = s.people.staff; this.later = null; this.greet = null; this.after = null; this.come = 0; me.robot.lookAt(null); if (me.mode === 'trip' && me.rides) { const w = me.trip; if (['out', 'glide', 'head'].includes(w.leg)) { this.wish = t; return true } w.to = { floor: t.floor, x: t.x, z: t.z }; if (w.ticket) w.ticket.to = t.floor; me.to = t; this.wish = null; return true }
-    this.wish = null; me.go(ways.go({ floor: me.floor, x: me.pos.x, z: me.pos.z }, { floor: t.floor, x: t.x, z: t.z }, { hurry, first: true }), t); return true
+    const { me, s } = this, { ways } = s.people.staff; this.later = null; this.greet = null; this.after = null; this.come = 0; me.robot.lookAt(null); if (me.mode === 'trip' && me.rides) { const w = me.trip; if (['out', 'glide', 'head'].includes(w.leg)) { this.wish = t; return true } w.to = { floor: t.floor, x: t.x, z: t.z, seat: t.seat }; if (w.ticket) w.ticket.to = t.floor; me.to = t; this.wish = null; return true }
+    this.wish = null; me.go(ways.go(me.here, { floor: t.floor, x: t.x, z: t.z, seat: t.seat }, { hurry, first: true }), t); return true
   }
   /** Look there and go there. */
   visit(t, then = null) { if (this.mode !== 'me' || this.eye.floor !== t.floor) this.go(t.floor, { bring: false }); const ok = this.travel(t); this.after = then; return ok }
@@ -82,7 +82,7 @@ export class Game {
     const { me } = this, go = this.push ?? [0, 0], runs = this.runs; this.push = null
     if (me.mode === 'walk') { if (this.come > 0) { this.come -= dt; if (hypot(...go) > 0.2) this.come = 0; else me.turn += wrap((me.face ?? me.turn) - me.turn) * (1 - exp(-dt * 7)) } me.walk(dt, go, runs) }
     else if (me.mode === 'trip') { if (me.journey(dt)) { this.come = 1.1; const next = this.wish, go = this.after; this.wish = null; if (next) { this.travel(next); this.after = go } else { this.after = null; this.mark.done(); go?.() } } }
-    else if (me.mode === 'path') me.follow(dt); else if (me.mode === 'sit') me.work(dt); else if (me.mode === 'play') me.how.step(dt, me, go, runs)
+    else if (me.mode === 'path') { if (me.path.way && hypot(...go) > 0.3) me.mode = 'walk' /* (no, not that chair) */; else me.follow(dt) } else if (me.mode === 'sit') me.work(dt); else if (me.mode === 'play') me.how.step(dt, me, go, runs)
   }
   // ---- in a floor
   floor_(dt, input, taps, held) {
@@ -95,7 +95,7 @@ export class Game {
     // walking: which way that is depends on where one looks from
     const moves = l > 0.05, a = this.yaw, go = [cos(a) * m[0] + sin(a) * m[1], -sin(a) * m[0] + cos(a) * m[1]]; if (moves && l > 0.3) { this.greet = null; this.later = null; if (me.floor !== eye.floor && !me.rides) { me.at(eye.floor, ...OUT, PI / 2); this.after = this.wish = null; s.noise?.puff?.() } else if (me.mode === 'trip' && me.halt()) { this.after = null; this.mark.done() } eye.pan0() } if (me.floor === eye.floor) { this.push = go; this.runs = input.run || this.by === 'touch' && l > 0.96 }
     // what is near, and what one points at
-    const used = me.floor === eye.floor && ['walk', 'sit'].includes(me.mode) ? s.office?.step(dt, input, taps) : this.points(taps); if (!used) { const tap = taps.find(t => t.touch || t.button === 0); if (tap) this.ground(tap); if (me.mode === 'sit' && me.chair.t >= 1 && (l > 0.4 || input.press)) me.stand(); else if (input.press) me.hop() } this.idle(dt, this.quiet < 0.2); this.cursor(input, held)
+    const used = me.floor === eye.floor && ['walk', 'sit'].includes(me.mode) ? s.office?.step(dt, input, taps) : s.office?.plays?.(input) || this.points(taps); if (!used) { const tap = taps.find(t => t.touch || t.button === 0); if (tap) this.ground(tap); if (me.mode === 'sit' && me.chair.t >= 1 && (l > 0.4 || input.press)) me.stand(l > 0.4 ? go : null); else if (input.press) me.hop() } this.idle(dt, this.quiet < 0.2); this.cursor(input, held)
   }
   points(taps) { const tap = taps.find(t => t.touch || t.button === 0), hit = tap && this.s.office?.under(tap); if (hit) this.s.office.use(hit); return !!hit }
   // nearer; and beyond the whole room to the whole house, but only after a short rest: one long turn of a wheel stops there

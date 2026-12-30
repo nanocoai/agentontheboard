@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Where one can walk in a room of one's own, and the way from here to there around the furniture. A map with a point every ten centimetres,
 // made from the boxes of the things (their `cells`). Pure numbers: test/home-plan.test.mjs
-const { abs, ceil, cos, floor, hypot, max, min, sin } = Math, STEP = 0.1, WIDE = 0.27, LOW = 0.2, HIGH = 1.35
+const { abs, ceil, cos, floor, hypot, max, min, sin } = Math, STEP = 0.1, WIDE = 0.27, LOW = 0.2, HIGH = 1.35, FOOT = 0.06 // (so much lower than the top of a thing one's feet may be, and one is on it)
 export class Ways {
-  constructor(wide, deep) { Object.assign(this, { wide, deep, nx: ceil(wide / STEP), nz: ceil(deep / STEP) }); this.hard = new Uint8Array(this.nx * this.nz); this.near = new Uint8Array(this.nx * this.nz) }
+  constructor(wide, deep) { Object.assign(this, { wide, deep, nx: ceil(wide / STEP), nz: ceil(deep / STEP) }); this.hard = new Uint8Array(this.nx * this.nz); this.near = new Uint8Array(this.nx * this.nz); this.tall = new Float32Array(this.nx * this.nz) }
   // pieces: { at, turn (radians), thing: { cells: { n, from, data } }, on }
   build(pieces) {
-    const { hard, near, nx, nz } = this; hard.fill(0); for (const p of pieces) { const c = p.thing.cells; if (!c || p.on === 'flat' || p.held) continue; const [w, h, d] = c.n, s = sin(p.turn), k = cos(p.turn); for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) { let is = false; for (let y = 0; y < h && !is; y++) { const at = c.from[1] + (y + 0.5) * STEP + p.at[1]; is = at > LOW && at < HIGH && c.data[(z * h + y) * w + x] > 0 } if (!is) continue; const a = c.from[0] + (x + 0.5) * STEP, b = c.from[2] + (z + 0.5) * STEP, i = floor((p.at[0] + a * k + b * s) / STEP), j = floor((p.at[2] - a * s + b * k) / STEP); if (i >= 0 && j >= 0 && i < nx && j < nz) hard[j * nx + i] = 1 } }
+    const { hard, near, tall, nx, nz } = this; hard.fill(0); tall.fill(0); for (const p of pieces) { const c = p.thing.cells; if (!c || p.on === 'flat' || p.held) continue; const [w, h, d] = c.n, s = sin(p.turn), k = cos(p.turn); for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) { let is = false, top = 0; for (let y = 0; y < h; y++) { const at = c.from[1] + (y + 0.5) * STEP + p.at[1]; if (at < LOW || !(c.data[(z * h + y) * w + x] > 0)) continue; is ||= at < HIGH; top = at + STEP / 2 } if (!is) continue; const a = c.from[0] + (x + 0.5) * STEP, b = c.from[2] + (z + 0.5) * STEP, i = floor((p.at[0] + a * k + b * s) / STEP), j = floor((p.at[2] - a * s + b * k) / STEP); if (i >= 0 && j >= 0 && i < nx && j < nz) { hard[j * nx + i] = 1; tall[j * nx + i] = max(tall[j * nx + i], top) } } }
     // near: where the middle of a robot cannot be
     const r = ceil(WIDE / STEP); near.fill(0); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (hard[j * nx + i]) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { if (hypot(a, b) * STEP > WIDE + 0.02) continue; const x = i + a, z = j + b; if (x >= 0 && z >= 0 && x < nx && z < nz) near[z * nx + x] = 1 }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (min(i, j, nx - 1 - i, nz - 1 - j) < r - 1) near[j * nx + i] = 1; return this
   }
-  // a robot that is pushed out of whatever is hard
-  settle(x, z) {
-    const { hard, nx, nz, wide, deep } = this, r = WIDE + 0.04; for (let k = 0; k < 3; k++) { let hit = false; x = max(WIDE, min(wide - WIDE, x)); z = max(WIDE, min(deep - WIDE, z)); const i0 = max(0, floor((x - r) / STEP)), i1 = min(nx - 1, floor((x + r) / STEP)), j0 = max(0, floor((z - r) / STEP)), j1 = min(nz - 1, floor((z + r) / STEP)); let bx = 0, bz = 0, most = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!hard[j * nx + i]) continue; const dx = x - (i + 0.5) * STEP, dz = z - (j + 0.5) * STEP, d = hypot(dx, dz), deepIn = r - d; if (deepIn > most && d > 1e-4) { most = deepIn; bx = dx / d * deepIn; bz = dz / d * deepIn; hit = true } } if (!hit) break; x += bx; z += bz } return [x, z]
+  // a robot that is pushed out of whatever is hard; feet: how high it is over the floor (in a jump, on a table), and what is lower is not in its way
+  settle(x, z, feet = 0) {
+    const { hard, tall, nx, nz, wide, deep } = this, r = WIDE + 0.04; for (let k = 0; k < 3; k++) { let hit = false; x = max(WIDE, min(wide - WIDE, x)); z = max(WIDE, min(deep - WIDE, z)); const i0 = max(0, floor((x - r) / STEP)), i1 = min(nx - 1, floor((x + r) / STEP)), j0 = max(0, floor((z - r) / STEP)), j1 = min(nz - 1, floor((z + r) / STEP)); let bx = 0, bz = 0, most = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!hard[j * nx + i] || tall[j * nx + i] <= feet + FOOT) continue; const dx = x - (i + 0.5) * STEP, dz = z - (j + 0.5) * STEP, d = hypot(dx, dz), deepIn = r - d; if (deepIn > most && d > 1e-4) { most = deepIn; bx = dx / d * deepIn; bz = dz / d * deepIn; hit = true } } if (!hit) break; x += bx; z += bz } return [x, z]
   }
+  /** What is under somebody whose feet are so high: the top of a chair, a table, or 0, the floor. */
+  ground(x, z, feet) { const { hard, tall, nx, nz } = this; let y = 0; for (let j = max(0, floor((z - 0.1) / STEP)); j <= min(nz - 1, floor((z + 0.1) / STEP)); j++) for (let i = max(0, floor((x - 0.1) / STEP)); i <= min(nx - 1, floor((x + 0.1) / STEP)); i++) { const t = tall[j * nx + i]; if (hard[j * nx + i] && t <= feet + FOOT && t > y) y = t } return y }
   at(x, z) { return [max(0, min(this.nx - 1, floor(x / STEP))), max(0, min(this.nz - 1, floor(z / STEP)))] }
   free(x, z) { const [i, j] = this.at(x, z); return !this.near[j * this.nx + i] }
   // the nearest place where a robot can stand

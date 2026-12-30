@@ -12,6 +12,7 @@ export class Names {
   constructor(stage) { this.stage = stage; this.labels = new Labels(stage); this.says = []; this.t = 0; this.order = []; this.wait = 0 }
   // the top of the head of p
   top(p, out = V) {
+    if (p.tip) return out.copy(p.tip) // (whoever lies on their back: where their head is)
     const { kit } = this.stage, r = p.robot; if (r) { r.point(r.model.pet ? 'body' : 'feeler', out); if (r.model.pet) out.y += 0.35; else out.y += 0.12 } else out.set(p.at.x, p.at.y + (kit.models[CAST[p.cast]]?.tall ?? 1.56) * (p.size ?? 1) * (p.sits ? 0.86 : 1) + 0.12, p.at.z)
     // softly: the feeler on the head swings, a sign must not
     const h = out.y - p.at.y; p.high = p.high === undefined || abs(h - p.high) > 0.9 ? h : p.high + (h - p.high) * this.soft; out.set(p.at.x + (r ? (out.x - p.at.x) * 0.35 : 0), p.at.y + p.high + (p.hatUp ?? 0), p.at.z + (r ? (out.z - p.at.z) * 0.35 : 0)); return out

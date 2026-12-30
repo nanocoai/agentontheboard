@@ -4,7 +4,8 @@
 import * as T from 'three/webgpu'
 import { attribute, float, fract, mix, step, texture, uv, vec3 } from 'three/tsl'
 import { uniform } from '../../engine/uniform.js'
-import { ARCADE } from '../halls.js'
+import { ARCADE, HALLS } from '../halls.js'
+import { Loose, feetOn } from '../loose.js'
 import { X0, Z0 } from '../measures.js'
 import { BUG, CELLS, CYAN, Games, GOLD, LILA, LIME, PINK, SHEET, pixels } from './games.js'
 import { Gaze, duckly, laid, mesh, over, painted, shape, signs, tube, word } from './kit.js'
@@ -30,6 +31,9 @@ export class Hall {
     for (const o of [this.cart, this.hub, ...this.fingers, this.prey, this.shelf, ...this.hands, this.disc]) { o.castShadow = true; o.layers.enable(2) } group.add(...this.whack.make(painted(light, 0.3)))
     // ---- the balls that fly up when somebody jumps into the buffer
     this.flying = [PINK, CYAN, GOLD, LILA].map(c => { const o = new T.InstancedMesh(shape(k => k.ball(B.r * 0.94, k.P('plain', c, { rough: 0.3, coat: 0.7 }), { sides: 10, rows: 7 }), { seed: 1 }), skin, 12); o.frustumCulled = false; o.castShadow = true; o.layers.enable(2); o.visible = false; group.add(o); return o }); this.balls = Array.from({ length: 48 }, (_, i) => ({ o: this.flying[i % 4], i: i >> 2, x: 0, y: -9, z: 0, v: [0, 0, 0] }))
+    // ---- and those that lie about since somebody did (loose.js)
+    this.loose = new Loose(B.out.map(([x, z]) => [B.x + x, B.z + z]), B.r, { wall: (x, z, r) => s.game.me.settle(q.f, x, z, r), floor: (x, z) => HALLS.arcade.ground(x, z) }); const dyes = [PINK, CYAN, GOLD, LILA, '#ffffff', LIME], ball = c => { const o = new T.InstancedMesh(shape(k => k.ball(B.r, k.P('plain', c, { rough: 0.3, coat: 0.7 }), { sides: 16, rows: 11 }), { seed: 1 }), skin, 3); o.count = 0; o.frustumCulled = false; o.castShadow = true; o.layers.enable(2); group.add(o); return o }, sorts = dyes.map(ball)
+    this.rolls = this.loose.all.map((b, i) => { const o = sorts[i % 6]; return { b, o, i: o.count++ } }); this.lay()
     this.acts = [
       { id: 'buffer', say: 'Jump into the buffer', at: [B.x, 0.6, B.z], far: 2.9, up: 0.9, wide: 1.5, run: me => this.dive(me) },
       { id: 'whack', say: 'Whack a bug', at: [W.x, 1.15, W.z + 0.1], far: 2.2, up: 0.5, wide: 1.45, also: [[W.x, 1.9, W.z - W.d / 2 + 0.2]], to: { x: W.x - W.w / 2 - 0.55, z: W.z + 0.1, turn: PI / 2 }, run: me => me.play(this.whack.begin()), again: () => this.whack.again() },
@@ -75,17 +79,20 @@ export class Hall {
     const { q, s: { house, game, people } } = this, taken = people.all.filter(p => !p.you && p.floor === q.f && p.spot?.what === 'pit').map(p => [p.at.x, p.at.z]), [sx, sz, turn] = B.seats.find(([x, z]) => taken.every(t => hypot(t[0] - B.x - x, t[1] - B.z - z) > 0.6)) ?? B.seats[1], x = B.x + sx, z = B.z + sz, edge = me.floor === q.f && me.mode === 'walk' && me.pos.x < B.x - 1 ? [B.x - B.w / 2 - 0.7, B.z] : [B.x + B.w / 2 + 0.72, B.z - 0.1]
     game.visit({ floor: q.f, x: edge[0], z: edge[1], turn: Math.atan2(x - edge[0], z - edge[1]) }, () => {
       if (me.floor !== q.f) return; const from = me.pos.clone(), y0 = house.y(q.f), face = Math.atan2(x - from.x, z - from.z); let t = 0; me.robot.hop(0.8); this.s.noise?.hop?.(me); me.play({ step: (dt, me) => { t = min(1, t + dt / 0.72); me.turn = face; me.pos.set(from.x + (x - from.x) * t, q.f * house.rise, from.z + (z - from.z) * t); me.robot.play('airplane', { fade: 0.1 }); me.show(me.pos.y + 0.24 * t + sin(t * PI) * 1.25); if (t < 1) return
-        me.sit(new T.Vector3(x, q.f * house.rise + 0.24, z), turn, 'sit'); me.chair.t = 1; me.chair.from.set(from.x, q.f * house.rise, from.z); me.robot.hop(-1.1); me.robot.play('cheer', { then: 'sit', again: true }); me.busy = 1.4; me.feel('joy', 5); this.splash(x, z, y0) } })
+        me.sit(new T.Vector3(x, q.f * house.rise + 0.24, z), turn, 'sit', from); me.robot.hop(-1.1); me.robot.play('cheer', { then: 'sit', again: true }); me.busy = 1.4; me.feel('joy', 5); this.splash(x, z, y0) } })
     })
   }
   splash(x, z) { this.sound('balls'); this.s.input?.rumble?.(0.6, 120); this.air = 3; for (const o of this.flying) o.visible = true; for (const b of this.balls) { const a = random() * TAU, w = 0.6 + random() * 2.1; Object.assign(b, { x: x + cos(a) * 0.3, y: B.y, z: z + sin(a) * 0.3, v: [cos(a) * w, 2.6 + random() * 2.9, sin(a) * w], in: false }) } }
+  // where the loose ones lie now
+  lay() { for (const { b, o, i } of this.rolls) { MX.makeRotationFromQuaternion(Q.set(...b.q)).setPosition(b.x, b.y, b.z); o.setMatrixAt(i, MX); o.instanceMatrix.needsUpdate = true } }
+  kicks(dt) { const l = this.loose; if (l.step(min(dt, 0.04), feetOn(this.s, this.q.f))) this.lay(); if (l.hit > 0.9 && this.clock - (this.rang ?? 0) > 0.09) { this.rang = this.clock; this.sound('ball', clamp(l.at.x / 12, -0.8, 0.8), min(1, l.hit / 5)) } }
   // they fall, and lie in the buffer as if nothing had been
   falls(dt) {
     if (!(this.air > 0)) return; this.air -= dt; for (const b of this.balls) { b.v[1] -= 9.8 * dt; b.x += b.v[0] * dt; b.y += b.v[1] * dt; b.z += b.v[2] * dt; const dx = abs(b.x - B.x) - B.w / 2 + 0.25, dz = abs(b.z - B.z) - B.d / 2 + 0.25; if (b.y < B.y + 0.45 && b.v[1] < 0) { if (dx > 0) { b.x -= Math.sign(b.x - B.x) * dx; b.v[0] *= -0.4 } if (dz > 0) { b.z -= Math.sign(b.z - B.z) * dz; b.v[2] *= -0.4 } } if (b.y < B.y - 0.1) { b.y = B.y - 0.1; b.v = b.v[1] < -2 ? [b.v[0] * 0.4, -b.v[1] * 0.3, b.v[2] * 0.4] : [0, 0, 0] } MX.makeTranslation(b.x, b.y, b.z); b.o.setMatrixAt(b.i, MX) } for (const o of this.flying) { o.instanceMatrix.needsUpdate = true; if (this.air <= 0) o.visible = false }
   }
   play(me, at, a, b = 0.5) { me.robot.play('type', { again: true, speed: 1.5 }); me.busy = 6.4; me.feel('excited', 6); this.look(at, { a: at[0] < -5 ? 1.02 : a, b, r: 3.7, lens: 32, long: 6.2 }); this.sound('coin') }
   grab(me) { const c = this.arm; if (c.go) return; const i = floor(random() * 9), a = i * 2.39996, q = 0.55 * ((i + 0.6) / 9) ** 0.5; c.tries++; c.go = { t: 0, x: cos(a) * q - 0.12, z: sin(a) * q * 0.8 - 0.06, x0: c.x, z0: c.z, wins: random() < 0.3 || c.tries % 3 === 0, me, lost: false }; me.robot.play('type', { again: true }); me.busy = 5.6; me.feel('thinking', 3); this.look([C.x + 0.1, 1.35, C.z + 0.1], { a: 0.3, b: 0.36, r: 5.2, lens: 32, wide: 1.2, long: 6.6 }); this.sound('coin') }
-  sound(what, pan = 0) {
+  sound(what, pan = 0, k = 1) {
     const { noise: n, game, eye } = this.s; if (!n?.on || !n.now || game.mode !== 'me' || eye.floor !== this.q.f) return; const t = n.now
     if (what === 'coin') { const b = n.bus(0.05, pan, 0.2); n.tone(b, 'square', 988, t, 0.07, 0.4, {}); n.tone(b, 'square', 1319, t + 0.07, 0.24, 0.4, {}) }
     if (what === 'dance') { const b = n.bus(0.05, 0.2, 0.25), l = [392, 0, 523, 392, 587, 0, 523, 659]; for (let i = 0; i < 24; i++) if (l[i % 8]) n.tone(b, 'square', l[i % 8], t + i * 0.23, 0.12, 0.22, {}); for (let i = 0; i < 12; i++) n.tone(b, 'sine', 120, t + i * 0.46, 0.16, 1, { slide: 0.4 }) }
@@ -94,6 +101,7 @@ export class Hall {
     if (what === 'quack') { const b = n.bus(0.09, 0.2, 0.2); n.tone(b, 'sawtooth', 330, t, 0.13, 0.5, { slide: 0.72 }); n.tone(b, 'sawtooth', 300, t + 0.16, 0.16, 0.5, { slide: 0.7 }) }
     if (what === 'bonk') { const b = n.bus(0.17, pan, 0.15); n.tone(b, 'sine', 210, t, 0.12, 1, { slide: 0.45 }); n.tone(b, 'square', 620 + 260 * random(), t, 0.05, 0.25, { slide: 1.5 }); n.hiss(b, t, 0.05, 0.4, 1800, 0.8, 'bandpass', 0.6) }
     if (what === 'tock') { const b = n.bus(0.09, pan, 0.15); n.tone(b, 'sine', 130, t, 0.09, 1, { slide: 0.6 }) }
+    if (what === 'ball') { const b = n.bus(0.1 * k, pan, 0.12); n.tone(b, 'sine', 240 + 60 * random(), t, 0.09, 1, { slide: 0.55 }); n.tone(b, 'triangle', 700, t, 0.02, 0.25, { slide: 0.6 }) }
     if (what === 'pop') { const b = n.bus(0.028, pan, 0.1); n.tone(b, 'triangle', 420, t, 0.07, 0.7, { slide: 1.9 }) }
     if (what === 'tick') { const b = n.bus(0.04, 0, 0.1); n.tone(b, 'square', 880, t, 0.04, 0.4, {}) }
     if (what === 'over') { const b = n.bus(0.06, 0, 0.3); [784, 659, 523, 1047].forEach((hz, i) => n.tone(b, 'square', hz, t + i * 0.13, i > 2 ? 0.6 : 0.11, 0.34, {})) }
@@ -103,7 +111,7 @@ export class Hall {
     if ((this.asks = (this.asks ?? 0) - dt) < 0) { this.asks = 4; const { people = [], scores = {} } = s.link?.feed ?? {}, v = people.map(p => p.name + (scores[p.id]?.week ?? 0)).join(); if (v !== this.version) { const first = this.version === undefined; this.version = v; if (!first) this.rewrite() } }
     const fps = this.whack.on ? 20 : calm ? 1 : here ? 12 : 5, n = floor(this.clock * fps); if (n !== this.drawn) { this.drawn = n; games.draw(this.clock, { whack: this.whack.told, collector: this.arm.says }); this.map.needsUpdate = true } if (this.arm.long > 0 && (this.arm.long -= dt) <= 0) this.arm.says = null
     this.gaze.step(dt, this.whack.on)
-    this.whack.update(dt, camera); if (eye.mode !== 'house') { this.reach(dt, calm); this.slide(dt, calm); this.falls(dt) }
+    this.whack.update(dt, camera); if (eye.mode !== 'house') { this.reach(dt, calm); this.slide(dt, calm); this.falls(dt); this.kicks(dt) }
   }
   // there, down, close, up, to the hole. It takes only what nobody points at; mostly somebody still does, and the duck jumps out again
   reach(dt, calm) {
@@ -124,7 +132,7 @@ export class Hall {
     const x = tri(p.t * 1.35), z = tri(p.t * 0.83 + 0.5), X = x * w * 0.93, Z = z * h; disc.position.set(A.x + X, A.y - 0.018, A.z + Z); hands.forEach((o, i) => { const e = i ? 1 : -1, near = max(0, e * x), a = e * (w + 0.02 - 0.14 * max(0, near - 0.75) * 4 * p.k), b = Z * (0.25 + 0.75 * near); o.position.set(A.x + a, A.y - 0.022, A.z + b * p.k) }); if (this.match > 0 && abs(x) > 0.985 && !p.hit) { p.hit = true; this.sound('tock', 0.3 * x) } else if (abs(x) < 0.9) p.hit = false
   }
 }
-const MX = new T.Matrix4(), V = new T.Vector3(), tri = t => abs(((t % 2) + 2) % 2 - 1) * 2 - 1
+const MX = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), clamp = (x, a, b) => max(a, min(b, x)), tri = t => abs(((t % 2) + 2) % 2 - 1) * 2 - 1
 // pieces of the one picture: [where (a matrix), how wide, how high, which piece]
 function sheet(list) {
   const pos = [], at = [], idx = [], v = new T.Vector3(), [w, h] = SHEET; for (const [m, a, b, cell] of list) { const [x, y, cw, ch] = CELLS[cell], from = pos.length / 3; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.set((i - 0.5) * a, (j - 0.5) * b, 0).applyMatrix4(m); pos.push(v.x, v.y, v.z); at.push((x + 0.4 + i * (cw - 0.8)) / w, 1 - (y + 0.4 + (1 - j) * (ch - 0.8)) / h) } idx.push(from, from + 1, from + 2, from, from + 2, from + 3) }

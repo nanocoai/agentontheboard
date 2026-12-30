@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 import { Cabin } from '../public/house/cabin.js'
 import { HALLS, hallOf } from '../public/house/halls.js'
-import { BODY, CELL, DESKS, LIFT, MIRROR_AT, PER, SIDES, X0, X1, WAYS, Z0, Z1, hallFloor, hardOf, homeOf, nearest, partsOf, planOf, route, seatAt, spaces, spotsFor, spotsOf, standable } from '../public/house/plan.js'
+import { BODY, CELL, DESKS, LIFT, MIRROR_AT, PER, SIDES, X0, X1, WAYS, Z0, Z1, hallFloor, hardOf, homeOf, landOf, nearest, partsOf, planOf, route, seatAt, spaces, spotsFor, spotsOf, standable } from '../public/house/plan.js'
 import { STYLES } from '../public/house/styles.js'
 import { BUTTON } from '../public/house/moves.js'
 // (ways.js takes its vectors from three.js, which a page finds by its import map)
@@ -58,8 +58,8 @@ const room = (kind, x, z) => Math.min(...hardOf(kind).map(([a, b, c, d]) => Math
 test('nobody stands in a thing, and one comes from the lift to everything that one can do', () => {
   for (const kind of KINDS) {
     const l = spaces(kind); assert.ok(l.length > 1500, `${kind} has room to walk`); for (const [x, z] of l) { assert.ok(x > X0 && x < X1 && z > Z0 && z < Z1); assert.ok(room(kind, x, z) >= BODY - 1e-9, `${kind} ${x} ${z}`) }
-    // (into the water nobody walks: there the walk ends where the slide begins)
-    for (const q of spotsFor(kind)) { const [x, z] = hallOf(kind)?.tail?.(q.x, q.z)?.at ?? [q.x, q.z]; assert.ok(nearest(kind, x, z, 1.6), `${kind}: a place beside ${q.what ?? q.name ?? ''} ${q.x} ${q.z}`); const way = route(kind, ...LIFT.out, x, z); assert.deepEqual(way.at(-1), [x, z]) }
+    // (into the water nobody walks: there the walk ends where the slide begins, or the hop over the stones)
+    for (const q of spotsFor(kind)) { const [x, z] = landOf(kind).tail?.(q.x, q.z)?.at ?? [q.x, q.z]; assert.ok(nearest(kind, x, z, 1.6), `${kind}: a place beside ${q.what ?? q.name ?? ''} ${q.x} ${q.z}`); const way = route(kind, ...LIFT.out, x, z); assert.deepEqual(way.at(-1), [x, z]) }
   }
 })
 test('a way leads around the tables', () => {

@@ -96,7 +96,7 @@ const DRAW = parts({
 // moves in the halls that the office built
 const LATER = {
   upgrades: { is: s => s.items.here && s.link.feed.shop?.upgrades?.some(u => u.done || u.funded > 0), get: async s => new (await import('./upgrades.js')).Upgrades(s) },
-  halls: { is: s => s.plan.floors.some(q => q.kind === 'hall'), get: async s => new (await import('./hall/all.js')).Halls(s) },
+  halls: { is: s => s.plan.floors.some(q => q.kind === 'hall') || s.eye.mode === 'floor', get: async s => new (await import('./hall/all.js')).Halls(s) },
   yard: { is: s => s.link.has('homes') && !!s.link.feed.shop?.homes, get: async s => new (await import('../home/yard.js')).Yard(s) } // (the containers of everybody, in the garden)
 }
 function later(s, name, dt) { const q = LATER[name]; if (s[name]) s[name].update(dt, s.eye.eyes); else if (!q.job && q.is(s)) q.job = q.get(s).then(o => { s[name] = o }, e => console.warn(`${name}:`, e.message)) }

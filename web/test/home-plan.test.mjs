@@ -44,6 +44,9 @@ test('a robot walks around the furniture, and is never inside of it', () => {
   const [x, z] = w.nearest(4, 2); assert.ok(w.free(x, z) && Math.abs(x - 4) > 0.7); const full = new Ways(8, 6).build([put('all', 4, 3, 0, { cells: block(1, 1.2, 6) })]); assert.equal(full.way([1, 3], [7, 3]), null)
   // too low or too high to stop anybody
   assert.equal(new Ways(8, 6).build([put('flat', 4, 3, 0, { cells: block(2, 0.1, 2) })]).free(4, 3), true)
+  // with a jump one comes on what is low, never into what is high
+  const two = new Ways(8, 6).build([put('low', 2, 3, 0, { cells: block(1, 0.5, 1) }), put('high', 6, 3, 0, { cells: block(1, 1.9, 1) })]), away = (x, z, feet) => { const [a, b] = two.settle(x, z, feet); return Math.hypot(a - x, b - z) }
+  assert.ok(away(1.6, 3, 0) > 0.1, 'on foot: not into it'); assert.equal(away(1.6, 3, 0.55), 0); assert.ok(Math.abs(two.ground(2, 3, 0.55) - 0.5) < 0.06); assert.equal(two.ground(2, 3, 0), 0); assert.equal(two.ground(4, 3, 0.55), 0); assert.ok(away(5.6, 3, 0.55) > 0.1, 'not into the high one, however one jumps'); assert.equal(two.ground(6, 3, 0.55), 0)
 })
 test('every thing of the shop has its model, and a new room is the same everywhere', () => {
   const there = new Set(readdirSync(new URL('../public/assets/home/', import.meta.url)).filter(f => f.endsWith('.bin')).map(f => f.slice(0, -4))); for (const t of ROOMS.things) assert.ok(there.has(t.id), `${t.id} has no model`)

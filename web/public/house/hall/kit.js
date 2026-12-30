@@ -36,6 +36,11 @@ export function signs(light, list, { wide = 1024, dense = 220 } = {}) {
   const map = new T.CanvasTexture(e); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8; const m = over({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), t = texture(map), k = attribute('shine', 'float'), N = attribute('normal', 'vec3')
   m.fragmentNode = laid(light, t.rgb.mul(light.air(positionWorld.add(N.mul(0.55)), N) /* (not from the points of the air that are inside of what it stands on) */.mul(attribute('lit', 'float'))), t.a.mul(step(k, 0.001)), t.rgb.mul(t.a).mul(k).mul(light.lamps)); const all = mesh(g, m, 1); all.userData.canvas = { e, c, map, cells: new Map(cells.map(q => [q.s, q])) }; return all
 }
+/** A plate of w x h that shines by itself and shows what one draws: show(draw), draw(c, W, H) on a canvas of W x H points. Only when it changes. */
+export function screen(light, w, h, { W = 320, H = 240, glow = 2.2, order = 1, side = null } = {}) {
+  const e = document.createElement('canvas'), c = e.getContext('2d'), map = new T.CanvasTexture(e), m = over({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), t = texture(map); e.width = W; e.height = H; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; m.fragmentNode = side ? laid(light, t.rgb.mul(light.air(positionWorld.add(vec3(...side).mul(0.55)), vec3(...side))), t.a) /* (it is lit like what it lies on; side: where it looks to) */ : laid(light, vec3(0), t.a, t.rgb.mul(t.a).mul(glow).mul(light.lamps))
+  return Object.assign(mesh(new T.PlaneGeometry(w, h), m, order), { show(draw) { c.clearRect(0, 0, W, H); draw(c, W, H); map.needsUpdate = true } })
+}
 /** Letters for draw(): the biggest size in which `t` fits into W x H, in the middle. */
 export function word(c, t, W, H, { x = W / 2, y = H / 2, colour = '#2a2622', weight = 600, share = 0.9, align = 'center', space = 0, px = 0 } = {}) {
   c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = colour; if ('letterSpacing' in c) c.letterSpacing = '0px'; let size = px || H * share; const set = s => { c.font = `${weight} ${s}px ${SANS}`; if ('letterSpacing' in c) c.letterSpacing = `${space * s}px` }; set(size); const w = c.measureText(t).width; if (!px && w > W * 0.94) set(size *= W * 0.94 / w); c.fillText(t, x, y + size * 0.04); return size

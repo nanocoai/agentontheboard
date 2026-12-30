@@ -85,14 +85,13 @@ export class Hall {
   }
   // ---- to a seat: the free one that is nearest to where one tapped
   seat(p) {
-    const { s, q } = this, { game, house, office: { staff } } = s, { me } = game, place = house.byFloor[q.f][0], l = staff.spots(place).map((o, i) => ({ o, i, d: hypot(o.x - p[0], o.z - MID - p[2]) })).filter(({ o, i }) => o.what === 'lunch' && staff.free(place, i, null)).sort((a, b) => a.d - b.d)[0]; if (!l) return; const { at, turn } = staff.spot({ place, i: l.i }), to = at.clone(), sit = () => { if (me.mode === 'walk' && me.floor === q.f) me.sit(to, turn, 'sit') }
-    if (me.mode === 'sit' && me.floor === q.f && hypot(me.pos.x - to.x, me.pos.z - to.z) < 0.2) return; if (me.mode === 'walk' && me.floor === q.f && hypot(me.pos.x - to.x, me.pos.z - to.z) < 1.3) { sit(); return } game.visit({ floor: q.f, x: to.x, z: to.z, turn }, sit)
+    const { s, q } = this, { game, house, office: { staff } } = s, { me } = game, place = house.byFloor[q.f][0], l = staff.spots(place).map((o, i) => ({ o, i, d: hypot(o.x - p[0], o.z - MID - p[2]) })).filter(({ o, i }) => o.what === 'lunch' && staff.free(place, i, null)).sort((a, b) => a.d - b.d)[0]; if (l && !(me.mode === 'sit' && me.floor === q.f && hypot(me.pos.x - l.o.x, me.pos.z - l.o.z + MID) < 0.2)) s.office.seat(place, l.i)
   }
   // to the top, with one leap; there one sits and has a good view
   climb(me) {
     const { q, s: { house, game, noise } } = this, x = K.x - 0.12, z = K.z + 0.72, edge = [K.x - 0.5, K.z + 2.0]; game.visit({ floor: q.f, x: edge[0], z: edge[1], turn: atan2(x - edge[0], z - edge[1]) }, () => {
       if (me.floor !== q.f) return; const from = me.pos.clone(), face = atan2(x - from.x, z - from.z), y = q.f * house.rise; let t = 0; me.robot.hop(0.8); noise?.hop?.(me); me.play({ step: (dt, me) => { t = min(1, t + dt / 0.78); me.turn = face; me.pos.set(from.x + (x - from.x) * t, y, from.z + (z - from.z) * t); me.robot.play('airplane', { fade: 0.1 }); me.show(y + (K.y - 0.05) * t + S_(t * PI) * 1.05); if (t < 1) return
-        me.sit(new T.Vector3(x, y + K.y - 0.03, z), -0.25, 'sit'); me.chair.t = 1; me.chair.from.set(from.x, y, from.z); me.robot.hop(-0.9); me.robot.play('cheer', { then: 'sit', again: true }); me.busy = 1.4; me.feel('joy', 5); this.sound('soft'); this.s.bits?.burst({ at: V.set(x, y + K.y, z), kind: 'paper', n: 22, fast: 1.6, up: 1.6, wide: 1, long: 1.3, colours: ['#c98a45', '#f0cf8d', '#ffe08a'], size: 0.03, fall: 6 }) } })
+        me.sit(new T.Vector3(x, y + K.y - 0.03, z), -0.25, 'sit', from); me.robot.hop(-0.9); me.robot.play('cheer', { then: 'sit', again: true }); me.busy = 1.4; me.feel('joy', 5); this.sound('soft'); this.s.bits?.burst({ at: V.set(x, y + K.y, z), kind: 'paper', n: 22, fast: 1.6, up: 1.6, wide: 1, long: 1.3, colours: ['#c98a45', '#f0cf8d', '#ffe08a'], size: 0.03, fall: 6 }) } })
     })
   }
   taste(me) {
@@ -122,8 +121,7 @@ export class Hall {
   eats(dt, me) {
     const { s, q, guests } = this, y0 = this.group.position.y, { staff } = s.office ?? {}, here = (x, z) => abs(abs(z - B.z) - E.off) < 0.3 && x > B.x0 && x < B.x1, seen = new Set(), look = (key, robot, x, z, mine) => { seen.add(key); let g = guests.get(key); if (!g || abs(g.x - x) > 0.3 || g.side !== (z > B.z ? 1 : -1)) guests.set(key, g = { key, x, side: z > B.z ? 1 : -1, wait: mine ? 0.5 : 0.8 + random() * 5, food: null, t: 0, left: 0 }); g.robot = robot; this.guest(g, dt, mine) }
     for (const p of s.people.all) if (!p.you && p.floor === q.f && !p.trip && p.sits && here(p.at.x, p.at.z)) look(p, p.robot, p.at.x, p.at.z, false)
-    // (somebody comes to the seat on which you sit? Not while you sit there)
-    const c = me.mode === 'sit' && me.floor === q.f && me.chair.at, mine = c && here(c.x, c.z) && c.y - y0 < 0.9; if (mine) look('me', me.robot, c.x, c.z, true); if (!!mine !== !!this.sat) { const place = s.house.byFloor[q.f][0], i = mine ? staff.spots(place).findIndex(o => o.what === 'lunch' && hypot(o.x - c.x, o.z - MID - c.z) < 0.2) : -1; if (this.sat?.key && staff.taken.get(this.sat.key) === me) staff.taken.delete(this.sat.key); this.sat = mine ? { key: i < 0 ? null : place.id * 64 + i } : null; if (i >= 0) staff.taken.set(this.sat.key, me) }
+    const c = me.mode === 'sit' && me.floor === q.f && me.chair.at, mine = c && here(c.x, c.z) && c.y - y0 < 0.9; if (mine) look('me', me.robot, c.x, c.z, true); this.sat = !!mine
     if (mine) { const more = this.acts.find(a => a.id === 'more'); more.at[0] = c.x; more.at[2] = B.z } for (const key of guests.keys()) if (!seen.has(key)) guests.delete(key)
   }
   guest(g, dt, mine) {

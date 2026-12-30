@@ -9,7 +9,7 @@ import { OUT, wrap } from './ways.js'
 import { MIRROR_AT, lookOf } from './plan.js'
 const { sin, cos, atan2, hypot, max, min, abs, PI } = Math, clamp = (x, a, b) => max(a, min(b, x)), V = new T.Vector3()
 // what one can do at the places of a floor (plan.js, `what`): the words, the move, for how long
-const HERE = { coffee: ['Have a coffee', 'sip', 5, 'content'], sofa: ['Sit on the sofa'], chair: ['Sit down'], window: ['Sit by the window'], bag: ['Sit in the beanbag'], meet: ['Sit down'], table: ['Sit down'], read: ['Sit and read'], eat: ['Sit down'], rail: ['Enjoy the view', 'airplane', 4, 'wonder'], edge: ['Put your feet in the water'], lounge: ['Lie down for a moment'], bar: ['Have something cold', 'sip', 5, 'content'], steps: ['Sit down'], film: ['Sit down and watch'], seat: ['Sit down'] }
+const HERE = { coffee: ['Have a coffee', 'sip', 5, 'content'], sofa: ['Sit on the sofa'], grass: ['Sit in the grass'], keeper: ['Stand in the goal', 'keeper', 20, 'focus'], chair: ['Sit down'], window: ['Sit by the window'], bag: ['Sit in the beanbag'], meet: ['Sit down'], table: ['Sit down'], read: ['Sit and read'], eat: ['Sit down'], rail: ['Enjoy the view', 'airplane', 4, 'wonder'], edge: ['Put your feet in the water'], lounge: ['Lie down for a moment'], bar: ['Have something cold', 'sip', 5, 'content'], steps: ['Sit down'], film: ['Sit down and watch'], seat: ['Sit down'] }
 export class Office extends World {
   get tells() { return false } // (somebody new waits for me: they have a chip of their own under my card)
   get where() { const { game, plan, eye, house } = this.stage, f = game.mode === 'me' ? eye.floor : game.me.floor, roof = f >= house.n; return { floor: f, name: plan.floors[f]?.name ?? 'Roof Garden', shop: null, roof, space: false, whole: game.mode !== 'me' } }
@@ -32,7 +32,7 @@ export class Office extends World {
     return { floor: place.floor, x, z: z - MID, turn: turn + clamp(wrap(game.yaw - turn), -0.62, 0.62), then: () => { if (p.robot && !p.queue) { p.robot.lookAt(null); p.robot.feel('happy', 3) } } }
   }
   /** My own chair: one sits down there. */
-  chair() { const { staff } = this, d = staff.desk(this.me); return d && { floor: d.place.floor, x: d.spot.x, z: d.spot.z - MID, turn: d.spot.turn, then: () => this.sit() } }
+  chair() { const { staff } = this, d = staff.desk(this.me); if (!d) return null; const x = d.spot.x, z = d.spot.z - MID, { turn } = d.spot; return { floor: d.place.floor, x, z, turn: null, seat: { x, z, turn }, then: () => this.sit() } }
   /** The corner to dress up: on its round step, before the mirror. */
   corner(f) { return { floor: f, x: MIRROR_AT.x, z: MIRROR_AT.z, turn: PI / 2 - 0.5 } }
   sit() { const { me } = this.stage.game, d = this.staff?.desk(this.me); if (!d || me.mode !== 'walk' || me.floor !== d.place.floor) return; const { at, turn } = this.staff.spot({ place: d.place, i: d.i }); me.sit(at.clone(), turn, 'type'); this.tell('seated', true) }
@@ -92,11 +92,18 @@ export class Office extends World {
     }
     for (const src of this.more) src(see, me); return best
   }
+  /** To a seat, and sit down on it: spot i of a place. Nobody else takes it meanwhile. */
+  seat(place, i, clip = 'sit') {
+    const { staff, stage: { game, people } } = this, { me } = game, { at, turn } = staff.spot({ place, i }), to = at.clone(), sit = () => { if (me.mode === 'walk' && me.floor === place.floor) me.sit(to, turn, clip) }; if (!staff.free(place, i, people.mine)) return false; staff.hold(people.mine, place, i)
+    if (me.mode === 'walk' && me.floor === place.floor && hypot(me.pos.x - to.x, me.pos.z - to.z) < 1.3) { sit(); return true } return game.visit({ floor: place.floor, x: to.x, z: to.z, turn: null, seat: { x: to.x, z: to.z, turn } }, sit)
+  }
   // sit down somewhere, or do what one does there
   rest(place, i, q, clip, long, mood) {
-    const { me } = this.stage.game; if (me.mode !== 'walk') return; const { at, turn } = this.staff.spot({ place, i }); if (q.sit || clip === undefined) { me.sit(at.clone(), turn, 'sit'); return }
+    const { me } = this.stage.game; if (me.mode !== 'walk') return; const { at, turn } = this.staff.spot({ place, i }); if (q.sit || clip === undefined) { this.seat(place, i); return }
     me.turn = turn; me.robot.play(clip, { then: 'idle', again: true, speed: 0.85 }); me.robot.feel(mood, long); me.busy = long; me.act = null
   }
+  /** While something of a floor has me (a ring on the water, a car), the key does what that says: how.say, how.press(me). */
+  plays(input) { const { me } = this.stage.game, { how } = me; if (me.mode !== 'play') { this.clear() /* (on the way to somewhere else: what I could do is behind me) */; return } if (!how?.say) { if (this.near?.id?.startsWith?.('play ')) this.clear(); return } const id = `play ${how.say}`; if (this.near?.id !== id) { this.near = { kind: 'do', id, at: me.pos, up: 1.9, say: how.say, act: () => how.press(me) }; this.tell('near', this.near) } if (!input.hits.has('KeyE') && !input.pad?.fresh(1)) return; how.press(me); return true }
   // ---- who or what is under a tap: measured on the screen
   under(tap) {
     const { stage } = this, { camera, people, game, eye, house } = stage, touch = tap.touch, W = innerWidth / 2, Hh = innerHeight / 2, whole = game.mode !== 'me'; let best = null, most = 1; if (stage.launch.film) return null

@@ -6,7 +6,7 @@
 //   spots, hard: as in plan.js (SPOTS, HARD), for what stands in this hall.   rail: false: nobody stands at the front rail there
 //   made: its shapes are there (tools/house/halls). One without looks like the empty floor, and nobody is offered it
 //   ground(x, z): how high the ground is at that place, levels: its big flat parts, the highest first; a hall without them is flat
-//   tail(x, z): how one gets to a place to which nobody walks: { at: [x, z] where the walk ends, line: [[x, y, z, metres in a second], …] from there }
+//   tail(x, z): how one gets to a place to which nobody walks: { at: [x, z] where the walk ends, line: [[x, y, z, metres in a second], …] from there, how: 'walk' for whoever goes there on foot (else one slides) }
 //   head(x, z): and how one gets out of there again: { line, at: where the walk begins }. Both give null where one walks
 import { SIT, X0, X1, at, box, rows } from './measures.js'
 const { PI, abs, atan2, cos, floor, hypot, max, min, sin, sqrt } = Math, smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
@@ -44,7 +44,7 @@ const pool = (() => {
     // down the slide, faster and faster, under the water for a moment, up again and slowly to one's place
     tail(x, y) { if (!wet(x, y)) return null; const l = slideLine(), [a, b, c] = l.at(-1), [p, , q] = l.at(-3), d = hypot(a - p, c - q), u = (a - p) / d, w = (c - q) / d, [gx, gz] = inside(x, y), e = [a + u * 1.35, c + w * 1.35]; return { at: [4.1, -5.2], line: [[4.1, t.y, -5.2, 0.9], [4.45, t.y - 0.1, -5.2, 0.8], ...l, [a + u * 0.5, b - 0.16, c + w * 0.5, 4], [a + u * 0.85, low - 0.42, c + w * 0.85, 2.2], [a + u * 1.05, low - 0.5, c + w * 1.05, 0.9], [a + u * 1.2, low + 0.05, c + w * 1.2, 1.3], [e[0], low, e[1], 0.8], ...swim(...e, gx, gz).map(([x, z]) => [x, low, z, 0.8]), [gx, low, gz, 0.35]] } },
     // to the ladder and up
-    head(x, y) { if (!wet(x, y)) return null; const { x: lx, z: lz } = POOL.ladder, [a, b] = inside(x, y); return { at: [lx, lz - 0.75], line: [[a, low, b, 0.7], ...swim(a, b, lx, lz + 0.55).map(([x, z]) => [x, low, z, 0.9]), [lx, low, lz + 0.55, 1], [lx, low + 0.1, lz + 0.34, 0.7], [lx, deck + 0.02, lz + 0.02, 0.7], [lx, deck, lz - 0.75, 1.2]] } },
+    head(x, y) { if (!wet(x, y)) return null; const { x: lx, z: lz } = POOL.ladder, [a, b] = inside(x, y); return { at: [lx, lz - 0.95], line: [[a, low, b, 0.7], ...swim(a, b, lx, lz + 0.55).map(([x, z]) => [x, low, z, 0.9]), [lx, low, lz + 0.55, 1], [lx, low + 0.1, lz + 0.34, 0.7], [lx, deck + 0.02, lz + 0.02, 0.7], [lx, deck, lz - 0.95, 1.2]] } },
     levels: [t.y, deck], name: 'The Pool', line: 'At most 10 connections. Please close yours.', pic: true, made: true, rail: false, ground,
     spots: [
       // on the edge, the feet in the water
@@ -59,7 +59,7 @@ const pool = (() => {
       [t.x0, t.z1, t.x2, t.z1 + 0.1], [t.x0, t.z0 - 0.9, t.x2, t.z0], [t.x2, t.z0, t.x2 + 0.1, t.z1], // the tower: its stairs are open at their foot
       [10.0, -4.7, 12.0, 0.6], [8.5, -0.9, 11.2, 2], [7.6, 0.9, 9.8, 2], // under the slide
       [-4.35, -7, -0.05, -5.9], [5.1, -7, 9.6, -6.6], box(1.0, 0.75, 1.0, 1.1), box(-4.1, 0.55, 0.95, 0.2), [-4.45, 5.3, x0, 5.9], // cabins, the wall with the rings, the high chair, the rules, the springboard
-      ...[-4.5, -2.75].map(z => box(-8.75, z, 1.9, 0.75)), box(-2.55, -2.6, 0.75, 1.9), box(-0.95, -2.75, 0.75, 1.9), box(-1.74, -2.95, 0.5, 0.5), box(b.x, b.z, 1.9, 1.9), ...[0.3, 1.3, 2.3].map(a => box(b.x + cos(a) * 1.42, b.z + sin(a) * 1.42, 0.36, 0.36)), // long chairs, the small table, the bar and its stools
+      ...[-4.5, -2.75].map(z => box(-8.75, z, 1.9, 0.75)), box(-2.55, -2.6, 0.75, 1.9), box(-0.95, -2.75, 0.75, 1.9), box(-1.74, -2.95, 0.5, 0.5), box(-8.9, -3.64, 0.5, 0.5), box(9.4, -4.97, 0.26, 0.3), ...[3.85, 4.35].map(x => box(x, 1.72, 0.12, 0.5)) /* the ladder */, [13.3, -7, 13.8, -6.42], box(b.x, b.z, 1.9, 1.9), ...[0.3, 1.3, 2.3].map(a => box(b.x + cos(a) * 1.42, b.z + sin(a) * 1.42, 0.36, 0.36)), // long chairs, the small table, the bar and its stools
       box(-9.4, 1.9, 0.7, 0.7), box(-9.35, -6.35, 0.8, 0.8), box(13.9, -4.3, 0.8, 0.8), box(13.75, -1.2, 0.7, 0.7), [12.2, 0.6, 14.6, 1.2]
     ]
   }
@@ -82,7 +82,7 @@ const cinema = (() => {
     hard: [
       [C.stage.x0 - 0.3, -7, C.stage.x1 + 0.3, C.stage.z1], ...rows.map(z => [xs[0] - 0.62, z - 0.42, xs[7] + 0.62, z + 0.45]), // the stage, the rows
       [b.x0 - 0.2, rows[1] - ahead, b.x0, end], [b.x0 - 0.2, end - 0.05, b.x1 + 0.2, end + 0.1], [b.x1, rows[1] - ahead, b.x1 + 0.2, end], // one goes up by the two aisles, from below
-      box(r.x, r.z, 0.9, 1.3), box(c.x, c.z, 1.7, 1.2), box(o.x, o.z, 2.1, 2.1), box(t.x, t.z, 1.9, 1.9), [-10, w.z - w.long / 2 - 0.1, w.x + 0.42, w.z + w.long / 2 + 0.1], [-9.5, -7, -4.7, -5.95] /* the counter, the bench */
+      box(r.x, r.z, 0.9, 1.3), box(c.x, c.z, 1.7, 1.2), box(o.x, o.z, 2.7, 1.5), box(o.x, o.z, 1.5, 2.7), box(o.x, o.z, 2.2, 2.2), box(t.x, t.z, 1.9, 1.9), [-10, w.z - w.long / 2 - 0.1, w.x + 0.42, w.z + w.long / 2 + 0.1], [-9.5, -7, -4.7, -5.95] /* the counter, the bench */, [-10, -5.8, -9.62, -4.15], [-10, 0.75, -9.62, 2.4], [-5.7, 3.7, -5.38, 4.1], [13.4, -7, 13.8, -6.7] /* curtains, the handle of the cart, the posts of the rope */
     ]
   }
 })()
@@ -91,7 +91,7 @@ export const ARCADE = {
   row: { z: -6.32, xs: Array.from({ length: 8 }, (_, i) => -3.3 + i * 1.24), w: 0.86, d: 0.94, h: 1.98 }, games: ['SNAKE_CASE', 'RACE CONDITION', 'BUG REPORTS', 'MERGE CONFLICT', 'HEAP', 'OFF BY ONE', 'PING', 'KERNEL PANIC'],
   whack: { x: 1.6, z: 1.4, w: 2.7, d: 2.0, back: 1.26, front: 0.84 }, collector: { x: 9.2, z: 1.9, w: 1.9, d: 1.7, h: 2.75 }, dance: { x: 10.4, z: -4.2, w: 3.7, d: 2.1, y: 0.2, pads: [9.5, 11.3] },
   pins: { x: -7.9, zs: [-3.4, -1.3, 0.8] }, hockey: { x: 6.6, z: 6.7, w: 3.1, d: 1.7, y: 0.86 }, change: { x: -5.15, z: -6.45 }, scores: { x: -7.7, y: 2.7, w: 3.1, h: 3.3 }, neon: { x: 1.05, y: 3.75 }, rug: [-4.9, -4.7, 6.9, 4.7],
-  pit: { x: -5.3, z: 6.4, w: 3.9, d: 3.0, y: 0.56, r: 0.165, seats: [[-1.05, -0.45, 0.3], [0.15, 0.7, 0.1], [1.1, -0.4, -0.35]] }, // the buffer
+  pit: { x: -5.3, z: 6.4, w: 3.9, d: 3.0, y: 0.56, r: 0.165, seats: [[-1.05, -0.45, 0.3], [0.15, 0.7, 0.1], [1.1, -0.4, -0.35]], out: [[2.55, 0.9], [2.75, 1.35], [2.45, 1.75], [3.25, 1.15], [1.75, 2.15], [1.2, 2.35], [2.95, 2.05], [-0.4, 2.2], [-1.5, 2.25], [3.9, 1.8], [2.6, -0.4], [2.2, 2.6], [4.4, 0.7]] }, // the buffer, and the balls that left it
   stick: { x: 12.2, z: 6.6, w: 2.7, d: 1.7, pads: [[0.42, -0.36, '#ffd42e'], [0.86, 0.4, '#2f8fe8']] }
 }
 /** Where hole i of the bug table is, 0 at the back left, 8 at the front right: [x, y, z]. */
@@ -105,12 +105,12 @@ const arcade = (() => {
   return {
     name: 'The Arcade', line: 'It is not a break. It is load testing.', pic: true, made: true, levels: [d.y], ground: (x, z) => d.y * smooth(0.3, 0, hypot(max(0, abs(x - d.x) - d.w / 2), max(0, z - d.z - d.d / 2))),
     spots: [
-      ...r.xs.map(x => at('machine', x, r.z + 1.02, PI, { clip: 'type' })), at('whack', w.x - w.w / 2 - 0.55, w.z + 0.1, PI / 2), at('collector', c.x - 0.1, c.z + c.d / 2 + 0.62, PI), ...d.pads.map(x => at('dance', x, d.z + 0.15, 0, { clip: 'dance' })),
+      ...r.xs.map(x => at('machine', x, r.z + 1.02, PI, { clip: 'type' })), at('whack', w.x - w.w / 2 - 0.55, w.z + 0.1, PI / 2), at('collector', c.x - 0.1, c.z + c.d / 2 + 0.72, PI), ...d.pads.map(x => at('dance', x, d.z + 0.15, 0, { clip: 'dance' })),
       ...p.zs.map(z => at('machine', p.x + 1.4, z, -PI / 2, { clip: 'type' })), at('hockey', h.x - h.w / 2 - 0.5, h.z, PI / 2, { clip: 'pong' }), at('hockey', h.x + h.w / 2 + 0.5, h.z, -PI / 2, { clip: 'pong' }),
       at('watch', w.x + 0.6, w.z + 1.75, PI - 0.2), at('watch', w.x - 0.7, w.z + 1.8, PI + 0.3), at('stand', g.x + 0.1, g.z + 1.1, PI), at('stand', -7.6, -5.0, PI - 0.15), at('watch', d.x - 2.6, d.z + 1.2, 1.9), ...b.seats.map(([x, z, turn]) => at('pit', b.x + x, b.z + z, turn, { clip: 'sit', sit: 0.24 })), ...j.pads.map(([x, z], i) => at('sofa', j.x + x, j.z + z, i ? 0.3 : -0.5, { clip: 'sit', sit: 0.49 }))
     ],
     hard: [
-      ...r.xs.map(x => box(x, r.z, r.w, r.d)), box(w.x, w.z, w.w, w.d + 0.1), box(c.x, c.z, c.w, c.d), [d.x - d.w / 2, -7, d.x + d.w / 2, d.z - d.d / 2 + 0.1], ...p.zs.map(z => box(p.x, z, 1.75, 0.86)), box(h.x, h.z, h.w, h.d), box(g.x, g.z, 1.1, 0.8), box(j.x, j.z, j.w, j.d), box(b.x, b.z, b.w + 0.5, b.d + 0.5)
+      ...r.xs.map(x => box(x, r.z, r.w, r.d)), box(w.x, w.z, w.w, w.d + 0.1), box(c.x, c.z, c.w, c.d), [d.x - d.w / 2, -7, d.x + d.w / 2, d.z - d.d / 2 + 0.37], ...p.zs.map(z => box(p.x, z, 1.75, 0.86)), box(h.x, h.z, h.w, h.d), box(g.x, g.z, 1.1, 0.8), box(j.x, j.z, j.w, j.d), box(b.x, b.z, b.w + 0.5, b.d + 0.5), [-9.4, -7, -6, -6.72], [8.4, 2.7, 9.3, 3.1], [-2.95, 4.75, -2, 5.0] /* the best of all time, the coin slot of the collector, the sign of the buffer */
     ]
   }
 })()
@@ -130,7 +130,7 @@ const canteen = (() => {
       at('soup', s.x, k.z + 1.12, PI), at('cook', -2.9, k.z + 1.1, PI, { clip: 'type' }), at('cook', -4.9, k.z + 1.1, PI, { clip: 'type' }), at('fridge', c.x + 0.1, c.z + 1.25, PI), at('coffee', j.x - 0.75, j.z + 1.25, PI, { clip: 'sip' }), at('coffee', j.x + 0.7, j.z + 1.3, PI - 0.3, { clip: 'sip' }), at('watch', o.x + 2.9, o.z - 2.0, -1.0), at('stand', b.x - 1.5, b.z + 0.9, 0.7), at('menu', 6.2, -4.7, PI), at('menu', 7.6, -4.6, PI + 0.2, { clip: 'talk' })
     ],
     hard: [
-      box(o.x, o.z, o.r * 2 + 0.1, o.r * 2 + 0.1), [o.x + o.r - 0.1, t.z - 0.5, t.x0, t.z + 0.5], [t.x0, t.z - e.off - 0.24, t.x1, t.z + e.off + 0.24], box(n.x, t.z, n.w + 0.1, n.d + 0.1), [k.x0, -7, k.x1, k.z + k.d / 2], box(c.x, c.z, c.w, c.d), [4.2, -7, 9.6, -6.55], box(j.x, j.z, j.w, 1.0), box(b.x, b.z, 1.9, 1.9), box(p.x, p.z, p.r * 2 + 0.7, p.r * 2 + 0.7), ...salt.map(([x, z]) => box(x, z, 0.86, 0.86)), box(r.x, r.z, 1.2, 1.2), box(-9.35, 3.4, 0.9, 0.9), box(14.2, 1.6, 0.9, 0.9), [-10, -5.2, -9.35, 0.4]
+      box(o.x, o.z, o.r * 2 + 0.1, o.r * 2 + 0.1), [o.x + o.r - 0.1, t.z - 0.5, t.x0, t.z + 0.5], [t.x0, t.z - e.off - 0.24, t.x1, t.z + e.off + 0.24], box(n.x, t.z, n.w + 0.1, n.d + 0.1), [k.x0, -7, k.x1, k.z + k.d / 2], box(c.x, c.z, c.w, c.d), [4.2, -7, 9.6, -6.55], box(j.x, j.z, j.w, 1.0), box(b.x, b.z, 1.9, 1.9), box(p.x, p.z, p.r * 2 + 0.7, p.r * 2 + 0.7), [3.3, 5.8, 4.15, 6.2] /* what the bell hangs on */, box(13.82, 6.7, 0.4, 0.3), ...[0.5, 2.6, 4.7].map(a => box(r.x + sin(a) * 1.18, r.z + cos(a) * 1.18, 0.42, 0.42)), ...salt.map(([x, z]) => box(x, z, 0.86, 0.86)), box(r.x, r.z, 1.2, 1.2), box(-9.35, 3.4, 0.9, 0.9), box(14.2, 1.6, 0.9, 0.9), [-10, -5.2, -9.35, 0.4]
     ]
   }
 })()

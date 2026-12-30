@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+// The greenhouse: a can, and money that grows when one waters it; and flowers that one should not smell from too near. (The room: tools/house/rooms/greenhouse.js)
+import * as T from 'three/webgpu'
+import { mesh, shape } from './kit.js'
+import { Room } from './play.js'
+const { PI, floor, hypot, max, min, random, sin, cos } = Math, BED = [12.6, 0.42, -1.55], M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), UP = new T.Vector3(0, 1, 0), MOST = 22
+export class Hall extends Room {
+  constructor(s, q, group) {
+    super(s, q, group); this.grown = []; this.thing('drop', k => k.ball([0.018, 0.034, 0.018], k.P('plain', '#8fd0f0', { rough: 0.1, coat: 1 }), { sides: 6, rows: 5 }), 40)
+    const can = this.can = mesh(shape(k => { const c = k.P('plain', '#d9a441', { rough: 0.3, coat: 0.7 }), m = k.P('plain', '#c9a24a', { rough: 0.3, metal: 0.8 }); k.turned([[0, 0], [0.13, 0], [0.14, 0.015], [0.14, 0.24], [0.115, 0.27], [0.04, 0.27]], c, { sides: 24, per: 1 }); k.tube([[0, 0.06, 0.12], [0, 0.18, 0.27], [0, 0.31, 0.36]], u => 0.024 - 0.006 * u, c, { sides: 8, smoothBy: 3 }); k.at({ p: [0, 0.33, 0.375], rx: 0.8 }, () => k.turned([[0.016, 0], [0.055, 0.055], [0.055, 0.067], [0, 0.07]], m, { sides: 14, per: 1 })); k.tube([[0, 0.05, -0.12], [0, 0.15, -0.25], [0, 0.31, -0.2], [0, 0.38, 0], [0, 0.27, 0.09]], 0.012, c, { sides: 6, smoothBy: 5 }) }), this.skin); can.visible = false; can.castShadow = true; can.layers.enable(2); can.rotation.order = 'YXZ'; group.add(can)
+    const o = this.coins = new T.InstancedMesh(shape(k => { const g = k.P('plain', '#5c8a3a', { rough: 0.8 }), c = k.P('plain', '#e8b23e', { rough: 0.25, metal: 0.55 }); k.tube([[0, 0, 0], [0.02, 0.25, 0], [0, 0.5, 0]], 0.012, g, { sides: 5 }); for (const e of [-1, 1]) k.at({ p: [e * 0.09, 0.22, 0], rz: e * -0.5 }, () => k.ball([0.1, 0.012, 0.04], g, { sides: 8, rows: 5 })); k.at({ p: [0, 0.6, 0], rx: PI / 2 }, () => { k.turned([[0, -0.014], [0.1, -0.014], [0.108, 0], [0.1, 0.014], [0, 0.014]], c, { sides: 22, per: 1 }); for (const e of [-1, 1]) k.at({ p: [0, e * 0.0155, 0] }, () => k.board(0.022, 0.004, 0.1, k.P('plain', '#b7801f', { rough: 0.4, metal: 0.4 }), { soft: 0.001 })) }) }), this.skin, MOST); o.count = 0; o.frustumCulled = false; o.castShadow = true; o.layers.enable(2); group.add(o)
+    this.acts = [
+      { id: 'water', say: 'Water the seed funding', at: [12.2, 0.7, -0.95], far: 1.5, wide: 1.1, also: [[13.4, 0.6, -1.5], [10.45, 0.3, 2.35]], to: { x: 11.75, z: -0.22, turn: 2.75 }, does: p => this.water(p), they: [11.6, -0.05, 0.7] },
+      { id: 'smell', say: 'Smell the flowers', at: [11.7, 0.7, 0.7], far: 1.4, wide: 0.8, also: [[12.6, 0.6, 1.2], [13.6, 0.6, 1.0]], to: { x: 11.4, z: -0.12, turn: 0.2 }, does: p => this.smell(p), they: [13.4, -0.2, 0.7] }
+    ]
+  }
+  water(p) {
+    if (this.pours > this.t) return; this.pours = this.t + 5; this.who = p; this.does(p, 'hold', 3.2, { mood: 'happy' }); this.sound(0.13, 0.4, (n, b, t) => { n.hiss(b, t + 0.4, 2.3, 0.5, 2300, 0.5, 'bandpass', 0.9); for (let i = 0; i < 12; i++) n.tone(b, 'sine', 700 + 600 * random(), t + 0.5 + i * 0.17, 0.05, 0.14, { slide: 1.4 }) })
+    for (let i = 0; i < 6; i++) this.after(1.3 + i * 0.28, () => { const x = 11.1 + random() * 1.9, z = BED[2] + (random() - 0.5) * 0.85; if (this.grown.length >= MOST - 1) for (const q of this.grown.slice(0, 2)) q.end = min(q.end, this.t); this.grown.push({ x, z, a: random() * 6, size: 0.75 + random() * 0.5, from: this.t, end: this.t + 26 + random() * 14 }); this.sound(0.07, 0.4, (n, b, t) => { n.tone(b, 'sine', 620 + i * 90, t, 0.1, 0.8, { slide: 1.6 }) }); this.burst(x, 0.9, z, { kind: 'coin', n: 2, fast: 0.4, up: 1.6, wide: 0.6, long: 0.8, size: 0.09, fall: 4 }) })
+    this.after(2.9, () => { this.say(p, this.next('grow', ['Money does grow on trees.', 'Organic growth: 12 percent.', 'Root access granted.', 'Series A. For "apple".']), { long: 3.2 }); this.body(p)?.feel('joy', 3) })
+  }
+  smell(p) {
+    if (this.sniffs > this.t) return; this.sniffs = this.t + 4.4; const a = p.you ? this.s.game.me.turn : p.turn; this.does(p, 'poke', 0.8, { mood: 'content', loop: false }); this.sound(0.09, 0.4, (n, b, t) => { for (const w of [0.1, 0.45, 0.85]) n.hiss(b, t + w, 0.2, 0.4 + w * 0.3, 1200 + w * 900, 0.8, 'bandpass', 1.7) }); this.after(0.9, () => this.body(p)?.feel('oops', 1))
+    this.after(1.5, () => { const x = p.at.x + sin(a) * 0.5, z = p.at.z + cos(a) * 0.5; this.does(p, 'complain', 0.9, { mood: 'surprised', speed: 1.8, loop: false }); this.body(p)?.hop(1.1); for (let i = 0; i < 3; i++) this.burst(x, 0.95, z + i * 0.25, { kind: 'spark', n: 24, fast: 2.2 - i * 0.4, up: 1.4, wide: 1, long: 1.7, colours: ['#ffd95a', '#ffefad', '#f3b93a'], size: 0.05, fall: 1.2, drag: 2.2 }); this.sound(0.25, 0.4, (n, b, t) => { n.tone(b, 'sawtooth', 520, t, 0.14, 0.5, { slide: 0.55 }); n.hiss(b, t + 0.05, 0.4, 0.9, 1900, 0.5, 'bandpass', 0.6) }); this.say(p, 'ACHOO!', { long: 1.6 }); this.gasp(x, 1, z, { words: ['Bless you!', 'Gesundheit!', 'Works in dev.'].sort(() => random() - 0.5), some: 2, long: 2 }) })
+    this.after(3.3, () => this.say(p, this.next('sniff', ['Allergic to production.', '200 OK.', 'It was the Java bean.']), { long: 2.6 }))
+  }
+  update(dt) {
+    super.update(dt); const { can, who: p } = this, t = 5 - (this.pours ?? -9) + this.t, on = p && t > 0.1 && t < 3.0; can.visible = !!on
+    if (on) { const a = p.you ? this.s.game.me.turn : p.turn, k = min(1, (t - 0.1) / 0.3) * min(1, (3.0 - t) / 0.25), tip = 0.85 * min(1, max(0, t - 0.35) / 0.3); can.position.set(p.at.x + sin(a) * 0.55, 0.82, p.at.z + cos(a) * 0.55); can.rotation.set(tip + 0.06 * sin(this.t * 7), a, 0); can.scale.setScalar(max(0.01, k)); if (t > 0.6 && t < 2.8) { this.drip = (this.drip ?? 0) + dt * 60; while (this.drip > 1) { this.drip--; const x = can.position.x + sin(a) * 0.42 + (random() - 0.5) * 0.12, z = can.position.z + cos(a) * 0.42 + (random() - 0.5) * 0.12; this.fly('drop', [x, 0.88, z], [x + sin(a) * 0.3, 0.44, z + cos(a) * 0.3], { high: 0.03, long: 0.26, spin: 0 }) } } }
+    if (!this.grown.length && !this.had) return; this.had = this.grown.length > 0; this.grown = this.grown.filter(q => this.t < q.end + 0.6); const o = this.coins; o.count = this.grown.length; this.grown.forEach((q, i) => { const u = this.t - q.from, k = min(1, u / 0.5), pop = k < 1 ? k * (1 + 0.5 * sin(k * PI)) : 1 + 0.06 * sin(u * 7) * max(0, 1.4 - u), end = min(1, max(0, q.end + 0.6 - this.t) / 0.6); o.setMatrixAt(i, M.compose(P.set(q.x, BED[1], q.z), Q.setFromAxisAngle(UP, q.a + 0.12 * sin(this.t * 0.9 + q.a)), S.setScalar(max(0.001, q.size * pop * end)))) }); o.instanceMatrix.needsUpdate = true
+  }
+}
+void floor; void hypot

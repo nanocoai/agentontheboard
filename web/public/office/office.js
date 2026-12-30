@@ -65,7 +65,7 @@ export class Office {
   leave() { if (this.trying) this.try(null); this.stage.market?.leave(); this.clear() }
   // once in every frame of the game, before anything else gets the keys. True: it took the key
   step(dt, input, taps) {
-    this.wait -= dt; if (this.wait <= 0) { this.wait = 0.1; const n = this.find(), o = this.near; if (n?.kind !== o?.kind || n?.id !== o?.id) { this.near = n; this.tell('near', n) } else if (n) Object.assign(o, n) } const n = this.near
+    this.wait -= dt; if (this.wait <= 0) { this.wait = 0.1; const n = this.find(), o = this.near; if (n?.kind !== o?.kind || n?.id !== o?.id || n?.say !== o?.say) { this.near = n; this.tell('near', n) } else if (n) Object.assign(o, n) } const n = this.near
     // a tap on somebody or something: that one, also when it is not the nearest
     const tap = taps.find(t => t.touch || t.button === 0); if (tap) { const hit = this.under(tap); if (hit) { this.use(hit); return true } }
     if (n && (input.hits.has('KeyE') || input.pad?.fresh(1)) && !this.stage.throws.held) { this.use(n); return true } return false

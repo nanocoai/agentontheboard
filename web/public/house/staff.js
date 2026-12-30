@@ -5,13 +5,15 @@ import { chance, hash } from '../office/plan-feed.js'
 import { joined } from '../link/who.js'
 import { MID } from '../office/plan.js'
 import { DOES, Staff, wrap } from '../office/staff.js'
-import { RISE } from './plan.js'
+import { Aside } from './aside.js'
+import { RISE, standable } from './plan.js'
 import { LINE, OUT, Ways } from './ways.js'
 const { abs, atan2, exp, floor, hypot, max, min, PI } = Math, clamp = (x, a, b) => max(a, min(b, x))
 // how much each place is liked in a break, and what one does there
-const LIKED = { coffee: 3.6, sofa: 3, chair: 2.2, window: 2.6, board: 0.8, books: 1.4, rail: 1, stand: 0.8, watch: 1, bag: 2, meet: 1.6, table: 1.4, read: 2, eat: 2.4, play: 0.7, edge: 2.2, lounge: 2.8, float: 3.4, bar: 2.2, steps: 1.2, film: 3.6, corn: 2, cookie: 1.8, machine: 3, whack: 2, collector: 2.6, dance: 2.8, hockey: 2.4, pit: 3.2, lunch: 3.4, cook: 1.6, soup: 1.4, fridge: 1.6, menu: 1.2 }
+const LIKED = { coffee: 3.6, sofa: 3, chair: 2.2, window: 2.6, board: 0.8, books: 1.4, rail: 1, stand: 0.8, watch: 1, bag: 2, meet: 1.6, table: 1.4, read: 2, eat: 2.4, play: 0.7, edge: 2.2, lounge: 2.8, float: 3.4, bar: 2.2, steps: 1.2, film: 3.6, corn: 2, cookie: 1.8, machine: 3, whack: 2, collector: 2.6, dance: 2.8, hockey: 2.4, pit: 3.2, lunch: 3.4, cook: 1.6, soup: 1.4, fridge: 1.6, menu: 1.2, koi: 2.2, wade: 2.6, grass: 2.4, ball: 3, keeper: 3, warm: 1.6, slides: 1.8 }
 const DOING = { sip: ['sip', 0.8, ['content', 'happy']], sit: ['sit', 0.7, ['content', 'happy', 'neutral', 'wonder']], idle: ['idle', 1, ['wonder', 'content', 'happy']], talk: ['talk', 0.85, ['happy', 'excited', 'wonder', 'neutral']], cheer: ['cheer', 0.8, ['joy', 'excited']], pong: ['pong', 1, ['excited', 'joy']], dance: ['dance', 1, ['joy', 'excited', 'happy']], type: ['type', 1, DOES.type[2]] }
 const BREAK = 170_000 // about how long somebody stays at one place in a break
+const seatIn = q => !!q && (!!q.sit || q.desk !== undefined) && !q.lie // does one sit there?
 const LOOK = 0.4 // where the eye is, as seen from the middle of a floor: people who talk turn a little to it
 export class Crew extends Staff {
   paths() { return new Ways(this.tower) }
@@ -56,15 +58,27 @@ export class Crew extends Staff {
   aim(p, first = false) { if (p.come && !p.goal && !p.at.lengthSq()) { const t = performance.now(), n = this.nth = t - (this.last ?? -1e9) < 1500 ? this.nth + 1 : 0, [x, z] = LINE[n % LINE.length]; this.last = t; p.late = n * 1.3; p.at.set(OUT[0] + x, 0, OUT[1] + z); p.floor = 0 } super.aim(p, first) }
   put(p) { p.lift = undefined; super.put(p) }
   send(p) {
-    const g = p.goal, { at } = this.spot(g), { place, hurry = 1 } = g, to = { floor: place.floor, x: at.x, z: at.z, place }; if (p.trip?.change(to, hurry)) return this.off(p)
-    this.stop(p); p.trip = this.ways.go({ floor: clamp(Math.round(p.floor), 0, this.tower.floors), x: clamp(p.at.x, -9.6, 14.6), z: clamp(p.at.z, -6.6, 9.4), place: p.place }, to, { hurry }); p.lift = undefined; this.off(p)
+    const g = p.goal, { at, turn, q } = this.spot(g), { place, hurry = 1 } = g, to = { floor: place.floor, x: at.x, z: at.z, place, ...(seatIn(q) && { y: at.y, seat: { x: at.x, z: at.z, turn } }) }; if (p.trip?.change(to, hurry)) return this.off(p)
+    const { seat } = p, sat = seat && hypot(seat.x - p.at.x, seat.z - p.at.z) < 0.1 ? { y: p.at.y, seat } : null
+    this.stop(p); p.trip = this.ways.go({ floor: clamp(Math.round(p.floor), 0, this.tower.floors), x: clamp(p.at.x, -9.6, 14.6), z: clamp(p.at.z, -6.6, 9.4), place: p.place, ...sat }, to, { hurry }); p.lift = undefined; this.off(p)
   }
+  // where they sit now: they get up again to the free side of it
+  settle(p) { super.settle(p); p.seat = seatIn(p.spot) ? { x: p.at.x, z: p.at.z, turn: p.turn } : null; p.dodge?.rest(9) }
   off(p) { const g = p.goal; p.sits = p.walks = false; p.spot = null; p.base = null; p.give = null; delete p.lean; p.mood = g.way ?? (g.visit ? 'excited' : 'happy'); p.robot?.feel(p.mood); this.trips.add(p); this.moves(p, p.trip.how) }
-  moves(p, how) { const t = p.trip; p.how = how; const walks = how === 'walk'; p.clip = walks ? 'walk' : how === 'glide' ? 'sit' : 'idle'; p.speed = walks ? clamp((t.pace ?? 1.7) / 1.75, 0.6, 2.2) : 1; p.robot?.play(p.clip, { speed: p.speed, fade: 0.16 }) }
+  moves(p, how) { const t = p.trip; p.how = how; const walks = how === 'walk'; p.clip = walks ? 'walk' : how === 'glide' ? 'sit' : 'idle'; if (how === 'hop') p.robot?.hop?.(0.5); p.speed = walks ? clamp((t.pace ?? 1.7) / 1.75, 0.6, 2.2) : 1; p.robot?.play(p.clip, { speed: p.speed, fade: 0.16 }) }
   travel(p, dt) {
     if (p.late > 0) { p.late -= dt; if (p.how !== 'wait') this.moves(p, 'wait'); return } // (one after the other)
-    const t = p.trip; t.step(dt); p.at.copy(t.at); if (t.turn !== null) p.turn = t.turn; if (t.how !== p.how) this.moves(p, t.how); const up = t.how === 'lift'; p.lift = up || t.leg === 'in' || t.leg === 'out' ? t.floor : undefined; if (up) this.hall(p); else this.within(p, t.place); p.floor = up ? Math.round(t.floor) : t.floor
+    const t = p.trip, a = this.beware(p, t, dt); t.step(dt * a.slow); p.at.copy(t.at); p.at.x += a.x; p.at.z += a.z; if (t.turn !== null) p.turn = t.turn; const how = t.how === 'walk' && a.slow < 0.2 ? 'wait' : t.how; if (how !== p.how) this.moves(p, how); const up = t.how === 'lift'; p.lift = up || t.leg === 'in' || t.leg === 'out' ? t.floor : undefined; if (up) this.hall(p); else this.within(p, t.place); p.floor = up ? Math.round(t.floor) : t.floor
     if (t.waited > 16) { this.put(p); return } if (!t.over) return; this.trips.delete(p); p.trip = null; p.lift = undefined; this.within(p, p.goal.place); this.settle(p)
+  }
+  // Whoever walks goes round those who stand or walk there, and round me (aside.js). On floors that nobody sees they need not
+  beware(p, t, dt) {
+    const a = p.dodge ??= new Aside(), f = Math.round(p.floor), w = t.trip; if (!['there', 'last'].includes(t.leg) || !w || t.turn === null || !this.tower.looks?.[f]) return a.rest(dt)
+    const map = this.ways.map(this.tower.byFloor[f][0]); return a.step(dt, w.at, t.turn, w.long - w.s, this.crowd_(f, p), (x, z) => standable(map, x, z))
+  }
+  // who is in the way on floor f just now, but for p: whoever stands or walks there, or sits where one can walk (at the edge of the pool)
+  crowd_(f, p) {
+    const all = this.stands ??= new Map(), map = this.ways.map(this.tower.byFloor[f][0]); let l = all.get(f); if (!l) all.set(f, l = this.people.all.filter(o => !o.pet && (!o.sits || standable(map, o.at.x, o.at.z)) && o.lift === undefined && !o.spot?.lie && !o.fly && Math.round(o.floor) === f).map(o => o.at)); return l.filter(at => at !== p?.at)
   }
   // somebody who walks about with their own keys, on their own screen
   follow(p, dt) {
@@ -74,7 +88,10 @@ export class Crew extends Staff {
     const v = hypot(p.at.x - x0, p.at.z - z0) / max(dt, 1e-3), clip = r.do === 'stand' && v > 0.7 ? 'walk' : r.do === 'sit' && r.n === 2 ? 'type' : ({ walk: 'walk', run: 'walk', sit: 'sit', wave: 'wave', dance: 'dance', laugh: 'cheer', smack: 'smack', point: 'talk' })[r.do] ?? 'idle', speed = clip === 'walk' ? (r.do === 'run' ? 2.2 : 1.35) : 1; p.sits = r.do === 'sit'; if (clip !== p.clip || abs(speed - p.speed) > 0.3) { p.clip = clip; p.speed = speed; p.robot?.play(clip, { speed, fade: 0.15 }) }
     if (r.fresh) { r.fresh = false; p.mood = { wave: 'joy', dance: 'excited', laugh: 'joy', sleep: 'asleep' }[r.do] ?? 'happy'; p.robot?.feel(p.mood) }
   }
-  update(dt) { this.tower.cabin.step(dt); super.update(dt); this.chairs_() }
+  update(dt) {
+    this.tower.cabin.step(dt); this.stands?.clear(); super.update(dt); this.chairs_()
+    const { mine } = this.people, me = this.stage.game?.me; if (mine?.held_ !== undefined && me && !['sit', 'path', 'trip'].includes(me.mode)) this.leave(mine) // (my seat is free again)
+  }
   // the furniture knows who sits on it, and a screen is on while somebody works at it
   chairs_() {
     const { tower, plan, by } = this, me = this.link.me, mine = this.stage.game?.me; for (const f of tower.seen ?? []) { const l = plan.floors[f]; if (!l) continue; l.seats.forEach((id, i) => { if (!id) { tower.desk(f, i, 0, 0); return } const own = id === me, p = by.get(id), there = own ? mine?.chair?.how === 'type' && (mine.mode === 'sit' || mine.mode === 'path') : p && !p.trip && !p.remote && p.goal?.i === i && p.goal.place?.floor === f, works = own ? there : p?.state === 'working'; tower.desk(f, i, works ? 1 + (f * 5 + i * 3) % 8 : 0, this.stage.desk?.chair(f, i) ? 2 : there ? 1 : 0) }) }

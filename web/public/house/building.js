@@ -7,10 +7,9 @@ import { attribute, cameraPosition, cross, float, normalize, positionGeometry, p
 import { uniform } from '../engine/uniform.js'
 import { MID } from '../office/plan.js'
 import { Cabin } from './cabin.js'
-import { hallOf } from './halls.js'
 import { House } from './house.js'
 import { STYLES } from './styles.js'
-import { PER, RISE, SIT, seatAt, spotsFor } from './plan.js'
+import { PER, RISE, SIT, landOf, seatAt, spotsFor } from './plan.js'
 const { PI, max } = Math, HALF = PI / 2, deep = s => ({ ...s, z: s.z + MID })
 // a place where one sits is as high as its seat, less what a robot has under itself anyway
 const spot = s => deep({ ...s, y: (s.y ?? 0) + (s.sit ? s.sit - SIT : 0), high: s.sit ?? 0, sit: !!s.sit })
@@ -28,7 +27,7 @@ export class Building extends House {
   }
   // floor f as a place; p: what plan.js says of it, null: the roof. hall: nobody has a desk there
   place(p, f) {
-    const kind = p?.way ?? 'roof', hall = p?.kind === 'hall', data = new Float32Array(16); data[8] = PI; data[2] = f * RISE; this.kinds[kind] ??= { info: { spots: [...p && !hall ? desks() : [], ...spotsFor(kind).map(spot)], hard: [], props: [], ground: p ? hallOf(kind)?.ground ?? null : () => 0.04 } }
+    const kind = p?.way ?? 'roof', hall = p?.kind === 'hall', data = new Float32Array(16); data[8] = PI; data[2] = f * RISE; this.kinds[kind] ??= { info: { spots: [...p && !hall ? desks() : [], ...spotsFor(kind).map(spot)], hard: [], props: [], ground: p ? landOf(kind).ground ?? null : () => 0.04 } }
     return { id: f, kind, hall, like: STYLES[kind]?.like ?? kind, floor: f, A: HALF, data, room: { kind, name: p?.name ?? 'Roof Garden', size: 12, from: 0, people: 0 } }
   }
   /** The corner to dress up is on every floor of a team: the nearest one from floor f down. */
