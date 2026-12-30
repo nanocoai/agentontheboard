@@ -2,5 +2,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { paintAll } from './print.js'
 await document.fonts.ready; const c = paintAll(); document.body.append(c)
-c.toBlob(async b => { await fetch('/house-light/prints.webp', { method: 'PUT', body: b }); globalThis.done = b.size }, 'image/webp', 0.9)
+c.toBlob(async b => { await fetch('/house-light/prints.webp', { method: 'PUT', body: b }); globalThis.done = b.size }, 'image/webp', 0.68)
 </script>

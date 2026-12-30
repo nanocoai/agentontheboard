@@ -15,6 +15,8 @@ import { themeOf, worldOf, worldProblem, classEarn, classLevels, THEME_PRESET, t
 import { feedLayout, layoutWorld, type LayoutRef, type LayoutWing } from './world-layout.ts';
 import { sportPreset, sportProblem, type SportRules } from './activity/sport.ts';
 import { DIRECTION, ONE_LINE_PATTERN, fitsOneLine, oneLineName } from './one-line.ts';
+import { putGithubNames, type GithubName } from './github-names.ts';
+import { putTeams, teamsOf } from './teams.ts';
 
 export const SPEC = 'agent-office-feed/0.1';
 export const SERVER_VERSION = '0.1.0';
@@ -138,6 +140,9 @@ export interface OfficeSection {
   packs?: PackConfig[];
   currency?: { name?: string; symbol?: string };
   features?: Record<string, boolean>;
+  /** Theme office: whether people choose how they and their agents look (looks/looks.ts), and whether with a 3D model of
+   *  their own. Both are on unless this says false. */
+  looks?: { on?: boolean; logos?: boolean; models?: boolean };
   links?: Record<string, string>;
 }
 export interface ServerSection { port?: number; host?: string; data_dir?: string; public_url?: string; cors_origins?: string[]; trust_proxy?: boolean; client_ip_header?: string; proxy_hops?: number; download_url?: string;
@@ -245,6 +250,16 @@ export interface CatalogItem {
   /** The worlds it is for (office, soccer, padel); without it, every world (shop-themes.ts). */
   themes?: string[];
 }
+/** A room of one's own (homes.ts; spec/docs/homes.md): its sizes (wide and deep in metres, and how many things it holds),
+ *  its walls and floors, which cost nothing, and what one can put in it (big: quarter metres). */
+export interface HomeSize { id: string; name: string; about?: string; price: number; level_min?: number; wide: number; deep: number; things: number }
+export interface HomeStyle { id: string; name: string; level_min?: number }
+export interface HomeThing extends CatalogItem { about?: string; group: string; big: [wide: number, deep: number]; on?: 'wall' | 'flat' | 'small' }
+/** A thing where it stands: its id, x and z in quarter metres from the back left corner to its middle, its turn in eighths. */
+export type HomePut = [item: string, x: number, z: number, turn: number];
+/** readme: what a new doormat says. start: what stands in a new room. left_out: the furniture that is not in this office,
+ *  as its shop has something else with that id (buildCatalog). */
+export interface HomesCatalog { readme: string; sizes: HomeSize[]; walls: HomeStyle[]; floors: HomeStyle[]; start: HomePut[]; things: HomeThing[]; left_out?: string[] }
 export interface CardConfig { id: string; name?: string; season: number; number?: string; price: number; item?: string; level_min?: number; themes?: string[] }
 export interface Catalog {
   /** themes: the worlds where this tab comes first. */
@@ -269,6 +284,7 @@ export interface Catalog {
   replies?: { max_chars?: number; per_minute?: number };
   /** Ask why: questions a person may ask about their own score (default 300 characters, 5 a day). */
   asks?: { max_chars?: number; per_day?: number };
+  homes: HomesCatalog;
 }
 
 export interface OfficeConfig {
@@ -290,6 +306,8 @@ export interface OfficeConfig {
   /** Balances carried over from an earlier system, as of `at`. Credits, penalties and weekly gifts before `at` are in them. */
   opening?: OpeningConfig;
   /** Where the config came from (for relative paths and the admin page's write-back). */
+  /** People's GitHub names as they were told, by person id (github-names.ts): their identities have them already. */
+  github_names?: Record<string, GithubName>;
   path: string;
   dir: string;
   overridesPath: string;
@@ -308,8 +326,9 @@ export interface Overrides {
   rules?: Record<string, unknown>;
   /** Extra people added on the admin page. */
   people?: PersonConfig[];
-  /** The office's name, time zone and work hours, as changed on the admin page (over office.yaml's). */
-  office?: { name?: string; timezone?: string; work_hours?: WorkHours; max_players?: number | null };
+  /** The office's name, time zone, work hours and what people choose of their looks, as changed on the admin page (over
+   *  office.yaml's). */
+  office?: { name?: string; timezone?: string; work_hours?: WorkHours; max_players?: number | null; looks?: { logos?: boolean; models?: boolean } };
   /** The admins, as set on the admin page (in place of office.yaml's list). */
   admins?: string[];
   /** auth github: whether a member who is nobody yet joins at their first sign-in (over auth.github.add_members). */
@@ -320,6 +339,14 @@ export interface Overrides {
   /** The ids of people removed on the admin page (board/agent-ids.ts), and nothing else of them: each id stays
    *  taken, so that nobody new gets it, and with it what the person left. */
   removed_people?: string[];
+  /** GitHub's messages (a source of type github-hook): whether they are taken (over the source's `enabled`), whether
+   *  everybody here may read the titles of private repositories, and the label of a customer fix. */
+  github?: { on?: boolean; private_titles?: boolean; fix_label?: string };
+  /** People's GitHub names as the place that keeps the office's people told them, by person id (github-names.ts). */
+  github_names?: Record<string, GithubName>;
+  /** The office's teams (in place of office.layout.wings), and who is in which, by person id ('': in none): teams.ts. */
+  teams?: LayoutWing[];
+  team_of?: Record<string, string>;
 }
 export interface RemovedAgent { id: string; owner?: string }
 
@@ -419,10 +446,16 @@ function buildCatalog(shop: Record<string, unknown> | undefined, dir: string, bl
     for (const it of items) byId.set(it.id, { ...(byId.get(it.id) || {}), ...it });
     cat.items = [...byId.values()];
   }
-  if (Array.isArray(remove)) cat.items = cat.items.filter((x) => !remove.includes(x.id));
-  if (isObj(prices)) for (const it of cat.items) if (typeof prices[it.id] === 'number') it.price = prices[it.id];
-  const bad = [...themeProblems(cat), ...catalogNameProblems(cat, blocks)];
+  if (Array.isArray(remove)) { cat.items = cat.items.filter((x) => !remove.includes(x.id)); cat.homes.things = cat.homes.things.filter((x) => !remove.includes(x.id)); cat.homes.start = cat.homes.start.filter(([id]) => !remove.includes(id)); }
+  const inShop = new Set([...(cat.items || []), ...(cat.collectibles?.cards || [])].map((x) => x.id));
+  if (isObj(prices)) for (const it of [...cat.items, ...cat.homes.things, ...cat.homes.sizes.filter((s) => !inShop.has(s.id))]) if (typeof prices[it.id] === 'number') it.price = prices[it.id];
+  const bad = [...themeProblems(cat), ...homesProblems(cat.homes), ...catalogNameProblems(cat, blocks)];
   if (bad.length) throw new ConfigError(`the shop's catalogue is not valid:\n  ${bad.join('\n  ')}`);
+  // What somebody owns is one list of ids. An office may have had its own `duck` for years: that one stays what it is, and
+  // the furniture of this name is not in this office, nor in its new rooms. (A size is not in that list: it may have any id.)
+  const H = cat.homes, here = (id: string): boolean => !inShop.has(id);
+  H.left_out = H.things.map((t) => t.id).filter((id) => !here(id));
+  if (H.left_out.length) { H.things = H.things.filter((t) => here(t.id)); H.start = H.start.filter(([id]) => here(id)); }
   return cat;
 }
 
@@ -438,8 +471,38 @@ function catalogNameProblems(cat: Catalog, blocks: ReadonlySet<string>): string[
   for (const u of cat.upgrades || []) check(`upgrade ${u.id}: its name`, u.name);
   check('collectibles: their name', cat.collectibles?.name);
   for (const c of cat.collectibles?.cards || []) check(`card ${c.id}: its name`, c.name);
+  const H = cat.homes;
+  check('homes: their readme', H.readme);
+  for (const x of [...H.sizes, ...H.things]) { check(`${x.id}: its name`, x.name); check(`${x.id}: its about`, x.about); }
+  for (const x of [...H.walls, ...H.floors]) check(`${x.id}: its name`, x.name);
   return out;
 }
+
+/** What is wrong with the rooms of one's own in a catalogue (office.yaml may have a list of its own): the numbers that
+ *  the rules and the page count with, and a new room that would not pass its own rules. */
+function homesProblems(H: HomesCatalog): string[] {
+  const out: string[] = [], whole = (v: unknown, least: number, most: number): boolean => Number.isInteger(v) && Number(v) >= least && Number(v) <= most;
+  const lists = { sizes: H?.sizes, walls: H?.walls, floors: H?.floors, start: H?.start, things: H?.things };
+  for (const [k, l] of Object.entries(lists)) if (!Array.isArray(l) || (!l.length && k !== 'start' && k !== 'things')) out.push(`homes.${k} is a list`);
+  if (typeof H?.readme !== 'string') out.push('homes.readme is a line of text');
+  if (out.length) return out;
+  for (const l of [H.sizes, H.walls, H.floors, H.things]) if (new Set(l.map((x) => x.id)).size !== l.length) out.push('homes: an id is there twice in one list');
+  for (const s of H.sizes) {
+    if (!whole(s.wide, 2, 40) || !whole(s.deep, 2, 40)) out.push(`homes: ${s.id} is 2 to 40 metres wide and deep`);
+    if (!whole(s.things, 1, HOME_MOST)) out.push(`homes: ${s.id} holds 1 to ${HOME_MOST} things`);
+    if (!whole(s.price, 0, 1_000_000)) out.push(`homes: the price of ${s.id} is a whole number`);
+  }
+  for (const t of H.things) {
+    if (!whole(t.price, 0, 1_000_000)) out.push(`homes: the price of ${t.id} is a whole number`);
+    if (!Array.isArray(t.big) || t.big.length !== 2 || !t.big.every((n) => whole(n, 1, 160))) out.push(`homes: big of ${t.id} is [wide, deep] in quarter metres`);
+  }
+  const { wide = 0, deep = 0, things = 0 } = H.sizes[0], free = new Set(H.things.filter((t) => t.free).map((t) => t.id));
+  if (H.start.length > things) out.push(`homes.start: ${H.sizes[0].id} holds ${things} things`);
+  for (const p of H.start) if (!Array.isArray(p) || !free.has(p[0]) || !whole(p[1], 0, wide * 4) || !whole(p[2], 0, deep * 4) || !whole(p[3], 0, 7)) out.push(`homes.start: ${JSON.stringify(p)} is not [a free thing, x, z, turn] inside ${H.sizes[0].id}`);
+  return out;
+}
+/** The most things that any room holds: an action with one must stay small, and so must the feed. */
+const HOME_MOST = 200;
 
 export class ConfigError extends Error {}
 
@@ -486,6 +549,12 @@ function oneLineNames(p: PersonConfig): PersonConfig {
   return name === null && !avatar ? p : { ...p, ...(name !== null ? { name } : {}), ...(avatar ? { avatar } : {}) };
 }
 
+/** A source of GitHub's messages with the admin page's settings over office.yaml's. */
+function withGithub(s: SourceConfig, g: NonNullable<Overrides['github']>): SourceConfig {
+  const options = { ...s.options, ...(typeof g.private_titles === 'boolean' ? { private_titles: g.private_titles } : {}), ...(typeof g.fix_label === 'string' ? { fix_label: g.fix_label || null } : {}) };
+  return { ...s, options, ...(typeof g.on === 'boolean' ? { enabled: g.on } : {}) };
+}
+
 /** The config from a document that fits the schema and the overrides. */
 function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<string>): OfficeConfig {
   const { dir } = origin;
@@ -505,6 +574,9 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<s
     }
     p.identities = cur;
   }
+  putGithubNames(people, ov.github_names);
+  const teams = teamsOf(ov, r.office.layout?.wings);
+  putTeams(people, ov, teams);
   // the world: its theme picks the layout and the rules preset unless office.yaml names them (world.ts)
   const oo = isObj(ov.office) ? ov.office : {};
   const world = worldOf(r.office, r.world, oo.max_players);
@@ -517,18 +589,21 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<s
   // the admin page's settings win over office.yaml's (office.id stays: it names the office's data)
   const wh = (isObj(oo.work_hours) ? oo.work_hours : null) || r.office.work_hours || { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' };
   const { theme: _theme, ...rawOffice } = r.office as Record<string, unknown>;
-  const look = themeOf(r.office.theme).look, ovName = oneLineName(oo.name);
+  const look = themeOf(r.office.theme).look, ovName = oneLineName(oo.name), ovLooks = (['logos', 'models'] as const).flatMap((k) => (isObj(oo.looks) && typeof oo.looks[k] === 'boolean' ? [[k, oo.looks[k]]] : []));
   const office: OfficeSection = { ...(rawOffice as unknown as OfficeSection), ...(look ? { theme: look } : {}), layout: feedLayout(world.theme, r.office.layout, (ref) => layoutWorld(ref, r.office.packs, dir)),
-    ...(ovName ? { name: ovName } : {}), timezone: (typeof oo.timezone === 'string' && oo.timezone) || r.office.timezone || 'UTC', work_hours: wh };
+    ...(ovName ? { name: ovName } : {}), timezone: (typeof oo.timezone === 'string' && oo.timezone) || r.office.timezone || 'UTC', work_hours: wh,
+    ...(ovLooks.length ? { looks: { ...r.office.looks, ...Object.fromEntries(ovLooks) } } : {}) };
   // the admin page's list of admins, without anyone who is no longer in the office (none left: office.yaml's list)
   const ovAdmins = (Array.isArray(ov.admins) ? ov.admins : []).map(String).filter((id) => people.some((p) => p.id === id));
   let auth: AuthConfig = r.auth || { type: 'none' };
+  // GitHub's messages: the admin page turns them on, and says what of them everybody sees (connectors/github-hook.ts)
+  const sources: SourceConfig[] = (r.sources || []).map((s: SourceConfig) => (s.type === 'github-hook' && isObj(ov.github) ? withGithub(s, ov.github) : s));
   if (auth.type === 'github' && auth.github && typeof ov.add_members === 'boolean') auth = { ...auth, github: { ...auth.github, add_members: ov.add_members } };
   const cfg: OfficeConfig = {
     office,
     world,
     people,
-    sources: r.sources || [],
+    sources,
     rules,
     shop: catalogForTheme(buildCatalog(r.shop, dir, blocks), world.theme),
     auth,
@@ -538,6 +613,7 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<s
     whats_new: r.whats_new || [],
     demo: r.demo,
     opening: r.opening,
+    github_names: ov.github_names,
     path: origin.path,
     dir,
     overridesPath: origin.overridesPath,
@@ -558,7 +634,8 @@ function merged(raw: unknown, ov: Overrides, origin: ConfigOrigin, blocks: Set<s
   if (office.features?.board !== false && !cfg.sources.some((s) => s.type === 'board')) {
     cfg.sources = [...cfg.sources, { id: cfg.sources.some((s) => s.id === 'board') ? 'office-board' : 'board', type: 'board', privacy: 'members' }];
   }
-  checkConfig(cfg, Array.isArray(r.office.layout?.wings) ? r.office.layout.wings : [], blocks);
+  if (world.theme === 'office' && Array.isArray(ov.teams)) office.layout = { ...office.layout, wings: teams };
+  checkConfig(cfg, teams, blocks);
   cfg.hash = createHash('sha256').update(JSON.stringify({ ...cfg, path: undefined, dir: undefined, overridesPath: undefined })).digest('hex').slice(0, 16);
   return cfg;
 }

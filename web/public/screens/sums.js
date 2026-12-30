@@ -118,7 +118,8 @@ export function grouped(l, within = 90_000) {
 }
 
 // what happened while nobody could see it, in one line
-export const missed = (many, xp, { away = true, tank = true } = {}) => `${away ? 'While you were away' : 'In the meantime'}: ${count(many, 'thing')} happened${xp > 0 ? `, +${num(xp)} ${tank ? 'for the tank' : xp === 1 ? 'point' : 'points'}` : ''}.`
+// tank: what the points are for, when the office counts them together
+export const missed = (many, xp, { away = true, tank = 'for the tank' } = {}) => `${away ? 'While you were away' : 'In the meantime'}: ${count(many, 'thing')} happened${xp > 0 ? `, +${num(xp)} ${tank ? tank === true ? 'for the tank' : tank : xp === 1 ? 'point' : 'points'}` : ''}.`
 
 // ---- the flight
 // who put how much in, most first, and the rest of a big team as one (also those whom the office does not name): [{ id, fuel, share }]

@@ -10,7 +10,7 @@ import { WORLD_LIMITS, chunks, marks, type SqlDriver, type SqlValue } from './db
 import { log, errMsg } from './log.ts';
 import type { LedgerEntry, NormalizedEvent, StoredEvent, WaitRecord } from './types.ts';
 
-export const SECTIONS = ['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight', 'tasks'] as const;
+export const SECTIONS = ['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight', 'tasks', 'homes'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 const SCHEMA = `
@@ -83,11 +83,29 @@ CREATE TABLE IF NOT EXISTS agent_tokens (
   last_used_at TEXT, revoked_at TEXT, revoked_by TEXT
 );
 CREATE INDEX IF NOT EXISTS agent_tokens_agent ON agent_tokens(agent);
+-- a room of one's own (homes.ts): what stands in it as JSON, whose room it is a fork of; and who starred whose
+CREATE TABLE IF NOT EXISTS homes (
+  person TEXT PRIMARY KEY, size TEXT NOT NULL, since TEXT NOT NULL, at TEXT NOT NULL, wall TEXT NOT NULL, floor TEXT NOT NULL, readme TEXT NOT NULL, things TEXT NOT NULL, from_p TEXT
+);
+CREATE INDEX IF NOT EXISTS homes_from ON homes(from_p);
+CREATE TABLE IF NOT EXISTS home_stars (person TEXT NOT NULL, home TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (person, home));
+CREATE INDEX IF NOT EXISTS home_stars_home ON home_stars(home);
+-- how somebody looks (looks/looks.ts), as JSON; and the files that looks name (a logo, a 3D model): what each is and for
+-- whom it counts. Their bytes are in the runtime's store of files (runtime.ts FileStore)
+CREATE TABLE IF NOT EXISTS looks (person TEXT PRIMARY KEY, look TEXT NOT NULL, at TEXT NOT NULL, by_person TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, type TEXT NOT NULL, size INTEGER NOT NULL, person TEXT NOT NULL, at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS files_person ON files(person, at);
+CREATE INDEX IF NOT EXISTS files_at ON files(at);
 `;
 
 /** Columns added after their table was first made: an older office file gets them when it opens (addColumns). */
 const ADDED: Array<[table: string, column: string, type: string]> = [['news', 'horizon', 'TEXT'], ['match_reports', 'mode', 'TEXT'], ['owes', 'pr_event', 'TEXT'],
   ['oauth_families', 'ghid', 'INTEGER NOT NULL DEFAULT 0']];
+
+/** How many names that nobody in the office has are kept of one source, for the admin's list (sawIdentity). */
+export const MOST_SEEN = 1000;
+/** How often delivery ids past their time are cleared away (firstDelivery). */
+const SWEEP_MS = 60_000;
 
 /** A thread on the office's board: its start (Markdown) and state. `ask`: person ids it asks. */
 export interface BoardThreadRow { id: string; author: string; title: string; body: string; ask: string[]; state: 'open' | 'resolved'; created_at: string; updated_at: string; resolved_at: string | null; resolved_by: string | null; replies: number }
@@ -277,10 +295,12 @@ export class Store {
   }
 
   // ---- webhook deliveries (a delivery id is taken once while its signature window lasts) ----
-  /** Records a delivery id of a source. False when the source sent that id before. Forgets ids past their `until`. */
+  private sweptAt = -Infinity;
+  /** Records a delivery id of a source. False when the source sent that id before. An id past its `until` counts as new;
+   *  such ids are cleared away once a minute, as that reads the whole table. */
   firstDelivery(source: string, id: string, until: number, now: number): boolean {
-    this.run('DELETE FROM deliveries WHERE until < ?', now);
-    return Number(this.run('INSERT OR IGNORE INTO deliveries (source, id, until) VALUES (?, ?, ?)', source, id, until).changes) > 0;
+    if (Math.abs(now - this.sweptAt) > SWEEP_MS) { this.sweptAt = now; this.run('DELETE FROM deliveries WHERE until < ?', now); }
+    return Number(this.run('INSERT INTO deliveries (source, id, until) VALUES (?, ?, ?) ON CONFLICT(source, id) DO UPDATE SET until = excluded.until WHERE deliveries.until < ?', source, id, until, now).changes) > 0;
   }
 
   // ---- change log (cursors) ----
@@ -294,10 +314,17 @@ export class Store {
     }
     return v || this.version();
   }
-  changesSince(version: number): { sections: Set<string>; oldest: number } {
-    const rows = this.all('SELECT DISTINCT section FROM changes WHERE version > ?', version);
+  /** The sections that changed after a version; `parts`: those of which only some entries did (each change of them had a
+   *  ref), with these. */
+  changesSince(version: number): { sections: Set<string>; parts: Map<string, Set<string>>; oldest: number } {
+    const sections = new Set<string>(), parts = new Map<string, Set<string>>();
+    for (const r of this.all('SELECT DISTINCT section, ref FROM changes WHERE version > ?', version)) {
+      const s = String(r.section);
+      if (r.ref === null) sections.add(s); else parts.set(s, (parts.get(s) ?? new Set()).add(String(r.ref)));
+    }
+    for (const s of sections) parts.delete(s);
     const oldest = Number(this.get('SELECT MIN(version) AS v FROM changes')?.v || 0);
-    return { sections: new Set(rows.map((r) => String(r.section))), oldest };
+    return { sections, parts, oldest };
   }
   pruneChanges(keep: number): void { const v = this.version(); if (v > keep) this.run('DELETE FROM changes WHERE version <= ?', v - keep); }
 
@@ -415,10 +442,20 @@ export class Store {
   dropRawBefore(source: string, at: string): void { this.run('DELETE FROM raw_items WHERE source = ? AND updated_at < ?', source, at); }
 
   // ---- identities ----
+  /** The sources whose list of names is full, and until when nobody needs to look again (ms). */
+  private fullOfNames = new Map<string, number>();
+  /** Writes down a name that nobody in the office has. A source keeps MOST_SEEN of them. One more takes the place of those
+   *  that were not seen for the longest, but of none from the last day: somebody who sends made-up names fills the list
+   *  once a day, and the names of the other sources stay. */
   sawIdentity(identity: string, source: string, sample: string | null): void {
-    const now = new Date().toISOString();
-    this.run(`INSERT INTO identities_seen (identity, source, first_seen, last_seen, count, sample) VALUES (?,?,?,?,1,?)
-      ON CONFLICT(identity) DO UPDATE SET last_seen=excluded.last_seen, count=count+1, sample=COALESCE(excluded.sample, sample)`, identity, source, now, now, sample);
+    const t = Date.now(), now = new Date(t).toISOString();
+    if (Number(this.run('UPDATE identities_seen SET last_seen = ?, count = count + 1, sample = COALESCE(?, sample) WHERE identity = ?', now, sample, identity).changes)) return;
+    if (t < (this.fullOfNames.get(source) ?? 0)) return;
+    if (Number(this.get('SELECT COUNT(*) AS n FROM identities_seen WHERE source = ?', source)?.n) >= MOST_SEEN) {
+      const old = this.run('DELETE FROM identities_seen WHERE identity IN (SELECT identity FROM identities_seen WHERE source = ? AND last_seen < ? ORDER BY last_seen LIMIT ?)', source, new Date(t - 86_400_000).toISOString(), MOST_SEEN / 10);
+      if (!Number(old.changes)) { this.fullOfNames.set(source, t + 600_000); return; }
+    }
+    this.run('INSERT INTO identities_seen (identity, source, first_seen, last_seen, count, sample) VALUES (?,?,?,?,1,?)', identity, source, now, now, sample);
   }
   identitiesSeen(): Array<{ identity: string; source: string; first_seen: string; last_seen: string; count: number; sample: string | null }> {
     return this.all('SELECT * FROM identities_seen ORDER BY count DESC').map((r) => ({ identity: String(r.identity), source: String(r.source), first_seen: String(r.first_seen), last_seen: String(r.last_seen), count: Number(r.count), sample: (r.sample as string) ?? null }));

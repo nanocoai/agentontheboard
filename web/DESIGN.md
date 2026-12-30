@@ -34,7 +34,7 @@ Rules that never bend:
   clearly staff: no name pill, never in a list of people.
 - **The server decides** (coins, points, who may do what). The page shows what it said, and says it in its words when it says no.
 - An office with one person and an office with 1,500 both look good. The plan of the house and of the Tower is made from the feed.
-- Works with mouse, keys, touch and a controller; on phones; with WebGPU and with WebGL 2.
+- Works with mouse, keys, touch and a controller; on phones; with WebGPU and with WebGL 2 (Firefox: always WebGL 2, `engine/load.js`).
 - 60 pictures a second on a normal laptop; no shimmer; faces that one sees.
 
 ## The two looks
@@ -71,6 +71,7 @@ made by `tools/skin-phone.mjs`. `assets/robots/club.bin` holds the robots and th
 | `public/link/` | the line to the office (`link.js`), what waits for me (`waits.js`) |
 | `public/engine/` | light, picture, robots, hands (mouse, keys, touch, controller), sound; nothing in it knows the office |
 | `public/house/` | the house: see its own chapter |
+| `public/home/`, `public/screens/home.js`, `tools/home/`, `public/assets/home/` | the rooms of one's own: see their own chapter |
 | `public/office/main.js` | puts the Tower together, and says what runs in every frame and in which order |
 | `public/office/plan.js, plan-feed.js` | which rooms a tower has, made from the people and teams of the feed |
 | `public/office/rooms*.js, build.js, kit.js, surfaces.js` | what stands in a room |
@@ -131,14 +132,31 @@ What people own and what they reached together has its place in the house:
 All of this is fetched only when there is any. And in every picture the polished boards come last (`main.js`, `varnish`): three.js reads the bones
 of a robot only once, for whoever draws it first, so nothing may draw the robots before they have moved.
 
-Every part of the house is there twice: `few.bin`, the whole house from far away, opens the page; `near-*.bin`, one floor from close by, comes
+No floor looks like the next one. The desks, the ways, the lift and the boards on the wall are at the same place everywhere; the rest
+belongs to the team:
+
+- **Which one** (`plan.js`, `choose`): what the office says (`office.layout.wings[].style`), else what the words in the name of the team
+  say (`styles.js`, `words`), else one that no floor near by has. The teams choose in the order of their age, so a new team never changes
+  the room of somebody else.
+- **What one sees from far away** is mostly numbers, and costs nothing: the paint of the band and its letters, the pattern and the dyes of
+  the rugs, the wood and the cloth of desks and chairs, the wall with the window, its curtains, the sign (`styles.js`, `look`).
+- **What stands there** is made by `tools/house/rooms/<style>.js`. What of it is in one's way, and where one can sit or stand, is in
+  `styles.js` (`hard`, `spots`). A place to sit has a place to stand near by.
+- **A new style:** a maker in `tools/house/rooms/`, its name in `rooms.js`, its entry in `styles.js`, then `bake.sh <name>` and
+  `pack.mjs --only <name>`. Nothing may hang in front of the sign, the clock, the board of the week or the desks (`shell.js`, `free`).
+  Small things are made inside `near(...)`: they stay out of the first picture. Water and the fan move by a mark (`moves.js`, `MARK`), and
+  stand still with less motion.
+
+Every part of the house is there twice: `few.bin` and one `<room>-few.bin` for each kind of room in it, the whole house from far away, open the page; `<part>-near.bin`, one floor from close by, comes
 while one looks at the first one. How the files are made (`tools/house/`):
 
     build.js, things.js, seats.js          the shapes of a floor        top.js      the garden on the roof, the ground
-    moving.js                              rocket, button, lift         print.js    screens, menu, clock, cloth
+    moving.js                              button, lift                 print.js    screens, menu, clock, cloth, labels
+    rooms/, shell.js                       what stands on the floor of each style
     PORT=4320 web/tools/house/bake.sh all 400      follows the light through all of it, into work/house-light (needs the page server)
     PORT=4320 web/tools/house/prints.sh            paints print.js into assets/house/prints.webp
     node web/tools/house/pack.mjs                  shapes and light into public/assets/house. MODULES=<folder with meshoptimizer>
+    node web/tools/house/planes.mjs                says where two surfaces lie in one place, which would flicker (test/planes.test.mjs)
     web/tools/first-pic.sh house                   and then the first pictures again
 
 The page over it is of paper (`screens/house.css`): warm white cards, thin lines, brown ink, one accent, and in the evening dark wood.
@@ -148,6 +166,36 @@ The colours stand at its top, once for the day and once for `body[data-hour=even
   Left bottom: the next first step, how to move, short news. Right: the floors as a ladder of strokes, and for a finger up and down.
   The middle belongs to the people.
 - With many floors: slide along the ladder, stay on "up" or "down", or open "Where to?" (F), which has a search from ten floors on.
+
+## The rooms of one's own (`public/home/`)
+
+Everybody gets a container: a room that one buys with coins, fills with huge and silly things, and that all others can visit, star and fork.
+What the office keeps of it is in `spec/docs/homes.md`: the size, a wall, a floor, a line for the doormat, and the things as
+`[id, x, z, turn]` (quarter metres, eighths of a turn). How high something stands, and on what, the page works out (`plan.js`).
+
+- **It opens inside the page.** `screens/home.js` is the small part that is always there: the round button and the card of whoever has no room
+  yet. The rest comes when somebody opens a room. The house (or the Tower) stands still meanwhile; the room draws with the same renderer.
+- **And it goes again.** Whoever leaves gives all of the room back (`Room.free`), so one can look into as many as one likes, also with a phone.
+  three.js keeps a note of whatever it drew once, and with that the whole room, until its paint is given back: a new paint, picture or lamp in
+  a room needs its `dispose` there (`test/home-free.test.mjs` says when one is missing). The programs stay, so the next door opens as fast.
+- **The light is worked out while one furnishes.** Nothing can be baked, as everybody puts things where they like. A worker (`trace.js`) follows
+  the light through the room as boxes of ten centimetres, each thing brings its own (`cells`), and the new picture comes in softly.
+- **Many at a time.** `many.js` draws all copies of a thing at once, with four rows of numbers for each: what a room costs depends on how many
+  kinds of things are in it. What rests is drawn into the shadow picture once, and only what moves comes anew.
+- **Each thing does something** when one taps it (`play.js`): one small joke, none of it is kept.
+- **Together.** Who is in a room walks with `f: -1` and `to`, the owner (`spec/docs/homes.md`). Nobody at home: a note on the doormat.
+- **In the garden** (`yard.js`) the containers of everybody stand beside the house, in the colour of their robots; on a narrow window in one row
+  before it. `spot_()` takes the first place where the window cuts none and no bar lies on one, in the very first picture (the name of the
+  office moves the house to the side there) and in the later one. Where there is no such place they are away.
+
+A new thing: a function in `tools/home/things.js` (or `things-more.js`), its line in `tools/home/things.json`, its joke in `play.js`. Then
+
+    node web/tools/home/pack.mjs <id>              its shape into public/assets/home/<id>.bin
+    node web/tools/home/shots.mjs <page server>    the pictures for the shelf (it says in its head what it needs)
+    (cd server && node tools/homes.ts)             the shop's list in the catalogue
+    node web/tools/demo-house.mjs                  the shop of the made-up office
+
+`node web/tools/home/cards.mjs <page server> party` takes the picture of the party for the front page again (`docs/images/container.jpg`).
 
 ## A test office
 
@@ -164,7 +212,7 @@ One can be anybody there (`?as=`).
 The web site lets everybody walk in: the same page, with an office that lives in it. `demo/office.js` stands where the
 server stands (`new Link({ fetch: office.fetch, WebSocket: office.WebSocket })`), so the house and the Tower are the real ones and
 know of nothing. It answers with the server's own rules, points, shops and refusals (`demo/house.js`, written from a real office
-by `tools/demo-house.mjs`; run it again after a change of `server/rules/default.yaml`), and its people and what they
+by `tools/demo-house.mjs`; run it again after a change of the server's rules or shops), and its people and what they
 work on are in `demo/folk.js`.
 
 - Its story: a colleague asks the visitor, the answer fills the tank, the button flies. Whatever one answers, and also

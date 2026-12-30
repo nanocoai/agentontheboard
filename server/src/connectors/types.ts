@@ -36,13 +36,20 @@ export interface WaitInput {
   data?: Record<string, unknown>;
 }
 export interface PresenceInput { identity: string; lastSeen?: number; lastActive?: number; task?: { title: string; until?: number; scope?: string } }
-export interface ScopeInfo { id: string; privacy: Privacy; readers?: string[]; title?: string }
+export interface ScopeInfo {
+  id: string; privacy: Privacy; readers?: string[]; title?: string;
+  /** Anybody with an account may act here, also when nobody in the office knows them (a public repository): outside.ts. */
+  open?: boolean;
+}
 
 /** What one sync of a source produced. */
 export interface SyncOutput {
   events: NormalizedEvent[];
   /** The complete list of open waits this source sees now. Waits of this source missing from the list are closed. */
   waits?: WaitInput[];
+  /** `waits` are complete for this subject only (its ref: one pull request): the source's other open waits stay. Their
+   *  ids begin with the ref and an @. */
+  waits_of?: string;
   /** Why waits closed and when (missing entries close "now" with reason "gone"). */
   closed?: Array<{ id: string; why: string; at: number }>;
   presence?: PresenceInput[];

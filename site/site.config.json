@@ -1,5 +1,5 @@
 {
-  "_fill_at_launch": "The one place for the site's addresses and switches. site_url and repo are filled: the page is online and links the public repository, and listed: false still asks search engines not to list it. The downloads stay empty until the apps are published ('coming soon'). hosting stays false until the launch, when the public repository's deploy files are checked (the three steps to an office of one's own, and the Render button); railway_template is Railway's template page once there is one. install_guide is on: the words of docs/install-apps.md on opening the apps the first time show by each download once it has a link, and not at all while the apps are 'coming soon'. worlds is on: the page has the clubs, for groups of friends. worlds_open stays false until everyone may sign in at the hub without an invite: until then the clubs are 'By invitation for now' and nothing links the hub; then the page's first button ('Open your office') and the clubs' button lead to worlds_hub, the hub's https:// address (a build with worlds_open on and no worlds_hub stops). At the launch: set listed, hosting and the switches whose features are out to true, run node site/build.mjs and publish site/dist, only after the public repository's sync (site/README.md, Publish). node site/build.mjs --launch-preview shows that page now, in site/dist-preview, without changing this file.",
+  "_fill_at_launch": "The one place for the site's address and switches. listed: search engines may list the pages; false until the launch. worlds_open: everybody may create an office at worlds_hub, so \"We host it\" comes first, with its button and its steps; while it is false, \"You host it\" comes first, and one sentence says that hosted offices open soon. sign_in: what one signs in with at the hub, as the page says it (GitHub or Google; or only Google, as long as the hub has no button for GitHub). hosting: the button \"Deploy to Render\" (and Railway's, once railway_template has the address of a template); false until the public repository's deploy files are checked, and until then each place has a link to its guide. clubs_by_address keeps the two clubs at /padel/ and /soccer/ for trying them out: nothing links them, and search engines are asked not to list them. After a change: node site/build.mjs, and publish site/dist, only after the public repository's sync (site/README.md, Publish). curl: whoever asks for the first page with curl gets the office as text (site/office.mjs); try it on a preview deployment first. node site/build.mjs --launch-preview shows the launch's page now, in site/dist-preview, without changing this file.",
   "site_url": "https://agentontheboard.dev",
   "listed": false,
   "made_by": {
@@ -8,16 +8,11 @@
   },
   "repo": "https://github.com/nanocoai/agentontheboard",
   "branch": "main",
-  "hosting": false,
-  "railway_template": "",
-  "install_guide": true,
-  "worlds": true,
   "worlds_open": false,
   "worlds_hub": "https://app.agentontheboard.dev",
-  "downloads": {
-    "mac": "",
-    "windows": "",
-    "ios": "",
-    "android": ""
-  }
+  "sign_in": "GitHub or Google",
+  "hosting": false,
+  "railway_template": "",
+  "clubs_by_address": true,
+  "curl": true
 }

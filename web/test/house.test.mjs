@@ -4,13 +4,15 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 import { Cabin } from '../public/house/cabin.js'
-import { BODY, CELL, DESKS, HARD, LIFT, MIRROR_AT, PER, SIDES, SPOTS, X0, X1, Z0, Z1, homeOf, nearest, planOf, route, seatAt, spaces, spotsOf, standable } from '../public/house/plan.js'
+import { HALLS, hallOf } from '../public/house/halls.js'
+import { BODY, CELL, DESKS, LIFT, MIRROR_AT, PER, SIDES, X0, X1, WAYS, Z0, Z1, hallFloor, hardOf, homeOf, nearest, partsOf, planOf, route, seatAt, spaces, spotsFor, spotsOf, standable } from '../public/house/plan.js'
+import { STYLES } from '../public/house/styles.js'
 import { BUTTON } from '../public/house/moves.js'
 // (ways.js takes its vectors from three.js, which a page finds by its import map)
 const web = new URL('../public/', import.meta.url); registerHooks({ resolve: (name, at, next) => next(name === 'three/webgpu' ? new URL('vendor/three/build/three.webgpu.js', web).href : name, at) })
 const { LINE, OUT, Ways } = await import('../public/house/ways.js'), { Crew } = await import('../public/house/staff.js'), { Me } = await import('../public/house/me.js')
 
-const KINDS = [...SIDES, 'roof'], day = n => new Date(Date.UTC(2026, 0, 1) + n * 86_400_000).toISOString()
+const TEAMS = [...SIDES, ...Object.keys(STYLES)], KINDS = [...TEAMS, ...Object.keys(HALLS).map(h => 'hall-' + h), 'roof'], day = n => new Date(Date.UTC(2026, 0, 1) + n * 86_400_000).toISOString()
 const office = (n, { wings = 3, agents = 0.6 } = {}) => {
   const people = [], w = Array.from({ length: wings }, (_, i) => ({ id: `w${i}`, name: `Team ${String.fromCharCode(65 + i)}` })); let day_ = 0
   for (let i = 0; people.length < n; i++) { people.push({ id: `h${i}`, kind: 'human', name: `Human ${i}`, ...(wings && { wing: w[i * 7 % wings].id }), joined_at: day(day_++) }); if (people.length < n && (i * 0.618) % 1 < agents) people.push({ id: `a${i}`, kind: 'agent', owner: `h${i}`, name: `Agent ${i}`, joined_at: day(day_++) }) }
@@ -33,15 +35,31 @@ test('who joins later moves nobody of their floor', () => {
   }
 })
 test('the same people in another order give the same house', () => { const a = office(30), b = { ...a, people: [...a.people].reverse() }; assert.equal(planOf(a).sign, planOf(b).sign); assert.deepEqual([...planOf(a).seats].sort(), [...planOf(b).seats].sort()) })
+test('what the office built stands over the floors of the teams, the newest on top, and nobody has a seat there', () => {
+  const a = office(24), before = planOf(a), p = planOf({ ...a, flight: { built: [{ n: 1, hall: 'pool' }, { n: 2, hall: 'cellar' }, { n: 3, hall: 'a hall of next year' }, { n: 4, hall: 'pool' }] } }), n = before.floors.length
+  assert.deepEqual(p.floors.slice(0, n).map(q => q.key), before.floors.map(q => q.key)); assert.deepEqual([...p.seats], [...before.seats]); assert.deepEqual(p.floors.slice(n).map(q => [q.f, q.kind, q.hall, q.n, q.way, q.seats.length]), [[n, 'hall', 'pool', 1, 'hall-pool', 0], [n + 1, 'hall', 'plain', 3, 'hall-plain', 0], [n + 2, 'hall', 'pool', 4, 'hall-pool', 0]])
+  assert.equal(p.floors[n].name, HALLS.pool.name); assert.notEqual(p.sign, before.sign); assert.equal(new Set(p.floors.map(q => q.key)).size, p.floors.length); assert.deepEqual(partsOf(p.floors[n]), ['base', 'hall-pool']); assert.ok(partsOf(p.floors[0]).includes('desks')); assert.deepEqual(hallFloor({ n: 4, hall: 'pool' }, n + 2), p.floors[n + 2])
+})
+// so many teams with three people each, the first one is the oldest; said: what the office wants for some of them
+const teams = (names, said = {}) => ({ office: { id: 'o', name: 'Test Office', layout: { wings: names.map((name, i) => ({ id: `w${i}`, name, ...(said[name] && { style: said[name] }) })) } }, people: names.flatMap((n, i) => Array.from({ length: 3 }, (_, k) => ({ id: `p${i}-${k}`, kind: 'human', name: `Person ${i} ${k}`, wing: `w${i}`, joined_at: day(i * 10 + k) }))) }), looks = feed => Object.fromEntries(planOf(feed).floors.map(q => [q.name, q.way]))
+test('the look of a floor: what the office says, else what the name of the team says, else one that its neighbours do not have', () => {
+  const five = ['Mobile', 'Product', 'Design', 'Support', 'Growth'], own = { Mobile: 'garage', Product: 'tea', Design: 'atelier', Support: 'harbour', Growth: 'greenhouse' }; assert.deepEqual(looks(teams(five)), own)
+  assert.deepEqual(looks(teams(['Platform', 'QA', 'Design systems'])), { Platform: 'machines', QA: 'lab', 'Design systems': 'atelier' })
+  assert.deepEqual(looks(teams(five, { Product: 'garage', Growth: 'a look of next year' })), { ...own, Mobile: looks(teams(five, { Product: 'garage' })).Mobile, Product: 'garage' })
+  const many = Array.from({ length: 30 }, (_, i) => `Team ${i}`), all = looks(teams(many)), l = Object.values(all); l.forEach((w, i) => assert.ok(WAYS.includes(w) && w !== l[i + 1] && w !== l[i + 2], `${i}: ${w}`)); assert.ok(new Set(l).size >= Math.min(WAYS.length, 9))
+  // a new team changes nobody's room
+  assert.deepEqual({ ...looks(teams([...many, 'Design'])), Design: 0 }, { ...all, Design: 0 }); for (const w of WAYS) assert.ok(!STYLES[w] || STYLES[w].made)
+})
 test('agents sit near their person', () => { let near = 0, all = 0; for (const n of [6, 10, 14]) { const a = office(n, { wings: 1 }), p = planOf(a); for (const q of a.people) if (q.owner) { const s = DESKS[p.seats.get(q.id).i], o = DESKS[p.seats.get(q.owner).i]; assert.equal(homeOf(p, q.id), homeOf(p, q.owner)); all++; if (Math.hypot(s.x - o.x, s.z - o.z) < 5) near++ } } assert.ok(near / all > 0.7, `${near} of ${all}`) })
 test('people without a team and an owner who is not here', () => { const a = office(4); a.people.push({ id: 'x', kind: 'agent', owner: 'nobody', name: 'X' }, { id: 'y', kind: 'human', name: 'Y', wing: 'unknown' }); const p = check(a); assert.ok(p.floors.some(f => f.name === 'Everybody else')) })
 
 // how far it is from a point to the nearest thing
-const room = (kind, x, z) => Math.min(...(kind === 'roof' ? HARD.roof : [...HARD.all, ...HARD[kind]]).map(([a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - z, 0, z - d))))
+const room = (kind, x, z) => Math.min(...hardOf(kind).map(([a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - z, 0, z - d))))
 test('nobody stands in a thing, and one comes from the lift to everything that one can do', () => {
   for (const kind of KINDS) {
     const l = spaces(kind); assert.ok(l.length > 1500, `${kind} has room to walk`); for (const [x, z] of l) { assert.ok(x > X0 && x < X1 && z > Z0 && z < Z1); assert.ok(room(kind, x, z) >= BODY - 1e-9, `${kind} ${x} ${z}`) }
-    for (const q of kind === 'roof' ? SPOTS.roof : [...SPOTS.all, ...SPOTS[kind]]) { assert.ok(nearest(kind, q.x, q.z, 1.6), `${kind}: a place beside ${q.what ?? q.name ?? ''} ${q.x} ${q.z}`); const way = route(kind, ...LIFT.out, q.x, q.z); assert.deepEqual(way.at(-1), [q.x, q.z]) }
+    // (into the water nobody walks: there the walk ends where the slide begins)
+    for (const q of spotsFor(kind)) { const [x, z] = hallOf(kind)?.tail?.(q.x, q.z)?.at ?? [q.x, q.z]; assert.ok(nearest(kind, x, z, 1.6), `${kind}: a place beside ${q.what ?? q.name ?? ''} ${q.x} ${q.z}`); const way = route(kind, ...LIFT.out, x, z); assert.deepEqual(way.at(-1), [x, z]) }
   }
 })
 test('a way leads around the tables', () => {
@@ -51,7 +69,7 @@ test('a way leads around the tables', () => {
   }
 })
 test('every chair, the red button and the mirror can be reached', () => {
-  for (const kind of SIDES) { for (const { i } of DESKS) { const s = seatAt(i), way = route(kind, ...LIFT.out, s.x, s.z); assert.deepEqual(way.at(-1), [s.x, s.z]); assert.ok(way.length > 1 && Math.hypot(way.at(-2)[0] - s.x, way.at(-2)[1] - s.z) < 1.2, `${kind}: beside chair ${i}`) } assert.ok(nearest(kind, MIRROR_AT.x, MIRROR_AT.z, 2)) }
+  for (const kind of TEAMS) { for (const { i } of DESKS) { const s = seatAt(i), way = route(kind, ...LIFT.out, s.x, s.z); assert.deepEqual(way.at(-1), [s.x, s.z]); assert.ok(way.length > 1 && Math.hypot(way.at(-2)[0] - s.x, way.at(-2)[1] - s.z) < 1.2, `${kind}: beside chair ${i}`) } assert.ok(nearest(kind, MIRROR_AT.x, MIRROR_AT.z, 2)) }
   assert.ok(nearest('roof', BUTTON.stand.x, BUTTON.stand.z, 0.5))
 })
 test('there is always something to do on a floor', () => { const p = planOf(office(60)); for (let f = 0; f <= p.floors.length; f++) assert.ok(spotsOf(p, f).length > 6) })

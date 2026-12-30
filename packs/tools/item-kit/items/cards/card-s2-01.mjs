@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Fire Watch (season 2, #1/10): a night forest. A fire lookout tower stands on the ridge with one lit window, a
+// On Call (season 2, #1/10): a night forest. A fire lookout tower stands on the ridge with one lit window, a
 // campfire burns in the clearing and sends sparks up, and fireflies drift between the pines.
 export default {
-  id: 'card-s2-01', name: 'Fire Watch', kind: 'collectible', season: 2, number: 1, of: 10, rarity: 'unique', colour: '#ff9a3c', accent: '#ff9a3c', order: 11,
+  id: 'card-s2-01', name: 'On Call', kind: 'collectible', season: 2, number: 1, of: 10, rarity: 'unique', colour: '#ff9a3c', accent: '#ff9a3c', order: 11,
   description: 'The first card of the second season: someone is always on watch, so the rest can sleep.',
   art(g, A) {
     const { W, H } = A, ridge = H * 0.64;

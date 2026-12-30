@@ -16,7 +16,10 @@ const PAGE = adminPage('test-nonce');
 const SCRIPT = /<script nonce="test-nonce">([\s\S]*)<\/script>/.exec(PAGE)![1];
 const ISSUER = 'https://id.example.com';
 const T0 = Date.parse('2026-12-02T12:00:00Z');
-const tick = () => new Promise((r) => setTimeout(r, 30));
+// the page's own steps take no time here, but for its one sum (the sign-in's challenge): a busy computer may take long for it
+let sums = 0;
+const CRYPTO = { getRandomValues: (a: Uint8Array) => webcrypto.getRandomValues(a), subtle: { digest: async (how: string, of: Uint8Array) => { sums++; try { return await webcrypto.subtle.digest(how, of); } finally { sums--; } } } };
+const tick = async (): Promise<void> => { do await new Promise((r) => setTimeout(r, 30)); while (sums); };
 
 class FakeNode {}
 class FakeEl extends FakeNode {
@@ -87,7 +90,7 @@ async function open(search: string, store: Map<string, string>, now: number, sta
   const asked: string[] = [];
   const confirm = (q: string): boolean => { asked.push(q); return true; };
   new Function('document', 'location', 'history', 'sessionStorage', 'fetch', 'Node', 'crypto', 'Date', 'confirm', SCRIPT)(
-    document, location, history, sessionStorage, fetch, FakeNode, webcrypto, FakeDate, confirm);
+    document, location, history, sessionStorage, fetch, FakeNode, CRYPTO, FakeDate, confirm);
   await tick();
   const shown = els.get('msg')?.kids[0] as FakeEl | undefined;
   return { calls, posts, asked, location, els, document, docOn, message: shown ? String((shown.kids[0] as { t?: string })?.t ?? '') : '' };
@@ -215,7 +218,7 @@ test('the main tasks come first: the invite link, who can join, add a person, se
     server: { office: 'Northwind Studio', version: '0', timezone: 'Europe/Lisbon', config: 'office.yaml', overrides: 'office.overrides.yaml' },
     invite: { url: 'https://office.example.com/join', https: true },
     join: { account: 'northwind-studio', account_type: 'org', add_members: false, can_add: true },
-    settings: { name: 'Northwind Studio', timezone: 'Europe/Lisbon', days: ['mon', 'tue', 'wed'], start: '09:00', end: '17:30' },
+    settings: { name: 'Northwind Studio', timezone: 'Europe/Lisbon', days: ['mon', 'tue', 'wed'], start: '09:00', end: '17:30', looks: 'models' },
     sources: [], unmapped: [], rules: {}, ledger: [], can_end_signins: true,
     people: [{ id: 'ben-ito', name: 'Ben Ito', kind: 'human', owner: null, player: true, identities: ['github:ben-ito'], signins: 0, admin: false, login: 'ben-ito', last_signin: null }],
   };
@@ -244,8 +247,11 @@ test('the main tasks come first: the invite link, who can join, add a person, se
   const boxes = all(set).filter((e) => e.attrs.type === 'checkbox');
   boxes.find((b) => b.attrs.value === 'fri')!.checked = true;
   boxes.find((b) => !b.attrs.value)!.checked = true;
+  const looks = all(set).find((e) => e.tag === 'select')!, choices = looks.kids as FakeEl[];
+  assert.deepEqual(choices.map((o) => [o.attrs.value, 'selected' in o.attrs]), [['colours', false], ['logos', false], ['models', true]]);
+  looks.value = 'logos';
   await buttons(set).find((b) => text(b) === 'Save settings')!.on.click();
-  assert.deepEqual(page.posts.at(-1), ['/admin/api/settings', { name: 'Northwind Studio', timezone: 'Europe/Lisbon', days: ['mon', 'tue', 'wed', 'fri'], start: '09:00', end: '17:30', add_members: true }]);
+  assert.deepEqual(page.posts.at(-1), ['/admin/api/settings', { looks: 'logos', name: 'Northwind Studio', timezone: 'Europe/Lisbon', days: ['mon', 'tue', 'wed', 'fri'], start: '09:00', end: '17:30', add_members: true }]);
 });
 
 test('where the office\'s people are kept elsewhere (a hosted world): the invite card and the Invite page link open the page there, never the office\'s own /join, which lets nobody new in', async () => {

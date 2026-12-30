@@ -1,0 +1,7 @@
+<div class="code">
+  <div class="code-head"><span>Three lines, with git and Docker</span>
+    <button class="copy" type="button" data-copy="code-run" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+<pre id="code-run" tabindex="0"><code>git clone --depth 1 {{links.clone}}
+cd {{links.clone_folder}}
+docker compose -f server/compose.yaml up --build</code></pre>
+</div>

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// The house as plain numbers: how big a floor is, who sits where, where one can stand, sit and walk. One floor for each team,
-// all floors the same room, open to the front and to the right, so that one sees everybody. Nothing in here draws or needs a
-// page: the shapes (tools/house), the page and the tests read the same numbers.
-//   x: from the window wall to the open right side, z: from the back wall to the open front, one unit is one metre
-//   planOf(feed) → { floors: [{ key, name, team, look, side, seats }], seats: Map(id → { f, i, r: 0 }), sign, people }
+// The house as plain numbers: how big a floor is, who sits where, where one can stand, sit and walk. One floor for each team, over
+// them the floors that the office built together (halls.js), all of them open to the front and to the right, so that one sees everybody.
+// Nothing in here draws or needs a page: the shapes (tools/house), the page and the tests read the same numbers.
+//   planOf(feed) → { floors, seats: Map(id → { f, i, r: 0 }), sign, people }, floors from the ground up:
+//     { f, key, name, kind: 'team', team, style, way, look, side, seats }    a team sits here. style: a word of styles.js; null: one of the first four rooms
+//     { f, key, name, kind: 'hall', hall, n, way, seats: [] }                the office built it, it was its build number n: nobody has a seat there
+//   way: the name of what one can do there and walk through (spotsFor, hardOf, net, route); the garden on the roof has 'roof'
 import { hash } from '../office/plan-feed.js'
+import { HALLS } from './halls.js'
+import { LIFT, X0, X1, Z0, Z1, at, box, rows } from './measures.js'
+import { STYLES } from './styles.js'
+export { EDGE, H, LIFT, RISE, ROOF, SIT, SUN, T, X0, X1, Z0, Z1 } from './measures.js'
 const { abs, ceil, floor, hypot, max, min, round, PI } = Math
-export const X0 = -10, X1 = 15, Z0 = -7, Z1 = 10, H = 5.2, ROOF = 5.72, T = 0.4 // the room, its height, the roof, a wall
-export const RISE = 6.5 // from floor to floor
-export const EDGE = 9.6 // what stands right of this is another thing on every kind of floor
-export const SUN = [-0.8, 0.5, 0.2]
-export const LIFT = { x: X0 - T - 1.12, z: 7.55, w: 2.0, d: 2.1, out: [X0 + 0.95, 7.55] } // the shaft of glass beside the left wall; out: where one stands when one comes out
-export const SIT = 0.25 // robots have short legs: the height at which they sit without lifting their feet from the ground
-export const PAD = { x: 9.6, z: 1.4, r: 3.4 } // the rocket on the roof
+export const PAD = { x: 9.6, z: 1.4, r: 3.4 } // the round place on the roof: what the next floor is made of piles up there
 export const COURT = { x0: 11.9, x1: 14.9, z0: -1.6, z1: 4.4 }
 export const MIRROR_AT = { x: -8.35, z: 3.95, r: 1.28 } // the corner to dress up: a round step, the mirror at its left
 // ---- sixteen desks. Whoever works there sits behind them (z - 0.95) and looks to the front, to us
@@ -30,17 +30,30 @@ export const LOOKS = [
   { side: 0, panel: '#b1917f', rugs: ['#b9826c', '#8296a0'], dots: ['#cfa662', '#cfa662'] },
   { side: 1, panel: '#98a283', rugs: ['#a3ab8c', '#c9a36a'], dots: ['#cfa662', '#a9502f'] }
 ]
-export const lookOf = f => LOOKS[f % LOOKS.length]
+/** The colours of a floor. */
+export const lookOf = q => q.style ? STYLES[q.style].look : LOOKS[q.look]
+/** Every way a floor can look, in the order in which floors take them: neighbours are far apart in colour. The last four are the rooms the house began with. */
+export const WAYS = [...Object.keys(STYLES).filter(w => STYLES[w].made), 'court', 'library', 'canteen', 'meet']
+// Which look each floor of a team has. The oldest floor chooses first, so whoever comes later changes nobody's room: what the office says (layout.wings[].style),
+// then what the words of its name say (when nobody older has it), then one that nobody has yet, in an order of this office. In a tall house the looks come again, never twice within three floors.
+function choose(floors, office, age) {
+  const said = new Map((office.layout?.wings ?? []).map(w => [w.id, w.style])), used = new Map(WAYS.map(w => [w, 0])), turn = hash(String(office.id ?? office.name ?? '')) % WAYS.length, order = [...WAYS.slice(turn), ...WAYS.slice(0, turn)], near = (f, w) => [-2, -1, 1, 2].some(d => floors[f + d]?.wear === w)
+  const old = [...floors].sort((a, b) => age(a) < age(b) ? -1 : age(a) > age(b) ? 1 : a.f - b.f), first = q => q.key.endsWith(':0')
+  for (const q of old) if (first(q) && WAYS.includes(said.get(q.team))) { q.wear = said.get(q.team); used.set(q.wear, used.get(q.wear) + 1) }
+  for (const q of old) if (!q.wear) { const own = first(q) && order.find(w => STYLES[w]?.words.test(q.name) && !used.get(w)), free = order.filter(w => !near(q.f, w)), w = own || (free.length ? free : order).reduce((a, b) => used.get(b) < used.get(a) ? b : a); q.wear = w; used.set(w, used.get(w) + 1) }
+  for (const q of floors) { const { wear } = q; delete q.wear; if (STYLES[wear]) Object.assign(q, { style: wear, way: wear, side: SIDES.indexOf(STYLES[wear].like) }); else { q.side = SIDES.indexOf(wear); q.way = wear; q.look = LOOKS.findIndex(l => l.side === q.side) } }
+}
 export const levelY = f => f * RISE
-// ---- where one can do something. sit: how high the seat is. what: the word others ask for
-const at = (what, x, z, turn, o = {}) => ({ what, x, z, turn, clip: 'idle', ...o }), rows = (xs, make) => xs.map(make)
+// ---- where one can do something: on every floor, on every floor of a team, in the first four rooms, and on each side of them
 export const SPOTS = {
-  all: [
+  every: [at('rail', -4.6, 9.3, 0), at('rail', -3.2, 9.3, -0.25), at('rail', 2.3, 9.3, 0.1)],
+  desks: [
     at('coffee', -9.25, -4.4, PI, { clip: 'sip' }), at('coffee', -8.35, -4.32, PI, { clip: 'idle' }), at('coffee', -7.25, -4.35, 2.75, { clip: 'sip' }),
-    at('window', X0 + 0.5, -2.25, PI / 2, { clip: 'sit', sit: 0.55 }), at('window', X0 + 0.5, -3.35, PI / 2, { clip: 'sit', sit: 0.55 }),
+    at('window', X0 + 0.5, -2.25, PI / 2, { clip: 'sit', sit: 0.55 }), at('window', X0 + 0.5, -3.35, PI / 2, { clip: 'sit', sit: 0.55 }), at('board', 3.3, -5.45, 2.2), at('board', 4.0, -4.1, 2.75), at('mirror', -8.2, 3.95, -PI / 2, { y: 0.08 })
+  ],
+  calm: [
     at('sofa', 8.2, -5.0, -PI / 2, { clip: 'sit', sit: 0.45 }), at('sofa', 8.2, -4.15, -PI / 2, { clip: 'sit', sit: 0.45 }), at('sofa', 8.2, -3.3, -PI / 2, { clip: 'sit', sit: 0.45 }), at('chair', 4.95, -5.15, 1.15, { clip: 'sit', sit: 0.45 }),
-    at('board', 3.3, -5.45, 2.2), at('board', 4.0, -4.1, 2.75), at('books', -5.45, -5.85, PI), at('books', 1.75, -5.85, PI), at('mirror', -8.2, 3.95, -PI / 2, { y: 0.08 }),
-    at('rail', -4.6, 9.3, 0), at('rail', -3.2, 9.3, -0.25), at('rail', 2.3, 9.3, 0.1), at('stand', 9.0, 0.2, 1.2), at('stand', 9.15, 2.9, 1.7)
+    at('books', -5.45, -5.85, PI), at('books', 1.75, -5.85, PI), at('stand', 9.0, 0.2, 1.2), at('stand', 9.15, 2.9, 1.7)
   ],
   court: [
     at('play', 13.4, -0.75, 0, { clip: 'pong' }), at('play', 13.4, 3.55, PI, { clip: 'pong' }), at('watch', 11.2, -0.4, PI / 2), at('watch', 11.15, 3.1, PI / 2, { clip: 'cheer' }),
@@ -62,31 +75,37 @@ export const SPOTS = {
   roof: [
     ...rows([-6.1, -4.9, -3.7], x => at('table', x, 4.75, 0, { clip: 'sit', sit: 0.5, y: 0.04 })), ...rows([-6.1, -4.9, -3.7], x => at('table', x, 6.45, PI, { clip: 'sit', sit: 0.5, y: 0.04 })),
     at('chair', 0.2, 5.2, 2.6, { clip: 'sit', sit: 0.45, y: 0.04 }), at('chair', 2.6, 5.8, -2.5, { clip: 'sit', sit: 0.45, y: 0.04 }), at('bag', -1.2, 2.0, 0.4, { clip: 'sit', sit: 0.42, y: 0.04 }), at('bag', 0.4, 1.4, -1.2, { clip: 'sit', sit: 0.42, y: 0.04 }), at('bag', -3.2, 1.6, 1.4, { clip: 'sit', sit: 0.42, y: 0.04 }),
-    at('rail', -1.0, 9.3, 0, { y: 0.04 }), at('rail', 1.6, 9.3, 0.2, { y: 0.04 }), at('stand', 4.6, 1.6, PI / 2, { y: 0.04 }), at('button', 5.55, 4.45, PI / 2, { y: 0.04 })
+    at('rail', -1.0, 9.3, 0, { y: 0.04 }), at('rail', 1.6, 9.3, 0.2, { y: 0.04 }), at('stand', 4.6, 1.6, PI / 2, { y: 0.04 }), at('button', 5.55, 4.45, PI / 2, { y: 0.04 }),
+    ...rows([2.55, 3.3, 4.05], z => at('chair', 14.0, z, -PI / 2, { clip: 'sit', sit: 0.48, y: 0.04 })), at('watch', 9.3, -2.35, PI, { y: 0.04 }), at('watch', 6.9, -5.1, PI, { y: 0.04 }), at('watch', 10.4, -5.1, PI, { y: 0.04 })
   ]
 }
+const first = way => way.split(' ')[0], hall = way => way.startsWith('hall-') ? HALLS[way.slice(5)] : null
+/** Everything one can do where the way has this name. */
+export const spotsFor = way => way === 'roof' ? SPOTS.roof : [...(hall(way)?.rail === false ? [] : SPOTS.every), ...(hall(way) ? hall(way).spots : [...SPOTS.desks, ...(SPOTS[way] ? [...SPOTS.calm, ...SPOTS[way]] : STYLES[way].spots)])]
 /** Everything one can do on floor f (roof: one above the last floor). */
-export const spotsOf = (plan, f) => f >= plan.floors.length ? SPOTS.roof : [...SPOTS.all, ...SPOTS[SIDES[plan.floors[f].side]]]
+export const spotsOf = (plan, f) => spotsFor(plan.floors[f]?.way ?? 'roof')
 // ---- what one cannot walk through: [x0, z0, x1, z1]
-const box = (x, z, w, d) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2]
 export const HARD = {
-  all: [
-    ...DESKS.map(d => box(d.x, d.z, 2, 1)), ...DESKS.map(d => box(d.x, d.z - 0.86, 0.5, 0.5)), box(-8.35, -5.55, 2.7, 0.95), [X0, -7, -7.05, -6.5], [X0, -4.35, X0 + 0.86, 1.25], [-6.35, -7, -4.55, -6.5], [-2.85, -7, -0.65, -6.55], [0.85, -7, 2.65, -6.5], [3.6, -7, 6.75, -6.4],
-    box(4.95, -5.15, 0.8, 0.9), box(8.4, -4.15, 1.0, 2.75), box(6.72, -4.2, 0.9, 1.45), box(7.75, -6.3, 1.0, 0.9), box(8.6, -6.42, 0.6, 0.5), [X0, 2.7, -9.35, 5.0], [-8.75, 2.9, -8.4, 4.1], [-9.45, 4.95, -8.0, 5.25],
-    ...[[-9.3, -4.95], [-9.1, 9.0], [-3.62, -6.35], [-9.2, 2.35], [-8.85, 5.85], [9.15, -2.45]].map(([x, z]) => box(x, z, 0.5, 0.5)), box(0.65, 9.25, 1.1, 1.1), box(8.3, 1.3, 1.2, 1.2) /* leaves as wide as a robot */, [3.4, 9.4, 5.8, 10], [7.0, 9.4, 10.8, 10], [11.7, 9.4, 15, 10], [14.4, 4.3, 15, 8.9], [14.4, -5.9, 15, -0.5], box(9.35, 5.5, 0.4, 0.4)
+  desks: [...DESKS.map(d => box(d.x, d.z, 2, 1)), ...DESKS.map(d => box(d.x, d.z - 0.86, 0.5, 0.5)), [X0, -4.35, X0 + 0.86, 1.25], [X0, 2.7, -9.35, 5.0], [-8.75, 2.9, -8.4, 4.1], [-9.45, 4.95, -8.0, 5.25], box(-8.85, 5.85, 0.5, 0.5), box(-8.35, -5.55, 2.7, 0.95), [X0, -7, -7.05, -6.5]],
+  calm: [
+    [-6.35, -7, -4.55, -6.5], [-2.85, -7, -0.65, -6.55], [0.85, -7, 2.65, -6.5], [3.6, -7, 6.75, -6.4],
+    box(4.95, -5.15, 0.8, 0.9), box(8.4, -4.15, 1.0, 2.75), box(6.72, -4.2, 0.9, 1.45), box(7.75, -6.3, 1.0, 0.9), box(8.6, -6.42, 0.6, 0.5),
+    ...[[-9.3, -4.95], [-9.1, 9.0], [-3.62, -6.35], [-9.2, 2.35], [9.15, -2.45]].map(([x, z]) => box(x, z, 0.5, 0.5)), box(0.65, 9.25, 1.1, 1.1), box(8.3, 1.3, 1.2, 1.2) /* leaves as wide as a robot */, [3.4, 9.4, 5.8, 10], [7.0, 9.4, 10.8, 10], [11.7, 9.4, 15, 10], [14.4, 4.3, 15, 8.9], [14.4, -5.9, 15, -0.5], box(9.35, 5.5, 0.4, 0.4)
   ],
   court: [[COURT.x0 - 0.05, COURT.z0 - 0.1, COURT.x0 + 0.05, 0.85], [COURT.x0 - 0.05, 1.95, COURT.x0 + 0.05, COURT.z1], [COURT.x0, COURT.z0 - 0.1, COURT.x1, COURT.z0 + 0.03], [COURT.x0, COURT.z1 - 0.03, COURT.x1, COURT.z1 + 0.05], [COURT.x1 - 0.05, COURT.z0, COURT.x1 + 0.05, COURT.z1], [COURT.x0 + 0.75, 1.36, COURT.x1, 1.44], box(12.6, 6.85, 0.9, 0.9), ...[[11.35, 6.5], [12.75, 8.15], [13.95, 6.75]].map(([x, z]) => box(x, z, 0.9, 0.9)), box(9.55, -6.3, 0.5, 0.5), box(14.3, -6.2, 0.6, 0.6), box(14.3, 9.0, 0.6, 0.6), box(10.35, -6.3, 0.5, 0.5), box(11.0, 9.3, 0.5, 0.5)],
   meet: [[10.1, -7, 10.2, -2.9], [11.3, -1.95, 15, -1.85], box(12.55, -4.45, 2.7, 1.25), ...[[-0.75, -0.95], [0, -1.0], [0.75, -0.95], [-0.75, 0.95], [0.75, 0.95], [1.75, 0]].map(([x, z]) => box(12.55 + x, -4.45 + z, 0.5, 0.5)), box(12.6, 2.1, 3.4, 0.95), ...[-1.2, 0, 1.2].flatMap(x => [0.85, -0.85].map(z => box(12.6 + x, 2.1 + z, 0.4, 0.4))), box(12.6, 8.3, 2.5, 0.95), box(12.6, 6.6, 0.95, 0.95), box(14.3, 9.0, 0.6, 0.6), box(11.0, 9.3, 0.5, 0.5)],
   library: [[9.95, -7, 14.95, -6.5], [12.6, -6.5, 13.4, -5.6], box(12.45, 0.1, 1.25, 4.6), ...[-1.5, 0, 1.5].flatMap(z => [-1.1, 1.1].map(x => box(12.45 + x, 0.1 + z, 0.5, 0.5))), box(11.2, 7.0, 0.85, 0.85), box(13.7, 7.0, 0.85, 0.85), box(12.45, 6.6, 0.45, 0.45), box(12.45, 8.2, 0.4, 0.4), box(14.3, 9.0, 0.6, 0.6), box(11.0, 9.3, 0.5, 0.5)],
   canteen: [box(12.55, -5.65, 4.2, 0.95), [10.4, -7, 14.7, -6.6], box(12.5, 2.4, 1.1, 6.4), ...[-2.4, -0.8, 0.8, 2.4].flatMap(z => [-1, 1].map(x => box(12.5 + x, 2.4 + z, 0.5, 0.5))), box(14.3, 9.0, 0.6, 0.6), box(11.0, 9.3, 0.5, 0.5)],
-  roof: [[-9.75, -6.75, 5.35, -1.35], box(-4.9, 5.6, 3.6, 1.0), ...[-6.1, -4.9, -3.7].flatMap(x => [4.75, 6.45].map(z => box(x, z, 0.4, 0.4))), ...[-7.7, -4.9, -2.1].flatMap(x => [3.7, 7.5].map(z => box(x, z, 0.15, 0.15))), ...[[0.2, 5.2], [2.6, 5.8], [-1.2, 2.0], [0.4, 1.4], [-3.2, 1.6]].map(([x, z]) => box(x, z, 0.85, 0.85)), box(1.4, 4.6, 0.45, 0.45), ...[[-9.2, 1.2], [4.6, 8.8], [-1.6, 9.0], [5.6, -3.4], [13.8, 7.0], [14.0, -4.2]].map(([x, z]) => box(x, z, 0.65, 0.65)), box(PAD.x, PAD.z, 5.4, 5.4), box(6.3, 4.35, 0.5, 0.5), box(4.85, 5.35, 0.25, 0.25) /* the post of the lamp over the button */]
+  roof: [[-9.75, -6.75, 5.35, -1.35], box(-4.9, 5.6, 3.6, 1.0), ...[-6.1, -4.9, -3.7].flatMap(x => [4.75, 6.45].map(z => box(x, z, 0.4, 0.4))), ...[-7.7, -4.9, -2.1].flatMap(x => [3.7, 7.5].map(z => box(x, z, 0.15, 0.15))), ...[[0.2, 5.2], [2.6, 5.8], [-1.2, 2.0], [0.4, 1.4], [-3.2, 1.6]].map(([x, z]) => box(x, z, 0.85, 0.85)), box(1.4, 4.6, 0.45, 0.45), ...[[-9.2, 1.2], [4.6, 8.8], [-1.6, 9.0], [5.6, -3.4], [13.8, 7.0], [14.0, -4.2]].map(([x, z]) => box(x, z, 0.65, 0.65)), box(PAD.x, PAD.z, 5.4, 5.4), box(6.3, 4.35, 0.5, 0.5), box(4.85, 5.35, 0.25, 0.25) /* the post of the lamp over the button */, box(12.9, -5.65, 1.4, 1.4), box(6.95, -6.1, 2.65, 1.0), box(10.4, -6.1, 2.45, 1.0), box(8.15, -3.3, 0.3, 0.3), box(9.35, -3.15, 1.15, 0.25), box(14.5, -1.6, 0.45, 0.45), box(14.1, 3.3, 0.75, 2.4)]
 }
-/** What is hard on a floor. Its kind may have a longer name when people put something there (desk.js). */
-export const hardOf = kind => kind.startsWith('roof') ? HARD[kind] : [...HARD.all, ...HARD[kind]]
+/** What of it belongs to this way alone. */
+export const ownOf = way => HARD[way] ?? hall(way)?.hard ?? STYLES[way].hard
+/** What is hard on a floor. Its way may have a longer name when people put something there (desk.js: its first word is the way, and HARD[all of it] what is its own, with those things). */
+export const hardOf = way => { const w = first(way), own = HARD[way] ?? ownOf(w); return w === 'roof' || hall(w) ? own : [...HARD.desks, ...(SPOTS[w] ? HARD.calm : []), ...own] }
 // ---- the ways: a net of small squares, half a robot away from everything hard
 export const CELL = 0.25, WIDE = round((X1 - X0) / CELL), DEEP = round((Z1 - Z0) / CELL), BODY = 0.3
 const nets = {}, cell = (x, z) => [min(WIDE - 1, max(0, floor((x - X0) / CELL))), min(DEEP - 1, max(0, floor((z - Z0) / CELL)))]
-/** kind: a side, or 'roof'. 1: one can stand there. */
+/** kind: the way of a floor, or 'roof'. 1: one can stand there. */
 export function net(kind) {
   if (nets[kind]) return nets[kind]; const free = new Uint8Array(WIDE * DEEP).fill(1), block = ([x0, z0, x1, z1], b) => { for (let j = max(0, floor((z0 - b - Z0) / CELL)); j < min(DEEP, ceil((z1 + b - Z0) / CELL)); j++) for (let i = max(0, floor((x0 - b - X0) / CELL)); i < min(WIDE, ceil((x1 + b - X0) / CELL)); i++) { const x = X0 + (i + 0.5) * CELL, z = Z0 + (j + 0.5) * CELL; if (hypot(max(x0 - x, 0, x - x1), max(z0 - z, 0, z - z1)) < b) free[j * WIDE + i] = 0 } }
   for (const h of hardOf(kind)) block(h, BODY); for (const w of [[X0 - 1, Z0 - 1, X0, Z1 + 1], [X1, Z0 - 1, X1 + 1, Z1 + 1], [X0 - 1, Z0 - 1, X1 + 1, Z0], [X0 - 1, Z1 - 0.2, X1 + 1, Z1 + 1]]) block(w, BODY)
@@ -130,15 +149,24 @@ export function planOf(feed) {
   for (const p of people) wingOf(p).people.push(p); const teams = [...wings.values(), rest].filter(w => w.people.length); if (rest.people.length) rest.name = teams.length > 1 ? 'Everybody else' : office.name ?? 'The Team'; if (!teams.length) teams.push(Object.assign(rest, { name: office.name ?? 'The Team' }))
   const floors = [], seats = new Map()
   for (const w of teams) {
-    const n = max(1, ceil(w.people.length / PER)), mine = Array.from({ length: n }, (_, i) => { const f = floors.length, look = lookOf(f), q = { f, key: `${w.id}:${i}`, name: w.name + (n > 1 ? ` ${i + 1}` : ''), team: w.id, look: f % LOOKS.length, side: look.side, seats: Array(PER).fill(null) }; floors.push(q); return q })
+    const n = max(1, ceil(w.people.length / PER)), mine = Array.from({ length: n }, (_, i) => { const q = { f: floors.length, key: `${w.id}:${i}`, name: w.name + (n > 1 ? ` ${i + 1}` : ''), kind: 'team', team: w.id, style: null, way: 'court', look: 0, side: 0, seats: Array(PER).fill(null) }; floors.push(q); return q })
     // people first come, first sit: a floor is filled to two thirds with them, so that their agents find a desk beside them
     const sit = (p, q, i) => { q.seats[i] = p.id; seats.set(p.id, { f: q.f, r: 0, i }) }, free = q => ORDER.find(i => !q.seats[i]), humans = q => q.seats.filter(id => id && by.get(id)?.kind !== 'agent').length
     const beside = (p, q, i) => { let best = -1, far = 1e9; for (const k of ORDER) { if (q.seats[k]) continue; const d = hypot((DESKS[k].x - DESKS[i].x) * 0.8, DESKS[k].z - DESKS[i].z); if (d < far - 1e-6) { far = d; best = k } } if (best < 0) return false; sit(p, q, best); return true }
     const take = p => { if (seats.has(p.id)) return; const boss = p.owner && by.get(p.owner); if (boss && wingOf(boss) === w) { take(boss); const s = seats.get(boss.id); if (beside(p, floors[s.f], s.i)) return } const agent = p.kind === 'agent', q = (agent ? null : mine.find(q => humans(q) < 11 && free(q) !== undefined)) ?? mine.find(q => free(q) !== undefined); sit(p, q, free(q)) }
     for (const p of w.people) take(p)
   }
-  return { size: 'house', floors, seats, people: people.length, sign: floors.map(f => f.key + f.name).join('|') }
+  choose(floors, office, q => q.seats.reduce((a, id) => { const t = by.get(id)?.joined_at; return t && (!a || t < a) ? t : a }, ''))
+  // over them what the office built, the newest on top. (A cellar would lie below the ground: not yet)
+  for (const b of feed.flight?.built ?? []) if (b.hall !== 'cellar') floors.push(hallFloor(b, floors.length))
+  return { size: 'house', floors, seats, people: people.length, sign: signOf(floors) }
 }
+/** Two plans with the same sign are the same house. */
+export const signOf = floors => floors.map(f => f.key + f.name + (f.kind === 'team' ? f.way : '')).join('|')
+/** A floor that the office built, as number f of the house. b: { n, hall } of the feed. One that this page does not know yet is empty. */
+export function hallFloor({ n, hall }, f) { const known = Object.hasOwn(HALLS, hall) ? hall : 'plain'; return { f, key: `hall:${n}:${hall}`, name: HALLS[known].name, kind: 'hall', hall: known, n, way: `hall-${HALLS[known].made ? known : 'plain'}`, look: 0, side: 0, seats: [] } }
+/** The parts of the house (tools/house/pack.mjs) of which a floor is made. */
+export const partsOf = q => ['base', ...(q.kind === 'hall' ? [q.way] : ['desks', ...(q.style ? [q.style] : ['calm', `side${q.side}`])])]
 /** On which floor somebody is at home. */
 export const homeOf = (plan, id) => plan.seats.get(id)?.f ?? 0
 export { hash }

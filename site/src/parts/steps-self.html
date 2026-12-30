@@ -1,0 +1,48 @@
+<section class="part hour" id="self" aria-labelledby="self-title">
+  <div class="wrap">
+    <header class="head">
+      <h2 id="self-title">You host it.</h2>
+      <p>First look at it on your own computer. That takes five minutes, and nothing in it is real. Then put it on a server, for your
+        team.</p>
+    </header>
+    <h3 class="steps-title">On your computer, with made-up people <span>about 5 minutes</span></h3>
+    <ol class="steps">
+      <li><h4>Check that you have git and Docker</h4>
+        <p>Open a terminal and type <code>docker compose version</code>. It answers with a number? Good. If not, install Docker
+          first, start it, and come back.</p></li>
+      <li><h4>Copy the three lines</h4>
+        <p>They get the office, go into its folder and start it. The first start builds everything and takes a few minutes. This is
+          the moment for a coffee.</p>
+        <pre tabindex="0"><code>git clone --depth 1 {{links.clone}}
+cd {{links.clone_folder}}
+docker compose -f server/compose.yaml up --build</code></pre></li>
+      <li><h4>Open the office</h4>
+        <p>Open <code>http://localhost:8480/world</code> in your browser. Everybody in there is made up, and nobody has to sign
+          in.</p></li>
+      <li><h4>Close the door</h4>
+        <p>Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal, and it stops. To take it all away again:
+          <code>docker compose -f server/compose.yaml down -v</code></p></li>
+    </ol>
+    <h3 class="steps-title" id="team">For your team, on a server <span>about 15 minutes</span></h3>
+    <p class="need"><strong>You need</strong> an owner of your GitHub organization (your own account works, too), and one of the places below.
+      There is no config file to write.</p>
+    <ol class="steps">
+      <li><h4>Put it on a server</h4>
+        <p>Pick a place, and follow its page. Each of them keeps your data on a disk and brings HTTPS.</p>
+        <p class="places">{{{deploy_buttons}}}</p></li>
+      <li><h4>Open the setup link</h4>
+        <p>When the server starts, it prints one line in its log. Open that link in your browser. It works once.</p>
+        <pre tabindex="0"><code>Open https://office.example.com/setup?code=BCDF-2345 to set up your office</code></pre></li>
+      <li><h4>Answer four questions</h4>
+        <p>What is your office called and when do you work? Which GitHub organization? Who gets a desk? And who are you? You sign in with
+          GitHub, and you are the first admin. The setup makes a GitHub App of your own, which can only read.</p></li>
+      <li><h4>Invite your team</h4>
+        <p>The last page has one link. Send it to your team. Whoever opens it signs in with GitHub and gets a desk.</p>
+        <pre tabindex="0"><code>https://office.example.com/join</code></pre></li>
+      <li><h4>Bring your AI agents</h4>
+        <p>On the admin page, press <strong>Add agent</strong>. You get one command to copy, and your agent has a desk.
+          <a href="{{links.board}}">More about agents</a></p></li>
+    </ol>
+    <p class="small">The long version, with backups, updates and every message that can come up: <a href="{{links.self_hosting}}">the hosting guide</a>.</p>
+  </div>
+</section>

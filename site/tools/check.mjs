@@ -29,6 +29,8 @@ const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : '';
 const TREE = args.includes('--repo-tree') ? args[args.indexOf('--repo-tree') + 1] : '';
 if (TREE && !existsSync(join(TREE, 'README.md'))) { console.error(`--repo-tree: ${TREE} is not a tree of the repository (no README.md)`); process.exit(2); }
 const CONFIG = JSON.parse(readFileSync(new URL('../site.config.json', import.meta.url), 'utf8'));
+// once hosted offices are open, the page asks the hub for its World table. There is no hub in this test: then the example stays, and that is right
+const HUB_TABLE = `${CONFIG.worlds_hub}/api/world-table`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Lighthouse's phone line: 150 ms round trip, 1.6 Mbit/s down, 750 kbit/s up, and a CPU four times slower
 const SLOW_4G = { latency: 150, downloadThroughput: (1638.4 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 };
@@ -159,7 +161,7 @@ async function tab(chrome, o) {
     if (e.method === 'Runtime.exceptionThrown') t.problems.push(`script: ${p.exceptionDetails?.exception?.description || p.exceptionDetails?.text}`);
     if (e.method === 'Runtime.consoleAPICalled' && ['error', 'assert'].includes(p.type)) t.problems.push(`console: ${p.args.map((a) => a.value ?? a.description).join(' ')}`);
     if (e.method === 'Runtime.consoleAPICalled' && p.type === 'warning') t.warnings.push(`console: ${p.args.map((a) => a.value ?? a.description).join(' ')}`);
-    if (e.method === 'Log.entryAdded' && p.entry.level === 'error') t.problems.push(`${p.entry.source}: ${p.entry.text}${p.entry.url ? ` (${p.entry.url})` : ''}`);
+    if (e.method === 'Log.entryAdded' && p.entry.level === 'error' && p.entry.url !== HUB_TABLE) t.problems.push(`${p.entry.source}: ${p.entry.text}${p.entry.url ? ` (${p.entry.url})` : ''}`);
     if (e.method === 'Log.entryAdded' && p.entry.level === 'warning') t.warnings.push(`${p.entry.source}: ${p.entry.text}`);
   });
   for (const d of ['Page', 'Runtime', 'Log', 'Network']) await cdp(`${d}.enable`);
@@ -247,7 +249,7 @@ const SCROLL = `(async () => { const step = innerHeight * 0.8;
 const AUDIT = `(() => {
   const out = {};
   const vis = (el) => { const s = getComputedStyle(el); const b = el.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && b.width > 0 && b.height > 0; };
-  const name = (el) => (el.getAttribute('aria-label') || el.textContent || [...el.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ') || el.getAttribute('title') || '').replace(/\\s+/g, ' ').trim();
+  const name = (el) => (el.getAttribute('aria-label') || el.textContent || [...(el.labels || [])].map((l) => l.textContent).join(' ') || [...el.querySelectorAll('img[alt]')].map((i) => i.alt).join(' ') || el.getAttribute('title') || '').replace(/\\s+/g, ' ').trim();
   const desc = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/).join('.') : '') + (name(el) ? ' "' + name(el).slice(0, 40) + '"' : '');
   out.lang = document.documentElement.lang;
   out.title = document.title;
@@ -321,7 +323,15 @@ function readPng(buf) {
 const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
 const over = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
 
+/** What fails counts only when it fails a second time: the picture is taken a moment after the places of the texts are read, and
+ *  when the office at the top of the page comes in between, a text stands somewhere else in it. */
 async function contrast(t, o) {
+  const one = await contrastOnce(t, o);
+  if (!one.fails.length) return one;
+  const two = await contrastOnce(t, o);
+  return { judged: two.judged, fails: two.fails.filter((f) => one.fails.some((g) => g.el === f.el && g.text === f.text)) };
+}
+async function contrastOnce(t, o) {
   // the whole page at 1x in a window of at most PART px, taken in parts: in each, the texts' places and a picture
   // of the page without its text share one layout
   const h = await t.eval(`document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, 0); document.documentElement.scrollHeight`);
@@ -468,7 +478,8 @@ async function keyboard(t) {
     const s = await t.eval(`(() => { const e = document.activeElement; if (!e || e === document.body) return null;
       e.dataset.kbSeen = '1';
       const st = getComputedStyle(e), b = e.getBoundingClientRect();
-      const ring = (st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) > 0) || st.boxShadow !== 'none';
+      // (the line of the terminal has its ring round the whole terminal)
+      const ring = (st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) > 0) || st.boxShadow !== 'none' || e.id === 'line' && !!e.closest('.term:focus-within');
       return { el: e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/)[0] : ''),
         name: (e.getAttribute('aria-label') || e.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 32), ring,
         inView: b.bottom > 0 && b.top < innerHeight && b.width > 0, key: e.outerHTML.slice(0, 120) + Math.round(b.top + scrollY) }; })()`);
@@ -516,7 +527,7 @@ async function main() {
       out.played = await wait(`!${V}.paused`, 6000);
       await d.t.eval(`${B}.click(), true`);
       await sleep(900);
-      out.stopped = await d.t.eval(`${V}.paused && ${B}.getAttribute('aria-label') === 'Play the film'`);
+      out.stopped = await d.t.eval(`${V}.paused && ${B}.getAttribute('aria-label').startsWith('Play the film')`);
       await d.t.eval(`${B}.click(), true`);
       out.again = await wait(`!${V}.paused`, 4000);
       await d.t.eval('scrollTo(0, 0), true');
@@ -575,16 +586,18 @@ async function main() {
     await sleep(500);
     const OWN = `const own = (v) => v.closest('.film').querySelector('button.vid-toggle') || v.closest('.film').parentElement.querySelector(':scope > .film + button.vid-toggle');`;
     const motion = await r.eval(`(() => { ${OWN} return [...document.querySelectorAll('video')].map((v) => { const b = own(v), red = v.closest('#stage') && document.getElementById('press'), img = v.closest('.film').querySelector('.still img');
-      return { video: v.getAttribute('aria-label').slice(0, 40), playing: !v.paused, waits: b ? b.getAttribute('aria-label') === 'Play the film' : !!red && !red.hidden, still: !!img && (img.naturalWidth > 0 || !img.getClientRects().length) }; }) })()`);
+      return { video: v.getAttribute('aria-label').slice(0, 40), playing: !v.paused, waits: b ? b.getAttribute('aria-label').startsWith('Play the film') : !!red && !red.hidden, still: !!img && (img.naturalWidth > 0 || !img.getClientRects().length) }; }) })()`);
     report.lessMotion = { videos: motion.length, playing: motion.filter((v) => v.playing).length, withButton: motion.filter((v) => v.waits).length,
       withStill: motion.filter((v) => v.still).length, without: motion.filter((v) => !v.still || !v.waits || v.playing).map((v) => v.video) };
-    // … and its button plays it, and stops it
-    await r.eval(`(() => { ${OWN} const v = [...document.querySelectorAll('video[data-autoplay]')].find((v) => own(v) && own(v).getClientRects().length); globalThis.one = [v, own(v)]; one[1].click(); return true })()`);
-    let ran = false;
-    for (const end = Date.now() + 6000; !ran && Date.now() < end; await sleep(100)) ran = await r.eval('!one[0].paused && one[0].currentTime > 0');
-    await r.eval('one[1].click(), true');
-    await sleep(300);
-    report.lessMotion.onAsking = ran && await r.eval('one[0].paused');
+    // … and its button plays it, and stops it (a page without films has nothing to ask for)
+    let ran = !motion.length;
+    if (motion.length) {
+      await r.eval(`(() => { ${OWN} const v = [...document.querySelectorAll('video[data-autoplay]')].find((v) => own(v) && own(v).getClientRects().length); globalThis.one = [v, own(v)]; one[1].click(); return true })()`);
+      for (const end = Date.now() + 6000; !ran && Date.now() < end; await sleep(100)) ran = await r.eval('!one[0].paused && one[0].currentTime > 0');
+      await r.eval('one[1].click(), true');
+      await sleep(300);
+    }
+    report.lessMotion.onAsking = ran && (!motion.length || await r.eval('one[0].paused'));
     report.problems.push(...r.problems);
 
     report.previews = await previews();

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The wardrobe</title>
+<link rel="stylesheet" href="./engine/page.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.webgpu.js", "three/webgpu": "./vendor/three/build/three.webgpu.js", "three/tsl": "./vendor/three/build/three.tsl.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+<canvas id="view" tabindex="0"></canvas>
+<p id="words" role="status"></p>
+<p id="hint"></p>
+<div id="curtain"><h1>The wardrobe</h1><div><span id="bar"></span></div><p id="oops"></p></div>
+<div id="stopped">paused</div>
+<script type="module" src="./wardrobe.js"></script>
+</html>

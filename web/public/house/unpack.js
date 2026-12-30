@@ -7,21 +7,23 @@ import { readCorners } from '../office/light-pack.js'
 import { grow } from './leaves.js'
 import { MARK, POTS } from './moves.js'
 const { abs, min } = Math
-export const KINDS = 3 // of light: the sky, the sun after its first bounce, the lamps
-const reader = raw => {
-  const all = new Uint8Array(raw), corners = ([at, long, stride, count], Kind) => { const out = new Uint8Array(count * stride); MeshoptDecoder.decodeVertexBuffer(out, count, stride, all.subarray(at, at + long)); return new Kind(out.buffer) }
-  return { raw, corners, order: ([at, long, count]) => { const out = new Uint8Array(count * 4); MeshoptDecoder.decodeIndexBuffer(out, count, 4, all.subarray(at, at + long)); const wide = new Uint32Array(out.buffer); let top = 0; for (const i of wide) if (i > top) top = i; return top < 65535 ? Uint16Array.from(wide) : wide } }
+export const KINDS = 3, TOPS = [1.4, 1.85, 2] // of light: the sky, the sun after its first bounce, the lamps; and the brightest that each of them can be in a file
+/** A file of tools/house/pack.mjs: { head: what lies where, all: the numbers }. */
+export const open = raw => { const n = new DataView(raw).getUint32(0, true); return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))), all: new Uint8Array(raw, 4 + n) } }
+const reader = all => {
+  const corners = ([at, long, stride, count], Kind) => { const out = new Uint8Array(count * stride); MeshoptDecoder.decodeVertexBuffer(out, count, stride, all.subarray(at, at + long)); return new Kind(out.buffer) }
+  return { all, corners, order: ([at, long, count]) => { const out = new Uint8Array(count * 4); MeshoptDecoder.decodeIndexBuffer(out, count, 4, all.subarray(at, at + long)); const wide = new Uint32Array(out.buffer); let top = 0; for (const i of wide) if (i > top) top = i; return top < 65535 ? Uint16Array.from(wide) : wide } }
 }
-/** parts: { part: { paint: how it is packed } }. Gives { part: { paint: { n, idx, tiny (fewer triangles over the same corners), pos, nrm, all (tint, surf and light, `wide` bytes a corner), uv, foot, sides } } }. */
-export async function unpack(raw, parts, rich) { await MeshoptDecoder.ready; const file = reader(raw), out = {}; for (const [part, lists] of Object.entries(parts)) { out[part] = {}; for (const [paint, e] of Object.entries(lists)) out[part][paint] = shape(file, e, rich) } return out }
+/** Gives { part: { paint: { n, idx, tiny (fewer triangles over the same corners), pos, nrm, all (tint, surf and light, `wide` bytes a corner), uv, foot, sides } } }. */
+export async function unpack(raw, rich) { await MeshoptDecoder.ready; const { head, all } = open(raw), file = reader(all), out = {}; for (const [part, lists] of Object.entries(head.parts)) { out[part] = {}; for (const [paint, e] of Object.entries(lists)) out[part][paint] = shape(file, e, rich) } return out }
 // one list: { place, normal (and the mark of tools/house/build.js), paint, surface or leaf, light, its place in a picture, where a leaf hangs }
 function shape(file, e, rich) {
-  const { corners, order, raw } = file, src = new Uint8Array(raw), n = e.n, of = (k, wide, Kind) => corners([...e[k], wide, n], Kind), own = e.sides * KINDS * 4, wide = 8 + own, at = q => { const o = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[i * 3 + k] = (e.lo[k] + q[i * 4 + k]) * e.step; return o }
+  const { corners, order, all: src } = file, n = e.n, of = (k, wide, Kind) => corners([...e[k], wide, n], Kind), own = e.sides * KINDS * 4, wide = 8 + own, at = q => { const o = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[i * 3 + k] = (e.lo[k] + q[i * 4 + k]) * e.step; return o }
   let o = { n, pos: at(of('pos', 8, Uint16Array)), idx: order([...e.idx, e.count]) }; if (!e.nrm) return o; if (e.tiny) o.tiny = order([...e.tiny, e.less])
   o.nrm = of('nrm', 4, Int8Array); const all = o.all = new Uint8Array(n * wide), dye = of('dye', 8, Uint8Array); for (let i = 0; i < n; i++) for (let k = 0; k < 8; k++) all[i * wide + k] = dye[i * 8 + k]; readCorners(src, e.light[0], n, e.sides, KINDS, {}, all, 8, wide)
   if (e.uv) { const q = of('uv', 4, Int16Array); o.uv = new Float32Array(n * 2); for (let i = 0; i < n * 2; i++) o.uv[i] = q[i] / 32767 * e.wide[i & 1] }
   if (e.grow) { const q = of('grow', 8, Uint16Array); o.foot = new Float32Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o.foot[i * 4 + k] = (e.lo[k] + q[i * 4 + k]) * e.step }
-  if (e.leaves) { const { nrm, pos } = o; for (let i = 0; i < n; i++) nrm[i * 4 + 3] = onDesk(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) }
+  if (e.leaves) { const { nrm, pos } = o; for (let i = 0; i < n; i++) nrm[i * 4 + 3] ||= onDesk(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) }
   if (e.leaves) {
     const stems = o.tiny ?? o.idx; o = join(o, foliage(file, e, src, own, rich), wide)
     // from very far away every second leaf, and those a little larger

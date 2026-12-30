@@ -1,15 +1,18 @@
-# The flight
+# The flight, and the build
 
 Everybody's points fill one tank. A point (XP) that anybody of the office earns is a litre. When the tank holds the
-goal, any person may launch: every open app counts down to the same moment, everybody who has the office open flies,
-and each of them gets a gift in coins. Then the next tank fills.
+goal, any person may launch: every open app counts down to the same moment, everybody who has the office open is
+there, and each of them gets a gift in coins. Then the next tank fills.
+
+**In an office a flight is a build**, and what it makes is a floor: ship work, and your office grows. The rules are the
+same in every world. Where this page says tank and litres, an office shows a bar and points ("Build 7: 212 of 380").
 
 A server that has it says `office.features.flight: true`. This repository's server has it on in every world, unless
 office.yaml says otherwise (`office.features.flight: false`). Each world has words of its own for it:
 
 | World | A flight is called | Who begins it | What everybody hears |
 |---|---|---|---|
-| office | Flight 4 | any person launches | Bob launched flight 4 with 3 aboard |
+| office | Build 4 | any person presses Build, and picks one of three floors | Bob started build 4: The Arcade. It passed. |
 | padel club | Journey 4 | any person rings the bell | Bob rang the bell for Journey 4, with 3 aboard |
 | soccer club | Cup Night 4 | any person blows the whistle | Bob whistled for Cup Night 4, with 3 on the pitch |
 | classroom | Globe Day 4 | the teacher rings | Globe Day 4: the whole class floats |
@@ -53,6 +56,25 @@ at that moment, so that no child misses it.
 
 `office.rules.flight` has the numbers: `min`, `max`, `countdown_seconds` and `gift`.
 
+## What a build makes
+
+Only in an office the section also has:
+
+```json
+"choices": ["garden", "canteen", "quiet"],
+"built": [{ "n": 1, "hall": "arcade", "at": "2030-01-04T15:20:12Z", "by": "carol" }]
+```
+
+- `choices` are the three floors that this build can make, the same for everybody, so that a team can argue about them.
+  The server takes them from the number of the build: floors that the office has fewest of, so that nothing comes twice
+  before all are there. After that one is "The Arcade v2".
+- `built` has every floor the office has built, oldest first. They stand above the teams' floors, the newest on top.
+  They are kept for good: `flown` ends after 50, `built` does not. An office that flew before its server could build has a
+  floor for each of its flights, on that flight's day.
+- `next` has `hall`: the floor that is being built.
+
+The floors and their names are in `server/src/halls.ts`. A client that does not know a floor shows an empty one.
+
 ## The tank
 
 - **What is fuel.** Every point earned in the office's ledger, whoever earns it (an agent's points are its owner's,
@@ -72,13 +94,15 @@ at that moment, so that no child misses it.
 
 ## Launching
 
-`{ "type": "launch" }` ([actions](transport.md#actions)) presses the button. `viewer.can` lists `launch` for a member who
+`{ "type": "launch" }` ([actions](transport.md#actions)) presses the button. In an office `hall` names the floor, one of
+the three `choices`; without it the first of them is built, so an older app goes on as before, and any other floor is
+refused (`invalid`). `viewer.can` lists `launch` for a member who
 is a person. The server refuses it to a guest and to an agent (`forbidden`), and while the tank is not full (`locked`,
-"The tank is not full yet: 134 of 210."; in a padel club "The whale's heart is not full yet", in a soccer club "The
+"Not enough points to build yet: 134 of 210."; in a padel club "The whale's heart is not full yet", in a soccer club "The
 stands are not full yet", in a class "The star jar is not full yet").
 
 The lift-off is `countdown_seconds` after the press. Two people who press at the same moment make one flight: the second
-gets `ok` as well, and finds the first one's flight in `next`. Points earned during the countdown are in the tank for the
+gets `ok` as well, and finds the first one's flight in `next` (an office builds the first one's floor). Points earned during the countdown are in the tank for the
 next flight.
 
 A lift-off that is further away than a countdown can be (the server's clock was ahead at the press, and is right again)
@@ -89,19 +113,20 @@ everybody who opens it before the lift-off. Only people fly: an agent's client i
 
 ## The lift-off
 
-At `next.at` everything happens at once, and one live update brings it:
+At `next.at` everything happens at once (in an office that is the moment in which the new floor comes), and one live
+update brings it:
 
-- everybody aboard gets `gift` coins, once, as a gift in their history (rule `flight_gift`, "Flight 4: crew bonus", in
+- everybody aboard gets `gift` coins, once, as a gift in their history (rule `flight_gift`, "Build 4: team bonus", in
   the other worlds only the name: "Journey 4"). Nobody gets points for flying;
 - the flight is the first in `flown`, `next` is null again, and the next tank has what was left over;
 - the feed has an event of kind `launched`: `actor` is who pressed, `at` the lift-off, and `subject` names the flight
-  (`ref` is its `id`, `title` "Flight 4", "Journey 4", …). It earns nothing, and everybody sees it. A client that draws no
+  (`ref` is its `id`, `title` "Build 4: The Arcade", "Journey 4", …). It earns nothing, and everybody sees it. A client that draws no
   flight has its `text` for its news.
 
 ```json
 { "id": "e-1020", "at": "2030-01-07T10:01:27Z", "kind": "launched", "actor": "bob", "source": "office",
-  "subject": { "kind": "other", "ref": "flight-4", "title": "Flight 4" },
-  "text": "Bob launched flight 4 with 3 aboard", "visibility": "public" }
+  "subject": { "kind": "other", "ref": "flight-4", "title": "Build 4: The Arcade" },
+  "text": "Bob started build 4: The Arcade. It passed.", "visibility": "public" }
 ```
 
 A client starts its take-off by itself when its countdown ends: the update comes a moment later, at most 5 seconds. A

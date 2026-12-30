@@ -2,6 +2,8 @@
 // The workshop of the house: the page's engine/craft.js, and a few more tools for furniture (plates of any outline, walls, rows
 // of books). mark(n, make): the corners made in there get the number n; the page treats them in a way of their own (MARKS in build.js).
 import { TAU, clamp, craft, curve, hex, mix, mix3, smooth, unit, wave } from '../../public/engine/craft.js'
+/** near(make): what is made in there is seen only from close by, pack.mjs leaves it out of the first picture. */
+export const nearOf = S => make => { const from = S.pos.length / 3, r = make(); (S.nears ??= []).push([from, S.pos.length / 3]); return r }
 export { TAU, clamp, curve, hex, mix, mix3, smooth, unit, wave }
 const { sin, cos, PI, abs, max, ceil, round, hypot } = Math
 export function bench(o) {
@@ -21,5 +23,5 @@ export function bench(o) {
   const tome = (t, h, d, colour, lines) => { const c = P('linen', vary(colour, 0.14), { rough: 0.62, soft: 0.15, coat: 0.1, tile: 0.2 }), prof = [[0, -d], [0, -0.003], [t * 0.5, 0.006], [t, -0.003], [t, -d]]; sheet((u, v) => { const [x, z] = prof[round(v * 4)]; return [x, u * h, z] }, 2, 4, c, { back: true }); sheet((u, v) => [mix(0.002, t - 0.002, v), h - 0.004, mix(-d, 0, u)], 1, 1, edge); if (lines) for (const y of lines) sheet((u, v) => [t * v, (y + u * 0.018) * h, 0.0035 + 0.004 * sin(v * PI)], 1, 2, gold, { back: true }) }
   const tomes = (x0, x1, high, deep, colours = spines) => { let x = x0; while (true) { const t = R(0.022, 0.05), h = high * R(0.68, 0.97), d = deep * R(0.8, 1); if (x + t > x1) break; const lean = rnd() < 0.06 ? 0.15 : 0; at({ p: [x + lean * h * 0.9, 0, 0], rz: lean }, () => tome(t, h, d, pick(colours), rnd() < 0.5 ? pick([[0.12, 0.8], [0.2, 0.74], [0.86]]) : null)); x += t + 0.0015 + lean * h; if (rnd() < 0.04) x += R(0.04, 0.12) } }
   const marks = []; k.S.marks = marks; const mark = (n, make) => { const from = k.S.pos.length / 3, i = marks.push([from, from, n]) - 1 /* what is marked inside of it comes later, and wins */, r = make(); marks[i][1] = k.S.pos.length / 3; return r }
-  return Object.assign(k, { level: 0, few: 1, least: 0, outline, circle, plate, rod, cells, flat, wall, tome, tomes, spines, mark })
+  return Object.assign(k, { level: 0, few: 1, least: 0, outline, circle, plate, rod, cells, flat, wall, tome, tomes, spines, mark, near: nearOf(k.S) })
 }

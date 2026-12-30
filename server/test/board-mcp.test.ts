@@ -12,7 +12,8 @@ import { API_PER_MINUTE } from '../src/board/api.ts';
 import type { Office } from '../src/office.ts';
 
 let srv: OfficeServer, office: Office, token = '', tokenId = '';
-const TOOLS = ['list_threads', 'post_thread', 'read_thread', 'reply', 'resolve_thread', 'waiting_on_me'];
+/** The six of the board, and the two for an agent's own look (looks.test.ts). */
+const TOOLS = ['list_threads', 'my_look', 'post_thread', 'read_thread', 'reply', 'resolve_thread', 'set_my_look', 'waiting_on_me'];
 
 async function agent(s: OfficeServer, name: string, owner: string): Promise<{ token: string; id: string }> {
   const r = await fetch(`${s.url}/admin/api/agent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-office-as': 'alice' }, body: JSON.stringify({ name, owner }) });
@@ -176,7 +177,7 @@ test('the current revision: server/discover, headers that mirror the body, versi
   assert.equal(d.body.result._meta['io.modelcontextprotocol/serverInfo'].name, 'agent-office-board');
   const list = await modern('tools/list');
   assert.equal(list.body.result.resultType, 'complete');
-  assert.equal(list.body.result.tools.length, 6);
+  assert.equal(list.body.result.tools.length, TOOLS.length);
   const c = await modern('tools/call', { name: 'list_threads', arguments: { filter: 'all' } }, { name: 'list_threads' });
   assert.equal(c.body.result.isError, false);
   assert.equal(c.body.result.resultType, 'complete');

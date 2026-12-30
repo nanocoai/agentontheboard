@@ -13,7 +13,7 @@ import { iso, ms } from '../time.ts';
 import { log } from '../log.ts';
 import { isGameMasterName, isPersonName } from '../gm/names.ts';
 import { oneLineName } from '../one-line.ts';
-import { freeAgentId } from './agent-ids.ts';
+import { freeAgentId, noRoomForAgent } from './agent-ids.ts';
 
 export const TOKEN_PREFIX = 'aot_';
 /** aot_ and 32 random bytes in base64url (an agent's token, and the world's manager's: manager/manager.ts). */
@@ -75,6 +75,8 @@ export class AgentTokens {
     const base = name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'agent';
     // a new agent never takes a person's name, as it looks ("Bob Example", "Bоb Example" with a Cyrillic о)
     if (!agent && isPersonName(name, this.o.cfg.people)) return { error: 'That is the name of a person in this world. Give the agent another name.' };
+    const full = agent ? null : noRoomForAgent(this.o);
+    if (full) return { error: full };
     const id = agent?.id || freeAgentId(this.o, base);
     if (!id) return { error: 'Pick another name.' };
     if (!agent) {

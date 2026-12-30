@@ -7,7 +7,6 @@
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
 import { createReadStream } from 'node:fs';
 import type { AddressInfo } from 'node:net';
-import { pipeline } from 'node:stream';
 import type { Office } from './office.ts';
 import type { App } from './setup.ts';
 import { Auth, AuthError, notForAdmin } from './auth.ts';
@@ -21,8 +20,9 @@ import { NO_AI_HERE } from './manager/manager.ts';
 import { activityOn } from './activity/activity.ts';
 import { SPEC, SERVER_VERSION } from './config.ts';
 import { WebhookConnector } from './connectors/webhook.ts';
-import { WindowLimiter } from './limits.ts';
-import { HttpError, readBody, sendHtml, nonce, pageCsp, connectTo, redirect, clientIp, rateKey, sha256, proxiedWithoutTrust } from './web.ts';
+import { githubHook, refusedKnock, takeMessage } from './connectors/github-hook.ts';
+import { OpenLimiter, WindowLimiter } from './limits.ts';
+import { HttpError, readBody, sendHtml, sendPieces, inPieces, nonce, pageCsp, connectTo, redirect, clientIp, rateKey, sha256, proxiedWithoutTrust } from './web.ts';
 import { joinPage, messagePage } from './pages.ts';
 import { asksHomeIcon, sendHomeIcon } from './brand.ts';
 import { APP_CLIENT_ID, SCOPES, WEB_PAGE } from './oauth.ts';
@@ -33,10 +33,12 @@ import type { Viewer } from './types.ts';
 import { log, errMsg, plainError, LogThrottle } from './log.ts';
 import { Board } from './board/board.ts';
 import { AgentTokens } from './board/tokens.ts';
-import { boardApi, hostRefusal, type BoardDeps } from './board/api.ts';
+import { boardApi, hostRefusal, type BoardDeps, type BodyKind } from './board/api.ts';
 import { handleMcp } from './board/mcp.ts';
 import { boardPage } from './board/page.ts';
+import { fileRoutes } from './looks/api.ts';
 import { worldRoutes } from './activity/api.ts';
+import { WorldTable } from './world-table.ts';
 import { fullText } from './world.ts';
 import { actorOf, claimAdmin, memberChanged, passOn, refusals, reportChange, reports, subjectsOf, takenOutOf, waitingChanges, type MemberChange, type MemberChangeResult } from './member-changes.ts';
 
@@ -98,7 +100,7 @@ export function discovery(o: Office, base: string): Record<string, unknown> {
     office: { name: o.cfg.office.name, ...(typeof o.cfg.office.theme === 'object' && o.cfg.office.theme.logo_url ? { logo_url: o.cfg.office.theme.logo_url } : {}), world: { theme: o.cfg.world.theme } },
     auth,
     ...hubOf(o),
-    endpoints: { feed: '/v0/feed', actions: '/v0/actions', live: `${ws}/v0/live`, packs: '/v0/packs', ...board },
+    endpoints: { feed: '/v0/feed', actions: '/v0/actions', live: `${ws}/v0/live`, packs: '/v0/packs', ...(o.looks.on() ? { files: '/v0/files' } : {}), ...board },
   };
 }
 
@@ -107,6 +109,20 @@ export function discovery(o: Office, base: string): Record<string, unknown> {
  *  role that ended there), and passOnMembers, which passes the admin page's changes of its people on to where they are
  *  kept (member-changes.ts passOn: Runtime.members; one pass at a time, never rejects). */
 export type OfficeApp = App & { live: LiveHub; memberChanged(subject: string, change: MemberChange, at: number): MemberChangeResult; passOnMembers(now?: number): Promise<number> };
+
+/** Actions a minute for each person; the changes of their own room (`arrange`) count apart. */
+const ACTIONS_PER_MINUTE = 60;
+
+/** Bodies that may come in at once (BoardDeps.body): from one address or person, and of each kind in the whole office. */
+export const BODIES_EACH = 4, BODIES: Readonly<Record<BodyKind, number>> = { hook: 16, form: 16, app: 64 };
+/** How long one more waits for its turn. GitHub waits 10 seconds for an answer, and sends a refused message no second time. */
+const BODY_TURN_MS = 5_000;
+/** Files that may go out to one person at once (BoardDeps.out), and how long one more waits: a page that opens asks for
+ *  everybody's logos in one moment. */
+export const FILES_OUT = 6;
+const OUT_TURN_MS = 30_000;
+/** Webhook posts without the right signature, or that broke off, that one address may send in a minute. */
+const BAD_HOOKS_PER_MINUTE = 30;
 
 /** How long the admin page waits for the list of the office's people where they are kept (the people taken out, and
  *  the admins there). */
@@ -207,6 +223,24 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
   // hits per minute by person, address or webhook source (idle keys are forgotten; at most 10,000 keys)
   const limits = new WindowLimiter();
   const limited = (key: string, max: number): boolean => limits.limited(key, max);
+  // and what is open at this moment: a body that never ends is no hit of the next minute, and still holds its memory
+  const open = new OpenLimiter();
+  const bodyOf: BoardDeps['body'] = async (kind, who, req, max) => {
+    const late = new AbortController();
+    const place = await open.wait([[`${kind} ${who}`, BODIES_EACH], [kind, BODIES[kind]]], BODY_TURN_MS, () => late.abort());
+    if (!place) throw new HttpError(429, 'Too many at once. Try again in a moment.', 5);
+    try { return await readBody(req, max, { signal: late.signal }); } finally { place(); }
+  };
+  const out: BoardDeps['out'] = async (who) => {
+    const place = await open.wait([[`out ${who}`, FILES_OUT]], OUT_TURN_MS);
+    if (!place) throw new HttpError(429, 'Too many files at once. Wait a moment.', 10);
+    return place;
+  };
+  // a webhook's: whoever sends it is known only by its signature, which is over all of it. One that does not come whole
+  // counts against its address, as one with a wrong signature does
+  const hookBody = async (req: IncomingMessage, from: string): Promise<Buffer> => {
+    try { return await bodyOf('hook', from, req); } catch (e) { if (e instanceof HttpError && e.status !== 429) limited(from, BAD_HOOKS_PER_MINUTE); throw e; }
+  };
   // a GitHub event syncs the sources that read through the app, a moment later (one sync for a burst of events)
   let soonTimer: NodeJS.Timeout | null = null;
   const soon = (): void => {
@@ -253,9 +287,9 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
     return v;
   };
   // the office's board: people and their agents (each with its own token) post, ask, answer and resolve
-  const board = new Board(office);
+  const board = new Board(office), world = new WorldTable(office);
   const tokens = new AgentTokens(office);
-  const deps: BoardDeps = { office, board, tokens, person: viewerOf, limited, over: (key, max) => limits.over(key, max) };
+  const deps: BoardDeps = { office, board, tokens, person: viewerOf, limited, over: (key, max) => limits.over(key, max), open, body: bodyOf, out };
   // the office in a browser: the web build at /play, its sign-in and its tokens, and the page at /world (the builds as they
   // are at each request)
   const now = (given: PlayBuild | null | undefined | (() => PlayBuild | null)): (() => PlayBuild | null) => (typeof given === 'function' ? given : () => given || null);
@@ -304,17 +338,21 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
       if (await office.issuer.handle(req, res, url, base)) return;
     }
     if (path === '/hooks/github' && method === 'POST') {
-      const gh = office.githubApp();
-      if (!gh || !gh.rec.webhook_secret) { json(res, 404, { error: 'no GitHub App webhook here' }); return; }
+      // the office's GitHub App (its messages ask for a sync), or a source that reads GitHub's messages (github-hook.ts),
+      // or both: the secret that signed a message says which one it is for
+      const app = office.githubApp(), gh = app?.rec.webhook_secret ? app : null, hook = githubHook(office);
+      if (!gh && !hook) { json(res, 404, { error: 'This office takes no messages from GitHub.' }); return; }
       // the signature is checked before any shared limit: unsigned posts count only against their own address
       // (an address or an IPv6 /64), so they cannot use up the limit GitHub's signed deliveries need
       const from = 'hbad:' + rateKey(clientIp(req, office.cfg.server));
-      if (limits.over(from, 30)) { json(res, 429, { error: 'rate limited' }, { 'retry-after': '60' }); return; }
-      const raw = await readBody(req);
+      if (limits.over(from, BAD_HOOKS_PER_MINUTE)) { json(res, 429, { error: 'rate limited' }, { 'retry-after': '60' }); return; }
+      const raw = await hookBody(req, from);
       const header = (k: string): string | undefined => { const v = req.headers[k]; return typeof v === 'string' ? v : undefined; };
-      if (!gh.verifyWebhook(raw, header('x-hub-signature-256'))) { limited(from, 30); json(res, 401, { ok: false, error: 'bad signature' }); return; }
+      const signature = header('x-hub-signature-256'), byApp = !!gh?.verifyWebhook(raw, signature);
+      if (!byApp && !hook?.signed(raw, signature)) { limited(from, BAD_HOOKS_PER_MINUTE); json(res, 401, hook ? refusedKnock(office, signature) : { ok: false, error: 'bad signature' }); return; }
       if (limited('h:github', 600)) { json(res, 429, { error: 'rate limited' }, { 'retry-after': '5' }); return; }
       const id = header('x-github-delivery'), event = header('x-github-event') || '';
+      if (!byApp) { const r = takeMessage(office, hook!, raw, { event, delivery: id, type: header('content-type') }); json(res, r.status, r.body); return; }
       // GitHub sends no timestamp, and the delivery id is not signed: a delivery is taken once by its id and once by
       // its signed body, so a copy sent again under a new id is dropped too (so is a redelivery from GitHub's page)
       const until = office.now() + 86_400_000;
@@ -328,6 +366,7 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
     // a sport world's activity, proofs on the board and the League numbers (activity/api.ts)
     if (await worldRoutes(deps, req, res, url, base)) return;
     if (await boardApi(deps, req, res, url, base)) return;
+    if (await fileRoutes(deps, req, res, url)) return;
     if (path === '/mcp' && board.source()) { await handleMcp(deps, req, res, base); return; }
     if (await boardPage(deps, req, res, url, base)) return;
 
@@ -347,12 +386,24 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
       return;
     }
 
+    // how fast other offices ship, for a member's page (world-table.ts)
+    if (path === '/v0/world-table' && method === 'GET') {
+      const v = await viewerOf(req);
+      if (!v.member && office.cfg.auth.type !== 'none') { json(res, v.person ? 403 : 401, { error: 'members only' }); return; }
+      const doc = await world.read();
+      json(res, doc ? 200 : 404, doc ?? { error: world.url() ? 'the world table is not there now' : 'this office is in no world table' }, { 'cache-control': 'private, max-age=60' });
+      return;
+    }
+
     if (path === '/v0/actions' && method === 'POST') {
       const viewer = await viewerOf(req);
       // an anonymous caller counts by its address, as the server's other limits (behind a trusted proxy: the caller's)
-      if (limited('a:' + (viewer.person || rateKey(clientIp(req, office.cfg.server))), 60)) { json(res, 429, { error: 'rate limited' }, { 'retry-after': '10' }); return; }
+      const who = viewer.person || rateKey(clientIp(req, office.cfg.server)), over = (): void => json(res, 429, { error: 'rate limited' }, { 'retry-after': '10' });
+      if (limited('r:' + who, 2 * ACTIONS_PER_MINUTE)) { over(); return; }
       let body: unknown;
-      try { body = JSON.parse((await readBody(req)).toString('utf8')); } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, 'body is not JSON'); }
+      try { body = JSON.parse((await bodyOf('app', who, req)).toString('utf8')); } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, 'body is not JSON'); }
+      // furniture that is moved around comes once a second (homes.ts): it counts by itself, or nothing else would get through
+      if (limited(((body as { type?: unknown } | null)?.type === 'arrange' ? 'm:' : 'a:') + who, ACTIONS_PER_MINUTE)) { over(); return; }
       json(res, 200, await actions.apply(viewer, body as never));
       return;
     }
@@ -376,10 +427,7 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
       const file = f.body ? null : createReadStream(f.path!);
       if (file) await new Promise<void>((opened, failed) => { file.once('ready', () => opened()); file.once('error', failed); });
       res.writeHead(200, headers);
-      if (!file) { res.end(f.body); return; }
-      pipeline(file, res, (e: NodeJS.ErrnoException | null) => {
-        if (e && e.code !== 'ERR_STREAM_PREMATURE_CLOSE') log.warn('a pack file was not sent whole', { file: name, error: errMsg(e) });
-      });
+      await sendPieces(res, file ?? inPieces(f.body!));
       return;
     }
 
@@ -387,10 +435,14 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
     if (m && method === 'POST') {
       const c = office.connectors.get(m[1]);
       if (!(c instanceof WebhookConnector)) { json(res, 404, { error: 'no such webhook' }); return; }
-      if (limited('h:' + m[1], 600)) { json(res, 429, { error: 'rate limited' }, { 'retry-after': '5' }); return; }
-      const raw = await readBody(req);
+      // as at GitHub's door above: what is not signed counts against its own address, never against the tool's limit
+      const from = `hbad:${m[1]}:` + rateKey(clientIp(req, office.cfg.server));
+      if (limits.over(from, BAD_HOOKS_PER_MINUTE)) { json(res, 429, { error: 'rate limited' }, { 'retry-after': '60' }); return; }
+      const raw = await hookBody(req, from);
       const header = (k: string): string | undefined => { const v = req.headers[k]; return typeof v === 'string' ? v : undefined; };
       const r = c.receive(raw, { delivery: header('x-office-delivery'), timestamp: header('x-office-timestamp'), signature: header('x-office-signature') });
+      if (!r.ok && r.status === 401) { limited(from, BAD_HOOKS_PER_MINUTE); json(res, r.status, { ok: false, error: r.error }); return; }
+      if (limited('h:' + m[1], 600)) { json(res, 429, { error: 'rate limited' }, { 'retry-after': '5' }); return; }
       if (!r.ok) { json(res, r.status, { ok: false, error: r.error }); return; }
       // the delivery id is recorded in the same transaction as what it brings: a replay is dropped, a failed
       // delivery can be sent again
@@ -424,7 +476,7 @@ export function officeApp(office: Office, opts: { play?: PlayBuild | null | (() 
       }
       if (method === 'POST') {
         let body: Record<string, unknown> = {};
-        try { body = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch { throw new HttpError(400, 'body is not JSON'); }
+        try { body = JSON.parse((await bodyOf('app', viewer.person || 'admin', req)).toString('utf8') || '{}'); } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, 'body is not JSON'); }
         // every edit is an object of fields: null, a list, a number, a text, true or false is a bad body too
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'body is not a JSON object');
         if (m[1] === 'sync') {
@@ -623,7 +675,7 @@ export function answer(app: App, req: IncomingMessage, res: ServerResponse): Pro
   return app.handle(req, res).catch((e) => {
     const status = e instanceof AuthError || e instanceof HttpError ? e.status : 500;
     if (status === 500) log.error('request failed', { path: (req.url || '').split('?')[0], error: errMsg(e) });
-    if (!res.headersSent) json(res, status, { error: status === 500 ? 'server error' : e.message, ...(e instanceof AuthError && e.code ? { code: e.code } : {}) });
+    if (!res.headersSent) json(res, status, { error: status === 500 ? 'server error' : e.message, ...(e instanceof AuthError && e.code ? { code: e.code } : {}) }, e instanceof HttpError && e.retry ? { 'retry-after': String(e.retry) } : {});
     else res.end();
   });
 }
@@ -632,6 +684,9 @@ export function answer(app: App, req: IncomingMessage, res: ServerResponse): Pro
 export function serve(first: App, opts: { port: number; host: string }): Promise<Served> {
   let app = first;
   const server = createServer((req, res) => { void answer(app, req, res); });
+  // a connection on which nothing moves for five minutes ends: an answer that nobody reads would stay in memory for as
+  // long as its reader likes (a live socket has its own rules: ws takes this time limit off it)
+  server.setTimeout(300_000);
   // an upgrade's error must not leave this handler (it would stop the whole server): that one socket is cut off. Anyone
   // can cause one (an address that is not a URL), so it is a warning, at most one line a minute
   const upgradeLog = new LogThrottle(60_000);

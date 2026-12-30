@@ -6,14 +6,15 @@ import { burst, coin, price } from './money.js'
 import { pace, room, rowsOf, stand, ways } from './sums.js'
 import { RARITY, SLOT, count, list, long, num, placed, verbs, wearable, DAY } from './words.js'
 import { GOODS } from './goods.js'
+import { WARDROBE } from '../office/wardrobe.js'
 let pictures = null
 // the id of the thing that is tried on right now, wherever it was chosen
 export const trial = office => office.trying?.id ?? office.trying ?? null
 // the items helper's pictures (office/items.js: icon(id) → url), when the page has them
 export const itemPictures = p => { pictures = p }
 export const cardPicture = c => pictures?.card?.(c.id) ?? pictures?.icon?.(c.id) ?? null
-export const picture = i => { const url = pictures?.icon?.(i.id); return url ? h('img.pic', { src: url, alt: '', draggable: 'false', decoding: 'async' }) : h('span.pic.none', icon({ hat: 'crown', back: 'flight', pet: 'people', smack: 'smack', card: 'card' }[i.slot] ?? (i.goal ? 'upgrade' : 'market'))) }
-export const about = i => i.description ?? GOODS[i.id] ?? GOODS[`upgrade-${i.id}`] ?? ''
+export const picture = (i, later = false) => { const url = pictures?.icon?.(i.id); return url ? h('img.pic', { src: url, alt: '', draggable: 'false', decoding: 'async', loading: later ? 'lazy' : null }) : h('span.pic.none', icon({ hat: 'crown', back: 'flight', pet: 'people', smack: 'smack', card: 'card' }[i.slot] ?? (i.goal ? 'upgrade' : 'market'))) }
+export const about = i => i.description ?? WARDROBE[i.id] ?? GOODS[i.id] ?? GOODS[`upgrade-${i.id}`] ?? ''
 // Everything one does with a thing. how: where the sound and the coins start, a place for the words of the office when it says no
 export class Goods {
   constructor(s) { this.s = s } get link() { return this.s.link } get shop() { return this.link.feed.shop ?? {} }
@@ -21,8 +22,8 @@ export class Goods {
   stand(i) { const me = this.link.me; return stand(i, { coins: this.link.coins, level: this.link.score()?.level?.n ?? 1, inventory: this.shop.inventory?.[me] }) }
   async buy(i, button, from, no) {
     const { s } = this, { office } = s, id = `item ${i.id}`; if (s.once.has(id)) return { ok: false }; s.hud.from(from); const r = await s.ask_(id, button, () => office.buy(i), { no }); if (!r.ok) return r; s.sound('buy'); burst(s.fx, from ?? button, 18, 130); if (trial(office)) office.try(null)
-    // the world shows it now: nothing stands in front of that
-    if (s.itemCard.held) s.itemCard.letGo(); s.shut()
+    // the world shows it now: nothing stands in front of that. (The list of the shop stays open beside the mirror: one may want a second thing)
+    if (s.itemCard.held) s.itemCard.letGo(); if (!(s.panel?.stays && wearable(i) && !s.rises)) s.shut()
     // bought to be used: it goes on (or on the desk) at once, if there is room
     await new Promise(ok => setTimeout(ok, 60)); if (!this.stand(i).on && (wearable(i) || placed(i) && this.free(i))) await (placed(i) ? office.show(i, true) : office.wear(i, true)); s.settings.do(wearable(i) ? 'wear' : 'thing'); this.fresh = i.id; s.soon(); return r
   }
@@ -35,14 +36,21 @@ export class Goods {
     const w = ways(st.need, link.feed.office.rules?.earn, rows).map(q => q.text), day = pace(rows, link.now); return [h('b', `You need ${count(st.need, 'more coin')}`), w.length ? `: ${list(w, 'or')}.` : '.', day >= 1 && st.need / day < 60 ? h('span.pace', `At your pace that is ${st.need / day < 1 ? 'less than a day' : long(Math.ceil(st.need / day) * DAY)}.`) : null]
   }
 }
+// The one button of a thing: buy it, or use what is mine. What one cannot buy yet shakes its head
+export function deed(goods, i, { no, from, small = false, cls = '' } = {}) {
+  const { s } = goods, st = goods.stand(i), v = verbs(i), own = st.is === 'mine' || st.is === 'free', full = st.is === 'mine' && !st.on && placed(i) && !goods.free(i)
+  return own ? (wearable(i) || placed(i)) && h('button.btn', { key: 'use', class: `${st.on ? 'dark' : 'good'} ${cls}`, 'data-first': true, 'aria-disabled': full ? 'true' : null, onclick: e => { if (!full) goods.use(i, !st.on, e.currentTarget, no) } }, icon(st.on ? 'minus' : placed(i) ? 'desk' : 'check'), st.on ? v.off : v.on)
+    : s.link.can('buy') && h('button.btn.gold', { key: 'buy', class: cls, 'data-first': st.is === 'buy', 'aria-disabled': st.is === 'buy' ? null : 'true', 'aria-label': `${v.buy}, ${count(i.price, 'coin')}`, onclick: e => { if (st.is === 'buy') goods.buy(i, e.currentTarget, from?.() ?? e.currentTarget, no); else shakes(s, e.currentTarget) } }, st.is === 'level' || st.is === 'locked' ? icon('lock') : null, wearable(i) || small ? 'Buy' : v.buy, price(i.price))
+}
+export const shakes = (s, el) => { s.sound('error'); move(el, [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { ms: 260, ease: 'linear' }) }
 // what stands on the card of a thing: the same beside the thing and in the catalogue
 export function sheet(goods, i, { error = '', no, from, small = false } = {}) {
-  const { s } = goods, st = goods.stand(i), v = verbs(i), trying = trial(s.office) === i.id, rare = i.rarity ?? 'common', hint = goods.hint(i, st), able = s.link.can('buy'), here = () => from?.() ?? null, full = st.is === 'mine' && !st.on && placed(i) && !goods.free(i)
+  const { s } = goods, st = goods.stand(i), trying = trial(s.office) === i.id, rare = i.rarity ?? 'common', hint = goods.hint(i, st), able = s.link.can('buy'), here = () => from?.() ?? null, full = st.is === 'mine' && !st.on && placed(i) && !goods.free(i)
   return [h('div.stage', { class: rare }, h('span.beams', h('i')), picture(i), h('span.kind', RARITY[rare] ?? rare), st.is === 'mine' && h('span.mine', icon('check'), st.on ? (placed(i) ? 'On show' : wearable(i) ? 'In use' : 'Yours') : 'Yours')),
     h('div.facts', h('h3', bdi(i.name)), about(i) && h('p.about', about(i)), h('p.small', [SLOT[i.slot], !s.link.me && i.price > 0 && count(i.price, 'coin'), i.brand && ['by ', bdi(i.brand)], (i.level_min ?? 1) > 1 && `level ${num(i.level_min)}`].filter(Boolean).flatMap((x, n) => n ? [' · ', x] : [x])), i.play && h('dl.play', [['Power', i.play.power], ['Control', i.play.control], ['Edge', i.play.edge, 100]].map(([n, x, of = 10]) => h('div', h('dt', n), h('dd', h('span.bar', h('i', { style: { transform: `scaleX(${x / of})` } })), h('span.vh', num(x))))))),
     hint && h('p.hint', { class: st.is }, st.is === 'level' || st.is === 'locked' ? icon('lock') : coin(), h('span', hint)), error && h('p.error', { role: 'alert' }, error), full && h('p.hint', icon('desk'), h('span', i.slot === 'desk' ? 'Your desk is full. Put something away first.' : i.slot === 'floor' ? 'There is no more room beside your desk.' : 'The shelf is full.')),
     h('div.acts', able && st.is !== 'mine' && st.is !== 'free' && wearable(i) && h('button.btn.dark', { key: 'try', 'aria-pressed': String(trying), 'data-first': st.is !== 'buy', onclick: () => goods.try(i) }, icon('mirror'), trying ? 'Take it off' : 'Try it on'),
-      st.is === 'mine' || st.is === 'free' ? (wearable(i) || placed(i)) && h('button.btn', { key: 'use', class: st.on ? 'dark' : 'good', 'data-first': true, 'aria-disabled': full ? 'true' : null, onclick: e => { if (!full) goods.use(i, !st.on, e.currentTarget, no) } }, icon(st.on ? 'minus' : placed(i) ? 'desk' : 'check'), st.on ? v.off : v.on) : able && h('button.btn.gold', { key: 'buy', 'data-first': st.is === 'buy', 'aria-disabled': st.is === 'buy' ? null : 'true', 'aria-label': `${v.buy}, ${count(i.price, 'coin')}`, onclick: e => { if (st.is === 'buy') goods.buy(i, e.currentTarget, here() ?? e.currentTarget, no); else { s.sound('error'); move(e.currentTarget, [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { ms: 260, ease: 'linear' }) } } }, st.is === 'level' || st.is === 'locked' ? icon('lock') : null, wearable(i) || small ? 'Buy' : v.buy, price(i.price)))]
+      deed(goods, i, { no, from: here, small }))]
 }
 // the card that floats beside the thing one stands in front of
 export class ItemCard {

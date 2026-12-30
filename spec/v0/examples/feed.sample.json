@@ -17,7 +17,12 @@
       "donate",
       "rent_room",
       "request",
-      "launch"
+      "launch",
+      "ping",
+      "buy_home",
+      "arrange",
+      "star",
+      "look"
     ]
   },
   "office": {
@@ -50,6 +55,17 @@
       "ref": "default:studio",
       "floors": [
         "ground"
+      ],
+      "wings": [
+        {
+          "id": "product",
+          "name": "Product",
+          "style": "loft"
+        },
+        {
+          "id": "support",
+          "name": "Support"
+        }
       ]
     },
     "packs": [
@@ -123,7 +139,13 @@
       "replies": true,
       "whats_new": true,
       "flight": true,
-      "walk": true
+      "walk": true,
+      "pings": true,
+      "homes": true,
+      "looks": true
+    },
+    "looks": {
+      "models": true
     }
   },
   "people": [
@@ -137,14 +159,29 @@
         "colour": "#3ddc84"
       },
       "seat": "desk_05",
-      "tagline": "Ship it, then polish it."
+      "tagline": "Ship it, then polish it.",
+      "wing": "product"
     },
     {
       "id": "alice-reviewer",
       "kind": "agent",
       "name": "Alice's reviewer agent",
       "owner": "alice",
-      "shown": false
+      "shown": false,
+      "avatar": {
+        "cast": "default:bot-violet",
+        "colour": "#f3efe6",
+        "look": {
+          "body": "bot-violet",
+          "paint": "#f3efe6",
+          "trim": "#5b3fd6",
+          "face": "#1b1430",
+          "ink": "#b9a5ff",
+          "eyes": "visor",
+          "logo": "f_5b1e9c70a4d2836f5b1e9c70a4d2836f0c7d41e8",
+          "logo_at": "chest"
+        }
+      }
     },
     {
       "id": "bob",
@@ -156,7 +193,8 @@
         "colour": "#4a6cff"
       },
       "seat": "desk_01",
-      "tagline": "Have you read the style guide?"
+      "tagline": "Have you read the style guide?",
+      "wing": "support"
     },
     {
       "id": "carol",
@@ -445,7 +483,8 @@
     "inventory": {
       "alice": {
         "owned": [
-          "cap-red"
+          "cap-red",
+          "cactus"
         ],
         "worn": {
           "head": "cap-red"
@@ -464,7 +503,102 @@
           "bob": 50
         }
       }
-    ]
+    ],
+    "homes": {
+      "sizes": [
+        {
+          "id": "container",
+          "name": "The Container",
+          "price": 100,
+          "level_min": 2,
+          "wide": 8,
+          "deep": 6,
+          "things": 24,
+          "about": "Small, closed, runs anywhere."
+        },
+        {
+          "id": "monolith",
+          "name": "The Monolith",
+          "price": 600,
+          "level_min": 4,
+          "wide": 14,
+          "deep": 9,
+          "things": 60,
+          "about": "Everything in one place. Nobody dares to touch it."
+        }
+      ],
+      "walls": [
+        {
+          "id": "own",
+          "name": "As built"
+        },
+        {
+          "id": "dark",
+          "name": "Dark mode"
+        },
+        {
+          "id": "moss",
+          "name": "Green build",
+          "level_min": 4
+        }
+      ],
+      "floors": [
+        {
+          "id": "own",
+          "name": "As built"
+        },
+        {
+          "id": "oak",
+          "name": "Herringbone"
+        }
+      ],
+      "things": [
+        {
+          "id": "box-desk",
+          "name": "Cardboard box",
+          "slot": "room",
+          "group": "desks",
+          "price": 0,
+          "free": true,
+          "rarity": "common",
+          "big": [
+            4,
+            3
+          ],
+          "about": "Your first desk. Runs on tape."
+        },
+        {
+          "id": "cactus",
+          "name": "Cactus",
+          "slot": "room",
+          "group": "plants",
+          "price": 25,
+          "rarity": "common",
+          "big": [
+            2,
+            2
+          ],
+          "on": "small",
+          "about": "Hugs are deprecated."
+        },
+        {
+          "id": "mainframe",
+          "name": "Mainframe",
+          "slot": "room",
+          "group": "machines",
+          "price": 180,
+          "level_min": 4,
+          "rarity": "epic",
+          "big": [
+            8,
+            4
+          ],
+          "about": "It still runs payroll.",
+          "locked": true,
+          "lock_reason": "Level 4 needed"
+        }
+      ]
+    }
   },
   "rooms": [
     {
@@ -550,5 +684,37 @@
         "fuel": 160
       }
     ]
+  },
+  "homes": {
+    "alice": {
+      "size": "container",
+      "since": "2030-01-05T09:12:00Z",
+      "at": "2030-01-07T09:40:00Z",
+      "wall": "dark",
+      "floor": "oak",
+      "readme": "There is no place like 127.0.0.1",
+      "things": [
+        [
+          "box-desk",
+          16,
+          7,
+          0
+        ],
+        [
+          "cactus",
+          3,
+          21,
+          2
+        ],
+        [
+          "cactus",
+          5,
+          20,
+          5
+        ]
+      ],
+      "stars": 2,
+      "forks": 0
+    }
   }
 }

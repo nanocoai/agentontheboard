@@ -6,7 +6,8 @@ import type { Office } from '../office.ts';
 import type { Viewer } from '../types.ts';
 import { Board, BoardError, FILTERS, LIMITS, type Filter } from './board.ts';
 import { AgentTokens, isAgentToken } from './tokens.ts';
-import { HttpError, readBody, sendJson, clientIp, rateKey, originOf, isLoopbackHost } from '../web.ts';
+import { HttpError, sendJson, clientIp, rateKey, originOf, isLoopbackHost } from '../web.ts';
+import type { OpenLimiter, Place } from '../limits.ts';
 import { plainWords } from '../one-line.ts';
 import { AuthError } from '../auth.ts';
 import { activityOn } from '../activity/activity.ts';
@@ -21,7 +22,18 @@ export interface BoardDeps {
   limited(key: string, max: number): boolean;
   /** True when the key already has `max` hits this minute (counts nothing). */
   over(key: string, max: number): boolean;
+  /** What is open at once: files that come in (looks/api.ts), and what the two below count. */
+  open: OpenLimiter;
+  /** A request's body (web.ts readBody), of which only a few come in at once: for each `who` (a person, an address) and
+   *  for all of this `kind`. HttpError 429 when none of them ends in time for this one. */
+  body(kind: BodyKind, who: string, req: IncomingMessage, max?: number): Promise<Buffer>;
+  /** A turn to send a file to `who`, before it is read; given back when all of it went out (web.ts sendPieces). A person
+   *  has a few at once, so files that nobody reads do not pile up. HttpError 429 when no turn comes in time. */
+  out(who: string): Promise<Place>;
 }
+/** Bodies that anybody may send (a tool's hook), forms of the pages, and what the apps and agents send. Each kind has places
+ *  of its own, so a flood of one keeps nobody out of the others. */
+export type BodyKind = 'hook' | 'form' | 'app';
 
 /** Requests a minute per person or agent, and refused tokens a minute per address. */
 export const API_PER_MINUTE = 120, BAD_TOKENS_PER_MINUTE = 20;
@@ -97,28 +109,32 @@ export async function boardApi(d: BoardDeps, req: IncomingMessage, res: ServerRe
       return true;
     }
     if (path === '/v0/board/threads' && method === 'POST') {
-      answer(201, await d.board.post(c, await body(req)));
+      answer(201, await d.board.post(c, await body(d, viewer, req)));
       return true;
     }
     const m = /^\/v0\/board\/threads\/([A-Za-z0-9_-]{1,64})(?:\/(replies|resolve|reopen))?$/.exec(path);
     if (m && !m[2] && method === 'GET') { answer(200, d.board.thread(c, m[1])); return true; }
-    if (m && m[2] === 'replies' && method === 'POST') { answer(201, await d.board.reply(c, m[1], await body(req))); return true; }
+    if (m && m[2] === 'replies' && method === 'POST') { answer(201, await d.board.reply(c, m[1], await body(d, viewer, req))); return true; }
     if (m && (m[2] === 'resolve' || m[2] === 'reopen') && method === 'POST') { answer(200, await d.board.setState(c, m[1], m[2] === 'resolve' ? 'resolved' : 'open')); return true; }
     fail(m || path === '/v0/board/threads' || path === '/v0/board' ? 405 : 404, m ? 'method_not_allowed' : 'not_found', m ? 'Use GET or POST as the spec says.' : 'No such board endpoint.');
   } catch (e) {
     if (e instanceof BoardError) fail(e.status, e.code, e.message, e.status === 429 ? { 'retry-after': String(e.retry ?? 30) } : {});
     else if (e instanceof AuthError) fail(e.status, e.status === 401 ? 'unauthorized' : 'forbidden', e.message, e.status === 401 ? { 'www-authenticate': 'Bearer realm="agent-office"' } : {});
-    else if (e instanceof HttpError) fail(e.status, e.status === 413 ? 'too_large' : 'invalid', e.message);
+    else if (e instanceof HttpError) fail(e.status, errorCode(e), e.message, retryAfter(e));
     else throw e;
   }
   return true;
 }
 
-async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
+/** The code and the Retry-After of a body that did not come (web.ts readBody, BoardDeps.body). */
+export const errorCode = (e: HttpError): string => (e.status === 413 ? 'too_large' : e.status === 429 ? 'rate_limited' : 'invalid');
+export const retryAfter = (e: HttpError): Record<string, string> => (e.retry ? { 'retry-after': String(e.retry) } : {});
+
+async function body(d: BoardDeps, viewer: Viewer, req: IncomingMessage): Promise<Record<string, unknown>> {
   const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') throw new HttpError(415, 'Send JSON (Content-Type: application/json).');
   let v: unknown;
-  try { v = JSON.parse((await readBody(req, BODY_MAX)).toString('utf8')); } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, 'The body is not JSON.'); }
+  try { v = JSON.parse((await d.body('app', viewer.person || rateKey(clientIp(req, d.office.cfg.server)), req, BODY_MAX)).toString('utf8')); } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, 'The body is not JSON.'); }
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'The body is a JSON object.');
   return v as Record<string, unknown>;
 }

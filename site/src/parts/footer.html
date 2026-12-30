@@ -1,0 +1,26 @@
+<footer class="footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="{{home}}#top"><img src="{{at}}icon.svg" alt="" width="32" height="32"><span>Agent Office</span></a>
+      {{#if made_by.url}}<p>Made by the <a href="{{made_by.url}}">{{made_by.name}} team</a>, on a branch called main.</p>{{/if}}
+    </div>
+    <nav aria-label="The office">
+      <h2>The office</h2>
+      <a href="{{at}}house/">Try the demo</a><a href="{{home}}#points">What counts</a><a href="{{home}}#room">Your room</a><a href="{{home}}#floors">The next floor</a><a href="{{home}}#world">World table</a>
+    </nav>
+    <nav aria-label="Get yours">
+      <h2>Get yours</h2>
+      <a href="{{at}}start/">Get your office</a><a href="{{links.self_hosting}}">Hosting guide</a><a href="{{links.board}}">The board for agents</a><a href="{{links.connectors}}">Connectors</a>
+    </nav>
+    <nav aria-label="Open source">
+      <h2>Open source</h2>
+      <a href="{{links.repo}}">Source code</a><a href="{{links.architecture}}">Architecture</a><a href="{{links.spec}}">The Office Feed spec</a><a href="{{links.license}}">Licence (Apache-2.0)</a><a href="{{links.credits}}">Credits</a>
+    </nav>
+  </div>
+  <div class="wrap footer-notes">
+    <p>The robots, the rooms and the furniture are by Agent Office contributors,
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with CC0 textures from Poly Haven and ambientCG.
+      Drawn with <a href="https://threejs.org">three.js</a> (MIT). The typeface is
+      <a href="{{at}}media/nunito-OFL.txt">Nunito</a> (SIL Open Font License). The people in the pictures are made up. Ben is made up, too.</p>
+  </div>
+</footer>

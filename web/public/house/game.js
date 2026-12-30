@@ -6,6 +6,7 @@
 import * as T from 'three/webgpu'
 import { ask, phone } from '../engine/load.js'
 import { num } from '../screens/words.js'
+import { hallOf } from './halls.js'
 import { BASE } from './house.js'
 import { Mark } from './mark.js'
 import { Me, clamp, wrap } from './me.js'
@@ -46,18 +47,18 @@ export class Game {
   // a point before a robot in the direction from which one looks
   viewer(out = this.gaze ??= new T.Vector3()) { const { at } = this.me.robot, a = this.eye.now?.a ?? 0.3; return out.set(at.x + sin(a) * 5, at.y + 3.1, at.z + cos(a) * 5) }
   // ---- where one looks
-  /** The whole house. (`from`: the floor one looked at; the robot may still be on its way there) */
-  whole(now = false) { if (this.s.launch?.film) return; this.opens = null; this.greet = null; this.from = this.mode === 'me' ? this.eye.floor : this.me.floor; this.eye.go('house', { floor: this.from, now }); this.mode = 'tower'; this.pick = null; this.drift = 0; this.s.noise?.unfold?.(true) }
+  /** The whole house. (`from`: the floor one looked at; the robot may still be on its way there.) Whoever wants less movement is there at once, here and in go(). */
+  whole(now = calm()) { if (this.s.launch?.film) return; this.opens = null; this.greet = null; this.from = this.mode === 'me' ? this.eye.floor : this.me.floor; this.eye.go('house', { floor: this.from, now }); this.mode = 'tower'; this.pick = null; this.drift = 0; this.s.noise?.unfold?.(true) }
   /** Into floor f. My robot comes after a moment, if it is on another one. */
   go(f, { bring = true, near } = {}) {
-    f = clamp(round(f), 0, this.floors); const { me, eye } = this; if (this.s.launch?.film) return; const was = this.mode; this.opens = null; this.pick = null; if (was === 'tower' || eye.floor !== f || eye.mode !== 'floor') { eye.go('floor', { floor: f, near }); this.s.noise?.[was === 'tower' ? 'unfold' : 'fly']?.(false) } this.mode = 'me'; this.words('tag', '')
+    f = clamp(round(f), 0, this.floors); const { me, eye } = this; if (this.s.launch?.film) return; const was = this.mode; this.opens = null; this.pick = null; if (was === 'tower' || eye.floor !== f || eye.mode !== 'floor') { eye.go('floor', { floor: f, near, now: calm() }); this.s.noise?.[was === 'tower' ? 'unfold' : 'fly']?.(false) } this.mode = 'me'; this.words('tag', '')
     if (bring && me.floor !== f && !(me.mode === 'trip' && me.to?.floor === f)) this.later = { t: 0.55, f }; else if (me.floor === f) this.later = null
   }
   enter(place) { this.go(place?.floor ?? this.me.floor) }
   next(d) { if (this.mode === 'tower') this.eye.levelTo = clamp(this.eye.levelTo + d, 0, this.floors); else this.go(this.eye.floor + d) }
   // ---- going somewhere: t { floor, x, z, turn } (office.js). The robot runs and rides there by itself
   travel(t, hurry = 1.45) {
-    const { me, s } = this, { ways } = s.people.staff; this.later = null; this.greet = null; this.after = null; this.come = 0; me.robot.lookAt(null); if (me.mode === 'trip' && me.rides) { const w = me.trip; if (w.leg === 'out') { this.wish = t; return true } w.to = { floor: t.floor, x: t.x, z: t.z }; if (w.ticket) w.ticket.to = t.floor; me.to = t; this.wish = null; return true }
+    const { me, s } = this, { ways } = s.people.staff; this.later = null; this.greet = null; this.after = null; this.come = 0; me.robot.lookAt(null); if (me.mode === 'trip' && me.rides) { const w = me.trip; if (['out', 'glide', 'head'].includes(w.leg)) { this.wish = t; return true } w.to = { floor: t.floor, x: t.x, z: t.z }; if (w.ticket) w.ticket.to = t.floor; me.to = t; this.wish = null; return true }
     this.wish = null; me.go(ways.go({ floor: me.floor, x: me.pos.x, z: me.pos.z }, { floor: t.floor, x: t.x, z: t.z }, { hurry, first: true }), t); return true
   }
   /** Look there and go there. */
@@ -80,11 +81,12 @@ export class Game {
     const { me } = this, go = this.push ?? [0, 0], runs = this.runs; this.push = null
     if (me.mode === 'walk') { if (this.come > 0) { this.come -= dt; if (hypot(...go) > 0.2) this.come = 0; else me.turn += wrap((me.face ?? me.turn) - me.turn) * (1 - exp(-dt * 7)) } me.walk(dt, go, runs) }
     else if (me.mode === 'trip') { if (me.journey(dt)) { this.come = 1.1; const next = this.wish, go = this.after; this.wish = null; if (next) { this.travel(next); this.after = go } else { this.after = null; this.mark.done(); go?.() } } }
-    else if (me.mode === 'path') me.follow(dt); else if (me.mode === 'sit') me.work(dt)
+    else if (me.mode === 'path') me.follow(dt); else if (me.mode === 'sit') me.work(dt); else if (me.mode === 'play') me.how.step(dt, me, go, runs)
   }
   // ---- in a floor
   floor_(dt, input, taps, held) {
-    const { me, eye, s } = this, two = held.filter(p => !p.walks), m = input.move, l = hypot(...m), far = p => p.far > 0.02
+    const { me, eye, s } = this; if (me.mode === 'play' && me.how.own && me.floor === eye.floor) { s.office?.clear(); me.how.own(dt, input); return } // (as long as somebody plays, the game has all keys and taps)
+    const two = held.filter(p => !p.walks), m = input.move, l = hypot(...m), far = p => p.far > 0.02
     // looking: drag turns a little (or moves the picture, where it is wider than the window), the wheel and two fingers go nearer
     if (two.length === 2) { const d = hypot((two[0].x - two[1].x) * innerWidth, (two[0].y - two[1].y) * innerHeight); if (this.pinch) this.zoom(Math.log(d / this.pinch) * 5); this.pinch = d } else { this.pinch = 0; if (two.length === 1 && far(two[0])) { const p = two[0]; if (eye.narrow) eye.push(-p.dx, p.dy); else eye.swing(p.dx / 2, -p.dy / 2) } }
     if (input.pad && (input.look[0] || input.look[1])) eye.swing(-input.look[0] * 0.5, -input.look[1] * 0.5); if (input.wheel) this.zoom(-(input.squeeze ? -input.squeeze * 0.09 : clamp(input.scroll * 0.014, -1.6, 1.6)), true); const { codes, hits, pad } = input, keys = codes.has('Equal') || codes.has('NumpadAdd') ? 1 : codes.has('Minus') || codes.has('NumpadSubtract') ? -1 : 0, z = keys + (pad ? pad.value(7) - pad.value(6) : 0); if (abs(z) > 0.1) this.zoom(z * dt * 7, true); if (this.mode !== 'me') return
@@ -102,7 +104,10 @@ export class Game {
     const { me, eye } = this, p = this.boards(tap); if (!p) return; const [x, z] = p, [a, b] = me.settle(eye.floor, x, z); if (hypot(a - x, b - z) > 1.3) return; this.greet = null; const near = me.floor === eye.floor && hypot(a - me.pos.x, b - me.pos.z) < 0.35; if (near) { me.hop(); return } this.mark.set(a, b, eye.floor); this.s.noise?.tick?.(eye.floor); this.travel({ floor: eye.floor, x: a, z: b, turn: null }, this.s.input?.run ? 1.8 : 1.35); eye.pan0()
   }
   ray(p) { const { camera, view } = this.s; view.put(); A.set(p.x, p.y, 0.5).unproject(camera); RAY.origin.copy(camera.position); RAY.direction.copy(A).sub(camera.position).normalize(); return RAY }
-  boards(p) { const { origin: o, direction: d } = this.ray(p), y = this.house.y(this.eye.floor), t = (y - o.y) / d.y; if (!(t > 0)) return null; const x = o.x + d.x * t, z = o.z + d.z * t; return x > X0 - 0.4 && x < X1 + 0.4 && z > Z0 - 0.4 && z < Z1 + 0.4 ? [x, z] : null }
+  boards(p) {
+    const { origin: o, direction: d } = this.ray(p), f = this.eye.floor, hall = hallOf(this.house.byFloor[f][0].kind), at = h => { const t = (this.house.y(f) + h - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t; return t > 0 && x > X0 - 0.4 && x < X1 + 0.4 && z > Z0 - 0.4 && z < Z1 + 0.4 ? [x, z] : null }
+    for (const h of hall?.levels ?? []) { const q = at(h); if (q && hall.ground(...q) > h - 0.12) return q } return at(0) // a deck above the floor hides what lies behind it
+  }
   // which floor of the house is under the pointer
   over(p) { const r = this.ray(p); let best = null, near = 1e9; for (const f of this.house.seen ?? []) { const y = this.house.y(f), top = f >= this.floors; BOX.min.set(X0 - 3.2, y + BASE, Z0 - 0.4); BOX.max.set(X1 + 0.4, y + (top ? 7.5 : RISE + BASE), Z1 + 0.4); const hit = r.intersectBox(BOX, B); if (hit) { const d = hit.distanceToSquared(r.origin); if (d < near) { near = d; best = f } } } return best }
   cursor(input, held) { const e = this.s.picture.renderer.domElement, m = input.by === 'mouse' ? input.pointers.find(p => !p.touch) : null; let c = ''; if (held.some(p => p.far > 0.02)) { c = 'grabbing'; this.hover = null } else if (m) { if ((this.looked = (this.looked ?? 0) + 1) % 6) return; const on = this.s.office?.under(m); this.hover = on?.p ?? null; c = on || this.mode === 'tower' && this.pick !== null ? 'pointer' : '' } else { this.hover = null; return } if (e.style.cursor !== c) e.style.cursor = c }
@@ -119,7 +124,7 @@ export class Game {
   at(input) { const m = input.pointers.find(p => !p.touch && !p.ended); return m ? this.over(m) : null }
   // the name of the floor one points at, beside it
   sign() {
-    const f = this.mode === 'tower' ? this.pick : null; if (f === null || f === undefined) { this.words('tag', ''); return } const { plan, people } = this.s, p = plan.floors[f], l = p ? p.seats.filter(Boolean) : [], here = l.filter(id => id === this.s.link.me || ['working', 'around'].includes(people.staff.by.get(id)?.state)).length, e = $('tag'); this.words('tag', p ? `${p.name} · ${num(l.length)} ${l.length === 1 ? 'person' : 'people'}${here ? `, ${num(here)} here now` : ''}` : 'Roof Garden'); if (!e) return
+    const f = this.mode === 'tower' ? this.pick : null; if (f === null || f === undefined) { this.words('tag', ''); return } const { plan, people } = this.s, p = plan.floors[f], l = p ? p.seats.filter(Boolean) : [], here = l.filter(id => id === this.s.link.me || ['working', 'around'].includes(people.staff.by.get(id)?.state)).length, e = $('tag'); this.words('tag', !p ? 'Roof Garden' : p.kind === 'hall' ? `${p.name} · build ${num(p.n)}` : `${p.name} · ${num(l.length)} ${l.length === 1 ? 'person' : 'people'}${here ? `, ${num(here)} here now` : ''}`); if (!e) return
     A.set(4, this.house.y(f) + (p ? 4.9 : 3.2), Z1).project(this.s.camera); e.style.left = `${clamp((A.x + 1) / 2 * 100, 10, 90)}%`; e.style.top = `${clamp((1 - A.y) / 2 * 100, 8, 94)}%`
   }
   // ---- nobody presses anything: it looks at you, does something small, and after a while it goes back to its desk

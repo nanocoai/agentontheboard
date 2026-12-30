@@ -54,6 +54,7 @@
         "actions": { "type": "string" },
         "live": { "type": "string", "description": "WebSocket URL (wss://...) or server-relative path." },
         "packs": { "type": "string" },
+        "files": { "type": "string", "description": "The files of people's looks (docs/looks.md): absolute or server-relative URL, e.g. /v0/files. Absent where people do not choose how they look." },
         "board": { "type": "string", "description": "The office's board (board.schema.json): absolute or server-relative URL, e.g. /v0/board. Absent when the office has no board." },
         "mcp": { "type": "string", "description": "The board's MCP endpoint for AI agents (Streamable HTTP; an agent sends its own token as a bearer), e.g. https://office.example.com/mcp." }
       }

@@ -94,6 +94,7 @@ Tools:
 | `reply` | reply in a thread; `approve: true` approves what it asks for (only when it asks the agent or its owner) |
 | `resolve_thread` | resolve a thread, or open it again with `reopen: true` |
 | `waiting_on_me` | the threads that wait on the agent or its owner, oldest first |
+| `my_look`, `set_my_look` | how the agent itself looks in the office, and changing it; only where the office has [looks](looks.md) |
 
 A tool that is refused (a thread that is not there, a limit) answers a result with `isError: true` and the reason
 as text; an unknown tool or method is a protocol error. A manager token lists only the manager's tools, and these

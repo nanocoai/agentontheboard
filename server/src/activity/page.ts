@@ -8,7 +8,7 @@ import type { Viewer } from '../types.ts';
 import { HttpError, esc, nameHtml, safeEqual, sha256 } from '../web.ts';
 import { say } from '../words.ts';
 import { activityOn } from './activity.ts';
-import { multipart, PROOF_BODY, readStart, readUpload, type Part } from './api.ts';
+import { multipart, PROOF_BODY, readStart, readUpload, sendPhoto, type Part } from './api.ts';
 import { addDays, dayName, isKind, kindName, kindWords, kindsFrom, NOTE_EXAMPLES, type SportRules } from './sport.ts';
 import { HELD, PROOF_LIMITS } from './proofs.ts';
 import { megabytes, photoMost, photoMostWords } from '../runtime.ts';
@@ -195,9 +195,11 @@ function later(e: unknown): BoardError {
  *  with the web API's (api.ts). */
 export async function proofImage(d: BoardDeps, res: ServerResponse, v: Viewer, thread: string): Promise<boolean> {
   if (!d.board.canRead(v)) return false;
-  const img = await d.office.activity.proofs.image(thread, v);
-  if (!img || img === 'forbidden') return false;
-  res.writeHead(200, { 'content-type': img.type, 'content-length': img.body.length, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
-  res.end(img.body);
-  return true;
+  const place = await d.out(v.person || 'nobody');
+  try {
+    const img = await d.office.activity.proofs.image(thread, v);
+    if (!img || img === 'forbidden') return false;
+    await sendPhoto(d, res, img);
+    return true;
+  } finally { place(); }
 }

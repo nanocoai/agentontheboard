@@ -12,7 +12,8 @@ You need:
   process, one SQLite file);
 - an OpenID Connect identity provider (Google, Okta, Microsoft Entra ID, Keycloak, ...) where you can register an
   app;
-- a GitHub token that can read the repositories you want to count (optional: a webhook source works without one).
+- for the work on GitHub, one of two: a token that can read the repositories you want to count, or no token at all and
+  GitHub tells the office itself ([below](#github-without-a-token)).
 
 ## 1. Build the image
 
@@ -99,6 +100,32 @@ server:
 Check the file before you start the server:
 
     docker run --rm -v ./office.yaml:/config/office.yaml:ro agent-office-server node src/main.ts --check
+
+## GitHub without a token
+
+If GitHub can reach your office (`https://office.example.com`), it can tell the office itself when a pull request is
+merged or reviewed. There is no GitHub App, no token and no access to your code. GitHub signs each message with a secret
+that you make (`openssl rand -hex 32`) and give to the office in its environment, for example as `GITHUB_HOOK_SECRET`. The
+source is one line:
+
+```yaml
+sources:
+  - { id: github, type: github-hook, secret_env: GITHUB_HOOK_SECRET, options: { org: example-org } }
+```
+
+Then make the webhook on GitHub, for one repository (you need admin access to it) or for a whole organization (you need
+to be an owner):
+
+1. On GitHub: the repository's (or the organization's) **Settings**, **Webhooks**, **Add webhook**.
+2. **Payload URL**: `https://office.example.com/hooks/github`. **Content type**: `application/json`. **Secret**: the same
+   one.
+3. **Let me select individual events**: tick **Pull requests** and **Pull request reviews**, and untick **Pushes**.
+4. **Add webhook**. GitHub says hello to the office at once: its page shows the answer under **Recent Deliveries**, and the
+   office's admin page (`/admin`) the time of the last message.
+
+The office counts what happens from then on, not what happened before. Of a pull request it keeps the number, title,
+address, labels, names and times. The text, the comments and the code are never kept. In a private repository everybody
+sees that something was merged, and the title only if you say so (`private_titles: true` in the options).
 
 ## 4. Run it
 

@@ -47,7 +47,7 @@ export class Space {
     await slowly(moon, () => { const e = 1 / N, u = screenUV, s = (x, y) => texture(high.texture, u.add(vec2(x * e, y * e))).level(0), c = s(0, 0), dx = s(1, 0).r.sub(s(-1, 0).r).div(2 * e * 3.2), dy = s(0, 1).r.sub(s(0, -1).r).div(2 * e * 3.2); return vec4(dx, dy, mix(float(0.86), float(0.36), c.g).add(c.b.min(1).mul(0.3)).add(c.a.sub(0.5).mul(0.24)), 1) }, 6); high.dispose(); this.moonMap.value = moon.texture
   }
   // W: where one looks, in the frame of the stars
-  way(W) { const p = vec3(dot(W, v3(HEART)), dot(W, v3(SIDE)), dot(W, v3(POLE))), at = vec2(atan(p.y, p.x).div(PI * 2).add(0.5), p.z.div(1.2).add(0.5)); return this.wayMap.sample(at).level(0).mul(smoothstep(0.6, 0.5, abs(p.z))) }
+  way(W) { const p = vec3(dot(W, v3(HEART)), dot(W, v3(SIDE)), dot(W, v3(POLE))), at = vec2(atan(p.y, p.x).div(PI * 2).add(0.5), p.z.div(1.2).add(0.5)); return this.wayMap.sample(at).level(0).mul(smoothstep(0.5, 0.6, abs(p.z)).oneMinus()) }
   // the moon in front of what is behind it (c). free: 0 where the earth hides it
   moon(D, c, sun, free) {
     const X = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), MOON).normalize(), Y = new T.Vector3().crossVectors(MOON, X), mu = dot(D, v3(MOON)), s = Math.sin(WIDE), p0 = vec2(dot(D, v3(X)), dot(D, v3(Y))).div(s), p = p0.add(this.lens.xy.mul(dot(p0, this.lens.xy)).mul(this.lens.z)).toVar(), r2 = dot(p, p), r = sqrt(r2), front = step(0, mu), z = sqrt(max(r2.oneMinus(), 0)), px = length(vec2(r.dFdx(), r.dFdy())).max(1e-4), on = smoothstep(float(1).add(px), float(1).sub(px), r).mul(front), q = p.mul(clamp(r, 1e-4, 1).asin().div(r.max(1e-4))).div(1.6).mul(0.5).add(0.5), m = this.moonMap.sample(q).toVar()

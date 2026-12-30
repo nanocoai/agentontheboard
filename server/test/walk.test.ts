@@ -240,6 +240,26 @@ test('a crowd: what somebody does reaches everybody at once, and mere moves are 
   assert.equal(b.walk().length, 10);
 });
 
+test('in rooms of people\'s own: each room is a place of its own, though all of them are on the floor -1', async (t) => {
+  const { open, say, clock } = hub(t, many(100));
+  const all = await Promise.all(Array.from({ length: 100 }, (_, i) => open(`p${i}`)));
+  // ten are in p0's room, the others in p99's
+  const room = (i: number): string => (i < 10 ? 'p0' : 'p99');
+  all.forEach((s, i) => say(s, step(-1, 0, 0, 'stand', { to: room(i) })));
+  for (const s of all) s.all = [];
+  clock.add(10_000);
+  say(all[1], step(-1, 1, 0, 'walk', { to: 'p0' }));
+  assert.deepEqual(all[2].walk(), [{ t: 'walk', person: 'p1', f: -1, p: [1, -4.2, 0, 0], do: 'walk', to: 'p0' }]);
+  all[50].all = [];
+  for (let i = 0; i < 80; i++) { clock.add(125); say(all[1], step(-1, i % 8, 1, 'walk', { to: 'p0' })); }
+  const near = all[2].count(), far = all[50].count();
+  assert.ok(near >= 78, `${near} of 80 in the room: ten people are no crowd`);
+  assert.ok(far >= 5 && far <= 6, `${far} of 80 in the other room (one each 1.8 seconds, for ninety people)`);
+  // over to the other room: everybody hears that at once
+  say(all[1], step(-1, 0, 0, 'walk', { to: 'p99' }));
+  assert.deepEqual([all[2].count(), all[50].count()], [1, 1]);
+});
+
 test('a slow line misses moves, never what somebody does; a broken one ends only itself', async (t) => {
   const { open, say, live } = hub(t);
   const alice = await open('alice'), bob = await open('bob'), carol = await open('carol');

@@ -5,6 +5,7 @@ import { Fn, Loop, abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, exp, 
 import { uniform, uniformArray } from './uniform.js'
 import { bytes, json, phone, picture } from './load.js'
 
+const BULBS = 1.7 // the light before the mirror
 export const STILL = 1, MOVES = 2 // layers: who is drawn into which shadow picture
 export const top3 = c => max(c.r, max(c.g, c.b)), lum = c => dot(c, vec3(0.2126, 0.7152, 0.0722))
 // Bright and dark meet softly at an edge only if they are squeezed before the edge is averaged. The last step stretches them again.
@@ -38,7 +39,7 @@ export class Light {
     // drawn when told: `still` when the sun moves, `near` once in a frame (stage.js), not once for every mirror and window
     this.still.shadow.autoUpdate = this.near.shadow.autoUpdate = false; this.near.shadow.needsUpdate = true
     const [stillShade, nearShade] = [this.still, this.near].map(l => shadow(l))
-    this.stillShade = stillShade; this.nearShade = nearShade
+    this.stillShade = stillShade; this.nearShade = nearShade; this.open = uniform(0)
   }
   lamp(name, size, layer, reach) {
     const l = new T.DirectionalLight(0xffffff, 0)
@@ -56,18 +57,20 @@ export class Light {
   // The programs that draw shadows, one for each kind of thing that can throw one, also for what nobody sees yet: else the picture
   // stops when the first of its kind comes along (0.4 s for a pet). three.js makes them only while it draws; here each thing gets for
   // a moment the material it has in a shadow picture. The same text of a program is made once, so the real one is there at once.
-  async shades(renderer, scene, still = () => false) {
+  async shades(renderer, scene, still = () => false, only = null) {
     const jobs = []; for (const l of [this.near, this.still]) {
       const until = performance.now() + 4000; while (!l.shadow.map) { if (still() || performance.now() > until) return; await new Promise(r => setTimeout(r, 4)) } const eye = l.shadow.camera, seen = new Set(), was = renderer.getRenderTarget()
-      const all = []; scene.traverse(o => { if (o.castShadow && o.geometry && o.material?.isNodeMaterial && o.layers.test(eye.layers)) all.push(o) })
+      const all = []; (only ? { traverse: f => only.forEach(f) } : scene).traverse(o => { if (o.castShadow && o.geometry && o.material?.isNodeMaterial && o.layers.test(eye.layers)) all.push(o) })
       for (const o of all) {
         const { material: m, geometry: g } = o, { colorNode, depthNode, positionNode } = renderer._getShadowNodes(m), key = [o.isSkinnedMesh, o.isInstancedMesh, (positionNode ?? { id: 0 }).id, colorNode?.id, m.shadowSide, ...Object.entries(g.attributes).map(([k, a]) => k + a.itemSize + (a.isInterleavedBufferAttribute ? 'i' + a.offset + '/' + a.data.stride : '') + (a.array ?? a.data.array).constructor.name)].join(); if (seen.has(key)) continue; seen.add(key)
-        const shade = Object.assign(new T.NodeMaterial(), { name: 'ShadowMaterial', colorNode: colorNode ?? vec4(0, 0, 0, 1), depthNode, positionNode, isShadowPassMaterial: true, blending: T.NoBlending, fog: false, side: m.shadowSide ?? { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide }[m.side], transparent: m.transparent })
+        const shade = Object.assign(new T.NodeMaterial(), { name: 'ShadowMaterial', colorNode: colorNode ?? vec4(0, 0, 0, 1), depthNode, positionNode, isShadowPassMaterial: true, blending: T.NoBlending, fog: false, side: m.shadowSide ?? { [T.FrontSide]: T.BackSide, [T.BackSide]: T.FrontSide, [T.DoubleSide]: T.DoubleSide }[m.side], transparent: m.transparent }); (this.tried ??= []).push(shade)
         const { visible, frustumCulled } = o; Object.assign(o, { material: shade, visible: true, frustumCulled: false }); renderer.setRenderTarget(l.shadow.map); try { jobs.push(renderer.compileAsync(o, eye, scene)) } finally { renderer.setRenderTarget(was); Object.assign(o, { material: m, visible, frustumCulled }) }
       }
     }
-    await Promise.all(jobs)
+    await Promise.all(jobs); if (this.over) this.free()
   }
+  // For a light that was made for a while only (a room of one's own): its shadow pictures, its mirror picture and the programs of `shades` go back
+  free() { this.over = true; for (const m of this.tried ?? []) m.dispose(); for (const n of [this.stillShade, this.nearShade, this.still, this.near]) n.dispose(); gone(this.ball) }
   // hours: one or two names of traced hours, such as ['morning', 'golden'].
   async load(room, hours) {
     const small = phone ? '-small' : '', at = `light/${room}-`
@@ -168,8 +171,9 @@ export class Light {
     const far = length(P.sub(cameraPosition)), f = smoothstep(this.farRange.x, this.farRange.y, far).mul(0.85), seen = this.veil ? this.veil(c, P, far) : mix(c, this.far, f).add(this.inAir(P)), out = squash(seen.mul(this.exposure).max(0))
     return vec4(out, clear ?? (cover ? select(cover.greaterThan(0.996), far.add(1), cover) : far.add(1)))
   }
-  sunOnMover() { return float(this.stillShade).mul(float(this.nearShade)) }
-  soft(sun, share = 1) { return this.front.mul(sun.oneMinus().mul(this.kind.mul(share)).add(1)) }
+  // (open, 0 to 1: before the mirror. The clothes on the rail throw no hard stripes on whoever stands there, and there is light from the front, so that a colour looks like itself)
+  sunOnMover() { return max(float(this.stillShade), this.open).mul(float(this.nearShade)) }
+  soft(sun, share = 1) { return this.front.mul(sun.oneMinus().mul(this.kind.mul(share)).add(1).add(this.open.mul(BULBS))) }
   // For everything that moves: smooth normal, traced light from the air, shadows of the room and of others.
   mover(material, make) {
     // both sides throw the shadow: with the back alone, light leaks in just where a thing touches the ground, and it seems to float
@@ -191,3 +195,5 @@ export function mirror(renderer, scene, light, size = phone ? 128 : 256) {
   return made.texture
 }
 export const reflect = (light, ball) => { light.ball = ball; for (const n of light.balls) n.value = ball }
+// a mirror picture that nobody looks into any more, also the empty one that every light begins with (three.js makes 4 MB of that one, too)
+export const gone = ball => { if (ball.userData.free) ball.userData.free(); else ball.dispose() }

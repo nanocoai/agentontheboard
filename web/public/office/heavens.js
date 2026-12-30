@@ -56,7 +56,7 @@ const layer = (W, px, n, seed, most, spread, wide) => {
 }
 export const footprint = W => max(length(dFdx(W)), length(dFdy(W))).max(1e-5)
 export const stars = (W, px, dense = float(0.3)) => {
-  const a = layer(W, px, 6, 3, 26, 34, 1.75), b = layer(W, px, 15, 11, 4.4, 22, 1.4), c = layer(W, px, 37, 23, 1.5, 9, 1.3), halo = float(1).div(a.d.mul(a.d).mul(0.3).add(1)).pow(1.6).mul(0.035).mul(smoothstep(3, 9, a.light)).mul(smoothstep(9, 4, a.d))
+  const a = layer(W, px, 6, 3, 26, 34, 1.75), b = layer(W, px, 15, 11, 4.4, 22, 1.4), c = layer(W, px, 37, 23, 1.5, 9, 1.3), halo = float(1).div(a.d.mul(a.d).mul(0.3).add(1)).pow(1.6).mul(0.035).mul(smoothstep(3, 9, a.light)).mul(smoothstep(4, 9, a.d).oneMinus())
   const sum = a.hue.mul(a.spot.add(halo)).mul(a.light).mul(a.on).add(b.hue.mul(b.spot).mul(b.light).mul(b.on)).add(c.hue.mul(c.spot).mul(c.light).mul(c.on).mul(dense.mul(1.1).add(0.35))); if (phone) return sum
   const e = layer(W, px, 88, 41, 0.72, 5, 1.25); return sum.add(e.hue.mul(e.spot).mul(e.light).mul(e.on).mul(dense.mul(1.5)))
 }
@@ -77,7 +77,7 @@ export class Heavens {
   }
   // the sky behind everything: W is where one looks, in the frame of the stars
   sky(W, px = footprint(W), much = 1) {
-    const p = vec3(dot(W, v3(HEART)), dot(W, v3(SIDE)), dot(W, v3(POLE))), at = vec2(atan(p.y, p.x).div(PI * 2).add(0.5), p.z.div(1.2).add(0.5)), band = texture(this.way.texture, at).level(0).mul(smoothstep(0.6, 0.5, abs(p.z)))
+    const p = vec3(dot(W, v3(HEART)), dot(W, v3(SIDE)), dot(W, v3(POLE))), at = vec2(atan(p.y, p.x).div(PI * 2).add(0.5), p.z.div(1.2).add(0.5)), band = texture(this.way.texture, at).level(0).mul(smoothstep(0.5, 0.6, abs(p.z)).oneMinus())
     return vec3(0.002, 0.003, 0.009).add(band.rgb.mul(0.55 * much)).add(stars(W, px, band.a.min(1.4)).mul(much))
   }
 }

@@ -11,6 +11,7 @@ import type { Office } from './office.ts';
 import type { AuthConfig } from './config.ts';
 import type { Viewer } from './types.ts';
 import { log, errMsg } from './log.ts';
+import { hearGithubNames } from './github-names.ts';
 import { fullText } from './world.ts';
 import { isGameMasterName } from './gm/names.ts';
 import { oneLineName } from './one-line.ts';
@@ -351,7 +352,11 @@ export class Auth {
     }
     // the newest sign-in let in, where the office hears the changes of its people from elsewhere: a removal told later
     // that came before it changes nothing (member-changes.ts)
-    if (this.o.runtime.members) this.o.memberChanges.seen(`${ns}:${value}`, claims.iat, byClaim, told);
+    if (this.o.runtime.members) {
+      this.o.memberChanges.seen(`${ns}:${value}`, claims.iat, byClaim, told);
+      // (only there: anywhere else a provider may let its people write such a claim themselves)
+      hearGithubNames(this.o, [{ person, login: claims.github_login, number: claims.github_id, at: claims.github_at }]);
+    }
     const client = clientOf(claims, a.token === 'id');
     // the sign-in family: the provider's session id of this client's sign-in (a provider may give one browser's
     // sign-ins to all its clients one sid: with the client in it, signing out of a page ends that page's sockets only)

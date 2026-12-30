@@ -17,7 +17,7 @@ this spec. The reference server lives in `server/` and the reference client in `
 | [`v0/league.schema.json`](v0/league.schema.json) | a world's League numbers for its hosting service (`/api/league`) |
 | [`v0/pack.schema.json`](v0/pack.schema.json) | content pack manifest (cast, office layout, shop items) |
 | [`v0/examples/`](v0/examples) | valid example documents |
-| [`docs/`](docs) | the concepts in prose: model, transport, auth, privacy, scoring vocabulary |
+| [`docs/`](docs) | the concepts in prose: model, transport, auth, privacy, scoring vocabulary, [rooms of one's own](docs/homes.md), [looks](docs/looks.md) |
 
 Validate the examples: `cd spec && pnpm install --frozen-lockfile && pnpm validate`.
 
@@ -27,7 +27,7 @@ An **office** belongs to one organization. It has **people**: humans and the AI 
 the office shows has an **avatar** (a character from a content **pack**) and usually a **seat** (a desk slot in the
 office layout). **Presence** says who is working, around or away. **Events** are normalized work items from
 connectors (a review, a merge, an answered ask). The server scores events into **scores** (XP, coins, level).
-**Waits** are open asks waiting on someone. Coins buy items in the **shop**; **collectibles** are one-of-one
+**Waits** are open asks waiting on someone. Coins buy items in the **shop** and a **room** of one's own; **collectibles** are one-of-one
 cards; **matches** are small games between people (padel). Clients send **actions** (buy, reply, clap, …) and
 receive live updates over a WebSocket.
 

@@ -19,7 +19,7 @@ export const ITEM_BUDGETS = {
   movingFixture: { primitives: 24, triangles: 40000 },
   pictureSide: 1024,
 };
-export const AURA_FX = ['ring', 'sparkles', 'lightning', 'galaxy'];
+export const AURA_FX = ['ring', 'sparkles', 'lightning', 'galaxy', 'hearts', 'code', 'flames', 'rainbow'];
 // a smacker's hit (spec/docs/packs.md): what flies off, and the client's hit sounds
 export const HIT = { debris: ['keys', 'feathers', 'crumbs', 'sparks', 'glass', 'water', 'bubbles'], sound: ['clack', 'squeak', 'crunch', 'boing', 'splat', 'clang', 'zap', 'thud'], grabs: ['keyboard'] };
 export const HEAD = { centre: [0, -0.25, 0], radius: 0.25 }; // the reference head under a hat's anchor

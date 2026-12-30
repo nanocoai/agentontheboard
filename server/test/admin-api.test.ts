@@ -27,7 +27,7 @@ test('the state has the invite link, who can join and when each person last sign
     const s = (await call('state')).body;
     assert.deepEqual(s.invite, { url: `${k.base}/join`, https: true }, 'this computer counts as https (the apps allow it)');
     assert.deepEqual(s.join, { account: 'northwind-studio', account_type: 'org', add_members: true, can_add: true });
-    assert.deepEqual(s.settings, { name: 'Test Office', timezone: 'UTC', days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00' });
+    assert.deepEqual(s.settings, { name: 'Test Office', timezone: 'UTC', days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '09:00', end: '18:00', looks: 'models' });
     const ada = s.people.find((p: { id: string }) => p.id === 'ada-park'), ben = s.people.find((p: { id: string }) => p.id === 'ben-ito');
     assert.deepEqual([ada.admin, ada.login, ada.signins, typeof ada.last_signin], [true, 'ada-park', 1, 'string']);
     assert.deepEqual([ben.admin, ben.signins, ben.last_signin], [false, 0, null]);
@@ -96,7 +96,9 @@ test('settings: the name, time zone, work hours and who can join, checked, saved
     assert.equal(k.office().cfg.auth.github?.add_members, true);
     assert.equal(readFileSync(join(k.dataDir, 'office.yaml'), 'utf8'), yaml, 'office.yaml as it was');
     const ov = YAML.parse(readFileSync(join(k.dataDir, 'office.overrides.yaml'), 'utf8'));
-    assert.deepEqual([ov.office.name, ov.add_members], ['Northwind Studio', true]);
+    assert.deepEqual([ov.office.name, ov.add_members, ov.office.looks], ['Northwind Studio', true, undefined]);
+    // what people choose of their looks, kept in the same file, and in the feed at once
+    assert.deepEqual([(await call('settings', { ...good, looks: 'colours' })).status, (await call('settings', { ...good, looks: 'hats' })).status, k.office().cfg.office.looks], [200, 400, { logos: false, models: false }]);
     // members join by themselves now
     k.fake.signedIn = 'dee-rao';
     const { back } = await authorize(new Browser(), k.base, { challenge: pkce().challenge });

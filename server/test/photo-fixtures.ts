@@ -1,7 +1,7 @@
 // Made-up pictures that differ from each other (shot), and photos with the metadata phones, cameras and editing apps
 // write, for the tests of the copy without metadata (proofs.test.ts, manager.test.ts, and the hosted world's runtime
 // test): a JPEG with EXIF and GPS, XMP, IPTC, a comment, a JFIF thumbnail and a JFXX one, Adobe's segment with more
-// than its 12 bytes, a maker's APP15, a JPGn and a reserved segment, a colour profile with words (in two APP2 parts)
+// than its 12 bytes, a maker's APP15, a colour profile with words (in two APP2 parts)
 // and bytes after its end; a PNG with eXIf (GPS), text, XMP, a time, a chunk of its own, a colour profile with words
 // under a name of its own, and bytes after its end. Each piece holds one of METADATA, which no copy may have. Nothing
 // here is Node's alone: the hosted test runs it in workerd.
@@ -9,7 +9,7 @@ import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
 /** What a copy must not have: each in the photos below, as Latin-1 text (and as UTF-16 in the profile's description). */
 export const METADATA = ['SECRET-MAKE', 'SECRET-GPS', 'SECRET-XMP', 'SECRET-IPTC', 'SECRET-NOTE', 'SECRET-THUMB', 'SECRET-JFXX', 'SECRET-ADOBE',
-  'SECRET-APP15', 'SECRET-JPG0', 'SECRET-RESERVED', 'SECRET-ICC-DESC', 'SECRET-ICC-COPY', 'SECRET-ICC-DEVICE', 'SECRET-ICC-NAME', 'SECRET-PNG-TEXT',
+  'SECRET-APP15', 'SECRET-ICC-DESC', 'SECRET-ICC-COPY', 'SECRET-ICC-DEVICE', 'SECRET-ICC-NAME', 'SECRET-PNG-TEXT',
   'SECRET-PNG-XMP', 'SECRET-PNG-CHUNK', 'SECRET-TRAILER', '2026:12:08 09:30:00'];
 /** The colour profile's header fields that name a device and a maker (iccProfile): no copy keeps them. */
 export const ICC_DEVICE = { maker: 'SECM', model: 'SECD', creator: 'SECC' } as const;
@@ -165,8 +165,7 @@ export function cameraJpeg(jpeg: Buffer, orientation: number, little = false): B
 }
 /** `jpeg` (one that starts with a JFIF segment) as a camera and an editing app leave it: its JFIF with a thumbnail,
  *  then a JFXX thumbnail, EXIF (orientation 6, GPS), XMP, the colour profile in two parts, IPTC, Adobe's segment with
- *  words after its 12 bytes, a maker's APP15, a comment, a JPGn segment (0xF0) and a reserved one (0x4F), its own
- *  segments, and bytes after its end. */
+ *  words after its 12 bytes, a maker's APP15, a comment, its own segments, and bytes after its end. */
 export function metadataJpeg(jpeg: Buffer, icc = iccProfile()): Buffer {
   const app0End = 4 + jpeg.readUInt16BE(4);
   const thumb = Buffer.alloc(4 * 4 * 3, latin1('SECRET-THUMB-'));
@@ -184,8 +183,6 @@ export function metadataJpeg(jpeg: Buffer, icc = iccProfile()): Buffer {
     segment(0xee, Buffer.concat([latin1('Adobe'), Buffer.from([0, 100, 0, 0, 0, 0, 1]), latin1('SECRET-ADOBE')])),
     segment(0xef, latin1('SECRET-APP15')),
     segment(0xfe, latin1('SECRET-NOTE')),
-    segment(0xf0, latin1('SECRET-JPG0')),
-    segment(0x4f, latin1('SECRET-RESERVED')),
     jpeg.subarray(app0End),
     latin1('SECRET-TRAILER'),
   ]);

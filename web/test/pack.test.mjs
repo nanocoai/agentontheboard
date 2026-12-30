@@ -184,6 +184,8 @@ describe('what the packer refuses', () => {
   })
   // this computer
   for (const [where, changes] of [['a script', more('start.js', "fetch('http://localhost:4320/x')\n")], ['a text with holes', more('start.js', 'fetch(`http://127.0.0.1:${1}/x`)\n')], ['a style', more('screens/page.css', 'i { content: "localhost" }')], ['a file of data', { 'assets/light/rooms.json': PAGE['assets/light/rooms.json'].replace('{', '{"from":"http://127.0.0.1:8490",') }], ['the page', html('Tiny', 'localhost')]]) says(`an address of this computer in ${where}`, changes, /, an address of this computer$/)
+  it('and a sign in the house may say one, but only its own words and never as an address', () => { const say = text => look(page({ 'home/plan.js': `export const a = ${text}\n`, ...more('start.js', "import './home/plan.js'\n") })).wrong
+    assert.deepEqual(say("'There is no place like 127.0.0.1'"), []); for (const bad of ["'http://127.0.0.1'", "'127.0.0.1:8490'", "'127.0.0.1/x'", "'localhost'", '`//127.0.0.1${1}`']) assert.equal(say(bad).length, 1, bad) })
   // what the policy blocks
   says('a style in the page', html('<img src="first', '<img style="width: 3px" src="first'), /<img style="…"> is blocked/); says('a handler in the page', html('<img src="first', '<img onload="x()" src="first'), /<img onload="…"> is blocked/); says('a frame', html('<picture>', '<iframe></iframe><picture>'), /<iframe>/)
   says('a script from elsewhere', html('</html>', '<script src="https://cdn.example/x.js"></script></html>'), /takes https:\/\/cdn\.example\/x\.js from elsewhere/); says('a picture from elsewhere', more('screens/page.css', 'u { background: url(//cdn.example/x.webp) }'), /takes \/\/cdn\.example\/x\.webp from elsewhere/)
@@ -224,6 +226,10 @@ if (x) /import 'h'/.test(y); const o = {} / 2; function z() {} /import 'i'/.test
   it('finds the names of files', () => assert.deepEqual(names(read("json('a/b.json'); bytes(`c/${phone ? 'd' : 'e'}.bin`); picture(`f/${g}.webp`); x = ['h.css', 'no.html', 'https://far.example/i.js', 'two words.json', `${j}${k}.json`]")).map(n => [n.name, n.loads]), [['a/b.json', true], ['c/d.bin', true], ['c/e.bin', true], ['f/\0.webp', false], ['h.css', false]]))
 })
 
+// lists of words and numbers that a panel of every look reads: the names of the halls and the measures under them
+const PLAIN = new Set(['house/halls.js', 'house/measures.js'])
+// and the pictures of the halls: a panel names them (screens/build.js), and a browser asks for one only when its card is open
+const CARDS = /\/hall-[a-z]+\.webp$/
 describe('the real page', () => {
   const got = look(REAL), id = '0123456789abcdef', at = `https://office.example/world/${id}/`, index = got.html.toString('utf8'), source = n => readFileSync(got.files.get(n), 'utf8'), scripts = [...got.files.keys()].filter(n => n.endsWith('.js'))
   it('can be packed', () => {
@@ -241,10 +247,10 @@ describe('the real page', () => {
     assert.ok(count > scripts.length, `${count} imports of ${scripts.length} scripts`); for (const [root, { scripts }] of got.cases) assert.ok(scripts.has(DEEP), `${root} loads ${DEEP}`)
   })
   it('loads one look and leaves the other alone', () => {
-    const house = got.cases.get('house/main.js'), tower = got.cases.get('office/main.js'); assert.ok(tower.scripts.has('office/tower.js') && !house.scripts.has('office/tower.js') && house.scripts.has('house/house.js') && ![...tower.scripts].some(n => n.startsWith('house/')))
+    const house = got.cases.get('house/main.js'), tower = got.cases.get('office/main.js'); assert.ok(tower.scripts.has('office/tower.js') && !house.scripts.has('office/tower.js') && house.scripts.has('house/house.js')); assert.deepEqual([...tower.scripts].filter(n => n.startsWith('house/')).filter(n => !PLAIN.has(n)), [], 'the Tower loads nothing of the house')
     for (const n of ['start.js', 'link/link.js', 'screens/looks.js']) assert.ok(got.now.has(n) && !house.scripts.has(n) && !tower.scripts.has(n), `${n} is there in both`); assert.ok(![...got.now].some(n => /^(?:vendor|house|office)\//.test(n)), 'nothing heavy before the page knows its look')
     const files = [...got.files.keys()], light = files.filter(n => n.startsWith('assets/light/')), own = files.filter(n => n.startsWith('assets/house/')); assert.ok(light.length && own.length)
-    for (const n of light) assert.ok(tower.files.has(n) && !house.files.has(n), n); for (const n of own) assert.ok(house.files.has(n) && !tower.files.has(n), n)
+    for (const n of light) assert.ok(tower.files.has(n) && !house.files.has(n), n); for (const n of own) assert.ok(house.files.has(n) && (CARDS.test(n) || !tower.files.has(n)), n)
   })
   it('runs under the office\'s policy', () => {
     const inline = tag => [...index.matchAll(new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)</${tag}>`, 'g'))].filter(m => !/\ssrc=/.test(m[1])).map(m => hashOf(m[2])), csp = worldCsp({ id, scripts: inline('script'), styles: inline('style') }, 'https://office.example')

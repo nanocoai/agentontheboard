@@ -4,22 +4,31 @@
 import * as T from 'three/webgpu'
 import { MID } from '../office/plan.js'
 import { Office as World } from '../office/office.js'
+import { nextPing } from '../link/waits.js'
 import { OUT, wrap } from './ways.js'
-import { MIRROR_AT } from './plan.js'
-const { sin, cos, atan2, hypot, max, min, PI } = Math, clamp = (x, a, b) => max(a, min(b, x)), V = new T.Vector3()
+import { MIRROR_AT, lookOf } from './plan.js'
+const { sin, cos, atan2, hypot, max, min, abs, PI } = Math, clamp = (x, a, b) => max(a, min(b, x)), V = new T.Vector3()
 // what one can do at the places of a floor (plan.js, `what`): the words, the move, for how long
-const HERE = { coffee: ['Have a coffee', 'sip', 5, 'content'], sofa: ['Sit on the sofa'], chair: ['Sit down'], window: ['Sit by the window'], bag: ['Sit in the beanbag'], meet: ['Sit down'], table: ['Sit down'], read: ['Sit and read'], eat: ['Sit down'], rail: ['Enjoy the view', 'airplane', 4, 'wonder'] }
+const HERE = { coffee: ['Have a coffee', 'sip', 5, 'content'], sofa: ['Sit on the sofa'], chair: ['Sit down'], window: ['Sit by the window'], bag: ['Sit in the beanbag'], meet: ['Sit down'], table: ['Sit down'], read: ['Sit and read'], eat: ['Sit down'], rail: ['Enjoy the view', 'airplane', 4, 'wonder'], edge: ['Put your feet in the water'], lounge: ['Lie down for a moment'], bar: ['Have something cold', 'sip', 5, 'content'], steps: ['Sit down'], film: ['Sit down and watch'], seat: ['Sit down'] }
 export class Office extends World {
-  get where() { const { game, plan, eye, house } = this.stage, f = game.mode === 'me' ? eye.floor : game.me.floor, roof = f >= house.n; return { floor: f, name: plan.floors[f]?.name ?? 'Roof Garden', shop: null, roof, space: false } }
+  get tells() { return false } // (somebody new waits for me: they have a chip of their own under my card)
+  get where() { const { game, plan, eye, house } = this.stage, f = game.mode === 'me' ? eye.floor : game.me.floor, roof = f >= house.n; return { floor: f, name: plan.floors[f]?.name ?? 'Roof Garden', shop: null, roof, space: false, whole: game.mode !== 'me' } }
+  /** The floors from the ground up, for the panels: { f, name, kind: 'team' or 'hall', team, hall, n (the build that made it), dye, ink }. dye: the colour of its edge, on which its name stands in ink (a room that has none: the colour of its rug). */
+  get floors() { const { plan } = this.stage; if (this.said_ !== plan.sign) { this.said_ = plan.sign; this.list_ = plan.floors.map((q, f) => { const l = q.kind === 'team' ? lookOf(q) : null; return { f, name: q.name, kind: q.kind, team: q.team, hall: q.hall, n: q.n, dye: l?.band ?? l?.rugs[0], ink: l?.band && l.name } }) } return this.list_ }
+  /** Who of the page's robots is on floor f just now, and does not go away from there. */
+  there(f) { return this.stage.people.all.filter(p => p.soul && !p.trip && p.floor === f) }
   room(box) { super.room(box); this.stage.eye.fit(box) }
+  /** A card lies over the picture, so far from the left and so far from below (points): the whole house stands beside it. */
+  cardAt(place) { this.stage.eye.cardTo = place }
   // ---- going somewhere
   go(to) { const { game, launch } = this.stage, t = this.target(to); if (!t || launch.film) return false; return game.visit(t, t.then ?? null) }
   target(to) {
     const { stage, link, staff } = this, { house, game, eye } = stage, n = house.n; if (!staff) return null; if (typeof to === 'number') return game.gate(clamp(to, 0, n)); if (to === 'roof') return game.gate(n); if (to === 'lobby') return game.gate(0)
     if (to === 'market' || to?.shop) return this.corner(game.mode === 'me' && eye.floor < n ? eye.floor : min(game.me.floor, n - 1)); if (to === 'desk' || to?.person === link?.me) return this.chair()
     if (to?.place) return game.gate(to.place.floor); if (to?.floor !== undefined && !to.person) return game.gate(clamp(to.floor, 0, n)); const p = to?.person && staff.by.get(to.person); if (!p) return null
-    // beside them, where one sees both faces: whoever is on the way somewhere is met there
-    const g = p.trip ? p.goal : null, place = g?.place ?? p.place ?? house.byFloor[clamp(Math.round(p.floor), 0, n)][0], at = g ? staff.spot(g).at.clone() : p.at, d = staff.desk(to.person), own = !g && d && p.goal?.i === d.i && p.goal.place === d.place, [x, z] = (own ? staff.beside(to.person)[0] : staff.ways.around(place, at.x, at.z + MID, 1, { from: 1, off: 0, prefer: [at.x + 0.7, at.z + MID + 1.1] })[0]) ?? [at.x, at.z + MID + 1], turn = atan2(at.x - x, at.z + MID - z)
+    // beside them, where one sees both faces: whoever is on the way somewhere is met there. Whoever walks about with their own keys (remote) is where they are,
+    // not at the desk that they left
+    const g = p.trip ? p.goal : null, place = g?.place ?? p.place ?? house.byFloor[clamp(Math.round(p.floor), 0, n)][0], at = g ? staff.spot(g).at.clone() : p.at, d = staff.desk(to.person), own = !g && !p.remote && d && p.goal?.i === d.i && p.goal.place === d.place, [x, z] = (own ? staff.beside(to.person)[0] : staff.ways.around(place, at.x, at.z + MID, 1, { from: 1, off: 0, prefer: [at.x + 0.7, at.z + MID + 1.1] })[0]) ?? [at.x, at.z + MID + 1], turn = atan2(at.x - x, at.z + MID - z)
     return { floor: place.floor, x, z: z - MID, turn: turn + clamp(wrap(game.yaw - turn), -0.62, 0.62), then: () => { if (p.robot && !p.queue) { p.robot.lookAt(null); p.robot.feel('happy', 3) } } }
   }
   /** My own chair: one sits down there. */
@@ -27,6 +36,51 @@ export class Office extends World {
   /** The corner to dress up: on its round step, before the mirror. */
   corner(f) { return { floor: f, x: MIRROR_AT.x, z: MIRROR_AT.z, turn: PI / 2 - 0.5 } }
   sit() { const { me } = this.stage.game, d = this.staff?.desk(this.me); if (!d || me.mode !== 'walk' || me.floor !== d.place.floor) return; const { at, turn } = this.staff.spot({ place: d.place, i: d.i }); me.sit(at.clone(), turn, 'type'); this.tell('seated', true) }
+  /** A postcard of the house (postcard.js). First the eye goes out in front of it, and whatever covered the window is gone.
+   *  say(floors) → the words on the card. click(): it is taken now, the window should be white for a moment. → { canvas, words, stamp() }, or null while a film runs */
+  async postcard(say, click) {
+    const { stage } = this, { game, eye, house, launch } = stage, make = import('./postcard.js'); if (launch.film) return null; game.whole(); eye.busy = true /* it is on its way, also before its next picture says so */; const till = performance.now() + 6000
+    while ((eye.busy || eye.part.w < 0.999 || eye.part.h < 0.999) && performance.now() < till) await new Promise(r => requestAnimationFrame(r)); const { postcard } = await make; if (launch.film) return null; click?.(); return postcard(stage, say(house.n))
+  }
+  /** Build! hall: one of the three that can be picked now (flight.choices). → { ok: true } or { ok: false, message }. Without a hall: the three cards. */
+  build(hall) { return this.stage.together.press(hall) }
+  press() { return this.build() }
+  // ---- somebody keeps me waiting
+  /** I walk over to somebody, on whatever floor they are. → them, when I stand beside them; null when that is not possible: they are off, a film runs, or I went somewhere else meanwhile. */
+  reach(id, tries = 0) {
+    const { game, launch } = this.stage, { me } = game, p = this.staff?.by.get(id), near = () => p.floor === me.floor && me.mode === 'walk' && p.at.distanceTo(me.pos) < 2.3; this.coming?.over(null); if (!p || launch.film || !p.remote && !['working', 'around'].includes(p.state)) return Promise.resolve(null); if (near()) return Promise.resolve(p)
+    return new Promise(ok => { const t = this.beside(p); if (t) this.lifted(t.floor); if (!t || !game.visit(t)) return ok(null); const w = this.coming = { over: q => { if (this.coming === w) this.coming = null; ok(q) }, there: null }; w.there = game.after = () => { if (near()) w.over(p); else if (tries < 3) { this.coming = null; this.reach(id, tries + 1).then(ok) } else w.over(null) } })
+  }
+  /** On another floor my robot steps out of the lift there at once, however far away it was: nobody waits in front of a door that they do not see. */
+  lifted(f) { const { me } = this.stage.game; if (me.floor !== f && !me.rides && me.mode !== 'play') me.at(f, ...OUT, PI / 2) }
+  // at their side, so that whoever looks from the front sees both of us, and no back hides a face
+  beside(p) {
+    const { staff } = this, t = this.target({ person: p.soul.id }), d = staff.desk(p.soul.id); if (!t || !p.remote && d && p.goal?.i === d.i && p.goal.place === d.place) return t; const { me } = this.stage.game, place = this.stage.house.byFloor[t.floor][0], { x, z } = p.trip ? staff.spot(p.goal).at : p.at
+    const l = [-1, 1].flatMap(k => staff.ways.around(place, x, z + MID, 1, { from: 0.95, off: 0, far: 2.2, prefer: [x + k * 1.35, z + MID + 0.12] })).filter(q => abs(q[1] - z - MID) < 0.9).sort((a, b) => hypot(a[0] - me.pos.x, a[1] - MID - me.pos.z) - hypot(b[0] - me.pos.x, b[1] - MID - me.pos.z))[0]; return l ? { ...t, x: l[0], z: l[1] - MID, turn: atan2(x - l[0], z + MID - l[1]) } : t
+  }
+  moved(dt) { const { game } = this.stage, w = this.coming; if (w && game.after !== w.there) w.over(null) /* one went somewhere else */; return super.moved(dt) }
+  /** Remind somebody. wait: the id of what I wait for (one of waits.asked), else the oldest thing they owe me. rough: the less gentle way, with what I carry. In the moment it lands the office tells them.
+   *  → when it is over: { ok, at: when it rings, there: did I stand beside them } or { ok: false, error } */
+  async ping(id, { wait = null, rough = false } = {}) {
+    const { smacks, people, game, together } = this.stage, w = this.waits?.asked.find(q => (wait ? q.id === wait : true) && q.to.includes(id)) ?? null, p = await this.reach(id); let r = { ok: true, at: null }
+    if (p) { const { me } = game; me.turn = atan2(p.at.x - me.pos.x, p.at.z - me.pos.z); smacks.nearer(rough ? 4.4 : 3.6, p); await new Promise(ok => setTimeout(ok, 420)); if (rough) { together?.did('smack', id); me.busy = 1.7; me.act = null; me.feel('excited', 2) } else together?.did('poke', id); await (rough ? smacks.tap(people.mine, p) : smacks.poke(people.mine, p)) }
+    if (w && (!rough || nextPing(w, id, this.link.now) <= 0)) { r = await this.link.act('ping', { person: id, wait: w.id }); if (!r.ok && rough && p) r = { ok: true, at: null } } else if (!p) r = { ok: false, error: { message: 'You did not get there, so nothing was sent. Try once more.' } }; return { ...r, there: !!p }
+  }
+  /** Somebody taps somebody else on the shoulder, on whatever screen: whoever sees the two sees it. */
+  tapped(p, q) { this.tap_ = performance.now(); this.stage.smacks.poke(p, q) }
+  /** Somebody pinged me. They come over to where I am and tap my shoulder (if one did not see it a moment ago, or their robot is led by themselves). */
+  nudged(id, again = 2) {
+    const { people, game: { me } } = this.stage, { staff } = this, p = staff?.by.get(id); if (!p || ['offline', 'away'].includes(p.state) || performance.now() - this.tap_ < 4000) return
+    const taps = () => { const go = !!p.visit?.errand; if (p.floor === me.floor && p.at.distanceTo(me.pos) < 2.4) { this.tapped(p, people.mine); if (go) setTimeout(() => staff.back(p), 5200) } else if (again && go) this.nudged(id, again - 1); else if (go) staff.back(p) }
+    if (p.floor === me.floor && p.at.distanceTo(me.pos) < 2.4) taps(); else if (!p.remote && ['walk', 'sit', 'path'].includes(me.mode)) staff.over(p, taps)
+  }
+  /** Where on the screen somebody is just now: { x, y }, or null when one does not see them. */
+  whereIs(id) { const { people, game } = this.stage, me = id === this.me, p = me ? people.mine : this.staff?.by.get(id), f = me ? game.me.floor : p?.floor; if (!p || game.mode !== 'me' || f !== this.stage.eye.floor) return null; const q = this.spot({ kind: 'person', at: me ? game.me.pos : p.at }); return q && q.x > 0 && q.x < innerWidth && q.y > 0 && q.y < innerHeight ? q : null }
+  /** Into a floor that the office built (b: { n, hall }). */
+  enter(b) {
+    const { launch } = this.stage, f = this.floors.findIndex(q => q.kind === 'hall' && q.n === b.n); if (f < 0) return launch.enter(b); if (launch.film) return false
+    this.lifted(f); return this.go({ floor: f })
+  }
   // ---- what one can do here
   find() {
     const { stage, staff } = this, { game, people, launch, house, eye } = stage, { me } = game; if (game.mode !== 'me' || launch.film || game.greet || !staff || me.floor !== eye.floor || !['walk', 'sit'].includes(me.mode)) return null; let best = null, low = 1; const fx = sin(me.turn), fz = cos(me.turn), { x: X, z: Z } = me.pos

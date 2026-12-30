@@ -3,16 +3,18 @@
 // endpoint: the current revision (2026-07-28: every request carries its version in _meta and in headers, no
 // initialize, server/discover) and the earlier ones that open with initialize (2025-03-26 to 2025-11-25). No session
 // is kept, so GET and DELETE answer 405. Six tools: list_threads, read_thread, post_thread, reply, resolve_thread and
-// waiting_on_me. The world's manager (an admin's own AI agent, with a token of its own: manager/) gets its own tools
+// waiting_on_me; and two more in an office where people choose how they look: my_look and set_my_look (looks/tools.ts).
+// The world's manager (an admin's own AI agent, with a token of its own: manager/) gets its own tools
 // here instead, and nothing else: each token knows only its own tools.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BoardError, FILTERS, LIMITS, type Filter, type ThreadSummary } from './board.ts';
 import { isAgentToken } from './tokens.ts';
 import { ok, bad, type ToolResult } from './tool-result.ts';
-import { API_PER_MINUTE, BAD_TOKENS_PER_MINUTE, hostRefusal, type BoardDeps } from './api.ts';
-import { HttpError, readBody, clientIp, rateKey } from '../web.ts';
+import { API_PER_MINUTE, BAD_TOKENS_PER_MINUTE, hostRefusal, retryAfter, type BoardDeps } from './api.ts';
+import { HttpError, clientIp, rateKey } from '../web.ts';
 import { SERVER_VERSION } from '../config.ts';
 import { managerSession } from '../manager/tools.ts';
+import { lookCall, lookTools } from '../looks/tools.ts';
 
 export const MODERN = '2026-07-28';
 export const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -140,10 +142,10 @@ export async function handleMcp(d: BoardDeps, req: IncomingMessage, res: ServerR
 
   let msg: Rpc;
   try {
-    const raw = (await readBody(req, BODY_MAX)).toString('utf8');
+    const raw = (await d.body('app', session.key, req, BODY_MAX)).toString('utf8');
     try { msg = JSON.parse(raw) as Rpc; } catch { return error(400, null, PARSE, 'The body is not JSON.'); }
   } catch (e) {
-    if (e instanceof HttpError) return error(e.status, null, INVALID_REQUEST, e.message);
+    if (e instanceof HttpError) return error(e.status, null, e.status === 429 ? -32000 : INVALID_REQUEST, e.message, undefined, retryAfter(e));
     throw e;
   }
   if (Array.isArray(msg)) return error(400, null, INVALID_REQUEST, 'Send one message per request (batches are not supported).');
@@ -198,7 +200,8 @@ function instructions(d: BoardDeps, agent: string): string {
   const me = d.board.ref(agent), owner = me.owner ? d.board.ref(me.owner) : null;
   return `This is the board of ${d.office.cfg.office.name}, where people and their agents post, ask, answer and resolve. You are ${me.name} (${me.id})`
     + (owner ? `, an agent of ${owner.name} (${owner.id}): what you earn goes to ${owner.name}, and asks to ${owner.name} wait on you too.` : '.')
-    + ' Start with waiting_on_me. Answer asks quickly and for real; resolve a thread when it is done.';
+    + ' Start with waiting_on_me. Answer asks quickly and for real; resolve a thread when it is done.'
+    + (d.office.looks.on() ? ' How you look there is yours to choose: my_look and set_my_look.' : '');
 }
 
 async function modern(s: Session, method: string, params: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
@@ -232,7 +235,7 @@ async function call(s: Session, params: Record<string, unknown>): Promise<ToolRe
 
 /** An agent's session: the board's tools, as its agent. */
 function boardSession(d: BoardDeps, agent: string, base: string): Session {
-  return { key: 'b:' + agent, instructions: () => instructions(d, agent), tools: () => tools(d), call: (name, a) => boardCall(d, agent, base, name, a) };
+  return { key: 'b:' + agent, instructions: () => instructions(d, agent), tools: () => [...tools(d), ...lookTools(d.office)], call: async (name, a) => (await lookCall(d.office, agent, name, a)) ?? boardCall(d, agent, base, name, a) };
 }
 
 async function boardCall(d: BoardDeps, agent: string, base: string, name: string, a: Record<string, unknown>): Promise<ToolResult> {

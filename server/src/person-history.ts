@@ -26,6 +26,7 @@ export const HISTORY: readonly HistoryColumn[] = [
   ...cols('activity_days', 'person'), ...cols('activity_best', 'person'), ...cols('activity_months', 'person'), ...cols('activity_deletes', 'person'),
   ...cols('proofs', 'person'), ...cols('proof_tries', 'person'), ...cols('asks', 'person'), ...cols('presence', 'person'),
   ...cols('inventory', 'person'), ...cols('worn', 'person'), ...cols('shown', 'person'),
+  ...cols('homes', 'person from_p'), ...cols('home_stars', 'person home'), ...cols('looks', 'person by_person'), ...cols('files', 'person'),
   ...cols('oauth_families', 'person'), ...cols('agent_tokens', 'agent'),
   ...cols('board_threads', 'resolved_by'), ...cols('board_threads', 'ask', 'json'), ...cols('proofs', 'approved_by'),
   ...cols('agent_tokens', 'created_by revoked_by'), ...cols('manager_tokens', 'admin ended_by'), ...cols('page_sessions', 'person'), ...cols('actions', 'person'),
@@ -35,8 +36,8 @@ export const HISTORY: readonly HistoryColumn[] = [
   ...cols('gm_weeks', 'facts', 'json'), ...cols('gm_replies', 'done', 'json'), ...cols('news', 'by'),
   ...cols('waits', 'from_person from_identity'), ...cols('waits', 'to_identities', 'json'),
   // a few values keep people by id: presence (each source's, the states, and who was here by their open app), the room
-  // queue, the world matches' teams, the flight's tank and the crews (flight.ts)
-  ...cols('kv', 'value', 'json', "(key LIKE 'presence:%' OR key IN ('rooms:queue', 'wm:teams', 'wm:split', 'flight', 'flight:flown'))"),
+  // queue, the world matches' teams, who gave to a build and who was there (flight.ts), the pings (pings.ts), who left with a look (looks/looks.ts)
+  ...cols('kv', 'value', 'json', "(key LIKE 'presence:%' OR key IN ('rooms:queue', 'wm:teams', 'wm:split', 'flight', 'flight:flown', 'flight:built', 'pings', 'pings:sent', 'looks:left'))"),
   // the office's own events name people by id (a source's name them by identity, github:<login>): the biggest table
   ...cols('events', 'actor'), ...cols('events', 'targets', 'json'),
 ];

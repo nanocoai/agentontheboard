@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { THEME_LAYOUT, type Theme } from './world.ts';
 
-/** A wing of the office: a group of people its cards name (person.wing). */
-export interface LayoutWing { id: string; name: string }
+/** A wing of the office: a group of people its cards name (person.wing). `style`: how its floor looks, a word that the
+ *  page knows (or not: then it chooses by itself). */
+export interface LayoutWing { id: string; name: string; style?: string }
 export interface LayoutRef { ref: string; floors?: string[]; wings?: LayoutWing[] }
 
 /** The world a layout names: the theme whose own layout it is (the studio is the office's), else its `world` in the

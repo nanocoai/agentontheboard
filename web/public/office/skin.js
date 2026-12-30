@@ -31,7 +31,7 @@ export function movers(light) {
     // real paint swallows some of every colour and gives back some of every colour
     o.albedo = o.albedo.mul(0.8).add(0.032); if (o.coat) { o.coatRough = float(0.2); o.coatNormal = normalize(q.N.add(normalize(cameraPosition.sub(q.P)).mul(turned))) }
     // the dark behind the rockets on the back, for whoever wears them
-    const p = abs(vec2(at.x, at.y.sub(0.7))).sub(vec2(0.16, 0.2)), d = length(max(p, 0)), p2 = abs(vec2(at.x, at.y.sub(1.29))).sub(vec2(0.27, 0.125)), d2 = length(max(p2, 0)), dark = max(smoothstep(0.13, 0.0, d), smoothstep(0.09, 0.0, d2).mul(0.8)).pow(1.6).mul(step(at.z, -0.2)).mul(pack).mul(0.66)
+    const p = abs(vec2(at.x, at.y.sub(0.7))).sub(vec2(0.16, 0.2)), d = length(max(p, 0)), p2 = abs(vec2(at.x, at.y.sub(1.29))).sub(vec2(0.27, 0.125)), d2 = length(max(p2, 0)), dark = max(smoothstep(0.0, 0.13, d).oneMinus(), smoothstep(0.0, 0.09, d2).oneMinus().mul(0.8)).pow(1.6).mul(step(at.z, -0.2)).mul(pack).mul(0.66)
     o.shade = (o.shade ?? vec3(1)).mul(dark.oneMinus()); o.sunShade = float(o.sunShade ?? 1).mul(dark.mul(0.75).oneMinus())
     return o
   })

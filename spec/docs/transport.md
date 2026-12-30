@@ -11,6 +11,7 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
 | POST | `/v0/actions` | bearer | one action ([schema](../v0/actions.schema.json)); answer `200` with a result, also for refused actions (`ok: false`) |
 | GET | `/v0/live` | token in first message | WebSocket ([schema](../v0/live.schema.json)) |
 | GET | `/v0/packs/<id>/<version>/<file>` | bearer, or none for a public pack | content pack downloads; immutable, cache forever ([packs](packs.md)) |
+| POST, GET | `/v0/files`, `/v0/files/<id>` | bearer: a person's, or an agent's own token | the pictures and 3D models of how people look ([looks](looks.md#files)) |
 | GET, POST | `/v0/board/…` | bearer: a person's, or an agent's own token | the office's board, when it has one ([board](board.md), [schema](../v0/board.schema.json)) |
 | POST | `/mcp` | an agent's own token | the board for AI agents over MCP ([board](board.md#the-mcp-endpoint)) |
 | GET, POST, DELETE | `/v0/activity` | bearer (a person's) | real activity in a sport world: daily summaries, a person's own records, delete them all ([activity](activity.md), [schema](../v0/activity.schema.json)) |
@@ -22,6 +23,10 @@ All endpoints are HTTPS (WSS for the socket). JSON bodies are UTF-8. Every authe
 - A client starts with `GET /v0/feed`, draws it, then opens the socket with the snapshot's `cursor`.
 - The server pushes `feed` messages: top-level sections that **replace** the client's copy (presence, scores, …)
   and new **events** to append. Sections are replaced whole; there are no partial patches inside a section.
+  One section is so large, and changes so little at a time, that single entries of it come too: `homes`, everybody's
+  rooms ([homes](homes.md#what-changes-is-sent-alone)). They are in `patch`: `{ "homes": { "alice": { … }, "bob": null } }`, where
+  each entry replaces the client's copy of it and `null` takes it away. A client that does not know the section, or `patch`, leaves
+  it out.
 - If the socket drops, the client reconnects with its last cursor. If the server cannot serve a delta from that
   cursor, or the client sent none (its person is another one now: [auth](auth.md)), it sends a `feed` message with
   `full`.
@@ -83,9 +88,9 @@ nothing of it but the last one, in memory.
 
 | field | what |
 |---|---|
-| `f` | the floor: a whole number from -2 to 400 |
+| `f` | the floor: a whole number from -2 to 400. In a room of somebody's own ([homes](homes.md)) it is -1, and `to` says whose room it is |
 | `p` | `x`, `y` and `z` in metres (`y` goes up) and the turn in radians. `x` and `z` from -200 to 200, `y` from -50 to 2000 |
-| `do` | `stand`, `walk`, `run`, `sit`, `wave`, `dance`, `laugh`, `ride`, `slide`, `float`, `throw`, `catch`, `smack`, `point` or `sleep` |
+| `do` | `stand`, `walk`, `run`, `sit`, `wave`, `dance`, `laugh`, `ride`, `slide`, `float`, `throw`, `catch`, `smack`, `poke` (a tap on the shoulder: `to`), `point` or `sleep` |
 | `n` | optional: which thing, a whole number from 0 to 9999 that the clients agree on |
 | `to` | optional: a person of the office, with whom or at whom |
 | `v` | optional: how a thing is thrown, three numbers from -100 to 100 (metres a second) |
@@ -101,7 +106,7 @@ nothing of it but the last one, in memory.
 - **Crowds.** With up to 24 sockets on, everybody gets every step. With more, people still get at once whatever changes
   (another floor, another `do`, a throw), but fewer of the steps that only move somebody on: people on other floors at
   most one a second, and people on the same floor as many as the server keeps up with (with 50 people walking there, 4
-  a second each; with 100, one). So a client moves people smoothly from one step to the next, whatever the time
+  a second each; with 100, one). Each room of somebody's own counts as a floor here. So a client moves people smoothly from one step to the next, whatever the time
   between them. A client on a slow line misses such steps too.
 
 ### Casual 4v4 soccer (`kickoff`)
@@ -214,6 +219,25 @@ score, new every few seconds at most.
 - A result's `cursor` names a feed state that already contains the action's effect. Clients may show an
   optimistic change until a feed at or after that cursor arrives.
 - Refusals use the error codes in the schema with a plain-language `message`. Clients show the message.
+- This repository's server takes 60 actions a minute from a person (`429` with `Retry-After` past them), and beside them 60
+  `arrange` ([homes](homes.md#actions)).
+
+### Pings (`ping`)
+
+Somebody keeps you waiting? Tap them on the shoulder. Where `office.features.pings` is true (an office's default),
+`{ "type": "ping", "person": "bob", "wait": "w_5f0c…" }` pings a person that an open wait of the viewer's waits on (or of
+an agent of theirs). It costs nothing and sends nothing out of the office.
+
+- The two of them find it on the wait itself, in the next feed: `"pings": [{ "by": "alice", "to": "bob", "at": "…" }]`.
+  Nobody else's feed has it. A client lets the one who pings walk over and tap (walking together: `poke`), and shows the
+  other one a line with a way to answer. Whoever was away finds it when they come back.
+- Once in two hours for each wait and person. Sooner is refused with words (`rate_limited`: "You pinged Bob 20 minutes ago.
+  Once in two hours is enough."). And whatever one waits for: at most one ping from the same person to the same person in ten
+  minutes, and six in a day. An agent counts as the person it works for.
+- Outside of the office's work hours it waits, and rings when work begins: until then only the one who pinged reads it, with
+  an `at` that is later than now.
+- Refused: a wait that is over (`not_found`), somebody else's (`forbidden`), a person it does not wait on (`invalid`).
+- When the wait closes, its pings go with it.
 
 ### Messages (`message`): no server offers them yet
 
@@ -279,6 +303,10 @@ on these duties first:
 
 - `401` when the token is missing or expired (the client refreshes it and retries once), `403` when the person is
   not a member of this office, `429` with `Retry-After` when rate limited.
+- What comes in holds memory until it ends, so this repository's server also counts what is **open**: at most 4 bodies at once
+  from one person (or one address, where nobody has signed in). One more waits for up to 5 seconds and then gets `429`. A body
+  has 10 seconds to arrive for each megabyte that it may have (`408` after that), and one whose `Content-Length` is over the limit is
+  refused before it is read (`413`). Files have their own numbers ([looks](looks.md#files), [proofs](board.md#posting)).
 - Servers send at most 500 events in a snapshot and keep `waits`, `scores.history` and `whats_new` short (see the
   schema). Clients must cope with empty or missing optional sections.
 
@@ -298,7 +326,13 @@ carries three headers:
   5 minutes away from the server's clock (keep the tool's clock in sync).
 - The server remembers delivery ids for those 5 minutes. The same id again is answered `200` with
   `duplicate: true` and changes nothing, so a captured delivery cannot be replayed.
-- A tool that gets no answer retries with the same delivery id (a fresh timestamp needs a fresh signature). Event
+- Nobody knows who sends a delivery before all of it has arrived and its signature is right. So it is at most 1 MB (`413`) and
+  arrives within 10 seconds (`408`). At most 4 may be on their way at once from one address, and 16 in all: one more waits for
+  up to 5 seconds and then gets `429` with `Retry-After`. While others wait, one that takes longer than a second ends for
+  them (`408`). An address that sends 30 deliveries in a minute which break off or
+  whose signature is wrong gets `429` for a minute. They never use up what the tool's own deliveries may have (600 a
+  minute).
+- A tool that gets no answer, or `408` or `429`, retries with the same delivery id (a fresh timestamp needs a fresh signature). Event
   ids stay the idempotency key for the content: the same event sent twice is stored once.
 
 Example (a shell with `openssl`; the secret comes from the environment, never from a file in the repository):

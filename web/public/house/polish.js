@@ -9,7 +9,7 @@ import { squash, unsquash } from '../engine/light.js'
 import { prepared } from '../engine/quad.js'
 import { uniform } from '../engine/uniform.js'
 import { times } from './mesh.js'
-import { SIDES } from './plan.js'
+import { partsOf } from './plan.js'
 const SEEN = 6 // the layer of what a polished floor shows (robots and what they own are on it: office/many.js)
 const TAPS = 24, REACH = 0.021, SPREAD = 0.042 // how many looks around, how far at most (parts of the height), and how rough the varnish is: metres to the side for each metre away
 const LOW = [1.6, 3.8] // things up to this height (metres) are in it, and from that height on they are not
@@ -32,8 +32,12 @@ export class Polish {
   }
   /** Once, after the shapes are there: what of the room the boards see. */
   build() {
+    this.room = {}; this.more([...new Set(this.house.plan.floors.flatMap(partsOf))]); return this
+  }
+  /** The same for parts that came later (house.js: grow). */
+  async more(parts) {
     const { house } = this, set = part => ['solid', 'print', 'leaf'].filter(k => house.shapes[part][k]).map(k => { const g = times(house.shapes[part][k], 1), m = new T.Mesh(g, house.paper.few[k]); g.instanceCount = 1; m.name = `polish ${part} ${k}`; m.frustumCulled = m.visible = false; m.matrixAutoUpdate = false; m.layers.set(SEEN); house.group.add(m); return m })
-    this.room = { base: set('base'), sides: SIDES.map((_, k) => set('side' + k)) }; return this
+    const made = parts.filter(p => !this.room[p]).flatMap(p => this.room[p] = set(p)); if (this.warmed) await house.prepare(made, this.sharp, this.eye)
   }
   // ---- parts of the shader. on: how much a corner of floor f shows of it
   on(f) { return step(f.sub(this.floor).abs(), 0.5).mul(this.much) }
@@ -43,7 +47,7 @@ export class Polish {
   see(camera, f) {
     const { stage, house, much } = this, { picture } = stage, now = stage.time, dt = Math.min(0.1, Math.max(0, now - (this.last ?? now))); this.last = now; if (!this.warmed || !house.ready('base')) return
     if (picture.plain || picture.share < 0.8) this.tired = true; if (this.tired || f >= house.n) f = -1
-    if (f !== this.is) { much.value = Math.max(0, much.value - dt * 5); if (!much.value) { this.is = f; this.floor.value = f < 0 ? -9 : f; for (const [k, l] of [[-1, this.room.base], ...this.room.sides.entries()]) for (const m of l) { m.visible = f >= 0 && (k < 0 || house.plan.floors[f].side === k); m.geometry.attributes.spot.setXYZW(0, house.y(Math.max(0, f)), Math.max(0, f), 0, 0); m.geometry.attributes.spot.needsUpdate = true } } }
+    if (f !== this.is) { much.value = Math.max(0, much.value - dt * 5); if (!much.value) { this.is = f; this.floor.value = f < 0 ? -9 : f; for (const [part, l] of Object.entries(this.room)) for (const m of l) { m.visible = f >= 0 && house.made(f).includes(part); m.geometry.attributes.spot.setXYZW(0, ...house.spot(part, Math.max(0, f))); m.geometry.attributes.spot.needsUpdate = true } } }
     else if (f >= 0) much.value += (1 - much.value) * (1 - exp(-dt * 3))
     if (this.is >= 0) this.draw(camera, house.y(this.is))
   }
@@ -58,5 +62,5 @@ export class Polish {
     const was = renderer.getRenderTarget(), back = scene.background, clear = renderer.getClearColor(this.clear), alpha = renderer.getClearAlpha(); scene.background = null; renderer.setClearColor(0x000000, 14 + 1.4 * Math.hypot(c.x - 2, c.y - y, c.z)); renderer.setRenderTarget(sharp); renderer.render(scene, eye); scene.background = back; renderer.setClearColor(clear, alpha); renderer.setRenderTarget(soft); this.quad.render(renderer); renderer.setRenderTarget(was)
   }
   /** Before the first picture with it: all shaders. */
-  async warm() { await prepared(this.stage.picture.renderer, this.quad, this.soft); await this.house.prepare([...this.room.base, ...this.room.sides.flat()], this.sharp, this.eye); this.warmed = true }
+  async warm() { await prepared(this.stage.picture.renderer, this.quad, this.soft); await this.house.prepare(Object.values(this.room).flat(), this.sharp, this.eye); this.warmed = true }
 }

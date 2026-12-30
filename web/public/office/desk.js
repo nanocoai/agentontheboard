@@ -17,7 +17,7 @@ const TABLE = 0.745, SEAT = 0.8
 // where things stand: the tallest first, they get the places at the back
 const FEW = [[0.72, -0.16], [1.13, -0.17], [0.94, 0.17]], MANY = [[0.6, -0.48], [0.97, -0.42], [-0.92, -0.46], [0.66, -0.06], [1.01, 0]], CARDS = [[0.53, -0.27], [-0.86, -0.2], [-0.34, -0.36]], FLOOR = [[0.8, 0.95], [-0.8, 0.86]]
 // chairs: how far apart the arms are inside (0: it has none), how far behind the middle the back begins, how high it goes
-export const CHAIR = { throne: [0.305, 0.235, 1.64], 'racing-chair': [0.27, 0.17, 1.39], 'ball-chair': [0, 0.3, 0.8] }
+export const CHAIR = { throne: [0.305, 0.235, 1.64], 'racing-chair': [0.27, 0.17, 1.39], 'ball-chair': [0, 0.3, 0.8], 'egg-chair': [0.5, 0.42, 1.17], beanbag: [0, 0.2, 0.82] }
 export class Desk {
   constructor(stage) { Object.assign(this, { stage, items: stage.items, version: 1, rooms: new Map(), made: 0, tick: 0 }); stage.link?.on('feed', n => { if (n.has('shop') || n.has('people') || n.has('collectibles')) this.version++ }) }
   // ---- whose desk is it, and what is on it

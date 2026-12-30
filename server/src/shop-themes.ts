@@ -26,6 +26,8 @@ export function catalogForTheme(cat: Catalog, theme: string): Catalog {
     upgrades: (cat.upgrades || []).filter((u) => forTheme(u, theme)),
     collectibles: { ...cat.collectibles, cards: (cat.collectibles?.cards || []).filter((c) => forTheme(c, theme)) },
     rooms: theme === 'office' ? cat.rooms : { ...cat.rooms, list: [] },
+    // a room of one's own too is an office's: elsewhere nobody can buy its furniture either
+    homes: theme === 'office' ? cat.homes : { ...cat.homes, sizes: [], walls: [], floors: [], start: [], things: [] },
     matches: { ...cat.matches, friendly: cat.matches?.friendly ?? isSportWorld(theme) },
   };
 }

@@ -1,0 +1,8 @@
+<article class="way{{#if worlds_open}}{{else}} is-first{{/if}}">
+  <h3>You host it</h3>
+  <p class="way-say">Three lines, and the office runs on your computer, with made-up people in it. Look around first. Your own team
+    comes next, on a server of yours.</p>
+  {{> three-lines}}
+  <p>Then open <code>http://localhost:8480/world</code></p>
+  <div class="go"><a class="{{#if worlds_open}}btn btn-line{{else}}btn{{/if}}" href="{{start}}#self">Every step, in words</a></div>
+</article>

@@ -8,10 +8,13 @@ const CAST = ['bot-mint', 'bot-blue', 'bot-gold', 'bot-violet', 'bot-coral', 'bo
 // where the face is on each portrait, from 0 to 1, and how close one goes for a small round picture
 const AT = { 'bot-mint': [0.45, 0.575, 1.72], 'bot-blue': [0.452, 0.53, 1.95], 'bot-gold': [0.415, 0.69, 1.9], 'bot-violet': [0.437, 0.575, 1.9], 'bot-coral': [0.442, 0.605, 1.86], 'bot-sky': [0.42, 0.565, 1.8] }
 // the same robot as in the tower: what the feed says, else one that fits the id (office/staff.js does the same)
-export const castOf = p => { const id = String(p?.avatar?.cast ?? '').split(':').pop(); return HUE[id] ? id : CAST[hash(p?.id ?? '', 3) % 6] }
+export const castOf = p => { const id = p?.avatar?.look?.body ?? String(p?.avatar?.cast ?? '').split(':').pop(); return HUE[id] ? id : CAST[hash(p?.id ?? '', 3) % 6] }
 export const hueOf = p => /^#[0-9a-f]{6}$/i.test(p?.avatar?.colour ?? '') ? p.avatar.colour : HUE[castOf(p)]
-const sheet = cast => `url("${new URL(`faces/${cast}.webp`, import.meta.url).href}")`
-const paint = (cast, mood) => ({ 'background-image': sheet(cast), 'background-position': `${Math.max(0, MOODS.indexOf(mood)) * 25}% 0` })
+// Whoever looks like none of the six has pictures of their own as soon as they are made (looks/portrait.js): fn(person) → { url, at } or null
+let own = null
+export const portraits = fn => { own = fn }
+const sheet = cast => new URL(`faces/${cast}.webp`, import.meta.url).href
+const paint = (url, mood) => ({ 'background-image': `url("${url}")`, 'background-position': `${Math.max(0, MOODS.indexOf(mood)) * 25}% 0` })
 // how somebody looks who does this right now
 export const moodOf = presence => ({ working: 'neutral', around: 'happy', away: 'asleep', offline: 'asleep' })[presence?.state] ?? 'neutral'
 // A page with other robots says how their faces look: fn(p, { mood, size, badge, state }) → an element with the class .face
@@ -20,7 +23,7 @@ export const otherFaces = fn => { other = fn }
 export function face(p, { mood = 'neutral', size = '', badge = p?.kind === 'agent', state = null } = {}) {
   if (other) return other(p, { mood, size, badge, state })
   if (!p) return h('span.face.none', { class: size }, h('span.disc', icon('people')))
-  const cast = castOf(p), [x, y, z] = AT[cast]
-  return h('span.face', { class: size, style: { '--hue': hueOf(p) }, 'aria-hidden': 'true' }, h('span.disc', h('i', { style: { ...paint(cast, mood), transform: `translate(${((0.5 - x) * z * 100).toFixed(1)}%, ${((0.52 - y) * z * 100).toFixed(1)}%) scale(${z})` } })), badge && h('span.agent', icon('bot')), state && h('span.live', { class: state }))
+  const cast = castOf(p), mine = own?.(p), [x, y, z] = mine?.at ?? AT[cast]
+  return h('span.face', { class: size, style: { '--hue': hueOf(p) }, 'aria-hidden': 'true' }, h('span.disc', h('i', { style: { ...paint(mine?.url ?? sheet(cast), mood), transform: `translate(${((0.5 - x) * z * 100).toFixed(1)}%, ${((0.52 - y) * z * 100).toFixed(1)}%) scale(${z})` } })), badge && h('span.agent', icon('bot')), state && h('span.live', { class: state }))
 }
-export const bust = (p, { mood = 'happy', flip = false } = {}) => { const cast = castOf(p); return h('span.bust', { class: flip ? 'flip' : '', 'aria-hidden': 'true' }, h('i', { style: paint(cast, mood) })) }
+export const bust = (p, { mood = 'happy', flip = false } = {}) => h('span.bust', { class: flip ? 'flip' : '', 'aria-hidden': 'true' }, h('i', { style: paint(own?.(p)?.url ?? sheet(castOf(p)), mood) }))

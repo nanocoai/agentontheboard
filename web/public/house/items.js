@@ -9,7 +9,7 @@ import { squash } from '../engine/light.js'
 import { uniform } from '../engine/uniform.js'
 import { json, pack, phone } from '../engine/load.js'
 import { Stock } from '../office/herd.js'
-import { Items } from '../office/items.js'
+import { Items, known } from '../office/items.js'
 import { Flock } from './pets.js'
 import { RISE } from './plan.js'
 const { PI, max, min, tan, exp } = Math, LENS = 0.52 // the lens of the Tower: half the height of its picture, one metre away
@@ -25,7 +25,7 @@ const next = () => new Promise(done => { const t = setTimeout(done, 120); reques
 export class Goods extends Items {
   constructor(stage) { super(stage); Object.assign(this, { group: new T.Group(), grain: uniform(0), lens: uniform(1), glow: uniform(1), grow: uniform(0), dark: 34, sheen: 0.2, storm: 0.55, strong: 3.6, seam: [1.5, 1.22, 0.82], here: false, job: null, looked: 0.4 }); this.group.name = 'things' }
   animals() { return new Flock(this) }
-  async load() { const [book, pets] = await Promise.all([json('items/items.json'), json('items/pets.json')]); this.book = book.items; this.pets.book = pets.pets; this.levels = this.pets.levels = phone ? [1, 2] : [0, 1, 2]; this.tables() }
+  async load() { const [book, pets] = await Promise.all([json('items/items.json'), json('items/pets.json')]); this.book = known(book.items); this.pets.book = pets.pets; this.levels = this.pets.levels = phone ? [1, 2] : [0, 1, 2]; this.tables() }
   build() {
     this.stock = this.clearStock = this.pets.stock = nothing(); super.build(); this.herds = [this.solid, this.glass, this.ghosts, this.pets.herd]; for (const h of [...this.herds, this.auras.herd, this.cards.herd]) { h.few = 2; if (!h.whole && !h.meshes.length) h.make(h.most) }
     this.stage.scene.add(this.group); return this // (what people own comes a moment after the house is open: `looked`, draw)
@@ -59,7 +59,7 @@ export class Goods extends Items {
   // the soft dark under what stands on the floor: it lies on the rugs, which are a centimetre thick, and it is wide enough to be seen from above
   spot(at, w, d, o = {}) { if (!low(at)) return super.spot(at, w, d, o); const e = 2 * edge(w, d); super.spot({ x: at.x, y: at.y + RUG, z: at.z }, w + e, d + e, { ...o, deep: min(0.85, (o.deep ?? 0.6) * 1.4) }) }
   // what of each thing touches the ground (less than 5 cm over it), as [x0, z0, x1, z1]: a plant is wide, its pot is not
-  *stand(file) { this.feet = {}; for (const [name, e] of Object.entries(this.book)) if (e.stands && e.at && e.step) { const U = new Uint16Array(file.corners(e.at, Uint8Array).buffer), f = [9, 9, -9, -9]; for (let i = 0; i < U.length; i += 6) if (U[i + 1] * e.step < 0.05) { const x = e.lo[0] + U[i] * e.step, z = e.lo[2] + U[i + 2] * e.step; f[0] = min(f[0], x); f[1] = min(f[1], z); f[2] = max(f[2], x); f[3] = max(f[3], z) } if (f[0] < 9) this.feet[name] = f; yield } }
+  *stand(file) { this.feet = {}; for (const [name, e] of Object.entries(this.book)) if (e.feet) this.feet[name] = e.feet; else if (e.stands && e.at && e.step && !e.alone) { const U = new Uint16Array(file.corners(e.at, Uint8Array).buffer), f = [9, 9, -9, -9]; for (let i = 0; i < U.length; i += 6) if (U[i + 1] * e.step < 0.05) { const x = e.lo[0] + U[i] * e.step, z = e.lo[2] + U[i + 2] * e.step; f[0] = min(f[0], x); f[1] = min(f[1], z); f[2] = max(f[2], x); f[3] = max(f[3], z) } if (f[0] < 9) this.feet[name] = f; yield } }
   // the soft dark under it is there, and not under all its leaves
   under(t, { at, size: k = 1, stretch }) {
     const { S } = t, f = this.feet?.[t.name], [kx, , kz] = stretch ?? [1, 1, 1]; if (!f) return; const w = (f[2] - f[0]) * k * kx, d = (f[3] - f[1]) * k * kz, box = this.size(t.name); if (w * d > 0.5 * box.w * box.d * k * k * kx * kz) return

@@ -9,7 +9,7 @@ import { greet, three, todo } from '../public/screens/first.js'
 import { inline, markdown, plain, safeUrl } from '../public/screens/markdown.js'
 import { fresh, sorted } from '../public/screens/news.js'
 import { Settings } from '../public/screens/settings.js'
-import { shelves } from '../public/screens/shop.js'
+import { shelves } from '../public/screens/shelves.js'
 import { Once, before, bookOf, contrast, crew, daily, feeds, grouped, inkOn, missed, pace, ranking, room, rowsOf, stalls, stand, streak, threadOf, toll, told, until, ways, weekOf } from '../public/screens/sums.js'
 import { KINDS, several } from '../public/screens/toasts.js'
 import { ago, clock, count, day, dayOf, few, first, full, list, long, num, offsetOf, placed, said, signed, speak, verbs, wearable, when } from '../public/screens/words.js'
@@ -73,7 +73,7 @@ describe('what a line on the receipt means', () => {
 
 describe('the shelves of the market', () => {
   const shop = { tabs: [{ id: 'wear', name: 'Wear' }, { id: 'desk', name: 'Desk' }, { id: 'pets', name: 'Pets' }], catalog: [{ id: 'b', tab: 'wear', slot: 'hat', price: 9 }, { id: 'a', tab: 'wear', slot: 'hat', price: 3 }, { id: 'c', tab: 'wear', slot: 'back', price: 5 }, { id: 'd', tab: 'desk', price: 1 }, { id: 'e', tab: 'new', price: 2 }] }
-  it('puts hats apart from wings, the cheapest first, and shows no empty shelf', () => assert.deepEqual(shelves(shop).map(q => [q.name, q.l.map(i => i.id).join('')]), [['Hats', 'ab'], ['Wings and glow', 'c'], ['Desk', 'd'], ['More', 'e']]))
+  it('puts hats apart from wings, the cheapest first, and shows no empty shelf', () => assert.deepEqual(shelves(shop).map(q => [q.name, q.l.map(i => i.id).join('')]), [['Hats', 'ab'], ['Wings and glow', 'c'], ['For the desk', 'd'], ['More', 'e']]))
   it('stands an office without a shop', () => assert.deepEqual(shelves(undefined), []))
 })
 

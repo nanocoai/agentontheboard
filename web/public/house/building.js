@@ -7,8 +7,10 @@ import { attribute, cameraPosition, cross, float, normalize, positionGeometry, p
 import { uniform } from '../engine/uniform.js'
 import { MID } from '../office/plan.js'
 import { Cabin } from './cabin.js'
+import { hallOf } from './halls.js'
 import { House } from './house.js'
-import { PER, RISE, SIDES, SIT, SPOTS, seatAt } from './plan.js'
+import { STYLES } from './styles.js'
+import { PER, RISE, SIT, seatAt, spotsFor } from './plan.js'
 const { PI, max } = Math, HALF = PI / 2, deep = s => ({ ...s, z: s.z + MID })
 // a place where one sits is as high as its seat, less what a robot has under itself anyway
 const spot = s => deep({ ...s, y: (s.y ?? 0) + (s.sit ? s.sit - SIT : 0), high: s.sit ?? 0, sit: !!s.sit })
@@ -17,10 +19,21 @@ export class Building extends House {
   constructor(stage, plan) {
     super(stage, plan); this.cabin = new Cabin(0); this.floors = this.n; this.rise = RISE; this.hall = 0; this.quick = false; this.hidden = false
     this.bent = { value: 0 }; this.apart = { value: 0 }; this.aside = uniform(0); this.live = uniform(-1) // the floor whose robots throw a shadow that moves with them
-    this.kinds = Object.fromEntries([...SIDES, 'roof'].map(k => [k, { info: { spots: k === 'roof' ? SPOTS.roof.map(spot) : [...desks(), ...[...SPOTS.all, ...SPOTS[k]].map(spot)], hard: [], props: [], ground: k === 'roof' ? () => 0.04 : null } }]))
-    const data = f => { const d = new Float32Array(16); d[8] = PI; d[11] = 0; d[2] = f * RISE; return d }
-    this.byFloor = Array.from({ length: this.n + 1 }, (_, f) => { const p = plan.floors[f], kind = p ? SIDES[p.side] : 'roof'; return [{ id: f, kind, floor: f, A: HALF, data: data(f), room: { kind, name: p?.name ?? 'Roof Garden', size: 12, from: 0, people: 0 } }] }); this.places = this.byFloor.flat(); this.looks = []; this.near = []
+    this.kinds = {}; this.byFloor = [...plan.floors, null].map((p, f) => [this.place(p, f)]); this.places = this.byFloor.flat(); this.looks = []; this.near = []
   }
+  /** Another floor is there (house.js: grow). The garden keeps its place, one floor higher, and so does everybody who is on their way to it. */
+  async grow(q) {
+    const at = this.n; if (!await super.grow(q)) return false
+    const [roof] = this.byFloor[at], n = this.floors = this.n; roof.floor = n; roof.data[2] = n * RISE; const place = { ...this.place(q, at), id: this.places.length }; this.byFloor.splice(at, 0, [place]); this.places.push(place); return true
+  }
+  // floor f as a place; p: what plan.js says of it, null: the roof. hall: nobody has a desk there
+  place(p, f) {
+    const kind = p?.way ?? 'roof', hall = p?.kind === 'hall', data = new Float32Array(16); data[8] = PI; data[2] = f * RISE; this.kinds[kind] ??= { info: { spots: [...p && !hall ? desks() : [], ...spotsFor(kind).map(spot)], hard: [], props: [], ground: p ? hallOf(kind)?.ground ?? null : () => 0.04 } }
+    return { id: f, kind, hall, like: STYLES[kind]?.like ?? kind, floor: f, A: HALF, data, room: { kind, name: p?.name ?? 'Roof Garden', size: 12, from: 0, people: 0 } }
+  }
+  /** The corner to dress up is on every floor of a team: the nearest one from floor f down. */
+  corner(f) { return f < this.n && !this.byFloor[f][0].hall }
+  dressing(f) { f = Math.min(f, this.n - 1); while (f > 0 && !this.corner(f)) f--; return f }
   /** After the floors in the picture are known. eyes: the camera that others measure their distance from (see eye.js). */
   tidy() { this.looks.length = 0; for (const f of this.seen) this.looks[f] = 1; this.frustum = this.eyes.f; this.near = this.seen.map(f => this.byFloor[f][0]); this.apart.value = this.up > 0.004 ? 1 : 0 }
   get home() { return max(0, Number.isFinite(this.lo) ? this.lo : 0) }

@@ -56,7 +56,7 @@ export class Nebula {
   pillar(q) { let l = float(9); for (const [P, F, w0, w1] of this.pillars) { const L = v3(V().subVectors(F, P)), s = q.sub(v3(P)), h = clamp(dot(s, L).div(F.distanceToSquared(P)), 0, 1); l = min(l, length(s.sub(L.mul(h))).div(mix(float(w0), float(w1), h))) } return l }
   // how far inside a cloud a place is: over 0 there is dust. Balls on balls on balls, as in a thundercloud
   body(q, deep, pillar, fine = true) {
-    const Q = q.add(this.look(q, 0.31).rgb.sub(0.5).mul(0.3)).toVar(), b = this.look(Q, 0.93).toVar(), c = this.look(tilt(Q.mul(vec3(1, 0.62, 1)), 0.62, 0.41), 2.9).toVar(), n = b.a.sub(0.45).mul(1.05).add(b.r.sub(0.5).mul(0.9)).add(c.a.sub(0.45).mul(0.56)).add(c.b.sub(0.5).mul(0.34)).toVar(); if (fine) { const e = this.look(tilt(Q.mul(vec3(1, 0.7, 1)), -0.83, 1.13), 8.7); n.addAssign(e.a.sub(0.45).mul(0.27).add(e.g.sub(0.45).mul(0.2)).mul(smoothstep(3.4, 1.1, length(q)))) }
+    const Q = q.add(this.look(q, 0.31).rgb.sub(0.5).mul(0.3)).toVar(), b = this.look(Q, 0.93).toVar(), c = this.look(tilt(Q.mul(vec3(1, 0.62, 1)), 0.62, 0.41), 2.9).toVar(), n = b.a.sub(0.45).mul(1.05).add(b.r.sub(0.5).mul(0.9)).add(c.a.sub(0.45).mul(0.56)).add(c.b.sub(0.5).mul(0.34)).toVar(); if (fine) { const e = this.look(tilt(Q.mul(vec3(1, 0.7, 1)), -0.83, 1.13), 8.7); n.addAssign(e.a.sub(0.45).mul(0.27).add(e.g.sub(0.45).mul(0.2)).mul(smoothstep(1.1, 3.4, length(q)).oneMinus())) }
     return max(deep.mul(4.2).add(n), pillar.oneMinus().mul(1.3).add(n.mul(0.85)))
   }
   // how much light of each star comes through to a place: worked out for a grid of 96 x 64 x 96 places
@@ -73,7 +73,7 @@ export class Nebula {
       const gas = pow(g.g.mul(0.6).add(g2.g.mul(0.4)), 3.4).mul(1.35).add(g.r.mul(0.12)).mul(exp(deep.min(0).mul(1.7))).mul(smoothstep(0.4, 0.9, s)).toVar(), light = I.mul(shade.r.mul(0.8).add(0.2)), tone = mix(mix(v3(hue.far), v3(hue.mid), smoothstep(0.3, 1.0, light.add(g.b.sub(0.5).mul(0.4)))), v3(hue.near), smoothstep(1.0, 3.4, light))
       thick.assign(0); lit.assign(vec4(tone.mul(gas).mul(light.mul(0.85).add(0.14)).mul(0.9).add(tone.mul(smoothstep(2.0, 3.6, s)).mul(0.1)), gas.mul(0.22).add(smoothstep(2.2, 3.6, s).mul(0.5))))
       If(close.greaterThan(0), () => {
-        const solid = smoothstep(0, 0.2, b).mul(34), veil = smoothstep(-0.6, 0.02, b).mul(smoothstep(0.3, 0.02, b)).mul(g2.g.mul(1.3).add(0.15)).toVar(), to = q.add(L.div(d).mul(0.026)), near = exp(this.body(to, this.deep(to), this.pillar(to)).add(0.05).clamp(0, 0.9).mul(-4.6)), sunny = I.mul(shade.r).mul(near).toVar(), through = shade.r.mul(near).max(0.02)
+        const solid = smoothstep(0, 0.2, b).mul(34), veil = smoothstep(-0.6, 0.02, b).mul(smoothstep(0.02, 0.3, b).oneMinus()).mul(g2.g.mul(1.3).add(0.15)).toVar(), to = q.add(L.div(d).mul(0.026)), near = exp(this.body(to, this.deep(to), this.pillar(to)).add(0.05).clamp(0, 0.9).mul(-4.6)), sunny = I.mul(shade.r).mul(near).toVar(), through = shade.r.mul(near).max(0.02)
         const cold = mix(v3(hue.mid), v3(hue.far), 0.4).mul(exp(b.max(0).mul(-1.3))).mul(0.05), dust = v3(hue.dust).mul(pow(vec3(through), vec3(0.05, 0.24, 0.42))).mul(sunny).mul(0.74).add(cold).mul(solid)
         lit.addAssign(vec4(dust.add(mix(v3(hue.veil), v3(hue.dust), 0.25).mul(veil).mul(sunny.mul(1.5).add(I.mul(0.06)))), solid.add(veil.mul(0.7)))); thick.assign(solid.add(veil.mul(1.6)))
       })

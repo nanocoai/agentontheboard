@@ -22,4 +22,4 @@ function beside(s) {
   requestAnimationFrame(go)
 }
 /** Opens it with this line to the office. Gives back the stage, or null when it could not be loaded. */
-export const open = async link => { const s = (await world)?.run(link) ?? null; if (s && house) beside(s); return s }
+export const open = async link => { const s = (await world)?.run(link) ?? null; if (s && house) beside(s); if (s && self === top) import('./way-back.js').then(m => new m.Back(s).start()) /* (in a frame of another page the history is that page's) */; return s }

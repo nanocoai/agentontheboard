@@ -138,7 +138,7 @@ const EXIF_HEAD = Buffer.from('Exif\0\0', 'latin1');
 /** The segments of a JPEG, in order; for a scan, `end` includes its coded data. Stops at the end of the picture. */
 function jpegSegments(b: Buffer): JpegSegment[] {
   const out: JpegSegment[] = [];
-  let i = 2, parts = 0;
+  let i = 2, parts = 0, frames = 0;
   while (i < b.length) {
     if (b[i] !== 0xff) throw new PhotoError('The JPEG is damaged.');
     if (++parts > PHOTO_LIMITS.parts) throw new PhotoError('The JPEG has too many parts.');
@@ -146,6 +146,10 @@ function jpegSegments(b: Buffer): JpegSegment[] {
     const marker = b[i + 1];
     if (marker === 0xd9) { out.push({ marker, at: i, end: i + 2, data: Buffer.alloc(0) }); return out; }
     if (marker === undefined || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) { i += 2; continue; }
+    // no segment begins like this (a stuffed byte, a second start, what no picture uses): one reader would jump over it by
+    // its length, another read into it, and find a picture of another size there
+    if (marker < 0xc0 || marker === 0xc8 || marker === 0xd8 || (marker >= 0xf0 && marker <= 0xfd)) throw new PhotoError('The JPEG is damaged.');
+    if (isSof(marker) && ++frames > 1) throw new PhotoError('The JPEG has more than one picture in it.');
     if (i + 4 > b.length) break;
     const len = b.readUInt16BE(i + 2);
     if (len < 2 || i + 2 + len > b.length) throw new PhotoError('The JPEG is damaged.');
@@ -188,8 +192,7 @@ function jpegSegment(marker: number, data: Buffer): Buffer {
 /** A copy that draws the same picture: the segments that draw it; JFIF as a plain 14-byte header (its version, units
  *  and density, no thumbnail); Adobe's first 12 bytes (its colour transform); the colour profile without its words
  *  (jpegIcc); a two-line EXIF with the orientation. Every other segment goes: EXIF, XMP, IPTC, comments, JFXX and
- *  other thumbnails, the makers' own segments (APPn), JPGn (0xF0 to 0xFD), reserved markers, and what follows the
- *  end. */
+ *  other thumbnails, the makers' own segments (APPn), and what follows the end. */
 function jpegStrip(b: Buffer, orientation: number): Buffer {
   const segs = jpegSegments(b), icc = jpegIcc(segs);
   const parts: Buffer[] = [b.subarray(0, 2)];
@@ -517,7 +520,7 @@ function pngChunks(b: Buffer): PngChunk[] {
   let i = 8;
   while (i + 12 <= b.length) {
     const len = b.readUInt32BE(i), type = b.toString('latin1', i + 4, i + 8), end = i + 12 + len;
-    if (end > b.length) throw new PhotoError('The PNG is damaged.');
+    if (end > b.length || (type === 'IHDR' && out.length)) throw new PhotoError('The PNG is damaged.');
     const last = out[out.length - 1];
     if (type === 'IDAT' && last?.type === 'IDAT' && last.end === i) last.end = end;
     else {

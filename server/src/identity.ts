@@ -7,12 +7,16 @@ import { agentHandleNamespaces } from './connectors/types.ts';
 /** An identity as the map compares it: an oidc subject as it is, any other value in lower case. */
 export const identityKey = (ns: string, v: string): string => `${ns}:${ns === 'oidc' ? v : v.toLowerCase()}`;
 const keyOf = identityKey;
+/** How often a name that nobody has is written down again. */
+const NOTED_MS = 3_600_000;
 
 export class IdentityMap {
   readonly people = new Map<string, PersonConfig>();
   private index = new Map<string, string>();
   private foldAgents: boolean;
   private store: Store | null;
+  /** The names written down in the last hour: whoever reads the feed asks for the same ones again and again. */
+  private noted = new Map<string, number>();
 
   constructor(cfg: OfficeConfig, store: Store | null = null) {
     this.store = store;
@@ -38,8 +42,15 @@ export class IdentityMap {
       const owner = this.index.get(keyOf(ns, v.split('/')[0]));
       if (owner) return owner;
     }
-    if (this.store && source) this.store.sawIdentity(identity, source, sample ?? null);
+    if (this.store && source) this.note(this.store, identity, source, sample ?? null);
     return null;
+  }
+  private note(store: Store, identity: string, source: string, sample: string | null): void {
+    const now = Date.now(), last = this.noted.get(identity);
+    if (last !== undefined && now - last < NOTED_MS && sample === null) return;
+    if (this.noted.size >= 5000) this.noted.clear();
+    this.noted.set(identity, now);
+    store.sawIdentity(identity, source, sample);
   }
   /** Who an event's points go to: an agent with an owner pays its owner (fold_agents). */
   payee(person: string | null): string | null {

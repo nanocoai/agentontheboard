@@ -52,8 +52,8 @@ export function burst(layer, from, n = 14, reach = 90) {
   const a = middle(from); if (!a || !layer || calm()) return; for (let i = 0; i < n; i++) { const t = (i + Math.random() * 0.6) / n * Math.PI * 2, r = reach * (0.6 + Math.random() * 0.7), x = a.x + Math.cos(t) * r, y = a.y + Math.sin(t) * r, el = h('i.spark', { style: { '--c': ['#ffd35c', '#fff6ec', '#ff9d6b', '#8df3c6'][i % 4] } }); layer.append(el); move(el, [{ transform: `translate(${a.x}px, ${a.y}px) scale(.2)`, opacity: 1 }, { transform: `translate(${x}px, ${y}px) scale(1) rotate(80deg)`, opacity: 1, offset: 0.5 }, { transform: `translate(${x}px, ${y + 26}px) scale(0) rotate(160deg)`, opacity: 0 }], { ms: 620 + Math.random() * 320, ease: 'cubic-bezier(.15,.8,.4,1)' }).then(() => el.remove()) }
 }
 // a line that rises and fades: +5. From something at the upper edge it sinks, so that one can read it
-export function rise(layer, from, what, cls = '') {
-  const a = middle(from); if (!a || !layer) return; const down = a.y < 96, y = k => `${a.y + (down ? 34 + k * 0.6 : -k)}px`, el = h('span.rise', { class: cls }, what), at = (k, size) => `translate(${a.x}px, ${y(k)}) translate(-50%, -50%) scale(${size})`; layer.append(el)
+export function rise(layer, from, what, cls = '', aside = 0) {
+  const a = middle(from); if (!a || !layer) return; a.x += aside; const down = a.y < 96, y = k => `${a.y + (down ? 34 + k * 0.6 : -k)}px`, el = h('span.rise', { class: cls }, what), at = (k, size) => `translate(${a.x}px, ${y(k)}) translate(-50%, -50%) scale(${size})`; layer.append(el)
   return move(el, [{ transform: at(0, 0.6), opacity: 0 }, { transform: at(26, 1.15), opacity: 1, offset: 0.22 }, { transform: at(40, 1), opacity: 1, offset: 0.7 }, { transform: at(62, 0.95), opacity: 0 }], { ms: 1500, ease: 'ease-out' }).then(() => el.remove())
 }
 

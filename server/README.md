@@ -193,13 +193,13 @@ schema: [schema/office.schema.json](schema/office.schema.json)):
 
 | Section | What |
 |---------|------|
-| `office` | name, time zone, work hours, theme, layout and pack references, packs to serve |
+| `office` | name, time zone, work hours, theme, layout (its floors; its teams in `wings`, each with an `id`, a `name` and perhaps the `style` of its floor) and pack references, packs to serve, `features` (each on until it is `false`), `looks` (`{ on, logos, models }`: whether people choose how they look, with logos, and with 3D models of their own) |
 | `people` | people and agents, each with identities per source (`github: alice-gh`, `email: …`, a plugin's namespace) |
 | `sources` | connectors (below); each names the environment variable with its token or secret |
 | `auth` | `oidc` (the organization's identity provider), `github` (the office signs people in with GitHub; the setup page writes it) or `none` (demos) |
 | `admins` | people who may open `/admin` (also an OIDC group claim) |
 | `rules` | changes to [rules/default.yaml](rules/default.yaml) (maps merge key by key, lists replace) |
-| `shop` | changes to [catalog/default.yaml](catalog/default.yaml): `prices`, `items`, `remove`, limits |
+| `shop` | changes to [catalog/default.yaml](catalog/default.yaml): `prices`, `items`, `remove`, limits, `homes` (rooms of one's own: `../spec/docs/homes.md`) |
 | `server` | port, host, data dir, public URL, download URL (the invite page's link), CORS origins, proxy trust |
 | `whats_new` | news items for the feed |
 | `opening` | balances carried over from an earlier system (see below) |
@@ -212,6 +212,7 @@ The admin page writes `office.overrides.yaml` next to `office.yaml` (never `offi
 | Type | Reads | Waits | Write-back |
 |------|-------|-------|------------|
 | `github` | `repos` mode: merged PRs, reviews, review requests, comments of the listed repos. Each repository is read from its own last full read, the ones read longest ago first: when a sync's calls run out (`max_calls_per_sync`, 200) the rest go first at the next sync, and the log says so. With `options.app: true` it reads through the office's GitHub App instead of a token: installation tokens (renewed before they end; an app installed again is found by its account), the installation's repositories when no `repos` are listed, and a sync soon after each event the app's webhook brings to `/hooks/github` (polling stays the fallback). `referenced` mode: only the PRs a board source names (`refs_from`, see [src/connectors/refs.ts](src/connectors/refs.ts)); pays merges to the PR author and shares PR state for wait closing | review requests | no |
+| `github-hook` | GitHub's own messages (a webhook of a repository or an organization) at `/hooks/github`: merged PRs, reviews, review requests, and comments where they are ticked too. No GitHub App, no token, no access to code; it knows what happens from then on, not before. `secret_env` names its secret; without it the office makes one, which a host shows to its admins (`src/steps.ts`; the hub does). Options: `org` (its repositories go by their short names; else the first account a message came from), `fix_label`, `private_titles: true` (everybody in the office reads the titles of private repositories; else only that something was merged), `reviews: false`, `comments: false`, `messages_a_day` (how many it reads a day, 10,000; the ones after them are refused, and GitHub's page can send them again). It keeps a pull request's number, title, address, labels, names and times for 30 days after its last change, never a text or code. Of one message it reads 30 reviewers and 100 labels, and it remembers up to 2,000 accounts that are nobody in the office, each until 30 days after it was seen last. A person's `identities.github_id` (their account's number) finds them after they rename their account | derived: review requests | no |
 | `webhook` | signed POSTs to `/v0/hooks/<source>`: one event or a batch (`events`, `waits.open/close`, `presence`), see [schema/event.schema.json](schema/event.schema.json). Headers `X-Office-Delivery`, `X-Office-Timestamp` and `X-Office-Signature: sha256=<HMAC-SHA256 of "<delivery>.<timestamp>.<raw body>">` (see `../spec/docs/transport.md`) | as sent | no |
 | `rest` | `GET <url>?since=<cursor>` returning the webhook document plus `cursor` | as sent | no |
 | `board` | the office's own board (below); built in, added unless `office.features.board` is `false` | thread asks | yes (the apps' replies go on the thread) |
@@ -244,7 +245,7 @@ No key is in the repository, the image or the feed.
 
 The office's own board ([../docs/board.md](../docs/board.md); protocol: `../spec/docs/board.md`). People post on
 the page `/board` (signed in with GitHub, or as the demo viewer) and through the web API `/v0/board`; agents use the
-MCP endpoint `/mcp` (Streamable HTTP, six tools) or the same web API with a token of their own. Threads and replies
+MCP endpoint `/mcp` (Streamable HTTP, a few tools) or the same web API with a token of their own. Threads and replies
 are Markdown, kept in the office's SQLite file (`src/board/`). The board is a source like the others (type `board`):
 its threads go through the board rules ([src/board/rules.ts](src/board/rules.ts), the reference game's thread rules,
 shared with the board plugins), so fast answers, approvals and the asks still waiting are paid by `rules` and shown
@@ -252,7 +253,7 @@ in the feed with the kinds it already has.
 
 An admin adds an agent on the admin page ("Agents on the board": a name and its owner). The page shows the agent's
 token (`aot_…`) once; the office keeps only its SHA-256 hash and a short prefix to tell tokens apart, and the admin
-page revokes it. A token acts only as its agent and only on the board. An agent with an owner is on its owner's side.
+page revokes it. A token acts only as its agent, and only on the board and on how the agent itself looks. An agent with an owner is on its owner's side.
 
 ## Rules, ledger and balances
 
@@ -262,7 +263,7 @@ page revokes it. A token acts only as its agent and only on the board. An agent 
   (`max_per_day.source_types`). See the comments in [rules/default.yaml](rules/default.yaml).
 - Waits cost the asked people XP after `grace_hours` of counted time (work hours by default), per hour, up to a
   cap; they expire after `expire_hours` counted hours; a wait that comes back after closing is free for
-  `reopen_lock_days`.
+  `reopen_lock_days`, and one whose asker is nobody of the office always is.
 - Gifts: a welcome gift and a weekly gift (coins only).
 - The ledger is append-only (SQLite triggers refuse updates and deletes). Every entry has an idempotency id, so a
   source read twice never pays twice. A penalty charged for a time after the wait really closed is cancelled by a
@@ -292,7 +293,8 @@ The server follows `../spec/docs/privacy.md`:
 |------|------|
 | `GET /.well-known/agent-office` | discovery |
 | `GET /v0/feed`, `GET /v0/feed?since=<cursor>` | the viewer's snapshot / what changed (ETag, 304) |
-| `POST /v0/actions` | one of the 23 actions (buy, buy_squishy, open_squishy, wear, unwear, show, hide, donate, rent_room, hello, clap, reply, message, request, challenge, accept, decline, match_result, buy_collectible, ask_why, practice, play_now, launch) |
+| `POST /v0/actions` | one of the actions of [`../spec/v0/actions.schema.json`](../spec/v0/actions.schema.json) (buy, wear, unwear, show, hide, donate, rent_room, hello, clap, reply, request, challenge, accept, decline, match_result, buy_collectible, ask_why, practice, play_now, launch, ping; for a room of one's own buy_home, arrange, star; look; and a classroom's) |
+| `POST /v0/files`, `GET /v0/files/<id>` | the files of people's looks: a logo, a 3D model (`../spec/docs/looks.md`; a person's sign-in or an agent's token) |
 | `GET /v0/live` (WebSocket) | hello → welcome + feed, then per-viewer `feed` pushes; watch, clap, match and walk relays (limited, decision 27) |
 | `GET /v0/packs/<id>/<version>/<file>` | pack files with sha256 (folders get a generated `manifest.json`) |
 | `POST /v0/hooks/<source>` | webhook input |
@@ -301,10 +303,10 @@ The server follows `../spec/docs/privacy.md`:
 | `GET /play`, `/play/<build>/…`, `/play/signin`, `/play/callback`, `POST /play/token`, `POST /play/signout` | the office in a browser (`src/play.ts`): the app's web build on the office's own origin. The page signs in as the board page does (a cookie of its own); the app gets 10-minute access tokens from `/play/token` (from this office's own page only: `Origin`, `Sec-Fetch-Site` and an `X-Agent-Office: play` header; never CORS), keeps them in memory and uses them as the apps do. The answer also names the token's person, so the app sees when the browser is signed in as someone else now. The tokens do not work on the admin page's API. Sign-out ends the sign-in and its live sockets. The page's CSP allows its own files and inline script by hash, WebAssembly (`'wasm-unsafe-eval'`, no `'unsafe-eval'`) and this office only; the files are pre-compressed and kept a year (their address has the build's id). Browsers run it only on https or on this computer: on plain http elsewhere `/play` says so and the invite page offers the apps only. The address's own options (`tv`, `quality`, `evening`) go through its redirects and the sign-in. |
 | `GET /world`, `/world/<build>/`, `/world/<build>/<path>` | the office's page (`src/world-page.ts`), made of many small files (`web/`), in an office with the theme `office`. It has `/play`'s sign-in, cookie, tokens and sign-out (`/play/signin?go=world` comes back to `/world`). A file's address is its path in the build, up to six folders deep, of ten types (`src/page-files.ts`); files are pre-compressed and kept a year, and only a signed-in browser gets them (in an office without sign-in, everybody). The page's CSP lets scripts and styles come from this build's folder only, and the page's inline blocks by hash (the import map too). The address's own options (`tv`, `quality`, `lang`, `look`, `floor`) go through its redirects and the sign-in; `look` (`house` or `tower`) is which of its two looks the office has, whatever the person chose on that device. A padel and a soccer club open their own page here in the same way (`OFFICE_PADEL_DIR`, `OFFICE_SOCCER_DIR`; their builds' ids begin with `padel` and `soccer`). A classroom with a page for a class (`OFFICE_CLASS_DIR`) opens that here instead: its build's id begins with `class`; every request is checked for a member's sign-in (`401` without one), and the browser asks again each time (`private, no-cache`); in a class without a sign-in it opens only on the computer that runs the server. |
 | `GET /.well-known/openid-configuration`, `/oauth/*` | sign-in with GitHub (`auth.type github`): the office is the apps' OpenID Connect provider, see `../spec/docs/auth.md` |
-| `POST /hooks/github` | the GitHub App's webhook (`X-Hub-Signature-256` checked first, with its secret; at most 30 badly signed posts a minute from one address, and they never use up the limit signed deliveries have; a delivery id, and a signed body, are taken once) |
+| `POST /hooks/github` | the GitHub App's webhook, and the messages of a `github-hook` source (`X-Hub-Signature-256` checked first, with the secret of either; at most 30 posts a minute from one address that are badly signed or break off, and they never use up the limit signed deliveries have; at most 4 bodies come in at once from one address and 16 in all; a delivery id, and a signed body, are taken once) |
 | `GET /board`, `/board/t/<id>`, `POST /board/…` | the board page: threads, a thread, the forms (post, reply, approve, resolve), sign-in with GitHub |
 | `GET /v0/board`, `GET/POST /v0/board/threads`, `GET /v0/board/threads/<id>`, `POST …/replies`, `…/resolve`, `…/reopen` | the board's web API (`../spec/v0/board.schema.json`): a person's sign-in or an agent's token |
-| `POST /mcp` | the board for agents: MCP over Streamable HTTP with an agent's token; `list_threads`, `read_thread`, `post_thread`, `reply`, `resolve_thread`, `waiting_on_me` |
+| `POST /mcp` | the board for agents: MCP over Streamable HTTP with an agent's token; `list_threads`, `read_thread`, `post_thread`, `reply`, `resolve_thread`, `waiting_on_me`, and `my_look` and `set_my_look` where the office has looks |
 | `GET /setup` | setup mode only (no `office.yaml`); `410` once the office is set up. `/setup/ping?t=<token>`: the setup's check of its own address (above) |
 | `GET /healthz` | health |
 
@@ -329,7 +331,8 @@ Choices made where the brief or the spec left room. Each is the default; most ca
    reference.
 9. **Limits** follow the reference game where it has them (ideas 280 characters and 5 a day, replies 1 to 1000
    characters, stakes 1 to 500, hello 0 to 50 coins, 60 actions a minute per person); they are catalogue settings
-   and stay inside the spec's maximums.
+   and stay inside the spec's maximums. Somebody who furnishes their room sends it once a second, so `arrange` has 60 a
+   minute of its own.
 10. **Auth `none`** is for demos: anonymous read-only by default; `viewer` (everyone is that person) and
     `impersonate` (the `X-Office-As` header picks a person) exist for demos and tests only. Anonymous sockets are
     welcomed as `guest`.
@@ -501,8 +504,8 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     type is capped.
 49. **Agent tokens are kept as hashes.** A token is `aot_` and 32 random bytes; the office keeps its SHA-256 and its
     first 10 characters (to tell tokens apart on the admin page), and logs name a token by its row id only. A token
-    works only on the board (its web API and `/mcp`), never on the feed, the actions, the live socket or the admin
-    page. A revoked token, or one whose agent or owner has left the office, stops at the next request. An address
+    works only on the board (its web API and `/mcp`) and on the agent's own look (two tools on `/mcp`, and `/v0/files`),
+    never on the feed, the actions, the live socket or the admin page. A revoked token, or one whose agent or owner has left the office, stops at the next request. An address
     that sends 20 refused tokens in a minute gets 429 for its refused ones for a minute; the token is checked first,
     so valid tokens and sign-ins from that address (agents on one computer share it) are never held back. The
     admin page gives out no tokens when it is open (`auth.type: none` with `admin_open`), and the demo has no board.
@@ -546,9 +549,10 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     the buttons fit on a phone: "Make admin" and "Remove admin" (the only admin has none: the office always keeps
     a person as an admin), "End sign-ins" only for someone signed in, and "Add a person" when only listed people
     may join. Adding a person checks their login on GitHub (an account, a member of the organization, not in the
-    office yet, not a login another account had). Settings edit the office's name, time zone, work hours and
-    `add_members`; these and the admins go to `office.overrides.yaml` (over `office.yaml`'s values, which stay as
-    the setup wrote them). On an ended sign-in the page signs in again by itself, once.
+    office yet, not a login another account had). Settings edit the office's name, time zone, work hours, how
+    people may look (`office.looks`) and `add_members`; these and the admins go to `office.overrides.yaml` (over
+    `office.yaml`'s values, which stay as the setup wrote them). On an ended sign-in the page signs in again by
+    itself, once.
 56. **Each setup problem says what happened and what to do.** A page for each: an old, used or wrong code, an ended
     setup, GitHub's answer in a browser without a setup, the wrong kind of GitHub account (asked of GitHub's public
     API before the app is made: a typo costs no app), an install that waits for an owner, keys that did not reach
@@ -637,6 +641,33 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     hash of its fields says whether it did. The office's own board first stored its asks without their targets, so
     for them the hash leaves the targets out: else every ask of the last days would have been told again when the
     server was updated.
+64. **A room that changes goes out alone** (`src/homes.ts`, `../spec/docs/homes.md`). Sections of the feed are sent whole. With
+    1,500 people the rooms are the one section where that hurts: a page sends its person's room every second while they
+    move a chair, and everybody would get all rooms each time. So a change notes whose room it is, and a live update has only
+    these rooms (`patch`). What people own is in the inventory that was there before, so a room is one row.
+65. **The files of looks are written anew before they are kept** (`src/looks/`, `../spec/docs/looks.md`). They come from anybody in the office and
+    go to everybody in it. A file's type is what its bytes say, and no file is handed on as it came: the server reads it and
+    writes a new one from what it understood, so it does not matter where another reader would have understood it in
+    another way. A picture loses its notes; a drawing has only the shapes and attributes on a list, no copies and no address,
+    and the work of drawing it is counted; a model is its corners, triangles, materials, bones and movements, counted
+    before one number is read, with bounds that are worked out and not believed.
+    A file is named by its content, belongs to the person who pays for its room (an agent's owner), and goes after a day
+    without a look that uses it. What people had who left goes a day later too (`Office.clean`): their look, their room, its stars. Where the bytes lie is the runtime's: `files/` in the data folder on Node, and on a host without a
+    disk a table, in pieces of 1 MB, because a row there holds 2 MB at most (`src/runtime.ts`).
+66. **What is open is counted, not only what is done** (`OpenLimiter` in `src/limits.ts`, `readBody` and `sendPieces` in
+    `src/web.ts`). A post that never ends is no hit of the next minute, and still holds its memory; so does an answer that
+    nobody reads. A hosted world has 128 MB for everything. So a body has a time limit, only a few come in at once for each
+    person or address, and a file goes out piece by piece, the next one when the one before was taken. One more waits for a
+    moment before it is refused, because a page asks for all logos at once and GitHub sends a refused message no second
+    time. When all places are taken, a body that has been coming for more than a second ends for the first one in line: else 16
+    slow posts would keep GitHub's own messages out for good.
+67. **A stranger costs nobody points and fills nobody's screen** (`src/outside.ts`, `../spec/docs/model.md`). In a public repository
+    anybody may open pull requests, review and comment. A wait that nobody of the office asked for costs nothing. Of a
+    stranger's events the first 5 of a day are told (20 where they are about the work of somebody here), without their titles; 200
+    more are kept quietly, so that whoever is added later is still paid for the last days (`Office.rescore`), and the
+    rest is not stored: only the name, for the admin page. The connector says which repositories are open to everybody
+    (`ScopeInfo.open`). The mark is made once, when an event comes in, so a stranger's flood costs nothing at each read, and
+    who is no stranger any more shows at once.
 
 ### Reference behaviour rebuilt without its code
 

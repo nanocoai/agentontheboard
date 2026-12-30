@@ -35,7 +35,7 @@ export function levelOf(cfg: OfficeConfig, xp: number): Balance['level'] {
 /** What a person's owned items count for in `spent`. */
 export function itemsValue(cfg: OfficeConfig, store: Store, person: string): number {
   if (!cfg.rules.spend.reprice) return 0;
-  const price = new Map(cfg.shop.items.map((i) => [i.id, i.free ? 0 : i.price]));
+  const price = new Map([...cfg.shop.items, ...cfg.shop.homes.things].map((i) => [i.id, i.free ? 0 : i.price]));
   let sum = 0;
   for (const r of store.all('SELECT item, paid, via FROM inventory WHERE person = ?', person)) {
     const via = String(r.via);

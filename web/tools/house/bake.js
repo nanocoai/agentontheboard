@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Follows the light through a floor of the house, ray by ray, on the graphics chip.
-//   bake.html?what=side0&rays=400       what: side0 to side3 (a floor with that right side), top, ground, and what moves: ship, cap, cabin
+//   bake.html?what=side0&rays=400       what: side0 to side3 (a floor with that right side), a style of rooms.js, a hall (hall-...), top, ground, and what moves: cap, cabin
 // Each world gives { sets: { room: {...}, plants: {..., two: true} }, light: { parts: [...], grid } }. parts, each kept apart
 // so that the page can mix them while it runs (at most four):
 //   { name, sky: 'wgsl that returns the colour in direction d' }     light from outside
@@ -10,7 +10,7 @@
 const ask = new URLSearchParams(location.search), rays = +(ask.get('rays') ?? 96), what = ask.get('what'), name = 'house-light/' + what
 const say = globalThis.said = [], log = (...a) => { say.push(a.join(' ')); document.getElementById('log').textContent = say.join('\n') }
 globalThis.addEventListener('error', e => { log('ERROR', e.message); globalThis.failed = true }); globalThis.addEventListener('unhandledrejection', e => { log('ERROR', e.reason?.stack ?? e.reason); globalThis.failed = true })
-const made = what.startsWith('side') ? (await import('./build.js')).build({ side: +what.slice(4) }) : { ...await import('./top.js'), ...await import('./moving.js') }[what](), sets = Object.entries(made.sets), { parts, grid } = made.light, PN = parts.length
+const own = { ...await import('./top.js'), ...await import('./moving.js') }[what], made = own ? own() : (await import('./build.js')).build(/^side\d$/.test(what) ? { side: +what.slice(4) } : { room: what }), sets = Object.entries(made.sets), { parts, grid } = made.light, PN = parts.length
 // ---- everything in one heap of triangles
 let C = 0, N = 0; for (const [, s] of sets) { C += s.pos.length / 3; N += s.idx.length / 3 }
 const pos = new Float32Array(C * 3), nrm = new Float32Array(C * 3), col = new Float32Array(C * 4), thin = new Float32Array(C), two = new Uint8Array(C), idx = new Uint32Array(N * 3); { let c = 0, t = 0; for (const [, s] of sets) { const n = s.pos.length / 3; pos.set(s.pos, c * 3); nrm.set(s.nrm, c * 3); col.set(s.col, c * 4); if (s.two) for (let i = 0; i < n; i++) { thin[c + i] = s.more[i * 4]; two[c + i] = 1 } for (let i = 0; i < s.idx.length; i++) idx[t + i] = s.idx[i] + c; s.from = c; c += n; t += s.idx.length } }

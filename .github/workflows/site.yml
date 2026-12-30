@@ -1,6 +1,6 @@
-# Builds the site (site/build.mjs) with the "Host your office" section off, as the config has it, and on, and checks
-# both pages, and once with "Walk in", the Tower itself from web/, and "Try it", the two clubs from web/clubs/
-# (site/test/build.test.mjs). It uploads nothing: the site is published by hand. No dependencies, no secrets.
+# Builds the site (site/build.mjs) as the config has it, and as it will be when the hosted offices are open, and checks both, and
+# once with the demo, the office itself from web/, and the two clubs from web/clubs/ (site/test/build.test.mjs). And it types into
+# the page's terminal (site/test/terminal.test.mjs). It uploads nothing: the site is published by hand. No dependencies, no secrets.
 name: site
 
 on:
@@ -30,5 +30,5 @@ jobs:
         with:
           node-version: "24"
 
-      - name: The site builds, with the hosting section off and on
-        run: node --test site/test/build.test.mjs
+      - name: The site builds, with hosted offices closed and open, and its terminal knows what it says
+        run: node --test site/test/build.test.mjs site/test/terminal.test.mjs

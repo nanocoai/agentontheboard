@@ -121,6 +121,7 @@ gifts:
 # clock: work_hours (the office's work hours only) or wall (every hour counts).
 # expire_hours: counted hours after which an open wait closes and stops costing (null = never).
 # reopen_lock_days: a wait that closed and comes back (same id) costs nothing for this many days.
+# A wait whose asker is nobody of the office (a stranger's pull request in a public repository) costs nothing.
 # max_per_pair_day: the waits of one asker cost one person at most this many XP in an office day, however many asks
 # they send (null = no limit).
 waits:

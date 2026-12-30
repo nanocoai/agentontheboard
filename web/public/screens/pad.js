@@ -11,7 +11,7 @@ export class Pad {
   read() {
     const g = [...navigator.getGamepads?.() ?? []].find(g => g?.connected && g.mapping === 'standard') ?? [...navigator.getGamepads?.() ?? []].find(Boolean); if (!g) { if (this.id) { cancelAnimationFrame(this.id); this.id = null } return }
     const { s } = this, now = performance.now(), b = g.buttons.map(b => b.pressed), hit = i => b[i] && !this.was[i] && (this.took = true), [x = 0, y = 0, , ry = 0] = g.axes, { had } = this; if (b.some(Boolean) || Math.hypot(x, y) > 0.5) s.by('pad'); if (!b.some(Boolean)) this.took = false
-    if (hit(8)) { if (this.on || s.panel) { this.on = false; s.panel ? s.shut() : s.home() } else { this.on = true; s.hud.dock.querySelector('button')?.focus() } }
+    if (hit(8)) { if (this.on || s.panel) { this.on = false; s.panel ? s.shut() : s.home() } else { this.on = true; this.row.querySelector('button')?.focus() } }
     if (s.moments.holds) { if (hit(0) || hit(1)) s.moments.skip() } else if (had && s.busy && s.input === 'pad') {
       const box = this.box(); if (box && !box.contains(document.activeElement)) this.first(box); const d = b[14] ? [-1, 0] : b[15] ? [1, 0] : b[12] ? [0, -1] : b[13] ? [0, 1] : Math.hypot(x, y) > 0.55 ? Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)] : null, k = d ? d.join() : ''; if (!k) this.free = true
       // whoever walked up to somebody still holds the stick: it counts again once it was let go
@@ -19,7 +19,9 @@ export class Pad {
       if (hit(0)) { const a = document.activeElement; if (a && s.el.contains(a)) a.click(); if (s.panel) this.on = false /* the row did its work: when the panel closes, one walks again */ } if (hit(1)) { if (this.on && !s.panel) { this.on = false; s.home() } else if (s.waitCard.shown) s.waitCard.hide(); else if (s.panel) s.back(); else if (s.itemCard.held) s.itemCard.letGo() } if (hit(4) || hit(5)) this.turn(hit(5) ? 1 : -1)
     } this.was = b; this.had = s.busy && s.input === 'pad'; if (!this.had) this.free = false
   }
-  box() { const { s } = this; return s.ended.holds ? s.ended.el : s.waitCard.shown ? s.waitCard.el : s.side ?? (this.on ? s.hud.dock : s.itemCard.held ? s.itemCard.el : null) }
+  // the round buttons; in a room of one's own those of the room
+  get row() { const { ui, hud } = this.s; return ui?.homes.on ? ui.el : hud.dock }
+  box() { const { s } = this; return s.ended.holds ? s.ended.el : s.waitCard.shown ? s.waitCard.el : s.side ?? (this.on ? this.row : s.itemCard.held ? s.itemCard.el : null) }
   first(box) { (box.querySelector('[data-first]') ?? box.querySelector('.body button:not([disabled]), .body a[href]') ?? box.querySelector(FOCUS))?.focus() }
   turn(way) { const l = [...this.s.side?.querySelectorAll('[role=tab]') ?? []]; if (!l.length) return; const i = l.findIndex(t => t.getAttribute('aria-selected') === 'true'), t = l[(i + way + l.length) % l.length]; t.click(); this.s.side.querySelector('[role=tab][aria-selected=true]')?.focus() }
   // to the left and to the right a slider and a list of choices change what they say

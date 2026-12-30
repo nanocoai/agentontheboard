@@ -997,66 +997,981 @@
       "units": "m",
       "details": "office/layout.json",
       "floors": [
-        {"id":"ground","name":"Ground floor","scene":"skyline/ground.tscn","level_y":0},
-        {"id":"upper","name":"Mezzanine","scene":"skyline/upper.tscn","level_y":5.45}
+        {
+          "id": "ground",
+          "name": "Ground floor",
+          "scene": "skyline/ground.tscn",
+          "level_y": 0
+        },
+        {
+          "id": "upper",
+          "name": "Mezzanine",
+          "scene": "skyline/upper.tscn",
+          "level_y": 5.45
+        }
       ],
       "seats": [
-        {"id":"desk_00","floor":"ground","position":[-5.2,0,-3.42],"facing":0,"pose":"stand","fill_order":3},
-        {"id":"desk_01","floor":"ground","position":[-1.6,0,-3.42],"facing":0,"pose":"stand","fill_order":1},
-        {"id":"desk_02","floor":"ground","position":[2,0,-3.42],"facing":0,"pose":"stand","fill_order":5},
-        {"id":"desk_03","floor":"ground","position":[5.6,0,-3.42],"facing":0,"pose":"stand","fill_order":9},
-        {"id":"desk_04","floor":"ground","position":[-4.3,0,-0.02],"facing":0,"pose":"stand","fill_order":7},
-        {"id":"desk_05","floor":"ground","position":[-0.7,0,-0.02],"facing":0,"pose":"stand","fill_order":0},
-        {"id":"desk_06","floor":"ground","position":[2.9,0,-0.02],"facing":0,"pose":"stand","fill_order":2},
-        {"id":"desk_07","floor":"ground","position":[6.5,0,-0.02],"facing":0,"pose":"stand","fill_order":8},
-        {"id":"desk_08","floor":"ground","position":[-5.2,0,3.38],"facing":0,"pose":"stand","fill_order":10},
-        {"id":"desk_09","floor":"ground","position":[-1.6,0,3.38],"facing":0,"pose":"stand","fill_order":4},
-        {"id":"desk_10","floor":"ground","position":[2,0,3.38],"facing":0,"pose":"stand","fill_order":6},
-        {"id":"desk_11","floor":"ground","position":[5.6,0,3.38],"facing":0,"pose":"stand","fill_order":11},
-        {"id":"desk_12","floor":"ground","position":[-4.3,0,6.78],"facing":0,"pose":"stand","fill_order":14},
-        {"id":"desk_13","floor":"ground","position":[-0.7,0,6.78],"facing":0,"pose":"stand","fill_order":12},
-        {"id":"desk_14","floor":"ground","position":[2.9,0,6.78],"facing":0,"pose":"stand","fill_order":13},
-        {"id":"desk_15","floor":"ground","position":[6.5,0,6.78],"facing":0,"pose":"stand","fill_order":15},
-        {"id":"focus_1","floor":"upper","position":[-8.5,5.45,-5.92],"facing":0,"pose":"sit"},
-        {"id":"focus_2","floor":"upper","position":[-4.5,5.45,-5.92],"facing":0,"pose":"sit"},
-        {"id":"focus_3","floor":"upper","position":[-0.5,5.45,-5.92],"facing":0,"pose":"sit"},
-        {"id":"meeting_a","floor":"upper","position":[3.05,5.45,-5.35],"facing":1.571,"pose":"sit"},
-        {"id":"meeting_b","floor":"upper","position":[6.95,5.45,-5.35],"facing":-1.571,"pose":"sit"},
-        {"id":"terrace_1","floor":"upper","position":[10.35,5.45,-4.5],"facing":0,"pose":"stand"},
-        {"id":"terrace_2","floor":"upper","position":[12.55,5.45,-4.5],"facing":0,"pose":"stand"},
-        {"id":"terrace_3","floor":"upper","position":[11.55,5.45,-6],"facing":0,"pose":"stand"},
-        {"id":"terrace_4","floor":"upper","position":[13.9,5.45,-5.6],"facing":0,"pose":"stand"},
-        {"id":"smoke_1","floor":"upper","position":[13.9,5.45,-4.85],"facing":2.356,"pose":"stand"},
-        {"id":"smoke_2","floor":"upper","position":[13.9,5.45,-5.95],"facing":0.785,"pose":"stand"},
-        {"id":"smoke_3","floor":"upper","position":[13.25,5.45,-5.4],"facing":1.571,"pose":"stand"}
+        {
+          "id": "desk_00",
+          "floor": "ground",
+          "position": [
+            -5.2,
+            0,
+            -3.42
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 3
+        },
+        {
+          "id": "desk_01",
+          "floor": "ground",
+          "position": [
+            -1.6,
+            0,
+            -3.42
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 1
+        },
+        {
+          "id": "desk_02",
+          "floor": "ground",
+          "position": [
+            2,
+            0,
+            -3.42
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 5
+        },
+        {
+          "id": "desk_03",
+          "floor": "ground",
+          "position": [
+            5.6,
+            0,
+            -3.42
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 9
+        },
+        {
+          "id": "desk_04",
+          "floor": "ground",
+          "position": [
+            -4.3,
+            0,
+            -0.02
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 7
+        },
+        {
+          "id": "desk_05",
+          "floor": "ground",
+          "position": [
+            -0.7,
+            0,
+            -0.02
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 0
+        },
+        {
+          "id": "desk_06",
+          "floor": "ground",
+          "position": [
+            2.9,
+            0,
+            -0.02
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 2
+        },
+        {
+          "id": "desk_07",
+          "floor": "ground",
+          "position": [
+            6.5,
+            0,
+            -0.02
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 8
+        },
+        {
+          "id": "desk_08",
+          "floor": "ground",
+          "position": [
+            -5.2,
+            0,
+            3.38
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 10
+        },
+        {
+          "id": "desk_09",
+          "floor": "ground",
+          "position": [
+            -1.6,
+            0,
+            3.38
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 4
+        },
+        {
+          "id": "desk_10",
+          "floor": "ground",
+          "position": [
+            2,
+            0,
+            3.38
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 6
+        },
+        {
+          "id": "desk_11",
+          "floor": "ground",
+          "position": [
+            5.6,
+            0,
+            3.38
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 11
+        },
+        {
+          "id": "desk_12",
+          "floor": "ground",
+          "position": [
+            -4.3,
+            0,
+            6.78
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 14
+        },
+        {
+          "id": "desk_13",
+          "floor": "ground",
+          "position": [
+            -0.7,
+            0,
+            6.78
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 12
+        },
+        {
+          "id": "desk_14",
+          "floor": "ground",
+          "position": [
+            2.9,
+            0,
+            6.78
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 13
+        },
+        {
+          "id": "desk_15",
+          "floor": "ground",
+          "position": [
+            6.5,
+            0,
+            6.78
+          ],
+          "facing": 0,
+          "pose": "stand",
+          "fill_order": 15
+        },
+        {
+          "id": "focus_1",
+          "floor": "upper",
+          "position": [
+            -8.5,
+            5.45,
+            -5.92
+          ],
+          "facing": 0,
+          "pose": "sit"
+        },
+        {
+          "id": "focus_2",
+          "floor": "upper",
+          "position": [
+            -4.5,
+            5.45,
+            -5.92
+          ],
+          "facing": 0,
+          "pose": "sit"
+        },
+        {
+          "id": "focus_3",
+          "floor": "upper",
+          "position": [
+            -0.5,
+            5.45,
+            -5.92
+          ],
+          "facing": 0,
+          "pose": "sit"
+        },
+        {
+          "id": "meeting_a",
+          "floor": "upper",
+          "position": [
+            3.05,
+            5.45,
+            -5.35
+          ],
+          "facing": 1.571,
+          "pose": "sit"
+        },
+        {
+          "id": "meeting_b",
+          "floor": "upper",
+          "position": [
+            6.95,
+            5.45,
+            -5.35
+          ],
+          "facing": -1.571,
+          "pose": "sit"
+        },
+        {
+          "id": "terrace_1",
+          "floor": "upper",
+          "position": [
+            10.35,
+            5.45,
+            -4.5
+          ],
+          "facing": 0,
+          "pose": "stand"
+        },
+        {
+          "id": "terrace_2",
+          "floor": "upper",
+          "position": [
+            12.55,
+            5.45,
+            -4.5
+          ],
+          "facing": 0,
+          "pose": "stand"
+        },
+        {
+          "id": "terrace_3",
+          "floor": "upper",
+          "position": [
+            11.55,
+            5.45,
+            -6
+          ],
+          "facing": 0,
+          "pose": "stand"
+        },
+        {
+          "id": "terrace_4",
+          "floor": "upper",
+          "position": [
+            13.9,
+            5.45,
+            -5.6
+          ],
+          "facing": 0,
+          "pose": "stand"
+        },
+        {
+          "id": "smoke_1",
+          "floor": "upper",
+          "position": [
+            13.9,
+            5.45,
+            -4.85
+          ],
+          "facing": 2.356,
+          "pose": "stand"
+        },
+        {
+          "id": "smoke_2",
+          "floor": "upper",
+          "position": [
+            13.9,
+            5.45,
+            -5.95
+          ],
+          "facing": 0.785,
+          "pose": "stand"
+        },
+        {
+          "id": "smoke_3",
+          "floor": "upper",
+          "position": [
+            13.25,
+            5.45,
+            -5.4
+          ],
+          "facing": 1.571,
+          "pose": "stand"
+        }
       ],
       "rooms": [
-        {"id":"focus_1","floor":"upper","purpose":"focus","bounds":[[-10,5.45,-7],[-6,7.95,-3.8]],"spots":[[-8.5,5.45,-5.92]],"sign":"focus_1_plate"},
-        {"id":"focus_2","floor":"upper","purpose":"focus","bounds":[[-6,5.45,-7],[-2,7.95,-3.8]],"spots":[[-4.5,5.45,-5.92]],"sign":"focus_2_plate"},
-        {"id":"focus_3","floor":"upper","purpose":"focus","bounds":[[-2,5.45,-7],[2,7.95,-3.8]],"spots":[[-0.5,5.45,-5.92]],"sign":"focus_3_plate"},
-        {"id":"meeting","floor":"upper","purpose":"meeting","bounds":[[2,5.45,-7],[8,7.95,-3.8]],"spots":[[3.05,5.45,-5.35],[6.95,5.45,-5.35]],"sign":"meeting_plate","screen":"meeting_tv_screen"},
-        {"id":"terrace","floor":"upper","purpose":"terrace","bounds":[[8,5.45,-7],[15,8.45,-3.75]],"spots":[[10.35,5.45,-4.5],[12.55,5.45,-4.5],[11.55,5.45,-6],[13.9,5.45,-5.6]],"sign":"terrace_plate"},
-        {"id":"smoke","floor":"upper","purpose":"smoke","bounds":[[12.9,5.45,-6.4],[15,7.95,-4.4]],"spots":[[13.9,5.45,-4.85],[13.9,5.45,-5.95],[13.25,5.45,-5.4]],"sign":"smoke_sign"},
-        {"id":"padel","floor":"ground","purpose":"court","screen":"padel_scoreboard_screen","bounds":[[11.9,0,-1.6],[14.9,2.3,4.4]],"spots":[[13.4,0,-0.7],[13.4,0,3.5]]},
-        {"id":"lounge","floor":"ground","purpose":"lounge","bounds":[[10.3,0,4.6],[15,5.2,10]],"spots":[[11.2,0,6.6],[12.75,0,7.6],[14.3,0,6.6]],"sign":"lounge_sign"},
-        {"id":"sofa_corner","floor":"ground","purpose":"lounge","bounds":[[4.3,0,-6.6],[9.4,3,-2.7]],"spots":[[8.3,0,-4.8],[8.3,0,-3.6],[5,0,-5.2]]},
-        {"id":"kitchen","floor":"ground","purpose":"kitchen","bounds":[[-9.8,0,-7],[-7,3.6,-5.2]],"spots":[[-8.4,0,-5.3],[-7.8,0,-5.3]],"sign":"coffee_menu"},
-        {"id":"reading_nook","floor":"ground","purpose":"other","bounds":[[-9.9,0,-5.1],[-8.9,1.6,0.7]],"spots":[[-9.2,0,-3.4],[-9.2,0,-1.8]]},
-        {"id":"shop","floor":"ground","purpose":"other","bounds":[[-9.9,0,2.3],[-7.2,2.9,5.1]],"spots":[[-8.15,0,3.7],[-8.15,0,3.15],[-8.15,0,4.25],[-8.15,0,2.6],[-8.15,0,4.8]],"facing":1.319,"sign":"shop_booth_sign"},
-        {"id":"stairs","floor":"both","purpose":"stairs","bounds":[[8.725,0,-2.4],[9.975,6.45,4.11]],"sign":"stairs_sign"},
-        {"id":"desks","floor":"ground","purpose":"desks","bounds":[[-6.4,0,-4.3],[7.7,3,8.3]],"spots":[[-5.2,0,-3.55],[-1.6,0,-3.55],[2,0,-3.55],[5.6,0,-3.55],[-4.3,0,-0.15],[-0.7,0,-0.15],[2.9,0,-0.15],[6.5,0,-0.15],[-5.2,0,3.25],[-1.6,0,3.25],[2,0,3.25],[5.6,0,3.25],[-4.3,0,6.65],[-0.7,0,6.65],[2.9,0,6.65],[6.5,0,6.65]]}
+        {
+          "id": "focus_1",
+          "floor": "upper",
+          "purpose": "focus",
+          "bounds": [
+            [
+              -10,
+              5.45,
+              -7
+            ],
+            [
+              -6,
+              7.95,
+              -3.8
+            ]
+          ],
+          "spots": [
+            [
+              -8.5,
+              5.45,
+              -5.92
+            ]
+          ],
+          "sign": "focus_1_plate"
+        },
+        {
+          "id": "focus_2",
+          "floor": "upper",
+          "purpose": "focus",
+          "bounds": [
+            [
+              -6,
+              5.45,
+              -7
+            ],
+            [
+              -2,
+              7.95,
+              -3.8
+            ]
+          ],
+          "spots": [
+            [
+              -4.5,
+              5.45,
+              -5.92
+            ]
+          ],
+          "sign": "focus_2_plate"
+        },
+        {
+          "id": "focus_3",
+          "floor": "upper",
+          "purpose": "focus",
+          "bounds": [
+            [
+              -2,
+              5.45,
+              -7
+            ],
+            [
+              2,
+              7.95,
+              -3.8
+            ]
+          ],
+          "spots": [
+            [
+              -0.5,
+              5.45,
+              -5.92
+            ]
+          ],
+          "sign": "focus_3_plate"
+        },
+        {
+          "id": "meeting",
+          "floor": "upper",
+          "purpose": "meeting",
+          "bounds": [
+            [
+              2,
+              5.45,
+              -7
+            ],
+            [
+              8,
+              7.95,
+              -3.8
+            ]
+          ],
+          "spots": [
+            [
+              3.05,
+              5.45,
+              -5.35
+            ],
+            [
+              6.95,
+              5.45,
+              -5.35
+            ]
+          ],
+          "sign": "meeting_plate",
+          "screen": "meeting_tv_screen"
+        },
+        {
+          "id": "terrace",
+          "floor": "upper",
+          "purpose": "terrace",
+          "bounds": [
+            [
+              8,
+              5.45,
+              -7
+            ],
+            [
+              15,
+              8.45,
+              -3.75
+            ]
+          ],
+          "spots": [
+            [
+              10.35,
+              5.45,
+              -4.5
+            ],
+            [
+              12.55,
+              5.45,
+              -4.5
+            ],
+            [
+              11.55,
+              5.45,
+              -6
+            ],
+            [
+              13.9,
+              5.45,
+              -5.6
+            ]
+          ],
+          "sign": "terrace_plate"
+        },
+        {
+          "id": "smoke",
+          "floor": "upper",
+          "purpose": "smoke",
+          "bounds": [
+            [
+              12.9,
+              5.45,
+              -6.4
+            ],
+            [
+              15,
+              7.95,
+              -4.4
+            ]
+          ],
+          "spots": [
+            [
+              13.9,
+              5.45,
+              -4.85
+            ],
+            [
+              13.9,
+              5.45,
+              -5.95
+            ],
+            [
+              13.25,
+              5.45,
+              -5.4
+            ]
+          ],
+          "sign": "smoke_sign"
+        },
+        {
+          "id": "padel",
+          "floor": "ground",
+          "purpose": "court",
+          "screen": "padel_scoreboard_screen",
+          "bounds": [
+            [
+              11.9,
+              0,
+              -1.6
+            ],
+            [
+              14.9,
+              2.3,
+              4.4
+            ]
+          ],
+          "spots": [
+            [
+              13.4,
+              0,
+              -0.7
+            ],
+            [
+              13.4,
+              0,
+              3.5
+            ]
+          ]
+        },
+        {
+          "id": "lounge",
+          "floor": "ground",
+          "purpose": "lounge",
+          "bounds": [
+            [
+              10.3,
+              0,
+              4.6
+            ],
+            [
+              15,
+              5.2,
+              10
+            ]
+          ],
+          "spots": [
+            [
+              11.2,
+              0,
+              6.6
+            ],
+            [
+              12.75,
+              0,
+              7.6
+            ],
+            [
+              14.3,
+              0,
+              6.6
+            ]
+          ],
+          "sign": "lounge_sign"
+        },
+        {
+          "id": "sofa_corner",
+          "floor": "ground",
+          "purpose": "lounge",
+          "bounds": [
+            [
+              4.3,
+              0,
+              -6.6
+            ],
+            [
+              9.4,
+              3,
+              -2.7
+            ]
+          ],
+          "spots": [
+            [
+              8.3,
+              0,
+              -4.8
+            ],
+            [
+              8.3,
+              0,
+              -3.6
+            ],
+            [
+              5,
+              0,
+              -5.2
+            ]
+          ]
+        },
+        {
+          "id": "kitchen",
+          "floor": "ground",
+          "purpose": "kitchen",
+          "bounds": [
+            [
+              -9.8,
+              0,
+              -7
+            ],
+            [
+              -7,
+              3.6,
+              -5.2
+            ]
+          ],
+          "spots": [
+            [
+              -8.4,
+              0,
+              -5.3
+            ],
+            [
+              -7.8,
+              0,
+              -5.3
+            ]
+          ],
+          "sign": "coffee_menu"
+        },
+        {
+          "id": "reading_nook",
+          "floor": "ground",
+          "purpose": "other",
+          "bounds": [
+            [
+              -9.9,
+              0,
+              -5.1
+            ],
+            [
+              -8.9,
+              1.6,
+              0.7
+            ]
+          ],
+          "spots": [
+            [
+              -9.2,
+              0,
+              -3.4
+            ],
+            [
+              -9.2,
+              0,
+              -1.8
+            ]
+          ]
+        },
+        {
+          "id": "shop",
+          "floor": "ground",
+          "purpose": "other",
+          "bounds": [
+            [
+              -9.9,
+              0,
+              2.3
+            ],
+            [
+              -7.2,
+              2.9,
+              5.1
+            ]
+          ],
+          "spots": [
+            [
+              -8.15,
+              0,
+              3.7
+            ],
+            [
+              -8.15,
+              0,
+              3.15
+            ],
+            [
+              -8.15,
+              0,
+              4.25
+            ],
+            [
+              -8.15,
+              0,
+              2.6
+            ],
+            [
+              -8.15,
+              0,
+              4.8
+            ]
+          ],
+          "facing": 1.319,
+          "sign": "shop_booth_sign"
+        },
+        {
+          "id": "stairs",
+          "floor": "both",
+          "purpose": "stairs",
+          "bounds": [
+            [
+              8.725,
+              0,
+              -2.4
+            ],
+            [
+              9.975,
+              6.45,
+              4.11
+            ]
+          ],
+          "sign": "stairs_sign"
+        },
+        {
+          "id": "desks",
+          "floor": "ground",
+          "purpose": "desks",
+          "bounds": [
+            [
+              -6.4,
+              0,
+              -4.3
+            ],
+            [
+              7.7,
+              3,
+              8.3
+            ]
+          ],
+          "spots": [
+            [
+              -5.2,
+              0,
+              -3.55
+            ],
+            [
+              -1.6,
+              0,
+              -3.55
+            ],
+            [
+              2,
+              0,
+              -3.55
+            ],
+            [
+              5.6,
+              0,
+              -3.55
+            ],
+            [
+              -4.3,
+              0,
+              -0.15
+            ],
+            [
+              -0.7,
+              0,
+              -0.15
+            ],
+            [
+              2.9,
+              0,
+              -0.15
+            ],
+            [
+              6.5,
+              0,
+              -0.15
+            ],
+            [
+              -5.2,
+              0,
+              3.25
+            ],
+            [
+              -1.6,
+              0,
+              3.25
+            ],
+            [
+              2,
+              0,
+              3.25
+            ],
+            [
+              5.6,
+              0,
+              3.25
+            ],
+            [
+              -4.3,
+              0,
+              6.65
+            ],
+            [
+              -0.7,
+              0,
+              6.65
+            ],
+            [
+              2.9,
+              0,
+              6.65
+            ],
+            [
+              6.5,
+              0,
+              6.65
+            ]
+          ]
+        }
       ],
       "navigation": "office/navigation.json",
       "cameras": [
-        {"id":"default","position":[10.702,24.587,40.18],"target":[2.38,1.96,1.829],"fov":22},
-        {"id":"tv","position":[4.894,29.335,44.968],"target":[1.895,2.944,1.483],"fov":22},
-        {"id":"tv_tall","position":[32.812,63.616,49.893],"target":[2.828,3.165,1.532],"fov":40},
-        {"id":"phone","position":[5.02,27,28],"target":[0.54,2.48,1.65],"fov":34,"dist_mul":{"landscape":0.9,"portrait":1.162}},
-        {"id":"room_focus_1","position":[-5.495,13.756,3.884],"target":[-8,6.45,-5.3],"fov":22},
-        {"id":"room_focus_2","position":[-1.495,13.756,3.884],"target":[-4,6.45,-5.3],"fov":22},
-        {"id":"room_focus_3","position":[2.505,13.756,3.884],"target":[0,6.45,-5.3],"fov":22},
-        {"id":"room_meeting","position":[7.505,13.756,3.884],"target":[5,6.45,-5.3],"fov":22},
-        {"id":"room_terrace","position":[14.005,13.756,3.884],"target":[11.5,6.45,-5.3],"fov":22}
+        {
+          "id": "default",
+          "position": [
+            10.702,
+            24.587,
+            40.18
+          ],
+          "target": [
+            2.38,
+            1.96,
+            1.829
+          ],
+          "fov": 22
+        },
+        {
+          "id": "tv",
+          "position": [
+            4.894,
+            29.335,
+            44.968
+          ],
+          "target": [
+            1.895,
+            2.944,
+            1.483
+          ],
+          "fov": 22
+        },
+        {
+          "id": "tv_tall",
+          "position": [
+            32.812,
+            63.616,
+            49.893
+          ],
+          "target": [
+            2.828,
+            3.165,
+            1.532
+          ],
+          "fov": 40
+        },
+        {
+          "id": "phone",
+          "position": [
+            5.02,
+            27,
+            28
+          ],
+          "target": [
+            0.54,
+            2.48,
+            1.65
+          ],
+          "fov": 34,
+          "dist_mul": {
+            "landscape": 0.9,
+            "portrait": 1.162
+          }
+        },
+        {
+          "id": "room_focus_1",
+          "position": [
+            -5.495,
+            13.756,
+            3.884
+          ],
+          "target": [
+            -8,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "room_focus_2",
+          "position": [
+            -1.495,
+            13.756,
+            3.884
+          ],
+          "target": [
+            -4,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "room_focus_3",
+          "position": [
+            2.505,
+            13.756,
+            3.884
+          ],
+          "target": [
+            0,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "room_meeting",
+          "position": [
+            7.505,
+            13.756,
+            3.884
+          ],
+          "target": [
+            5,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        },
+        {
+          "id": "room_terrace",
+          "position": [
+            14.005,
+            13.756,
+            3.884
+          ],
+          "target": [
+            11.5,
+            6.45,
+            -5.3
+          ],
+          "fov": 22
+        }
       ]
     }
   ],
@@ -1720,6 +2635,186 @@
       "rarity": "legendary"
     },
     {
+      "id": "chef-hat",
+      "name": "Chef hat",
+      "description": "Copy and pasta.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/chef-hat.glb",
+      "icon": "icons/chef-hat.png",
+      "colour": "#f7f3ea",
+      "rarity": "rare"
+    },
+    {
+      "id": "halo",
+      "name": "Halo",
+      "description": "Never pushed on a Friday.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/halo.glb",
+      "icon": "icons/halo.png",
+      "colour": "#ffe28a",
+      "band": true,
+      "rarity": "epic",
+      "motion": [
+        {
+          "node": "ring",
+          "prop": "rotation.x",
+          "wave": "sine",
+          "amp": 0.07,
+          "freq": 1.7
+        },
+        {
+          "node": "ring",
+          "prop": "rotation.z",
+          "wave": "sine",
+          "amp": 0.06,
+          "freq": 2.3,
+          "phase": 1
+        }
+      ]
+    },
+    {
+      "id": "party-hat",
+      "name": "Party hat",
+      "description": "Merged on the first try.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/party-hat.glb",
+      "icon": "icons/party-hat.png",
+      "colour": "#ff4f9a",
+      "rarity": "common"
+    },
+    {
+      "id": "propeller-cap",
+      "name": "Propeller cap",
+      "description": "Spins up in two seconds.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/propeller-cap.glb",
+      "icon": "icons/propeller-cap.png",
+      "colour": "#ffc21f",
+      "rarity": "rare",
+      "motion": [
+        {
+          "node": "propeller",
+          "prop": "rotation.y",
+          "wave": "line",
+          "freq": 7
+        }
+      ]
+    },
+    {
+      "id": "cowboy-hat",
+      "name": "Cowboy hat",
+      "description": "Deploys on Fridays.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/cowboy-hat.glb",
+      "icon": "icons/cowboy-hat.png",
+      "colour": "#a8683a",
+      "rarity": "rare"
+    },
+    {
+      "id": "viking-helmet",
+      "name": "Viking helmet",
+      "description": "Raids the backlog.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/viking-helmet.glb",
+      "icon": "icons/viking-helmet.png",
+      "colour": "#b8a07a",
+      "rarity": "rare"
+    },
+    {
+      "id": "vr-headset",
+      "name": "VR headset",
+      "description": "In the office, technically.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "hat",
+      "model": "items/vr-headset.glb",
+      "icon": "icons/vr-headset.png",
+      "colour": "#5fe6d2",
+      "band": true,
+      "rarity": "epic",
+      "motion": [
+        {
+          "material": "eyes",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.25,
+          "freq": 2.1
+        }
+      ]
+    },
+    {
+      "id": "guitar",
+      "name": "Guitar",
+      "description": "Three chords and a stack trace.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "back",
+      "model": "items/guitar.glb",
+      "icon": "icons/guitar.png",
+      "colour": "#d8362f",
+      "rarity": "rare"
+    },
+    {
+      "id": "hearts",
+      "name": "Hearts",
+      "description": "Looks good to me. You too.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "aura",
+      "icon": "icons/hearts.png",
+      "fx": "hearts",
+      "colour": "#ff5c8d",
+      "rarity": "rare"
+    },
+    {
+      "id": "code-rain",
+      "name": "Code rain",
+      "description": "Nobody reads it. Like the logs.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "aura",
+      "icon": "icons/code-rain.png",
+      "fx": "code",
+      "colour": "#4dff9a",
+      "rarity": "epic"
+    },
+    {
+      "id": "flames",
+      "name": "Flames",
+      "description": "The build is on fire. You look great.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "aura",
+      "icon": "icons/flames.png",
+      "fx": "flames",
+      "colour": "#ff7a1f",
+      "rarity": "epic"
+    },
+    {
+      "id": "rainbow",
+      "name": "Rainbow",
+      "description": "A green build, and all the other colours.",
+      "kind": "wearable",
+      "tab": "wear",
+      "slot": "aura",
+      "icon": "icons/rainbow.png",
+      "fx": "rainbow",
+      "colour": "#ffd9a0",
+      "rarity": "legendary"
+    },
+    {
       "id": "rubber-duck",
       "name": "Rubber duck",
       "description": "Explain the bug to the duck. The duck understands.",
@@ -1959,6 +3054,293 @@
       ]
     },
     {
+      "id": "pizza",
+      "name": "Pizza",
+      "description": "For two teams, or for one developer.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/pizza.glb",
+      "icon": "icons/pizza.png",
+      "colour": "#f2b134",
+      "rarity": "common"
+    },
+    {
+      "id": "globe",
+      "name": "Globe",
+      "description": "Somewhere on it, it is always Friday, 5 p.m.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/globe.glb",
+      "icon": "icons/globe.png",
+      "colour": "#3f8fd0",
+      "rarity": "common",
+      "motion": [
+        {
+          "node": "world",
+          "prop": "rotation.y",
+          "wave": "line",
+          "freq": 0.35
+        }
+      ]
+    },
+    {
+      "id": "terrarium",
+      "name": "Terrarium",
+      "description": "A small world. It builds without errors.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/terrarium.glb",
+      "icon": "icons/terrarium.png",
+      "colour": "#6fbf5a",
+      "rarity": "rare",
+      "motion": [
+        {
+          "node": "flies",
+          "prop": "position.y",
+          "wave": "sine",
+          "amp": 0.012,
+          "freq": 0.9
+        },
+        {
+          "material": "fly",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.5,
+          "freq": 2.1
+        }
+      ]
+    },
+    {
+      "id": "neon-sign",
+      "name": "Neon sign",
+      "description": "Not a plan. A mood.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/neon-sign.glb",
+      "icon": "icons/neon-sign.png",
+      "colour": "#ff5fa8",
+      "rarity": "rare",
+      "motion": [
+        {
+          "material": "pink",
+          "prop": "glow",
+          "wave": "square",
+          "amp": -0.55,
+          "freq": 5.3,
+          "threshold": 0.965
+        },
+        {
+          "material": "aqua",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.18,
+          "freq": 3.4
+        }
+      ]
+    },
+    {
+      "id": "newtons-cradle",
+      "name": "Newton's cradle",
+      "description": "How one message travels through a team.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/newtons-cradle.glb",
+      "icon": "icons/newtons-cradle.png",
+      "colour": "#c8ccd3",
+      "rarity": "rare",
+      "motion": [
+        {
+          "node": "left",
+          "prop": "rotation.z",
+          "wave": "half",
+          "amp": -0.62,
+          "freq": 5.2,
+          "power": 1
+        },
+        {
+          "node": "right",
+          "prop": "rotation.z",
+          "wave": "half",
+          "amp": 0.62,
+          "freq": 5.2,
+          "phase": 3.14159,
+          "power": 1
+        }
+      ]
+    },
+    {
+      "id": "lucky-cat",
+      "name": "Lucky cat",
+      "description": "Waves at every green build. And at all others.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "desk",
+      "model": "items/lucky-cat.glb",
+      "icon": "icons/lucky-cat.png",
+      "colour": "#ffd23f",
+      "rarity": "rare",
+      "motion": [
+        {
+          "node": "arm",
+          "prop": "rotation.x",
+          "wave": "sine",
+          "base": -0.12,
+          "amp": 0.42,
+          "freq": 3.1
+        }
+      ]
+    },
+    {
+      "id": "gaming-pc",
+      "name": "Gaming PC",
+      "description": "The tests fail twice as fast.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "floor",
+      "model": "items/gaming-pc.glb",
+      "icon": "icons/gaming-pc.png",
+      "colour": "#ff3fa8",
+      "rarity": "epic",
+      "motion": [
+        {
+          "node": "fan0",
+          "prop": "rotation.z",
+          "wave": "line",
+          "freq": 9
+        },
+        {
+          "node": "fan1",
+          "prop": "rotation.z",
+          "wave": "line",
+          "freq": 8
+        },
+        {
+          "node": "fan2",
+          "prop": "rotation.z",
+          "wave": "line",
+          "freq": 10
+        },
+        {
+          "material": "pink",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.08
+        },
+        {
+          "material": "blue",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.08
+        }
+      ]
+    },
+    {
+      "id": "vending-machine",
+      "name": "Vending machine",
+      "description": "Takes the coin. Keeps the snack.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "floor",
+      "model": "items/vending-machine.glb",
+      "icon": "icons/vending-machine.png",
+      "colour": "#e8413a",
+      "rarity": "epic",
+      "motion": [
+        {
+          "material": "light",
+          "prop": "glow",
+          "wave": "square",
+          "amp": 0.18,
+          "freq": 1.3
+        },
+        {
+          "node": "stuck",
+          "prop": "rotation.z",
+          "wave": "sine",
+          "amp": 0.09,
+          "freq": 1.9
+        }
+      ]
+    },
+    {
+      "id": "fish-tank",
+      "name": "Fish tank",
+      "description": "A live stream.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "floor",
+      "model": "items/fish-tank.glb",
+      "icon": "icons/fish-tank.png",
+      "colour": "#3fb8e8",
+      "rarity": "epic",
+      "motion": [
+        {
+          "node": "round",
+          "prop": "rotation.y",
+          "wave": "line",
+          "freq": 0.45
+        },
+        {
+          "node": "round",
+          "prop": "position.y",
+          "wave": "sine",
+          "amp": 0.022,
+          "freq": 0.8
+        },
+        {
+          "node": "bubbles",
+          "prop": "position.y",
+          "wave": "saw",
+          "amp": 0.12,
+          "freq": 3
+        }
+      ]
+    },
+    {
+      "id": "jukebox",
+      "name": "Jukebox",
+      "description": "Knows one song. It is the build.",
+      "kind": "desk",
+      "tab": "desk",
+      "place": "floor",
+      "model": "items/jukebox.glb",
+      "icon": "icons/jukebox.png",
+      "colour": "#ff9a3d",
+      "rarity": "legendary",
+      "motion": [
+        {
+          "node": "record",
+          "prop": "rotation.y",
+          "wave": "line",
+          "freq": 2.6
+        },
+        {
+          "material": "tube",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.05
+        },
+        {
+          "material": "tube2",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.05
+        },
+        {
+          "material": "warm",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 2.4
+        }
+      ]
+    },
+    {
       "id": "big-desk",
       "name": "Big desk",
       "description": "A wide oak top on two drawer towers, with a leather pad and brass pulls. Room for five desk items.",
@@ -2053,6 +3435,18 @@
       "rarity": "epic"
     },
     {
+      "id": "beanbag",
+      "name": "Beanbag",
+      "description": "Lie-down meeting.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "chair",
+      "model": "items/beanbag.glb",
+      "icon": "icons/beanbag.png",
+      "colour": "#ff8a5c",
+      "rarity": "common"
+    },
+    {
       "id": "throne",
       "name": "Throne",
       "description": "Gold, red velvet and a crown on top. For whoever closed the most tickets.",
@@ -2070,6 +3464,142 @@
           "wave": "sine",
           "amp": 0.6,
           "freq": 2.5
+        }
+      ]
+    },
+    {
+      "id": "egg-chair",
+      "name": "Egg chair",
+      "description": "Was here before the chicken.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "chair",
+      "model": "items/egg-chair.glb",
+      "icon": "icons/egg-chair.png",
+      "colour": "#ffc53d",
+      "rarity": "epic",
+      "motion": [
+        {
+          "node": "yolk",
+          "prop": "scale.x",
+          "wave": "sine",
+          "amp": 0.02,
+          "freq": 2.6
+        },
+        {
+          "node": "yolk",
+          "prop": "scale.z",
+          "wave": "sine",
+          "amp": 0.02,
+          "freq": 2.6,
+          "phase": 3.14
+        }
+      ]
+    },
+    {
+      "id": "treehouse-desk",
+      "name": "Treehouse desk",
+      "description": "Comes with root access.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "deskset",
+      "model": "items/treehouse-desk.glb",
+      "icon": "icons/treehouse-desk.png",
+      "colour": "#6fae4d",
+      "top": 0.78,
+      "hides": [
+        "monitor",
+        "keyboard"
+      ],
+      "floor_x": 1.34,
+      "rarity": "legendary",
+      "motion": [
+        {
+          "material": "window",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.18,
+          "freq": 2.2
+        },
+        {
+          "material": "code",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.6
+        }
+      ]
+    },
+    {
+      "id": "battlestation",
+      "name": "Battlestation",
+      "description": "Same code, more lights.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "deskset",
+      "model": "items/battlestation.glb",
+      "icon": "icons/battlestation.png",
+      "colour": "#c04bff",
+      "top": 0.78,
+      "hides": [
+        "monitor",
+        "keyboard"
+      ],
+      "floor_x": 1.24,
+      "rarity": "epic",
+      "motion": [
+        {
+          "material": "light",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.09
+        },
+        {
+          "material": "light2",
+          "prop": "hue",
+          "wave": "line",
+          "freq": 0.09
+        },
+        {
+          "material": "code",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.25,
+          "freq": 2.1
+        }
+      ]
+    },
+    {
+      "id": "cockpit-desk",
+      "name": "Starship desk",
+      "description": "All systems green. Except the tests.",
+      "kind": "other",
+      "tab": "furniture",
+      "slot": "deskset",
+      "model": "items/cockpit-desk.glb",
+      "icon": "icons/cockpit-desk.png",
+      "colour": "#5fd9ff",
+      "top": 0.78,
+      "hides": [
+        "monitor",
+        "keyboard"
+      ],
+      "floor_x": 1.28,
+      "rarity": "legendary",
+      "motion": [
+        {
+          "material": "amber",
+          "prop": "glow",
+          "wave": "square",
+          "amp": 0.45,
+          "freq": 2.4
+        },
+        {
+          "material": "blue",
+          "prop": "glow",
+          "wave": "sine",
+          "amp": 0.2,
+          "freq": 1.7
         }
       ]
     },
@@ -2241,6 +3771,205 @@
       "stats": {
         "weight": 5,
         "length": 0.33
+      },
+      "rarity": "legendary"
+    },
+    {
+      "id": "smack-baguette",
+      "name": "Baguette",
+      "description": "Fresh on Monday. It is Friday.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-baguette.glb",
+      "icon": "icons/smack-baguette.png",
+      "colour": "#d9963f",
+      "hit": {
+        "word": "CRUNCH!",
+        "debris": "crumbs",
+        "stars": 3,
+        "sound": "crunch"
+      },
+      "stats": {
+        "weight": 2,
+        "length": 0.58
+      },
+      "rarity": "common"
+    },
+    {
+      "id": "smack-mallet",
+      "name": "Inflatable mallet",
+      "description": "Ninety percent air, like most estimates.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-mallet.glb",
+      "icon": "icons/smack-mallet.png",
+      "colour": "#ff5fa2",
+      "hit": {
+        "word": "FWOOMP!",
+        "debris": "bubbles",
+        "stars": 4,
+        "sound": "boing"
+      },
+      "stats": {
+        "weight": 1,
+        "length": 0.46
+      },
+      "rarity": "common"
+    },
+    {
+      "id": "smack-salmon",
+      "name": "Salmon",
+      "description": "Fresh catch, no try.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-salmon.glb",
+      "icon": "icons/smack-salmon.png",
+      "colour": "#ff8a72",
+      "hit": {
+        "word": "SPLAT!",
+        "debris": "water",
+        "stars": 4,
+        "sound": "splat"
+      },
+      "stats": {
+        "weight": 2,
+        "length": 0.5
+      },
+      "rarity": "rare"
+    },
+    {
+      "id": "smack-mech",
+      "name": "Loud keyboard",
+      "description": "The whole floor knows when you type.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-mech.glb",
+      "icon": "icons/smack-mech.png",
+      "colour": "#8d5cf6",
+      "hit": {
+        "word": "CLICKETY-CLACK!",
+        "debris": "keys",
+        "stars": 4,
+        "sound": "clack",
+        "grabs": "keyboard"
+      },
+      "stats": {
+        "weight": 3,
+        "length": 0.46
+      },
+      "rarity": "rare"
+    },
+    {
+      "id": "smack-duck",
+      "name": "Duck mace",
+      "description": "For when explaining it to one duck did not help.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-duck.glb",
+      "icon": "icons/smack-duck.png",
+      "colour": "#ffd23f",
+      "hit": {
+        "word": "QUACK!",
+        "debris": "feathers",
+        "stars": 6,
+        "sound": "squeak"
+      },
+      "stats": {
+        "weight": 3,
+        "length": 0.46
+      },
+      "rarity": "epic"
+    },
+    {
+      "id": "smack-monitor",
+      "name": "Old monitor",
+      "description": "Eleven kilos. Nobody knows what still runs on it.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-monitor.glb",
+      "icon": "icons/smack-monitor.png",
+      "colour": "#d8cba8",
+      "hit": {
+        "word": "KRRRZT!",
+        "debris": "glass",
+        "stars": 6,
+        "sound": "zap"
+      },
+      "stats": {
+        "weight": 4,
+        "length": 0.42
+      },
+      "rarity": "epic"
+    },
+    {
+      "id": "smack-rack",
+      "name": "Server rack",
+      "description": "900 days without a restart. Until now.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-rack.glb",
+      "icon": "icons/smack-rack.png",
+      "colour": "#46e08c",
+      "hit": {
+        "word": "DOWNTIME!",
+        "debris": "sparks",
+        "stars": 7,
+        "sound": "zap"
+      },
+      "stats": {
+        "weight": 5,
+        "length": 0.52
+      },
+      "rarity": "epic"
+    },
+    {
+      "id": "smack-ban",
+      "name": "Banhammer",
+      "description": "This discussion is now closed.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-ban.glb",
+      "icon": "icons/smack-ban.png",
+      "colour": "#ff3d5a",
+      "hit": {
+        "word": "BANNED!",
+        "debris": "sparks",
+        "stars": 8,
+        "sound": "thud"
+      },
+      "stats": {
+        "weight": 5,
+        "length": 0.52
+      },
+      "rarity": "legendary"
+    },
+    {
+      "id": "smack-trowel",
+      "name": "Golden trowel",
+      "description": "It laid the first brick of this floor.",
+      "kind": "wearable",
+      "tab": "smack",
+      "slot": "smack",
+      "model": "items/smack-trowel.glb",
+      "icon": "icons/smack-trowel.png",
+      "colour": "#f5c451",
+      "hit": {
+        "word": "SPLONK!",
+        "debris": "crumbs",
+        "stars": 5,
+        "sound": "clang"
+      },
+      "stats": {
+        "weight": 2,
+        "length": 0.46
       },
       "rarity": "legendary"
     },
@@ -2790,7 +4519,7 @@
     },
     {
       "id": "card-06",
-      "name": "Code Chef",
+      "name": "Fresh Brew",
       "description": "A pinch of tests, a splash of coffee, a fresh build served hot.",
       "kind": "collectible",
       "tab": "cards",
@@ -2838,7 +4567,7 @@
     },
     {
       "id": "card-s2-01",
-      "name": "Fire Watch",
+      "name": "On Call",
       "description": "The first card of the second season: someone is always on watch, so the rest can sleep.",
       "kind": "collectible",
       "tab": "cards",

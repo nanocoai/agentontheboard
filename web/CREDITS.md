@@ -9,9 +9,11 @@ others wrote, and every model, picture and texture. CC BY 4.0 asks for a credit;
 |---|---|---|
 | `vendor/three` | [three.js](https://threejs.org) r188, the files of its npm package as they are (a packed page has them without their comments, and with the licence) | MIT ([its licence](public/vendor/three/LICENSE)) |
 | `vendor/three/examples/jsm/libs/meshopt_decoder.module.js` | [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.3 by Arseny Kapoulkine, as three.js ships it | MIT |
+| `vendor/three/examples/jsm/libs/meshopt_simplifier.module.js` | [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.1 by Arseny Kapoulkine, as three.js r188 ships it. It comes only with somebody's own 3D model | MIT |
 | `assets/robots` | the robots, two pets and some things of the shop from `packs/default`, the player from `packs/athletes`, packed small | CC BY 4.0, Agent Office contributors |
 | `assets/items` | the things, icons and cards of the shop from `packs/default`, packed small by `tools/pack_items.mjs` | CC BY 4.0, Agent Office contributors |
 | `assets/house` | the house: its shapes, made for this page from nothing but numbers (`tools/house`), the light in it, worked out from them, and the pictures on its screens and walls, painted by `tools/house/print.js` | CC BY 4.0, Agent Office contributors |
+| `assets/home` | a room of one's own: its walls and its things, made for this page from nothing but numbers (`tools/home`), and small pictures of them, taken from the page itself | CC BY 4.0, Agent Office contributors |
 | `assets/light` | the light of the Tower, worked out from the Tower itself by `tools/office-bake.sh` | CC BY 4.0, Agent Office contributors |
 | `assets/skin/oak.webp`, `assets/skin/oak-bump.webp` | [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01) by Jenelle van Heerden, Poly Haven | CC0 1.0 |
 | `assets/skin/plaster.webp`, `assets/skin/plaster-bump.webp` | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) by Amal Kumar, Poly Haven | CC0 1.0 |

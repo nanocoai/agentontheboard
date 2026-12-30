@@ -3,12 +3,12 @@
 // Errors are { error: { code, message } } as on the board; /api/league answers as the server's other routes.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { boardViewer, hostRefusal, API_PER_MINUTE, type BoardDeps } from '../board/api.ts';
+import { boardViewer, errorCode, hostRefusal, retryAfter, API_PER_MINUTE, type BoardDeps } from '../board/api.ts';
 import { BoardError } from '../board/board.ts';
 import { isAgentToken } from '../board/tokens.ts';
 import { forgetOwner } from '../board/agent-ids.ts';
 import { AuthError } from '../auth.ts';
-import { HttpError, readBody, sendJson, clientIp, rateKey } from '../web.ts';
+import { HttpError, readBody, sendJson, sendPieces, inPieces, clientIp, rateKey } from '../web.ts';
 import { log } from '../log.ts';
 import { activityOn, UPLOAD_DAYS, type DayInput, type Session } from './activity.ts';
 import { addDays, isDate, kindOf, KIND_WORD } from './sport.ts';
@@ -38,7 +38,7 @@ export async function worldRoutes(d: BoardDeps, req: IncomingMessage, res: Serve
     if (e instanceof BoardError) fail(e.status, e.code, e.message, e.status === 429 ? { 'retry-after': String(e.retry ?? 30) } : {});
     // a full world's refusal is forbidden here, with its words (the error codes are the board's)
     else if (e instanceof AuthError) fail(e.status, e.status === 401 ? 'unauthorized' : 'forbidden', e.message, e.status === 401 ? { 'www-authenticate': 'Bearer realm="agent-office"' } : {});
-    else if (e instanceof HttpError) fail(e.status, e.status === 413 ? 'too_large' : 'invalid', e.message);
+    else if (e instanceof HttpError) fail(e.status, errorCode(e), e.message, retryAfter(e));
     else throw e;
   }
   return true;
@@ -78,7 +78,7 @@ async function activity(d: BoardDeps, req: IncomingMessage, res: ServerResponse,
     o.store.whenDurable(() => log.info('activity deleted', { person: me })); // ids only: how many days a person had is theirs
     return sendJson(res, 200, { deleted: { days, photos } });
   }
-  const days = upload(await jsonBody(req, ACTIVITY_BODY));
+  const days = upload(await jsonBody(d, me, req, ACTIVITY_BODY));
   const r = A.save(me, 'health_connect', days);
   const summary = A.summary(me);
   sendJson(res, 200, { ...r, summary: { ...summary, xp_today: summary.today.xp } });
@@ -119,11 +119,11 @@ export function upload(b: Record<string, unknown>): DayInput[] {
   });
 }
 
-async function jsonBody(req: IncomingMessage, max: number): Promise<Record<string, unknown>> {
+async function jsonBody(d: BoardDeps, me: string, req: IncomingMessage, max: number): Promise<Record<string, unknown>> {
   const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') throw new HttpError(415, 'Send JSON (Content-Type: application/json).');
   let v: unknown;
-  try { v = JSON.parse((await readBody(req, max)).toString('utf8')); } catch (e) { if (e instanceof HttpError) throw e.status === 413 ? new HttpError(413, 'The body is too large.') : e; throw new HttpError(400, 'The body is not JSON.'); }
+  try { v = JSON.parse((await d.body('app', me, req, max)).toString('utf8')); } catch (e) { if (e instanceof HttpError) throw e.status === 413 ? new HttpError(413, 'The body is too large.') : e; throw new HttpError(400, 'The body is not JSON.'); }
   if (!isObj(v)) throw new HttpError(400, 'The body is a JSON object.');
   return v;
 }
@@ -149,30 +149,33 @@ async function proofs(d: BoardDeps, req: IncomingMessage, res: ServerResponse, u
   const m = /^\/v0\/board\/proofs\/([A-Za-z0-9_-]{1,64})\/(image|reject)$/.exec(path);
   if (m && m[2] === 'image' && method === 'GET') {
     if (!d.board.canRead(viewer)) throw new BoardError(viewer.person ? 403 : 401, viewer.person ? 'forbidden' : 'unauthorized', viewer.person ? 'You cannot read this board.' : 'Sign in first.');
-    const img = await P.image(m[1], viewer);
-    if (img === 'forbidden') return fail(403, 'forbidden', 'Only its author, an admin, or a teammate who may approve it sees this photo.');
-    if (!img) return fail(404, 'not_found', say(o.cfg.world.theme, 'This proof has no photo.'));
-    // no-store: the app shows it while the thread is open, and no copy stays on the device (an app in a browser gets it
-    // through the browser's cache)
-    res.writeHead(200, { 'content-type': img.type, 'content-length': img.body.length, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
-    res.end(img.body);
+    const place = await d.out(viewer.person || rateKey(clientIp(req, o.cfg.server)));
+    try {
+      const img = await P.image(m[1], viewer);
+      if (img === 'forbidden') return fail(403, 'forbidden', 'Only its author, an admin, or a teammate who may approve it sees this photo.');
+      if (!img) return fail(404, 'not_found', say(o.cfg.world.theme, 'This proof has no photo.'));
+      await sendPhoto(d, res, img);
+    } finally { place(); }
     return;
   }
   if (m && m[2] === 'reject' && method === 'POST') { sendJson(res, 200, P.reject(d.board, c, m[1])); return; }
   fail(m ? 405 : 404, m ? 'method_not_allowed' : 'not_found', m ? 'Use GET for the photo and POST to reject.' : 'No such proof endpoint.');
 }
 
+/** A proof's photo as the answer. no-store: the app shows it while the thread is open, and no copy stays on the device (an
+ *  app in a browser gets it through the browser's cache). */
+export function sendPhoto(d: BoardDeps, res: ServerResponse, img: { body: Buffer; type: string }): Promise<void> {
+  res.writeHead(200, { 'content-type': img.type, 'content-length': img.body.length, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" });
+  return (d.office.runtime.sendPieces ?? sendPieces)(res, inPieces(img.body));
+}
+
 /** A proof post's body: at most PROOF_BODY bytes in at most `ms` (a post that is too slow ends: it holds memory and
  *  its sender's turn). A declared length over the limit is refused before anything is read. */
-export function readUpload(req: IncomingMessage, ms = UPLOAD_MS): Promise<Buffer> {
-  if (Number(req.headers['content-length']) > PROOF_BODY) return Promise.reject(new HttpError(413, 'The post is larger than 7 MB.'));
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { reject(new HttpError(408, 'The post took too long to arrive.')); req.destroy(); }, ms);
-    readBody(req, PROOF_BODY).then(
-      (b) => { clearTimeout(timer); resolve(b); },
-      (e) => { clearTimeout(timer); reject(e instanceof HttpError && e.status === 413 ? new HttpError(413, 'The post is larger than 7 MB.') : e); },
-    );
-  });
+export async function readUpload(req: IncomingMessage, ms = UPLOAD_MS): Promise<Buffer> {
+  try { return await readBody(req, PROOF_BODY, { ms }); } catch (e) {
+    const why = e instanceof HttpError ? { 413: 'The post is larger than 7 MB.', 408: 'The post took too long to arrive.' }[e.status] : null;
+    throw why ? new HttpError((e as HttpError).status, why) : e;
+  }
 }
 /** The start of a post that is not kept whole (at most `max` bytes), for what was typed in it: the board page's form has
  *  the photo last. The rest is read and dropped before the answer, for at most `ms`: a browser shows the answer only once

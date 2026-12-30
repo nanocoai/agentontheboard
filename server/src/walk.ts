@@ -13,7 +13,7 @@ import { featureOn } from './feed.ts';
 import { send } from './kickoff.ts';
 
 /** Where somebody is (f: the floor; p: metres, and the turn in radians) and what they do; `n` says which thing, `to` with
- *  whom, `v` how something is thrown. */
+ *  whom, `v` how something is thrown. In a room of somebody's own (homes.ts) f is -1, and `to` says whose room it is. */
 export interface Step { f: number; p: number[]; do: string; n?: number; to?: string; v?: number[] }
 /** What the hub keeps for a socket that said on: its last step and when it came (0: before a hibernation; -1: none yet);
  *  when a step of somebody who only moved on last went to the people on their floor (`near`) and on the others (`far`). */
@@ -21,15 +21,18 @@ export interface Walker { step: Step | null; at: number; near: number; far: numb
 export interface Peer { readonly sock: Sock; readonly viewer: Viewer; walker: Walker | null }
 
 /** What somebody may do. On the way: TRAVELS; at rest: RESTS. */
-const DOES: ReadonlySet<string> = new Set(['stand', 'walk', 'run', 'sit', 'wave', 'dance', 'laugh', 'ride', 'slide', 'float', 'throw', 'catch', 'smack', 'point', 'sleep']);
+const DOES: ReadonlySet<string> = new Set(['stand', 'walk', 'run', 'sit', 'wave', 'dance', 'laugh', 'ride', 'slide', 'float', 'throw', 'catch', 'smack', 'poke', 'point', 'sleep']);
 const TRAVELS: ReadonlySet<string> = new Set(['walk', 'run', 'ride', 'slide', 'float']);
 const RESTS: ReadonlySet<string> = new Set(['stand', 'sit', 'sleep']);
 /** The limits of a step's numbers: floors, metres to the sides and up (an office may have 400 floors), `n`, and `v`. */
 const LIMITS = { floor: [-2, 400], side: [-200, 200], up: [-50, 2000], n: [0, 9999], throw: [-100, 100] } as const;
 /** Up to so many sockets everybody gets every step. In a bigger crowd, about so many messages a second at most carry the
- *  steps of people who only move on: to people on the same floor, and to those on the others (there also at most one a
+ *  steps of people who only move on: to people in the same place (a floor, or somebody's room), and to those in the others (there also at most one a
  *  second from each). A step goes to everybody else, so a crowd costs the square of its size. */
 const CROWD = 24, NEAR_PER_SECOND = 10_000, FAR_PER_SECOND = 5000, FAR_MS = 1000;
+
+/** Whether somebody with this last step is where `s` is. */
+const together = (last: Step | null, s: Step): boolean => last?.f === s.f && (s.f >= 0 || last.to === s.to);
 
 type Doc = Record<string, unknown>;
 const within = (v: unknown, [least, most]: readonly [number, number]): v is number => typeof v === 'number' && v >= least && v <= most;
@@ -122,7 +125,7 @@ export class Walk {
     let near = true, far = true;
     if (moves && all > CROWD) {
       let here = 0;
-      for (const x of this.peers) if (x.walker!.step?.f === s.f) here++;
+      for (const x of this.peers) if (together(x.walker!.step, s)) here++;
       near = now - w.near >= (all * here * 1000) / NEAR_PER_SECOND;
       far = now - w.far >= Math.max(FAR_MS, (all * (all - here) * 1000) / FAR_PER_SECOND);
     }
@@ -132,7 +135,7 @@ export class Walk {
     if (far) w.far = now;
     if (!near && !far) return;
     const text = message(c.viewer.person!, s);
-    for (const x of this.peers) if (x !== c && (x.walker!.step?.f === s.f ? near : far)) send(x, text, moves);
+    for (const x of this.peers) if (x !== c && (together(x.walker!.step, s) ? near : far)) send(x, text, moves);
   }
 
   /** The socket on which a person moved last. */

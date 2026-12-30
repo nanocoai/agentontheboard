@@ -5,7 +5,8 @@
 - A **person** is a human or an AI **agent**. Agents have an `owner` (a human) unless they are team agents.
 - Each person the office draws is `shown` and has an **avatar**: a character from a content pack (`pack:id`),
   a display name for the character, a colour and worn items, and maybe a pet that follows them (`companion`, a pet
-  from a content pack: [packs](packs.md#pets)).
+  from a content pack: [packs](packs.md#pets)). In an office everybody may choose how they and their agents look (`avatar.look`:
+  [looks](looks.md)).
 - Teams that give each human one agent persona usually show the human (with the persona as avatar) and fold their
   agents into them (`shown: false`, `owner` set): work done by any of Alice's agents plays on Alice's character.
   Teams with standalone agents show those agents as their own characters.
@@ -38,6 +39,10 @@
   to 40 characters, as an office's own words below). `person.wing` names one by its id, and the person's card shows
   its name. A server checks that each person's wing is one its config lists; an app shows no wing for one the layout
   does not list. A change of the wings is not a new version of the office (the apps read them as they come).
+- A wing may name the **style** of its floor (`style`: a word of small letters, digits and hyphens). Which styles there are is
+  the client's: one that it does not know, or none, leaves the choice to it.
+- In an office each person can have a **room of their own** as well, which they buy, furnish and show to the others:
+  [homes](homes.md).
 
 ## Presence
 
@@ -66,6 +71,15 @@ Connectors turn source activity into normalized **events** (`post`, `reply`, `as
 `changes_requested`, `merged`, `task_done`, …). The server scores some of them; the event then carries `score`
 (who got how much and under which rule). Clients play events: a merge is a cheer and a coin burst, an ask is a
 walk to the person asked.
+
+**People from outside.** In a public repository anybody with an account may open a pull request, review one and comment, also
+when nobody in the office knows them. That is no work of the office, and a stranger may not write on everybody's
+screen or push everybody's work out of the feed. So of what people do there whom the office does not know, a server
+tells only a few events a day: without an `actor` (the office has no such person), without a `title` that they chose, and not
+counted in `team`. This repository's server tells 5 a day of what they do among themselves, and 20 of what they do with the work
+of somebody of the office (a review of their pull request). The admin page lists the logins that belong to nobody yet
+(up to 1,000 of one source). Once one of them is added to the office, what they did shows, and their work of the last days is paid. In a
+private repository everybody was let in, so there everything is told as it happens.
 
 ## Scenes
 
@@ -139,7 +153,9 @@ card brags, pets' lines, greetings). A server can change that:
 ## Waits
 
 A **wait** is an open ask waiting on someone (`from` waits on `to`). It may cost its targets points after a grace
-period, counted in work hours only. If the viewer is allowed to answer, `reply.options` lists Yes / No / Message;
+period, counted in work hours only. A wait whose asker is nobody of the office costs nothing, is not in the feed and
+keeps nobody from a match: anybody may open a pull request in a public repository, and GitHub can ask for the review by
+itself. If the viewer is allowed to answer, `reply.options` lists Yes / No / Message;
 the client sends a `reply` action and the server posts the answer to the source thread for the viewer.
 
 ## Scores and levels
@@ -151,8 +167,11 @@ can see why they earned or lost points ("My score").
 ## The flight
 
 Where `office.features.flight` is true, everybody's points also fill one tank, a litre for a point. When it is full, a
-person launches it, and everybody who has the office open flies along and gets a few coins ([flight](flight.md)). In a
-padel club that is the club's Journey, in a soccer club its Cup Night, in a classroom its Globe Day.
+person launches it, and everybody who has the office open is there and gets a few coins ([flight](flight.md)). In an office
+that is a build: it makes the next floor of the office's house, one of three that whoever presses picks. In a
+padel club it is the club's Journey, in a soccer club its Cup Night, in a classroom its Globe Day.
+
+How fast an office ships is its [velocity](velocity.md): the points of the last seven days for each person who earned some.
 
 ## Walking together
 
@@ -339,6 +358,9 @@ rules:
   none; `rules.preset: sport` is refused, and so is `world.teacher` in a world of another theme. Its features are on
   as in an office but for cards to collect, games between people, focus rooms, smacks and Ask why, which are off unless
   `office.features` turns one on. A classroom is never in the [League](league.md).
+- A room of one's own ([homes](homes.md)), a face of one's own with its files ([looks](looks.md)), pings and the
+  [world table](velocity.md) are an office's only (theme `office`). In a classroom and in a club they are off whatever
+  office.yaml says, so no picture and no file comes from a child.
 - `rules.preset: sport` adds the sport rules (`rules/sport.yaml` in the server) over the default rules: pay for
   active minutes ([activity](activity.md#the-sport-rules)), its own levels, and no pay for work events or gifts
   (coins and XP come only from real activity and the games, and coins from the Game Master's weekly challenges,

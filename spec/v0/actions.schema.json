@@ -12,7 +12,7 @@
         "spec": { "const": "agent-office-feed/0.1" },
         "id": { "type": "string", "minLength": 8, "maxLength": 100, "description": "Client-chosen idempotency key. The same id is applied at most once." },
         "type": {
-          "enum": ["buy", "buy_squishy", "open_squishy", "dip_squishy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "message", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why", "practice", "play_now", "launch", "set_task", "remove_task", "send_task", "check_task"]
+          "enum": ["buy", "buy_squishy", "open_squishy", "dip_squishy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "message", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why", "practice", "play_now", "launch", "set_task", "remove_task", "send_task", "check_task", "buy_home", "arrange", "star", "ping", "look"]
         }
       },
       "allOf": [
@@ -36,12 +36,58 @@
         { "if": { "properties": { "type": { "const": "remove_task" } } }, "then": { "required": ["task"], "properties": { "task": { "type": "string", "maxLength": 64 } } } },
         { "if": { "properties": { "type": { "const": "send_task" } } }, "then": { "required": ["task"], "properties": { "task": { "type": "string", "maxLength": 64 }, "done": { "type": "boolean", "description": "Default true. false takes it back." }, "text": { "type": "string", "maxLength": 200, "description": "A line for the teacher. Nobody else sees it." } } } },
         { "if": { "properties": { "type": { "const": "check_task" } } }, "then": { "required": ["hand", "done"], "properties": { "hand": { "type": "string", "maxLength": 200, "description": "The id of what a child handed in (the feed's tasks.waiting)." }, "done": { "type": "boolean", "description": "true: it is done, and gives its stars. false: one more try." } } } },
+        {
+          "if": { "properties": { "type": { "const": "look" } } },
+          "then": {
+            "required": ["look"],
+            "description": "How somebody looks (docs/looks.md): the viewer, an agent of theirs, and for an admin everybody.",
+            "properties": {
+              "person": { "type": "string", "maxLength": 100, "description": "Absent: the viewer." },
+              "look": { "oneOf": [{ "type": "object", "maxProperties": 20 }, { "type": "null" }], "description": "The whole look, never a part, as the feed's avatar.look (feed.schema.json, look). null, or an empty one: back to the one the office gave." }
+            }
+          }
+        },
+        { "if": { "properties": { "type": { "const": "buy_home" } } }, "then": { "required": ["size"], "description": "Moves into a room of one's own, or on to a bigger one for the difference (docs/homes.md).", "properties": { "size": { "type": "string", "maxLength": 64, "description": "One of shop.homes.sizes." } } } },
+        {
+          "if": { "properties": { "type": { "const": "arrange" } } },
+          "then": {
+            "required": ["home"],
+            "description": "The viewer's own room, the whole of it as it is now, never a part (docs/homes.md). At most one a second while somebody moves things around.",
+            "properties": {
+              "home": {
+                "type": "object",
+                "required": ["wall", "floor", "readme", "things"],
+                "properties": {
+                  "wall": { "type": "string", "maxLength": 64 },
+                  "floor": { "type": "string", "maxLength": 64 },
+                  "readme": { "type": "string", "maxLength": 140, "description": "The line on the doormat. Empty: the office's own." },
+                  "things": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "description": "At most as many as the room's size holds.",
+                    "items": {
+                      "type": "array",
+                      "description": "[thing, x, z, turn], as in the feed's homes.",
+                      "prefixItems": [{ "type": "string", "maxLength": 64 }, { "type": "integer", "minimum": 0, "maximum": 160 }, { "type": "integer", "minimum": 0, "maximum": 160 }, { "type": "integer", "minimum": 0, "maximum": 7 }],
+                      "minItems": 4,
+                      "maxItems": 4
+                    }
+                  },
+                  "from": { "type": "string", "maxLength": 200, "description": "The person whose room this is a fork of. Absent: as it was." }
+                }
+              }
+            }
+          }
+        },
+        { "if": { "properties": { "type": { "const": "star" } } }, "then": { "required": ["person", "on"], "description": "A star for somebody's room, one for each person and room; on false takes it back.", "properties": { "person": { "type": "string", "maxLength": 200 }, "on": { "type": "boolean" } } } },
         { "if": { "properties": { "type": { "const": "wear" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" }, "slot": { "type": "string" } } } },
         { "if": { "properties": { "type": { "const": "unwear" } } }, "then": { "required": ["slot"], "properties": { "slot": { "type": "string" } } } },
         { "if": { "properties": { "type": { "enum": ["show", "hide"] } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" } } } },
         { "if": { "properties": { "type": { "const": "donate" } } }, "then": { "required": ["upgrade", "coins"], "properties": { "upgrade": { "type": "string" }, "coins": { "type": "integer", "minimum": 1 } } } },
         { "if": { "properties": { "type": { "const": "rent_room" } } }, "then": { "required": ["room"], "properties": { "room": { "type": "string" }, "days": { "type": "integer", "minimum": 1 } } } },
         { "if": { "properties": { "type": { "const": "hello" } } }, "then": { "required": ["person"], "properties": { "person": { "type": "string" }, "coins": { "type": "integer", "minimum": 0 } } } },
+        { "if": { "properties": { "type": { "const": "launch" } } }, "then": { "description": "Presses the button of the flight (docs/flight.md). In an office it is a build, and hall is the floor it makes: one of the feed's flight.choices. Absent: the first of them.", "properties": { "hall": { "type": "string", "minLength": 1, "maxLength": 64 } } } },
+        { "if": { "properties": { "type": { "const": "ping" } } }, "then": { "required": ["person", "wait"], "description": "A gentle ping: the viewer taps the shoulder of a person they wait for (docs/transport.md, Pings). wait: the id of an open wait of theirs on that person. Once in two hours for each.", "properties": { "person": { "type": "string", "minLength": 1, "maxLength": 200 }, "wait": { "type": "string", "minLength": 1, "maxLength": 200 } } } },
         { "if": { "properties": { "type": { "const": "clap" } } }, "then": { "properties": { "person": { "type": "string" }, "event": { "type": "string" } } } },
         {
           "if": { "properties": { "type": { "const": "reply" } } },

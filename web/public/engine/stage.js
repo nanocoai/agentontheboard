@@ -2,7 +2,7 @@
 import * as T from 'three/webgpu'
 import { Hands } from './hands.js'
 import { Light } from './light.js'
-import { arrived, ask, phone } from './load.js'
+import { arrived, ask, phone, webgl } from './load.js'
 import { Picture } from './picture.js'
 import { Beat } from './steady.js'
 const $ = id => document.getElementById(id)
@@ -37,7 +37,7 @@ const painted = () => new Promise(done => {
 export class Stage {
   constructor(demo) { Object.assign(this, { demo, phone, time: 0 }); this.world = { view: new View() }; this.view = this.world.view; this.camera = this.world.camera = this.view.camera; this.scene = this.world.scene = new T.Scene() }
   async open() {
-    if (!navigator.gpu && !ask.has('gl')) this.note = 'This browser has no WebGPU, so it uses WebGL 2.'
+    if (!navigator.gpu && !webgl) this.note = 'This browser has no WebGPU, so it uses WebGL 2.'
     const canvas = $('view'), picture = this.picture = new Picture(canvas), { renderer } = picture, waiting = new Waiting()
     renderer.onDeviceLost = info => { renderer._onDeviceLost(info); this.demo.gone?.(this) }
     await painted(); performance.mark('seen')

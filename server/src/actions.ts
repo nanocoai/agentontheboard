@@ -15,6 +15,7 @@ import { friendlyGame } from './shop-themes.ts';
 import { settleChallenge } from './challenges.ts';
 import { DIP_PRICES, SQUISHY_COUNT, SQUISHY_PRICE, shelfFor, shelfKey, unseal } from './squishies.ts';
 import { TASK_LIMITS, type Repeat } from './class-tasks.ts';
+import { HOME_ACTIONS, TENTH } from './homes.ts';
 
 type Req = Record<string, unknown> & { spec: string; id: string; type: string };
 export interface ActionResult { spec: string; id: string; ok: boolean; duplicate?: boolean; error?: { code: string; message?: string }; coins?: number; cursor?: string }
@@ -31,7 +32,8 @@ const refuse = (code: string, message: string): never => { throw new Refuse(code
  *  so: apps from before the clubs' page would offer to "use" one, and their own padel takes the best one somebody owns. */
 const wornIn = (it: CatalogItem): string | undefined => it.slot ?? (it.play ? 'racket' : undefined);
 
-interface Done { sections: Section[]; events?: StoredEvent[]; coinsChanged?: boolean }
+/** `rooms`: whose rooms of their own changed (Office.changed). */
+interface Done { sections: Section[]; events?: StoredEvent[]; coinsChanged?: boolean; rooms?: string[] }
 
 export function validateRequest(req: unknown): string[] {
   if (!req || typeof req !== 'object' || !('type' in req) || 'ok' in req) return ['not an action request'];
@@ -42,6 +44,8 @@ export class Actions {
   private o: Office;
   private lastClap = new Map<string, number>();
   private replyTimes = new Map<string, number[]>();
+  /** When the old answers to `arrange` were last removed. */
+  private forgotAt = 0;
   /** Actions being applied right now (a reply waits for its source), by id: a retry meanwhile gets the same result. */
   private running = new Map<string, { person: string | null; result: Promise<ActionResult> }>();
   constructor(office: Office) { this.o = office; }
@@ -75,13 +79,14 @@ export class Actions {
     if (feature && !featureOn(this.o, feature)) return { ...base, ok: false, error: { code: 'forbidden', message: 'This office turned that off.' } };
     if (!this.o.ids.people.has(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'You are not in this office.' } };
     if (SPEND_ACTIONS.has(req.type) && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'Agents watch the office; only people spend coins.' } };
-    if (req.type === 'launch' && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'Agents watch the office; only people fly.' } };
+    if (HOME_ACTIONS.includes(req.type) && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'Agents watch the office; only people have rooms of their own.' } };
+    if (req.type === 'launch' && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: this.o.cfg.world.theme === 'office' ? 'Agents fill the bar; only people press Build.' : 'Agents watch the office; only people fly.' } };
     const person = viewer.person;
     /** The result of an applied action, with its feed change, kept under its id. */
     const finish = (done: Done): ActionResult => {
       const r: ActionResult = { ...base, ok: true };
       if (done.coinsChanged) r.coins = this.coinsOf(person);
-      this.o.changed(done.sections, done.events || []);
+      this.o.changed(done.sections, done.events || [], done.rooms);
       r.cursor = this.o.cursor();
       this.o.store.putAction(base.id, person, req.type, iso(this.o.now()), redactReq(req), r);
       return r;
@@ -205,7 +210,8 @@ export class Actions {
         return { sections: ['tasks'] };
       }
       case 'buy': {
-        const it = this.item(r.item);
+        // furniture for a room of one's own is bought like everything else; nobody hears of every chair
+        const thing = o.homes.on() ? o.homes.thing(r.item) : undefined, it = thing ?? this.item(r.item);
         if (it.free || this.owns(me, it.id)) refuse('already_owned', 'You already have this.');
         if (it.only_for && !it.only_for.includes(me)) refuse('forbidden', `Only ${it.only_for.map((p) => this.name(p)).join(', ')} can buy this.`);
         if (it.requires && it.requires.some((x) => !this.owns(me, x))) refuse('locked', 'You need another item first.');
@@ -213,9 +219,42 @@ export class Actions {
         this.need(me, it.price);
         S.run('INSERT INTO inventory (person, item, at, paid, via) VALUES (?,?,?,?,?)', me, it.id, iso(now), it.price, 'shop');
         S.appendLedger({ id: `spend:buy:${me}:${it.id}`, person: me, at: iso(now), rule: 'buy', kind: 'spend', xp: 0, coins: -it.price, text: `Bought ${nameIn(it.name)}`, group_key: null, meta: { item: it.id } });
+        if (thing) return { sections: ['shop', 'scores'], coinsChanged: true };
         const slot = wornIn(it);
         if (slot && (it.auto_wear || !S.get('SELECT 1 FROM worn WHERE person = ? AND slot = ?', me, slot))) S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, slot, it.id);
         return { sections: ['shop', 'scores', 'people'], events: this.gameEvent('purchase', me, `buy:${me}:${it.id}`, `${this.name(me)} bought ${nameIn(it.name)}`, { subject: { kind: 'other', ref: it.id, title: it.name } }), coinsChanged: true };
+      }
+      case 'buy_home': {
+        const deal = o.homes.price(me, r.size, this.levelOf(me));
+        if ('refused' in deal) return refuse(...deal.refused);
+        const { size, price, had } = deal;
+        this.need(me, price);
+        o.homes.move(me, size, now);
+        S.appendLedger({ id: `spend:home:${me}:${size.id}`, person: me, at: iso(now), rule: 'buy_home', kind: 'spend', xp: 0, coins: -price, text: size.name, group_key: null, meta: { size: size.id } });
+        return { sections: ['scores'], rooms: [me], coinsChanged: true, events: this.gameEvent('home', me, `home:${me}:${size.id}`, `${this.name(me)} ${had ? 'scaled up to' : 'moved into'} ${nameIn(size.name)}`, { subject: { kind: 'other', ref: size.id, title: size.name } }) };
+      }
+      case 'arrange': {
+        const done = o.homes.arrange(me, r.home as Record<string, unknown>, this.levelOf(me), (item) => this.owns(me, item), now);
+        if ('refused' in done) return refuse(...done.refused);
+        // a room comes again and again while somebody furnishes it: an answer of an hour ago is asked for by nobody
+        if (now - this.forgotAt >= HOUR) { this.forgotAt = now; S.run("DELETE FROM actions WHERE type = 'arrange' AND at <= ?", iso(now - HOUR)); }
+        return { sections: [], rooms: done.rooms };
+      }
+      case 'star': {
+        const to = String(r.person), done = o.homes.star(me, to, r.on === true, now);
+        if ('refused' in done) return refuse(...done.refused);
+        // the tenth star is news, once: whoever takes one back and gives it again tells nobody
+        return { sections: [], rooms: done.rooms, events: done.tenth ? this.gameEvent('home', to, `home:${to}:stars`, `${this.name(to)}'s room has ${TENTH} stars`, { subject: { kind: 'other', ref: 'stars' } }) : [] };
+      }
+      case 'look': {
+        const p = String(r.person ?? me);
+        if (!o.ids.people.has(p)) refuse('not_found', 'There is no such person here.');
+        if (!o.looks.may(me, admin, p)) refuse('forbidden', `Only ${o.ids.people.get(p)?.owner ? 'the owner of ' : ''}${this.name(p)} or an admin can change this look.`);
+        const look = r.look === null ? null : o.looks.read(r.look);
+        if (look && 'refused' in look) return refuse(...look.refused);
+        const done = o.looks.put(p, look, me, now);
+        if (typeof done === 'object') return refuse(...done.refused);
+        return { sections: done ? ['people'] : [] };
       }
       case 'wear': {
         const it = this.item(r.item), slot = wornIn(it);
@@ -398,9 +437,14 @@ export class Actions {
       case 'launch': {
         // in a class the teacher rings the bell, when the class is together: no child misses it because another was first
         if (cfg.world.theme === 'school' && !o.tasks.teaches(me, admin)) refuse('forbidden', 'Your teacher rings the bell.');
-        const f = o.flight.launch(me, now);
-        if (f.refused) refuse('locked', f.refused);
+        const f = o.flight.launch(me, now, r.hall as string | undefined);
+        if (f.refused) refuse(f.code ?? 'locked', f.refused);
         return { sections: f.pressed ? ['flight'] : [] };
+      }
+      case 'ping': {
+        const done = o.pings.ping(me, String(r.person), String(r.wait), now);
+        if ('refused' in done) return refuse(...done.refused);
+        return { sections: ['waits'] };
       }
       case 'buy_collectible': {
         const C = cfg.shop.collectibles;
@@ -449,9 +493,9 @@ export class Actions {
     return { sections: ['matches', 'scores'], coinsChanged: true };
   }
 
-  /** Open waits on a person (the clean-desk rule for matches). */
+  /** Open waits on a person (the clean-desk rule for matches). A stranger's keeps nobody from a match. */
   private waitsOn(p: string): number {
-    return this.o.openWaits().filter((w) => !w.data?.exempt && this.o.waitTargets(w).includes(p)).length;
+    return this.o.openWaits().filter((w) => w.from && !w.data?.exempt && this.o.waitTargets(w).includes(p)).length;
   }
 
   /** Owners of enough cards get a focus room for good: the room they rent, a free room, or the next one that frees
@@ -491,9 +535,9 @@ export class Actions {
   }
 }
 
-/** Requests are kept for idempotency; free text is not needed there. */
+/** Requests are kept for idempotency; free text is not needed there, nor a whole room each time a chair moves, nor a face. */
 function redactReq(r: Req): Record<string, unknown> {
-  const { text: _t, ...rest } = r;
+  const { text: _t, home: _h, look: _l, ...rest } = r;
   return rest;
 }
 

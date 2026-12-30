@@ -3,11 +3,24 @@
 // screens can show. One big picture for all (prints.sh makes assets/house/prints.webp of it). What differs from floor to floor
 // (its name, its week, its rugs) the page writes and weaves by itself: public/house/texts.js, rug.js.
 const { floor, max, min, round, sin, PI } = Math
-export const WIDE = 2048, HIGH = 1664
+export const WIDE = 2048, HIGH = 2048
+// the labels of the rooms: [first line, second line, paper, ink]. Each has a place of 339 by 92 points under the pictures
+export const LABELS = {
+  cookies: ['Accept all', 'cookies', '#efe6d2', '#5a3a26'], legacy: ['Legacy.', 'Rake around it.', '#4b3a2c', '#f0e4cc'], backlog: ['Backlog', '', '#6a4b34', '#f3e7cf'], waterfall: ['Waterfall', '(we moved on)', '#4b3a2c', '#f0e4cc'],
+  days: ['Days since the last', '“quick question”: 0', '#f4efe2', '#27405a'], helpdesk: ['HELP DESK', '', '#f4efe2', '#b8432f'], machine: ['Works on my machine', '', '#23262a', '#f2c14e'], hotfix: ['HOTFIX', '', '#b23a2a', '#fff3e2'],
+  seed: ['Seed funding', '', '#7a5a3c', '#f6ecd4'], organic: ['Organic growth', '', '#3f5f43', '#f1ead2'], touch: ['DO NOT TOUCH.', 'IT WORKS.', '#f0c648', '#241f18'], cloud: ['CLOUD', '(on premises)', '#e9e2d0', '#33463f'],
+  ursa: ['Ursa Major, Ursa Minor,', 'Ursa Patch', '#1b2444', '#e9c982'], semicolon: ['The Lost Semicolon', '(3 hours away)', '#1b2444', '#e9c982'], heisenbug: ['Heisenbug', 'Gone when you look.', '#f5f0e2', '#2f3b36'], feature: ['Not a bug.', 'A feature.', '#f5f0e2', '#2f3b36'],
+  offbyone: ['Off by one', 'No. 3 of 2', '#f5f0e2', '#2f3b36'], onair: ['ON AIR', '', '#a8261c', '#fff1dc'], queue: ['First in,', 'first out', '#2d2520', '#e4bf74'], password: ['The password is', 'on the other note', '#f7dd72', '#3a3428'],
+  final: ['final', '', '#efe8da', '#3a3631'], final2: ['final_2', '', '#efe8da', '#3a3631'], final3: ['final_final_OK', '', '#efe8da', '#b04a2c'], zero: ['0', '10 mm', '#f4efe2', '#22242a'],
+  // (24 of them lie at the lower edge of the picture; what comes from here on lies right of the table of the court, where there is room for six)
+  off: ['Do not turn off.', 'We do not know why.', '#f7f0df', '#a82a1c'], monolith: ['The Monolith', 'To be split next quarter', '#f5eedd', '#33262f'], micro: ['Microservices', 'One is down. Guess which.', '#f5eedd', '#33262f'], boiler: ['BOILERPLATE', '', '#d9b36c', '#3a2414'],
+  repro: ['Cannot reproduce', '', '#f5f0e2', '#2f3b36'], hotel: ['Bug Hotel', 'They never check out.', '#f5f0e2', '#2f3b36']
+}
 // name: [left, top, wide, high] in points of the big picture. screen0 to screen7: what one can see on the screens of the desks
 export const CELLS = {
   ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['screen' + i, [(i % 4) * 512, (i >> 2) * 296, 508, 292]])),
-  plaid: [0, 600, 860, 636], art1: [868, 600, 460, 611], menu: [1336, 600, 340, 426], turf: [1684, 600, 360, 705], clock: [1336, 1034, 300, 300], kanban: [0, 1244, 640, 368], score: [648, 1244, 640, 320]
+  plaid: [0, 600, 860, 636], art1: [868, 600, 460, 611], menu: [1336, 600, 340, 426], turf: [1684, 600, 360, 705], clock: [1336, 1034, 300, 300], kanban: [0, 1244, 640, 368], score: [648, 1244, 640, 320],
+  ...Object.fromEntries(Object.keys(LABELS).map((name, i) => [name, i < 24 ? [(i % 6) * 341, 1664 + floor(i / 6) * 96, 339, 92] : [1340 + (i % 2) * 341, 1344 + floor((i - 24) / 2) * 96, 339, 92]]))
 }
 // u to the right, v upwards, both 0 to 1 inside the cell
 export const uvOf = (name, u, v) => { const [x, y, w, h] = CELLS[name]; return [(x + 1 + u * (w - 2)) / WIDE, 1 - (y + 1 + (1 - v) * (h - 2)) / HIGH] }
@@ -27,6 +40,10 @@ export function paintAll() {
   inside('kanban', [800, 460], (w, h) => { c.fillStyle = '#f1ebdf'; c.fillRect(0, 0, w, h); ['#b5583a', '#d9a550', '#5f7352'].forEach((k, i) => { c.fillStyle = k; c.beginPath(); c.roundRect(40 + i * 250, 36, 90, 12, 6); c.fill(); for (let j = 0; j < 4 - (i === 1 ? 2 : i === 0 ? 1 : 0); j++) { c.fillStyle = '#ffffff'; c.shadowColor = 'rgba(80,60,30,.18)'; c.shadowBlur = 12; c.beginPath(); c.roundRect(40 + i * 250, 74 + j * 92, 215, 76, 12); c.fill(); c.shadowBlur = 0; c.fillStyle = 'rgba(74,66,56,.55)'; c.fillRect(58 + i * 250, 94 + j * 92, 120, 9); c.fillStyle = 'rgba(74,66,56,.25)'; c.fillRect(58 + i * 250, 116 + j * 92, 160, 8) } }) })
   // the table of the court: no names, no points, only the two halves and the ball
   inside('score', [640, 320], (w, h) => { c.fillStyle = '#12233a'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(238,242,244,.75)'; c.lineWidth = 5; c.strokeRect(60, 54, w - 120, h - 108); c.beginPath(); c.moveTo(w / 2, 36); c.lineTo(w / 2, h - 36); c.moveTo(190, 54); c.lineTo(190, h - 54); c.moveTo(w - 190, 54); c.lineTo(w - 190, h - 54); c.moveTo(190, h / 2); c.lineTo(w - 190, h / 2); c.stroke(); c.fillStyle = '#d8e27a'; c.beginPath(); c.arc(428, 118, 17, 0, 7); c.fill(); c.strokeStyle = 'rgba(216,226,122,.45)'; c.lineWidth = 4; c.setLineDash([10, 12]); c.beginPath(); c.moveTo(152, 236); c.quadraticCurveTo(300, 60, 414, 114); c.stroke(); c.setLineDash([]) })
+  for (const [name, [a, b, paper, ink]] of Object.entries(LABELS)) inside(name, [678, 184], (w, h) => {
+    c.fillStyle = paper; c.fillRect(0, 0, w, h); c.textAlign = 'center'; const hand = ['password', 'final', 'final2', 'final3'].includes(name) ? '"Marker Felt", "Bradley Hand", cursive' : undefined
+    const line = (t, y, px, weight) => { font(px, weight, hand); const k = min(1, (w - 60) / c.measureText(t).width); text(t, w / 2, y, ink, px * k, weight, hand) }; if (name === 'zero') { text(a, 105, 156, ink, 180, 700); text(b, 440, 130, ink, 108, 700) } /* two in one: left and right of 0.3 */ else if (b) { line(a, 84, 72, 700); line(b, 150, 54, 500) } else line(a, 130, 108, 700)
+  })
   // ---- screens, calm ones. Shapes only: nobody's work is shown
   const code = ['#d9a550', '#9db38a', '#dfd6c6', '#c98468', '#8fb0b5'], card = (x, y, w, h, r = 12) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill() }
   inside('screen0', [800, 460], (w, h) => { c.fillStyle = '#1f2429'; c.fillRect(0, 0, w, h); c.fillStyle = '#272d33'; c.fillRect(0, 0, 150, h); for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(223,214,198,.28)'; c.fillRect(24, 40 + i * 32, 50 + rnd() * 60, 8) } for (let i = 0; i < 15; i++) { let x = 190 + [0, 1, 2, 2, 1, 1, 2, 3, 3, 2, 1, 0, 0, 1, 1][i] * 34; for (let n = 0; n < 2 + rnd() * 3; n++) { const l = 30 + rnd() * 110; c.fillStyle = code[floor(rnd() * 5)]; c.beginPath(); c.roundRect(x, 34 + i * 28, l, 10, 5); c.fill(); x += l + 14 } } })

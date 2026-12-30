@@ -203,8 +203,7 @@ export class RulesEngine {
     const start = this.rules.season.start ? ms(this.rules.season.start) : -Infinity;
     const since = Math.max(ms(w.since), start);
     const end = w.state === 'open' ? now : Math.min(now, ms(w.closed_at || iso(now)));
-    const free = this.penaltyFree(w, now);
-    const steps = free ? [] : this.penaltySteps(w, targets, now);
+    const steps = !w.from || this.penaltyFree(w, now) ? [] : this.penaltySteps(w, targets, now);
     return {
       now: steps.reduce((n, s) => n + s.points, 0),
       cap: targets >= W.shared_from ? W.cap_shared : W.cap,
@@ -256,7 +255,9 @@ export class RulesEngine {
           if (p === fromP) continue;
           const steps = free ? [] : this.penaltySteps(w, targets.length, now);
           for (const s of steps) {
-            if (s.at < opening) continue;
+            // a stranger's wait costs nobody anything: in a public repository anybody may open a pull request, and GitHub
+            // asks the owners of the code for a review by itself. Once its asker is of the office it is like any other
+            if (!fromP || s.at < opening) continue;
             const id = `penalty:${w.id}@${p}:${s.k}`;
             if (!this.store.hasLedger(id)) due.push({
               id, person: p, at: iso(s.at), rule: 'wait_penalty', kind: 'penalty', xp: -s.points, coins: 0,

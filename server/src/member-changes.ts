@@ -38,6 +38,7 @@ import type { AgentTokens } from './board/tokens.ts';
 import type { MemberHost } from './runtime.ts';
 import { identityKey } from './identity.ts';
 import { keepRemoved, ownAgain, removedOwnedBy, unremoved } from './board/agent-ids.ts';
+import { dropGithubName } from './github-names.ts';
 import { log, errMsg } from './log.ts';
 
 /** A change the provider tells: the person was removed, or is no longer an admin. */
@@ -490,6 +491,7 @@ function carryOut(o: Office, parts: { live: LiveHub; tokens: AgentTokens }, iden
       for (const x of [...agents, p]) {
         ov.people = (ov.people || []).filter((y) => y.id !== x.id);
         if (ov.identities) delete ov.identities[x.id];
+        dropGithubName(ov, x.id);
         keepRemoved(ov, x);
       }
       if (Array.isArray(ov.admins)) ov.admins = ov.admins.filter((id) => id !== person);

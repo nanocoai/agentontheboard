@@ -27,9 +27,16 @@ test('a small surface is the mean of the large one', () => {
 
 const box = web + 'public/assets/robots/', book = JSON.parse(readFileSync(box + 'club.json')), bin = readFileSync(box + 'club.bin')
 const scripts = ['public', 'clubs/public'].flatMap(d => readdirSync(web + d, { recursive: true }).filter(f => f.endsWith('.js') && !/^(?:vendor|assets)\//.test(f)).map(f => readFileSync(`${web}${d}/${f}`, 'utf8')))
+// Five smackers lie in the robots' file, so that everybody can tap at once. Every later one has a file of its own (assets/items/one),
+// which only comes when somebody in sight carries it
+const own = Object.entries(JSON.parse(readFileSync(web + 'public/assets/items/items.json')).items).filter(([, e]) => e.alone).map(([id]) => id), smackers = scripts.flatMap(s => [...s.matchAll(/^\s+'(smack-[\w-]+)': \{/gm)].map(m => m[1]))
 test('the robots\' file has exactly the things that a page takes out of it', () => {
-  const asked = new Set(scripts.flatMap(s => [...s.matchAll(/kit\.(?:thing\(|props\[)'([\w-]+)'/g), ...s.matchAll(/^\s+'(smack-[\w-]+)': \{/gm)].map(m => m[1])))
+  const asked = new Set(scripts.flatMap(s => [...s.matchAll(/kit\.(?:thing\(|props\[)'([\w-]+)'/g)].map(m => m[1])).concat(smackers.filter(id => !own.includes(id))))
   assert.deepEqual(Object.keys(book.items).sort(), [...asked].sort()); assert.deepEqual(Object.keys(KEEP).sort(), [...asked].sort())
+})
+test('a smacker that is not in it has a file of its own, and no file is there for nothing', () => {
+  for (const id of smackers) assert.ok(id in book.items !== own.includes(id), id); for (const id of own) assert.ok(existsSync(`${web}public/assets/items/one/${id}.bin`), id)
+  assert.deepEqual(readdirSync(web + 'public/assets/items/one').map(f => f.replace('.bin', '')).sort(), own.sort())
 })
 test('and no byte that nothing names', () => {
   const all = [...new Map(pieces(book).map(([l, long]) => [l[0], long]))].sort((a, b) => a[0] - b[0]); let end = 0

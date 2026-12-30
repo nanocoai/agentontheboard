@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Code Chef (season 1, #6/8): the shop's red espresso machine (rendered in 3D) on a wooden counter in front of a teal
+// Fresh Brew (season 1, #6/8): the shop's red espresso machine (rendered in 3D) on a wooden counter in front of a teal
 // tiled kitchen wall, its steam curling up into code brackets.
 export default {
-  id: 'card-06', name: 'Code Chef', kind: 'collectible', season: 1, number: 6, of: 8, rarity: 'unique', colour: '#ff6a5c', accent: '#ff6a5c', order: 6,
+  id: 'card-06', name: 'Fresh Brew', kind: 'collectible', season: 1, number: 6, of: 8, rarity: 'unique', colour: '#ff6a5c', accent: '#ff6a5c', order: 6,
   description: 'A pinch of tests, a splash of coffee, a fresh build served hot.',
   emblemItem: 'espresso', emblemView: { yaw: 22, pitch: 10, fill: 0.92 },
   art(g, A) {

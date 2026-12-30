@@ -61,11 +61,12 @@ export class Ways {
   // from one place of a room to another around the tables, without going out: along both ways out, as soon as they see each other
   across(net, a, b) { const p = net.out(...a), q = net.out(...b); for (let i = 0; i < p.length; i++) for (let j = 0; j < q.length; j++) if (net.clear(p[i], q[j])) return [...p.slice(0, i + 1), ...q.slice(0, j + 1).reverse()]; return [...p, ...q.reverse()] }
 }
-// One way, walked: step(dt) moves on, then at, turn, how ('walk' | 'fly') and place say where one is.
+// One way, walked: step(dt) moves on, then at, turn, how ('walk' | 'fly') and place say where one is. If the goal is where one already stands (two pets
+// that meet, and one of them is there), only one point is left: it stands there twice then, so whoever asks for the way finds one, without a length.
 export class Trip {
   constructor(points, hurry) {
-    const P = this.P = points.filter((p, i) => !i || hypot(p.x - points[i - 1].x, p.y - points[i - 1].y, p.z - points[i - 1].z) > 0.02), L = this.L = [0]; let walk = 0, fly = 0; for (let i = 1; i < P.length; i++) { const l = hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y, P[i].z - P[i - 1].z); L.push(L[i - 1] + l); if (P[i].how === 'fly') fly += l; else walk += l }
-    this.long = L.at(-1); this.s = 0; this.i = 1; this.at = new T.Vector3(P[0].x, P[0].y, P[0].z); this.ahead = new T.Vector3(); this.turn = null; this.v = 0; this.how = 'walk'; this.place = P[0].place; this.over = P.length < 2
+    const P = this.P = points.filter((p, i) => !i || hypot(p.x - points[i - 1].x, p.y - points[i - 1].y, p.z - points[i - 1].z) > 0.02), L = this.L = [0]; this.over = P.length < 2; while (P.length < 2) P.push({ x: 0, y: 0, z: 0, place: null, how: 'walk', ...P[0] }); let walk = 0, fly = 0; for (let i = 1; i < P.length; i++) { const l = hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y, P[i].z - P[i - 1].z); L.push(L[i - 1] + l); if (P[i].how === 'fly') fly += l; else walk += l }
+    this.long = L.at(-1); this.s = 0; this.i = 1; this.at = new T.Vector3(P[0].x, P[0].y, P[0].z); this.ahead = new T.Vector3(); this.turn = null; this.v = 0; this.how = 'walk'; this.place = P[0].place
     // a long way is run, a long flight goes fast
     this.pace = min(4.2, max(1.7, walk / 7)) * hurry; this.wing = max(6.5, fly / 3.2) * hurry
   }

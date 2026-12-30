@@ -8,6 +8,7 @@ import { FH } from './plan.js'
 import { FIRST, LOBBY, chance, hash } from './plan-feed.js'
 import { inTower, turnInTower } from './where.js'
 import { Ways } from './way.js'
+import { ownId } from '../looks/parts.js'
 const { sin, cos, atan2, hypot, abs, max, min, PI, floor, exp } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, clamp = (x, a, b) => max(a, min(b, x)), X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0)
 // what a place in a room asks for: the move, how fast, the moods that fit (people.js uses it too)
 export const DOES = { type: ['type', 1, ['focus', 'happy', 'content', 'thinking', 'neutral']], stype: ['stype', 1, ['focus', 'wonder', 'thinking']], talk: ['talk', 0.85, ['happy', 'excited', 'wonder', 'neutral']], sip: ['sip', 0.8, ['content', 'happy']], sit: ['sit', 0.7, ['content', 'happy', 'neutral']], idle: ['idle', 1, ['wonder', 'content', 'happy']], pong: ['pongready', 1.2, ['excited', 'joy']], dribble: ['dribble', 1, ['joy', 'excited']], sing: ['dance', 0.8, ['excited', 'joy']], sleep: ['idle', 0.5, ['asleep']] }
@@ -16,7 +17,9 @@ const LIKED = { kitchen: 5, library: 3, garden: 3, play: 3, meet: 2, theatre: 1.
 // what the others send while they walk about themselves, and the move that shows it
 const MOVES_ = { stand: 'idle', walk: 'walk', run: 'walk', sit: 'sit', wave: 'wave', dance: 'dance', laugh: 'cheer', ride: 'idle', slide: 'sit', float: 'airplane', throw: 'smack', catch: 'hold', smack: 'smack', point: 'talk', sleep: 'idle' }
 const SLOT = 420_000 // about how long somebody stays at one place in a break
-export const castOf = (person, casts) => { const id = String(person?.avatar?.cast ?? '').split(':').pop(), i = casts.indexOf(id); return i >= 0 && i < 6 ? i : hash(person?.id ?? '', 3) % 6 }
+// Who looks like what: the character of a pack if it is here already (looks/looks.js brings them), else one of the six: the one that a look
+// or the feed names, or one that fits the id. Before all that: a 3D model of their own, as soon as it is here (looks/own.js)
+export const castOf = (person, casts) => { const a = person?.avatar, made = a?.look?.model ? casts.indexOf(ownId(a.look.model)) : -1; if (made > 7) return made; const own = casts.indexOf(String(a?.cast ?? '')); if (own > 7) return own; const i = casts.indexOf(a?.look?.body ?? String(a?.cast ?? '').split(':').pop()); return i >= 0 && i < 6 ? i : hash(person?.id ?? '', 3) % 6 }
 export class Staff {
   constructor(people, casts) {
     const { stage } = people; Object.assign(this, { people, stage, casts, link: stage.link, tower: stage.tower, plan: stage.plan, by: new Map(), taken: new Map(), trips: new Set(), queue: [], next: 0, t: 0 }); this.ways = this.paths(); this.v = new T.Vector3(); this.q = new T.Quaternion()
@@ -32,16 +35,28 @@ export class Staff {
   free(place, i, p) { const who = this.taken.get(place.id * 64 + i); return !who || who === p }
   hold(p, place, i) { this.leave(p); const k = place.id * 64 + i; this.taken.set(k, p); p.held_ = k }
   leave(p) { if (p.held_ !== undefined) { this.taken.delete(p.held_); p.held_ = undefined } }
+  // the way ends here, wherever that is (and the place in the lift is free: house/ways.js)
+  stop(p) { p.trip?.drop?.(); p.trip = null; this.trips.delete(p) }
+  // ---- One person's mistake stops nobody else: whoever breaks is at their desk again and goes on from there
+  each(f) { for (const p of this.by.values()) try { f(p) } catch (e) { this.broke(p, e) } }
+  broke(p, e) {
+    if ((this.broken = (this.broken ?? 0) + 1) < 7) console.error('people:', p.goal?.key, p.trip?.leg ?? '', e); try { this.stop(p) } catch { p.trip = null; this.trips.delete(p) }
+    p.remote = p.visit = p.goal = p.fly = null; delete p.lean; const d = p.soul && this.desk(p.soul.id); if (!d) return; try { p.goal = { key: 'desk again', place: d.place, i: d.i, clip: p.state === 'working' ? 'type' : 'sit', speed: 0.9, mood: 'neutral' }; this.hold(p, d.place, d.i); this.put(p) } catch (e) { if (this.broken < 7) console.error('people:', e) }
+  }
   // ---- the feed changed: people come and go, and everybody looks what to do now
   sync(first = false) {
-    const { feed, by, people } = this, seen = new Set(); for (const person of feed.people) {
-      if (person.id === this.link.me) continue; seen.add(person.id); let p = by.get(person.id); const soul = { id: person.id, name: person.name, kind: person.kind, owner: person.owner ?? null, me: false, person }
-      if (!p) { if (!this.plan.seats.has(person.id)) continue; p = people.add({ cast: castOf(person, this.casts), size: 0.965 + chance(person.id, 9) * 0.07, phase: chance(person.id, 4), soul }); by.set(person.id, p); p.come = !first } p.soul = soul; p.worn = person.avatar?.worn ?? {}; p.pet_ = p.worn.pet ?? person.avatar?.companion ?? null /* the pet from the shop, else the one that belongs to the avatar */
-      const pr = feed.presence?.[person.id]; p.state = pr?.state ?? 'offline'; p.doing = pr?.task?.title ?? pr?.activity ?? ''
-    }
-    for (const [id, p] of by) if (!seen.has(id)) { this.leave(p); this.trips.delete(p); by.delete(id); people.drop(p) }
-    for (const p of by.values()) this.aim(p, first); this.stage.office?.dress()
+    const { feed, by, people } = this, seen = new Set(); for (const person of feed.people) if (person.id !== this.link.me) { seen.add(person.id); try { this.know(person, first) } catch (e) { const p = by.get(person.id); if (p) this.broke(p, e); else console.error('people:', person.id, e) } }
+    for (const [id, p] of by) if (!seen.has(id)) { this.leave(p); this.stop(p); by.delete(id); people.drop(p) }
+    this.each(p => this.aim(p, first)); this.stage.office?.dress()
   }
+  // what the feed says of one of them
+  know(person, first) {
+    const { feed, by, people } = this; let p = by.get(person.id); const soul = { id: person.id, name: person.name, kind: person.kind, owner: person.owner ?? null, me: false, person }
+    if (!p) { if (!this.plan.seats.has(person.id)) return; p = people.add({ cast: castOf(person, this.casts), size: 0.965 + chance(person.id, 9) * 0.07, phase: chance(person.id, 4), soul }); by.set(person.id, p); p.come = !first } p.soul = soul; this.dressed(p, person); p.worn = person.avatar?.worn ?? {}; p.pet_ = p.worn.pet ?? person.avatar?.companion ?? null /* the pet from the shop, else the one that belongs to the avatar */
+    const pr = feed.presence?.[person.id]; p.state = pr?.state ?? 'offline'; p.doing = pr?.task?.title ?? pr?.activity ?? ''
+  }
+  // the body and the colours that somebody has now
+  dressed(p, person) { const { people, stage } = this, cast = castOf(person, this.casts), style = stage.looks?.style(person) ?? null; if (cast !== p.cast) people.recast(p, cast); if (style !== (p.style ?? null)) { p.style = style; p.robot?.paint?.(style) } }
   // ---- what somebody does now
   goal(p, now) {
     const { id } = p.soul, desk = this.desk(id), slot = floor(now / SLOT + chance(id, 21)), moods = (l, k = 0) => l[hash(`${id} ${slot} ${k}`) % l.length]
@@ -73,7 +88,7 @@ export class Staff {
   }
   // at once
   put(p) {
-    const g = p.goal; this.trips.delete(p); p.trip = null; if (g.walks) { this.rounds(p, g.a ?? chance(p.soul?.id ?? String(p.id), 41) * TAU); p.at.set(-cos(p.a) * p.r, p.floor * FH, -sin(p.a) * p.r) } else { const { at } = this.spot(g); p.at.copy(at); if (g.place) this.within(p, g.place); else { p.floor = g.floor; this.hall(p, g.a ?? 0) } } this.settle(p)
+    const g = p.goal; this.stop(p); if (g.walks) { this.rounds(p, g.a ?? chance(p.soul?.id ?? String(p.id), 41) * TAU); p.at.set(-cos(p.a) * p.r, p.floor * FH, -sin(p.a) * p.r) } else { const { at } = this.spot(g); p.at.copy(at); if (g.place) this.within(p, g.place); else { p.floor = g.floor; this.hall(p, g.a ?? 0) } } this.settle(p)
   }
   // from here on it walks around the open middle (people.js, walk)
   rounds(p, a, r = 5.98 + chance(String(p.id), 43) * 0.1) { p.floor = p.goal.floor; p.a = a; p.r = r; p.way = p.id % 2 ? 1 : -1; p.go = 0.9; this.hall(p, a) }
@@ -116,7 +131,7 @@ export class Staff {
   steer(m) {
     const p = this.by.get(m.person); if (!p) return; if (m.on === false) { if (!p.remote) return; p.remote = null; p.goal = null; delete p.lean; p.come = true; const g = this.goal(p, this.link.now); this.aim(p, !g); return } if (!Array.isArray(m.p)) return
     const fresh = !p.remote, r = p.remote ??= { at: new T.Vector3(), turn: 0, v: new T.Vector3() }, now = performance.now(); r.v.set(m.p[0], m.p[1], m.p[2]).sub(r.at); const gap = r.time ? clamp((now - r.time) / 1000, 0.05, 0.6) : 0.3; r.v.divideScalar(gap); if (r.v.length() > 14) r.v.set(0, 0, 0); r.at.set(m.p[0], m.p[1], m.p[2]); r.turn = m.p[3] ?? 0; r.do = m.do; r.f = m.f; r.n = m.n; r.to = m.to; r.throw = m.v; r.time = now; r.old = false
-    if (fresh) { this.leave(p) /* (first of all: who was in a lift gives the place back) */; this.trips.delete(p); p.trip = null; p.visit = null; p.sits = p.walks = false; p.spot = null; delete p.lean; if (!this.near(p, r.at)) p.at.copy(r.at) } if (r.do !== r.did) { r.did = r.do; r.since = 0; p.remote.fresh = true }
+    if (fresh) { this.leave(p); this.stop(p); p.visit = null; p.sits = p.walks = false; p.spot = null; delete p.lean; if (!this.near(p, r.at)) p.at.copy(r.at) } if (r.do !== r.did) { r.did = r.do; r.since = 0; p.remote.fresh = true }
   }
   near(p, at) { return p.at.distanceTo(at) < 9 }
   // the line broke or came back: who walks about now is what the office says from here on. Whoever it does not name again is not walking any more
@@ -132,9 +147,9 @@ export class Staff {
   }
   // ---- every frame
   update(dt) {
-    this.t += dt; for (const p of this.trips) this.travel(p, dt); let n = 0; for (const p of this.by.values()) { if (!(abs(p.at.x + p.at.y + p.at.z) < 1e6)) { if (!this.lost) console.error('people:', p.goal?.key, 'is nowhere'); this.lost = true; p.goal = p.remote = p.fly = null; delete p.lean; p.at.set(0, 0, 0); this.aim(p, true) } if (p.remote) { this.follow(p, dt); n++ } else if (p.visit && p.visit.over !== undefined && this.t > p.visit.over && !p.trip) this.home(p) } this.here = n
+    this.t += dt; for (const p of this.trips) try { this.travel(p, dt) } catch (e) { this.broke(p, e) } let n = 0; this.each(p => { if (!(abs(p.at.x + p.at.y + p.at.z) < 1e6)) { if (!this.lost) console.error('people:', p.goal?.key, 'is nowhere'); this.lost = true; p.goal = p.remote = p.fly = null; delete p.lean; p.at.set(0, 0, 0); this.aim(p, true) } if (p.remote) { this.follow(p, dt); n++ } else if (p.visit && p.visit.over !== undefined && this.t > p.visit.over && !p.trip) this.home(p) }); this.here = n
     // now and then somebody finishes a break or begins one
-    this.next -= dt; if (this.next <= 0) { this.next = 2.5; const now = this.link.now; for (const p of this.by.values()) if (p.state === 'around' && !p.visit && !p.trip && !p.remote) this.aim(p); void now }
+    this.next -= dt; if (this.next <= 0) { this.next = 2.5; this.each(p => { if (p.state === 'around' && !p.visit && !p.trip && !p.remote) this.aim(p) }) }
   }
 }
 export { wrap }

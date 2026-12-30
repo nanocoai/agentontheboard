@@ -13,6 +13,8 @@ export class Office {
   toast(t) { this.tell('toast', t) }
   get me() { return this.link?.me ?? null }
   get busy() { return !!this.screens?.busy }
+  // does a line say it when somebody new waits for me?
+  get tells() { return true }
   get items() { return this.stage.items ?? null }
   sound(name, more) { this.stage.noise?.ui?.(name, more) }
   // an open panel covers a part of the window: the picture moves over, so that the robot stands in the middle of what is free
@@ -25,7 +27,7 @@ export class Office {
   // ---- where one is
   get where() { const { game, plan, tower } = this.stage, { me } = game, r = me.inRoom?.room; return { floor: me.floor, name: r?.name ?? plan.floors[me.floor]?.name ?? 'Roof Garden', shop: r?.shop ?? null, roof: me.floor >= tower.floors, space: this.stage.launch.state === 'space' } }
   // one came to another floor or into another room: the screens show its name
-  moved(dt) { if ((this.looked = (this.looked ?? 0) - dt) > 0) return; this.looked = 0.2; const w = this.where, at = `${w.floor} ${w.name} ${w.space}`; if (at === this.at) return; const first = this.at === undefined; this.at = at; if (!first) this.tell('where', w) }
+  moved(dt) { if ((this.looked = (this.looked ?? 0) - dt) > 0) return; this.looked = 0.2; const w = this.where, at = `${w.floor} ${w.name} ${w.space} ${!!w.whole}`; if (at === this.at) return; const first = this.at === undefined; this.at = at; if (!first) this.tell('where', w) }
   // ---- going somewhere: the robot runs and flies there itself; any key takes over again
   go(to) {
     const { stage } = this, { game, launch, tower, weight } = stage, t = this.target(to); if (!t || launch.film) return false
@@ -83,7 +85,7 @@ export class Office {
   spot(n) { if (!n?.at) return null; const { camera } = this.stage, up = n.kind === 'person' || n.kind === 'wait' ? 1.5 : n.up ?? 0.15; V.set(n.at.x, n.at.y + up, n.at.z); const near = V.distanceTo(camera.position); V.project(camera); return V.z > 1 ? null : { x: (V.x + 1) / 2 * innerWidth, y: (1 - V.y) / 2 * innerHeight, near } }
   // ---- things that wait: those who wait for me come to my desk, hourglasses hang over the desks of the others
   line() {
-    const { waits, stage } = this, { staff } = stage.people; if (!waits || !staff) return; const was = new Set(staff.queue.map(q => q.p)); staff.line(waits.mine); for (const p of was) p.queue = null; for (const q of staff.queue) { q.p.queue = q; if (!was.has(q.p) && this.opened) { stage.noise?.visitor?.(q.p); this.toast({ icon: 'wait', who: q.p.soul.id, text: `${q.p.soul.name} has a question for you`, tone: 'calm', wait: q.waits[0].id }) } } this.opened = true
+    const { waits, stage } = this, { staff } = stage.people; if (!waits || !staff) return; const was = new Set(staff.queue.map(q => q.p)); staff.line(waits.mine); for (const p of was) p.queue = null; for (const q of staff.queue) { q.p.queue = q; if (!was.has(q.p) && this.opened) { stage.noise?.visitor?.(q.p); if (this.tells) this.toast({ icon: 'wait', who: q.p.soul.id, text: `${q.p.soul.name} has a question for you`, tone: 'calm', wait: q.waits[0].id }) } } this.opened = true
     const over = new Map(); for (const w of waits.others) for (const to of w.to) if (!over.has(to) && to !== this.me) over.set(to, { to, cost: w.cost }); if (stage.queue) stage.queue.more = [...over.values()]; this.tell('waits', waits.mine)
   }
   async answer(id, choice, text) {
@@ -93,11 +95,19 @@ export class Office {
   }
   // ---- what one can buy and wear
   worn() { return this.link?.person(this.me)?.avatar?.worn ?? {} }
-  dress() { const { mine } = this.stage.people; if (!mine) return; mine.worn = { ...this.worn(), ...(this.trying ? { [this.trying.slot]: this.trying.id } : {}) }; mine.pet_ = this.trying?.tab === 'pets' ? this.trying.id : this.worn().pet ?? this.link?.person(this.me)?.avatar?.companion ?? null }
-  try(item) { this.trying = item ?? null; this.dress(); this.link?.shopping?.(!!item, item?.id); this.tell('trying', this.trying) }
+  // (whoever tries an outfit sees the hat that belongs to it, not their own; with a whole set on, `also` says what is in every other place)
+  dress() { const { mine } = this.stage.people, t = this.trying; if (!mine) return; mine.worn = { ...this.worn(), ...(t && { ...(t.slot === 'outfit' && { hat: null }), [t.slot]: t.id, ...this.also }) }; mine.pet_ = t?.tab === 'pets' ? t.id : (t && this.also?.pet) ?? this.worn().pet ?? this.link?.person(this.me)?.avatar?.companion ?? null }
+  try(item, also = null) { this.trying = item ?? null; this.also = item ? also : null; this.dress(); this.link?.shopping?.(!!item, item?.id); this.tell('trying', this.trying) }
   async act(type, fields) { const r = await this.link.act(type, fields); if (!r.ok) this.stage.noise?.no?.(); return r }
-  async buy(item) { const r = await this.act('buy', { item: item.id ?? item }); if (r.ok) { this.try(null); this.tell('bought', item); this.stage.market?.bought?.(item) } return r }
-  async wear(item, on = true) { const r = await (on ? this.act('wear', { item: item.id ?? item }) : this.act('unwear', { slot: item.slot })); return r }
+  async buy(item) { const r = await this.act('buy', { item: item.id ?? item }); if (r.ok) { await this.bare(item); this.try(null); this.tell('bought', item); this.stage.market?.bought?.(item) } return r }
+  async wear(item, on = true) { const r = await (on ? this.act('wear', { item: item.id ?? item }) : this.act('unwear', { slot: item.slot })); if (r.ok && on) await this.bare(item); return r }
+  // an outfit has a hat of its own: what one wore on the head comes off for it. A hat that one puts on later goes over it
+  bare(item) { return item.slot === 'outfit' && this.worn().hat ? this.act('unwear', { slot: 'hat' }) : null }
+  // from head to toe: buys what is not mine yet, puts everything on, and takes off what is not part of it
+  async dressAll(items, stand) {
+    const off = ['hat', 'back', 'aura'].filter(slot => this.worn()[slot] && !items.some(i => i.slot === slot)); for (const i of items) if (!['mine', 'free'].includes(stand(i).is)) { const r = await this.act('buy', { item: i.id }); if (!r.ok) return r }
+    for (const i of items) { const r = await this.act('wear', { item: i.id }); if (!r.ok) return r } for (const slot of off) await this.act('unwear', { slot }); this.stage.market?.bought?.(items[0], { ...Object.fromEntries(['hat', 'back', 'aura'].map(slot => [slot, null])), ...Object.fromEntries(items.map(i => [i.slot, i.id])) }); this.try(null); return { ok: true }
+  }
   show(item, on = true) { return this.act(on ? 'show' : 'hide', { item: item.id ?? item }) }
   async donate(upgrade, coins) { const r = await this.act('donate', { upgrade: upgrade.id ?? upgrade, coins }); if (r.ok) this.tell('donated', { upgrade, coins }); return r }
   async card(card) { const r = await this.act('buy_collectible', { card: card.id ?? card }); if (r.ok) { this.tell('bought', card); this.stage.market?.bought?.(card) } return r }

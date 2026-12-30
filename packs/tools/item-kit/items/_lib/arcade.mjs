@@ -3,6 +3,8 @@
 // with the classic profile and bright edge trim, a glowing marquee, a screen with a little game on it, a control
 // panel with a joystick and buttons, and a coin door. Full size is 0.72 m wide, 1.74 m tall, 0.87 m deep, facing +Z,
 // its bottom middle at the origin. o: { s: scale, at: [x, z], turn, mats: { body, dark, trim, screen, sprite, marquee, red, chrome } }
+// A beetle from above, 11 by 8 dots. (Our own: no figure of a game that somebody else made stands on a screen or a sign here.)
+export const BEETLE = ['...#...#...', '....###....', '#..#####..#', '.####.####.', '..###.###..', '#####.#####', '..###.###..', '.#..#.#..#.'];
 export function arcadeCabinet(k, THREE, o) {
   const s = o.s ?? 1, M = o.mats, parts = [];
   const add = (m, g, crease = 40) => parts.push([m, g, crease]);
@@ -26,11 +28,11 @@ export function arcadeCabinet(k, THREE, o) {
   const tilt = (g, y, z, off = 0) => { g.translate(0, 0, off); g.rotateX(-SCREEN); g.translate(0, y, z); return g; };
   add(M.dark, tilt(k.box([0.66, 0.46, 0.04], { r: 0.01 }), 1.23, 0.19));
   add(M.screen, tilt(k.box([0.5, 0.36, 0.01], { r: 0.004 }), 1.23, 0.19, 0.022), 30);
-  // a little game on the screen: an invader and the player's ship
-  const inv = ['00100000100', '00010001000', '00111111100', '01101110110', '11111111111', '10111111101', '10100000101', '00011011000'], px = 0.018;
+  // a little game of our own on the screen: a beetle, and under it the line where one types
+  const px = 0.018;
   const pixel = (m, i, j) => { const g = k.box([px * 0.9, px * 0.9, 0.006]); g.translate(i * px, j * px, 0); add(m, tilt(g, 1.23, 0.19, 0.028), 20); };
-  inv.forEach((row, j) => [...row].forEach((c, i) => { if (c === '1') pixel(M.sprite, i - 5, 3.5 - j); }));
-  for (const [i, j] of [[0, 0], [-1, 1], [0, 1], [1, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]]) pixel(M.marquee, i, -6 - j);
+  BEETLE.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') pixel(M.sprite, i - 5, 3.5 - j); }));
+  for (const [i, j] of [[-3, 0], [-2, 1], [-3, 2], [0, 2], [1, 2], [2, 2]]) pixel(M.marquee, i, -6 - j);
   add(M.marquee, k.box([0.64, 0.2, 0.04], { r: 0.01, at: [0, 1.6, 0.22] }), 30);
   add(M.dark, k.box([0.69, 0.04, 0.66], { r: 0.01, seg: 1, at: [0, 1.715, -0.09] }));
   add(M.dark, k.box([0.66, 1.7, 0.03], { at: [0, 0.86, -0.405] }));

@@ -4,9 +4,10 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { loadConfig, scopesOf, configFiles, gameName, hasPullRequests, type ConfigSource, type OfficeConfig, type Overrides, type SourceConfig } from './config.ts';
-import { Store, type Section } from './store.ts';
+import { SECTIONS, Store, type Section } from './store.ts';
 import { openNodeSqlite } from './db/node-sqlite.ts';
 import { IdentityMap } from './identity.ts';
+import { OutsideDoor, told } from './outside.ts';
 import { RulesEngine } from './rules/engine.ts';
 import { deriveBalance, type Balance } from './rules/balances.ts';
 import { deleteMarks } from './activity/deleted.ts';
@@ -14,7 +15,7 @@ import { notPaidLines, type NotPaidLine } from './rules/not-paid.ts';
 import { makeConnector, type Connector, type SyncOutput, type WaitInput, type ScopeInfo, type PresenceInput } from './connectors/types.ts';
 import type { PushOutput } from './connectors/webhook.ts';
 import { FEED_KINDS, INTERNAL_KINDS, systemClock, type Clock, type NormalizedEvent, type Privacy, type StoredEvent, type Viewer, type WaitRecord } from './types.ts';
-import { DAY, HOUR, MINUTE, iso, ms, clockCrossing, clockMs, nextMidnight } from './time.ts';
+import { DAY, HOUR, MINUTE, iso, ms, clockCrossing, clockMs, nextMidnight, localDate } from './time.ts';
 import { log, errMsg, plainError } from './log.ts';
 import { FileSecrets, type SecretStore } from './secrets.ts';
 import { GithubApp, DEFAULT_CASTS, personId, type AppRecord, type GhUser } from './github-app.ts';
@@ -31,11 +32,15 @@ import { nameIn, oneLineName } from './one-line.ts';
 import { PageSignIn } from './rp.ts';
 import './connectors/github.ts';
 import './connectors/webhook.ts';
+import { keptHookSecret } from './connectors/github-hook.ts';
 import './connectors/plugins.ts';
 import './board/connector.ts';
 import { WorldMatches } from './matches/world.ts';
 import { Flight } from './flight.ts';
+import { Pings } from './pings.ts';
 import { ClassTasks } from './class-tasks.ts';
+import { Homes } from './homes.ts';
+import { Looks } from './looks/looks.ts';
 import { takenIds } from './board/agent-ids.ts';
 import { nodeRuntime, type Runtime } from './runtime.ts';
 
@@ -43,6 +48,10 @@ const KNOWN_KINDS = new Set<string>([...FEED_KINDS, ...INTERNAL_KINDS]);
 const CHANGE_LOG_KEEP = 20_000;
 /** The next due time's bounds (Office.nextDue): at least 5 seconds and at most 10 minutes from now. */
 export const NEXT_DUE = { least: 5_000, most: 10 * MINUTE } as const;
+/** How many open waits of one source are kept although nobody here sees them (Office.roomForOneMore). */
+export const MOST_UNSEEN = 1000;
+/** kv: who is not in the office any more and has something here still, and since when (Office.clean). */
+const LEFT = 'left';
 /** The source whose scopes give this source's privacy: a GitHub source in referenced mode takes it from refs_from. */
 function privacyFrom(s: SourceConfig): string | null {
   const o = (s.options || {}) as Record<string, unknown>;
@@ -61,8 +70,14 @@ export class Office {
   worldMatches: WorldMatches;
   /** The tank everybody's points fill, and the flights (spec/docs/flight.md). */
   readonly flight: Flight;
+  /** Who taps whose shoulder (spec/docs/transport.md, Pings). */
+  readonly pings: Pings;
   /** A class's tasks and stars (theme school; spec/docs/model.md, "A class's tasks"). */
   readonly tasks: ClassTasks;
+  /** The rooms of people's own (theme office; spec/docs/homes.md). */
+  readonly homes: Homes;
+  /** How people and their agents look, and the files for it (theme office; spec/docs/looks.md). */
+  readonly looks: Looks;
   connectors = new Map<string, Connector>();
   /** Real activity in a sport world: records, points, the HUD's numbers and proof posts (src/activity/). */
   readonly activity: Activity;
@@ -79,6 +94,7 @@ export class Office {
   /** start()'s timed jobs: each one's stop. */
   private timers: Array<() => void> = [];
   private listeners = new Set<(c: ChangeNote) => void>();
+  private cleanedAt = 0;
   private syncing = new Map<string, Promise<void>>();
   private balanceCache: { key: string; map: Map<string, Balance> } | null = null;
   private notPaidCache: { key: string; map: Map<string, NotPaidLine[]> } | null = null;
@@ -110,7 +126,10 @@ export class Office {
     this.memberChanges = new MemberChanges(this.store);
     this.worldMatches = new WorldMatches(this);
     this.flight = new Flight(this);
+    this.pings = new Pings(this);
     this.tasks = new ClassTasks(this);
+    this.homes = new Homes(this);
+    this.looks = new Looks(this);
     this.ids = new IdentityMap(cfg, this.store);
     this.here = new Here(this);
     this.engine = new RulesEngine(cfg, this.store, this.ids);
@@ -119,6 +138,8 @@ export class Office {
     this.manager = new Manager(this);
     this.buildConnectors();
     this.store.tx(() => { this.engine.applyOpening(); this.syncNews(); });
+    const out = cfg.shop.homes.left_out;
+    if (out?.length && this.homes.on()) log.info('some furniture for rooms is not in this office: its shop has something else with that id', { ids: out });
   }
 
   static fromFile(path: string, opts: { clock?: Clock; dataDir?: string } = {}): Office { return new Office(loadConfig(path), opts); }
@@ -224,7 +245,8 @@ export class Office {
           // a GitHub source with options.app reads through the office's GitHub App: installation tokens, renewed
           freshToken: async () => (s.type === 'github' && s.options?.app ? (this.githubApp() ? this.githubApp()!.token() : null) : (s.token_env ? process.env[s.token_env] || null : null)),
           tokenRefused: (t) => { if (s.type === 'github' && s.options?.app) this.githubApp()?.refused(t); },
-          secret: () => (s.secret_env ? process.env[s.secret_env] || null : null),
+          // GitHub's messages: the secret this server made for them, unless office.yaml names one of its own
+          secret: () => (s.secret_env ? process.env[s.secret_env] || null : s.type === 'github-hook' ? keptHookSecret(this.secrets, s.id) : null),
           cache: { get: (k) => this.store.kv<unknown>(`judge:${s.id}:${k}`, undefined), set: (k, v) => this.store.setKv(`judge:${s.id}:${k}`, v) },
         }));
       } catch (e) {
@@ -237,16 +259,18 @@ export class Office {
   // ---- change notifications (cursor = "<change version>.<event seq>") ----
   cursor(): string { return `${this.store.version()}.${this.store.eventSeq()}`; }
   onChange(fn: (c: ChangeNote) => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  changed(sections: Iterable<Section>, events: StoredEvent[] = []): void {
+  /** `rooms`: the people whose own room changed (homes.ts): only these go to who has the office open, not all of them. */
+  changed(sections: Iterable<Section>, events: StoredEvent[] = [], rooms: string[] = []): void {
     const set = new Set(sections);
-    if (!set.size && !events.length) return;
+    if (!set.size && !events.length && !rooms.length) return;
     if (set.has('scores')) {
       this.balanceCache = null;
       this.notPaidCache = null;
       // points are fuel too
       if (this.flight.moved()) set.add('flight');
     }
-    this.store.touch(set.size ? set : ['live']);
+    if (set.size || !rooms.length) this.store.touch(set.size ? set : ['live']);
+    if (!set.has('homes')) for (const person of new Set(rooms)) this.store.touch(['homes'], person);
     const note = { sections: set, events, cursor: this.cursor() };
     for (const fn of this.listeners) { try { fn(note); } catch (e) { log.warn('listener failed', { error: errMsg(e) }); } }
   }
@@ -332,27 +356,33 @@ export class Office {
     const sections = new Set<Section>();
     const fresh: StoredEvent[] = [];
     this.store.tx(() => {
+      const scopes = new Map([...Object.values(this.store.kv<Record<string, ScopeInfo>>(`scopes:${sourceId}`, {})), ...(out.scopes ?? [])].map((s) => [s.id, s]));
+      const door = new OutsideDoor({ store: this.store, ids: this.ids, source: sourceId, day: (at) => localDate(ms(at), this.cfg.office.timezone) });
       for (const e of out.events) {
         if (!KNOWN_KINDS.has(e.kind) || !e.id || !Number.isFinite(ms(e.at))) continue;
+        // where anybody may act, only a little of what strangers do comes in
+        const kept = e.scope && scopes.get(e.scope)?.open ? door.take(e) : e;
+        if (!kept) continue;
         // whom an ask on the office's own board asks never changes, and stays out of the hash: the asks that were stored
         // before asks had targets would all count as changed once, and be told to everybody again
         const targets = c?.type === 'board' && e.kind === 'ask' ? undefined : e.targets;
         const hash = createHash('sha1').update(JSON.stringify([e.kind, e.at, e.actor, targets, e.subject, e.text, e.scope, e.data])).digest('hex');
-        const r = this.store.putEvent(sourceId, e, hash);
+        const r = this.store.putEvent(sourceId, kept, hash);
         if (r !== 'same') { const se = this.store.event(sourceId + ':' + e.id); if (se) fresh.push(se); }
       }
+      door.done();
       if (out.scopes) this.putScopes(sourceId, out.scopes);
       const paid = this.engine.scoreEvents(fresh, now);
       if (paid.size) sections.add('scores');
       for (const p of this.settleOwes(fresh)) { sections.add('scores'); sections.add('matches'); void p; }
-      if (c?.ownsWaits && out.waits) { if (this.reconcileWaits(sourceId, out.waits, out.closed || [], now, fresh)) sections.add('waits'); }
+      if (c?.ownsWaits && out.waits) { if (this.reconcileWaits(sourceId, out.waits, out.closed || [], now, fresh, out.waits_of)) sections.add('waits'); }
       const push = out as PushOutput;
       if (push.open?.length || push.close?.length) { if (this.applyWaitDeltas(sourceId, push.open || [], push.close || [], now, fresh)) sections.add('waits'); }
       if (out.presence?.length && this.putPresence(sourceId, out.presence)) sections.add('presence');
       if (out.queue !== undefined) { this.store.setKv(`queue:${sourceId}`, out.queue); sections.add('team'); }
       if (fresh.some((e) => e.kind !== 'seen')) { sections.add('team'); sections.add('presence'); }
     });
-    const visible = fresh.filter((e) => (FEED_KINDS as readonly string[]).includes(e.kind));
+    const visible = fresh.filter((e) => (FEED_KINDS as readonly string[]).includes(e.kind) && told(this.ids, e));
     if (sections.size || visible.length) { this.tickInner(now, sections); this.changed(sections, visible); }
     return fresh.length;
   }
@@ -366,6 +396,7 @@ export class Office {
 
   // ---- waits ----
   private waitEvent(w: WaitRecord & { toIdentities: string[] }, kind: 'wait_opened' | 'wait_closed', at: number): StoredEvent | null {
+    if (!w.from) return null; // nobody of the office waits: the feed has no such wait either (feed.ts waitsDoc)
     const id = `wait:${w.id}:${kind === 'wait_opened' ? 'opened' : 'closed'}:${ms(w.since)}`;
     const e: NormalizedEvent = {
       id, kind, at: iso(at), actor: w.from ?? undefined, targets: w.toIdentities, scope: w.scope ?? undefined,
@@ -387,8 +418,8 @@ export class Office {
     const k = (x: WaitRecord & { toIdentities: string[] }) => JSON.stringify([x.from, x.toIdentities, x.since, x.kind, x.subject, x.text, x.full_text, x.summary, x.refs, x.scope, x.state, x.data]);
     return k(a) === k(b);
   }
-  /** Sources that see all their open waits: upsert the list, close what is gone. */
-  private reconcileWaits(sourceId: string, list: WaitInput[], closed: Array<{ id: string; why: string; at: number }>, now: number, fresh: StoredEvent[]): boolean {
+  /** Sources that see all their open waits: upsert the list, close what is gone (`only`: of this subject, by its ref). */
+  private reconcileWaits(sourceId: string, list: WaitInput[], closed: Array<{ id: string; why: string; at: number }>, now: number, fresh: StoredEvent[], only?: string): boolean {
     let changed = false;
     const seen = new Set<string>();
     const lockMs = this.cfg.rules.waits.reopen_lock_days * DAY;
@@ -396,6 +427,7 @@ export class Office {
       const row = this.rowFor(sourceId, w);
       seen.add(row.id);
       const old = this.store.waitRows('id = ?', row.id)[0];
+      if (!old && !this.concerns(row) && !this.roomForOneMore(sourceId, now)) continue;
       if (old && old.state === 'closed') {
         // an expired ask stays closed while it is the same ask (same start)
         if (old.closed_reason === 'expired' && old.since === row.since) continue;
@@ -407,8 +439,10 @@ export class Office {
       if (!old || old.state === 'closed' || old.since !== row.since) { const e = this.waitEvent(row, 'wait_opened', row.since > iso(now) ? now : ms(row.since)); if (e) fresh.push(e); }
     }
     const why = new Map(closed.map((c) => [`${sourceId}:${c.id}`, c]));
-    for (const old of this.store.waitRows("source = ? AND state = 'open'", sourceId)) {
-      if (seen.has(old.id)) continue;
+    // (the waits of one subject by their ids, `<ref>@<who>`: for one message not every open wait of a big source is read)
+    const rows = only === undefined ? this.store.waitRows("source = ? AND state = 'open'", sourceId) : this.store.waitRows("id > ? AND id < ? AND state = 'open'", `${sourceId}:${only}@`, `${sourceId}:${only}A`);
+    for (const old of rows) {
+      if (seen.has(old.id) || (only !== undefined && old.subject?.ref !== only)) continue;
       const c = why.get(old.id);
       const at = Math.min(now, Math.max(ms(old.since), c?.at ?? now));
       if (this.store.closeWait(old.id, iso(at), c?.why || 'gone')) {
@@ -418,6 +452,20 @@ export class Office {
       }
     }
     return changed;
+  }
+  /** Whether the office sees a wait: somebody here waits, and for somebody here. */
+  private concerns(w: { from: string | null; fromIdentity: string | null; toIdentities: string[] }): boolean {
+    return !!(this.ids.resolve(w.fromIdentity) ?? w.from) && w.toIdentities.some((t) => !!this.ids.resolve(t));
+  }
+  /** The open waits of a source that nobody here sees, as they were counted last (roomForOneMore). */
+  private unseen = new Map<string, { n: number; at: number }>();
+  /** Whether a source may open one more wait that nobody here sees. They are kept for the day an admin says who the names in
+   *  it are, and every tick reads the open waits: so a source has MOST_UNSEEN of them, counted once a minute. One that is
+   *  left out comes with the next word of its source. */
+  private roomForOneMore(source: string, now: number): boolean {
+    let c = this.unseen.get(source);
+    if (!c || Math.abs(now - c.at) > MINUTE) this.unseen.set(source, (c = { at: now, n: this.store.waitRows("source = ? AND state = 'open'", source).filter((w) => !this.concerns(w)).length }));
+    return c.n < MOST_UNSEEN && !!++c.n;
   }
   /** Push sources (webhooks): open these, close those. */
   private applyWaitDeltas(sourceId: string, open: WaitInput[], close: Array<{ id: string; why: string; at: number }>, now: number, fresh: StoredEvent[]): boolean {
@@ -439,14 +487,19 @@ export class Office {
     }
     return changed;
   }
+  /** When a wait since a moment has counted the limit: hours of work in the office's time zone take their time, and every
+   *  tick asks for every open wait. (New with another configuration: reload.) */
+  private waitEnds = new Map<string, number>();
   /** Open waits that counted the expiry limit close at the moment they crossed it. */
   private expireWaits(now: number): boolean {
     const H = this.cfg.rules.waits.expire_hours;
     if (H == null) return false;
     let changed = false;
     const c = this.engine.clock();
+    if (this.waitEnds.size > 10_000) this.waitEnds.clear();
     for (const w of this.store.waitRows("state = 'open'")) {
-      const at = clockCrossing(c, ms(w.since), H * HOUR);
+      let at = this.waitEnds.get(w.since);
+      if (at === undefined) this.waitEnds.set(w.since, (at = clockCrossing(c, ms(w.since), H * HOUR)));
       if (at <= now && this.store.closeWait(w.id, iso(at), 'expired')) { changed = true; this.waitEvent({ ...w, closed_reason: 'expired' }, 'wait_closed', at); }
     }
     return changed;
@@ -572,7 +625,7 @@ export class Office {
    *  settle(), and each polling source's sync, such as the board's) and asks again. The earliest of: `live`, when the
    *  live sockets are next due (the live hub's time: 30 seconds while a socket is open, for presence and the sweep, or a
    *  hello time or a sign-in's expiry; null without sockets); the end of a world match that is on, plus its grace; the
-   *  next weekly match; the lift-off of a flight that somebody pressed; the next local midnight (the day's and the
+   *  next weekly match; the lift-off of a flight that somebody pressed; a ping that waits for the morning; the next local midnight (the day's and the
    *  month's turn); the Game Master's next weekly thread; when the next proof that waits for the world's manager goes to
    *  people; when the admin page's next change of its people may be passed on (member-changes.ts, while where they are
    *  kept hears it: one that waited counts as due now, so it goes as soon as it hears). Never later than 10 minutes from
@@ -583,7 +636,7 @@ export class Office {
    *  up to 10 minutes), never in a loop. */
   nextDue(now = this.now(), live: number | null = null): number {
     const times = [now + NEXT_DUE.most, nextMidnight(now, this.cfg.office.timezone)];
-    for (const t of [live, this.worldMatches.nextDue(now), this.flight.nextDue(), this.gm.nextPost(now), this.activity.proofs.nextDue()]) {
+    for (const t of [live, this.worldMatches.nextDue(now), this.flight.nextDue(), this.pings.nextDue(), this.gm.nextPost(now), this.activity.proofs.nextDue()]) {
       if (t !== null) times.push(t >= now ? t : now + Math.min(NEXT_DUE.most, now - t));
     }
     const report = this.runtime.members?.hears() ? this.memberChanges.nextReport() : null;
@@ -601,6 +654,8 @@ export class Office {
     // the open penalty amounts grow with time
     const waitKey = this.openWaits().map((w) => `${w.id}:${this.engine.waitStatus(w, w.toIdentities.slice(0, this.cfg.rules.waits.max_targets).length, now).now}`).join('|');
     if (waitKey !== this.store.kv('tick:waits', '')) { this.store.setKv('tick:waits', waitKey); sections.add('waits'); }
+    // work begins: the pings of the night ring
+    if (this.pings.ring(now)) sections.add('waits');
     // a class's new day: its tasks begin again, and the stars of today at none
     if (this.tasks.moved(now)) for (const s of ['tasks', 'scores', 'team'] as const) sections.add(s);
     // the world's manager: a token whose admin left ends, and its proofs whose time ended go to people
@@ -611,8 +666,26 @@ export class Office {
     // and the Game Master's week (gm/game-master.ts)
     for (const s of this.gm.tick(now)) sections.add(s);
     this.changed(sections);
+    if (now - this.cleanedAt >= HOUR) { this.cleanedAt = now; this.clean(now); }
     // deltas span at most a few thousand changes (older cursors get the snapshot), so older entries are not needed
     this.store.pruneChanges(CHANGE_LOG_KEEP);
+  }
+  /** Once an hour: what people had who left a day ago goes (how they looked, their own room, the stars they gave), and each
+   *  file of a look that nobody uses. For a day it stays: somebody may have been taken out by mistake. `wait` 0: for a
+   *  caller who knows that they do not come back. */
+  clean(now = this.now(), wait = DAY): void {
+    const S = this.store, less = S.tx(() => {
+      const left = S.kv<Record<string, string>>(LEFT, {}), still: Record<string, string> = {}, less: string[] = [];
+      for (const { person } of S.all('SELECT person FROM looks UNION SELECT person FROM homes UNION SELECT person FROM home_stars')) {
+        const p = String(person), since = left[p] ?? iso(now);
+        if (this.ids.people.has(p)) continue;
+        if (now - ms(since) < wait) still[p] = since; else { this.looks.forget(p); less.push(...this.homes.forget(p)); }
+      }
+      if (JSON.stringify(still) !== JSON.stringify(left)) S.setKv(LEFT, still);
+      return less;
+    });
+    this.changed([], [], less);
+    this.looks.clean(now, wait);
   }
   private tickInner(now: number, sections: Set<Section>): void {
     this.store.tx(() => {
@@ -765,12 +838,14 @@ export class Office {
     this.cfg = cfg;
     this.ids = new IdentityMap(cfg, this.store);
     this.engine = new RulesEngine(cfg, this.store, this.ids);
+    this.waitEnds.clear();
+    this.unseen.clear();
     this.buildConnectors();
     this.balanceCache = null;
     this.notPaidCache = null;
     this.store.tx(() => { this.engine.applyOpening(); this.syncNews(); });
     this.rescore();
-    this.changed(['office', 'people', 'presence', 'waits', 'scores', 'team', 'shop', 'rooms', 'collectibles', 'matches', 'whats_new', 'live', 'activity', 'game_master', 'flight', 'tasks']);
+    this.changed(SECTIONS);
     // the manager's admin may have left the world or its list of admins: its token ends, and its proofs go to people
     this.manager.sync();
   }

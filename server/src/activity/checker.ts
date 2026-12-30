@@ -89,7 +89,7 @@ async function askWithin(cfg: CheckerConfig, path: string, req: unknown, signal:
       headers: { 'content-type': 'application/json', accept: 'application/json', ...(cfg.token ? { authorization: `Bearer ${cfg.token}` } : {}) },
       body: JSON.stringify(req),
       signal,
-      redirect: 'error',
+      redirect: 'manual', // (never followed: it is no 200. A runtime of Workers refuses the word 'error')
     });
   } catch (e) { throw new Error(late(e) ? `${who} did not answer in time` : `${who} could not be reached`); }
   if (res.status !== 200) { await res.body?.cancel().catch(() => {}); throw new Error(`${who} answered HTTP ${res.status}`); }

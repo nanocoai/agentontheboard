@@ -4,15 +4,16 @@ import * as T from 'three/webgpu'
 import { Fn, abs, dot, float, floor, fract, length, max, min, mix, pass, pow, rtt, screenCoordinate, screenUV, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { uniform } from './uniform.js'
 import { glow } from './glow.js'
-import { ask, phone } from './load.js'
+import { ask, phone, webgl } from './load.js'
 import { lum, squash, unsquash } from './light.js'
 import { Steady } from './steady.js'
 
 export const FINE = 3 // the layer of hair, silk and dust
 const curve = x => x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)).clamp()
 export class Picture {
-  constructor(canvas) {
-    this.renderer = new T.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', forceWebGL: ask.has('gl') })
+  // renderer: the one of another world, when two take turns on the same canvas (home/main.js)
+  constructor(canvas, renderer = new T.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', forceWebGL: webgl })) {
+    this.renderer = renderer
     this.renderer.toneMapping = T.NoToneMapping
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = T.PCFShadowMap
@@ -115,4 +116,6 @@ export class Picture {
     return () => { for (const [o, , c] of was) o.frustumCulled = c }
   }
   render() { this.pipeline.render() }
+  // For a picture that was made for a while only (a room of one's own). The renderer stays: it belongs to the other world
+  free() { for (const k of ['lit', 'thin', 'small', 'soft', 'tiny', 'blurred', 'whole', 'halo', 'pipeline']) this[k]?.dispose() }
 }

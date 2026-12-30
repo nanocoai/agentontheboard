@@ -137,8 +137,13 @@ export async function boardPage(d: BoardDeps, req: IncomingMessage, res: ServerR
     return true;
   }
   let form: URLSearchParams;
-  try { form = await readForm(req, FORM_MAX); }
-  catch (e) { message(d, res, e instanceof HttpError && e.status === 413 ? 413 : 400, 'Too long', e instanceof HttpError ? e.message : 'Send the form again.'); return true; }
+  // (anybody can send one: whose it is, its own fields say)
+  try { form = await readForm(req, FORM_MAX, (q, max) => d.body('form', rateKey(clientIp(q, d.office.cfg.server)), q, max)); }
+  catch (e) {
+    const x = e instanceof HttpError ? e : null, busy = x?.status === 429;
+    message(d, res, x && [408, 413, 429].includes(x.status) ? x.status : 400, busy ? 'Too many at once' : x?.status === 413 ? 'Too long' : 'Send it again', x?.message ?? 'Send the form again.', busy ? { 'retry-after': String(x.retry) } : {});
+    return true;
+  }
   const mine = cookies(req)[csrfCookie(base).name] || '';
   if (!mine || !safeEqual(mine, form.get('csrf') || '')) { message(d, res, 403, 'This page is too old', 'Reload the page and try again.', {}, [['Back to the board', '/board']]); return true; }
   c.csrf = mine;

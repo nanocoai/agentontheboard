@@ -1,28 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
 // The shapes of a floor: a real room with oak staves, woven rugs, a window wall of steel, plaster, cloth, brass and leaves.
 // Numbers only. The light oven (bake.js) and the packer (pack.mjs) run it, the page never does: it gets the packed result.
-//   build({ side }) → { sets, lamps, light }     side: which of the four right sides (plan.js). All else is the same on every floor:
-//   sets named "side ..." belong to the side, the others to all floors.
+//   build({ side }) → { sets, lamps, light }     one of the four rooms the house began with. side: which of the four right sides (plan.js)
+//   build({ room })                               another room: a style (rooms.js), or a floor that a team builds ("hall-...": halls/index.js)
+// Who owns what: sets named "side ..." belong to that side or room. Of the others a piece belongs to `frame` (every floor: slab, wall with the window,
+// lift, edge), to `desks` (every floor of a team) or to `calm` (the walls, the boards and the things of the first four rooms): S.own says it.
 // x: left to right, z: from the back wall to the front, one unit is one metre.
 import { garden } from '../../public/engine/plants.js'
 import { COURT, DESKS, H, LIFT, RISE, ROOF, SIDES as NAMES, SUN, T, X0, X1, Z0, Z1 } from '../../public/house/plan.js'
 import { POTS } from '../../public/house/moves.js'
 import { plaidSeen, seen as rugSeen } from '../../public/house/rug.js'
-import { TAU, bench, clamp, hex, mix, mix3, smooth, unit, wave } from './kit.js'
+import { TAU, bench, clamp, hex, mix, mix3, smooth, unit, wave, nearOf } from './kit.js'
 import { uvOf } from './print.js'
-import { SEATS, armlamp, bag, bar, bar_, cat, chair, desk, disc, floorlamp, glassroom, glow, grinder, logs, lounger, mug, neon, pad, paints, poster, pot, shelf, sofa, spray, stool, longtable, pendant, crown, stove, trail, tree, vase } from './things.js'
+import { HALLS } from './halls/index.js'
+import { ROOMS } from './rooms.js'
+import { STYLES } from '../../public/house/styles.js'
+import { SEATS, armlamp, bag, bar, bar_, cat, chair, jar, desk, disc, floorlamp, glassroom, glow, grinder, logs, lounger, mug, neon, pad, paints, poster, pot, shelf, sofa, spray, stool, longtable, pendant, crown, stove, trail, tree, vase } from './things.js'
 const { sin, cos, PI, abs, max, pow, floor, round } = Math
 export { H, LIFT, RISE, ROOF, SUN, T, X0, X1, Z0, Z1 }
 const WIN = { z0: -6.4, z1: 1.6, y0: 0.35, y1: 4.6, bays: 5, rows: 3 }
 // what the page treats in a way of its own. For each desk (+ its number): the chair, the picture on the screen, the small things, keyboard and mouse, the body of the screen, the table itself. One number for each of the others
-export const MARKS = { chair: 1, screen: 17, panel: 33, rugA: 34, rugB: 35, sign: 36, band: 37, week: 38, hour: 39, minute: 40, mirror: 41, fire: 42, score: 43, fuel: 44, small: 45, keys: 61, body: 77, gate: 93, table: 109 }
+export const MARKS = { chair: 1, screen: 17, panel: 33, rugA: 34, rugB: 35, sign: 36, band: 37, week: 38, hour: 39, minute: 40, mirror: 41, fire: 42, score: 43, fan: 44, small: 45, keys: 61, body: 77, gate: 93, cushion: 95, fringe: 96, board: 97, wood: 98, wall: 99, drape: 100, water: 101, tiles: 102, table: 109 }
 const STYLE = [0, 1, 2, 3, 1, 0, 3, 2, 0, 2, 1, 3, 1, 0, 2, 3], CUPS = ['#e9e2d6', '#93ab8e', '#c2683f', '#48607a', '#d6a54a'], LAMPS = { 0: 0.7, 3: -0.4, 6: 0.5, 9: 0.2, 12: -0.3, 15: 0.6 }
-export function build({ fine = 1, side = 0 } = {}) {
+export function build({ fine = 1, side = 0, room = null } = {}) {
   const f = bench({ fine, seed: 7, cut: 0.16 }), k = bench({ fine, seed: 3, cut: 0.17 }), t = bench({ fine, seed: 5, cut: 0.08 }), q = bench({ fine, seed: 13, cut: 0.2 }), r = bench({ seed: 1, cut: 0.3 }), g = garden({ fine, seed: 9 })
-  const K = { k: bench({ fine, seed: 23, cut: 0.17 }), t: bench({ fine, seed: 25, cut: 0.08 }), q: bench({ fine, seed: 29, cut: 0.2 }), g: garden({ fine, seed: 31 }) }, p = paints(k), lamps = [], M = MARKS; p.sage = k.P('plain', '#93988a', { rough: 0.6, soft: 0.12 })
+  const K = { k: bench({ fine, seed: 23, cut: 0.17 }), t: bench({ fine, seed: 25, cut: 0.08 }), q: bench({ fine, seed: 29, cut: 0.2 }), g: garden({ fine, seed: 31 }), f: bench({ fine, seed: 33, cut: 0.2 }), w: bench({ fine, seed: 35, cut: 0.2 }) }, p = paints(k), lamps = [], M = MARKS, hall = room?.startsWith('hall-'); p.sage = k.P('plain', '#93988a', { rough: 0.6, soft: 0.12 })
+  g.near = nearOf(g.S); K.g.near = nearOf(K.g.S)
+
+  // What another room does not have is made all the same and thrown away again: so chance gives everything that stays the same place and colour in every room
+  const benches = [f, k, t, q, g].map(b => b.S), own = who => (make, keep = !(who === 'calm' ? room : hall)) => {
+    const was = benches.map(S => Object.entries(S).filter(([, l]) => Array.isArray(l)).map(([n, l]) => [n, l.length])), lit = lamps.length; make()
+    benches.forEach((S, i) => { if (!keep) for (const [n, l] of was[i]) S[n].length = l; else { const from = was[i].find(([n]) => n === 'idx')[1]; if (S.idx.length > from) (S.own ??= []).push([from, S.idx.length, who]) } }); if (!keep) lamps.length = lit
+  }, calm = own('calm'), team = own('desks')
 
   // ---- the floor: 4,000 staves of oak in a herringbone, turned by 45 degrees, every one with its own colour
-  {
+  calm(() => {
     const W = 0.15, N = 5, L = W * N, c45 = Math.SQRT1_2, base = hex('#b49069'), S = f.S, side = [[1, 0, X1], [-1, 0, -X0], [0, 1, Z1], [0, -1, -Z0]], turn = (a, b) => [(a - b) * c45 + 2.5, (a + b) * c45 + 1.5]
     const cut = poly => { for (const [nx, nz, d] of side) { const out = []; for (let i = 0; i < poly.length; i++) { const A = poly[i], B = poly[(i + 1) % poly.length], a = d - A[0] * nx - A[1] * nz, b = d - B[0] * nx - B[1] * nz; if (a >= 0) out.push(A); if (a * b < 0) { const s = a / (a - b); out.push([mix(A[0], B[0], s), mix(A[1], B[1], s), mix(A[2], B[2], s), mix(A[3], B[3], s)]) } } poly = out; if (poly.length < 3) return [] } return poly }
     const stave = (a0, b0, la, lb) => {
@@ -33,28 +45,29 @@ export function build({ fine = 1, side = 0 } = {}) {
       else for (let i = 0; i < n; i++) { const c = cut(long ? [at(i, 0), at(i, 1), at(i + 1, 1), at(i + 1, 0)] : [at(i, 0), at(i + 1, 0), at(i + 1, 1), at(i, 1)]), s = S.pos.length / 3; for (const v of c) f.corner([v[0], 0, v[1]], up, paint.rgb, paint, v[2], v[3]); for (let j = 1; j < c.length - 1; j++) S.idx.push(s, s + j, s + j + 1) }
     }
     const far = 160; for (let j = -far; j < far; j++) for (let m = -20; m <= 20; m++) { stave((j + 2 * m * N) * W, j * W, L, W); stave(j * W, (j - 2 * N + 1 + 2 * m * N) * W, W, L) }
-  }
+  })
   // what lies under it, seen where the house is cut open: a board, then the slab
-  k.at({ p: [(X0 + X1) / 2, -0.028, Z1 - 0.02] }, () => k.board(X1 - X0, 0.055, 0.045, p.dark, { soft: 0.002 })); k.at({ p: [X1 - 0.02, -0.028, (Z0 + Z1) / 2] }, () => k.board(0.045, 0.055, Z1 - Z0, p.dark, { soft: 0.002 })); k.at({ p: [(X0 + X1) / 2 - 0.2, -0.255, (Z0 + Z1) / 2 - 0.2] }, () => k.board(X1 - X0 + T - 0.02, 0.4, Z1 - Z0 + T - 0.02, k.P('plaster', '#d9d1c4', { rough: 0.95 }), { soft: 0.006 }))
+  // (its frame at the front and at the right lies 8 mm under the staves: in one plane with them it would flicker along the edge of every floor)
+  k.at({ p: [(X0 + X1) / 2, -0.036, Z1 - 0.02] }, () => k.board(X1 - X0, 0.055, 0.045, p.dark, { soft: 0.002 })); k.at({ p: [X1 - 0.02, -0.036, (Z0 + Z1) / 2] }, () => k.board(0.045, 0.055, Z1 - Z0, p.dark, { soft: 0.002 })); k.at({ p: [(X0 + X1) / 2 - 0.2, -0.255, (Z0 + Z1) / 2 - 0.2] }, () => k.board(X1 - X0 + T - 0.02, 0.4, Z1 - Z0 + T - 0.02, k.P('plaster', '#d9d1c4', { rough: 0.95 }), { soft: 0.006 }))
 
   // ---- walls. left(...): the frame of the window wall, x along it (minus z of the room), +z into the room
   const left = (make, z = 0) => k.at({ p: [X0 + z, 0, 0], ry: PI / 2 }, make), W = WIN, wa = -W.z1, wb = -W.z0
-  left(() => {
+  left(() => k.mark(M.wall, () => {
     { const a = -LIFT.z - 0.85, b = -LIFT.z + 0.85, h = 2.5; k.wall(-Z1, a, 0, H, 0, p.wall, 0.15); k.wall(b, wa, 0, H, 0, p.wall, 0.15); k.wall(a, b, h, H, 0, p.wall, 0.15); k.flat(a, b, -T, 0, h, -1, p.wall, 0.15); k.sheet((u, v) => [a, mix(0, h, v), mix(0, -T, u)], 3, 16, p.wall); k.sheet((u, v) => [b, mix(0, h, v), mix(-T, 0, u)], 3, 16, p.wall); k.flat(a, b, -T, 0, 0.002, 1, p.black, 0.2) } k.wall(wb, -Z0, 0, H, 0, p.wall, 0.15); k.wall(wa, wb, 0, W.y0, 0, p.wall, 0.12); k.wall(wa, wb, W.y1, H, 0, p.wall, 0.15)
     // the depth of the wall around the window
     k.flat(wa, wb, -T, 0, W.y0, 1, p.pale, 0.15); k.flat(wa, wb, -T, 0, W.y1, -1, p.wall, 0.15); k.sheet((u, v) => [wa, mix(W.y0, W.y1, v), mix(0, -T, u)], 3, 28, p.wall); k.sheet((u, v) => [wb, mix(W.y0, W.y1, v), mix(-T, 0, u)], 3, 28, p.wall)
     // outside, and the ends where the house is cut
-    const out = (x0, x1, y0, y1) => k.wall(x0, x1, y0, y1, 0, p.wall, 0.25, {}); k.at({ p: [0, 0, -T], ry: PI }, () => { out(-wa, LIFT.z - 0.85, -0.4, H); out(LIFT.z + 0.85, Z1, -0.4, H); out(LIFT.z - 0.85, LIFT.z + 0.85, 2.5, H); out(Z0 - T, -wb, -0.4, H); out(-wb, -wa, -0.4, W.y0); out(-wb, -wa, W.y1, H) })
+    const out = (x0, x1, y0, y1) => k.wall(x0, x1, y0, y1, 0, p.wall, 0.25, {}); k.at({ p: [0, 0, -T], ry: PI }, () => k.mark(0, () => { out(-wa, LIFT.z - 0.85, -0.4, H); out(LIFT.z + 0.85, Z1, -0.4, H); out(LIFT.z - 0.85, LIFT.z + 0.85, 2.5, H); out(Z0 - T, -wb, -0.4, H); out(-wb, -wa, -0.4, W.y0); out(-wb, -wa, W.y1, H) }))
     k.at({ p: [(-Z0 + T - Z1) / 2, H + 0.014, -T / 2] }, () => k.board(Z1 - Z0 + T, 0.03, T + 0.03, p.oak, { soft: 0.006 }))
     // a baseboard, and the rail with the green field under it, from the window to the front
     k.mark(M.panel, () => { for (const [a, b] of [[-Z1, -LIFT.z - 0.95], [-LIFT.z + 0.95, wa]]) k.at({ p: [(a + b) / 2, 0.07, 0.012] }, () => k.board(b - a, 0.14, 0.024, p.sage, { soft: 0.006, hide: '-z' })) })
-  })
-  k.at({ p: [X0 - T / 2, H / 2, Z1 + 0.002] }, () => k.wall(-T / 2, T / 2, -H / 2 - 0.4, H / 2, 0, p.wall, 0.4)); k.at({ p: [X1 + 0.002, H / 2, Z0 - T / 2], ry: PI / 2 }, () => k.wall(-T / 2, T / 2, -H / 2 - 0.4, H / 2, 0, p.wall, 0.4))
+  }))
+  k.mark(M.wall, () => { k.at({ p: [X0 - T / 2, H / 2, Z1 + 0.002] }, () => k.wall(-T / 2, T / 2, -H / 2 - 0.4, H / 2, 0, p.wall, 0.4)); k.at({ p: [X1 + 0.002, H / 2, Z0 - T / 2], ry: PI / 2 }, () => k.wall(-T / 2, T / 2, -H / 2 - 0.4, H / 2, 0, p.wall, 0.4)) })
   k.at({ p: [0, 0, Z0] }, () => {
-    const R = 1.12; k.wall(X0, X1, R, H, 0, p.wall, 0.15); k.at({ p: [0, 0, -T], ry: PI }, () => k.wall(-X1, -X0 + T, -0.4, H, 0, p.wall, 0.5)); k.at({ p: [(X0 + X1 - T) / 2, H + 0.014, -T / 2] }, () => k.board(X1 - X0 + T, 0.03, T + 0.03, p.oak, { soft: 0.006 }))
+    const R = 1.12; calm(() => k.wall(X0, X1, R, H, 0, p.wall, 0.15)); k.at({ p: [0, 0, -T], ry: PI }, () => k.wall(-X1, -X0 + T, -0.4, H, 0, p.wall, 0.5)); k.at({ p: [(X0 + X1 - T) / 2, H + 0.014, -T / 2] }, () => k.board(X1 - X0 + T, 0.03, T + 0.03, p.oak, { soft: 0.006 }))
     // the green field: frames of wood, each about a metre wide
-    k.mark(M.panel, () => { k.wall(X0, X1, 0.1, R + 0.01, -0.02, p.sage, 0.6); const n = 25, s = (X1 - X0) / n; for (let i = 0; i < n; i++) k.at({ p: [X0 + (i + 0.5) * s, 0, 0.012] }, () => { k.wall(-s / 2 + 0.066, s / 2 - 0.066, 0.22, 1.01, -0.01, p.sage, 0.14) /* only what one sees of it: a corner behind a frame would be black, and pull the light down */; for (const e of [-1, 1]) k.at({ p: [e * (s / 2 - 0.035), 0.62, 0] }, () => k.board(0.07, 0.9, 0.02, p.sage, { soft: 0.007, hide: '-z' })); for (const y of [0.18, 1.05]) k.at({ p: [0, y, 0] }, () => k.board(s, 0.09, 0.022, p.sage, { soft: 0.007, hide: '-z' })) }) })
-    for (let i = 0; i < 4; i++) { const w = (X1 - X0) / 4; k.mark(M.panel, () => k.at({ p: [X0 + (i + 0.5) * w, 0.07, 0.016] }, () => k.board(w, 0.14, 0.032, p.sage, { soft: 0.007, hide: '-z' }))); k.at({ p: [X0 + (i + 0.5) * w, R + 0.015, 0.026] }, () => k.board(w, 0.035, 0.055, p.oak, { soft: 0.01, hide: '-z' })) }
+    calm(() => { k.mark(M.panel, () => { k.wall(X0, X1, 0.1, R + 0.01, -0.02, p.sage, 0.6); const n = 25, s = (X1 - X0) / n; for (let i = 0; i < n; i++) k.at({ p: [X0 + (i + 0.5) * s, 0, 0.012] }, () => { k.wall(-s / 2 + 0.066, s / 2 - 0.066, 0.22, 1.01, -0.01, p.sage, 0.14) /* only what one sees of it: a corner behind a frame would be black, and pull the light down */; for (const e of [-1, 1]) k.at({ p: [e * (s / 2 - 0.035), 0.62, 0] }, () => k.board(0.07, 0.9, 0.02, p.sage, { soft: 0.007, hide: '-z' })); for (const y of [0.18, 1.05]) k.at({ p: [0, y, 0] }, () => k.board(s, 0.09, 0.022, p.sage, { soft: 0.007, hide: '-z' })) }) })
+    for (let i = 0; i < 4; i++) { const w = (X1 - X0) / 4; k.mark(M.panel, () => k.at({ p: [X0 + (i + 0.5) * w, 0.07, 0.016] }, () => k.board(w, 0.14, 0.032, p.sage, { soft: 0.007, hide: '-z' }))); k.at({ p: [X0 + (i + 0.5) * w, R + 0.015, 0.026] }, () => k.board(w, 0.035, 0.055, p.oak, { soft: 0.01, hide: '-z' })) } })
   })
 
   // ---- the window: black steel, five bays, small panes
@@ -64,46 +77,49 @@ export function build({ fine = 1, side = 0 } = {}) {
     // a rod of brass, and linen at both ends
     k.rod([wa - 0.5, 4.82, 0.15], [wb + 0.42, 4.82, 0.15], 0.017, p.brass, 12); for (const x of [wa - 0.45, 2.4, wb + 0.36]) k.rod([x, 4.82, 0], [x, 4.82, 0.15], 0.01, p.brass, 8)
   })
-  for (const [z0, z1] of [[1.72, 2.55], [-6.94, -6.28]]) { const c = hex('#f3ead8'), n = 6; g.from([X0, 4.8, z0], 0); g.sheet((u, v) => { const s = v * 0.5 + 0.5, fold = sin(s * n * TAU + 0.6 * sin(u * 3)) * mix(0.035, 0.062, 1 - u); return [X0 + 0.15 + fold, mix(0.02, 4.8, u), mix(z0, z1, s) + 0.018 * cos(s * n * TAU)] }, 26, 72, c, { thin: 0.72, tile: 1, velvet: 0.25, rough: 0.85 }) }
+  g.S.marks = []; for (const [z0, z1] of [[1.72, 2.55], [-6.94, -6.28]]) { const c = hex('#f3ead8'), n = 6, from = g.S.pos.length / 3; g.from([X0, 4.8, z0], 0); g.sheet((u, v) => { const s = v * 0.5 + 0.5, fold = sin(s * n * TAU + 0.6 * sin(u * 3)) * mix(0.035, 0.062, 1 - u); return [X0 + 0.15 + fold, mix(0.02, 4.8, u), mix(z0, z1, s) + 0.018 * cos(s * n * TAU)] }, 26, 72, c, { thin: 0.72, tile: 1, velvet: 0.25, rough: 0.85 }); g.S.marks.push([from, g.S.pos.length / 3, M.drape]) }
 
   // ---- the bench under the window, somebody's cat on it
-  left(() => k.at({ p: [1.55, 0, 0.44] }, () => {
+  team(() => { left(() => k.at({ p: [1.55, 0, 0.44] }, () => k.mark(M.wood, () => {
     const L = 5.5; for (let i = 0; i < 5; i++) { const x = (i - 2) * L / 5; k.at({ p: [x, 0.23, -0.005] }, () => k.board(L / 5 - 0.008, 0.36, 0.78, p.oak, { soft: 0.007 })); k.at({ p: [x, 0.24, 0.392] }, () => k.board(L / 5 - 0.12, 0.25, 0.012, p.pale, { soft: 0.004 })); k.at({ p: [x, 0.33, 0.404] }, () => k.ball([0.016, 0.016, 0.013], p.brass, { sides: 12, rows: 8 })) }
-    k.at({ p: [0, 0.03, -0.02] }, () => k.board(L - 0.06, 0.06, 0.7, p.dark, { soft: 0.003 })); k.at({ p: [0, 0.42, 0] }, () => k.board(L + 0.02, 0.03, 0.84, p.oak, { soft: 0.009 })); for (let i = 0; i < 4; i++) t.at({ p: [X0 + 0.44, 0.435, -(1.55 + (i - 1.5) * L / 4)], ry: PI / 2 }, () => pad(t, t.outline(L / 4 - 0.012, 0.8, 0.05, 9, 4), { h: 0.105, crown: 0.035, dent: 0.012 + 0.012 * (i % 2), bulge: 0.012, cloth: p.mustard, cord: p.mustard, under: false, folds: 0.004 }))
+    k.at({ p: [0, 0.03, -0.02] }, () => k.board(L - 0.06, 0.06, 0.7, p.dark, { soft: 0.003 })); k.at({ p: [0, 0.42, 0] }, () => k.board(L + 0.02, 0.03, 0.84, p.oak, { soft: 0.009 })); for (let i = 0; i < 4; i++) t.at({ p: [X0 + 0.44, 0.435, -(1.55 + (i - 1.5) * L / 4)], ry: PI / 2 }, () => t.mark(M.cushion, () => pad(t, t.outline(L / 4 - 0.012, 0.8, 0.05, 9, 4), { h: 0.105, crown: 0.035, dent: 0.012 + 0.012 * (i % 2), bulge: 0.012, cloth: p.mustard, cord: p.mustard, under: false, folds: 0.004 })))
     const soft = [[-2.42, p.moss, 0.2], [-1.95, p.linen, -0.25], [0.5, p.rust, 0.12], [2.3, p.moss, -0.15], [1.86, p.rust, 0.3]]; for (const [x, c, a] of soft) t.at({ p: [X0 + 0.24, 0.79, -(1.55 + x)], ry: PI / 2 + a }, () => t.at({ rx: 1.28, p: [0, 0, 0] }, () => SEATS.pillow(t, { ...p, cloth: c, cord: c })))
-  }))
-  t.at({ p: [X0 + 0.5, 0.572, 0.35], ry: 0.5, s: 1.15 }, () => cat(t)); t.at({ p: [X0 + 0.58, 0.572, -0.62], ry: 0.4 }, () => { t.book(0.22, 0.03, 0.16, '#b5583a'); t.at({ p: [0, 0.031, 0], ry: 0.3 }, () => t.book(0.19, 0.022, 0.14, '#48607a')) }); t.at({ p: [X0 + 0.62, 0.572, -1.05] }, () => mug(t, p, '#e9e2d6'))
+  })))
+  t.at({ p: [X0 + 0.5, 0.572, 0.35], ry: 0.5, s: 1.15 }, () => cat(t)); t.at({ p: [X0 + 0.58, 0.572, -0.62], ry: 0.4 }, () => { t.book(0.22, 0.03, 0.16, '#b5583a'); t.at({ p: [0, 0.031, 0], ry: 0.3 }, () => t.book(0.19, 0.022, 0.14, '#48607a')) }); t.at({ p: [X0 + 0.62, 0.572, -1.05] }, () => mug(t, p, '#e9e2d6')) })
 
   // ---- the coffee corner
-  t.at({ p: [-8.35, 0, -5.55] }, () => {
+  team(() => t.mark(M.wood, () => k.mark(M.wood, () => { t.at({ p: [-8.35, 0, -5.55] }, () => {
     bar_(t, g, p); t.at({ p: [0, 1.058, 0] }, () => { t.at({ p: [-0.62, 0, -0.02], s: 0.74 }, () => MACHINE(t, p)); t.at({ p: [-1.13, 0, 0.0] }, () => grinder(t, p)); t.at({ p: [0.62, 0, 0.06] }, () => { t.at({ p: [0, 0.008, 0] }, () => t.board(0.52, 0.014, 0.3, p.walnut, { soft: 0.005 })); ['#e9e2d6', '#c2683f', '#93ab8e', '#e9e2d6', '#48607a', '#d6a54a'].forEach((c, i) => t.at({ p: [-0.17 + (i % 3) * 0.17, 0.016, -0.065 + (i > 2) * 0.13], ry: i * 1.3 }, () => mug(t, p, c, false))) }); t.at({ p: [1.12, 0, -0.1] }, () => { t.turned([[0, 0], [0.075, 0], [0.08, 0.01], [0.08, 0.19], [0.06, 0.21], [0.06, 0.225]], t.P('plain', '#c79a68', { rough: 0.12, coat: 1 }), { sides: 24, per: 2 }); t.turned([[0.066, 0.222], [0.068, 0.245], [0.02, 0.25], [0.016, 0.27], [0, 0.275]], p.walnut, { sides: 22, per: 1 }) }) })
   })
   k.at({ p: [-8.35, 0, Z0] }, () => {
-    // small tiles with a glaze, none quite like its neighbour
-    const w = 0.105; for (let i = 0; i < 25; i++) for (let j = 0; j < 7; j++) k.at({ p: [(i - 12) * w, 1.2 + j * w, 0.012], ry: k.R(-0.02, 0.02), rx: k.R(-0.02, 0.02) }, () => k.board(w - 0.006, w - 0.006, 0.014, k.P('plain', k.vary('#dfe0d3', 0.07), { rough: 0.16, coat: 1 }), { soft: 0.004, hide: '-z' }))
+    // small tiles with a glaze, none quite like its neighbour. (They reach 21 mm into the room. A room with boards or glass there does not show them, styles.js: `tiles`)
+    k.mark(M.tiles, () => { const w = 0.105; for (let i = 0; i < 25; i++) for (let j = 0; j < 7; j++) k.at({ p: [(i - 12) * w, 1.2 + j * w, 0.012], ry: k.R(-0.02, 0.02), rx: k.R(-0.02, 0.02) }, () => k.board(w - 0.006, w - 0.006, 0.014, k.P('plain', k.vary('#dfe0d3', 0.07), { rough: 0.16, coat: 1 }), { soft: 0.004, hide: '-z' })) })
     for (const y of [2.12, 2.72]) { t.at({ p: [-8.35, y, Z0 + 0.17] }, () => t.board(2.5, 0.036, 0.3, p.oak, { soft: 0.007 })); for (const x of [-1, 0, 1]) t.tube([[-8.35 + x, y - 0.02, Z0 + 0.29], [-8.35 + x, y - 0.03, Z0 + 0.02], [-8.35 + x, y - 0.16, Z0 + 0.012]], 0.008, p.brass, { sides: 7 }); k.at({ p: [0, y - 0.024, 0.26] }, () => k.board(2.3, 0.008, 0.012, glow(k, '#ffd7a0', 0.4), { soft: 0.002 })); for (const x of [-0.8, 0, 0.8]) lamps.push({ at: [-8.35 + x, y - 0.07, Z0 + 0.26], colour: [1, 0.7, 0.42], power: 0.2, size: 0.03 }) }
     ;[2.138, 2.738].forEach((y, j) => { let x = -1.12; while (x < 1.12) { const what = t.rnd(); t.at({ p: [-8.35 + x, y, Z0 + 0.17], ry: t.R(0, 6) }, () => { if (what < 0.6) { mug(t, p, t.pick(['#e9e2d6', '#e9e2d6', '#c2683f', '#93ab8e', '#48607a', '#d6a54a']), false); if (j === 0 && what < 0.3) t.at({ p: [0, 0.092, 0] }, () => mug(t, p, '#efe8da', false)) } else if (what < 0.85) t.turned([[0, 0], [0.052, 0], [0.056, 0.01], [0.056, 0.15], [0.045, 0.165], [0.05, 0.17], [0.05, 0.195], [0, 0.2]], t.P('plain', t.pick(['#8a5a35', '#d9b98a', '#5b3b28', '#e4d5b4']), { rough: 0.15, coat: 1 }), { sides: 20, per: 1 }); else vase(t, p, floor(t.rnd() * 3)) }); x += t.R(0.15, 0.26) } })
   })
-  q.at({ p: [-6.62, 2.45, Z0 + 0.03] }, () => poster(q, 'menu', 0.62, 0.78, { rough: 0.9, col: '#24272b', a: 6, b: 8 })); frame(k, p.oak, -6.62, 2.45, Z0, 0.62, 0.78, 0.035)
+  // (8 mm before the paper of the tea room, rooms/tea.js: two things in one plane flicker)
+  q.at({ p: [-6.62, 2.45, Z0 + 0.038] }, () => poster(q, 'menu', 0.62, 0.78, { rough: 0.9, col: '#24272b', a: 6, b: 8 })); frame(k, p.oak, -6.62, 2.45, Z0, 0.62, 0.78, 0.035)
+  // a jar on the bar
+  t.at({ p: [-7.72, 1.058, -5.36], ry: 0.25 }, () => q.at({ p: [-7.72, 1.058, -5.36], ry: 0.25 }, () => jar(t, q, p, 'cookies'))) })))
 
   // ---- two high shelves, a wall of leaves between them
-  for (const [x, s] of [[-5.45, 0], [1.75, 2]]) t.at({ p: [x, 0, Z0 + 0.005] }, () => shelf(t, g, p, 1.72, 2.62, 0.42, 6, s)); for (const [x, y] of [[-5.75, 2.665], [1.5, 2.665]]) t.at({ p: [x, y, Z0 + 0.24] }, () => basket(t)); trail(g, -4.86, 2.7, Z0 + 0.36, 7, 1.15, { wide: 0.5, size: 0.085, fall: 0.12 }); trail(g, 2.38, 2.7, Z0 + 0.36, 6, 0.9, { wide: 0.4, size: 0.085, fall: 0.12 }); for (const x of [-4.86, 2.38]) { pot(t, p, x, Z0 + 0.24, 0.1, 0.14, p.cream, 2.65); spray(g, x, 2.76, Z0 + 0.24, 9, 0.2, 0.12, { wide: 0.45 }) }
+  calm(() => { for (const [x, s] of [[-5.45, 0], [1.75, 2]]) t.at({ p: [x, 0, Z0 + 0.005] }, () => shelf(t, g, p, 1.72, 2.62, 0.42, 6, s)); for (const [x, y] of [[-5.75, 2.665], [1.5, 2.665]]) t.at({ p: [x, y, Z0 + 0.24] }, () => basket(t)); trail(g, -4.86, 2.7, Z0 + 0.36, 7, 1.15, { wide: 0.5, size: 0.085, fall: 0.12 }); trail(g, 2.38, 2.7, Z0 + 0.36, 6, 0.9, { wide: 0.4, size: 0.085, fall: 0.12 }); for (const x of [-4.86, 2.38]) { pot(t, p, x, Z0 + 0.24, 0.1, 0.14, p.cream, 2.65); spray(g, x, 2.76, Z0 + 0.24, 9, 0.2, 0.12, { wide: 0.45 }) }
   k.at({ p: [-1.75, 0, Z0] }, () => {
     const w = 2.1, h = 2.05, y0 = 0.42; k.at({ p: [0, 0.22, 0.22] }, () => k.board(w + 0.14, 0.4, 0.42, p.cream, { soft: 0.016 })); k.at({ p: [0, 0.025, 0.21] }, () => k.board(w, 0.05, 0.36, p.dark, { soft: 0.004 })); for (const s of [-1, 1]) k.at({ p: [s * (w / 2 + 0.03), y0 + h / 2, 0.09] }, () => k.board(0.07, h, 0.18, p.oak, { soft: 0.01 })); k.at({ p: [0, y0 + h + 0.03, 0.09] }, () => k.board(w + 0.13, 0.07, 0.18, p.oak, { soft: 0.01 })); k.wall(-w / 2, w / 2, y0, y0 + h, 0.05, k.P('wool', '#26371f', { rough: 1, tile: 0.3 }), 0.12)
     k.at({ p: [0, y0 + h - 0.02, 0.17] }, () => k.board(w - 0.1, 0.012, 0.014, glow(k, '#ffe2b6', 0.55), { soft: 0.003 })); for (const x of [-0.7, 0, 0.7]) lamps.push({ at: [-1.75 + x, y0 + h - 0.1, Z0 + 0.36], colour: [1, 0.8, 0.58], power: 0.42, size: 0.04 })
   })
   for (let i = 0, X = -1.75; i < 760; i++) { const x = X + g.R(-1.0, 1.0), y = g.R(0.48, 2.44), n = wave(x * 2.3 + 7, y * 2.1, 5), z = Z0 + 0.06 + 0.05 * g.rnd(), kind = n > 0.25 ? 0 : n > -0.25 ? 1 : 2, L = [0.17, 0.11, 0.2][kind] * g.R(0.7, 1.25), hue = mix3([[0.05, 0.17, 0.035], [0.16, 0.3, 0.06], [0.07, 0.22, 0.09]][kind], g.green(), g.rnd() * 0.6); g.from([x, y, z], 0); g.leaf([x, y, z], unit([g.R(-0.7, 0.7), kind === 2 ? g.R(-1.1, -0.2) : g.R(-0.7, 0.5), g.R(0.45, 1.1)]), unit([g.R(-0.2, 0.2), 0.7, 0.8]), L, L * [0.36, 0.45, 0.2][kind], { hue, a: 5, b: 3, droop: [0.6, 0.35, 0.8][kind], fold: 0.3 }) }
-  trail(g, -1.75, 0.46, Z0 + 0.42, 9, 0.34, { wide: 1.8, size: 0.07, fall: 0.06 })
+  trail(g, -1.75, 0.46, Z0 + 0.42, 9, 0.34, { wide: 1.8, size: 0.07, fall: 0.06 }) })
 
   // ---- the name of the office, painted on oak; a line of light behind its lower edge
-  q.at({ p: [-1.75, 3.55, Z0 + 0.075] }, () => q.mark(M.sign, () => poster(q, 'sign', 6.0, 1.515, { rough: 0.6, coat: 0.15, kind: 'oak', col: '#5f3e2a', a: 34, b: 9 }))); frame(k, p.brass, -1.75, 3.55, Z0, 6.0, 1.515, 0.022, 0.08); for (const e of [-1, 1]) { k.at({ p: [-1.75, 3.55 + e * 0.79, Z0 + 0.03] }, () => k.board(5.9, 0.012, 0.012, glow(k, '#ffcf94', 0.45), { soft: 0.003 })); for (let i = 0; i < 5; i++) lamps.push({ at: [-1.75 + (i - 2) * 1.35, 3.55 + e * 0.85, Z0 + 0.09], colour: [1, 0.68, 0.38], power: 0.26, size: 0.03 }) }
+  team(() => { q.at({ p: [-1.75, 3.55, Z0 + 0.075] }, () => q.mark(M.sign, () => poster(q, 'sign', 6.0, 1.515, { rough: 0.6, coat: 0.15, kind: 'oak', col: '#5f3e2a', a: 34, b: 9 }))); frame(k, p.brass, -1.75, 3.55, Z0, 6.0, 1.515, 0.022, 0.08); for (const e of [-1, 1]) { k.at({ p: [-1.75, 3.55 + e * 0.79, Z0 + 0.03] }, () => k.board(5.9, 0.012, 0.012, glow(k, '#ffcf94', 0.45), { soft: 0.003 })); for (let i = 0; i < 5; i++) lamps.push({ at: [-1.75 + (i - 2) * 1.35, 3.55 + e * 0.85, Z0 + 0.09], colour: [1, 0.68, 0.38], power: 0.26, size: 0.03 }) }
   // the clock
   k.at({ p: [3.0, 3.35, Z0 + 0.02], rx: PI / 2 }, () => k.turned([[0.32, 0], [0.36, 0.0], [0.365, 0.02], [0.35, 0.05], [0.325, 0.045]], p.oak, { sides: 60, per: 2 })); q.at({ p: [3.0, 3.35, Z0 + 0.045] }, () => disc(q, 'clock', 0.328)); k.at({ p: [3.0, 3.35, Z0 + 0.055] }, () => { for (const [n, l, w] of [[M.hour, 0.17, 0.016], [M.minute, 0.25, 0.011]]) k.mark(n, () => k.at({ p: [0, l / 2 - 0.02, 0] }, () => k.board(w, l, 0.004, p.matt, { soft: 0.001 }))); k.ball([0.018, 0.018, 0.008], p.brass, { sides: 14, rows: 8 }) })
   // the board of the week, the low cabinet under it
-  q.at({ p: [5.35, 2.85, Z0 + 0.045] }, () => q.mark(M.week, () => poster(q, 'week', 3.36, 2.1, { rough: 0.85, col: '#ece4d5', a: 20, b: 13 }))); frame(k, p.oak, 5.35, 2.85, Z0, 3.36, 2.1, 0.05, 0.05)
-  t.at({ p: [5.2, 0, Z0 + 0.3] }, () => {
+  q.at({ p: [5.35, 2.85, Z0 + 0.045] }, () => q.mark(M.week, () => poster(q, 'week', 3.36, 2.1, { rough: 0.85, col: '#ece4d5', a: 20, b: 13 }))); frame(k, p.oak, 5.35, 2.85, Z0, 3.36, 2.1, 0.05, 0.05) })
+  calm(() => { t.at({ p: [5.2, 0, Z0 + 0.3] }, () => {
     const w = 3.06; t.at({ p: [0, 0.79, 0] }, () => t.board(w, 0.04, 0.54, p.oak, { soft: 0.01 })); for (let i = 0; i < 3; i++) { t.at({ p: [(i - 1) * (w / 3 - 0.004), 0.455, -0.01] }, () => t.board(w / 3 - 0.012, 0.61, 0.5, p.white, { soft: 0.006 })); for (const s of [-1, 1]) t.at({ p: [(i - 1) * (w / 3 - 0.004) + s * w / 12, 0.455, 0.243] }, () => { t.board(w / 6 - 0.014, 0.58, 0.012, p.white, { soft: 0.005 }); t.at({ p: [-s * 0.18, 0.1, 0.014] }, () => t.board(0.012, 0.14, 0.012, p.brass, { soft: 0.005 })) }) } for (const x of [-1, 0, 1]) for (const z of [-1, 1]) t.tube([[x * 1.36, 0.15, z * 0.19], [x * 1.4, 0, z * 0.21]], 0.016, p.brass, { sides: 9 })
-    t.at({ p: [0, 0.81, 0] }, () => { t.at({ p: [-1.36, 0, 0.1] }, () => t.tomes(0, 0.62, 0.32, 0.22)); t.at({ p: [0.12, 0, 0.0] }, () => trophy(t, p)); t.at({ p: [-0.38, 0, 0.02], ry: 0.2 }, () => { t.at({ p: [0, 0.05, 0] }, () => t.board(0.44, 0.09, 0.34, p.walnut, { soft: 0.012 })); t.at({ p: [-0.05, 0.095, 0] }, () => t.plate(t.circle(0.145, 44), 0.008, t.P('plain', '#17181a', { rough: 0.3, coat: 0.8 }), { soft: 0.002, rings: 6 })); t.at({ p: [-0.05, 0.104, 0] }, () => t.plate(t.circle(0.045, 26), 0.002, p.rust, { soft: 0.0005 })); t.tube([[0.16, 0.13, -0.11], [0.15, 0.13, 0.02], [0.08, 0.112, 0.07]], 0.0045, p.steel, { sides: 7, smoothBy: 3 }) }); t.at({ p: [0.72, 0, 0.02], ry: 0.4 }, () => armlamp(t, p, '#3f5a4c')) })
+    t.at({ p: [0, 0.81, 0] }, () => { t.at({ p: [-1.36, 0, 0.1] }, () => t.tomes(0, 0.62, 0.32, 0.22)); t.at({ p: [0.12, 0, 0.0] }, () => trophy(t, p)); t.at({ p: [-0.38, 0, 0.02], ry: 0.2 }, () => { t.at({ p: [0, 0.05, 0] }, () => t.board(0.44, 0.09, 0.34, p.walnut, { soft: 0.012 })); t.at({ p: [-0.05, 0.102, 0] }, () => t.plate(t.circle(0.145, 44), 0.008, t.P('plain', '#17181a', { rough: 0.3, coat: 0.8 }), { soft: 0.002, rings: 6 })); t.at({ p: [-0.05, 0.11, 0] }, () => t.plate(t.circle(0.045, 26), 0.002, p.rust, { soft: 0.0005 })); t.tube([[0.16, 0.13, -0.11], [0.15, 0.13, 0.02], [0.08, 0.112, 0.07]], 0.0045, p.steel, { sides: 7, smoothBy: 3 }) }); t.at({ p: [0.72, 0, 0.02], ry: 0.4 }, () => armlamp(t, p, '#3f5a4c')) })
   }); pot(t, p, 6.5, Z0 + 0.3, 0.11, 0.17, p.clay, 0.81); spray(g, 6.5, 0.95, Z0 + 0.3, 16, 0.3, 0.2, { wide: 0.3, droop: 0.8 })
 
   // ---- the corner to read in: a stove, a chair, a sofa of brown leather
@@ -111,13 +127,15 @@ export function build({ fine = 1, side = 0 } = {}) {
   t.at({ p: [7.75, 0, -6.22] }, () => stove(t, p, lamps, 0.8, 4.35, M.fire)); lamps.push({ at: [7.75, 0.62, -5.8], colour: [1, 0.36, 0.09], power: 1.15, size: 0.12 }); t.at({ p: [8.5, 0, -6.42] }, () => logs(t, p)); t.at({ p: [4.95, 0, -5.15], ry: 1.15 }, () => lounger(t, p)); t.at({ p: [8.35, 0, -4.15], ry: -PI / 2 }, () => sofa(t, p, 2.7))
   for (const [z, c, a] of [[-5.0, p.mustard, 0.3], [-3.32, p.rust, -0.25]]) t.at({ p: [8.42, 0.66, z], ry: -PI / 2 + a }, () => t.at({ rx: 1.2 }, () => SEATS.pillow(t, { ...p, cloth: c, cord: c })))
   t.at({ p: [6.72, 0, -4.2] }, () => { const c = t.P('oak', '#6fa39a', { rough: 0.5, coat: 0.35 }); t.at({ p: [0, 0.43, 0] }, () => t.plate(t.outline(0.84, 1.36, 0.16, 6, 6), 0.045, c, { soft: 0.014, rings: 6 })); t.at({ p: [0, 0.2, 0] }, () => t.plate(t.outline(0.66, 1.16, 0.12, 5, 5), 0.02, c, { soft: 0.007, rings: 4 })); for (const x of [-1, 1]) for (const z of [-1, 1]) t.tube([[x * 0.3, 0.4, z * 0.54], [x * 0.35, 0, z * 0.6]], u => mix(0.023, 0.014, u), c, { sides: 11 }); t.at({ p: [-0.12, 0.43, 0.36], ry: 0.3 }, () => { t.book(0.3, 0.03, 0.22, '#3f5a4c'); t.at({ p: [0.01, 0.031, 0], ry: -0.2 }, () => t.book(0.26, 0.024, 0.19, '#e0c08a')) }); t.at({ p: [0.12, 0.43, -0.05] }, () => mug(t, p, '#e9e2d6')); t.at({ p: [-0.08, 0.43, -0.34] }, () => vase(t, p, 2)) }); spray(g, 6.64, 0.6, -4.54, 11, 0.34, 0.12, { wide: 0.35, up: 1.2, hue: [0.3, 0.3, 0.14] })
-  floorlamp(t, g, p, 9.15, -2.45, lamps);
+  floorlamp(t, g, p, 9.15, -2.45, lamps); })
 
   // ---- two rugs with their fringes, sixteen desks on them
-  for (const [name, x0, x1] of [['rugA', -6.3, 0.3], ['rugB', 1, 7.6]]) {
+  team(() => { for (const [name, x0, x1] of [['rugA', -6.3, 0.3], ['rugB', 1, 7.6]]) {
     const seen = rugSeen(name), z0 = -3.9, z1 = 8.3, w = x1 - x0, d = z1 - z0; q.mark(M[name], () => q.sheet(rugShape(x0, x1, z0, z1), 74, 42, { ...q.P('linen', (e, n, u, v) => seen(clamp((e[0] - x0) / w), clamp(1 - (e[2] - z0) / d)), { rough: 0.95, soft: 0.35 }), tile: 1 }, { uv: e => [(e[0] - x0) / w, 1 - (e[2] - z0) / d] }))
-    const yarn = t.P('linen', '#e0d2b6', { rough: 0.95, tile: 0.1 }); for (const [z, s] of [[z0, -1], [z1, 1]]) for (let i = 0; i < 110; i++) { const x = mix(x0 + 0.03, x1 - 0.03, i / 109), b = t.R(-0.016, 0.016), l = t.R(0.075, 0.105); for (const e of [-0.009, 0.009]) t.sheet((u, v) => { const w = z + s * (l * u - 0.006), on = s < 0 && x > 4.33 && x < OVER[0] + 0.02 ? 0.0125 * clamp((OVER[1] - w) / PLAID) + 0.003 : 0 /* there it lies on the plaid */; return [x + e + b * u * u + (v - 0.5) * 0.013 * (1 - 0.3 * u), on + 0.009 - 0.007 * u + 0.002 * sin(PI * v), w] }, 2, 1, yarn, { back: s < 0 }) }
+    const yarn = t.P('linen', '#e0d2b6', { rough: 0.95, tile: 0.1 }); t.mark(M.fringe, () => { for (const [z, s] of [[z0, -1], [z1, 1]]) for (let i = 0; i < 110; i++) { const x = mix(x0 + 0.03, x1 - 0.03, i / 109), b = t.R(-0.016, 0.016), l = t.R(0.075, 0.105); for (const e of [-0.009, 0.009]) t.sheet((u, v) => { const w = z + s * (l * u - 0.006), on = s < 0 && x > 4.33 && x < OVER[0] + 0.02 ? 0.0125 * clamp((OVER[1] - w) / PLAID) + 0.003 : 0 /* there it lies on the plaid */; return [x + e + b * u * u + (v - 0.5) * 0.013 * (1 - 0.3 * u), on + 0.009 - 0.007 * u + 0.002 * sin(PI * v), w] }, 2, 1, yarn, { back: s < 0 }) } })
   }
+  // (a room that has something else under the desks does without the rugs: the page draws none, and here they are out of the way of the light)
+  if (room && !hall) for (const [b, names] of [...(STYLES[room]?.look.rug === null ? [[q, [M.rugA, M.rugB]], [t, [M.fringe]]] : []), ...(STYLES[room]?.look.tiles === false ? [[k, [M.tiles]]] : [])]) for (const [from, to, n] of b.S.marks) if (names.includes(n)) for (let i = from; i < to; i++) { b.S.pos[i * 3] = 2.5; b.S.pos[i * 3 + 1] = -0.25; b.S.pos[i * 3 + 2] = 1.5 }
   for (const { i, x, z } of DESKS) {
     t.at({ p: [x, 0, z] }, () => desk(t, q, p, STYLE[i], { marks: { screen: M.screen + i, small: M.small + i, keys: M.keys + i, body: M.body + i, table: M.table + i }, lamp: LAMPS[i] ?? 0, books: i % 4 === 3 || i === 6 ? 3 : 0, cup: CUPS[(i * 3) % 5] })); if (i in LAMPS) lamps.push({ at: [x + 0.8, 1.18, z + 0.16], colour: [1, 0.66, 0.36], power: 0.62, size: 0.03 }); lamps.push({ at: [x - 0.4, 1.14, z - 0.12], colour: [0.86, 0.9, 1], power: 0.1, size: 0.12 })
     // the chair as it stands when nobody sits on it; the page pulls it back for whoever sits down, or takes it away when they brought their own
@@ -128,42 +146,45 @@ export function build({ fine = 1, side = 0 } = {}) {
 
   // ---- the corner to dress up: a mirror, a rail with clothes, a curtain, all on a round step
   t.at({ p: [-8.35, 0, 3.95] }, () => {
-    t.at({ p: [0, 0.08, 0] }, () => t.plate(t.circle(1.28, 84), 0.08, p.oak, { soft: 0.02, rings: 9 })); t.at({ p: [-1.24, 1.13, -0.1], ry: PI / 2, rx: -0.06 }, () => { t.board(0.98, 2.02, 0.05, p.brass, { soft: 0.02 }); t.mark(M.mirror, () => t.at({ p: [0, 0, 0.0265] }, () => t.board(0.9, 1.94, 0.006, t.P('plain', '#eef1f0', { rough: 0.04, metal: 1 }), { soft: 0.002 }))) })
+    t.at({ p: [0, 0.08, 0] }, () => t.mark(M.wood, () => t.plate(t.circle(1.28, 84), 0.08, p.oak, { soft: 0.02, rings: 9 }))); t.at({ p: [-1.24, 1.13, -0.1], ry: PI / 2, rx: -0.06 }, () => { t.board(0.98, 2.02, 0.05, p.brass, { soft: 0.02 }); t.mark(M.mirror, () => t.at({ p: [0, 0, 0.0265] }, () => t.board(0.9, 1.94, 0.006, t.P('plain', '#eef1f0', { rough: 0.04, metal: 1 }), { soft: 0.002 }))) })
     for (const z of [-0.98, 0.02]) { t.tube([[-0.3, 0.08, z - 0.0], [-0.3, 1.72, z]], 0.014, p.brass, { sides: 11 }); t.tube([[-0.52, 0.1, z], [-0.08, 0.1, z]], 0.012, p.brass, { sides: 9 }) } t.tube([[-0.3, 1.72, -1.05], [-0.3, 1.72, 0.09]], 0.014, p.brass, { sides: 11 })
     ;[p.linen, p.rust, p.moss, p.navy, p.mustard, p.oat].forEach((c, i) => { const z = -0.86 + i * 0.155; t.at({ p: [-0.3, 1.72, z], ry: t.R(-0.12, 0.12) }, () => { t.tube([[0, 0.035, 0], [0.012, 0.02, 0], [0, 0.0, 0], [0, -0.05, 0]], 0.003, p.steel, { sides: 5, smoothBy: 3 }); t.sheet((u, v) => { const a = v * TAU, y = -0.05 - u * 0.78, w = mix(0.05, 0.23, smooth(0, 0.16, u)) * (1 + 0.1 * u), d = mix(0.02, 0.05, smooth(0, 0.3, u)) * (1 + 0.2 * sin(a * 5 + i)); return [cos(a) * w, y, sin(a) * d] }, 14, 26, c, { wrapV: true, back: true }) }) })
-  }); { const c = hex('#a9502f'), n = 9, a0 = -2.5, a1 = -1.25; t.tube(Array.from({ length: 31 }, (_, i) => { const a = mix(-2.75, -0.35, i / 30); return [-8.35 + cos(a) * 1.2, 2.52, 3.95 + sin(a) * 1.2] }), 0.014, p.brass, { sides: 10 }); g.from([-8.35, 2.5, 3.95], 0); g.sheet((u, v) => { const s = v * 0.5 + 0.5, a = mix(a0, a1, s), R = 1.2 + sin(s * n * TAU) * mix(0.06, 0.04, u); return [-8.35 + cos(a) * R, mix(0.1, 2.5, u), 3.95 + sin(a) * R] }, 16, 90, c, { thin: 0.35, tile: 1, velvet: 0.7, rough: 0.9 }) }
-  floorlamp(t, g, p, -8.85, 5.85, lamps); for (const [name, z, w, h] of [['art1', 5.75, 0.7, 0.93]]) { q.at({ p: [X0 + 0.04, 2.35, z], ry: PI / 2 }, () => poster(q, name, w, h, { rough: 0.6, col: '#c9b08e', a: 6, b: 8 })); k.at({ p: [X0, 2.35, z], ry: PI / 2 }, () => frameAt(k, p.oak, w, h, 0.04, 0.045)) }
+  }); { const c = hex('#a9502f'), n = 9, a0 = -2.5, a1 = -1.25, from = g.S.pos.length / 3; t.tube(Array.from({ length: 31 }, (_, i) => { const a = mix(-2.75, -0.35, i / 30); return [-8.35 + cos(a) * 1.2, 2.52, 3.95 + sin(a) * 1.2] }), 0.014, p.brass, { sides: 10 }); g.from([-8.35, 2.5, 3.95], 0); g.sheet((u, v) => { const s = v * 0.5 + 0.5, a = mix(a0, a1, s), R = 1.2 + sin(s * n * TAU) * mix(0.06, 0.04, u); return [-8.35 + cos(a) * R, mix(0.1, 2.5, u), 3.95 + sin(a) * R] }, 16, 90, c, { thin: 0.35, tile: 1, velvet: 0.7, rough: 0.9 }); g.S.marks.push([from, g.S.pos.length / 3, M.drape]) }
+  floorlamp(t, g, p, -8.85, 5.85, lamps); for (const [name, z, w, h] of [['art1', 5.75, 0.7, 0.93]]) { q.at({ p: [X0 + 0.04, 2.35, z], ry: PI / 2 }, () => poster(q, name, w, h, { rough: 0.6, col: '#c9b08e', a: 6, b: 8 })); k.at({ p: [X0, 2.35, z], ry: PI / 2 }, () => frameAt(k, p.oak, w, h, 0.04, 0.045)) } })
 
   // ---- the right side: every floor of a big house has another one
-  SIDES[NAMES[side]]({ ...K, p, lamps })
-  floorlamp(t, g, p, 9.35, 5.5, lamps)
+  if (!room) SIDES[NAMES[side]]({ ...K, p, lamps })
+  calm(() => floorlamp(t, g, p, 9.35, 5.5, lamps))
 
   // ---- plants, where they always stood
-  const big = [[-9.3, -4.95, 2.0, 'fig'], [-9.1, 9.0, 1.9, 'fig'], [-3.62, -6.35, 1.8, 'olive'], [14.3, 9.0, 1.8, 'fig']], low = [[-9.2, 2.35], [0.65, 9.25], [11.0, 9.3], [8.3, 1.3]]
-  big.forEach((o, i) => bigPlant(t, g, p, i, ...o)); low.forEach((o, i) => lowPlant(t, g, p, i, ...o))
+  calm(() => { const big = [[-9.3, -4.95, 2.0, 'fig'], [-9.1, 9.0, 1.9, 'fig'], [-3.62, -6.35, 1.8, 'olive'], [14.3, 9.0, 1.8, 'fig']], low = [[-9.2, 2.35], [0.65, 9.25], [11.0, 9.3], [8.3, 1.3]]
+  big.forEach((o, i) => bigPlant(t, g, p, i, ...o)); low.forEach((o, i) => lowPlant(t, g, p, i, ...o)) })
 
   // ---- outside: the ground the house stands on, a deck of wood, three trees that throw their shadows into the room
   for (let i = 0; i < 23; i++) k.at({ p: [X0 - T - 0.12 - i * 0.15, -0.03, -2.2] }, () => k.board(0.142, 0.03, 10.8, k.P('oak', k.vary('#a78f72', 0.1), { rough: 0.75 }), { soft: 0.006 })); k.at({ p: [X0 - T - 1.8, -0.24, -2.2] }, () => k.board(3.5, 0.38, 10.7, p.concrete, { soft: 0.01 }))
   for (const [i, [x, z, h]] of [[-13.0, -6.3, 4.9], [-12.7, -2.3, 5.1], [-13.1, 1.6, 4.7]].entries()) { t.at({ p: [x, -0.014, z] }, () => { t.at({ p: [0, 0.33, 0] }, () => t.board(1.05, 0.66, 1.05, p.concrete, { soft: 0.03 })); t.at({ p: [0, 0.655, 0] }, () => t.board(0.93, 0.02, 0.93, p.soil, { soft: 0.004 })) }); crown(g, x, 0.62, z, h, 1.5, 1300); spray(g, x, 0.64, z, 26, 0.5, 0.26, { wide: 0.1, droop: 1, a: 6 }) }
 
-  edge({ k, t, q, g, p, lamps })
+  edge({ k, t, q, g, p, lamps }, false, calm)
+  // roof: 'closed': no windows in it. sun: how much of the sun comes in (0: none, on the page too)
+  // film: lamps that shine in the colour of a film (the cinema's screen). They take the place of the sun, which does not get in there
+  const { roof = 'windows', sun = 1, film = null } = room && (hall ? HALLS[room.slice(5)] : ROOMS[room])({ ...K, r, p, lamps }) || {}
   // ---- the roof nobody sees: it is only there for the light. Two rows of roof windows let the sun in.
-  { const open = [[-9.35, 1.0, -6.45, 9.2], [0.3, 0.2, 2.7, 8.4]], xs = [X0 - T, ...open.flatMap(w => [w[0], w[2]]), X1 + 0.5], slabOf = (x0, x1, z0, z1, h = 0.1) => r.at({ p: [(x0 + x1) / 2, ROOF, (z0 + z1) / 2] }, () => r.board(x1 - x0, h, z1 - z0, h > 0.1 ? p.black : r.P('plain', '#ece6db', { rough: 1 }), { soft: 0.002 })), zA = Z0 - T, zB = Z1 + 2.9
+  { const open = roof === 'closed' ? [] : [[-9.35, 1.0, -6.45, 9.2], [0.3, 0.2, 2.7, 8.4]], xs = [X0 - T, ...open.flatMap(w => [w[0], w[2]]), X1 + 0.5], slabOf = (x0, x1, z0, z1, h = 0.1) => r.at({ p: [(x0 + x1) / 2, ROOF, (z0 + z1) / 2] }, () => r.board(x1 - x0, h, z1 - z0, h > 0.1 ? p.black : r.P('plain', '#ece6db', { rough: 1 }), { soft: 0.002 })), zA = Z0 - T, zB = Z1 + 2.9
     for (let i = 0; i < xs.length - 1; i++) { const w = open[(i - 1) / 2]; if (i % 2 === 0) slabOf(xs[i], xs[i + 1], zA, zB); else { slabOf(xs[i], xs[i + 1], zA, w[1]); slabOf(xs[i], xs[i + 1], w[3], zB); const n = 5; for (let j = 1; j < n; j++) slabOf(xs[i], xs[i + 1], mix(w[1], w[3], j / n) - 0.055, mix(w[1], w[3], j / n) + 0.055, 0.14); slabOf((xs[i] + xs[i + 1]) / 2 - 0.035, (xs[i] + xs[i + 1]) / 2 + 0.035, w[1], w[3], 0.14) } }
     for (let i = 0; i < 6; i++) r.at({ p: [(X0 + X1) / 2, ROOF - 0.21, -5.4 + i * 2.75] }, () => r.board(X1 - X0, 0.3, 0.13, p.oak, { soft: 0.01 }))
     // it stands on the walls, so that no sun creeps in between
     r.at({ p: [X0 - T / 2, (H + ROOF) / 2, (Z0 + Z1) / 2] }, () => r.board(0.1, ROOF - H, Z1 - Z0 + T, r.P('plain', '#e6dfd2'), { soft: 0.002 })); r.at({ p: [(X0 + X1) / 2, (H + ROOF) / 2, Z0 - T / 2] }, () => r.board(X1 - X0 + T, ROOF - H, 0.1, r.P('plain', '#e6dfd2'), { soft: 0.002 })) }
-  return { floor: 0, lamps, sets: { floor: f.S, room: k.S, things: t.S, print: q.S, plants: g.S, 'side room': K.k.S, 'side things': K.t.S, 'side print': K.q.S, 'side plants': K.g.S, roof: r.S }, light: { calm: 2, open: 3, grid: { from: [-12.4, 0.15, -6.6], step: [0.95, 0.7, 0.85], n: [29, 8, 20] } /* from the shaft of the lift to the open side; no point inside the wall */, parts: [
+  return { floor: 0, lamps, sun, film: !!film, sets: { floor: f.S, room: k.S, things: t.S, print: q.S, plants: g.S, 'side room': K.k.S, 'side things': K.t.S, 'side print': K.q.S, 'side plants': K.g.S, 'side floor': K.f.S, 'side wall': K.w.S, roof: r.S }, light: { calm: 2, open: 3, grid: { from: [-12.4, 0.15, -6.6], step: [0.95, 0.7, 0.85], n: [29, 8, 20] } /* from the shaft of the lift to the open side; no point inside the wall */, parts: [
     { name: 'sky', sky: `let up = smoothstep(-0.05, 0.75, d.y); let front = pow(max(dot(d, normalize(vec3f(0.35, 0.3, 0.9))), 0.0), 3.0); return mix(vec3f(0.98, 1.0, 1.02), vec3f(0.55, 0.74, 1.12), up) * 1.05 + front * vec3f(0.62, 0.52, 0.42);`, cap: 3 },
-    { name: 'sun', sun: SUN, colour: [5.1, 4.2, 3.05], disc: 0.03, cap: 3 },
+    film ? { name: 'sun', lamps: film, cap: 3.4 } : { name: 'sun', sun: SUN, colour: [5.1, 4.2, 3.05].map(v => v * sun), disc: 0.03, cap: 3 },
     { name: 'lamps', lamps, cap: 3.4 }
   ] } }
 }
 // ---- the edge of a floor of a house: the band with its name, a rail of glass, the lift, the slim columns that carry it, green that hangs down
 export const BAND = { y0: -0.86, y1: 0.02, z: Z1 + 0.2, x: X1 + 0.2, from: -10.15, wide: 13.6, high: 0.82 }
-export function edge({ k, t, q, g, p, lamps }, roof = false) {
+export function edge({ k, t, q, g, p, lamps }, roof = false, calm = make => make()) {
   const B = BAND, h = B.y1 - B.y0, y = (B.y0 + B.y1) / 2, paint = k.P('plaster', '#efe7da', { rough: 0.86, tile: 1.4 }), n = 9, L = B.x - (X0 - T), D = B.z - (Z0 - T)
-  for (let i = 0; i < n; i++) k.at({ p: [X0 - T + (i + 0.5) * L / n, y, B.z - 0.1] }, () => k.board(L / n - 0.012, h, 0.2, paint, { soft: 0.012 })); for (let i = 0; i < 6; i++) k.at({ p: [B.x - 0.1, y, Z0 - T + (i + 0.5) * (D - 0.2) / 6] }, () => k.board(0.2, h, (D - 0.2) / 6 - 0.012, paint, { soft: 0.012 }))
+  k.mark(roof ? 0 : MARKS.board, () => { for (let i = 0; i < n; i++) k.at({ p: [X0 - T + (i + 0.5) * L / n, y, B.z - 0.1] }, () => k.board(L / n - 0.012, h, 0.2, paint, { soft: 0.012 })); for (let i = 0; i < 6; i++) k.at({ p: [B.x - 0.1, y, Z0 - T + (i + 0.5) * (D - 0.2) / 6] }, () => k.board(0.2, h, (D - 0.2) / 6 - 0.012, paint, { soft: 0.012 })) })
   // a line of steel on top and under it; a line of light under the edge, so that the floor below has a warm rim in the evening
   for (const e of [B.y1 + 0.012, B.y0 - 0.012]) { k.at({ p: [X0 - T + L / 2, e, B.z - 0.1] }, () => k.board(L + 0.02, 0.028, 0.23, p.black, { soft: 0.004 })); k.at({ p: [B.x - 0.1, e, Z0 - T + D / 2 - 0.1] }, () => k.board(0.23, 0.028, D - 0.2, p.black, { soft: 0.004 })) }
   k.at({ p: [2.4, B.y0 - 0.032, B.z - 0.26] }, () => k.board(24.4, 0.012, 0.03, glow(k, '#ffd6a0', 0.42), { soft: 0.003 }))
@@ -176,8 +197,10 @@ export function edge({ k, t, q, g, p, lamps }, roof = false) {
   // three slim columns: they hang from this floor, so that they go up with it when somebody lifts it
   for (const [x, z] of [[X1 - 0.12, Z1 - 0.12], [X1 - 0.12, Z0 + 5.4]]) t.at({ p: [x, B.y0 - RISE + 0.86 + 0.02, z] }, () => t.turned([[0.13, 0], [0.13, 0.03], [0.06, 0.05], [0.06, RISE - 0.95], [0.13, RISE - 0.92], [0.13, RISE - 0.88]], p.black, { sides: 20, per: 1 }))
   // green over the edge, away from the name
+  calm(() => {
   for (const [x, w, m, l] of [[4.6, 2.2, 13, 0.75], [8.9, 3.6, 22, 1.0], [13.3, 3.0, 20, 1.25]]) { k.at({ p: [x, 0.14, B.z - 0.42] }, () => k.board(w + 0.2, 0.28, 0.3, p.clay, { soft: 0.02 })); trail(g, x, 0.3, B.z - 0.36, m, l, { wide: w, size: 0.115, fall: 0.44 }); for (let i = 0; i < w * 2.4; i++) spray(g, x + (i / (w * 2.4 - 1) - 0.5) * w, 0.26, B.z - 0.42, 9, 0.3, 0.17, { wide: 0.38, droop: 0.9 }) }
   for (const [z, w, m, l] of [[6.6, 4.4, 24, 1.0], [-3.2, 5.2, 26, 0.9]]) { k.at({ p: [B.x - 0.42, 0.14, z] }, () => k.board(0.3, 0.28, w + 0.2, p.clay, { soft: 0.02 })); trail(g, B.x - 0.36, 0.3, z, m, l, { out: [1, 0, 0], wide: w, size: 0.115, fall: 0.44 }); for (let i = 0; i < w * 2.2; i++) spray(g, B.x - 0.42, 0.26, z + (i / (w * 2.2 - 1) - 0.5) * w, 9, 0.3, 0.17, { wide: 0.38, droop: 0.9 }) }
+  })
   if (roof) return
   // the shaft of the lift: four posts of steel, a ring at every floor, the door
   const S = LIFT; for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.at({ p: [S.x + sx * S.w / 2, RISE / 2 - 0.86, S.z + sz * S.d / 2] }, () => k.board(0.09, RISE, 0.09, p.black, { soft: 0.008 }))

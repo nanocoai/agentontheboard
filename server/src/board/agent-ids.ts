@@ -114,6 +114,15 @@ export function forgetOwner(o: Office, owner: string): boolean {
   return true;
 }
 
+/** How many agents an office may add: so many, and three for each person where that is more. */
+export const MOST_AGENTS = 200;
+/** Why one more agent cannot be added, in words for the admin's page, or null: there is room. */
+export function noRoomForAgent(o: Office): string | null {
+  const people = [...o.ids.people.values()], agents = people.filter((p) => p.kind === 'agent').length;
+  const most = Math.max(MOST_AGENTS, 3 * (people.length - agents));
+  return agents < most ? null : `This office has ${agents} agents, and there is room for ${most}. Remove one that nobody needs any more, then add this one.`;
+}
+
 /** The first of base, base-2, base-3 … that nobody may take (takenIds): no person or agent has it now, no removed one
  *  had it, and the store keeps nothing of it; '' when there is none below 1000. */
 export function freeAgentId(o: Office, base: string): string {

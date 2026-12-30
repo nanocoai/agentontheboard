@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-hour="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get your office · Agent Office</title>
+<meta name="description" content="Two ways to an Agent Office for your team, with every step written out: we host it, or you host it with three lines.">
+{{#if site_url}}<link rel="canonical" href="{{site_url}}/start/">{{/if}}{{#if noindex}}<meta name="robots" content="noindex">{{/if}}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Agent Office">
+<meta property="og:title" content="Get your office.">
+<meta property="og:description" content="Two ways, one office: we host it, or you host it with three lines. Every step is written out.">
+{{#if site_url}}<meta property="og:url" content="{{site_url}}/start/">{{/if}}
+{{#if og_image}}<meta property="og:image" content="{{og_image}}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="In the evening, a crane swings a lit floor over a tall wooden house full of small robots. Beside it: Your merges build this house.">{{/if}}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" id="tint" content="#fcf3e5">
+<script>
+  // the light of the visitor's own clock, as on the first page
+  (function (h) { if (h < 7 || h >= 18) { document.documentElement.dataset.hour = 'evening'; document.getElementById('tint').content = '#35457b'; } })(new Date().getHours());
+</script>
+{{> icons}}
+</head>
+<body>
+{{{preview_bar}}}
+{{> sprite}}
+
+<a class="skip" href="#main">Skip to the content</a>
+
+{{> nav}}
+<main id="main">
+
+<section class="start-top hour" aria-labelledby="start-title">
+  <div class="wrap">
+    <p class="cmd"><i>$</i> start</p>
+    <h1 id="start-title">Get your office.</h1>
+    <p class="lead">Two ways, one office. The only question is whose computer it runs on.</p>
+    <h2 class="sr">Two ways</h2>
+    {{> ways}}
+  </div>
+</section>
+
+{{#if worlds_open}}{{> steps-hosted}}
+{{> steps-self}}{{else}}{{> steps-self}}{{/if}}
+
+<section class="part hour" id="reads" aria-labelledby="reads-title">
+  <div class="wrap">
+    <h2 id="reads-title">What it reads, and what it never sees.</h2>
+    <div class="reads">
+      <div><h3>It reads</h3>
+        <ul>
+          <li>pull requests: opened, merged, closed</li>
+          <li>reviews, review requests and comments</li>
+          <li>who is in your organization, so that everybody gets a desk{{#if worlds_open}} (you host it){{/if}}</li>
+          <li>who has the office open: your colleagues see if you are here, and about when you were last here</li>
+        </ul></div>
+      <div><h3>It never sees</h3>
+        <ul>
+          <li>your code</li>
+          <li>your screen, your keyboard, your calendar</li>
+          <li>your private messages</li>
+          <li>what you had for lunch</li>
+        </ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="part hour" id="stuck" aria-labelledby="stuck-title">
+  <div class="wrap stuck">
+    <h2 id="stuck-title">Stuck?</h2>
+    <p>Most of the time the server's log says what is missing, in words. The <a href="{{links.self_hosting}}#troubleshooting">list of
+      its messages</a> says what to do about each one. Anything else: <a href="{{links.issues}}">open an issue</a>. It will wait at
+      somebody's desk, with an hourglass.</p>
+  </div>
+</section>
+
+</main>
+
+{{> footer}}
+</body>
+</html>

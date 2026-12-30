@@ -143,11 +143,12 @@ test('an office that removed people before it kept their ids: an id the store ke
     assert.equal(personId(id, takenIds(office)), `${id}-2`, where);
   });
   // the values that keep people by id: presence, the room queue, the world matches' teams, the
-  // flight's tank and crews
+  // flight's tank and crews, who built a floor, who pinged whom
   const kept: Array<[string, unknown]> = [['presence:board', { kv0: { lastSeen: 1 } }], ['presence:states', { kv1: { state: 'away', since: '2026-12-01T10:00:00Z' } }],
     ['rooms:queue', ['kv2']], ['wm:teams', { kv3: 'reds' }], ['wm:split', { kv4: 'blues' }], ['presence:here:seen', { kv5: 1 }],
-    ['flight', { number: 1, want: 0, since: '2026-12-01T10:00:00Z', from: 0, carry: { kv6: 3 }, rest: 0, next: null }], ['flight:flown', [{ id: 'flight-1', by: 'kv7', crew: ['kv7', 'kv8'] }]]];
-  kept.forEach(([key, value], i) => { office.store.setKv(key, value); assert.equal(hasHistory(office, `kv${i}`), true, key); });
+    ['flight', { number: 1, want: 0, since: '2026-12-01T10:00:00Z', from: 0, carry: { kv6: 3 }, rest: 0, next: null }], ['flight:flown', [{ id: 'flight-1', by: 'kv7', crew: ['kv7', 'kv8'] }]],
+    ['flight:built', [{ n: 1, hall: 'arcade', at: '2026-12-01T10:00:00Z', by: 'kv8' }]], ['pings', [{ wait: 'w1', by: 'kv9x', to: 'kv10', at: '2026-12-01T10:00:00Z' }]]];
+  kept.forEach(([key, value], i) => { office.store.setKv(key, value); assert.equal(hasHistory(office, key === 'pings' ? 'kv10' : `kv${i}`), true, key); });
   // and no other one: a source's scopes may hold a name like someone's id
   office.store.setKv('scopes:hook', { kv9: { id: 'kv9' } });
   assert.equal(hasHistory(office, 'kv9'), false);

@@ -1,19 +1,21 @@
 // What an office runs on: the parts that differ between a Node process (nodeRuntime below: the server as it always
 // ran) and a host with no timers, threads or files of its own (a hosted world: one Durable Object on Cloudflare,
 // built elsewhere). The office gets one at construction (Office's opts.runtime; Node's when none is given) and takes
-// from it: how its timed work runs, how proof photos are read and where they are kept, how it calls its identity
-// provider (its metadata, keys, token and revocation endpoints), the proof photos it takes, and where its AI service
+// from it: how its timed work runs, how proof photos are read and where they and the files of looks are kept, how it calls
+// its identity provider (its metadata, keys, token and revocation endpoints), the proof photos it takes, and where its AI service
 // is (the proof checker, the Game Master's texts). The office's code is the same on every runtime: no part of it asks
 // which one it runs on.
 import type { IssuerDocs } from './auth.ts';
 import type { ReportAnswer, ReportChange } from './member-changes.ts';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AuthConfig } from './config.ts';
+import type { SqlDriver } from './db/driver.ts';
 import { backchannel } from './auth.ts';
 import { PHOTO_LIMITS, thousands } from './activity/image.ts';
 import { photoWork, type PhotoWork, type PhotoWorkLimits } from './activity/photo-work.ts';
 import { checkerConfig, type CheckerConfig } from './activity/checker.ts';
+import type { sendPieces } from './web.ts';
 
 /** fetch's shape, for the calls to the identity provider. */
 export type FetchHub = (url: string, init?: RequestInit) => Promise<Response>;
@@ -45,6 +47,20 @@ export class PhotosFull extends Error {
   constructor() { super('the photo store is full'); this.name = 'PhotosFull'; }
 }
 
+/** Where the files of people's looks are kept (looks/looks.ts: logos and 3D models), by their id. What a file is and
+ *  whose it is stands in the store (its table files); here are only the bytes, at most 4 MB of them. Each does its work
+ *  before it answers where it can (files on a disk, a world's own database). */
+export interface FileStore {
+  /** Keeps a file; the same id has the same bytes, so a second time changes nothing. */
+  put(id: string, bytes: Buffer): Promise<void>;
+  /** The file, or null when there is none (any more). */
+  get(id: string): Promise<Buffer | null>;
+  /** The file of `size` bytes piece by piece, each read only when it is asked for, or null when there is none: what goes
+   *  out to somebody (web.ts sendPieces) is never whole in memory. */
+  pieces(id: string, size: number): Promise<AsyncIterable<Buffer> | null>;
+  delete(id: string): Promise<void>;
+}
+
 /** The proof photos a runtime takes: the file's bytes, and the picture's pixels on a side and in all. A runtime may
  *  take less than the most (PROOF_PHOTO_BYTES, image.ts's PHOTO_LIMITS), never more: a larger limit counts as the
  *  most (photoBytes, and image.ts's checkSize for the pixels). */
@@ -57,6 +73,10 @@ export interface Runtime {
    *  Never rejects. */
   photoWork(photo: Buffer, limits: PhotoWorkLimits): Promise<PhotoWork>;
   readonly photos: PhotoStore;
+  readonly files: FileStore;
+  /** Sends an answer's body piece by piece, where node:http's own answers do not wait for their reader (a hosted world:
+   *  what is written to one stays in memory until it is read). Without it: web.ts sendPieces, as on Node. */
+  readonly sendPieces?: typeof sendPieces;
   /** Calls an address of the office's identity provider (auth oidc): its metadata, its keys, its token and revocation
    *  endpoints. Nothing else goes through it (spec/docs/auth.md: auth.backchannel_url). */
   readonly fetchHub: FetchHub;
@@ -165,8 +185,76 @@ export function filePhotos(dir: string): PhotoStore {
   };
 }
 
+/** The id of a look's file: f_ and 40 hex digits of its SHA-256 (looks/looks.ts). Nothing else is read, written or
+ *  removed, so an id is never a way through the folders. */
+export const FILE_ID = /^f_[0-9a-f]{40}$/;
+
+/** The files of looks as files in `dir` (<data>/files): beside the database and not in it, which then stays small to copy.
+ *  A file is written under another name first: a server that stops in the middle leaves no half of one. */
+export function fileFolder(dir: string): FileStore {
+  return {
+    async put(id, bytes) {
+      if (!FILE_ID.test(id)) throw new Error('not the id of a file');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `${id}.new`), bytes);
+      renameSync(join(dir, `${id}.new`), join(dir, id));
+    },
+    async get(id) {
+      if (!FILE_ID.test(id)) return null;
+      try { return readFileSync(join(dir, id)); } catch { return null; }
+    },
+    async pieces(id) {
+      if (!FILE_ID.test(id)) return null;
+      const file = createReadStream(join(dir, id));
+      // open before the answer begins: a file that is not there is no answer that breaks off
+      return new Promise((resolve) => { file.once('ready', () => resolve(file)); file.once('error', () => resolve(null)); });
+    },
+    async delete(id) {
+      if (FILE_ID.test(id)) rmSync(join(dir, id), { force: true });
+    },
+  };
+}
+
+/** The files of looks in the office's own database, for a host without a disk (a hosted world: its Durable Object's
+ *  SQLite). There and not in a bucket: a world has no way to one of its own, its files go with it when it goes, and a
+ *  file and what is known of it are always of the same moment. A row there holds 2 MB at most, so a file lies in pieces
+ *  of one. */
+export function fileTable(sql: SqlDriver): FileStore {
+  sql.exec('CREATE TABLE IF NOT EXISTS file_parts (id TEXT NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (id, part));');
+  return {
+    async put(id, bytes) {
+      if (!FILE_ID.test(id)) throw new Error('not the id of a file');
+      sql.nested(() => {
+        sql.run('DELETE FROM file_parts WHERE id = ?', [id]);
+        for (let part = 0; part * FILE_PIECE < bytes.length; part++) sql.run('INSERT INTO file_parts (id, part, bytes) VALUES (?,?,?)', [id, part, bytes.subarray(part * FILE_PIECE, (part + 1) * FILE_PIECE)]);
+      });
+    },
+    async get(id) {
+      const parts = FILE_ID.test(id) ? sql.all('SELECT bytes FROM file_parts WHERE id = ? ORDER BY part', [id]) : [];
+      return parts.length ? Buffer.concat(parts.map((r) => r.bytes as Buffer)) : null;
+    },
+    async pieces(id, size) {
+      if (!FILE_ID.test(id) || !sql.get('SELECT part FROM file_parts WHERE id = ? AND part = 0', [id])) return null;
+      return (async function* () {
+        for (let at = 0; at < size; at += SENT_PIECE) {
+          const from = at % FILE_PIECE, long = Math.min(SENT_PIECE, size - at);
+          const r = sql.get('SELECT substr(bytes, ?, ?) AS bytes FROM file_parts WHERE id = ? AND part = ?', [from + 1, long, id, Math.floor(at / FILE_PIECE)]);
+          if ((r?.bytes as Buffer | undefined)?.length !== long) throw new Error('a file is not whole');
+          yield r!.bytes as Buffer;
+        }
+      })();
+    },
+    async delete(id) {
+      if (FILE_ID.test(id)) sql.run('DELETE FROM file_parts WHERE id = ?', [id]);
+    },
+  };
+}
+export const FILE_PIECE = 1024 * 1024;
+/** What goes out at a time: a slow line takes this much well before its reader counts as gone (web.ts sendPieces). */
+const SENT_PIECE = FILE_PIECE / 4;
+
 /** The server on Node: intervals, the photo work in worker threads (photo-work.ts), the photos in <data>/proofs, the
- *  identity provider called with fetch (an address on its own origin through auth.backchannel_url when it is set:
+ *  files of looks in <data>/files, the identity provider called with fetch (an address on its own origin through auth.backchannel_url when it is set:
  *  auth.ts), and NODE_PROOF_LIMITS. `o`: the office, read at each call (a config reload changes its auth). It hears
  *  removals, unless OFFICE_HEARS_REMOVALS is 0 (a host that removes people without telling the office: the Node hub's
  *  runner sets it). A host that keeps the people names its page for them in OFFICE_PEOPLE_PAGE (a web address; the
@@ -179,6 +267,7 @@ export function nodeRuntime(o: { readonly dataDir: string; readonly cfg: { auth:
     scheduler: intervals,
     photoWork: (photo, limits) => photoWork(photo, limits, NODE_PROOF_LIMITS),
     photos: filePhotos(join(o.dataDir, 'proofs')),
+    files: fileFolder(join(o.dataDir, 'files')),
     fetchHub: (url, init) => fetch(backchannel(o.cfg.auth, url), init),
     proofLimits: NODE_PROOF_LIMITS,
     ...(env.OFFICE_HEARS_REMOVALS === '0' ? { hearsRemovals: () => false } : {}),

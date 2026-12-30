@@ -5,7 +5,7 @@
 // a ref either.
 import { createHash } from 'node:crypto';
 import type { Office } from './office.ts';
-import { SPEC, hasPullRequests, type OfficeConfig } from './config.ts';
+import { SPEC, hasPullRequests, type CatalogItem, type OfficeConfig } from './config.ts';
 import { SECTIONS, type Section } from './store.ts';
 import { FEED_KINDS, type StoredEvent, type Viewer, type Subject } from './types.ts';
 import { DAY, HOUR, iso, ms, localDate, officeClock } from './time.ts';
@@ -15,8 +15,11 @@ import { activityOn } from './activity/activity.ts';
 import { GAME_MASTER } from './board/board.ts';
 import { DIP_PRICES, SQUISHY_ACTIONS, SQUISHY_COUNT, SQUISHY_PRICE, shelfFor } from './squishies.ts';
 import { TASK_ACTIONS } from './class-tasks.ts';
+import { HOME_ACTIONS, ROOM } from './homes.ts';
 import { worldDoc, sportDoc, activityDoc } from './activity/feed.ts';
 import { nameIn, sentenceLineText, sentenceLinesText } from './one-line.ts';
+import { velocityOf } from './velocity.ts';
+import { counts, theirWords, told } from './outside.ts';
 
 type Doc = Record<string, unknown>;
 export interface FeedCtx { office: Office; viewer: Viewer; base: string; now: number }
@@ -29,17 +32,21 @@ export const ACTIONS_BY_FEATURE: Record<string, string[]> = {
   hello: ['hello'],
   claps: ['clap'],
   replies: ['reply'],
+  pings: ['ping'],
   whats_new: ['request'],
   ask_why: ['ask_why'],
   matches: ['challenge', 'accept', 'decline', 'match_result', 'practice', 'play_now'],
   flight: ['launch'],
   tasks: [...TASK_ACTIONS],
+  homes: [...HOME_ACTIONS],
+  looks: ['look'],
 };
 /** Actions that spend coins: an agent viewer never does them (agents watch the office; only people buy). */
-export const SPEND_ACTIONS = new Set(['buy', 'buy_squishy', 'dip_squishy', 'buy_collectible', 'donate', 'rent_room', 'hello', 'challenge', 'accept']);
-/** Actions an agent viewer is not offered: those that spend coins, the flight's button (only people fly), and a class's tasks. */
-const PEOPLE_ACTIONS: ReadonlySet<string> = new Set([...SPEND_ACTIONS, 'launch', ...TASK_ACTIONS]);
-export const FEATURES = ['shop', 'collectibles', 'matches', 'focus_rooms', 'smack', 'hello', 'claps', 'replies', 'whats_new', 'ask_why', 'flight', 'walk', 'tasks'] as const;
+export const SPEND_ACTIONS = new Set(['buy', 'buy_squishy', 'dip_squishy', 'buy_collectible', 'donate', 'rent_room', 'hello', 'challenge', 'accept', 'buy_home']);
+/** Actions an agent viewer is not offered: those that spend coins, the flight's button (only people fly), a class's tasks,
+ *  and a room of one's own with its stars. */
+const PEOPLE_ACTIONS: ReadonlySet<string> = new Set([...SPEND_ACTIONS, 'launch', ...TASK_ACTIONS, ...HOME_ACTIONS]);
+export const FEATURES = ['shop', 'collectibles', 'matches', 'focus_rooms', 'smack', 'hello', 'claps', 'replies', 'pings', 'whats_new', 'ask_why', 'flight', 'walk', 'tasks', 'homes', 'looks'] as const;
 /** Features a sport world (the sport preset) has off unless its office.yaml turns them on: Ask why answers about work
  *  (rules/why.ts: merges, reviews, tasks); a sport world's own answers are still to come. */
 const SPORT_OFF: ReadonlySet<string> = new Set(['ask_why']);
@@ -51,6 +58,10 @@ const OFF_UNLESS_NAMED: ReadonlySet<string> = new Set(['messages']);
  *  (client/demo/school.json): cards to collect, games between people, focus rooms, smacks and Ask why are an office's or
  *  a club's, not a class's. */
 const SCHOOL_OFF: ReadonlySet<string> = new Set(['collectibles', 'matches', 'focus_rooms', 'smack', 'ask_why']);
+/** What only an office has: a room of one's own, a face of one's own with the files that people send for it, and a tap on
+ *  the shoulder of who keeps one waiting. In a club and in a classroom these are off whatever their office.yaml says (and
+ *  so is the world table: world-table.ts), so no child sends a picture or a file to anybody. */
+export const OFFICE_ONLY: ReadonlySet<string> = new Set(['homes', 'looks', 'pings']);
 /** Themes whose page in a browser has floors to walk on: only there people walk together (walk.ts), unless office.yaml
  *  says otherwise. In a club's page the eye goes from place to place, and people meet on the court (court.ts). */
 const WALKED: ReadonlySet<string> = new Set(['office', 'school']);
@@ -58,6 +69,10 @@ export function featureOn(office: Office, f: string): boolean {
   const set = office.cfg.office.features?.[f];
   // a class's tasks: they need a teacher, which only a classroom has
   if (f === 'tasks') return office.cfg.world.theme === 'school' && !!office.cfg.world.teacher && set !== false;
+  if (OFFICE_ONLY.has(f) && office.cfg.world.theme !== 'office') return false;
+  // the furniture of a room comes from the shop; looks have a switch of their own too
+  if (f === 'homes') return set !== false && featureOn(office, 'shop');
+  if (f === 'looks') return set !== false && office.cfg.office.looks?.on !== false;
   if (OFF_UNLESS_NAMED.has(f)) return set === true;
   if (set !== undefined) return set !== false;
   if (f === 'walk') return WALKED.has(office.cfg.world.theme);
@@ -88,7 +103,8 @@ function officeDoc(ctx: FeedCtx): Doc {
   for (const f of FEATURES) features[f] = featureOn(ctx.office, f);
   // an office (or a classroom, on the office's rules) without pull requests says so: the apps leave their words out
   if ((cfg.world.theme === 'office' || cfg.world.theme === 'school') && !hasPullRequests(cfg)) features.pull_requests = false;
-  for (const [k, v] of Object.entries(o.features || {})) features[k] = v;
+  // the flags that only the apps know (idle_trips, …) as the config has them; the others as featureOn answers
+  for (const [k, v] of Object.entries(o.features || {})) if (!(FEATURES as readonly string[]).includes(k)) features[k] = v;
   return clean({
     id: o.id, name: o.name, timezone: o.timezone, ...officeClock(ctx.now, o.timezone), work_hours: o.work_hours,
     theme: o.theme, world: worldDoc(ctx.office),
@@ -98,7 +114,7 @@ function officeDoc(ctx: FeedCtx): Doc {
       ? { ...o.layout, ref: 'default:studio', preferred_ref: o.layout.ref } : o.layout,
     packs: packList(cfg, ctx.base),
     levels: cfg.rules.levels.map((l) => ({ xp: l.xp, name: l.name })),
-    currency: o.currency, features, links: o.links, rules: rulesDoc(cfg, features.flight),
+    currency: o.currency, features, looks: features.looks ? { models: ctx.office.looks.models(), logos: ctx.office.looks.logos() } : undefined, links: cfg.world.theme === 'office' || !o.links ? o.links : clean({ ...o.links, world: undefined }), rules: rulesDoc(cfg, features.flight),
   });
 }
 
@@ -138,9 +154,10 @@ function peopleDoc(ctx: FeedCtx): Doc[] {
   return cfg.people.map((p) => {
     const joined = office.engine.joinedAt(p.id, now);
     const newUntil = p.new_until ? ms(p.new_until) : joined + cfg.shop.hello.new_days * DAY;
+    const look = office.looks.of(p.id), a = look ? { ...p.avatar, ...office.looks.avatar(p, look) } : p.avatar;
     return clean({
       id: p.id, kind: p.kind, name: p.name, owner: p.owner, shown: p.shown,
-      avatar: p.avatar ? clean({ cast: p.avatar.cast, name: p.avatar.name, colour: p.avatar.colour, companion: p.avatar.companion, worn: worn.get(p.id) }) : undefined,
+      avatar: a ? clean({ cast: a.cast, name: a.name, colour: a.colour, companion: a.companion, worn: worn.get(p.id), look: look ?? undefined }) : undefined,
       seat: p.seat, wing: p.wing, title: p.title, tagline: p.tagline, joined_at: iso(joined), new_until: iso(newUntil),
     });
   });
@@ -190,7 +207,7 @@ export function eventDoc(ctx: FeedCtx, e: StoredEvent, scores: Map<string, Doc>)
   return clean({
     id: eventIdOf(e), at: iso(ms(e.at)), kind: e.kind,
     actor: gm ? GAME_MASTER.id : person(e.actor) ?? undefined, targets: targets.length ? targets : undefined,
-    subject: subjectDoc(e.subject, readable),
+    subject: subjectDoc(theirWords(o.ids, e) ? { ...e.subject, title: undefined } : e.subject, readable),
     text: readable ? line(e.text) : undefined,
     source: e.source, visibility: o.visibility(e.source, e.scope), redacted: readable ? undefined : true,
     score: scores.get(e.id),
@@ -199,7 +216,7 @@ export function eventDoc(ctx: FeedCtx, e: StoredEvent, scores: Map<string, Doc>)
 
 function eventsDoc(ctx: FeedCtx): Doc[] {
   const since = iso(ctx.now - ctx.office.cfg.rules.window_days * DAY);
-  const list = ctx.office.store.eventsSince(since).filter((e) => FEED_SET.has(e.kind)).slice(-500);
+  const list = ctx.office.store.eventsSince(since).filter((e) => FEED_SET.has(e.kind) && told(ctx.office.ids, e)).slice(-500);
   const scores = scoreByEvent(ctx, since);
   return list.map((e) => eventDoc(ctx, e, scores));
 }
@@ -228,6 +245,7 @@ function waitsDoc(ctx: FeedCtx): Doc[] {
       visibility: o.visibility(w.source, w.scope), redacted: readable ? undefined : true,
       penalty: st,
       reply: canReply ? clean({ options: ['yes', 'no', 'message'], thread_url: validUrl(w.subject?.url) }) : undefined,
+      pings: o.pings.doc(w.id, ctx.viewer),
     }));
   }
   return out.slice(0, 200);
@@ -286,7 +304,7 @@ export function asksLeft(o: Office, person: string, now: number): number {
 
 export function teamDoc(ctx: FeedCtx): Doc {
   const o = ctx.office, now = ctx.now, tz = o.cfg.office.timezone, W = 7 * DAY;
-  const evs = o.store.eventsSince(iso(now - W)).filter((e) => FEED_SET.has(e.kind));
+  const evs = o.store.eventsSince(iso(now - W)).filter((e) => FEED_SET.has(e.kind) && counts(o.ids, e));
   const isMsg = (k: string) => k === 'post' || k === 'reply' || k === 'ask';
   const days: string[] = [];
   for (let i = 6; i >= 0; i--) days.push(localDate(now - i * DAY, tz));
@@ -322,6 +340,7 @@ export function teamDoc(ctx: FeedCtx): Doc {
     office_level: { n: li + 1, name: L.levels[li].name, score },
     queue,
     stars: o.tasks.on() ? o.tasks.classStars(now) : undefined,
+    velocity: o.cfg.world.theme === 'office' ? velocityOf(o, now) : undefined,
   });
 }
 
@@ -332,13 +351,19 @@ function shopDoc(ctx: FeedCtx): Doc {
   const owned = new Map<string, Set<string>>();
   for (const r of o.store.all('SELECT person, item FROM inventory ORDER BY person, at, rowid')) { const s = owned.get(String(r.person)) || new Set(); s.add(String(r.item)); owned.set(String(r.person), s); }
   const mine = me ? owned.get(me) || new Set<string>() : new Set<string>();
-  const catalog = cfg.shop.items.filter((i) => !i.hidden).map((i) => {
+  const onSale = (i: CatalogItem, slot: string | undefined): Doc => {
     let lock: string | undefined;
     if (i.only_for && me && !i.only_for.includes(me)) lock = 'Only for ' + i.only_for.map((p) => nameIn(o.ids.firstName(p))).join(', ');
-    else if (i.requires && i.requires.some((r) => !mine.has(r))) lock = 'Needs ' + i.requires.map((r) => nameIn(cfg.shop.items.find((x) => x.id === r)?.name || r)).join(', ') + ' first';
+    else if (i.requires && i.requires.some((r) => !mine.has(r))) lock = 'Needs ' + i.requires.map((r) => nameIn([...cfg.shop.items, ...cfg.shop.homes.things].find((x) => x.id === r)?.name || r)).join(', ') + ' first';
     else if ((i.level_min || 1) > myLevel) lock = `Level ${i.level_min} needed`;
-    return clean({ id: i.id, item: i.item, name: i.name, tab: i.tab, price: i.free ? 0 : i.price, rarity: i.rarity, slot: i.slot ?? i.place, level_min: i.level_min, locked: lock ? true : undefined, lock_reason: line(lock), play: i.play, brand: i.brand, colors: i.colors, themes: i.themes });
-  });
+    return clean({ id: i.id, item: i.item, name: i.name, tab: i.tab, price: i.free ? 0 : i.price, rarity: i.rarity, slot, level_min: i.level_min, locked: lock ? true : undefined, lock_reason: line(lock), play: i.play, brand: i.brand, colors: i.colors, themes: i.themes });
+  };
+  const catalog = cfg.shop.items.filter((i) => !i.hidden).map((i) => onSale(i, i.slot ?? i.place));
+  // the furniture of a room of one's own is not in the catalogue: an app from before it would offer what it cannot show
+  const H = cfg.shop.homes, homes = o.homes.on() ? {
+    sizes: H.sizes, walls: H.walls, floors: H.floors, paid: (me && o.homes.paid(me)) || undefined,
+    things: H.things.filter((t) => !t.hidden).map((t) => clean({ ...onSale(t, ROOM), about: t.about, group: t.group, big: t.big, on: t.on, free: t.free || undefined })),
+  } : undefined;
   const inventory: Doc = {};
   const worn = new Map<string, Record<string, string>>();
   for (const r of o.store.all('SELECT person, slot, item FROM worn')) { const m = worn.get(String(r.person)) || {}; m[String(r.slot)] = String(r.item); worn.set(String(r.person), m); }
@@ -361,6 +386,7 @@ function shopDoc(ctx: FeedCtx): Doc {
   const toys = cfg.world.theme === 'school' && me && ctx.viewer.member && featureOn(o, 'shop')
     && cfg.people.some(p => p.id === me && p.kind !== 'agent');
   return {
+    ...(homes ? { homes: clean(homes) } : {}),
     ...(toys ? { squishies: { price: SQUISHY_PRICE, size: SQUISHY_COUNT, dip_prices: DIP_PRICES, ...shelfFor(o.store, me) } } : {}),
     tabs: cfg.shop.tabs.map((t) => clean({ id: t.id, name: t.name, icon: t.icon })), catalog, inventory, upgrades,
     desk: clean({ spots: d.spots, big_spots: d.big_spots, big_desks: d.big_desks, floor_spots: d.floor_spots, shelf_spots: d.shelf_spots }), room_days_max: cfg.shop.rooms.max_days_ahead,
@@ -463,6 +489,7 @@ export function section(ctx: FeedCtx, s: Section): unknown {
     case 'game_master': return ctx.office.gm.doc(ctx.now);
     case 'flight': return ctx.office.flight.doc(ctx.viewer, ctx.now);
     case 'tasks': return ctx.office.tasks.doc(ctx.viewer, ctx.now);
+    case 'homes': return ctx.office.homes.doc(ctx.viewer);
   }
 }
 
@@ -473,6 +500,7 @@ function sends(o: Office, s: Section): boolean {
     case 'game_master': return o.gm.on();
     case 'flight': return o.flight.shows();
     case 'tasks': return o.tasks.on();
+    case 'homes': return o.homes.on();
     case 'shop': case 'collectibles': case 'matches': case 'whats_new': return featureOn(o, s);
     case 'rooms': return featureOn(o, 'focus_rooms');
     default: return true;
@@ -513,15 +541,16 @@ export function delta(ctx: FeedCtx, cursor: string): Doc | null {
   // delta never reads the whole history
   const v = o.store.version(), e = o.store.eventSeq();
   if (c.e > e || c.v > v || e - c.e > DELTA_MAX_EVENTS || v - c.v > DELTA_MAX_CHANGES) return { t: 'feed', cursor: now, full: snapshot(ctx) };
-  const { sections, oldest } = o.store.changesSince(c.v);
+  const { sections, parts, oldest } = o.store.changesSince(c.v);
   if (c.v < oldest - 1) return { t: 'feed', cursor: now, full: snapshot(ctx) };
-  const evs = o.store.eventsAfterSeq(c.e).filter((e) => FEED_SET.has(e.kind));
-  if (!sections.size && !evs.length) return null;
-  const replace: Doc = {};
+  const evs = o.store.eventsAfterSeq(c.e).filter((e) => FEED_SET.has(e.kind) && told(o.ids, e));
+  if (!sections.size && !parts.size && !evs.length) return null;
+  const replace: Doc = {}, rooms = o.homes.on() ? parts.get('homes') : undefined;
   for (const s of sections) if ((SECTIONS as readonly string[]).includes(s) && sends(o, s as Section)) replace[s] = section(ctx, s as Section);
   const scores = scoreByEvent(ctx, iso(ctx.now - 30 * DAY));
   const msg: Doc = { t: 'feed', cursor: now };
   if (Object.keys(replace).length) msg.replace = replace;
+  if (rooms) msg.patch = { homes: o.homes.doc(ctx.viewer, rooms) };
   if (evs.length) msg.events = evs.slice(-500).map((e) => eventDoc(ctx, e, scores));
   return msg;
 }

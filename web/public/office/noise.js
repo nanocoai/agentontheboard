@@ -2,6 +2,7 @@
 // cabin. The robots on the stage sing its tune, the rings of the slide play it note by note, the red button stops it like a
 // tape, and in space it comes back as a slow music box. Every kind of room has small sounds of its own.
 import { Sound, note } from '../engine/sound.js'
+import { SOUNDS } from './smack-sounds.js'
 const { min, max, abs, hypot, random, sin, floor } = Math, T = 60 / 124, E = T / 2
 // eight bars: bass note, the hand of the keys; and the tune: [eighth, note, how many eighths]
 const CHORDS = [[41, 57, 60, 64, 67], [41, 57, 60, 64, 67], [43, 58, 62, 65, 69], [36, 58, 62, 64, 69], [45, 55, 60, 64, 67], [38, 54, 60, 63, 69], [43, 58, 62, 65, 69], [36, 58, 60, 65, 69]]
@@ -94,9 +95,9 @@ export class Office extends Sound {
   // force in metres a second; who: a robot, a pet, or nobody
   bump(force, at, who) {
     if (!this.on || this.now - (this.bumped ?? 0) < 0.07) return; const q = this.at(at.x, at.y, at.z, 4), l = min(1, force / 6) * q.loud; if (l < 0.03) return; this.bumped = this.now
-    this.thump(who ? 260 : 170, 0.12 + 0.1 * l, 0.12 + 0.26 * l, q.pan); if (who && who.cast < 6) { const h = PITCH[who.cast] * 330; this.voice(h * 1.6, { long: 0.12, loud: 0.12 * q.loud, pan: q.pan, kind: 1 }); this.tone(this.bus(0.05 * q.loud, q.pan, 0.5), 'sine', 900 * PITCH[who.cast], this.now, 0.16, 0.6, { slide: 1.5 }) } else if (who) this.squeeze(700, { loud: 0.1 * q.loud, pan: q.pan })
+    this.thump(who ? 260 : 170, 0.12 + 0.1 * l, 0.12 + 0.26 * l, q.pan); if (who && !who.pet) { const h = PITCH[who.cast % 6] * 330; this.voice(h * 1.6, { long: 0.12, loud: 0.12 * q.loud, pan: q.pan, kind: 1 }); this.tone(this.bus(0.05 * q.loud, q.pan, 0.5), 'sine', 900 * PITCH[who.cast % 6], this.now, 0.16, 0.6, { slide: 1.5 }) } else if (who) this.squeeze(700, { loud: 0.1 * q.loud, pan: q.pan })
   }
-  grab(b) { if (!this.on) return; const t = this.now; this.tone(this.bus(0.09, 0, 0.35), 'sine', 340, t, 0.2, 0.8, { slide: 2.1, attack: 0.01 }); this.pop({ loud: 0.09, hz: 700 }); if (b.p) { if (b.p.cast < 6) { const h = PITCH[b.p.cast] * 330; this.voice(h * 1.2, { at: t + 0.08, long: 0.1, loud: 0.13, kind: 2 }); this.voice(h * 1.7, { at: t + 0.2, long: 0.2, loud: 0.12, kind: 0 }) } else this.hello(b.p) } }
+  grab(b) { if (!this.on) return; const t = this.now; this.tone(this.bus(0.09, 0, 0.35), 'sine', 340, t, 0.2, 0.8, { slide: 2.1, attack: 0.01 }); this.pop({ loud: 0.09, hz: 700 }); if (b.p) { if (!b.p.pet) { const h = PITCH[b.p.cast % 6] * 330; this.voice(h * 1.2, { at: t + 0.08, long: 0.1, loud: 0.13, kind: 2 }); this.voice(h * 1.7, { at: t + 0.2, long: 0.2, loud: 0.12, kind: 0 }) } else this.hello(b.p) } }
   toss(b) {
     if (!this.on) return; const t = this.now; this.hiss(this.bus(0.2, 0, 0.4), t, 0.4, 0.7, 700, 0.8, 'bandpass', 3); this.thump(210, 0.12, 0.13); const c = b.p?.cast; if (c === undefined || c > 5) return
     // somebody who flies away sings a slide
@@ -143,14 +144,10 @@ export class Office extends Sound {
   beep(n) { if (!this.on) return; this.mallet(note(n > 6 ? 76 : 79), { loud: 0.12, long: 0.35, wet: 0.5 }); if (n <= 6) this.mallet(note(83), { loud: 0.07, at: this.now + 0.09, long: 0.25 }) }
   // the rubber chicken
   squeak(at) { if (!this.on) return; const q = this.at(at.x, at.y + 1, at.z, 5), t = this.now, b = this.bus(0.15 * q.loud, q.pan, 0.3); this.tone(b, 'sawtooth', 980, t, 0.16, 0.35, { slide: 1.5, attack: 0.01 }); this.tone(b, 'square', 1420, t + 0.13, 0.22, 0.22, { slide: 0.6, attack: 0.01 }); this.thump(190, 0.12, 0.2 * q.loud, q.pan) }
-  // what one taps somebody with: each thing sounds like itself
-  smack(what, at) {
-    if (!this.on) return; if (what === 'smack-chicken') return this.squeak(at); const q = this.at(at.x, at.y + 1, at.z, 5), t = this.now, l = q.loud, b = this.bus(0.2 * l, q.pan, 0.35)
-    if (what === 'smack-pan') { for (const [k, v, s] of [[1, 0.9, 1.5], [2.71, 0.4, 0.9], [5.2, 0.2, 0.5]]) this.tone(b, 'sine', 331 * k, t, s, v, { attack: 0.002 }); this.thump(165, 0.16, 0.24 * l, q.pan); this.hiss(b, t, 0.03, 0.7, 3600, 0.8) }
-    else if (what === 'smack-hammer') { this.tone(b, 'square', 620, t, 0.1, 0.16, { slide: 0.62, attack: 0.006 }); this.tone(b, 'square', 540, t + 0.15, 0.17, 0.14, { slide: 1.75, attack: 0.012 }); this.thump(128, 0.14, 0.2 * l, q.pan) }
-    else if (what === 'smack-anvil') { for (const [k, v, s] of [[1, 0.6, 2.4], [1.51, 0.5, 2], [2.83, 0.35, 1.3], [4.1, 0.25, 0.8]]) this.tone(b, 'triangle', 523 * k, t, s, v, { attack: 0.002 }); this.thump(54, 0.7, 0.5 * l, q.pan); this.hiss(b, t, 0.5, 0.35, 420, 0.6, 'lowpass', 0.4) }
-    else { for (let i = 0; i < 6; i++) this.hiss(this.bus(0.3 * l, q.pan, 0.2), t + i * 0.034 + random() * 0.02, 0.022, 0.8, 2300 + random() * 1900, 2.2); this.thump(240, 0.07, 0.16 * l, q.pan) }
-  }
+  // what one taps somebody with: each thing sounds like itself (smack-sounds.js)
+  smack(what, at) { if (!this.on) return; const { loud: l, pan } = this.at(at.x, at.y + 1, at.z, 5); (SOUNDS[what] ?? SOUNDS['smack-keyboard'])(this, { at, l, pan, t: this.now, b: this.bus(0.2 * l, pan, 0.35) }) }
+  // and then they laugh about it, in their own voice
+  giggle(who, at) { if (!this.on) return; const { loud: l, pan } = this.at(at.x, at.y + 1, at.z, 5), h = PITCH[(who.cast ?? 0) % 6] * 330; [1.5, 1.38, 1.27, 1.16].forEach((k, i) => this.voice(h * k, { long: 0.09, loud: 0.1 * l * (1 - i * 0.12), pan, at: this.now + i * 0.115, kind: i % 2 })) }
   // buttons and panels: short, soft and in tune with the music of the lift
   ui(name, more) {
     if (!this.on) return; const t = this.now, m = (n, loud, at = 0, long = 0.3) => this.mallet(note(n), { loud, at: t + at, long, wet: 0.25 })

@@ -10,9 +10,13 @@ import { Auth } from '../src/auth.ts';
 import { ConfigError, loadConfig } from '../src/config.ts';
 import { adminEdit } from '../src/admin.ts';
 import { delta, etag, snapshot } from '../src/feed.ts';
+import { choicesFor } from '../src/halls.ts';
 import { LiveHub, type Sock } from '../src/live.ts';
 import { Office } from '../src/office.ts';
 import type { Viewer } from '../src/types.ts';
+
+// (the halls come from the list: a new one in it changes no test)
+const [FIRST] = choicesFor(1, []);
 
 const SPEC = 'agent-office-feed/0.1', NOON = '2026-12-02T12:00:00Z', DAY = 86_400_000;
 let n = 0;
@@ -64,7 +68,7 @@ test('every point is a litre, whoever earns it; penalties, gifts, spending and a
   const { office } = testOffice({ opening: { at: '2026-12-01T00:00:00Z', balances: { alice: { xp: 900, gifts: 500 } } } }, NOON);
   try {
     const empty = flight(office);
-    assert.deepEqual(empty, { number: 1, goal: 40, fuel: 0, ready: false, since: NOON, by: {}, next: null, flown: [] }, 'nobody has earned a point: the smallest goal');
+    assert.deepEqual(empty, { number: 1, goal: 40, fuel: 0, ready: false, since: NOON, by: {}, next: null, flown: [], choices: choicesFor(1, []), built: [] }, 'nobody has earned a point: the smallest goal');
     earn(office, 'bob', 12);
     earn(office, 'alice', 5);
     earn(office, 'alice/bot', 7);
@@ -94,14 +98,14 @@ test('a launch: one button, a countdown, everybody with the office open flies, a
     const before = { alice: coins(office, 'alice'), bob: coins(office, 'bob'), carol: coins(office, 'carol') };
     const r = await press(office, 'alice');
     assert.equal(r.ok, true);
-    assert.deepEqual(flight(office).next, { id: 'flight-1', number: 1, at: '2026-12-02T12:00:12Z', left_ms: 12_000, by: 'alice' });
+    assert.deepEqual(flight(office).next, { id: 'flight-1', number: 1, at: '2026-12-02T12:00:12Z', left_ms: 12_000, by: 'alice', hall: FIRST });
     clock.add(5_000);
     assert.equal(flight(office).next.left_ms, 7_000);
     earn(office, 'carol', 4);
     // two presses make one flight, and the second one comes along
     const again = await press(office, 'bob');
     assert.equal(again.ok, true);
-    assert.deepEqual(flight(office).next, { id: 'flight-1', number: 1, at: '2026-12-02T12:00:12Z', left_ms: 7_000, by: 'alice' });
+    assert.deepEqual(flight(office).next, { id: 'flight-1', number: 1, at: '2026-12-02T12:00:12Z', left_ms: 7_000, by: 'alice', hall: FIRST });
     assert.equal(office.store.all('SELECT 1 FROM events WHERE kind = ?', 'launched').length, 0, 'not gone yet');
 
     clock.add(7_000);
@@ -111,12 +115,12 @@ test('a launch: one button, a countdown, everybody with the office open flies, a
     for (const p of ['alice', 'bob', 'carol']) assert.equal(coins(office, p) - before[p as keyof typeof before], 15 + (p === 'carol' ? 4 : 0), `${p}: the gift, once`);
     assert.equal(office.balances().get('alice')!.xp, 30, 'no points for flying');
     const gift = f.scores.bob.history.find((h: any) => h.rule === 'flight_gift');
-    assert.deepEqual(gift, { at: '2026-12-02T12:00:12Z', rule: 'flight_gift', coins: 15, text: 'Flight 1: crew bonus' });
+    assert.deepEqual(gift, { at: '2026-12-02T12:00:12Z', rule: 'flight_gift', coins: 15, text: 'Build 1: team bonus' });
     assert.equal(office.store.hasLedger('gift:flight:1:alice-bot'), false, 'an agent is not aboard');
 
     const e = f.events.filter((x: any) => x.kind === 'launched');
     assert.equal(e.length, 1);
-    assert.deepEqual({ ...e[0], id: '' }, { id: '', at: '2026-12-02T12:00:12Z', kind: 'launched', actor: 'alice', subject: { kind: 'other', ref: 'flight-1', title: 'Flight 1' }, text: '\u2068Alice\u2069 launched flight 1 with 3 aboard', source: 'office', visibility: 'public' });
+    assert.deepEqual({ ...e[0], id: '' }, { id: '', at: '2026-12-02T12:00:12Z', kind: 'launched', actor: 'alice', subject: { kind: 'other', ref: 'flight-1', title: 'Build 1: The Arcade' }, text: '\u2068Alice\u2069 started build 1: The Arcade. It passed.', source: 'office', visibility: 'public' });
     clock.add(60_000);
     office.tick();
     assert.equal(flight(office).flown.length, 1, 'gone once');
@@ -130,11 +134,11 @@ test('refused in plain words: not full, a guest, an agent, an office without fli
   try {
     flight(office);
     earn(office, 'bob', 32);
-    assert.deepEqual((await press(office, 'bob')).error, { code: 'locked', message: 'The tank is not full yet: 32 of 40.' });
+    assert.deepEqual((await press(office, 'bob')).error, { code: 'locked', message: 'Not enough points to build yet: 32 of 40.' });
     earn(office, 'bob', 8);
     const A = new Actions(office), guest = await A.apply(who(null), { spec: SPEC, id: rid(), type: 'launch' } as never);
     assert.deepEqual(guest.error, { code: 'forbidden', message: 'Sign in as a member of this office to do that.' });
-    assert.deepEqual((await press(office, 'alice-bot')).error, { code: 'forbidden', message: 'Agents watch the office; only people fly.' });
+    assert.deepEqual((await press(office, 'alice-bot')).error, { code: 'forbidden', message: 'Agents fill the bar; only people press Build.' });
     assert.equal(flight(office).next, null);
     assert.equal(feed(office, 'bob').viewer.can.includes('launch'), true);
     assert.equal(feed(office, 'alice-bot').viewer.can.includes('launch'), false, 'an agent is not offered it');
@@ -323,7 +327,7 @@ test('a clock that was ahead at the press and is set right: the next press count
     office.watchers.delete('carol');
     clock.add(60_000);
     assert.equal((await press(office, 'alice')).ok, true);
-    const next = { id: 'flight-1-1796212872', number: 1, at: '2026-12-02T12:01:12Z', left_ms: 12_000, by: 'alice' };
+    const next = { id: 'flight-1-1796212872', number: 1, at: '2026-12-02T12:01:12Z', left_ms: 12_000, by: 'alice', hall: FIRST };
     assert.deepEqual(flight(office).next, next);
     // from here on as every flight: a second press comes along, one take-off, one gift each, and nothing at the old time
     clock.add(1_000);
@@ -359,7 +363,7 @@ test('two offices keep their own time: each counts by its own clock, never by th
     earn(b.office, 'bob', 40);
     b.clock.add(250);
     await press(b.office, 'bob');
-    assert.deepEqual(flight(b.office).next, { id: 'flight-2', number: 2, at: '2027-03-05T03:00:25Z', left_ms: 12_750, by: 'bob' });
+    assert.deepEqual(flight(b.office).next, { id: 'flight-2', number: 2, at: '2027-03-05T03:00:25Z', left_ms: 12_750, by: 'bob', hall: choicesFor(2, [FIRST])[0] });
   } finally { a.office.close(); b.office.close(); }
 });
 
@@ -380,7 +384,7 @@ test('somebody who leaves the office: their litres stay, their name goes', async
     assert.deepEqual(f.flight.flown[0], { id: 'flight-1', number: 1, at: '2026-12-02T12:00:12Z', crew: ['carol'], crew_count: 1, fuel: 40 });
     assert.deepEqual([f.flight.fuel, f.flight.by, f.flight.others], [10, { bob: 5 }, 5]);
     const e = f.events.find((x: any) => x.kind === 'launched');
-    assert.deepEqual([e.actor, e.text], [undefined, 'Flight 1 took off']);
+    assert.deepEqual([e.actor, e.text], [undefined, 'Build 1: The Arcade. It passed.']);
     assert.equal(office.store.hasLedger('gift:flight:1:dana'), false);
     assert.equal(held(office), earned(office));
   } finally { office.close(); }
@@ -487,7 +491,7 @@ test('nobody reads a flight that should be gone: the tag and a delta take it off
     earn(office, 'bob', 40);
     await press(office, 'bob');
     clock.add(12_000);
-    assert.deepEqual((await press(office, 'bob')).error?.message, 'The tank is not full yet: 0 of 40.');
+    assert.deepEqual((await press(office, 'bob')).error?.message, 'Not enough points to build yet: 0 of 40.');
     assert.equal(flight(office).number, 3, 'the refusal undid nothing');
   } finally { office.close(); }
 });

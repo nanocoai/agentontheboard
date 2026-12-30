@@ -12,6 +12,7 @@
 //   link.on('line', on => …)          the live line is there (again), or it broke
 //   await link.act('clap', { person })      → { ok, error: { code, message }, coins }
 //   link.board                        threads: list, get, post, reply, resolve, reopen
+//   await link.upload(blob, type)     → { id, size, type }: a picture or a 3D model for a look   await link.file(id)   → the Blob
 const DAY = 86_400_000, PING = 25_000, DEAD = 70_000, WAITS = [1, 2, 4, 8, 15, 30], POLL = 15_000
 const uuid = () => globalThis.crypto?.randomUUID?.() ?? 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16))
 const sleep = ms => new Promise(r => setTimeout(r, ms)), same = (a, b) => (a ?? '').replace(/\s+/g, ' ').trim() === (b ?? '').replace(/\s+/g, ' ').trim()
@@ -65,12 +66,13 @@ export class Link {
   }
   async headers(fresh) { const t = await this.token(fresh); return this.open_ ? (this.as ? { 'x-office-as': this.as } : {}) : { authorization: `Bearer ${t}` } }
   // one request with the sign-in; an old token is renewed once. The feed of a large office may take its time on a slow line
-  async ask(path, { method = 'GET', body } = {}) {
+  // (type: the body goes as it is, not as JSON. blob: so does the answer, and it may come from the browser's own store)
+  async ask(path, { method = 'GET', body, type, blob = false } = {}) {
     for (let again = false; ; again = true) {
-      let r, b = null; const signal = globalThis.AbortSignal?.timeout?.(path.startsWith(this.ends.feed) ? 90_000 : 20_000)
+      let r, b = null; const signal = globalThis.AbortSignal?.timeout?.(path.startsWith(this.ends.feed) || type || blob ? 90_000 : 20_000)
       try {
-        r = await this.fetch(this.at(path), { method, cache: 'no-store', headers: { ...await this.headers(again), ...(body !== undefined && { 'content-type': 'application/json' }) }, ...(body !== undefined && { body: JSON.stringify(body) }), ...(signal && { signal }) })
-        if (r.status !== 304 && r.status !== 204) b = await (r.ok ? r.json() : r.json().catch(() => null))
+        r = await this.fetch(this.at(path), { method, cache: blob ? 'default' : 'no-store', headers: { ...await this.headers(again), ...(body !== undefined && { 'content-type': type ?? 'application/json' }) }, ...(body !== undefined && { body: type ? body : JSON.stringify(body) }), ...(signal && { signal }) })
+        if (r.status !== 304 && r.status !== 204) b = await (!r.ok ? r.json().catch(() => null) : blob ? r.blob() : r.json())
       } catch (e) { throw e instanceof Refused ? e : new NoAnswer() }
       if (r.status === 401 && !again && !this.open_) continue; if (r.status === 304) return null
       if (r.status === 403 && path.startsWith(this.ends.feed)) this.end('forbidden'); if (!r.ok) throw new Refused(r.status, b); return b
@@ -83,6 +85,8 @@ export class Link {
     if (m.full) { const old = this.seen; this.feed = { events: [], waits: [], people: [], scores: {}, presence: {}, ...m.full }; for (const k of Object.keys(m.full)) names.add(k); this.seen = new Set(this.feed.events.map(e => e.id)); news = first ? [] : this.feed.events.filter(e => !old.has(e.id)); if (m.full.generated_at) this.skew = Date.parse(m.full.generated_at) - Date.now() }
     else {
       for (const [k, v] of Object.entries(m.replace ?? {})) { this.feed[k] = v; names.add(k) }
+      // only these of a section, each whole (null: it is gone). What did not change stays the same object
+      for (const [k, part] of Object.entries(m.patch ?? {})) { const all = { ...this.feed[k] }; for (const [id, v] of Object.entries(part)) if (v) all[id] = v; else delete all[id]; this.feed[k] = all; names.add(k) }
       news = news.filter(e => !this.seen.has(e.id)); if (news.length) { names.add('events'); for (const e of news) this.seen.add(e.id); const from = this.now - 7 * DAY; this.feed.events = [...this.feed.events, ...news].filter(e => Date.parse(e.at) > from).slice(-500) }
     }
     if (m.cursor) this.feed.cursor = m.cursor; if (names.has('people') || !this.people) this.people = new Map(this.feed.people.map(p => [p.id, p]))
@@ -144,6 +148,10 @@ export class Link {
       resolve: id => post(`/threads/${encodeURIComponent(id)}/resolve`, {}), reopen: id => post(`/threads/${encodeURIComponent(id)}/reopen`, {})
     }
   }
+  // ---- the files of looks (spec/docs/looks.md). What is wrong with one the office says in a sentence (Refused); its size is checked before it
+  // is sent. A file never changes, so each is fetched once, however many ask for it
+  async upload(bytes, type = bytes.type || 'application/octet-stream') { const size = bytes.size ?? bytes.byteLength; if (size > 4 * 1024 * 1024) throw new Refused(413, { error: { code: 'too_large', message: 'A file is at most 4 MB.' } }); return this.ask(this.ends.files ?? '/v0/files', { method: 'POST', body: bytes, type }) }
+  file(id) { const kept = this.files ??= new Map(); let f = kept.get(id); if (!f) { kept.set(id, f = this.ask(`${this.ends.files ?? '/v0/files'}/${encodeURIComponent(id)}`, { blob: true })); f.catch(() => kept.delete(id)) } return f }
   // ---- the page's sign-in
   signIn() { const q = new URLSearchParams(globalThis.location?.search); q.set('go', 'world'); globalThis.location?.assign(this.at(`/play/signin?${q}`)) }
   async signOut() { await this.fetch(this.at('/play/signout'), { method: 'POST', credentials: 'same-origin', headers: { 'x-agent-office': 'play' } }).catch(() => {}); this.end('signed-out') }

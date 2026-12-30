@@ -43,6 +43,11 @@
     "game_master": { "$ref": "#/$defs/gameMaster" },
     "flight": { "$ref": "#/$defs/flight" },
     "tasks": { "$ref": "#/$defs/classTasks" },
+    "homes": {
+      "type": "object",
+      "description": "The rooms of people's own (docs/homes.md), where office.features.homes is true. Keyed by person id: only who has one is here. A change of one room comes as a part (docs/transport.md, The live socket: patch).",
+      "additionalProperties": { "$ref": "#/$defs/home" }
+    },
     "beats": {
       "type": "array",
       "maxItems": 100,
@@ -138,7 +143,7 @@
         "roles": { "type": "array", "items": { "enum": ["member", "admin", "guest"] } },
         "can": {
           "type": "array",
-          "description": "Action types this viewer may send (see actions.schema.json). An agent viewer watches: it is never offered an action that spends coins (buy, buy_squishy, buy_collectible, donate, rent_room, hello, challenge, accept), nor launch (only people fly: docs/flight.md), nor message (only people send messages: docs/transport.md, Messages).",
+          "description": "Action types this viewer may send (see actions.schema.json). An agent viewer watches: it is never offered an action that spends coins (buy, buy_squishy, buy_collectible, donate, rent_room, hello, challenge, accept, buy_home), nor arrange or star (only people have rooms of their own: docs/homes.md), nor launch (only people fly: docs/flight.md), nor message (only people send messages: docs/transport.md, Messages).",
           "items": { "type": "string" }
         }
       }
@@ -198,7 +203,8 @@
                 "required": ["id", "name"],
                 "properties": {
                   "id": { "$ref": "#/$defs/id" },
-                  "name": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 }
+                  "name": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 },
+                  "style": { "type": "string", "description": "How this wing's floor looks: a word for the client. It chooses by itself without one, or for a word it does not know." }
                 }
               }
             }
@@ -240,6 +246,12 @@
           "type": "object",
           "properties": { "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "symbol": { "type": "string" } }
         },
+        "looks": {
+          "type": "object",
+          "description": "Where features.looks is true: whether a 3D model of one's own may take the place of the body, and whether one may wear a logo (absent: yes).",
+          "required": ["models"],
+          "properties": { "models": { "type": "boolean" }, "logos": { "type": "boolean" } }
+        },
         "features": {
           "type": "object",
           "description": "Modules this office turned on. Clients hide what is off.",
@@ -257,9 +269,12 @@
             "pull_requests": { "type": "boolean", "description": "False in an office whose only source is its own board: nobody there has a pull request, and a client's words do not speak of one (a match's loser owes a review of the winner's work). Default true." },
             "ambient_banter": { "type": "boolean", "description": "The client's canned lines: catchphrases, card brags, pets' lines, greetings, the lines of idle trips and smacks (default true). False: none of them; events' own text and speech, beats' lines and what the office tells (a smack's wait, a knock's card) still show (docs/model.md, Scenes)." },
             "idle_trips": { "type": "boolean", "description": "The office's life (who is not working: coffee, talks in twos, lounge padel, the whiteboard, the terrace, a smoke break, a rest at the desk; who works stays at the desk) and smacks for show over long waits (default true). False: none of them; people still move for events, beats and what the feed itself shows (a meeting about a long wait, a focus room, the shop). In the padel club, the soccer club and a classroom it also switches the world's life (practice on court 2, on the pitch or in the classroom's corners, talks and trips while people wait): false puts everyone where their presence says." },
-            "flight": { "type": "boolean", "description": "The team's points fill a tank, and everybody flies together when it is full (docs/flight.md): the section flight, the action launch. Default true. A padel club's flight is its Journey, a soccer club's its Cup Night, a classroom's its Globe Day." },
+            "flight": { "type": "boolean", "description": "The team's points fill one bar, and when it is full something great happens to everybody together (docs/flight.md): the section flight, the action launch. Default true. In an office it is a build and makes the next floor; a padel club's is its Journey, a soccer club's its Cup Night, a classroom's its Globe Day." },
+            "pings": { "type": "boolean", "description": "People may tap the shoulder of somebody they wait for (docs/transport.md, Pings): the action ping, a wait's pings. Only an office can have it, and there it is on by default." },
             "walk": { "type": "boolean", "description": "People who have the office open see each other walk through it (docs/transport.md, Walking together): the live socket's walk messages. Default true in an office and in a classroom, false in the other worlds." },
             "tasks": { "type": "boolean", "description": "A class's tasks (docs/model.md, A class's tasks): the section tasks and the teacher's and the children's actions. Only a classroom can have them." },
+            "homes": { "type": "boolean", "description": "Rooms of one's own (docs/homes.md): shop.homes, the section homes, the actions buy_home, arrange and star. Only an office can have them, and there they are on by default." },
+            "looks": { "type": "boolean", "description": "People choose how they and their agents look (docs/looks.md): person.avatar.look, the action look, the office's files. Only an office can have it, and there it is on by default." },
             "event_scenes": { "type": "boolean", "description": "A fuller staging of events (default false): an approval walks to the target's desk, a reply or a post visits the person it answers, a doc posted or a task created goes to the whiteboard. An event with its own scene or speech gets it even when this is off (docs/model.md, Scenes)." }
           },
           "additionalProperties": { "type": "boolean" }
@@ -452,7 +467,34 @@
           "description": "Slot -> shop item id currently worn (hat, back, shirt, feet, racket, ...). Ignore a slot you do not know.",
           "additionalProperties": { "type": "string" }
         },
-        "companion": { "$ref": "#/$defs/packRef", "description": "A pet or companion that follows this character." }
+        "companion": { "$ref": "#/$defs/packRef", "description": "A pet or companion that follows this character." },
+        "look": { "$ref": "#/$defs/look", "description": "The face they chose for themselves, or were given by who may (docs/looks.md). Absent: the one the office gave, which cast and colour say. cast and colour follow it where they can, for a client that does not read it." }
+      }
+    },
+    "look": {
+      "type": "object",
+      "description": "How somebody looks (docs/looks.md). What is absent stays as the body has it. A client leaves out what it does not know.",
+      "properties": {
+        "body": { "enum": ["bot-mint", "bot-coral", "bot-sky", "bot-gold", "bot-violet", "bot-blue"], "description": "One of the six bodies of the default pack." },
+        "paint": { "$ref": "#/$defs/colour", "description": "The shell. Also avatar.colour." },
+        "trim": { "$ref": "#/$defs/colour", "description": "The details." },
+        "face": { "$ref": "#/$defs/colour", "description": "The plate of the face." },
+        "ink": { "$ref": "#/$defs/colour", "description": "The eyes and the mouth." },
+        "eyes": { "type": "string", "description": "oval, pill, round, dots, pixel, cat, visor or code; more may come." },
+        "logo": { "type": "string", "pattern": "^f_[0-9a-f]{40}$", "description": "A picture from the office's files (GET /v0/files/<id>). It may be an SVG: show it through an image or a canvas, never as markup." },
+        "logo_at": { "type": "string", "description": "chest, back or head. With a logo only." },
+        "model": {
+          "type": "object",
+          "required": ["file", "tall", "turn", "lift", "face"],
+          "description": "A 3D model of their own instead of the body: a glTF 2 file (.glb) from the office's files, checked by the server.",
+          "properties": {
+            "file": { "type": "string", "pattern": "^f_[0-9a-f]{40}$" },
+            "tall": { "type": "number", "minimum": 0.4, "maximum": 2.4, "description": "How tall it stands, in metres." },
+            "turn": { "type": "integer", "minimum": 0, "maximum": 7, "description": "Eighths of a full turn, until it faces the front." },
+            "lift": { "type": "number", "minimum": -1, "maximum": 1, "description": "Metres above the floor." },
+            "face": { "oneOf": [{ "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } }, { "type": "null" }], "description": "Where the eyes and the mouth are drawn on it: [x, y, z, size] in metres. null: it has a face of its own." }
+          }
+        }
       }
     },
 
@@ -504,7 +546,7 @@
             "task_created", "task_done", "doc_posted", "design_approved", "fix_shipped",
             "wait_opened", "wait_closed", "penalty",
             "gift", "purchase", "donation", "room_rented", "collectible_bought",
-            "level_up", "hello", "clap", "match_challenge", "match_result", "joined", "launched"
+            "level_up", "hello", "clap", "match_challenge", "match_result", "joined", "launched", "home"
           ]
         },
         "actor": { "$ref": "#/$defs/id", "description": "Person who did it (for agents, the agent id; see person.owner). `_game_master` for the Game Master's posts and replies, which no person is (docs/game-master.md)." },
@@ -588,6 +630,19 @@
           "properties": {
             "options": { "type": "array", "items": { "enum": ["yes", "no", "message"] } },
             "thread_url": { "type": "string", "format": "uri" }
+          }
+        },
+        "pings": {
+          "type": "array",
+          "description": "Gentle pings about this wait (docs/transport.md, Pings), for the two of them only: who pinged reads all of theirs, who was pinged reads it once it has rung. At most one for each person it waits on: the latest.",
+          "items": {
+            "type": "object",
+            "required": ["by", "to", "at"],
+            "properties": {
+              "by": { "$ref": "#/$defs/id" },
+              "to": { "$ref": "#/$defs/id" },
+              "at": { "$ref": "#/$defs/time", "description": "When it rings. Later than now, for the one who pinged: the other one is off, and it rings when work begins." }
+            }
           }
         }
       }
@@ -719,7 +774,35 @@
           "type": "object",
           "description": "The whole class's stars, where office.features.tasks is true: a sum, never by child.",
           "properties": { "today": { "type": "integer", "minimum": 0 }, "week": { "type": "integer", "minimum": 0 } }
+        },
+        "velocity": {
+          "type": "object",
+          "description": "How fast an office ships (docs/velocity.md): points of the last seven days for each person who earned some, so that small and large teams compare. Only in an office.",
+          "required": ["people", "velocity", "before", "floors", "teams", "each"],
+          "allOf": [{ "$ref": "#/$defs/pace" }],
+          "properties": {
+            "floors": { "type": "integer", "minimum": 1, "description": "The floors of the office's house: the teams' and the built ones." },
+            "teams": {
+              "type": "array",
+              "description": "Each team: a wing of office.layout.wings by its id; an empty id: the people who are in none.",
+              "items": { "type": "object", "allOf": [{ "$ref": "#/$defs/pace" }], "required": ["id"], "properties": { "id": { "type": "string" } } }
+            },
+            "each": {
+              "type": "object",
+              "description": "By person id: their points of the last seven days, and of the seven days before.",
+              "additionalProperties": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+            }
+          }
         }
+      }
+    },
+    "pace": {
+      "type": "object",
+      "required": ["people", "velocity", "before"],
+      "properties": {
+        "people": { "type": "integer", "minimum": 0, "description": "Who earned something in the last seven days." },
+        "velocity": { "type": "number", "minimum": 0, "description": "Points for each of them, to one decimal." },
+        "before": { "type": "number", "minimum": 0, "description": "The same for the seven days before." }
       }
     },
     "shop": {
@@ -759,6 +842,50 @@
           }
         },
         "room_days_max": { "type": "integer", "minimum": 1, "description": "How many days ahead a focus room may be booked." },
+        "homes": {
+          "type": "object",
+          "description": "Rooms of one's own (docs/homes.md): what there is to buy. The furniture is here and not in catalog, so that a client that cannot show a room does not offer it.",
+          "required": ["sizes", "walls", "floors", "things"],
+          "properties": {
+            "sizes": {
+              "type": "array",
+              "description": "Smallest first. Who moves on to a bigger one pays the difference.",
+              "items": {
+                "type": "object",
+                "required": ["id", "name", "price", "wide", "deep", "things"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "name": { "type": "string", "$ref": "#/$defs/oneLine" },
+                  "about": { "type": "string", "$ref": "#/$defs/oneLine" },
+                  "price": { "type": "integer", "minimum": 0 },
+                  "level_min": { "type": "integer", "minimum": 1 },
+                  "wide": { "type": "integer", "minimum": 1, "description": "Metres inside, from left to right." },
+                  "deep": { "type": "integer", "minimum": 1, "description": "Metres inside, from back to front." },
+                  "things": { "type": "integer", "minimum": 1, "description": "How many things it holds." }
+                }
+              }
+            },
+            "walls": { "type": "array", "items": { "$ref": "#/$defs/homeStyle" } },
+            "floors": { "type": "array", "items": { "$ref": "#/$defs/homeStyle" } },
+            "paid": { "type": "integer", "minimum": 1, "description": "What the viewer has paid for rooms so far; left out when that is nothing. A size costs them so much less (or the price of the room they have less, if that is more)." },
+            "things": {
+              "type": "array",
+              "description": "The furniture: shop items of the slot room.",
+              "items": {
+                "type": "object",
+                "$ref": "#/$defs/shopItem",
+                "required": ["group", "big"],
+                "properties": {
+                  "about": { "type": "string", "$ref": "#/$defs/oneLine", "description": "A line about it, for people." },
+                  "group": { "type": "string", "description": "Where a client lists it: desks, seats, tables, coffee, light, plants, fun, walls or legacy." },
+                  "big": { "type": "array", "prefixItems": [{ "type": "integer", "minimum": 1 }, { "type": "integer", "minimum": 1 }], "minItems": 2, "maxItems": 2, "description": "[wide, deep] in quarter metres, at turn 0." },
+                  "on": { "enum": ["wall", "flat", "small"], "description": "wall: it hangs on a wall. flat: other things stand on it. small: it stands on whatever is below it. Absent: on the floor." },
+                  "free": { "type": "boolean", "description": "Everybody owns it." }
+                }
+              }
+            }
+          }
+        },
         "catalog": {
           "type": "array",
           "description": "Items on sale. Models and art come from packs; the server sets prices, gates and stock.",
@@ -793,6 +920,41 @@
             }
           }
         }
+      }
+    },
+    "homeStyle": {
+      "type": "object",
+      "description": "A wall or a floor for a room of one's own. It costs nothing; some need a level.",
+      "required": ["id", "name"],
+      "properties": { "id": { "type": "string" }, "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "level_min": { "type": "integer", "minimum": 1 } }
+    },
+    "home": {
+      "type": "object",
+      "description": "Somebody's own room (docs/homes.md).",
+      "required": ["size", "since", "at", "wall", "floor", "readme", "things", "stars", "forks"],
+      "properties": {
+        "size": { "type": "string", "description": "One of shop.homes.sizes." },
+        "since": { "$ref": "#/$defs/time" },
+        "at": { "$ref": "#/$defs/time", "description": "The last change of what is in it." },
+        "wall": { "type": "string", "description": "One of shop.homes.walls." },
+        "floor": { "type": "string", "description": "One of shop.homes.floors." },
+        "readme": { "type": "string", "$ref": "#/$defs/oneLine", "maxLength": 140, "description": "The line on the doormat." },
+        "things": {
+          "type": "array",
+          "maxItems": 200,
+          "description": "What stands in it: furniture (shop.homes.things) and what the person owns for a desk (shop.catalog, slot desk or floor), the same thing as often as they like. Leave out one that you do not know.",
+          "items": {
+            "type": "array",
+            "description": "[thing, x, z, turn]: whole numbers. x to the right and z to the front, in quarter metres from the back left corner of the room to the middle of the thing; turn in eighths of a circle.",
+            "prefixItems": [{ "type": "string" }, { "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 0, "maximum": 7 }],
+            "minItems": 4,
+            "maxItems": 4
+          }
+        },
+        "stars": { "type": "integer", "minimum": 0 },
+        "starred": { "type": "boolean", "description": "The viewer gave it one." },
+        "forks": { "type": "integer", "minimum": 0, "description": "How many rooms are a fork of this one now." },
+        "from": { "$ref": "#/$defs/id", "description": "The person whose room this one is a fork of." }
       }
     },
     "shopItem": {
@@ -1271,7 +1433,7 @@
     },
     "flight": {
       "type": "object",
-      "description": "The flight (docs/flight.md), where office.features.flight is true: the tank that everybody's points fill, a litre for a point; the flight somebody pressed; and the last flights.",
+      "description": "The flight (docs/flight.md), where office.features.flight is true: the tank that everybody's points fill, a litre for a point; the flight somebody pressed; and the last flights. In an office a flight is a build: the tank is its bar, and what it makes is a floor.",
       "required": ["number", "goal", "fuel", "ready", "since", "by", "next", "flown"],
       "properties": {
         "number": { "type": "integer", "minimum": 1, "description": "The flight this tank is for. The first is 1." },
@@ -1290,7 +1452,29 @@
             "number": { "type": "integer", "minimum": 1 },
             "at": { "$ref": "#/$defs/time", "description": "The lift-off, on the server's clock." },
             "left_ms": { "type": "integer", "minimum": 0, "description": "Milliseconds from the sending of this feed to the lift-off, for a client whose own clock is off." },
-            "by": { "$ref": "#/$defs/id", "description": "Who pressed. Absent when they left the office." }
+            "by": { "$ref": "#/$defs/id", "description": "Who pressed. Absent when they left the office." },
+            "hall": { "type": "string", "maxLength": 64, "description": "In an office: the floor that is being built, as whoever pressed picked it." }
+          }
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "type": "string", "maxLength": 64 },
+          "description": "In an office: the floors that this build can make, the same for everybody. Whoever presses picks one (launch, hall)."
+        },
+        "built": {
+          "type": "array",
+          "description": "In an office: every floor it has built, oldest first, one for each build. They stand above the teams' floors, the newest on top.",
+          "items": {
+            "type": "object",
+            "required": ["n", "hall", "at"],
+            "properties": {
+              "n": { "type": "integer", "minimum": 1, "description": "The number of its build." },
+              "hall": { "type": "string", "maxLength": 64, "description": "Which floor. A client that does not know it shows an empty one." },
+              "at": { "$ref": "#/$defs/time" },
+              "by": { "$ref": "#/$defs/id", "description": "Who pressed. Absent when they left the office." }
+            }
           }
         },
         "flown": {

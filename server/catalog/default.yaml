@@ -22,20 +22,60 @@ tabs:
 items:
   # wear: hat, back, aura (worn on standard rig bones)
   - { id: cap, name: Cap, tab: wear, slot: hat, price: 25, level_min: 1, rarity: common, item: "default:cap" }
+  - { id: party-hat, name: Party hat, tab: wear, slot: hat, price: 25, level_min: 1, rarity: common, item: "default:party-hat", themes: [office] }
   - { id: beanie, name: Beanie, tab: wear, slot: hat, price: 30, level_min: 1, rarity: common, item: "default:beanie" }
   - { id: headphones, name: Studio headphones, tab: wear, slot: hat, price: 45, level_min: 1, rarity: rare, item: "default:headphones" }
   - { id: shades, name: Shades, tab: wear, slot: hat, price: 50, level_min: 1, rarity: rare, item: "default:shades" }
+  - { id: propeller-cap, name: Propeller cap, tab: wear, slot: hat, price: 55, level_min: 1, rarity: rare, item: "default:propeller-cap", themes: [office] }
+  - { id: cowboy-hat, name: Cowboy hat, tab: wear, slot: hat, price: 70, level_min: 2, rarity: rare, item: "default:cowboy-hat", themes: [office] }
+  - { id: chef-hat, name: Chef hat, tab: wear, slot: hat, price: 80, level_min: 2, rarity: rare, item: "default:chef-hat", themes: [office] }
   - { id: top-hat, name: Top hat, tab: wear, slot: hat, price: 85, level_min: 2, rarity: rare, item: "default:top-hat" }
+  - { id: viking-helmet, name: Viking helmet, tab: wear, slot: hat, price: 90, level_min: 2, rarity: rare, item: "default:viking-helmet", themes: [office] }
   - { id: wizard-hat, name: Wizard hat, tab: wear, slot: hat, price: 140, level_min: 3, rarity: epic, item: "default:wizard-hat" }
+  - { id: vr-headset, name: VR headset, tab: wear, slot: hat, price: 150, level_min: 3, rarity: epic, item: "default:vr-headset", themes: [office] }
+  - { id: halo, name: Halo, tab: wear, slot: hat, price: 160, level_min: 3, rarity: epic, item: "default:halo", themes: [office] }
   - { id: crown, name: Crown, tab: wear, slot: hat, price: 240, level_min: 4, rarity: legendary, item: "default:crown" }
   - { id: backpack, name: Backpack, tab: wear, slot: back, price: 40, level_min: 1, rarity: common, item: "default:backpack" }
+  - { id: guitar, name: Guitar, tab: wear, slot: back, price: 85, level_min: 2, rarity: rare, item: "default:guitar", themes: [office] }
   - { id: cape, name: Cape, tab: wear, slot: back, price: 95, level_min: 2, rarity: rare, item: "default:cape" }
   - { id: jetpack, name: Jetpack, tab: wear, slot: back, price: 175, level_min: 3, rarity: epic, item: "default:jetpack" }
   - { id: wings, name: Wings, tab: wear, slot: back, price: 260, level_min: 4, rarity: legendary, item: "default:wings" }
   - { id: ring-aura, name: Ring aura, tab: wear, slot: aura, price: 35, level_min: 1, rarity: common, item: "default:ring-aura" }
   - { id: sparkles, name: Sparkles, tab: wear, slot: aura, price: 75, level_min: 2, rarity: rare, item: "default:sparkles" }
   - { id: lightning, name: Lightning, tab: wear, slot: aura, price: 150, level_min: 3, rarity: epic, item: "default:lightning" }
+  - { id: hearts, name: Hearts, tab: wear, slot: aura, price: 70, level_min: 1, rarity: rare, item: "default:hearts", themes: [office] }
+  - { id: code-rain, name: Code rain, tab: wear, slot: aura, price: 110, level_min: 2, rarity: epic, item: "default:code-rain", themes: [office] }
+  - { id: flames, name: Flames, tab: wear, slot: aura, price: 160, level_min: 3, rarity: epic, item: "default:flames", themes: [office] }
+  - { id: rainbow, name: Rainbow, tab: wear, slot: aura, price: 220, level_min: 4, rarity: legendary, item: "default:rainbow", themes: [office] }
   - { id: galaxy, name: Galaxy, tab: wear, slot: aura, price: 260, level_min: 4, rarity: legendary, item: "default:galaxy" }
+  # outfits: clothes for the whole robot, one at a time. The web page sews them to the measure of each robot (web/public/office/costumes.js),
+  # so no pack has a model of them (no `item`), and an app that does not know this slot leaves them out
+  - { id: sleeping-bag, name: Sleeping bag, tab: wear, slot: outfit, price: 35, level_min: 1, rarity: common, themes: [office] }
+  - { id: ghost, name: Ghost, tab: wear, slot: outfit, price: 40, level_min: 1, rarity: common, themes: [office] }
+  - { id: hoodie, name: Black hoodie, tab: wear, slot: outfit, price: 40, level_min: 1, rarity: common, themes: [office] }
+  - { id: mummy, name: Mummy, tab: wear, slot: outfit, price: 45, level_min: 1, rarity: common, themes: [office] }
+  - { id: cardboard, name: Cardboard robot, tab: wear, slot: outfit, price: 50, level_min: 1, rarity: rare, themes: [office] }
+  - { id: bathrobe, name: Bathrobe, tab: wear, slot: outfit, price: 60, level_min: 1, rarity: rare, themes: [office] }
+  - { id: duck-suit, name: Rubber duck suit, tab: wear, slot: outfit, price: 60, level_min: 1, rarity: rare, themes: [office] }
+  - { id: snowman, name: Snowman, tab: wear, slot: outfit, price: 65, level_min: 1, rarity: rare, themes: [office] }
+  - { id: banana, name: Banana, tab: wear, slot: outfit, price: 70, level_min: 1, rarity: rare, themes: [office] }
+  - { id: cactus-suit, name: Cactus, tab: wear, slot: outfit, price: 75, level_min: 1, rarity: rare, themes: [office] }
+  - { id: referee, name: Referee, tab: wear, slot: outfit, price: 80, level_min: 2, rarity: rare, themes: [office] }
+  - { id: detective, name: Detective, tab: wear, slot: outfit, price: 85, level_min: 2, rarity: rare, themes: [office] }
+  - { id: ladybird, name: Ladybird, tab: wear, slot: outfit, price: 90, level_min: 2, rarity: rare, themes: [office] }
+  - { id: builder, name: Builder, tab: wear, slot: outfit, price: 90, level_min: 2, rarity: rare, themes: [office] }
+  - { id: wizard, name: Wizard robe, tab: wear, slot: outfit, price: 95, level_min: 2, rarity: rare, themes: [office] }
+  - { id: hazmat, name: Hazmat suit, tab: wear, slot: outfit, price: 110, level_min: 2, rarity: epic, themes: [office] }
+  - { id: firefighter, name: Firefighter, tab: wear, slot: outfit, price: 120, level_min: 2, rarity: epic, themes: [office] }
+  - { id: container-suit, name: Container, tab: wear, slot: outfit, price: 130, level_min: 3, rarity: epic, themes: [office] }
+  - { id: shark, name: Shark, tab: wear, slot: outfit, price: 140, level_min: 3, rarity: epic, themes: [office] }
+  - { id: burger, name: Burger, tab: wear, slot: outfit, price: 150, level_min: 3, rarity: epic, themes: [office] }
+  - { id: conflict, name: Merge conflict, tab: wear, slot: outfit, price: 160, level_min: 3, rarity: epic, themes: [office] }
+  - { id: diver, name: Diver, tab: wear, slot: outfit, price: 165, level_min: 3, rarity: epic, themes: [office] }
+  - { id: dino, name: Dinosaur, tab: wear, slot: outfit, price: 170, level_min: 3, rarity: epic, themes: [office] }
+  - { id: astronaut, name: Astronaut, tab: wear, slot: outfit, price: 175, level_min: 3, rarity: epic, themes: [office] }
+  - { id: knight, name: Knight, tab: wear, slot: outfit, price: 240, level_min: 4, rarity: legendary, themes: [office] }
+  - { id: king, name: King of the release, tab: wear, slot: outfit, price: 320, level_min: 4, rarity: legendary, themes: [office] }
   # desk: things that stand on the desk (place: desk) or next to it (place: floor); gear takes no spot
   - { id: rubber-duck, name: Rubber duck, tab: desk, place: desk, price: 15, level_min: 1, rarity: common, themes: [office], item: "default:rubber-duck" }
   - { id: lava-lamp, name: Lava lamp, tab: desk, place: desk, price: 20, level_min: 1, rarity: common, themes: [office], item: "default:lava-lamp" }
@@ -46,13 +86,28 @@ items:
   - { id: monstera, name: Monstera, tab: desk, place: floor, price: 25, level_min: 1, rarity: common, themes: [office], item: "default:monstera" }
   - { id: mini-fridge, name: Mini fridge, tab: desk, place: floor, price: 90, level_min: 2, rarity: rare, themes: [office], item: "default:mini-fridge" }
   - { id: arcade, name: Arcade cabinet, tab: desk, place: floor, price: 130, level_min: 3, rarity: epic, themes: [office], item: "default:arcade" }
+  - { id: vending-machine, name: Vending machine, tab: desk, place: floor, price: 145, level_min: 3, rarity: epic, themes: [office], item: "default:vending-machine" }
+  - { id: gaming-pc, name: Gaming PC, tab: desk, place: floor, price: 160, level_min: 3, rarity: epic, themes: [office], item: "default:gaming-pc" }
+  - { id: fish-tank, name: Fish tank, tab: desk, place: floor, price: 165, level_min: 3, rarity: epic, themes: [office], item: "default:fish-tank" }
+  - { id: jukebox, name: Jukebox, tab: desk, place: floor, price: 260, level_min: 4, rarity: legendary, themes: [office], item: "default:jukebox" }
   - { id: keyboard, name: Mechanical keyboard, tab: desk, place: gear, price: 45, level_min: 1, rarity: rare, themes: [office], item: "default:keyboard" }
   - { id: three-screens, name: Three screens, tab: desk, place: gear, price: 100, level_min: 3, rarity: epic, themes: [office], item: "default:three-screens" }
+  - { id: pizza, name: Pizza, tab: desk, place: desk, price: 15, level_min: 1, rarity: common, themes: [office], item: "default:pizza" }
+  - { id: globe, name: Globe, tab: desk, place: desk, price: 35, level_min: 1, rarity: common, themes: [office], item: "default:globe" }
+  - { id: terrarium, name: Terrarium, tab: desk, place: desk, price: 50, level_min: 1, rarity: rare, themes: [office], item: "default:terrarium" }
+  - { id: neon-sign, name: Neon sign, tab: desk, place: desk, price: 55, level_min: 2, rarity: rare, themes: [office], item: "default:neon-sign" }
+  - { id: newtons-cradle, name: "Newton's cradle", tab: desk, place: desk, price: 60, level_min: 2, rarity: rare, themes: [office], item: "default:newtons-cradle" }
+  - { id: lucky-cat, name: Lucky cat, tab: desk, place: desk, price: 65, level_min: 2, rarity: rare, themes: [office], item: "default:lucky-cat" }
   # furniture: the desk itself and the chair
   - { id: big-desk, name: Big desk, tab: furniture, slot: deskset, price: 90, level_min: 2, rarity: rare, themes: [office], item: "default:big-desk" }
+  - { id: battlestation, name: Battlestation, tab: furniture, slot: deskset, price: 175, level_min: 3, rarity: epic, themes: [office], item: "default:battlestation" }
   - { id: standing-desk, name: Standing desk, tab: furniture, slot: deskset, price: 180, level_min: 3, rarity: epic, themes: [office], item: "default:standing-desk" }
+  - { id: treehouse-desk, name: Treehouse desk, tab: furniture, slot: deskset, price: 340, level_min: 4, rarity: legendary, themes: [office], item: "default:treehouse-desk" }
+  - { id: cockpit-desk, name: Starship desk, tab: furniture, slot: deskset, price: 380, level_min: 4, rarity: legendary, themes: [office], item: "default:cockpit-desk" }
   - { id: ball-chair, name: Ball chair, tab: furniture, slot: chair, price: 30, level_min: 1, rarity: common, themes: [office], item: "default:ball-chair" }
+  - { id: beanbag, name: Beanbag, tab: furniture, slot: chair, price: 40, level_min: 1, rarity: common, themes: [office], item: "default:beanbag" }
   - { id: racing-chair, name: Racing chair, tab: furniture, slot: chair, price: 160, level_min: 3, rarity: epic, themes: [office], item: "default:racing-chair" }
+  - { id: egg-chair, name: Egg chair, tab: furniture, slot: chair, price: 170, level_min: 3, rarity: epic, themes: [office], item: "default:egg-chair" }
   - { id: throne, name: Throne, tab: furniture, slot: chair, price: 300, level_min: 4, rarity: legendary, themes: [office], item: "default:throne" }
   # pets follow their owner's character
   - { id: turtle, name: Turtle, tab: pets, slot: pet, price: 35, level_min: 1, rarity: common, item: "default:turtle" }
@@ -66,6 +121,15 @@ items:
   - { id: smack-pan, name: Frying pan, tab: smack, slot: smack, price: 75, level_min: 2, rarity: rare, themes: [office], item: "default:smack-pan" }
   - { id: smack-hammer, name: Foam hammer, tab: smack, slot: smack, price: 90, level_min: 2, rarity: rare, themes: [office], item: "default:smack-hammer" }
   - { id: smack-anvil, name: Anvil, tab: smack, slot: smack, price: 260, level_min: 4, rarity: legendary, themes: [office], item: "default:smack-anvil" }
+  - { id: smack-baguette, name: Baguette, tab: smack, slot: smack, price: 30, level_min: 1, rarity: common, themes: [office], item: "default:smack-baguette" }
+  - { id: smack-mallet, name: Inflatable mallet, tab: smack, slot: smack, price: 40, level_min: 1, rarity: common, themes: [office], item: "default:smack-mallet" }
+  - { id: smack-salmon, name: Salmon, tab: smack, slot: smack, price: 50, level_min: 1, rarity: rare, themes: [office], item: "default:smack-salmon" }
+  - { id: smack-mech, name: Loud keyboard, tab: smack, slot: smack, price: 60, level_min: 2, rarity: rare, themes: [office], item: "default:smack-mech" }
+  - { id: smack-duck, name: Duck mace, tab: smack, slot: smack, price: 120, level_min: 3, rarity: epic, themes: [office], item: "default:smack-duck" }
+  - { id: smack-monitor, name: Old monitor, tab: smack, slot: smack, price: 150, level_min: 3, rarity: epic, themes: [office], item: "default:smack-monitor" }
+  - { id: smack-trowel, name: Golden trowel, tab: smack, slot: smack, price: 220, level_min: 4, rarity: legendary, themes: [office], item: "default:smack-trowel" }
+  - { id: smack-rack, name: Server rack, tab: smack, slot: smack, price: 170, level_min: 4, rarity: epic, themes: [office], item: "default:smack-rack" }
+  - { id: smack-ban, name: Banhammer, tab: smack, slot: smack, price: 350, level_min: 5, rarity: legendary, themes: [office], item: "default:smack-ban" }
   # rackets: padel gear, for the office's court and the padel worlds (games draw the pack's model, else a racket in
   # its colours). power and control out of 10; edge, in percent, what the racket adds on every point. Without one, a
   # player gets a loaner or the club racket.
@@ -152,10 +216,10 @@ collectibles:
     - { id: card-03, name: Green Build, season: 1, number: "#3/8", price: 1500, themes: [office], item: "default:card-03" }
     - { id: card-04, name: Hotfix, season: 1, number: "#4/8", price: 1500, themes: [office], item: "default:card-04" }
     - { id: card-05, name: Orbit, season: 1, number: "#5/8", price: 1500, themes: [office], item: "default:card-05" }
-    - { id: card-06, name: Code Chef, season: 1, number: "#6/8", price: 1500, themes: [office], item: "default:card-06" }
+    - { id: card-06, name: Fresh Brew, season: 1, number: "#6/8", price: 1500, themes: [office], item: "default:card-06" }
     - { id: card-07, name: Root Access, season: 1, number: "#7/8", price: 1500, themes: [office], item: "default:card-07" }
     - { id: card-08, name: The Crown, season: 1, number: "#8/8", price: 1500, themes: [office], item: "default:card-08" }
-    - { id: card-s2-01, name: Fire Watch, season: 2, number: "#1/10", price: 1500, themes: [office], item: "default:card-s2-01" }
+    - { id: card-s2-01, name: On Call, season: 2, number: "#1/10", price: 1500, themes: [office], item: "default:card-s2-01" }
     - { id: card-s2-02, name: Conflict Resolver, season: 2, number: "#2/10", price: 1500, themes: [office], item: "default:card-s2-02" }
     - { id: card-s2-03, name: Silent Ship, season: 2, number: "#3/10", price: 1500, themes: [office], item: "default:card-s2-03" }
     - { id: card-s2-04, name: Release Wave, season: 2, number: "#4/10", price: 1500, themes: [office], item: "default:card-s2-04" }
@@ -199,3 +263,81 @@ requests:
 replies:
   max_chars: 1000
   per_minute: 10
+
+# A room of one's own (spec/docs/homes.md): "Everybody gets a container." Bought with coins, and enlarged for the
+# difference. wide and deep: metres. things: how many it holds. Walls and floors cost nothing. A thing is bought once and
+# stands in the room as often as one likes (free: everybody has it). big: [wide, deep] in quarter metres. on: it hangs on
+# the wall, others stand on it (flat) or it stands on others too (small); without it, on the floor. start: what is in a
+# new room, as [thing, x, z, turn] (spec/docs/homes.md, "Where things stand"). The ids of things and of the items above
+# are one list: no id twice. Only an office has rooms. Written by tools/homes.ts: do not change it by hand.
+homes:
+  readme: "There is no place like 127.0.0.1"
+  sizes:
+    - { id: container, name: "The Container", price: 100, level_min: 1, wide: 8, deep: 6, things: 24, about: "Small, closed, runs anywhere." }
+    - { id: monolith, name: "The Monolith", price: 600, level_min: 4, wide: 14, deep: 9, things: 60, about: "Everything in one place. Nobody dares to touch it." }
+    - { id: cloud, name: "The Cloud", price: 2400, level_min: 6, wide: 20, deep: 12, things: 120, about: "Somebody else’s computer. Now it is yours." }
+  walls:
+    - { id: own, name: "As built" }
+    - { id: paint, name: "My colour" }
+    - { id: plaster, name: "Blank page" }
+    - { id: ply, name: "Plywood 1.0" }
+    - { id: dark, name: "Dark mode" }
+    - { id: blueprint, name: "Blueprint", level_min: 3 }
+    - { id: moss, name: "Green build", level_min: 4 }
+  floors:
+    - { id: own, name: "As built" }
+    - { id: oak, name: "Herringbone" }
+    - { id: concrete, name: "Concrete" }
+    - { id: checker, name: "True or false" }
+    - { id: carpet, name: "Soft skills" }
+    - { id: terrazzo, name: "Random noise", level_min: 3 }
+    - { id: grass, name: "Go outside", level_min: 4 }
+  start:
+    - [box-desk, 16, 11, 0]
+    - [folding-chair, 16, 8, 0]
+    - [todo, 21, 0, 0]
+  things:
+    - { id: box-desk, name: "Cardboard box", group: desks, price: 0, free: true, rarity: common, big: [4, 3], about: "Your first desk. Runs on tape." }
+    - { id: folding-chair, name: "Folding chair", group: seats, price: 0, free: true, rarity: common, big: [3, 3], about: "Folds. Sometimes with you on it." }
+    - { id: todo, name: "TODO: furniture", group: walls, price: 0, free: true, rarity: common, big: [2, 1], on: wall, about: "The oldest ticket in this room." }
+    - { id: paper, name: "First draft", group: fun, price: 5, rarity: common, big: [1, 1], on: small, about: "Crumpled, but honest." }
+    - { id: duck, name: "Junior duck", group: fun, price: 10, rarity: common, big: [1, 1], on: small, about: "Fresh from the egg. Asks why." }
+    - { id: cone, name: "Traffic cone", group: fun, price: 8, rarity: common, big: [2, 2], on: small, about: "Work in progress. Since March." }
+    - { id: pizza-box, name: "Release night", group: fun, price: 12, rarity: common, big: [2, 2], on: small, about: "One slice is left. Everybody is polite." }
+    - { id: cactus, name: "Cactus", group: plants, price: 25, rarity: common, big: [2, 2], on: small, about: "Hugs are deprecated." }
+    - { id: plant, name: "Big plant", group: plants, price: 30, rarity: common, big: [4, 4], about: "Grew without a single meeting." }
+    - { id: enter, name: "Enter", group: seats, price: 20, rarity: common, big: [4, 4], about: "Press it to sit down." }
+    - { id: not-found, name: "404", group: walls, price: 15, rarity: common, big: [6, 1], on: wall, about: "Art not found. The frame is real." }
+    - { id: rug, name: "Still loading", group: fun, price: 40, rarity: common, big: [11, 11], on: flat, about: "A round rug. Do not wait for it." }
+    - { id: bug-jar, name: "Known issues", group: light, price: 50, rarity: rare, big: [2, 2], on: small, about: "Every bug in here is documented." }
+    - { id: floppy, name: "Save icon", group: tables, price: 70, rarity: rare, big: [5, 5], about: "Some people ask why it looks like a table." }
+    - { id: my-machine, name: "Works on my machine", group: walls, price: 80, rarity: rare, big: [6, 1], on: wall, about: "Framed evidence." }
+    - { id: bulb, name: "Bright idea", group: light, price: 85, rarity: rare, big: [3, 3], about: "Somebody had one. We kept it." }
+    - { id: printer, name: "The printer", group: legacy, price: 90, rarity: rare, big: [4, 3], about: "It can smell a deadline." }
+    - { id: sudo, name: sudo, group: light, price: 110, rarity: rare, big: [7, 1], on: wall, about: "Please, but with authority." }
+    - { id: collector, name: "Garbage collector", group: fun, price: 120, rarity: rare, big: [2, 2], about: "Comes when it wants. Stops the world." }
+    - { id: board, name: "The board", group: walls, price: 130, rarity: rare, big: [14, 1], on: wall, about: "One card is done. It says “buy a board”." }
+    - { id: swing, name: "Dangling pointer", group: seats, price: 140, rarity: rare, big: [6, 4], about: "A swing. It hangs from nothing." }
+    - { id: pizza-table, name: "Pizza table", group: tables, price: 150, rarity: rare, big: [9, 9], about: "For a team of exactly one pizza." }
+    - { id: rack, name: "Space heater", group: legacy, price: 130, rarity: rare, big: [4, 5], about: "Heats the room. Also hosts the website." }
+    - { id: lamp-xl, name: "Desk lamp", group: light, price: 170, rarity: rare, big: [6, 6], about: "Ordered in centimetres. Delivered in inches." }
+    - { id: gong, name: "Deploy gong", group: fun, price: 180, level_min: 2, rarity: rare, big: [8, 4], about: "Bong. It is live." }
+    - { id: teapot, name: "Error 418", group: coffee, price: 190, level_min: 2, rarity: rare, big: [9, 6], about: "It is a teapot. It will not make coffee." }
+    - { id: trampoline, name: "Bounce rate", group: fun, price: 200, level_min: 2, rarity: epic, big: [9, 9], about: "The only place where a high one is good." }
+    - { id: sofa-keys, name: "Ctrl, Alt, Sofa", group: seats, price: 220, level_min: 2, rarity: epic, big: [11, 5], about: "Three keys. No escape." }
+    - { id: rope-desk, name: "High availability", group: desks, price: 200, level_min: 2, rarity: epic, big: [8, 5], about: "One server, one rope, 99.9 percent." }
+    - { id: duck-xl, name: "Senior duck", group: fun, price: 150, rarity: epic, big: [8, 9], about: "Explain your bug. It has heard worse." }
+    - { id: tree, name: "Branches", group: plants, price: 260, level_min: 3, rarity: epic, big: [8, 8], about: "Most of them should have been merged in spring." }
+    - { id: fireplace, name: "Prod is on fire", group: light, price: 280, level_min: 2, rarity: epic, big: [9, 4], about: "It is always on fire. At least it is warm." }
+    - { id: duck-pool, name: "Duck pool", group: fun, price: 300, level_min: 3, rarity: epic, big: [12, 10], about: "Two hundred reviewers. No comments." }
+    - { id: key-piano, name: "Key piano", group: fun, price: 320, level_min: 3, rarity: epic, big: [10, 8], about: "Plays what you type." }
+    - { id: cloud-bed, name: "Cloud storage", group: seats, price: 340, level_min: 3, rarity: epic, big: [10, 9], about: "Stores one person for eight hours." }
+    - { id: coffee-tank, name: "Coffee on tap", group: coffee, price: 380, level_min: 3, rarity: epic, big: [7, 7], about: "A thousand litres. It comes with a hose." }
+    - { id: mug-tub, name: "Hot mug", group: coffee, price: 420, level_min: 4, rarity: epic, big: [10, 8], about: "A hot tub for people who think in cups." }
+    - { id: mainframe, name: "The legacy", group: legacy, price: 480, level_min: 4, rarity: epic, big: [14, 5], about: "Do not touch. Nobody knows what it does." }
+    - { id: loop, name: "while (true)", group: fun, price: 550, level_min: 4, rarity: legendary, big: [16, 10], about: "A slide without an end. Any key breaks." }
+    - { id: cable-throne, name: "Throne of cables", group: seats, price: 600, level_min: 5, rarity: legendary, big: [8, 7], about: "One of them is the right one." }
+    - { id: carrier, name: "The carrier", group: desks, price: 400, level_min: 4, rarity: legendary, big: [24, 8], about: "A desk. Planes land on it." }
+    - { id: reactor, name: "Espresso reactor", group: coffee, price: 700, level_min: 5, rarity: legendary, big: [10, 9], about: "Not after 3 pm. Better not before, too." }
+    - { id: aquarium, name: "Data lake", group: fun, price: 750, level_min: 5, rarity: legendary, big: [16, 5], about: "Nobody knows what is in it. Something moves." }
+    - { id: fossil, name: "The last monolith", group: legacy, price: 900, level_min: 6, rarity: legendary, big: [18, 8], about: "Extinct for years. Still in production." }

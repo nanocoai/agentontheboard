@@ -12,6 +12,8 @@ export class Me {
     this.at(f, gateAngle(f) - 0.62, 5.35); this.feel('happy')
   }
   feel(m, long) { this.robot.feel(m, long) }
+  // another body: the pack and the small things on the back move over (people.js, become)
+  became() { const { robot: r, pack, back } = this; r.bone.body.add(pack); r.mesh.pack = pack.visible; if (!back) return; const { visible } = back.group; back.group.removeFromParent(); this.back = new Back(this); this.back.group.visible = visible; r.group.traverse(o => o.layers.enable(6)) }
   // stand on floor f at the angle a, r metres from the axis, looking to the open middle
   at(f, a, r = 5.5, turn = null) { this.floor = f; this.pos.set(-cos(a) * r, f * FH, -sin(a) * r); this.turn = turn ?? atan2(cos(a), sin(a)); this.v = [0, 0]; this.up = undefined; this.mode = 'walk'; this.on = 'walk'; this.robot.place(this.pos.x, this.pos.z, this.turn, this.pos.y); return this }
   // the room (a place of the tower) on floor f at the angle a

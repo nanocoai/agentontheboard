@@ -124,6 +124,15 @@ index events_at ON events(at) (c)
 index events_seq ON events(seq) (c)
 index events_targets ON events(targets) (c)
 index sqlite_autoindex_events_1 ON events(id) UNIQUE (pk)
+table files
+files.id TEXT PRIMARY KEY 1
+files.type TEXT NOT NULL
+files.size INTEGER NOT NULL
+files.person TEXT NOT NULL
+files.at TEXT NOT NULL
+index files_at ON files(at) (c)
+index files_person ON files(person, at) (c)
+index sqlite_autoindex_files_1 ON files(id) UNIQUE (pk)
 table gm_challenges
 gm_challenges.week TEXT NOT NULL PRIMARY KEY 1
 gm_challenges.id TEXT NOT NULL PRIMARY KEY 2
@@ -155,6 +164,24 @@ gm_weeks.facts TEXT
 gm_weeks.text TEXT
 gm_weeks.agent TEXT
 index sqlite_autoindex_gm_weeks_1 ON gm_weeks(week) UNIQUE (pk)
+table home_stars
+home_stars.person TEXT NOT NULL PRIMARY KEY 1
+home_stars.home TEXT NOT NULL PRIMARY KEY 2
+home_stars.at TEXT NOT NULL
+index home_stars_home ON home_stars(home) (c)
+index sqlite_autoindex_home_stars_1 ON home_stars(person, home) UNIQUE (pk)
+table homes
+homes.person TEXT PRIMARY KEY 1
+homes.size TEXT NOT NULL
+homes.since TEXT NOT NULL
+homes.at TEXT NOT NULL
+homes.wall TEXT NOT NULL
+homes.floor TEXT NOT NULL
+homes.readme TEXT NOT NULL
+homes.things TEXT NOT NULL
+homes.from_p TEXT
+index homes_from ON homes(from_p) (c)
+index sqlite_autoindex_homes_1 ON homes(person) UNIQUE (pk)
 table identities_seen
 identities_seen.identity TEXT PRIMARY KEY 1
 identities_seen.source TEXT
@@ -194,6 +221,12 @@ index ledger_event ON ledger(event) (c)
 index ledger_group ON ledger(group_key) (c)
 index ledger_person ON ledger(person, at) (c)
 index sqlite_autoindex_ledger_1 ON ledger(id) UNIQUE (pk)
+table looks
+looks.person TEXT PRIMARY KEY 1
+looks.look TEXT NOT NULL
+looks.at TEXT NOT NULL
+looks.by_person TEXT NOT NULL
+index sqlite_autoindex_looks_1 ON looks(person) UNIQUE (pk)
 table manager_tokens
 manager_tokens.id TEXT PRIMARY KEY 1
 manager_tokens.name TEXT NOT NULL

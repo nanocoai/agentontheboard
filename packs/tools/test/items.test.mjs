@@ -26,8 +26,8 @@ function catalogue() {
 const CAT = catalogue(), SOLD = CAT.filter((e) => typeof e.item === 'string' && e.item.startsWith('default:'));
 const idOf = (e) => e.item.slice('default:'.length);
 
-test('the catalogue sells 105 things from the default pack: 78 shop items, 9 office upgrades, 18 cards', () => {
-  assert.equal(SOLD.filter((e) => e.section === 'items').length, 78);
+test('the catalogue sells the things of the default pack: shop items, 9 office upgrades, 18 cards', () => {
+  assert.ok(SOLD.filter((e) => e.section === 'items').length >= 93); // it only grows; each of them is looked at below
   assert.equal(SOLD.filter((e) => e.section === 'upgrades').length, 9);
   assert.equal(SOLD.filter((e) => e.section === 'cards').length, 18);
 });
@@ -91,7 +91,7 @@ test('the shop items\' files are our art: CC-BY-4.0, the pack\'s default licence
 
 test('every item passes the item kit\'s checks (files, budgets, anchors, icons, card faces)', () => {
   const { results } = checkPack(PACK);
-  assert.equal(results.length, 105);
+  assert.equal(results.length, items.size);
   assert.deepEqual(results.filter((r) => r.problems.length).map((r) => `${r.id}: ${r.problems.join('; ')}`), []);
 });
 
@@ -123,6 +123,6 @@ test('sport gear: shirts carry their look, celebrations their act, trophies stan
   assert.deepEqual(by((i) => i.slot === 'celebration').map((i) => [i.id, i.kind, i.act]), [['move-knee-slide', 'emote', 'knee-slide'], ['move-airplane', 'emote', 'airplane'], ['move-backflip', 'emote', 'backflip']]);
   assert.deepEqual(by((i) => i.place === 'shelf').map((i) => i.id).sort(), ['club-cup', 'golden-ball', 'match-ball', 'medal-bronze', 'medal-gold', 'medal-silver', 'padel-trophy']);
   assert.deepEqual(by((i) => i.keeper).map((i) => i.id), ['keeper-gloves']);
-  assert.deepEqual(by((i) => i.band).map((i) => i.id), ['headband']);
+  assert.deepEqual(by((i) => i.band).map((i) => i.id), ['halo', 'vr-headset', 'headband']);
   for (const it of by((i) => i.slot === 'racket')) assert.ok(it.model, `${it.id}: a racket has its model`);
 });

@@ -115,12 +115,22 @@ The rule: **the office never shows a person text they could not read at the sour
     these people had the office open at that moment. The server keeps the ids of the first 200 people of each of these
     flights and how many there were, and each one's gift stays in their history like any other. When a person leaves
     the office, their litres stay without a name, and they go from the crews that the feed shows. "Delete all my
-    activity" takes the person's name off the litres that came from it.
+    activity" takes the person's name off the litres that came from it. An office keeps for good which floors it built, when,
+    and who pressed. **Velocity** ([velocity](velocity.md)) adds nothing that the scores do not show: a person's points of
+    seven days. What leaves the office for the World table, and only if an admin switched it on, are the office's name, its
+    floors, how many people are in it, and two averages.
 14. **Walking together** ([transport](transport.md#walking-together-walk)). Where somebody's character walks in the
     office, and what it does there, goes only to people of the office who have it open themselves and are seen the same
     way. It is a place in the drawn office, never one in the world, and it has no text. The server keeps only the last
-    step, with the open connection: not in the feed, the store or a log.
-15. **Playing together** ([transport](transport.md#playing-together-play)). Everyone who can read a club's feed sees who
+    step, with the open connection: not in the feed, the store or a log. **A ping** ([transport](transport.md#pings-ping))
+    is read by the two people it is between, and is gone from the store once their wait is closed and the next ping is kept.
+15. **Looks and rooms** ([looks](looks.md), [homes](homes.md)). How somebody and their agents look, what stands in their room, the
+    text on its doormat, and how many stars and forks it has are in the feed of everybody who can read it. Who gave a star is kept, but
+    only the count is shown, and to each viewer whether they gave one. The files of a look go to the people and agents of the
+    office and to nobody else, and what a picture says about its making (where, when, with which camera) is removed before it is
+    kept. A file that no look uses goes after a day. When a person leaves the office, nobody sees their look and their room any more, and a
+    day later both are deleted, with the files of the look, the stars on the room and the ones they gave.
+16. **Playing together** ([transport](transport.md#playing-together-play)). Everyone who can read a club's feed sees who
     plays right now, on which side, and the score. What somebody's hands do (where a stick points, which button is down)
     and the moods they show over their head go only to the people who play in the same game, and have no text. The server
     keeps a game in its memory alone, while it is on: not in the store or a log. Only what a bet came to is kept, as the

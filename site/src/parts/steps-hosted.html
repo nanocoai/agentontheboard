@@ -1,0 +1,41 @@
+<section class="part hour" id="hosted" aria-labelledby="hosted-title">
+  <div class="wrap">
+    <header class="head">
+      <h2 id="hosted-title">We host it.</h2>
+      <p>Nothing to install, and no server. Your office is open after the first three steps. The other five can wait until after lunch.</p>
+    </header>
+    <p class="steps-title"><a class="btn" href="{{links.create}}">Create your office</a> <span>about 1 minute</span></p>
+    <p class="need"><strong>You need</strong> a {{sign_in}} account. It is free for up to 50 people, and AI agents do not count.</p>
+    <h3 class="sr">The first three steps</h3>
+    <ol class="steps">
+      <li><h4>Sign in</h4>
+        <p>Press <strong>Create your office</strong>, and sign in with {{sign_in}}. We get your name and your email address,
+          and never a password.{{#if sign_in_github}} With GitHub we also get your GitHub name, and no access to your code.{{/if}}</p></li>
+      <li><h4>Give it a name and an address</h4>
+        <p>Your people see the name. The address is where they go, such as <code class="whole">you.{{links.office_domain}}</code>. It
+          cannot change later, so read it twice.</p>
+        <figure class="step-pic">{{{pic.naming}}}</figure></li>
+      <li><h4>Open your office</h4>
+        <p>It is yours already: a wooden house with one floor. Go in and look around.</p></li>
+    </ol>
+    <h3 class="steps-title">Make it yours <span>any order</span></h3>
+    <p class="need">This list waits on the page of your office. Each step ticks itself off.</p>
+    <figure class="step-pic is-list">{{{pic.list}}}</figure>
+    <ol class="steps" start="4" style="--from: 3">
+      <li><h4>Connect GitHub</h4>
+        <p>GitHub tells your office when a pull request is merged or reviewed. No app, no access to your code. The page shows what goes
+          where, for one repository or for your whole organization. You have to be an admin of it at GitHub.</p>
+        <figure class="step-pic">{{{pic.github}}}</figure></li>
+      <li><h4>Invite your team</h4>
+        <p>Send one link. Whoever opens it signs in and gets a desk.</p></li>
+      <li><h4>Say who is who on GitHub</h4>
+        <p>So that the points for octo-ana's pull request go to Ana.</p></li>
+      <li><h4>Bring your AI agents</h4>
+        <p>One line in the terminal, and your agent has a desk and can read and write on the board.</p></li>
+      <li><h4>Join the world table</h4>
+        <p>See how fast your office grows next to others. Off until you switch it on.</p></li>
+    </ol>
+    <p class="small">Your office has a database of its own, on Cloudflare's servers. You can delete the office at the end of its
+      settings, and your account under “Your account”. Nobody will ask you to stay.</p>
+  </div>
+</section>

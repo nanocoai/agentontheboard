@@ -4,219 +4,190 @@
 //   node site/build.mjs                    build into site/dist
 //   node site/build.mjs --serve            build, then serve site/dist on http://127.0.0.1:8484 (--port <n>)
 //   node site/build.mjs --launch-preview   build the launch's state into site/dist-preview (with --serve: serve it)
-//   node site/build.mjs --no-tower         the page alone, without "Walk in" and "Try it": quicker, for its tests
-// Templates in src/*.html: {{key}} or {{key.sub}} puts a value in (HTML-escaped), {{{key}}} puts in a snippet this
-// script makes (never config text), and {{#if key}} ... {{else}} ... {{/if}} keeps one side (they may nest).
-// An empty value counts as not set: a download that is not set shows "coming soon", an empty repo sends its links
-// to the page's own "Run it" section, and an empty site_url keeps the page out of search engines. So does
-// "listed": false (the default) with a site_url: the page then has its address for link previews, and search
-// engines are asked not to list it until the launch sets "listed": true. The switches for what is not out yet are
-// false by default: "hosting" (the three steps to an office of one's own, with the deploy buttons), "worlds" (the
-// clubs for groups of friends) and "worlds_open" (whether everyone may sign in to the hosted worlds and offices: then
-// the page's first button and the clubs' button lead to "worlds_hub", the hub's address; until then the clubs are "by
-// invitation" and nothing links the hub). "install_guide" (how to open the unsigned apps the first time, the words of
-// docs/install-apps.md) shows each platform's steps only once its download has a link: none while "coming soon".
-// --launch-preview turns them all on, with "listed" and stand-in links for the downloads and the hub that the config
-// does not have, and never touches site/dist or the config: a look at the launch's page before the launch.
-// "Walk in" (dist/house/ and dist/tower/): the office itself in its two looks, from web/public, with the made-up office of
-// web/demo that lives in its page. Both pages share one folder of files, dist/tower/<build id>/, named after what is in them, so
-// a browser may keep them for good. The light and the models (.bin) are stored compressed (Brotli), because a host does not
-// compress them by itself: dist/vercel.json says so to Vercel, and another host has to send "Content-Encoding: br" with them
-// (site/README.md, Publish).
-// "Try it" (dist/padel/, dist/soccer/): the two clubs, from web/clubs, with the made-up clubs of web/clubs/demo. Both pages share
-// one folder of files (dist/clubs/<build id>/), kept and compressed as the Tower's. They are there while "worlds" is on.
+//   node site/build.mjs --no-tower         the pages alone, without the demo and the clubs: quicker, for their tests
+//   --config <file>, --out <new folder>    with other settings, into another place (site/test)
+// The pages: src/index.html, src/start.html (as start/) and src/404.html. In them {{key}} or {{key.sub}} puts a value in
+// (HTML-escaped), {{{key}}} a snippet that this script makes (never config text), {{> name}} the file parts/name.html, and
+// {{#if key}} ... {{else}} ... {{/if}} keeps one side (they may nest). Of src/media only what a page names goes into the build.
+// office.txt and llms.txt are for whoever comes without a browser: letters.mjs.
+// The switches in site.config.json:
+//   listed        search engines may list the pages (with a site_url). Until then they are asked not to.
+//   worlds_open   everybody may create an office at worlds_hub: "We host it" comes first, with its button and its steps. Until
+//                 then "You host it" comes first, and one sentence says that hosted offices open soon.
+//   hosting       the button "Deploy to Render" (and Railway's, with a railway_template). Until then a link to each guide.
+//   clubs_by_address   the two clubs are at /padel/ and /soccer/, for trying them out. Nothing links them.
+//   curl          the host answers `curl agentontheboard.dev` with the house in letters (office.txt). If a host does not take that rule
+//                 (`routes` in vercel.json), turn it off: the page itself does not need it.
+// --launch-preview turns the first three on and never touches site/dist or the config: a look at the launch before the launch.
+// The demo (dist/house/, and the other look in dist/tower/): the office itself, from web/public, with the made-up office of web/demo
+// that lives in its page. Both share one folder of files, dist/tower/<build id>/, named after what is in them, so a browser may keep
+// them for good. The light and the models (.bin) are stored compressed (Brotli), because a host does not compress them by itself:
+// dist/vercel.json says so to Vercel, and another host has to send "Content-Encoding: br" with them (site/README.md, Publish). The
+// clubs come from web/clubs, with the made-up clubs of web/clubs/demo, in one folder of their own (dist/clubs/<build id>/).
 import { createHash } from 'node:crypto';
 import { closeSync, cpSync, createReadStream, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, normalize, relative, sep } from 'node:path';
+import { dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants as zlib, createBrotliDecompress } from 'node:zlib';
+import { POINTS, Shell } from './src/shell.js';
+import { HALLS } from '../web/public/house/halls.js';
+import { houseInLetters, llms } from './letters.mjs';
+import { officeNow } from './office.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, 'src');
 const WEB = process.env.OFFICE_WEB || join(HERE, '..', 'web');   // the office: another folder only in the build's own test
 
-const PLATFORMS = [
-  { id: 'mac', name: 'Mac' },
-  { id: 'windows', name: 'Windows' },
-  { id: 'ios', name: 'iPhone' },
-  { id: 'android', name: 'Android' },
-];
-
-// The launch preview: the switches on, and stand-in links for the downloads and the hub that the config does not have
-// yet (the phones' stay "coming soon").
-const PREVIEW = {
-  listed: true, hosting: true, install_guide: true, worlds: true, worlds_open: true,
-  downloads: { mac: 'https://example.com/placeholder/agent-office-mac', windows: 'https://example.com/placeholder/agent-office-windows' },
-  worlds_hub: 'https://example.com/placeholder/worlds',
-};
-
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
+const SWITCHES = ['listed', 'worlds_open', 'hosting', 'clubs_by_address', 'curl'], WORDS = ['_fill_at_launch', 'site_url', 'made_by', 'repo', 'branch', 'railway_template', 'worlds_hub', 'sign_in'];
+const PREVIEW = { listed: true, worlds_open: true, hosting: true };
 function readConfig(raw) {
   const url = (v, key) => {
     v = String(v || '').trim();
     if (v && !/^https:\/\/[^\s"'<>{}]+$/.test(v)) throw new Error(`site.config.json: ${key} must be an https:// URL or empty`);
     return v.replace(/\/+$/, '');
   };
-  const downloads = {};
-  for (const p of PLATFORMS) downloads[p.id] = url(raw.downloads?.[p.id], `downloads.${p.id}`);
+  for (const key of Object.keys(raw)) if (![...SWITCHES, ...WORDS].includes(key)) throw new Error(`site.config.json: "${key}" is not a setting of this page`);
   const madeBy = { name: String(raw.made_by?.name || '').trim(), url: url(raw.made_by?.url, 'made_by.url') };
   if (!madeBy.name) madeBy.url = '';   // the credit shows only with both a name and an address
-  const worlds = raw.worlds === true;
-  const worldsOpen = raw.worlds_open === true;
-  const worldsHub = url(raw.worlds_hub, 'worlds_hub');
-  if (worlds && worldsOpen && !worldsHub) throw new Error('site.config.json: "worlds" and "worlds_open" are true, but worlds_hub is empty: the page\'s first button leads to the hub\'s https:// address');
-  return { site_url: url(raw.site_url, 'site_url'), listed: raw.listed === true, repo: url(raw.repo, 'repo'),
-    branch: String(raw.branch || 'main'), downloads, made_by: madeBy, hosting: raw.hosting === true,
-    railway_template: url(raw.railway_template, 'railway_template'),
-    install_guide: raw.install_guide === true, worlds, worlds_open: worldsOpen, worlds_hub: worldsHub };
+  const cfg = { site_url: url(raw.site_url, 'site_url'), repo: url(raw.repo, 'repo'), branch: String(raw.branch || 'main'), made_by: madeBy,
+    railway_template: url(raw.railway_template, 'railway_template'), worlds_hub: url(raw.worlds_hub, 'worlds_hub'), sign_in: String(raw.sign_in || 'Google').trim() };
+  for (const key of SWITCHES) cfg[key] = raw[key] === true;
+  if (!cfg.repo) throw new Error('site.config.json: repo is empty: every way to an office leads to it');
+  if (cfg.worlds_open && !cfg.worlds_hub) throw new Error('site.config.json: "worlds_open" is true, but worlds_hub is empty: "Create your office" leads there');
+  return cfg;
 }
 
 function hashOf(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 10);
 }
 
+// The pages: the file, where it goes, and how it names the others (at: the site's top folder, home: the first page, start: the page
+// with the two ways). The page for what is not there may show at any address, so it names everything from the top.
+const PAGES = [
+  { file: 'index.html', to: 'index.html', at: '', home: '', start: 'start/' },
+  { file: 'start.html', to: 'start/index.html', at: '../', home: '../', start: '' },
+  { file: '404.html', to: '404.html', at: '/', home: '/', start: '/start/' },
+];
+
+// The rooms one can buy (server/catalog/default.yaml, homes): a test holds the two together.
+const HOMES = {
+  container: { wide: 8, deep: 6, price: 100 },
+  monolith: { wide: 14, deep: 9, price: 600 },
+  cloud: { wide: 20, deep: 12, price: '2,400' },
+};
+
 // The values the templates can use: the config, links made from it, file hashes for caching, and snippets.
-function values(cfg, preview) {
-  const doc = (path) => (cfg.repo ? `${cfg.repo}/blob/${cfg.branch}/${path}` : '#run');
-  const links = {
-    repo: cfg.repo || '#run',
-    clone: cfg.repo || 'https://github.com/your/repository',
-    clone_folder: (cfg.repo || 'repository').split('/').pop(),
-    self_hosting: doc('docs/self-hosting.md'),
-    connectors: doc('docs/connectors.md'),
-    architecture: doc('docs/architecture.md'),
-    spec: cfg.repo ? `${cfg.repo}/tree/${cfg.branch}/spec` : '#run',
-    companion: doc('companion/mac/README.md'),
-    board: doc('docs/board.md'),
-    install_apps: doc('docs/install-apps.md'),
-    pack_license: doc('packs/default/LICENSE.md'),
-    credits: doc('web/CREDITS.md'),
-    license: doc('LICENSE'),
-    deploy: doc('deploy/README.md'),
-  };
-  const v = {
-    ...cfg,
-    links,
-    v: { css: hashOf(join(SRC, 'style.css')), js: hashOf(join(SRC, 'site.js')) },
+function values(cfg, page, preview) {
+  const doc = (path) => `${cfg.repo}/blob/${cfg.branch}/${path}`;
+  const now = officeNow(), { number, have, goal, choice } = new Shell(now);
+  return {
+    ...cfg, sign_in_github: /GitHub/.test(cfg.sign_in), at: page.at, home: page.home, start: page.start,
+    links: {
+      repo: cfg.repo, clone: cfg.repo, clone_folder: cfg.repo.split('/').pop(), issues: `${cfg.repo}/issues`,
+      self_hosting: doc('docs/self-hosting.md'), connectors: doc('docs/connectors.md'), architecture: doc('docs/architecture.md'), board: doc('docs/board.md'), looks: doc('docs/looks.md'),
+      spec: `${cfg.repo}/tree/${cfg.branch}/spec`, credits: doc('web/CREDITS.md'), license: doc('LICENSE'),
+      create: `${cfg.worlds_hub}/new`, office_domain: cfg.worlds_hub ? new URL(cfg.worlds_hub).host.replace(/^app\./, '') : '', world_table: `${cfg.worlds_hub}/api/world-table`,
+    },
+    v: { css: hashOf(join(SRC, 'style.css')), js: hashOf(join(SRC, 'site.js')), terminal: hashOf(join(SRC, 'terminal.js')) },
     og_image: cfg.site_url ? `${cfg.site_url}/media/og.jpg` : '',
     noindex: cfg.site_url && cfg.listed ? '' : '1',
-    hosting: cfg.hosting ? '1' : '',             // {{#if hosting}}: the three steps, with the deploy buttons
-    worlds: cfg.worlds ? '1' : '',               // {{#if worlds}}: the clubs
-    // {{#if worlds_open}}: the buttons to worlds_hub; else "By invitation for now" and no link to the hub
-    worlds_open: cfg.worlds && cfg.worlds_open ? '1' : '',
-    // {{#if install_guide}}: opening the apps the first time (docs/install-apps.md), with a Mac or Windows download to
-    // open; {{#if install_mac}} and {{#if install_windows}}: each platform's steps, only once its download has a link
-    install_guide: cfg.install_guide && (cfg.downloads.mac || cfg.downloads.windows) ? '1' : '',
-    install_mac: cfg.install_guide && cfg.downloads.mac ? '1' : '',
-    install_windows: cfg.install_guide && cfg.downloads.windows ? '1' : '',
-    preview_bar: preview ? previewBar(preview) : '',
-    film: {},
+    preview_bar: preview ? PREVIEW_BAR : '',
+    about: aboutIt(cfg),
+    points: POINTS, homes: HOMES, picks: picks(choice, page.at),                          // {{{picks}}}: the three floors, with the words of the office itself
+    top: { day: top('day', page.at), evening: top('evening', page.at) },                  // {{{top.day}}}: the house beside the terminal
+    film: Object.fromEntries(FILMS.map((f) => [f.name, film(f, page.at)])),               // {{{film.build}}}
+    pic: Object.fromEntries(PICTURES.map((p) => [p.name, picture(p, page.at)])),          // {{{pic.room}}}
+    scenes: scenes().join(' '),
+    office_now: JSON.stringify(now, null, 1).replace(/</g, '\\u003c'),                     // for the terminal (a line for each: no two } in a row)
+    shell: { number, have, goal, missing: goal - have, percent: Math.round(have / goal * 100) },   // what the terminal says before anybody typed
+    deploy_buttons: deployButtons(cfg, doc),
   };
-  for (const f of FILMS) if (!f.worlds || cfg.worlds) v.film[f.name] = film(f);   // {{{film.hero}}}
-  v.strip = { ...STRIP, day: strip('day'), evening: strip('evening') };   // {{{strip.day}}}
-  v.whole = cfg.worlds ? whole() : '';           // {{{whole}}}: the link to the film with sound, {{#if whole}}: when there is one
-  v.deploy_buttons = deployButtons(cfg, doc);
-  for (const p of PLATFORMS) {
-    v[`status_${p.id}`] = cfg.downloads[p.id]
-      ? `<a class="tag tag-go" href="${esc(cfg.downloads[p.id])}">${icon('download')}${p.name}</a>`
-      : `<span class="tag">${p.name}: coming soon</span>`;
-  }
-  return v;
+}
+
+// What search engines and other machines read about the office (schema.org), in the head of the first page.
+function aboutIt({ site_url, repo, made_by }) {
+  const it = { '@context': 'https://schema.org', '@type': ['SoftwareApplication', 'SoftwareSourceCode'], name: 'Agent Office', description: 'An open-source 3D office for a software team and its AI agents, live in the browser. Merges, reviews and answers earn points, and the points build the next floor of the house.',
+    applicationCategory: 'DeveloperApplication', operatingSystem: 'Any, in the browser', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, license: 'https://www.apache.org/licenses/LICENSE-2.0', codeRepository: repo,
+    ...(site_url && { url: `${site_url}/`, image: `${site_url}/media/og.jpg` }), ...(made_by.name && { author: { '@type': 'Organization', ...made_by } }) };
+  return `<script type="application/ld+json">${JSON.stringify(it, null, 1).replace(/</g, '\\u003c')}</script>`;   // (a line for each: two } in a row would look like a template)
 }
 
 // The bar at the top of the launch preview, so that no one takes it for the page that is out.
-function previewBar(preview) {
-  const on = ['listed for search engines', 'the steps to host an office', 'the install guide', 'the buttons to the hub'];
-  const standins = [preview.standins.length && `the ${preview.standins.join(' and ')} download links`, preview.hubStandin && 'the hub\'s address'].filter(Boolean);
-  const many = standins.length > 1 || preview.standins.length > 0;
-  const links = standins.length ? `, and ${standins.join(' and ')} ${many ? 'are stand-ins' : 'is a stand-in'}` : '';
-  return '<div role="note" style="position:relative;z-index:60;background:#ffd54a;color:#1c1f2c;font:700 14px/1.45 system-ui,sans-serif;padding:8px 18px;text-align:center">'
-    + `Launch preview, not the page that is out: ${on.join(', ')} are on${links}.</div>`;
-}
+const PREVIEW_BAR = '<div role="note" style="position:relative;z-index:60;background:#ffd54a;color:#1c1f2c;font:700 14px/1.45 system-ui,sans-serif;padding:8px 18px;text-align:center">'
+  + 'Launch preview, not the page that is out: listed for search engines, open to everybody, with the deploy buttons.</div>';
 
-// The films, each in site/src/media/films: <name>.webm (AV1) and <name>.mp4 (H.264, for browsers without AV1), with the
-// first picture as <name>.webp and <name>.jpg. `tall`: there is an upright cut, <name>-tall.*, for narrow windows, and
-// for a film that fills the window (`fills`) also for one that is taller than wide: the still by its media query here,
-// the film by site.js, and style.css has the same two. They are recorded from the game itself, in a test office with
-// made-up people.
-// The still is a picture under the film, which shows it until the film plays, and for good when it never plays. Unlike
-// a video's poster, the picture can wait until it is near the screen (loading="lazy") and can be WebP.
-// The film has no controls in the HTML: a video with controls and no frame draws a grey box over the still.
-// site.js gives each one that plays by itself a button of its own; with less motion, or in a browser that refuses,
-// it waits behind that button, on its still. Without the script a browser shows every video's controls, so the
-// style sheet hides the videos until site.js marks the page (html.js): the stills stay, as pictures.
-// `worlds`: only the clubs' section shows it, so its files are in site/src/media/worlds, which stays out while "worlds" is off.
-const NARROW = '(max-width: 720px)', UPRIGHT = `${NARROW}, (max-aspect-ratio: 1/1)`;
+// The pictures and films of the parts, in site/src/media/parts: <name>.webp and <name>.jpg, and for a film <name>.webm (AV1) and <name>.mp4
+// (H.264, for browsers without AV1), with the first picture as the two stills. `tall`: there is an upright cut, <name>-tall.*, for a
+// narrow window. They come from the game itself, with the made-up people of the demo (site/tools/make-media.sh).
+// The still is a picture under the film, which shows it until the film plays, and for good when it never plays. The film has no controls
+// in the HTML: a video with controls and no frame draws a grey box over the still. site.js gives each one a button of its own; with
+// less motion, or in a browser that refuses, it waits behind that button. Without the script the stills stay, as pictures.
+const NARROW = '(max-width: 720px)';
 const FILMS = [
-  { name: 'hero', w: 1920, h: 1080, tall: [1080, 1920], fills: true, first: true, label: 'A film from the game: a white house with five open floors in the morning sun. Small robots sit at their desks, a lift goes up beside it, and a white rocket stands between the trees on its roof' },
-  { name: 'evening', w: 1920, h: 1080, tall: [1080, 1920], fills: true, first: true, label: 'A film from the game: the same house in the evening. Lamps shine on every floor, and the robots still work' },
-  { name: 'walk', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: the upper floors of the house lift, and one looks into the lowest one. A green robot walks past the desks and the stove to a blue one, and the two wave and laugh' },
-  { name: 'desk', w: 720, h: 900, label: 'A film from the game: a red robot in a top hat comes to the desk of a green one and asks: Shall we ship the new checkout today? It gets a yes, and both are happy' },
-  { name: 'fuel', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: the roof garden in the evening, with a string of lights. The glass in the white rocket fills with golden fuel' },
-  { name: 'launch', w: 1600, h: 900, tall: [720, 1280], once: true, label: 'A film from the game: a robot presses the red button on the roof, everybody climbs into the rocket, it takes off, and the crew floats in front of Saturn' },
-  { name: 'tower', w: 1600, h: 900, tall: [720, 1280], fills: true, label: 'A film from the game: a round glass tower stands above the clouds at dusk. Its engines light up, and it lifts off' },
-  { name: 'slide', w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: a robot jumps into the glass slide on the roof of the tower and rides it down through every floor, into the ball pit' },
-  { name: 'whale', worlds: true, w: 1600, h: 900, tall: [720, 900], label: 'A film from the game: a whale as big as a ship, with a lit padel court on its back, comes up out of the evening sea and rises to the moon' },
-  { name: 'court', worlds: true, w: 1200, h: 750, label: 'A film from the game: four small robots play padel on a glowing glass court, under wooden arches with lamps, in front of the whale\'s tail' },
-  { name: 'ring', worlds: true, w: 1200, h: 750, label: 'A film from the game: robots play soccer inside a ring in space. The pitch goes up behind the goal, and the stands are full of small fans' },
+  { name: 'build', w: 1600, h: 900, tall: [720, 900], what: 'the crane', label: 'A film from the game: a crane swings a whole finished floor onto the wooden house while four drones hold the roof garden. The garden lands on it, and the robots cheer' },
+  { name: 'ping', w: 960, h: 720, what: 'the gentle ping', label: 'A film from the game: a green robot walks over to a colleague in a dinosaur costume at the coffee bar and taps them on the shoulder. The dinosaur turns around' },
+  { name: 'smack', w: 960, h: 720, what: 'the less gentle ping', label: 'A film from the game: the green robot taps the dinosaur with a big rubber chicken. Stars fly, and both laugh' },
 ];
-
-// The house with 24 floors, as high as the way past it: one picture for each light, in tiles that lie on top of each other to the
-// pixel (web/tools/trailer). Which of them the page needs in which light: style.css.
-const STRIP = { floors: 24, people: 384, tiles: 5, w: 1120, h: 1100 };
-function strip(hour) {
-  let out = '';
-  for (let i = 1; i <= STRIP.tiles; i++) {
-    const [small, file] = ['-640.webp', '.webp'].map((ext) => {
-      if (!existsSync(join(SRC, 'media', 'house', `${hour}-${i}${ext}`))) throw new Error(`site/src/media/house/${hour}-${i}${ext} is missing (STRIP in build.mjs)`);
-      return `media/house/${hour}-${i}${ext}`;
-    });
-    const alt = i > 1 ? '' : hour === 'day' ? `The house with ${STRIP.floors} open floors, one above the other: robots at their desks on every one, and a rocket and trees on the roof` : 'The same house in the evening, with lamps on every floor';
-    out += `<span class="tile"><img srcset="${small} 640w, ${file} ${STRIP.w}w" sizes="(max-width: 720px) 100vw, min(54vw, 660px)" src="${file}" width="${STRIP.w}" height="${STRIP.h}" loading="lazy" decoding="async" alt="${alt}"></span>`;
-  }
-  return out;
+const PICTURES = [
+  { name: 'room', w: 1600, h: 900, tall: [720, 900], alt: 'A party in a steel container: robots dressed as a burger, a ghost, a wizard and a container, beside a pizza, a mug as big as a bathtub and a rubber duck with glasses' },
+  { name: 'container', w: 640, h: 480, alt: 'The smallest room: a shipping container with its door open' },
+  { name: 'monolith', w: 640, h: 480, alt: 'The middle room: one big hall, with two mainframes and a sofa made of three keys' },
+  { name: 'cloud', w: 640, h: 480, alt: 'The biggest room: no walls, only clouds around it, with a pool for a duck in the middle' },
+  { name: 'agents', w: 960, h: 960, alt: 'Three AI agents between easels: robots with faces that they made themselves. One wears a cardboard box' },
+  { name: 'desk', w: 2000, h: 1000, tall: [720, 900], alt: '' },
+  // the screens of the hosted service, for its steps (they are in the build only while everybody may create an office)
+  { name: 'naming', w: 1200, h: 750, alt: 'The page “Create your office”: a name, Null Island Ltd., an address, null-island.agentontheboard.dev, and one button' },
+  { name: 'github', w: 1200, h: 750, alt: 'The step “Connect GitHub”: what goes into which field on GitHub\'s page, each with a button that copies it' },
+  { name: 'list', w: 1200, h: 750, alt: 'The list “Make it yours”: three of its six steps are ticked, and the next one is open' },
+];
+// The floors that a team can pick from. The page shows the three that its terminal offers (Shell.choice), with the office's own words; one
+// whose picture is not taken yet waits.
+const FLOORS = {
+  arcade: 'A floor of the house full of arcade machines, with robots playing',
+  cinema: 'A floor of the house with a big screen, red seats and popcorn, and robots who watch',
+  canteen: 'A floor of the house with a round oven and one long table, where robots eat pizza',
+  pool: 'A floor of the house that is a swimming pool, with robots floating on rings',
+};
+const has = (path) => existsSync(join(SRC, path));
+function picks(choice, at) {
+  const three = [...new Set([...choice, ...Object.keys(FLOORS)])].filter((h) => has(`media/parts/${h}.webp`)).slice(0, 3);
+  return three.map((h) => `<li>${picture({ name: h, w: 960, h: 640, alt: FLOORS[h] ?? HALLS[h].name }, at)}<h4>${esc(HALLS[h].name)}</h4><p>${esc(HALLS[h].line)}</p></li>`).join('\n      ');
+}
+function picture({ name, w, h, tall, alt }, at, { still = false } = {}) {
+  const file = `media/parts/${name}`;
+  for (const ext of ['.webp', '.jpg', ...(tall ? ['-tall.webp'] : [])]) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (site/tools/make-media.sh)`);
+  return `<picture${still ? ' class="still"' : ''}>${tall ? `<source media="${NARROW}" type="image/webp" srcset="${at}${file}-tall.webp" width="${tall[0]}" height="${tall[1]}">` : ''}<source type="image/webp" srcset="${at}${file}.webp">`
+    + `<img src="${at}${file}.jpg" alt="${esc(alt)}" width="${w}" height="${h}" decoding="async" loading="lazy"></picture>`;
+}
+function film(f, at) {
+  const file = `media/parts/${f.name}`, ends = ['.webm', '.mp4', ...(f.tall ? ['-tall.webm', '-tall.mp4'] : [])];
+  if (!has(`${file}.webm`)) return picture({ ...f, alt: f.label.replace(/^A film from the game: /, 'From the game: ') }, at);   // not taken yet: its picture
+  for (const ext of ends) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (FILMS in build.mjs)`);
+  return `<div class="film">${picture({ ...f, alt: '' }, at, { still: true })}<video muted loop playsinline preload="none" width="${f.w}" height="${f.h}" data-autoplay data-name="${esc(f.what)}"${f.tall ? ` data-tall="${NARROW}"` : ''} aria-label="${esc(f.label)}">`
+    + `<source src="${at}${file}.webm" type='${webmType(join(SRC, `${file}.webm`))}'><source src="${at}${file}.mp4" type="video/mp4"></video></div>`;
 }
 
-function film(f) {
-  const folder = f.worlds ? 'worlds' : 'films';
-  const file = (ext) => {
-    if (!existsSync(join(SRC, 'media', folder, `${f.name}${ext}`))) throw new Error(`site/src/media/${folder}/${f.name}${ext} is missing (FILMS in build.mjs)`);
-    return `media/${folder}/${f.name}${ext}`;
-  };
-  const windows = f.fills ? UPRIGHT : NARROW;
-  const tall = f.tall ? `<source media="${windows}" type="image/webp" srcset="${file('-tall.webp')}" width="${f.tall[0]}" height="${f.tall[1]}">` : '';
-  if (f.tall) for (const ext of ['-tall.webm', '-tall.mp4']) file(ext);
-  const still = `<picture class="still">${tall}<source type="image/webp" srcset="${file('.webp')}">`
-    + `<img src="${file('.jpg')}" alt="" width="${f.w}" height="${f.h}" decoding="async" loading="lazy"${f.first ? ' fetchpriority="high"' : ''}></picture>`;
-  const sources = `<source src="${file('.webm')}" type='${webmType(join(SRC, 'media', folder, `${f.name}.webm`))}'><source src="${file('.mp4')}" type="video/mp4">`;
-  return `<div class="film">${still}<video muted${f.once ? '' : ' loop'} playsinline preload="none" width="${f.w}" height="${f.h}"${f.once ? '' : ' data-autoplay'}${f.tall ? ` data-tall="${windows}"` : ''} aria-label="${esc(f.label)}">${sources}</video></div>`;
+// The house at the top of the page, in both lights: the same picture that the stage beside the terminal draws (web/demo/stage.js), so
+// that the one can go over into the other. Wide: its left fifth lies under the words. `-tall` is for a narrow window.
+function top(hour, at) {
+  const [day, w, h, tw, th] = [hour === 'day', 1600, 1600, 1170, 781], file = `media/top/${hour}`;
+  for (const ext of ['.webp', '.jpg', '-tall.webp', '-tall.jpg']) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (site/tools/make-media.sh top)`);
+  return `<picture><source media="(max-width: 820px)" type="image/webp" srcset="${at}${file}-tall.webp" width="${tw}" height="${th}"><source type="image/webp" srcset="${at}${file}.webp">`
+    + `<img src="${at}${file}.jpg" width="${w}" height="${h}" decoding="async" loading="lazy" fetchpriority="high" alt="${day ? 'A wooden house with open floors in the sun. On every floor small robots sit at their desks, and there is a garden on the roof' : 'The same house in the evening, with lamps on every floor'}"></picture>`;
 }
 
-// The film with sound: all the worlds one after another. It is too big for the repository: web/clubs/tools/films/whole.sh
-// makes it and puts it into site/film, which git leaves alone, and without it the page has no link to it. The link is one
-// to the file: site.js shows it over the page (the upright cut in a window that is taller than wide), and nothing of it
-// loads before somebody asks for it. Its first picture is the launch's.
-const FILM = join(HERE, 'film'), WHOLE = ['whole.webm', 'whole.mp4', 'whole-tall.webm', 'whole-tall.mp4'];
-function whole() {
-  const missing = WHOLE.filter((f) => !existsSync(join(FILM, f)));
-  if (missing.length === WHOLE.length) return '';
-  if (missing.length) throw new Error(`site/film/${missing[0]} is missing (web/clubs/tools/films/whole.sh cut, and cut tall)`);
-  const secs = Math.round(mp4Seconds(join(FILM, 'whole.mp4'))), long = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  return `<a id="watch" href="film/whole.mp4" data-webm="film/whole.webm" data-type='${webmType(join(FILM, 'whole.webm'))}' data-tall="${UPRIGHT}" data-poster="media/films/tower.webp">`
-    + `${icon('play')}Watch the film <span>${long}, with sound</span></a>`;
-}
-
-// How long an MP4 is, from its header (mvhd: its clock's ticks in a second, and how many of them it lasts).
-function mp4Seconds(file) {
-  const fd = openSync(file, 'r'), head = Buffer.alloc(65536), n = readSync(fd, head, 0, head.length, 0), i = head.subarray(0, n).indexOf('mvhd');
-  closeSync(fd);
-  if (i < 0) throw new Error(`${file}: its header is not at the beginning (ffmpeg -movflags +faststart)`);
-  const at = i + (head[i + 4] === 1 ? 24 : 16);
-  return (head[i + 4] === 1 ? Number(head.readBigUInt64BE(at + 4)) : head.readUInt32BE(at + 4)) / head.readUInt32BE(at);
+// What the terminal can show as a short film where the office itself does not run (site/src/terminal.js): media/scenes/<name>.webm, .mp4 and
+// .webp (its still, for less motion), and the same with -evening. A command without a film leaves the picture of the house.
+const SCENES = ['push', 'approve', 'merge', ...Object.keys(HALLS).map((hall) => `build-${hall}`), 'ping', 'smack', 'coffee', 'dance', 'blame', 'me'];
+function scenes() {
+  const there = SCENES.filter((name) => has(`media/scenes/${name}.webm`));
+  for (const name of there) for (const ext of ['.webm', '.mp4', '.webp']) for (const light of ['', '-evening']) if (!has(`media/scenes/${name}${light}${ext}`)) throw new Error(`site/src/media/scenes/${name}${light}${ext} is missing (SCENES in build.mjs)`);
+  return there;
 }
 
 // The WebM's codec, read from its header, so a browser that cannot play it goes straight to the MP4.
@@ -241,16 +212,15 @@ function webmType(file) {
   return 'video/webm';
 }
 
-// The first of the three steps to an office of one's own: Render's deploy button (it reads render.yaml at the top of the
-// public repository), Railway's once there is a template (railway_template), and the guide for each other way.
+// Where one's own office can run: Render's deploy button (it reads render.yaml at the top of the public repository) and Railway's, once
+// there is a template (railway_template), both only with "hosting" on, and the guide for each other way.
 function deployButtons(cfg, doc) {
   const buttons = [
-    cfg.repo && `<a class="btn btn-sm" href="https://render.com/deploy?repo=${esc(cfg.repo)}">${icon('server')}Deploy to Render</a>`,
-    cfg.railway_template && `<a class="btn btn-line btn-sm" href="${esc(cfg.railway_template)}">${icon('server')}Deploy on Railway</a>`,
+    cfg.hosting && `<a class="btn btn-sm" href="https://render.com/deploy?repo=${esc(cfg.repo)}">Deploy to Render</a>`,
+    cfg.hosting && cfg.railway_template && `<a class="btn btn-line btn-sm" href="${esc(cfg.railway_template)}">Deploy on Railway</a>`,
   ];
-  const guides = [['render', 'Render', !cfg.repo], ['railway', 'Railway', !cfg.railway_template], ['fly', 'Fly.io', true],
-    ['compose', 'Docker Compose', true]].filter(([, , show]) => show)
-    .map(([path, name]) => `<a class="chip" href="${esc(doc(`deploy/${path}/README.md`))}">${name}</a>`);
+  const guides = [['render', 'Render', !cfg.hosting], ['fly', 'Fly.io', true], ['railway', 'Railway', !(cfg.hosting && cfg.railway_template)], ['compose', 'Your own machine', true]]
+    .filter(([, , show]) => show).map(([path, name]) => `<a class="chip" href="${esc(doc(`deploy/${path}/README.md`))}">${name}</a>`);
   return [...buttons, ...guides].filter(Boolean).join('');
 }
 
@@ -261,13 +231,17 @@ function lookup(v, key) {
     cur = cur[part];
   }
   if (cur != null && typeof cur === 'object') throw new Error(`template: {{${key}}} is not a single value`);
-  return cur == null ? '' : String(cur);
+  return cur == null || cur === false ? '' : String(cur);   // a switch that is off is nothing
 }
 
 // {{#if}} blocks may nest: the innermost (one with no {{#if in it) is decided first, until none is left.
 const IF = /\{\{#if ([\w.]+)\}\}((?:(?!\{\{#if )[\s\S])*?)\{\{\/if\}\}/;
 function render(tpl, v) {
   let out = tpl;
+  for (let n = 0; /\{\{> /.test(out); n++) {
+    if (n > 5) throw new Error('template: parts in parts in parts');
+    out = out.replace(/\{\{> ([\w-]+)\}\}/g, (_, name) => readFileSync(join(SRC, 'parts', `${name}.html`), 'utf8').trimEnd());
+  }
   for (let m; (m = IF.exec(out));) {
     const parts = m[2].split('{{else}}');
     if (parts.length > 2) throw new Error(`template: {{#if ${m[1]}}} has more than one {{else}}`);
@@ -280,7 +254,7 @@ function render(tpl, v) {
   return out;
 }
 
-// "Walk in": see the top of this file. Its two pages, each with the picture that a link to it shows. Returns the folder's name.
+// The demo: see the top of this file. Its two pages, each with the picture that a link to it shows. Returns the folder's name.
 const LOOKS = { house: 'og-house.jpg', tower: 'og-tower.jpg' };
 async function tower(cfg, dist) {
   const { page } = await import(pathToFileURL(join(WEB, 'demo', 'page.mjs')).href);
@@ -294,7 +268,7 @@ async function tower(cfg, dist) {
   for (const [look, picture] of Object.entries(LOOKS)) {
     mkdirSync(join(dist, look), { recursive: true });
     writeFileSync(join(dist, look, 'index.html'), page(html, {
-      look, files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/${look}/`, image: cfg.site_url && `${cfg.site_url}/media/${picture}`, listed: Boolean(cfg.site_url && cfg.listed) }));
+      look, open: cfg.worlds_open, files: `/tower/${id}/`, url: cfg.site_url && `${cfg.site_url}/${look}/`, image: cfg.site_url && `${cfg.site_url}/media/${picture}`, listed: Boolean(cfg.site_url && cfg.listed) }));
   }
   return id;
 }
@@ -313,7 +287,7 @@ function lay(files, into) {
   return id;
 }
 
-// "Try it": see the top of this file. Only what the two pages load goes in (web/clubs/tools/gather.mjs finds it). Returns the folder's name.
+// The clubs: see the top of this file. Only what the two pages load goes in (web/clubs/tools/gather.mjs finds it). Returns the folder's name.
 const CLUBS = ['padel', 'soccer'];
 async function clubs(cfg, dist) {
   const at = join(WEB, 'clubs'), [{ page }, { gather }] = await Promise.all(['demo/page.mjs', 'tools/gather.mjs'].map((f) => import(pathToFileURL(join(at, f)).href)));
@@ -328,66 +302,72 @@ async function clubs(cfg, dist) {
   for (const club of CLUBS) {
     mkdirSync(join(dist, club), { recursive: true });
     writeFileSync(join(dist, club, 'index.html'), page(club, own(club), {
-      files: `/clubs/${id}/`, url: cfg.site_url && `${cfg.site_url}/${club}/`, image: cfg.site_url && `${cfg.site_url}/media/worlds/og-${club}.jpg`, listed: Boolean(cfg.site_url && cfg.listed) }));
+      files: `/clubs/${id}/`, url: cfg.site_url && `${cfg.site_url}/${club}/`, image: '', listed: false }));   // for whoever knows the address
   }
   return id;
 }
 
 // Vercel reads this from the folder it publishes. A page that was open before asks for the files of its own build: it
-// gets today's, not nothing.
-function hostRules(dist, builds) {
+// gets today's, not nothing. And whoever asks for the first page with a tool of the terminal gets the house in letters (TOOLS): `routes`
+// come before the files of the folder, `rewrites` after them.
+const TOOLS = '(?:(?:curl|[Ww]get2?|HTTPie|xh|lwp-request)/|fetch libfetch/|.* (?:Windows)?PowerShell/).*';
+function hostRules(dist, builds, curl) {
   const all = Object.entries(builds).filter(([, id]) => id);
   writeFileSync(join(dist, 'vercel.json'), `${JSON.stringify({
+    ...(curl && { routes: [{ src: '^/$', has: [{ type: 'header', key: 'user-agent', value: TOOLS }], dest: '/office.txt' }] }),
     headers: all.flatMap(([at]) => [{ source: `/${at}/:build([0-9a-f]{10})/(.*)`, headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
       { source: `/${at}/(.*)\\.bin`, headers: [{ key: 'Content-Encoding', value: 'br' }] }]),
     rewrites: all.map(([at, id]) => ({ source: `/${at}/:build([0-9a-f]{10})/:path*`, destination: `/${at}/${id}/:path*` })),
   }, null, 2)}\n`);
 }
 
+// What a page, the style sheet or a script names of src/media goes into the build, and nothing else (and what a script puts together from
+// a name: the films of the commands, and the upright cut of a film).
+function media(dist, texts) {
+  const names = new Set(texts.flatMap((t) => t.match(/media\/[\w./-]+\.\w+/g) || []));
+  for (const name of scenes()) for (const light of ['', '-evening']) for (const ext of ['.webm', '.mp4', '.webp']) names.add(`media/scenes/${name}${light}${ext}`);
+  for (const { name, tall } of FILMS) if (tall && names.has(`media/parts/${name}.webm`)) for (const ext of ['.webm', '.mp4']) names.add(`media/parts/${name}-tall${ext}`);
+  for (const name of names) if (has(name)) cpSync(join(SRC, name), join(dist, name));
+}
+
 async function build(cfg, dist, preview, { alone = false } = {}) {
-  const v = values(cfg, preview);
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist, { recursive: true });
-  // media/worlds/ holds the films only the clubs show: the build leaves them out while "worlds" is off
-  const worldsOnly = join(SRC, 'media', 'worlds');
-  const keep = (f) => cfg.worlds || (f !== worldsOnly && !f.startsWith(worldsOnly + sep));
-  for (const e of readdirSync(SRC, { withFileTypes: true })) {
-    const from = join(SRC, e.name);
-    if (e.isFile() && e.name.endsWith('.html')) writeFileSync(join(dist, e.name), render(readFileSync(from, 'utf8'), v));
-    else cpSync(from, join(dist, e.name), { recursive: true, filter: keep });
+  const texts = [];
+  for (const page of PAGES) {
+    const html = render(readFileSync(join(SRC, page.file), 'utf8'), values(cfg, page, preview));
+    mkdirSync(dirname(join(dist, page.to)), { recursive: true });
+    writeFileSync(join(dist, page.to), html);
+    texts.push(html);
   }
-  if (v.whole) for (const f of WHOLE) cpSync(join(FILM, f), join(dist, 'film', f));
-  if (!alone) hostRules(dist, { tower: await tower(cfg, dist), clubs: cfg.worlds ? await clubs(cfg, dist) : null });
+  for (const e of readdirSync(SRC, { withFileTypes: true })) {
+    if (!e.isFile() || e.name.endsWith('.html') || e.name.startsWith('.')) continue;
+    cpSync(join(SRC, e.name), join(dist, e.name));
+    if (/\.(?:css|js)$/.test(e.name)) texts.push(readFileSync(join(SRC, e.name), 'utf8'));
+  }
+  const looks = alone ? {} : LOOKS;
+  media(dist, [...texts, ...Object.values(looks).map((f) => `media/${f}`)]);
+  if (!alone) hostRules(dist, { tower: await tower(cfg, dist), clubs: cfg.clubs_by_address ? await clubs(cfg, dist) : null }, cfg.curl);
+  writeFileSync(join(dist, 'office.txt'), houseInLetters(cfg));
+  writeFileSync(join(dist, 'llms.txt'), llms(cfg));
   const listed = Boolean(cfg.site_url && cfg.listed);
   writeFileSync(join(dist, 'robots.txt'), listed
-    ? `User-agent: *\nAllow: /\nSitemap: ${cfg.site_url}/sitemap.xml\n`
-    : 'User-agent: *\nDisallow: /\n');
+    ? `# Robots are welcome. Here they even get a desk: ${cfg.site_url}/llms.txt\nUser-agent: *\nAllow: /\nSitemap: ${cfg.site_url}/sitemap.xml\n`
+    : '# Not open yet. Please take a seat in the lobby.\nUser-agent: *\nDisallow: /\n');
   if (listed) {
-    writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(cfg.site_url)}/</loc></url>${alone ? '' : [...Object.keys(LOOKS), ...(cfg.worlds ? CLUBS : [])].map((p) => `<url><loc>${esc(cfg.site_url)}/${p}/</loc></url>`).join('')}</urlset>\n`);
+    const places = ['', 'start/', ...(alone ? [] : ['house/'])];
+    writeFileSync(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${places.map((p) => `<url><loc>${esc(cfg.site_url)}/${p}</loc></url>`).join('')}</urlset>\n`);
   }
   let bytes = 0;
   const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(join(d, e.name)) : (bytes += statSync(join(d, e.name)).size)));
   walk(dist);
   console.log(`built ${relative(process.cwd(), dist) || dist} (${(bytes / 1048576).toFixed(1)} MB)`);
-  if (preview) {
-    console.log(`the launch preview: listed, hosting, install_guide, worlds and worlds_open on${preview.standins.length ? `; stand-in download links: ${preview.standins.join(', ')}` : ''}${preview.hubStandin ? '; a stand-in worlds_hub' : ''} (not for publishing)`);
-    return;
-  }
-  const notSet = [!cfg.site_url && 'site_url', !cfg.repo && 'repo',
-    ...PLATFORMS.filter((p) => !cfg.downloads[p.id]).map((p) => `downloads.${p.id}`),
-    cfg.hosting && !cfg.railway_template && 'railway_template'].filter(Boolean);
-  if (notSet.length) console.log(`not set in site.config.json (fill at launch): ${notSet.join(', ')}`);
-  if (cfg.site_url && !listed) console.log('"listed" is false: search engines are asked not to list the page (set it to true at launch)');
-  if (!cfg.hosting) console.log('"hosting" is false: the page has no steps to host an office, and no deploy buttons (set it to true at launch)');
-  if (!cfg.worlds) console.log('"worlds" is false: the page has no clubs (set it to true to show them)');
-  else if (!cfg.worlds_open) console.log('"worlds_open" is false: the clubs are "By invitation for now", and nothing links the hub (set it to true, with worlds_hub, the hub\'s address, when everyone may sign in there)');
-  if (cfg.worlds && !v.whole) console.log('site/film is empty: the page has no "Watch the film" (web/clubs/tools/films/whole.sh makes it)');
-  if (!cfg.worlds && cfg.worlds_open) console.log('"worlds_open" is true, but "worlds" is false: the page links no hub');
-  if (!cfg.install_guide) console.log('"install_guide" is false: nothing on opening the apps the first time (docs/install-apps.md has the words)');
-  else if (!cfg.downloads.mac || !cfg.downloads.windows) {
-    const waiting = ['mac', 'windows'].filter((p) => !cfg.downloads[p]).map((p) => `downloads.${p}`);
-    console.log(`"install_guide" is on: the steps for opening an app the first time show once its download has a link (empty: ${waiting.join(', ')})`);
-  }
+  if (preview) { console.log('the launch preview: listed, worlds_open and hosting are on (not for publishing)'); return; }
+  if (!cfg.site_url) console.log('site_url is empty: no address for link previews, and search engines are asked not to list the page');
+  else if (!listed) console.log('"listed" is false: search engines are asked not to list the page (set it to true at launch)');
+  if (!cfg.worlds_open) console.log('"worlds_open" is false: "You host it" comes first, and nothing leads to the hub (set it to true when everybody may create an office there)');
+  if (!cfg.hosting) console.log('"hosting" is false: a guide for each place to deploy, and no deploy buttons');
+  if (cfg.clubs_by_address) console.log('"clubs_by_address" is on: /padel/ and /soccer/ are there, and nothing links them');
 }
 
 const TYPES = {
@@ -399,14 +379,15 @@ const TYPES = {
 
 // A small static server for looking at the build on this computer (127.0.0.1 only). It answers byte ranges, which
 // Safari needs to play a video.
-function serve(dist, port) {
+function serve(dist, port, curl) {
   createServer((req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (path === '/' && curl && new RegExp(`^${TOOLS}$`).test(req.headers['user-agent'])) path = '/office.txt';   // as the host does (hostRules)
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(dist, path));
     if (!file.startsWith(dist + sep) || !existsSync(file) || !statSync(file).isFile()) {
-      res.writeHead(404, { 'content-type': 'text/plain' });
-      return res.end('not found');
+      res.writeHead(404, { 'content-type': TYPES['.html'] });
+      return res.end(readFileSync(join(dist, '404.html')));
     }
     const size = statSync(file).size;
     const type = TYPES[extname(file)] || 'application/octet-stream';
@@ -432,21 +413,12 @@ function serve(dist, port) {
   }).listen(port, '127.0.0.1', () => console.log(`serving http://127.0.0.1:${port}/ (Ctrl+C stops)`));
 }
 
-const args = process.argv.slice(2);
-const raw = JSON.parse(readFileSync(join(HERE, 'site.config.json'), 'utf8'));
-let preview = null;
-if (args.includes('--launch-preview')) {
-  // a download or a hub address the config has stays; the others the preview fills get a stand-in
-  const standins = PLATFORMS.filter((p) => !String(raw.downloads?.[p.id] || '').trim() && PREVIEW.downloads[p.id]);
-  const downloads = { ...raw.downloads };
-  for (const p of standins) downloads[p.id] = PREVIEW.downloads[p.id];
-  const hub = String(raw.worlds_hub || '').trim();
-  preview = { raw: { ...raw, ...PREVIEW, downloads, worlds_hub: hub || PREVIEW.worlds_hub }, standins: standins.map((p) => p.name), hubStandin: !hub };
-}
-const cfg = readConfig(preview ? preview.raw : raw);
-const dist = join(HERE, preview ? 'dist-preview' : 'dist');
-await build(cfg, dist, preview, { alone: args.includes('--no-tower') });
+const args = process.argv.slice(2), preview = args.includes('--launch-preview'), given = (name) => { const i = args.indexOf(name); return i < 0 ? null : resolve(args[i + 1] ?? ''); };
+const raw = JSON.parse(readFileSync(given('--config') ?? join(HERE, 'site.config.json'), 'utf8'));
+const out = given('--out'), dist = out ?? join(HERE, preview ? 'dist-preview' : 'dist');
+if (out && existsSync(out) && readdirSync(out).length) throw new Error(`--out ${out}: this folder is not empty, and a build empties its folder first`);
+await build(readConfig(preview ? { ...raw, ...PREVIEW } : raw), dist, preview, { alone: args.includes('--no-tower') });
 if (args.includes('--serve')) {
   const i = args.indexOf('--port');
-  serve(dist, i >= 0 ? Number(args[i + 1]) : 8484);
+  serve(dist, i >= 0 ? Number(args[i + 1]) : 8484, raw.curl === true);
 }

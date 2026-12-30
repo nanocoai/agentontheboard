@@ -12,8 +12,8 @@ const n = (u, v, a, b, z) => noise(vec3(u.mul(a), v.mul(b), z)), ridge = x => ab
 const kinds = [
   (u, v) => { const w = v.add(n(u, v, 5, 7, 3).sub(0.5).mul(0.035)); return pow2(ridge(n(u, w, 2.2, 44, 1))).mul(0.62).add(pow2(ridge(n(u, w, 5, 96, 5))).mul(0.3)).add(n(u, v, 26, 26, 9).mul(0.34)).add(n(u, v, 60, 60, 4).mul(0.12)) }, // poppy: crumpled silk
   (u, v) => cos(v.mul(6.2831853 * 3)).mul(0.5).add(0.5).mul(0.7).add(pow2(ridge(n(u, v, 4, 34, 2))).mul(0.25)).add(n(u, v, 90, 40, 6).mul(0.16)), // daisy: grooves, long cells
-  (u, v) => cos(v.mul(6.2831853 * 11)).mul(0.5).add(0.5).mul(0.5).add(cos(v.mul(6.2831853 * 33)).mul(0.13)).add(n(u, v, 170, 22, 8).mul(0.3)).add(pow2(smoothstep(0.12, 0, abs(v.sub(0.5)))).mul(-0.7)), // grass: ribs
-  (u, v) => { const m = abs(v.sub(0.5)), k = u.mul(11).sub(m.mul(9)), rib = pow(ridge(fract(k)), 7), mid = smoothstep(0.05, 0, m), cells = pow2(ridge(n(u, v, 42, 42, 7))); return rib.mul(-0.55).sub(mid.mul(0.9)).add(cells.mul(-0.25)).add(n(u, v, 120, 120, 2).mul(0.12)).add(1) }, // leaf: ribs and cells
+  (u, v) => cos(v.mul(6.2831853 * 11)).mul(0.5).add(0.5).mul(0.5).add(cos(v.mul(6.2831853 * 33)).mul(0.13)).add(n(u, v, 170, 22, 8).mul(0.3)).add(pow2(smoothstep(0, 0.12, abs(v.sub(0.5))).oneMinus()).mul(-0.7)), // grass: ribs
+  (u, v) => { const m = abs(v.sub(0.5)), k = u.mul(11).sub(m.mul(9)), rib = pow(ridge(fract(k)), 7), mid = smoothstep(0, 0.05, m).oneMinus(), cells = pow2(ridge(n(u, v, 42, 42, 7))); return rib.mul(-0.55).sub(mid.mul(0.9)).add(cells.mul(-0.25)).add(n(u, v, 120, 120, 2).mul(0.12)).add(1) }, // leaf: ribs and cells
   (u, v) => heap(vec3(u.mul(30), v.mul(30), 3), 4).mul(1.5) // moss, pollen: grain
 ]
 const high = Fn(([kind, u, v]) => { const o = float(0).toVar(); kinds.forEach((f, i) => If(kind.equal(i + 1), () => { o.assign(f(u, v)) })); return o }).setLayout({ name: 'weaveHigh', type: 'float', inputs: number('kind', 'u', 'v') })

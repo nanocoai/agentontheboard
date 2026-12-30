@@ -21,6 +21,8 @@ for (const { of, layers, own } of PAGES) {
   for (const f of mine) {
     const src = readFileSync(at.get(f), 'utf8'); count++
     try { new vm.SourceTextModule(src, { identifier: f }) } catch (e) { const line = (e.stack ?? '').split('\n')[0].match(/:(\d+)$/)?.[1]; bad.push(`${of}: ${f}: ${e.message} ${line ? 'in line ' + line : ''}`) }
+    // smoothstep from high to low is undefined in WebGL 2, and some browsers refuse it: smoothstep(low, high, x).oneMinus() is the same (the clubs still have some)
+    if (own === 0) for (const m of src.matchAll(/\bsmoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*[,)]/g)) if (+m[1] >= +m[2]) bad.push(`${of}: ${f}: ${m[0]} ...) goes from high to low`)
     for (const m of src.matchAll(/(?:^|\n|;)\s*(?:import|export)\s+(?:[\w$]+\s*,?\s*)?(?:\*\s+as\s+[\w$]+\s*)?(?:\{([^}]*)\})?\s*(?:from\s*)?'(\.[^']+)'/g)) {
       const t = posix.join(posix.dirname(f), m[2]); if (!there(t)) { bad.push(`${of}: ${f}: there is no ${m[2]}`); continue }
       const got = gives(t); if (got) for (const p of (m[1] ?? '').split(',')) { const q = p.trim().split(/\s+as\s+/)[0]; if (q && !got.has(q)) bad.push(`${of}: ${f}: ${m[2]} gives no ${q}`) }

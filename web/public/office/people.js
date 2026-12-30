@@ -2,7 +2,7 @@
 // boxes and trays, and the pets. The nearest ones are real robots with bones, eyes and moods; crowd.js draws all others.
 import * as T from 'three/webgpu'
 import { ask, phone } from '../engine/load.js'
-import { CAST, Crowd, PETS } from './crowd.js'
+import { CAST, Crowd, PETS, isBot } from './crowd.js'
 import { cornered } from './frame.js'
 import { FH, postAt } from './plan.js'
 import { DOES, Staff, castOf } from './staff.js'
@@ -60,25 +60,34 @@ export class People {
   }
   choose(camera) {
     const { pool, crowd } = this, best = this.nearest(camera)
-    const quota = CAST.map((id, i) => i < PETS ? this.staff ? 7 : pool.filter(r => r.id === id).length : pool.filter(r => r.id === id).length), want = new Set(); let many = 0; for (const a of best) if (quota[a.cast] > 0 && (a.pet || many < this.most)) { quota[a.cast]--; if (!a.pet) many++; want.add(a) }
+    const quota = CAST.map((id, i) => isBot(i) && this.staff ? 7 : pool.filter(r => r.id === id).length), want = new Set(); let many = 0; for (const a of best) if (quota[a.cast] > 0 && (a.pet || many < this.most)) { quota[a.cast]--; if (!a.pet) many++; want.add(a) }
     for (const r of pool) if (r.who && !want.has(r.who)) this.free(r)
-    for (const a of want) if (!a.robot) { const r = pool.find(r => !r.who && r.id === CAST[a.cast]) ?? this.more(CAST[a.cast]); if (!r) continue; r.who = a; a.robot = r; a.face = undefined; r.gone = 0; r.group.visible = true; r.place(a.at.x, a.at.z, a.turn, a.at.y); if (a.lean) r.group.quaternion.copy(a.lean); r.group.scale.setScalar(a.size); r.play(a.clip, { fade: 0, speed: a.speed, from: crowd.now(a), again: true }); r.feel(a.mood); r.lookAt(null); r.update(0.01); if (a.load !== undefined) { const m = r.cargo ??= new T.Mesh(undefined, this.stage.kit.plain); this.carry(r, a.load) } else if (r.cargo) r.cargo.visible = false }
+    for (const a of want) if (!a.robot) { const r = pool.find(r => !r.who && r.id === CAST[a.cast]) ?? this.more(CAST[a.cast]); if (!r) continue; r.who = a; a.robot = r; r.paint?.(a.style); a.face = undefined; r.gone = 0; r.group.visible = true; r.place(a.at.x, a.at.z, a.turn, a.at.y); if (a.lean) r.group.quaternion.copy(a.lean); r.group.scale.setScalar(a.size); r.play(a.clip, { fade: 0, speed: a.speed, from: crowd.now(a), again: true }); r.feel(a.mood); r.lookAt(null); r.update(0.01); if (a.load !== undefined) { const m = r.cargo ??= new T.Mesh(undefined, this.stage.kit.plain); this.carry(r, a.load) } else if (r.cargo) r.cargo.visible = false }
   }
   more(id) { const r = this.stage.kit.make(id); r.group.visible = false; r.group.traverse(o => o.layers.enable(MIRROR)); this.stage.scene.add(r.group); this.pool.push(r); return r }
+  // nobody has this body any more: its robots go (looks/own.js)
+  let(id) { this.pool = this.pool.filter(r => { if (r.id !== id) return true; if (r.who) this.free(r); r.group.removeFromParent(); r.mesh.skeleton.dispose(); const { all } = this.stage.kit, i = all.indexOf(r); if (i >= 0) all.splice(i, 1); return false }) }
+  // somebody has another body from now on: another robot of the six, or a character that has arrived
+  recast(p, cast) { if (p.cast === cast) return; if (p.you) return this.become(cast); if (p.robot) this.free(p.robot); p.cast = cast; this.t = 0 }
+  // you too: the new robot stands where the old one stood, and does what it did
+  become(cast) {
+    const { me, mine, stage } = this, old = me.robot, r = stage.kit.make(CAST[cast]), on = old.clips.at(-1); mine.cast = cast; r.group.traverse(o => { o.layers.mask = old.group.layers.mask | o.layers.mask }); r.at.copy(old.at); r.group.quaternion.copy(old.group.quaternion); r.group.scale.copy(old.group.scale); r.group.visible = old.group.visible
+    if (r.moves[on.name]) r.play(on.name, { fade: 0, speed: on.speed, loop: on.loop, then: on.then, from: Math.min(0.99, on.t / on.m.long) }); r.feel(old.now); r.aim = old.aim; r.paint(mine.style); stage.scene.add(r.group); stage.scene.remove(old.group); old.mesh.skeleton.dispose(); stage.kit.all.splice(stage.kit.all.indexOf(old), 1); me.robot = r; if (mine.robot) mine.robot = r; const i = this.guests.indexOf(old); if (i >= 0) this.guests[i] = r; me.became?.(old); if (stage.wear) stage.wear.mine = undefined; r.update(0.001)
+  }
   free(r) { const a = r.who; if (a) { const on = r.clips.at(-1); if (on.name === a.clip) this.crowd.since(a, on.t / on.m.long); a.robot = null } r.who = null; r.group.visible = false }
   // the box, the books or the tray in the arms of a real one
   carry(r, i) { const m = r.cargo; if (!m.parent) { r.bone.body.add(m); const b = r.model.rest[2]; m.position.set(-b[0], -b[1], -b[2]); m.castShadow = true; m.layers.enable(MIRROR); m.layers.enable(2) } const g = this.loads ??= this.crowd.loads.map(l => { const q = l.meshes[0].geometry, n = q.attributes.position.count, o = new T.BufferGeometry(), copy = (a, k) => { const B = new Uint8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) B[i * 4 + j] = Math.round([a.getX(i), a.getY(i), a.getZ(i), a.getW(i)][j] * k); return B }; o.setAttribute('position', q.attributes.position); const N = q.attributes.normal, nn = new Int8Array(n * 4); for (let i = 0; i < n; i++) { nn[i * 4] = N.getX(i) * 127; nn[i * 4 + 1] = N.getY(i) * 127; nn[i * 4 + 2] = N.getZ(i) * 127 } o.setAttribute('normal', new T.BufferAttribute(nn, 4, true)); o.setAttribute('tint', new T.BufferAttribute(copy(q.attributes.tint, 255), 4, true)); o.setAttribute('surf', new T.BufferAttribute(copy(q.attributes.surf, 255), 4, true)); o.setAttribute('uv', new T.BufferAttribute(new Uint16Array(n * 2), 2, true)); o.setIndex(q.index); return o }); m.geometry = g[i]; m.visible = true }
   hide(on) { if (this.hidden === on) return; this.hidden = on; this.t = 0; if (on) for (const r of this.pool) if (r.who) this.free(r); if (this.mine) { this.mine.robot = on ? null : this.me.robot; if (on) { const { me, mine } = this; mine.floor = me.floor; const p = me.inRoom; mine.A = p ? p.A : atan2(-me.pos.z, -me.pos.x); mine.half = p ? p.data[8] : PI; mine.zone = p ? p.data[11] : this.stage.tower.hall; mine.turn = toMiddle(mine.A) } } }
   update(dt, camera) {
     this.now += dt; this.staff?.update(dt); this.walk(dt); if (!this.hidden) this.aside(dt); if (!this.hidden) { this.t -= dt; if (this.t <= 0) { this.t = 0.2; this.choose(camera) } } const me = this.me
-    for (const r of this.pool) if (r.who) {
+    for (const r of this.pool) if (r.who) try {
       const p = r.who; if (p.fly || p.trip && p.lean) { r.at.copy(p.at); r.group.quaternion.copy(p.lean); p.face = p.turn } else if (p.walks || p.trip || p.remote) { r.at.copy(p.at); p.face = (p.face ?? p.turn) + wrap(p.turn - (p.face ?? p.turn)) * (1 - exp(-dt * 8)); r.group.rotation.set(0, p.face, 0) } else if (p.base) { r.at.x = p.at.x; r.at.z = p.at.z }
       // they notice you: eyes and head first, and a wave from those who have a hand free
       if (me && (!p.lean || p.fly)) { const l = p.at.distanceTo(me.pos), same = abs(p.at.y - me.pos.y) < 1.5, sees = same && l < 6; r.lookAt(sees ? this.eye ??= new T.Vector3() : null); if (sees) { this.eye.copy(me.pos); this.eye.y += 1.15; if (l < 3.5 && this.now - p.met > 16 && (me.mode === 'walk' || me.mode === 'float')) { p.met = this.now; r.feel(['joy', 'excited', 'happy'][p.id % 3], 2.2); this.stage.noise?.hello(p, r); if ((!p.sits || p.fly) && !p.load && !p.pet) { p.wait = p.walks ? 1.5 : 0; if (p.walks) p.turn = atan2(me.pos.x - p.at.x, me.pos.z - p.at.z); r.play('wave', { loop: false, then: p.clip, again: true }) } else r.hop?.(0.5) } } }
       r.update(dt)
       // who stands right in front of the eye makes room for it; and near it, of whom only a round back is in a corner of the picture
       { const c = camera.position, h = r.model.tall * 0.5, d = hypot(r.at.x - c.x, r.at.z - c.z, (r.at.y + h - c.y) * 0.8), o = this.me?.pos, ux = o ? o.x - c.x : 0, uz = o ? o.z - c.z : 0, L = hypot(ux, uz), t = L ? ((r.at.x - c.x) * ux + (r.at.z - c.z) * uz) / L : 0, off = L ? abs((r.at.x - c.x) * uz - (r.at.z - c.z) * ux) / L : 9, want = d < 1.25 || !p.queue && cornered(camera, r.at.x, r.at.y + h, r.at.z, r.gone > 0) || t > 0 && t < L - 0.95 && t < 2.4 && off < 0.62 && abs(r.at.y - o.y) < 1 ? 0 : 1; r.gone = max(0, min(1, (r.gone ?? 0) + (want ? -dt : dt) * 5)); r.group.visible = r.gone < 1; if (r.gone > 0 || r.shrunk) r.group.scale.setScalar((p.size ?? 1) * (1 - r.gone * 0.6)); r.shrunk = r.gone > 0 }
-    }
+    } catch (e) { const p = r.who; r.who = null; r.group.visible = false; if (p) { p.robot = null; this.staff?.broke(p, e) } } // (the crowd draws them until they have a body again)
     this.shade(camera)
   }
   // everybody stops and looks to the middle: some cheer, some hold on to what they have; and back to work
@@ -88,7 +97,7 @@ export class People {
   // after the tower knows what is in the picture
   draw(dt, camera) { this.crowd.update(dt, this.all, camera, true) }
   // the soft dark under those who are nearest: one for the body, one under each foot. All others have a painted spot.
-  shade(camera) { const { light } = this.stage, c = camera.position, l = this.pool.filter(r => r.who && r.model.tall > 1).concat(this.guests.filter(r => r.group.visible)).sort((a, b) => a.at.distanceToSquared(c) - b.at.distanceToSquared(c)); l.forEach((r, i) => { r.blobbed = i < 6; const here = 1 - (r.gone ?? 0); if (!r.blobbed || here <= 0) return; const h = r.model.tall * here; light.blob(r.at.x, r.at.y + h * 0.3, r.at.z, h * 0.22); if (r.bone.kneeL) for (const k of ['kneeL', 'kneeR']) { const p = r.point(k, this.v ??= new T.Vector3()); light.blob(p.x, max(r.at.y + 0.05, p.y - 0.14), p.z, 0.1 * here) } }) }
+  shade(camera) { const { light } = this.stage, c = camera.position, l = this.pool.filter(r => r.who && (r.model.tall > 1 || r.model.own)).concat(this.guests.filter(r => r.group.visible)).sort((a, b) => a.at.distanceToSquared(c) - b.at.distanceToSquared(c)); l.forEach((r, i) => { r.blobbed = i < 6; const here = 1 - (r.gone ?? 0); if (!r.blobbed || here <= 0) return; const h = r.model.tall * here; light.blob(r.at.x, r.at.y + h * 0.3, r.at.z, h * 0.22); if (r.bone.kneeL) for (const k of ['kneeL', 'kneeR']) { const p = r.point(k, this.v ??= new T.Vector3()); light.blob(p.x, max(r.at.y + 0.05, p.y - 0.14), p.z, 0.1 * here) } }) }
 }
 // A made-up crowd for a tower without an office (only ?plan=small, normal or huge: to test big towers).
 function made(people) {

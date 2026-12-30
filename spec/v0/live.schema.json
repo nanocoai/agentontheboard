@@ -48,7 +48,13 @@
         "replace": {
           "type": "object",
           "description": "Top-level snapshot sections that replace the client's copy, e.g. {presence: {...}, scores: {...}}.",
-          "propertyNames": { "enum": ["office", "people", "presence", "waits", "scores", "team", "shop", "rooms", "collectibles", "matches", "whats_new", "live", "activity", "game_master", "flight", "beats"] }
+          "propertyNames": { "enum": ["office", "people", "presence", "waits", "scores", "team", "shop", "rooms", "collectibles", "matches", "whats_new", "live", "activity", "game_master", "flight", "tasks", "homes", "beats"] }
+        },
+        "patch": {
+          "type": "object",
+          "description": "Entries of sections that are keyed by person: each replaces the client's entry, and null takes it away; the section's other entries stay as they are. Only homes comes so: {homes: {alice: {...}}}.",
+          "propertyNames": { "enum": ["homes"] },
+          "additionalProperties": { "type": "object", "additionalProperties": { "type": ["object", "null"] } }
         },
         "events": { "type": "array", "description": "New events to append (feed.schema.json#/$defs/event)." }
       }
@@ -117,7 +123,7 @@
               "description": "x, y and z in metres (y goes up), and the turn in radians",
               "prefixItems": [{ "type": "number", "minimum": -200, "maximum": 200 }, { "type": "number", "minimum": -50, "maximum": 2000 }, { "type": "number", "minimum": -200, "maximum": 200 }, { "type": "number" }]
             },
-            "do": { "enum": ["stand", "walk", "run", "sit", "wave", "dance", "laugh", "ride", "slide", "float", "throw", "catch", "smack", "point", "sleep"] },
+            "do": { "enum": ["stand", "walk", "run", "sit", "wave", "dance", "laugh", "ride", "slide", "float", "throw", "catch", "smack", "poke", "point", "sleep"] },
             "n": { "type": "integer", "minimum": 0, "maximum": 9999, "description": "which thing (the client's own number)" },
             "to": { "type": "string", "description": "a person of the office: with whom, or at whom" },
             "v": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": -100, "maximum": 100 }, "description": "how a thing is thrown: its speed in x, y and z, in metres a second" }

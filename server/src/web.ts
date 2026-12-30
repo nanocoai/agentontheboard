@@ -3,25 +3,137 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { log } from './log.ts';
+import { log, errMsg, LogThrottle } from './log.ts';
 
-export class HttpError extends Error { status: number; constructor(s: number, m: string) { super(m); this.status = s; } }
+/** `retry`: after how many seconds another try makes sense (Retry-After). */
+export class HttpError extends Error { status: number; retry?: number; constructor(s: number, m: string, retry?: number) { super(m); this.status = s; this.retry = retry; } }
 
-export function readBody(req: IncomingMessage, max = 1 << 20): Promise<Buffer> {
+const MB = 1 << 20;
+/** How long a body may take: 10 seconds for each megabyte that it may have, so a small one has 10 and a 3D model 40. */
+const BODY_MS = 10_000;
+/** All bodies together that this process has begun to read and not finished. A hosted world has 128 MB for everything, and
+ *  shares them with other worlds. Past this, the body that has been coming for longest ends. */
+const COMING_MOST = 48 * MB;
+/** Up to here the rest of a body that is too large still comes in (and is dropped), so that who sent it can read why. */
+const HEAR_OUT = 64 * MB;
+interface Coming { held: Buffer; end(e: HttpError): void }
+/** The bodies that are being read now, the oldest first. */
+const coming = new Set<Coming>();
+/** Anybody can break off a post, as often as they like: that is one line a minute, not one for each. */
+const brokeOff = new LogThrottle(60_000);
+
+/** A request's body, at most `max` bytes (413), within `ms` (408: a body that never ends would hold its memory for ever).
+ *  `signal` ends it before that. Whatever ends it, what had come is let go at once, and the rest is not kept: the answer
+ *  goes out, and then the connection ends if the body still does not. */
+export function readBody(req: IncomingMessage, max = MB, o: { ms?: number; signal?: AbortSignal } = {}): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
+    // (nothing said, or not a number: only what comes counts)
+    const said = Number(req.headers['content-length']) || 0, room = said > 0 ? Math.min(said, max) : max;
     let n = 0;
-    req.on('data', (c: Buffer) => { n += c.length; if (n > max) { reject(new HttpError(413, 'body too large')); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
+    const one: Coming = { held: Buffer.alloc(0), end: (e) => { if (!over()) return; reject(e); letGo(req, e.status === 413 && said > 0 && said <= HEAR_OUT); } };
+    const over = (): boolean => {
+      if (!coming.delete(one)) return false;
+      clearTimeout(timer);
+      o.signal?.removeEventListener('abort', late);
+      req.off('data', take);
+      return true;
+    };
+    const late = (): void => one.end(new HttpError(408, 'The request took too long to arrive.'));
+    const broken = (): void => {
+      if (!coming.has(one)) return;
+      const more = brokeOff.take();
+      if (more) log.info('a request broke off before its body was there', more);
+      one.end(new HttpError(400, 'The request broke off.'));
+    };
+    // one buffer, not a list of what came: a body in a million pieces of one byte is no larger than another. It is as long
+    // as the body says it is, and grows only when it says nothing
+    const take = (c: Buffer): void => {
+      const all = n + c.length;
+      if (all > max) { one.end(new HttpError(413, 'body too large')); return; }
+      if (all > one.held.length) {
+        const more = Buffer.allocUnsafeSlow(Math.max(all, said > 0 ? room : Math.min(room, Math.max(2 * one.held.length, 16 * 1024))));
+        one.held.copy(more, 0, 0, n);
+        one.held = more;
+        makeRoom(one);
+      }
+      c.copy(one.held, n);
+      n = all;
+    };
+    coming.add(one);
+    const timer = setTimeout(late, o.ms ?? BODY_MS * Math.max(1, Math.ceil(room / MB)));
+    (timer as { unref?: () => void }).unref?.();
+    if (said > max) { one.end(new HttpError(413, 'body too large')); return; }
+    if (o.signal?.aborted) { late(); return; }
+    // (it may have gone while it waited for its turn)
+    if (req.destroyed && !req.readableEnded) { broken(); return; }
+    o.signal?.addEventListener('abort', late);
+    req.on('data', take);
+    req.on('end', () => { if (over()) resolve(one.held.subarray(0, n)); });
+    req.on('error', broken);
+    req.on('close', broken);
   });
 }
+/** Ends the bodies that have been coming for longest, never `one` itself, until all together are COMING_MOST at most. */
+function makeRoom(one: Coming): void {
+  let all = 0;
+  for (const x of coming) all += x.held.length;
+  for (const x of coming) {
+    if (all <= COMING_MOST) return;
+    if (x === one) continue;
+    all -= x.held.length;
+    x.end(new HttpError(408, 'The request took too long to arrive.'));
+  }
+}
+/** The rest of a body that nobody reads any more: it is dropped while the answer goes out. Then the connection ends;
+ *  `all`: only after two minutes, because a browser shows an answer only once it has sent its whole post. */
+function letGo(req: IncomingMessage, all: boolean): void {
+  const t = setTimeout(() => req.destroy(), all ? 120_000 : 1_000);
+  (t as { unref?: () => void }).unref?.();
+  for (const e of ['end', 'close', 'error']) req.on(e, () => clearTimeout(t));
+  req.resume();
+}
 
-/** A form post (application/x-www-form-urlencoded), at most `max` bytes. */
-export async function readForm(req: IncomingMessage, max = 64 * 1024): Promise<URLSearchParams> {
+/** A form post (application/x-www-form-urlencoded), at most `max` bytes. `read`: how its body is read (readBody). */
+export async function readForm(req: IncomingMessage, max = 64 * 1024, read: (req: IncomingMessage, max: number) => Promise<Buffer> = readBody): Promise<URLSearchParams> {
   const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (type !== 'application/x-www-form-urlencoded') throw new HttpError(415, 'Send a form (application/x-www-form-urlencoded).');
-  return new URLSearchParams((await readBody(req, max)).toString('utf8'));
+  return new URLSearchParams((await read(req, max)).toString('utf8'));
+}
+
+/** How long a reader may take nothing of a file that is sent to them. */
+const STILL_MS = 60_000;
+
+/** Sends an answer's body piece by piece, the next one only when the one before was taken: so a file is never whole in the
+ *  server's memory, however many ask for it and do not read it. (The system takes a part of each answer before anybody
+ *  reads it, on Linux up to a few MB for a connection: that is its own memory, with a limit of its own.) Resolves when all
+ *  of it went out, when the reader has gone, or when they took nothing for `ms`: the connection then ends, as it does when
+ *  a piece cannot be read (half a file must not look like a whole one). A host whose answers keep what is written until it
+ *  is read has its own (Runtime.sendPieces). */
+export async function sendPieces(res: ServerResponse, pieces: AsyncIterable<Buffer>, ms = STILL_MS): Promise<void> {
+  const until = (event: 'drain' | 'finish'): Promise<void> => new Promise((resolve) => {
+    const done = (): void => { clearTimeout(timer); res.off(event, done); res.off('close', done); resolve(); };
+    const timer = setTimeout(() => { res.destroy(); done(); }, ms);
+    (timer as { unref?: () => void }).unref?.();
+    res.on(event, done);
+    res.on('close', done);
+  });
+  try {
+    for await (const piece of pieces) {
+      // (they may go while a piece is read, and while they should take it: then no other one is read)
+      if (res.destroyed) return;
+      if (!res.write(piece)) await until('drain');
+      if (res.destroyed) return;
+    }
+    res.end();
+    if (!res.writableFinished) await until('finish');
+  } catch (e) {
+    log.warn('a file was not sent whole', { error: errMsg(e) });
+    res.destroy();
+  }
+}
+/** Bytes that are in memory already, in pieces for sendPieces. */
+export async function* inPieces(bytes: Buffer, size = 256 * 1024): AsyncGenerator<Buffer> {
+  for (let at = 0; at < bytes.length; at += size) yield bytes.subarray(at, at + size);
 }
 
 /** Random URL-safe text with `bytes` bytes of randomness. */

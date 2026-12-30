@@ -17,14 +17,15 @@ import { log, errMsg } from '../log.ts';
 
 const DAY = 86_400_000, WEEK = 7 * DAY, MIN = 60_000;
 
-interface GhPull {
+export interface GhPull {
   number: number; title: string; html_url: string; state: 'open' | 'closed'; merged_at: string | null; closed_at: string | null;
   created_at: string; updated_at: string; user: { login: string } | null; labels?: Array<{ name: string }>;
   requested_reviewers?: Array<{ login: string }>; draft?: boolean; base?: { repo?: { name: string } };
 }
-interface GhReview { id: number; user: { login: string } | null; state: string; submitted_at: string; html_url?: string }
+export interface GhReview { id: number; user: { login: string } | null; state: string; submitted_at: string; html_url?: string }
 interface GhComment { id: number; user: { login: string } | null; created_at: string; html_url: string; issue_url: string; body?: string }
-interface RepoItem { repo: string; pull: GhPull; reviews: GhReview[]; requests: Array<{ login: string; at: string }> }
+/** A pull request as the GitHub sources keep it: `repo`: the name it goes by in the office. */
+export interface RepoItem { repo: string; pull: GhPull; reviews: GhReview[]; requests: Array<{ login: string; at: string }> }
 interface Fixture { now?: number; repos?: Record<string, { private?: boolean; pulls: GhPull[]; reviews?: Record<string, GhReview[]>; requests?: Record<string, Array<{ login: string; at: string }>>; comments?: GhComment[] }>; state?: Record<string, GhState> }
 
 class GithubConnector implements Connector {
@@ -176,24 +177,7 @@ class GithubConnector implements Connector {
     return names;
   }
 
-  normalize(item: unknown): NormalizedEvent[] {
-    const it = item as RepoItem, p = it.pull, ref = `${it.repo}#${p.number}`, out: NormalizedEvent[] = [];
-    const author = p.user ? 'github:' + p.user.login : undefined;
-    const subject = { kind: 'pull_request' as const, ref, title: p.title, url: p.html_url, author };
-    if (p.merged_at) {
-      out.push({ id: `merged:${ref}`, kind: 'merged', at: iso(Date.parse(p.merged_at)), actor: author, scope: it.repo, subject, text: `Merged ${ref}` });
-      const label = opt(this.ctx, 'fix_label', null) as string | null;
-      if (label && (p.labels || []).some((l) => l.name === label)) out.push({ id: `fix:${ref}`, kind: 'fix_shipped', at: iso(Date.parse(p.merged_at)), actor: author, scope: it.repo, subject, text: `Customer fix ${ref}` });
-    }
-    if (opt(this.ctx, 'reviews', true)) for (const r of it.reviews) {
-      if (!r.user || !r.submitted_at) continue;
-      const kind = r.state === 'APPROVED' ? 'approved' : r.state === 'CHANGES_REQUESTED' ? 'changes_requested' : null;
-      if (!kind) continue;
-      out.push({ id: `review:${r.id}`, kind, at: iso(Date.parse(r.submitted_at)), actor: 'github:' + r.user.login, scope: it.repo, subject, text: kind === 'approved' ? `Approved ${ref}` : `Changes requested on ${ref}` });
-    }
-    for (const q of it.requests) out.push({ id: `request:${ref}:${q.login}:${q.at}`, kind: 'review_requested', at: iso(Date.parse(q.at)), actor: author, targets: ['github:' + q.login], scope: it.repo, subject, text: `Review asked on ${ref}` });
-    return out;
-  }
+  normalize(item: unknown): NormalizedEvent[] { return pullEvents(item as RepoItem, { fixLabel: opt(this.ctx, 'fix_label', null) as string | null, reviews: opt(this.ctx, 'reviews', true) }); }
 
   analyze(now: number): SyncOutput {
     if (this.mode === 'referenced') return this.referencedOutput(now);
@@ -204,24 +188,8 @@ class GithubConnector implements Connector {
       events.push({ id: `comment:${c.id}`, kind: 'reply', at: iso(Date.parse(c.created_at)), actor: 'github:' + c.user.login, scope: c.repo,
         subject: { kind: 'pull_request', ref: `${c.repo}#${n}`, url: c.html_url }, text: `Commented on ${c.repo}#${n}` });
     }
-    // open waits: a requested reviewer who has not reviewed since the request, on an open PR
-    const waits: WaitInput[] = [];
-    for (const it of this.items) {
-      const p = it.pull;
-      if (p.state !== 'open' || p.draft) continue;
-      const still = new Set((p.requested_reviewers || []).map((r) => r.login));
-      for (const q of it.requests) {
-        if (!still.has(q.login)) continue;
-        const reviewed = it.reviews.some((r) => r.user?.login === q.login && Date.parse(r.submitted_at) > Date.parse(q.at));
-        if (reviewed || !p.user) continue;
-        const ref = `${it.repo}#${p.number}`;
-        const id = `${ref}@${q.login}`;
-        if (waits.some((w) => w.id === id)) continue;
-        waits.push({ id, from: 'github:' + p.user.login, to: ['github:' + q.login], since: Date.parse(q.at), kind: 'review', scope: it.repo,
-          subject: { kind: 'pull_request', ref, title: p.title, url: p.html_url }, text: `Review ${ref}: ${wordsIn(p.title)}`.slice(0, 140), refs: [ref], reply_to: null });
-      }
-    }
-    const scopes: ScopeInfo[] = [...this.repoPrivate].map(([id, priv]) => ({ id, privacy: priv ? 'private' : 'members' }));
+    const waits = reviewWaits(this.items);
+    const scopes: ScopeInfo[] = [...this.repoPrivate].map(([id, priv]) => ({ id, privacy: priv ? 'private' : 'members', open: !priv }));
     return { events, waits, scopes, stats: { pulls: this.items.length, open_waits: waits.length } };
   }
 
@@ -299,6 +267,47 @@ class GithubConnector implements Connector {
     }
     return { events, stats: { tracked: Object.keys(state).length, merged: events.length } };
   }
+}
+
+// ---- what a pull request says, the same for the polling source here and for GitHub's messages (github-hook.ts) ----
+/** The events of one pull request: its merge (and a fix, by its label), its reviews and the reviews asked for. */
+export function pullEvents(it: RepoItem, o: { fixLabel: string | null; reviews: boolean }): NormalizedEvent[] {
+  const p = it.pull, ref = `${it.repo}#${p.number}`, out: NormalizedEvent[] = [];
+  const author = p.user ? 'github:' + p.user.login : undefined;
+  const subject = { kind: 'pull_request' as const, ref, title: p.title, url: p.html_url, author };
+  if (p.merged_at) {
+    out.push({ id: `merged:${ref}`, kind: 'merged', at: iso(Date.parse(p.merged_at)), actor: author, scope: it.repo, subject, text: `Merged ${ref}` });
+    if (o.fixLabel && (p.labels || []).some((l) => l.name === o.fixLabel)) out.push({ id: `fix:${ref}`, kind: 'fix_shipped', at: iso(Date.parse(p.merged_at)), actor: author, scope: it.repo, subject, text: `Customer fix ${ref}` });
+  }
+  if (o.reviews) for (const r of it.reviews) {
+    if (!r.user || !r.submitted_at) continue;
+    const kind = r.state === 'APPROVED' ? 'approved' : r.state === 'CHANGES_REQUESTED' ? 'changes_requested' : null;
+    if (!kind) continue;
+    out.push({ id: `review:${r.id}`, kind, at: iso(Date.parse(r.submitted_at)), actor: 'github:' + r.user.login, scope: it.repo, subject, text: kind === 'approved' ? `Approved ${ref}` : `Changes requested on ${ref}` });
+  }
+  for (const q of it.requests) out.push({ id: `request:${ref}:${q.login}:${q.at}`, kind: 'review_requested', at: iso(Date.parse(q.at)), actor: author, targets: ['github:' + q.login], scope: it.repo, subject, text: `Review asked on ${ref}` });
+  return out;
+}
+
+/** The open waits of pull requests: a requested reviewer who has not reviewed since the request, on an open one. */
+export function reviewWaits(items: RepoItem[]): WaitInput[] {
+  const waits: WaitInput[] = [];
+  for (const it of items) {
+    const p = it.pull;
+    if (p.state !== 'open' || p.draft) continue;
+    const still = new Set((p.requested_reviewers || []).map((r) => r.login));
+    for (const q of it.requests) {
+      if (!still.has(q.login)) continue;
+      const reviewed = it.reviews.some((r) => r.user?.login === q.login && Date.parse(r.submitted_at) > Date.parse(q.at));
+      if (reviewed || !p.user) continue;
+      const ref = `${it.repo}#${p.number}`;
+      const id = `${ref}@${q.login}`;
+      if (waits.some((w) => w.id === id)) continue;
+      waits.push({ id, from: 'github:' + p.user.login, to: ['github:' + q.login], since: Date.parse(q.at), kind: 'review', scope: it.repo,
+        subject: { kind: 'pull_request', ref, title: p.title, url: p.html_url }, text: `Review ${ref}: ${wordsIn(p.title)}`.slice(0, 140), refs: [ref], reply_to: null });
+    }
+  }
+  return waits;
 }
 
 registerConnector('github', (ctx) => new GithubConnector(ctx));

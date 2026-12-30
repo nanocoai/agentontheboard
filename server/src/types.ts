@@ -11,7 +11,7 @@ export const FEED_KINDS = [
   'task_created', 'task_done', 'doc_posted', 'design_approved', 'fix_shipped',
   'wait_opened', 'wait_closed', 'penalty',
   'gift', 'purchase', 'donation', 'room_rented', 'collectible_bought',
-  'level_up', 'hello', 'clap', 'match_challenge', 'match_result', 'joined', 'launched',
+  'level_up', 'hello', 'clap', 'match_challenge', 'match_result', 'joined', 'launched', 'home',
 ] as const;
 export type FeedKind = (typeof FEED_KINDS)[number];
 /** seen: a presence ping (no feed entry). task_assigned: someone took a task (presence shows it). */

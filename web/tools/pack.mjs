@@ -19,7 +19,7 @@
 //   - rooms that were changed after their light was worked out
 //   - a file that nothing in the page names: what is for tools or tests has its place in web/tools or web/test
 //   - a link, a file that no office serves (server/src/page-files.ts: its type, its name, its depth) or one over 40 MB
-//   - an address of this computer in a script (its comments may have one), in a style or in the page
+//   - an address of this computer in a script (its comments may have one, and the signs of SIGNS), in a style or in the page
 //   - what the office's policy blocks: styles and handlers written in HTML, eval, anything from another site
 //   - a worker that imports by a name of the import map ('three'): only the page has that map
 import { createHash } from 'node:crypto'
@@ -128,6 +128,8 @@ export const workers = ({ parts }) => parts.flatMap((p, n) => p.k !== 'word' || 
 const lines = (src, at) => src.slice(0, at).split('\n').length, mb = n => `${(n / 1e6).toFixed(n < 1e5 ? 3 : 2)} MB`
 // (what is made by others travels with its licence, also when nothing names it: three.js's LICENSE, a font's OFL)
 const LICENCE = /(?:^|\/)(?:LICENSE|(?:[\w.-]+-)?OFL)\.txt$/
+// words on a sign in the house (a cabin door that says localhost), not an address: only these, only in these files, and with nothing around them that makes an address of them
+const SIGNS = { 'home/plan.js': ['127.0.0.1'], 'house/hall/film.js': ['localhost'], 'house/hall/pool.js': ['localhost', '0.0.0.0'] }
 const LIGHT = /^(?:assets\/)?light\//, IMPORT_MAP = /type\s*=\s*["']?importmap/i, HERE = /(?<![\w.-])(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\])(?![\w-])/gi
 /** All files under `dir`; `odd`: neither a file nor a folder (a link). What the Finder leaves behind is no file of anybody. */
 const under = (dir, folder = '') => readdirSync(join(dir, folder), { withFileTypes: true }).flatMap(e => { const path = folder ? `${folder}/${e.name}` : e.name; return e.name === '.DS_Store' ? [] : e.isDirectory() ? under(dir, path) : [{ path, odd: !e.isFile() }] })
@@ -168,7 +170,7 @@ export function look(dir, { most = MOST } = {}) {
     a = a.replace(/[?#].*$/, ''); const to = reach(by, a, 'names', beside(by, a)); if (to) use(tie(by, to))
   }
   const css = (by, src) => { src = src.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')); for (const m of src.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')/gi)) address(by, m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5]); here(by, src) }
-  const here = (by, src, comments = []) => { for (const m of src.matchAll(HERE)) if (!comments.some(([a, b]) => m.index >= a && m.index < b)) wrong.push(`${by}:${lines(src, m.index)} has ${m[0]}, an address of this computer`) }
+  const here = (by, src, comments = []) => { for (const m of src.matchAll(HERE)) if (!comments.some(([a, b]) => m.index >= a && m.index < b) && !(SIGNS[by]?.includes(m[0]) && /[\s'"]$/.test(src.slice(0, m.index)) && /^['"]/.test(src.slice(m.index + m[0].length)))) wrong.push(`${by}:${lines(src, m.index)} has ${m[0]}, an address of this computer`) }
   const named = (by, { name, loads }, near = []) => {
     // a name that begins with a dot stands beside the script, if there is such a file; else it is the end of a path
     const to = name[0] === '.' && beside(by, name); if (to && files.has(to)) return to.endsWith('.js') ? visit(to, later) : use(tie(by, to))

@@ -11,7 +11,7 @@ import { phone } from '../engine/load.js'
 import { CHAIR, Desk, HIPS } from '../office/desk.js'
 import { LIKE } from '../office/pets.js'
 import { MARK } from './moves.js'
-import { DESKS, HARD, RISE, X0, X1, Z0, Z1, hardOf } from './plan.js'
+import { DESKS, HARD, RISE, X0, X1, Z0, Z1, hardOf, ownOf } from './plan.js'
 const { PI, abs, exp, hypot, max, min, round } = Math
 // all in metres from the middle of a desk: x to our right, z to us, y over the boards of the floor. Whoever sits there looks to us
 const TOP = 0.778, SEAT = -0.95, DOWN = 0.785
@@ -63,8 +63,8 @@ export class Desks extends Desk {
   }
   room(place) {
     const old = this.rooms.get(place.id); if (old?.version === this.version) return old; if (this.made !== this.version) this.sort()
-    const roof = place.kind === 'roof', r = { version: this.version, seats: roof ? [] : DESKS.map((_, i) => this.seat(place, i, old?.seats[i])) }, boxes = [...this.stage.upgrades?.hard(place) ?? [], ...r.seats.flatMap((s, i) => s ? s.hard.map(({ x, z, r }) => [x - r, z - r, x + r, z + r].map((v, k) => round((v + (k % 2 ? DESKS[i].z : DESKS[i].x)) * 100) / 100)) : [])]
-    r.map = place.kind; if (boxes.length) { r.map = `${place.kind} ${boxes.map(b => b.slice(0, 2).join(',')).join(' ')}`; HARD[r.map] ??= [...HARD[place.kind], ...boxes] } if (old?.map !== r.map) this.stage.people.staff?.sides?.clear(); this.rooms.set(place.id, r); return r
+    const roof = place.kind === 'roof' || place.hall, r = { version: this.version, seats: roof ? [] : DESKS.map((_, i) => this.seat(place, i, old?.seats[i])) }, boxes = [...this.stage.upgrades?.hard(place) ?? [], ...r.seats.flatMap((s, i) => s ? s.hard.map(({ x, z, r }) => [x - r, z - r, x + r, z + r].map((v, k) => round((v + (k % 2 ? DESKS[i].z : DESKS[i].x)) * 100) / 100)) : [])]
+    r.map = place.kind; if (boxes.length) { r.map = `${place.kind} ${boxes.map(b => b.slice(0, 2).join(',')).join(' ')}`; HARD[r.map] ??= [...ownOf(place.kind), ...boxes] } if (old?.map !== r.map) this.stage.people.staff?.sides?.clear(); this.rooms.set(place.id, r); return r
   }
   // ---- what others ask
   map(place) { return this.rooms.get(place.id)?.map ?? place.kind }

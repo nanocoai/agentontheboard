@@ -1,31 +1,29 @@
 <!doctype html>
-<!-- SPDX-License-Identifier: Apache-2.0. The share pictures (1200x630): site/tools/make-media.sh takes them with headless Chrome.
-     og.html: the page itself. og.html?of=house, tower, padel, soccer: what one can walk into. -->
+<!-- SPDX-License-Identifier: Apache-2.0. The pictures that others see when somebody shares a link (1200x630). site/tools/pictures.mjs (share) takes them:
+     og.html?back=<the picture behind the words>: the page itself. &of=house: the demo. -->
 <html lang="en"><head><meta charset="utf-8"><title>Agent Office share picture</title>
 <style>
   @font-face { font-family: Nunito; src: url(../src/media/nunito.woff2) format("woff2"); font-weight: 200 1000; }
   html, body { margin: 0; }
-  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #fcf3e5; color: #33251a; font-family: Nunito, system-ui, sans-serif; }
-  .house { background: #35457b; } .house, .tower, .padel, .soccer { color: #fff3e1; } .tower, .padel, .soccer { background: #2a1848; }
-  .film { position: absolute; left: 0; top: -64px; width: 1268px; }
-  body:not(.tower, .padel, .soccer) .film { left: 30px; top: -28px; width: 1170px; }
-  body:not(.tower, .padel, .soccer) .shade { display: none; }
-  .shade { --dark: 30, 16, 56; --floor: 42, 24, 72; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(var(--dark), .86) 0, rgba(var(--dark), .6) 34%, rgba(var(--dark), 0) 58%), linear-gradient(0deg, rgba(var(--floor), .8) 0, rgba(var(--floor), 0) 24%); }
-  .padel .shade { --dark: 6, 22, 42; --floor: 6, 22, 42; } .soccer .shade { --dark: 20, 18, 58; --floor: 20, 18, 58; }
-  .brand { position: absolute; left: 60px; top: 48px; display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 900; letter-spacing: -.01em; }
-  .brand img { width: 50px; height: 50px; border-radius: 13px; }
-  h1 { position: absolute; left: 56px; top: 172px; margin: 0; font-size: 104px; line-height: .92; font-weight: 940; letter-spacing: -.03em; }
-  p { position: absolute; left: 60px; top: 494px; width: 500px; margin: 0; font-size: 31px; line-height: 1.32; font-weight: 640; }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #32437a; color: #fff3e1; font-family: Nunito, system-ui, sans-serif; }
+  #back { position: absolute; inset: 0; width: 1200px; height: 630px; }
+  /* whatever stands behind the words is dark enough for them */
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(38, 51, 97, .96) 0, rgba(38, 51, 97, .86) 34%, rgba(38, 51, 97, 0) 50%); }
+  .brand { position: absolute; left: 56px; top: 48px; display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 900; letter-spacing: -.01em; }
+  .brand img { width: 52px; height: 52px; border-radius: 14px; }
+  h1 { position: absolute; left: 52px; top: 138px; margin: 0; font-size: 88px; line-height: .96; font-weight: 940; letter-spacing: -.03em; }
+  p { position: absolute; left: 56px; top: 422px; width: 440px; margin: 0; font-size: 29px; line-height: 1.3; font-weight: 680; text-wrap: balance; }
+  code { position: absolute; left: 56px; bottom: 46px; font: 700 25px/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #ffd9a0; }
 </style></head>
 <body>
-  <img class="film" src="../src/media/films/hero.jpg" alt="">
+  <img id="back" alt="">
   <div class="shade"></div>
   <div class="brand"><img src="../src/icon.svg" alt="">Agent Office</div>
-  <h1>Your whole<br>team in one<br>house.</h1>
-  <p>People and their AI agents, live in the browser.</p>
+  <h1>Your merges<br>build this<br>house.</h1>
+  <p>An open-source 3D office for your team and your AI agents.</p>
+  <code>$ npm run build</code>
   <script>
-    // [the film whose first picture stands behind the words, two lines, what it is]
-    const OF = { house: ['films/evening', 'Walk<br>right in.', 'A made-up office in your browser. Somebody already waits for you.'], tower: ['films/tower', 'Take<br>the tower.', 'The same office, only louder. Walk in and look around, in your browser.'], padel: ['worlds/whale', 'Wake<br>the whale.', 'A padel club on its back. What you move in real life carries all of you to the moon.'], soccer: ['worlds/ring', 'Kick off<br>in space.', 'A soccer club in a ring between the planets. What you move in real life fills the stands.'] }
-    const of = new URLSearchParams(location.search).get('of'), is = OF[of]; if (is) { document.body.className = of; document.querySelector('.film').src = `../src/media/${is[0]}.jpg`; document.querySelector('h1').innerHTML = is[1]; document.querySelector('p').textContent = is[2] }
+    const of = new URLSearchParams(location.search), at = (q) => document.querySelector(q); at('#back').src = of.get('back')
+    if (of.get('of') === 'house') { at('h1').innerHTML = 'Try<br>the demo.'; at('p').textContent = 'Made-up people, a real rubber duck. Ben has a pull request for you.'; at('p').style.top = '338px'; at('code').textContent = '$ ping ben' }
   </script>
 </body></html>

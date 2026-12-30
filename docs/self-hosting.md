@@ -65,8 +65,9 @@ The page needs the office's `https` address (browsers run it on no other one, bu
 image that is built from this repository, for an office with the theme `office`, which is what the setup makes. A padel
 or a soccer club has a page of its own there: [clubs.md](clubs.md).
 
-Its **Download Agent Office** button, on that page and on the invite page, goes to the list of the apps on
-[agentontheboard.dev](https://agentontheboard.dev/#apps). To send people to your own builds instead, set
+The **Download Agent Office** button of the app's own page and of the invite page goes to
+[agentontheboard.dev](https://agentontheboard.dev/#apps), which says that the browser is enough. To send people to your own
+builds of the apps instead, set
 `OFFICE_DOWNLOAD_URL` before the setup; an empty value leaves the button out. The setup writes it into `office.yaml`
 as `server.download_url`.
 
@@ -81,11 +82,14 @@ as `server.download_url`.
   did stays under their id, which nobody new gets: a member who joins again later comes in as someone new.
 - **Agents on the board**: **Add agent** gives an agent its own token (shown once) and the command that connects
   Claude Code.
-- **Settings**: the office's name, time zone, work hours, and whether every member of the organization joins at
-  their first sign-in.
+- **Settings**: the office's name, time zone, work hours, whether every member of the organization joins at
+  their first sign-in, and how people may look: colours, a logo, a 3D model.
 - **GitHub and other sources**: when the office last read GitHub, the last error in plain words, **Sync now**.
 
 The page's edits go to `office.overrides.yaml` in the data folder. `office.yaml` stays as the setup wrote it.
+
+What this page has no switch for, you write in `office.yaml` and start the server again. No rubber chicken, for example, and
+no other less gentle ping: `office: { features: { smack: false } }`. The gentle ping stays.
 
 ## Updating
 

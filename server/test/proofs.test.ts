@@ -295,7 +295,7 @@ test('the copy keeps what draws the picture and its colours: no EXIF, GPS, XMP, 
     if (kind === 'PNG') assert.equal(after.name, 'ICC profile');
   }
   // the JPEG's parts: JFIF as 14 bytes with no thumbnail, the orientation's EXIF, the profile's two parts, Adobe's 12
-  // bytes, then what draws the picture; no JFXX, XMP, IPTC, APP15, comment, JPG0 or reserved segment
+  // bytes, then what draws the picture; no JFXX, XMP, IPTC, APP15 or comment
   const parts = jpegParts(await stripMetadata(jpeg, photoInfo(jpeg)));
   assert.deepEqual(parts.slice(0, 5).map((x) => [x.marker, x.data.length]), [[0xe0, 14], [0xe1, 32], [0xe2, 214], [0xe2, 234], [0xee, 12]]);
   assert.ok(parts[0].data.equals(Buffer.concat([Buffer.from('JFIF\0', 'latin1'), Buffer.from([1, 1, 1, 0, 72, 0, 72, 0, 0])])));
@@ -1232,6 +1232,7 @@ test('a runtime of its own (runtime.ts): its photo work and limits, its photo st
     // the same work, with this runtime's bounds
     photoWork: (p, l) => photoWork(p, l, limits),
     photos: { put: async (n, b) => { kept.set(n, b); }, get: async (n) => kept.get(n) ?? null, delete: async (n) => { kept.delete(n); } },
+    files: { put: async () => {}, get: async () => null, pieces: async () => null, delete: async () => {} },
     fetchHub: async (url, init) => { hub.push(url); return fetch(url, init); },
     proofLimits: limits,
   };

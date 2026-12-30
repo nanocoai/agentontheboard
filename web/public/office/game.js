@@ -72,9 +72,17 @@ export class Game {
   }
   // a soft light from beside the eye, for a face that looks at you
   fill(k) { this.s.light.front.value.set(0.22 + 0.36 * k, 0.2 + 0.32 * k, 0.18 + 0.27 * k) }
+  // whoever designs a look sees it: one gets up, turns round to the eye, and shows one's back while the logo goes there (in the house: corner.js)
+  poses(dt) {
+    const { me, s } = this, r = me.robot, on = !!s.looks.trial, q = this.tries ??= { far: this.far, pitch: this.pitch, t: 0, sat: me.mode === 'sit' }, near = 1 - exp(-dt * 4); if (!on) { this.tries = null; this.far = q.far; this.pitch = q.pitch; r.lookAt(null); if (q.sat && me.mode === 'walk') s.office?.go('desk'); return }
+    q.t += dt; this.rest = 0; if (q.t < 1.6) { this.far += (2.75 - this.far) * near; this.pitch += (0.1 - this.pitch) * near } this.warm = min(1, (this.warm ?? 0) + dt * 0.8); this.fill(this.warm * 0.25); if (me.mode === 'sit' && me.chair.t >= 1) me.stand(); if (me.mode !== 'walk' || me.speed > 0.1) return
+    // (from where nothing stands between the two: no desk, no screens)
+    if (q.way === undefined) { let most = 0; for (let i = 0; i < 16; i++) { const a = this.yaw + (i & 1 ? 1 : -1) * (i + 1 >> 1) * PI / 8; let l = 0; for (let d = 0.4; d < 3.2; d += 0.2) { const x = me.pos.x + sin(a) * d, z = me.pos.z + cos(a) * d, [X, Z] = me.settle(me.floor, x, z); if (hypot(X - x, Z - z) > 0.04) break; l = d } if (l > most + 0.3) { most = l; q.way = a } } q.way ??= this.yaw; q.t = 0 } if (q.t < 1.6) this.yaw += wrap(q.way - this.yaw) * near
+    const c = this.view.seenAt, back = s.looks.side === 'back'; me.turn += wrap(atan2(c.x - me.pos.x, c.z - me.pos.z) + (back ? 2.7 : 0) - me.turn) * near; r.lookAt(back ? null : (this.gaze ??= new T.Vector3()).copy(c))
+  }
   // nobody presses anything: after a while it turns round to you and does something small
   idle(dt, busy) {
-    const { me } = this, r = me.robot; if (busy || me.speed > 0.1 || me.mode !== 'walk') { if (this.rest > 5) { r.lookAt(null); me.busy = 0 } this.rest = 0; this.act = -1; this.warm = max(0, (this.warm ?? 0) - dt * 2); this.fill(this.warm * 0.25); return } this.rest += dt; if (this.rest < 5) return; this.warm = min(1, (this.warm ?? 0) + dt * 0.8); this.fill(this.warm * 0.25)
+    const { me } = this, r = me.robot; if (this.tries || this.s.looks?.trial) return this.poses(dt); if (busy || me.speed > 0.1 || me.mode !== 'walk') { if (this.rest > 5) { r.lookAt(null); me.busy = 0 } this.rest = 0; this.act = -1; this.warm = max(0, (this.warm ?? 0) - dt * 2); this.fill(this.warm * 0.25); return } this.rest += dt; if (this.rest < 5) return; this.warm = min(1, (this.warm ?? 0) + dt * 0.8); this.fill(this.warm * 0.25)
     const c = this.view.seenAt, want = atan2(c.x - me.pos.x, c.z - me.pos.z); me.turn += wrap(want - me.turn) * (1 - exp(-dt * 4)); r.lookAt(this.gaze.copy(c)); const n = floor((this.rest - 5.3) / 4.6); if (n >= 0 && n !== this.act) { this.act = n; const [mood, clip, speed] = [['joy', 'wave', 1], ['thinking', 'complain', 0.8], ['excited', 'dance', 1], ['wonder', 'idle', 1], ['happy', 'cheer', 1], ['content', 'airplane', 0.9], ['surprised', 'idle', 1]][n % 7]; r.feel(mood, 4); r.play(clip, { loop: clip === 'dance' || clip === 'airplane', speed, then: 'idle', again: true }); me.busy = 4.6; if (n % 3 === 0) r.hop(0.4) }
   }
   play(dt, input, taps) {

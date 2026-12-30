@@ -1,33 +1,44 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* The sign of "Walk in" (sign.js): this office is made up, and one can have a real one. It is away while the tower shows a
-   film, a screen, a card or a great moment (body.reads and body.asked are the tower's own words for it, screens/screens.js). */
-#madeup { --pad: 18px; position: fixed; z-index: 30; right: max(var(--pad), env(safe-area-inset-right)); bottom: max(var(--pad), env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 10px; color: #fff; font: 700 13.5px/1.35 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; opacity: 0; visibility: hidden; transition: opacity .45s, visibility 0s .45s }
+/* The sign of the demo (sign.js): the people in here are made up, and one can have a real office. One piece in the corner, of paper, as
+   everything in the house (screens/house.css). The word Demo is always there: beside a panel or a card of the office (body.reads,
+   screens/screens.js) only the word stays, and it goes left as far as the panel is wide (--side). */
+#madeup { --pad: 16px; position: fixed; z-index: 30; right: calc(var(--side, 0px) + max(var(--pad), env(safe-area-inset-right))); bottom: max(var(--pad), env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 10px; color: #33251a; font: 600 12.5px/1.3 Nunito, ui-rounded, "SF Pro Rounded", system-ui, sans-serif; opacity: 0; visibility: hidden; transition: opacity .45s, visibility 0s .45s }
 .open #madeup { opacity: 1; visibility: visible; transition: opacity .45s .3s, visibility 0s .3s }
-#madeup .line { display: flex; align-items: center; padding: 4px; border-radius: 99px; background: linear-gradient(180deg, rgba(58, 47, 85, .97), rgba(33, 26, 50, .98)); box-shadow: inset 0 1.5px 0 rgba(255, 240, 222, .22), 0 14px 30px -14px rgba(8, 4, 18, .8) }
-#madeup button, #madeup a { font: inherit; border: 0; cursor: pointer; touch-action: manipulation; text-decoration: none; border-radius: 99px; transition: transform .15s, background .15s } #madeup :is(button, a):active { transform: scale(.96) } #madeup :is(button, a):focus-visible { outline: 3px solid #ffd76a; outline-offset: 2px }
-#madeup-what { min-height: 38px; padding: 0 13px 0 14px; background: none; color: #fff } #madeup-what:hover { background: #ffffff1c }
-#madeup .go { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 16px; background: #fff6ec; color: #2b1c46 } #madeup .go:hover { background: #ffe3a0 }
-#madeup-card { width: min(372px, calc(100vw - 28px)); padding: 20px 20px 18px; border-radius: 26px; background: radial-gradient(120% 90% at 12% -10%, rgba(255, 196, 150, .2), transparent 55%), linear-gradient(180deg, #392f52 0, #2a223f 40%, #1f182e 100%); box-shadow: inset 0 1.5px 0 rgba(255, 240, 222, .26), inset 0 0 0 1px rgba(255, 236, 214, .13), 0 24px 50px -14px rgba(8, 4, 18, .8); animation: madeup-in .5s cubic-bezier(.2, 1.3, .4, 1) }
-#madeup-card:focus { outline: 0 } #madeup-card h2 { font-size: 23px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; margin-bottom: 8px; color: #ffe9b8 } #madeup-card p { font-weight: 600; font-size: 15px; line-height: 1.45; color: #f3eafd } #madeup-card p + p { margin-top: 8px }
-#madeup-card .do { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px } #madeup-card .do .go { min-height: 46px; padding: 0 20px; font-size: 16px; background: linear-gradient(180deg, #ff9a6b, #ff7a4a); color: #2a1208 } #madeup-card .do .go:hover { background: #ffab82 } #madeup-on { min-height: 46px; padding: 0 18px; font-size: 16px; background: #ffffff1f; color: #fff } #madeup-on:hover { background: #ffffff33 }
-#madeup:has(#madeup-card:not([hidden])) .line { display: none }
+#madeup .line { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 17px; background: var(--card, #fffbf4); box-shadow: inset 0 0 0 1px var(--edge, rgba(92, 64, 36, .16)), 0 10px 24px -14px rgba(60, 38, 18, .7) }
+#madeup button, #madeup a { font: inherit; border: 0; cursor: pointer; touch-action: manipulation; text-decoration: none; text-align: left; border-radius: 13px; transition: transform .15s, background .15s } #madeup :is(button, a):active { transform: scale(.96) } #madeup :is(button, a):focus-visible { outline: 2.5px solid var(--focus, #2f7fb8); outline-offset: 2px }
+#madeup-what { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px 0 6px; background: none; color: var(--soft, #6b5846) } #madeup-what:hover { background: rgba(120, 84, 48, .1) }
+#madeup-what b { padding: 5px 9px 6px; border-radius: 9px; background: #ffc766; color: #33251a; font-size: 13.5px; font-weight: 850; letter-spacing: .01em }
+#madeup .go { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; background: #c04f27; color: #fff; font-weight: 750 } #madeup .go:hover { background: #a9431f }
+#madeup-card { width: min(380px, calc(100vw - 28px)); padding: 20px 20px 18px 22px; border-radius: 22px; background: var(--card, #fffbf4); box-shadow: inset 0 0 0 1px var(--edge, rgba(92, 64, 36, .16)), 0 26px 54px -22px rgba(60, 38, 18, .8); animation: madeup-in .5s cubic-bezier(.2, 1.3, .4, 1) }
+#madeup-card:focus { outline: 0 } #madeup-card h2 { margin-bottom: 8px; font-size: 22px; line-height: 1.15; font-weight: 800; color: var(--text, #33251a) } #madeup-card p { font-size: 14.5px; line-height: 1.45; font-weight: 500; color: var(--soft, #6b5846) } #madeup-card p + p { margin-top: 8px } #madeup-card p a { padding: 4px 0; border-radius: 4px; font-weight: 700; color: #a9431f; text-decoration: underline; text-underline-offset: 3px }
+#madeup-card .do { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px } #madeup-card .do > * { min-height: 46px; padding: 0 18px; border-radius: 99px; font-size: 15px; font-weight: 750 } #madeup-on { background: var(--dark, #5a4733); color: var(--on-dark, #fff8ee) } #madeup-on:hover { background: var(--knob, #453525) }
+#madeup:has(#madeup-card:not([hidden])) .line, #madeup .short { display: none }
 @keyframes madeup-in { from { opacity: 0; transform: translateY(26px) scale(.94) } }
-/* away: a film, a great moment, a screen or a card of the tower */
-body.reads #madeup, body:has(.scr.film) #madeup, body:has(.moments > *) #madeup, .paused #madeup { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s }
-/* a phone that stands: over the round buttons, where the tower puts what one can do here. That goes first */
-@media (max-width: 699px) and (orientation: portrait) { #madeup { --pad: 14px; left: 14px; right: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); justify-items: center } #madeup-card { width: 100% } #madeup:has(#madeup-card:not([hidden])) { bottom: calc(14px + env(safe-area-inset-bottom)) } body:is(.asked, :has(#hint.on)) #madeup:has(#madeup-card[hidden]) { opacity: 0; visibility: hidden } }
+/* after a while, or when one has answered somebody, it is only one line */
+#madeup .line, #madeup .go, #madeup-what { transition: all .4s } #madeup-what span { overflow: hidden; max-width: 12em; max-height: 2.7em; white-space: nowrap; transition: max-width .4s, opacity .3s }
+#madeup.is-small #madeup-what span { max-width: 0; max-height: 1.3em; opacity: 0 } #madeup.is-small #madeup-what { gap: 0; min-height: 36px; padding: 0 5px } #madeup.is-small :where(.line) .go { min-height: 36px; padding: 0 14px } #madeup.is-small .long br { display: none }
+/* somebody reads: only the word. A film or a great moment of the office: nothing for as long as it takes */
+.reads #madeup :is(.line > .go, #madeup-what span) { display: none } .reads #madeup-what { padding: 0 6px; min-height: 38px }
+body:has(.scr.film) #madeup, body:has(.moments > *) #madeup, .paused #madeup { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s }
+/* what one can do here stands right of the round buttons: on a window that is not wide the sign goes over it, and up and down (for a finger) over the sign */
+@media (min-width: 700px) and (max-width: 1240px) and (min-height: 520px) { #madeup { bottom: 78px } .house body { --ride: 144px } body:has(.scr.rises.has-side) #madeup { bottom: auto; top: 72px } }
+@media (min-width: 1241px) and (max-width: 1600px) and (min-height: 520px) { #madeup.is-tight .go .long, #madeup.is-tight #madeup-what span { display: none } #madeup.is-tight .go .short { display: inline } #madeup.is-tight #madeup-what { padding: 0 5px } #madeup.is-tight .go { padding: 0 14px } }
+/* a phone that stands: at the right under the bar, where nothing else is, and shorter */
+@media (max-width: 699px) and (orientation: portrait) {
+  #madeup { --pad: 12px; right: 12px; bottom: auto; top: calc(106px + env(safe-area-inset-top)) } #madeup .line { gap: 0; padding: 3px; border-radius: 15px } #madeup .long, #madeup-what span { display: none } #madeup .short { display: inline }
+  #madeup-what { min-height: 38px; padding: 0 7px 0 4px } #madeup .line .go { min-height: 38px; padding: 0 13px }
+  body:has(.scr.has-side) #madeup { top: calc(64px + env(safe-area-inset-top)) }
+  #madeup:has(#madeup-card:not([hidden])) { left: 12px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)) } #madeup-card { width: 100% } /* (over the round buttons: one can still press them) */
+}
 /* a phone that lies: there is little room beside the round buttons */
-@media (max-height: 519px) { #madeup-what { display: none } #madeup { --pad: 12px } #madeup-card p + p { display: none } }
-@media (prefers-reduced-motion: reduce) { #madeup-card { animation: none } }
+@media (max-height: 519px) { #madeup { --pad: 12px } #madeup-what { padding: 0 6px } #madeup .long, #madeup-what span { display: none } #madeup .short { display: inline } #madeup-card p + p { display: none } #madeup:has(#madeup-card:not([hidden])) { bottom: calc(66px + env(safe-area-inset-bottom)) } #madeup-card { padding: 15px 18px } #madeup-card .do { margin-top: 12px }
+  /* for a finger "Talk to Ben" comes out just there: the sign stands above it meanwhile, beside up and down */
+  .open #madeup { transition: opacity .45s .3s, visibility 0s .3s, transform .35s } body:not(.reads):has(.scr[data-input=touch]) #madeup.is-tight:not(:has(#madeup-card:not([hidden]))) { transform: translate(-54px, -54px) } }
+@media (prefers-reduced-motion: reduce) { #madeup-card { animation: none } #madeup *, #madeup { transition: none !important } }
 /* the opening picture says it too */
 #madeup-say { max-width: 25em; padding: 0; font-size: 15.5px; font-weight: 650; line-height: 1.45; text-wrap: balance }
 @media (max-aspect-ratio: 10/11) { #madeup-say { max-width: 19em; margin: 0 auto; text-align: center } } .failed #madeup-say { display: none }
-/* in the house it is of paper, as everything there (screens/house.css), and quieter */
-.house #madeup { --pad: 16px; color: var(--text); font-size: 13px; font-weight: 650 } .house #madeup .line { padding: 3px; background: var(--card); box-shadow: inset 0 0 0 1px var(--edge), 0 10px 24px -14px rgb(var(--shade) / var(--dim)) }
-.house #madeup :is(button, a):focus-visible { outline: 2.5px solid var(--focus) } .house #madeup-what { min-height: 34px; color: var(--soft) } .house #madeup-what:hover { background: rgb(var(--wash) / .1) }
-.house #madeup .go { min-height: 34px; padding: 0 15px; background: #c04f27; color: #fff } .house #madeup .go:hover { background: #a9431f }
-.house #madeup-card { padding: 20px 20px 18px 22px; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px var(--edge), 0 26px 54px -22px rgb(var(--shade) / var(--dim)) } .house #madeup-card h2 { font-size: 21px; font-weight: 700; color: var(--text) } .house #madeup-card p { font-size: 14.5px; font-weight: 500; color: var(--soft) }
-.house #madeup-card .do .go { min-height: 44px; background: #c04f27; color: #fff } .house #madeup-card .do .go:hover { background: #a9431f } .house #madeup-on { min-height: 44px; background: var(--dark); color: var(--on-dark) } .house #madeup-on:hover { background: var(--knob) }
 .house #madeup-say { margin-top: 18px; max-width: 21em; font-size: 15px; font-weight: 500; color: var(--soft); text-shadow: none }
-/* what one can do here stands right of the round buttons: on a window that is not wide the sign goes over it, and up and down (for a finger) over the sign */
-@media (min-width: 700px) and (max-width: 1240px) and (min-height: 520px) { .house #madeup { bottom: 78px } .house body { --ride: 134px } }
+/* the picture beside the terminal of the web page (stage.js): only the picture. The page around it has the words */
+.staged body > :not(#view) { display: none !important }
+.staged, .staged body { overflow: hidden; cursor: default }

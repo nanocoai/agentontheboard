@@ -6,6 +6,7 @@ import { bust, face, hueOf } from './face.js'
 import { coin, ring } from './money.js'
 import { Panel } from './panel.js'
 import { bookOf, daily, ranking, rowsOf, stalls, streak, told, weekOf, worth } from './sums.js'
+import { inHouse, words } from './looks.js'
 import { DID, cap, clock, count, day, dayOf, did, few, list, num, signed, when } from './words.js'
 const DAYS = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }
 export class Score extends Panel {
@@ -49,7 +50,7 @@ export class Score extends Panel {
   pays() {
     const { link } = this, { feed } = link, o = feed.office, r = o.rules ?? {}, w = r.waits ?? {}, g = r.gifts ?? {}, xp = link.score()?.xp ?? 0, earn = (r.earn ?? []).filter((e, i, l) => l.findIndex(q => q.on === e.on && !!q.variable === !!e.variable) === i), my = link.score()?.level?.n ?? 0
     return [earn.length ? h('ul.pays', { key: 'earn' }, earn.sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0)).map(e => h('li', { key: e.id }, h('b', e.variable ? '+?' : signed((e.xp ?? 0) + (e.coins ?? 0))), h('span', DID[e.on]?.[2] ?? cap(did(e.on)), h('small', [e.variable ? 'As much as it is worth' : '', e.max_per_day ? `At most ${few(e.max_per_day)} a day` : ''].filter(Boolean).join('. ')))))) : h('p.faint', 'This office has not said yet what pays.'),
-      h('ul.facts-list', { key: 'facts' }, h('li', coin(), h('span', 'Every point is also a coin. ', h('b', 'Spending never costs you points'), ' or your level.')), feed.flight ? h('li', h('i.drop'), 'And every point is a litre for the next flight.') : null,
+      h('ul.facts-list', { key: 'facts' }, h('li', coin(), h('span', 'Every point is also a coin. ', h('b', 'Spending never costs you points'), ' or your level.')), feed.flight ? h('li', inHouse() ? icon('build') : h('i.drop'), words().points) : null,
         w.cap ? h('li', icon('wait'), h('span', `When somebody waits for you, the first ${few(w.grace_hours ?? 0)} ${w.clock === 'work_hours' ? 'work hours' : 'hours'} are free. Then each hour costs ${count(w.per_hour ?? 1, 'point')}, at most ${num(w.cap)}${w.cap_shared && w.cap_shared !== w.cap ? ` (${num(w.cap_shared)} when they asked more than one)` : ''}. Your answer stops it.`)) : null,
         g.welcome ? h('li', icon('gift'), `${count(g.welcome, 'coin')} for everybody who is new${g.weekly ? `, and ${num(g.weekly)} for everybody every ${DAYS[g.weekly_day] ?? 'week'}` : ''}.`) : null, g.hello_max && link.has('hello') ? h('li', icon('hello'), `Say hello to somebody new and give them up to ${count(g.hello_max, 'coin')} of yours.`) : null),
       o.levels?.length ? h('section.block', { key: 'levels' }, h('h4', 'Levels'), h('ol.ladder', o.levels.map((l, i) => { const n = i + 1, opens = this.opens(n); return h('li', { key: String(n), class: n === my ? 'now' : n < my ? 'done' : '', 'aria-current': n === my ? 'step' : null }, h('b', n < my ? icon('check') : num(n)), h('span.main', h('strong', bdi(l.name)), h('small', [opens.things ? `opens ${count(opens.things, 'thing')} in the shops` : '', opens.rooms ? `${opens.things ? '' : 'opens '}the quiet rooms` : ''].filter(Boolean).join(' and ') || (n === 1 ? 'Where everybody starts' : 'To be proud of'))), h('span.num', n === my + 1 ? `${num(l.xp - xp)} to go` : num(l.xp))) }))) : null]

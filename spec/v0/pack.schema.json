@@ -156,7 +156,7 @@
         "place": { "enum": ["desk", "floor", "shelf"], "description": "Desk items: on the desk top (default), on the floor beside the desk, or on the world's trophy shelf (a trophy)." },
         "model": { "type": "string", "description": "glTF binary in the pack: a mesh tree with no skin and no animation clips, metres, +Y up, +Z the front; its origin is the slot's anchor (docs/packs.md, \"Items\"). The parts its motion names are nodes of their own." },
         "icon": { "type": "string", "description": "256 x 256 PNG with a clear background, for the shop." },
-        "fx": { "type": "string", "description": "Auras: a built-in effect of the client (ring, sparkles, lightning, galaxy). Unknown names show nothing." },
+        "fx": { "type": "string", "description": "Auras: a built-in effect of the client (ring, sparkles, lightning, galaxy, hearts, code, flames, rainbow). Unknown names show nothing." },
         "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "An aura's colour, or the item's accent." },
         "card": { "type": "string", "description": "Collectibles: the card's face, a 512 x 768 PNG in the pack." },
         "pet": { "type": "string", "description": "Pets: the id of a cast entry of kind pet in this pack (it walks as that pet). Without it, the item's own model follows its person, moving as a whole." },

@@ -12,6 +12,7 @@ import { merge, type Overrides } from './config.ts';
 import { SERVER_VERSION } from './config.ts';
 import { isWeekday } from './time.ts';
 import { keepRemoved } from './board/agent-ids.ts';
+import { dropGithubName } from './github-names.ts';
 import { isLoopbackHost } from './web.ts';
 import { nameIn, oneLineName } from './one-line.ts';
 import { worldAdminState, worldAdminEdit, ruleEditProblem, WORLD_SCRIPT, WORLD_CSS } from './activity/admin.ts';
@@ -62,7 +63,8 @@ export function adminState(o: Office, viewer: Viewer, base = '', adminsThere?: S
     invite: { url: base ? `${base}/join` : '/join', https: base.startsWith('https:') || isLoopbackHost(host), ...(there ? { page: there } : {}) },
     // who can join, in the words the page shows: auth github lets in the account's members (or only the account)
     join: gh && acct ? { account: acct.account, account_type: acct.account_type === 'user' ? 'user' : 'org', add_members: acct.add_members !== false, can_add: !!o.githubApp() } : { auth: o.cfg.auth.type },
-    settings: { name: off.name, timezone: off.timezone, days: off.work_hours.days, start: off.work_hours.start, end: off.work_hours.end },
+    settings: { name: off.name, timezone: off.timezone, days: off.work_hours.days, start: off.work_hours.start, end: off.work_hours.end,
+      ...(o.looks.on() ? { looks: o.looks.models() ? 'models' : o.looks.logos() ? 'logos' : 'colours' } : {}) },
     sources, people, unmapped, rules: o.cfg.rules, overrides: ov, ledger, can_end_signins: !!live, world: worldAdminState(o),
     matches: o.worldMatches.adminState(o.now()),
     // the AI card (manager/admin-card.ts): where the world counts real activity
@@ -117,7 +119,9 @@ export function adminEdit(o: Office, action: string, body: Record<string, unknow
     if (!validZone(timezone)) return `${timezone || 'That'} is not a time zone. Pick one from the list, such as Europe/Lisbon.`;
     if (!days.length || days.some((d) => !isWeekday(d))) return 'Pick at least one work day.';
     if (!TIME.test(start) || !TIME.test(end) || start >= end) return 'Work hours run from a start time to a later end time, such as 09:00 to 18:00.';
-    ov.office = { ...(ov.office?.max_players != null ? { max_players: ov.office.max_players } : {}), name, timezone, work_hours: { days: DAY_ORDER.filter((d) => days.includes(d)) as typeof o.cfg.office.work_hours.days, start, end } };
+    const looks = body.looks === undefined ? ov.office?.looks : { logos: body.looks !== 'colours', models: body.looks === 'models' };
+    if (body.looks !== undefined && !['colours', 'logos', 'models'].includes(String(body.looks))) return 'How people may look is colours, logos or models.';
+    ov.office = { ...(ov.office?.max_players != null ? { max_players: ov.office.max_players } : {}), ...(looks ? { looks } : {}), name, timezone, work_hours: { days: DAY_ORDER.filter((d) => days.includes(d)) as typeof o.cfg.office.work_hours.days, start, end } };
     if (typeof body.add_members === 'boolean') {
       if (o.cfg.auth.type !== 'github') return 'Who can join is set at your identity provider (this office does not sign in with GitHub).';
       if (o.cfg.auth.github?.account_type !== 'user') ov.add_members = body.add_members;
@@ -151,6 +155,7 @@ export function adminEdit(o: Office, action: string, body: Record<string, unknow
     }
     ov.people = (ov.people || []).filter((x) => x.id !== person);
     if (ov.identities) delete ov.identities[person];
+    dropGithubName(ov, person);
     // the id is never anyone else's, so what they left stays theirs; an agent's posts stay its owner's side, and a
     // person leaving owns none of them
     keepRemoved(ov, p);
@@ -410,13 +415,16 @@ async function load() {
     const dayBoxes = DAYS.map(([d, label]) => { const b = el('input', { type: 'checkbox', value: d, ...(st.days.includes(d) ? { checked: '' } : {}) }); return [b, el('label', {}, b, ' ' + label)]; });
     const from = el('input', { type: 'time', value: st.start }), to = el('input', { type: 'time', value: st.end });
     const everyone = gh && j.account_type !== 'user' ? el('input', { type: 'checkbox', ...(j.add_members ? { checked: '' } : {}) }) : null;
+    // (what somebody made for themselves and nobody wants to see: gone with one choice, without a word to anybody)
+    const looks = st.looks ? el('select', {}, ...[['colours', 'Colours and eyes'], ['logos', 'Colours, eyes and a logo'], ['models', 'Colours, eyes, a logo or a 3D model of their own']].map(([v, l]) => el('option', { value: v, ...(v === st.looks ? { selected: '' } : {}) }, l))) : null;
     $('settings').replaceChildren(
       el('label', {}, club ? 'Club name' : 'Office name', nm),
       el('label', {}, 'Time zone', el('span', { class: 'hint' }, (club ? 'Match times, days and work hours' : 'Work hours and office days') + ' follow it; the pages show times in it.'), tz), el('datalist', { id: 'zones' }, ...zones.map((z) => el('option', { value: z }))),
       el('fieldset', {}, el('legend', {}, 'Work hours'), el('div', { class: 'chips' }, ...dayBoxes.map((x) => x[1])), el('div', { class: 'row' }, el('label', {}, 'From ', from), el('label', {}, 'To ', to))),
       ...(everyone ? [el('fieldset', {}, el('legend', {}, 'Who can join'), el('label', {}, everyone, ' Every member of ' + j.account + ' on GitHub joins at their first sign-in'), el('span', { class: 'hint' }, 'Off: only the people listed under People can sign in.'))] : []),
+      ...(looks ? [el('label', {}, 'How people may look', el('span', { class: 'hint' }, 'What you turn off is gone from every screen at once, and comes back when you turn it on again.'), looks)] : []),
       el('p', {}, act('Save settings', async () => {
-        await api('settings', { name: nm.value, timezone: tz.value, days: dayBoxes.filter((x) => x[0].checked).map((x) => x[0].value), start: from.value, end: to.value, ...(everyone ? { add_members: !!everyone.checked } : {}) });
+        await api('settings', { ...(looks ? { looks: looks.value } : {}), name: nm.value, timezone: tz.value, days: dayBoxes.filter((x) => x[0].checked).map((x) => x[0].value), start: from.value, end: to.value, ...(everyone ? { add_members: !!everyone.checked } : {}) });
         msg('Settings saved'); load();
       })));
   }

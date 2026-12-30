@@ -272,10 +272,12 @@ const asQuery = (q: URLSearchParams): string => { const s = q.toString(); return
  * first of a name counts, a flag that is 0, false, no or off is left out, a choice must be on its list; anything else
  * (the demo, another office or world, unknown names) is dropped. */
 export const playQuery = (search: string): string => asQuery(options(new URLSearchParams(search), CHOICES));
-/** The page's own options, as /world keeps them (playQuery's rules): tv, quality, lang, look, and floor, a whole number. */
+/** The page's own options, as /world keeps them (playQuery's rules): tv, quality, lang, look, floor, a whole number, and
+ * home, the id of the person whose room the link opens (the page does nothing with one that nobody has). */
 export function worldQuery(search: string): string {
-  const q = new URLSearchParams(search), out = options(q, WORLD_CHOICES), floor = q.get('floor');
+  const q = new URLSearchParams(search), out = options(q, WORLD_CHOICES), floor = q.get('floor'), home = q.get('home');
   if (floor !== null && /^-?\d{1,3}$/.test(floor) && Number(floor) >= FLOORS.least && Number(floor) <= FLOORS.most) out.set('floor', String(Number(floor)));
+  if (home !== null && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(home)) out.set('home', home);
   return asQuery(out);
 }
 

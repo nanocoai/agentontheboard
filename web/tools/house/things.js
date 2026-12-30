@@ -21,6 +21,13 @@ const glow = (k, c, strong = 0.3) => k.P('glow', c, { rough: strong })
 // a square bar from a to b
 export const bar = (k, a, b, w, d, paint, soft = 0.004) => { const v = b.map((x, i) => x - a[i]), l = hypot(...v), q = v.map(x => x / l); k.at({ p: a.map((x, i) => (x + b[i]) / 2), ry: atan2(q[0], q[2]), rx: acos(clamp(q[1], -1, 1)) }, () => k.board(w, l, d, paint, { soft })) }
 const leg = (k, a, b, r0, r1, paint, sides = 9) => k.tube([a, b], u => mix(r0, r1, u), paint, { sides })
+// a jar with a lid of wood, a biscuit beside it, a label on it (a cell of print.js). k and q stand at the same place
+export function jar(k, q, p, name) {
+  const bake = k.P('plain', '#c08a4e', { rough: 0.8 }), dark = k.P('plain', '#4a2c1a', { rough: 0.6 })
+  k.turned([[0, 0], [0.085, 0], [0.095, 0.012], [0.095, 0.2], [0.075, 0.225], [0.072, 0.235]], k.P('plain', '#c79a66', { rough: 0.2, coat: 1 }), { sides: 26, per: 2 }); k.turned([[0.08, 0.234], [0.084, 0.24], [0.084, 0.262], [0.03, 0.268], [0.03, 0.285], [0, 0.29]], p.walnut, { sides: 24, per: 1 })
+  k.at({ p: [0.17, 0.014, 0.05], rx: 0.06 }, () => { k.plate(k.circle(0.05, 20), 0.014, bake, { soft: 0.006, rings: 2 }); for (const [x, z] of [[0.012, 0.01], [-0.02, 0.018], [0.004, -0.024], [-0.022, -0.012]]) k.at({ p: [x, 0.001, z] }, () => k.ball([0.008, 0.005, 0.008], dark, { sides: 7, rows: 5 })) })
+  q.sheet((u, v) => { const a = (u - 0.5) * 1.7; return [sin(a) * 0.0965, 0.115 + (v - 0.5) * 0.085, cos(a) * 0.0965] }, 8, 2, { ...q.P('plain', '#e9dfc8', { rough: 0.8 }), tile: 1 }, { uv: (e, u, v) => uvOf(name, u, v) })
+}
 // a flat printed thing that looks to +z, its middle here
 // (a name that is no cell of the big picture: the page writes it, and its corners know only where on it they are)
 export const poster = (q, name, w, h, { rough = 0.8, coat = 0, kind = 'plain', soft = 0, col = '#8d8577', a = 1, b = 1, metal = 0 } = {}) => q.sheet((u, v) => [(u - 0.5) * w, (v - 0.5) * h, 0], a, b, { ...q.P(kind, col, { rough, coat, soft, metal }), tile: 1 }, { uv: (p, u, v) => CELLS[name] ? uvOf(name, u, v) : [u, v] })
@@ -57,7 +64,7 @@ export function desk(k, q, p, style, { marks: { screen, small, keys, body, table
   at({ p: [0, 0.778, 0] }, () => {
     mark(keys, () => { at({ p: [0.03, 0.002, -0.22] }, () => board(0.96, 0.005, 0.42, p.felt, { soft: 0.002 })); at({ p: [-0.05, 0.005, -0.25] }, () => keyboard(k, p)); at({ p: [0.32, 0.012, -0.25] }, () => k.ball([0.031, 0.015, 0.05], p.white, { sides: 16, rows: 10 })) })
     at({ p: [-0.5, 0, 0.17], ry: PI - 0.35 }, () => mark(body, () => monitor(k, q, p, screen))); at({ p: [0.72, 0, -0.1 + k.R(-0.04, 0.04)], ry: k.R(0, 6) }, () => mark(small, () => mug(k, p, cup)))
-    mark(small, () => { for (let i = 0; i < 2; i++) at({ p: [-0.68 + i * 0.03, 0.001 + i * 0.0014, -0.24 + i * 0.02], ry: 0.2 + i * 0.14 + k.R(-0.1, 0.1) }, () => board(0.21, 0.0012, 0.297, p.paper, { soft: 0.0005 })); at({ p: [-0.6, 0.004, -0.24], ry: 0.7 }, () => k.pencil(0.15)) })
+    mark(small, () => { for (let i = 0; i < 2; i++) at({ p: [-0.68 + i * 0.03, 0.006 + i * 0.0014 /* (from far away heights are told in steps of 4 mm: lower, they would lie in the wood) */, -0.24 + i * 0.02], ry: 0.2 + i * 0.14 + k.R(-0.1, 0.1) }, () => board(0.21, 0.0012, 0.297, p.paper, { soft: 0.0005 })); at({ p: [-0.6, 0.009, -0.24], ry: 0.7 }, () => k.pencil(0.15)) })
     mark(body, () => tube([[-0.5, 0.05, 0.25], [-0.42, 0.012, 0.36], [-0.36, 0.008, 0.48], [-0.35, -0.05, 0.507], [-0.36, -0.4, 0.46], [-0.3, -0.76, 0.42]], 0.0042, p.matt, { sides: 6, smoothBy: 5 }))
     if (lamp) at({ p: [0.84, 0, 0.32], ry: lamp }, () => mark(small, () => armlamp(k, p))); if (books) at({ p: [0.22, 0, 0.31], ry: 0.12 }, () => mark(small, () => { let y = 0; for (let i = 0; i < books; i++) { const h = k.R(0.022, 0.04); at({ p: [0, y, 0], ry: k.R(-0.16, 0.16) }, () => k.book(k.R(0.2, 0.25), h, k.R(0.15, 0.18), k.pick(k.spines))); y += h } }))
   })
@@ -75,7 +82,7 @@ export function floorlamp(k, g, p, x, z, lamps, tall = 2.0) { k.at({ p: [x, 0, z
 
 // ---- shelves with books, from the floor up; w wide, h high, d deep, its back at z = 0
 export function shelf(k, g, p, w, h, d, rows, seed = 0) {
-  const { at, board } = k, wood = p.oak, t = 0.032, gap = (h - 0.12 - t) / rows; for (const s of [-1, 1]) at({ p: [s * (w / 2 - t / 2), h / 2, d / 2] }, () => board(t, h, d, wood, { soft: 0.006 })); at({ p: [0, h / 2 + 0.05, 0.008] }, () => board(w - 0.02, h - 0.12, 0.014, p.pale, { soft: 0.002 })); at({ p: [0, 0.05, d / 2 + 0.01] }, () => board(w - 0.06, 0.1, d - 0.03, p.dark, { soft: 0.004 })); at({ p: [0, h - t / 2 + 0.012, d / 2 + 0.006] }, () => board(w + 0.05, t, d + 0.04, wood, { soft: 0.009 }))
+  const { at, board } = k, wood = p.oak, t = 0.032, gap = (h - 0.12 - t) / rows; for (const s of [-1, 1]) at({ p: [s * (w / 2 - t / 2), h / 2, d / 2] }, () => board(t, h, d, wood, { soft: 0.006 })); at({ p: [0, h / 2 + 0.05, 0.017] }, () => board(w - 0.02, h - 0.12, 0.014, p.pale, { soft: 0.002 })) /* (its back: before the frames of the wall, not in one plane with them) */; at({ p: [0, 0.05, d / 2 + 0.01] }, () => board(w - 0.06, 0.1, d - 0.03, p.dark, { soft: 0.004 })); at({ p: [0, h - t / 2 + 0.012, d / 2 + 0.006] }, () => board(w + 0.05, t, d + 0.04, wood, { soft: 0.009 }))
   for (let i = 0; i < rows; i++) {
     const y = 0.115 + i * gap; at({ p: [0, y, d / 2] }, () => board(w - t * 2, t * 0.8, d - 0.012, wood, { soft: 0.005 })); const y1 = y + t * 0.4, high = gap - 0.05, L = -w / 2 + t + 0.015, R = w / 2 - t - 0.015, way = (i * 3 + seed) % 5
     at({ p: [0, y1, d - 0.05] }, () => {

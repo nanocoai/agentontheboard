@@ -1,43 +1,86 @@
 // SPDX-License-Identifier: Apache-2.0
-// All shops of the market in one panel, for phones and for people in a hurry: every thing with its price, what is mine, what I can
-// buy now; the cards that have one owner ever; what the whole office saves up for; the quiet rooms one can rent.
+// All shops of the market in one panel, under four words: what one wears, what belongs to a desk, what one taps somebody with, and what
+// is for the whole office (what it saves up for, its quiet rooms, the cards that have one owner ever). One tap puts a thing on my robot (house/corner.js: before the
+// mirror), and what it says and costs stands at the foot of the list, with one button. The dice dress me from head to toe.
 import { bdi, h, icon, line, move } from './dom.js'
+import { dice } from './dice.js'
 import { face } from './face.js'
-import { about, cardPicture, picture, sheet, trial } from './item.js'
+import { about, cardPicture, deed, picture, shakes, sheet, trial } from './item.js'
 import { inHouse, words } from './looks.js'
 import { burst, coin, price, roll } from './money.js'
 import { Panel } from './panel.js'
-import { stalls } from './sums.js'
-import { cap, count, list, long, num, wearable, when, DAY } from './words.js'
-const FROM = { hats: 'hats', wings: 'wings', petshop: 'pets', depot: 'desk', smackbar: 'smack' }, SHOP = { hat: 'hats', back: 'wings', aura: 'wings', neck: 'wings', shirt: 'wings', hands: 'wings', feet: 'wings', pet: 'petshop', smack: 'smackbar', racket: 'smackbar' }
-// The shelves: the shop's own tabs that have something in them; what one wears stands on two of them.
-export function shelves(shop) {
-  const all = shop?.catalog ?? [], tabs = shop?.tabs ?? [], out = [], take = (id, name, l) => { if (l.length) out.push({ id, name, l: [...l].sort((a, b) => (a.price ?? 0) - (b.price ?? 0)) }) }
-  for (const t of tabs) { const l = all.filter(i => i.tab === t.id); if (t.id === 'wear') { take('hats', 'Hats', l.filter(i => i.slot === 'hat')); take('wings', 'Wings and glow', l.filter(i => i.slot !== 'hat')) } else take(t.id, t.name, l) } take('else', 'More', all.filter(i => !tabs.some(t => t.id === i.tab))); return out
-}
-const STALLS = { things: 'Things', cards: 'Cards', upgrades: 'For everybody', rooms: 'Quiet rooms' }
+import { shelves, tops, where } from './shelves.js'
+import { cap, count, list, long, num, placed, wearable, when, DAY } from './words.js'
+const SHOP = { hat: 'hats', back: 'wings', aura: 'wings', neck: 'wings', shirt: 'wings', hands: 'wings', feet: 'wings', pet: 'petshop', smack: 'smackbar', racket: 'smackbar' }
+const MANY = 40 // from so many things on one may want to search
+// what one takes off to put on a whole set
+const NOTHING = { hat: null, back: null, aura: null }
 export class Market extends Panel {
-  title = words().shop; sign = 'market'; wide = true; tab = 'things'; shelf = 'all'; find = ''; only = ''
+  title = words().shop; sign = 'market'; wide = true; tab = 'wear'; find = ''; only = ''; finds = false
   constructor(s, data = {}) { super(s); this.data = data; this.again(data) }
   get key() { return 'market' } get shop() { return this.link.feed.shop ?? {} } focus() { return null }
-  again({ shop, tab, card, upgrade } = {}) { if (shop === 'workshop' || upgrade) tab = 'upgrades'; if (shop === 'gallery' || card) tab = 'cards'; if (tab) this.tab = tab; if (shop && !tab) { this.tab = 'things'; this.shelf = FROM[shop] ?? 'all' } this.want = card ?? upgrade ?? null }
-  open() { if (this.want && this.tab === 'cards') { const id = this.want; this.want = null; setTimeout(() => this.s.show('card', { id })) } }
-  extra() { return this.link.me ? h('span.purse-now', { key: 'purse' }, coin(), roll(this.link.coins)) : null }
-  tabs() { const l = stalls(this.link.feed); return l.length > 1 ? l.map(id => ({ id, name: STALLS[id] })) : null }
-  draw() { const l = stalls(this.link.feed); if (!l.length) return [h('div.empty', { key: 'shut' }, icon('market'), 'The shops are closed in this office.')]; if (!l.includes(this.tab)) this.tab = l[0]; return this[this.tab]() }
-  // somebody (the shelf in the shop, or this list) chose a thing: both show the same one
-  chosen(i) { if (i && this.tab === 'things') { this.want = i.id; if (this.shelf !== 'all' && !shelves(this.shop).find(q => q.id === this.shelf)?.l.some(q => q.id === i.id)) this.shelf = 'all'; this.only = ''; this.find = '' } }
-  drawn(el) { if (this.want) { const e = el.querySelector(`[data-id="${CSS.escape(this.want)}"]`); if (e) { this.want = null; e.scrollIntoView({ block: 'center' }) } } }
-  // ---- things
-  things() {
-    const { s } = this, { goods } = s, all = shelves(this.shop), want = this.find.trim().toLowerCase(), fits = i => { if (want && ![i.name, i.brand, about(i), i.rarity].some(t => t?.toLowerCase().includes(want))) return false; const { is } = goods.stand(i); return this.only === 'mine' ? is === 'mine' : this.only === 'can' ? is === 'buy' : true }
-    if (!all.some(q => q.id === this.shelf)) this.shelf = 'all'; const here = all.filter(q => want || this.shelf === 'all' || q.id === this.shelf).map(q => ({ ...q, l: q.l.filter(fits) })).filter(q => q.l.length), chip = (id, name) => h('button.pick', { key: id, class: this.shelf === id && !want ? 'on' : '', 'aria-pressed': String(this.shelf === id && !want), onclick: () => { this.shelf = id; this.find = ''; s.sound('tap'); this.soon(); s.body.scrollTop = 0 } }, name), only = (id, sign, name) => h('button.pick', { key: `only ${id}`, class: this.only === id ? 'on' : '', 'aria-pressed': String(this.only === id), onclick: () => { this.only = this.only === id ? '' : id; s.sound('tap'); this.soon() } }, sign, name)
-    return [h('div.finder', { key: 'finder' }, h('label.search', icon('search'), h('input', { type: 'search', placeholder: 'Find a thing', 'aria-label': 'Find a thing', value: this.find, autocomplete: 'off', oninput: e => { this.find = e.target.value; this.soon() } })), this.link.me && [only('can', coin(), 'I can buy'), only('mine', icon('check'), 'Mine')]),
-      all.length > 1 && h('div.picks', { key: 'shelves', role: 'group', 'aria-label': 'Shelves' }, chip('all', 'All'), all.map(q => chip(q.id, q.name))),
-      here.length ? here.map(q => h('section.block', { key: q.id }, (here.length > 1 || want) && h('h4', q.name), h('ul.wares', q.l.map(i => this.ware(i))))) : h('div.empty', { key: 'none' }, icon('market'), this.only === 'can' && !want ? h('span', h('b', 'Nothing for this money yet.'), ' Every finished thing brings coins.') : this.only === 'mine' && !want ? 'Nothing here is yours yet.' : want ? line`No shop sells “${this.find.trim()}”.` : 'The shops are empty.')]
+  // whoever comes for one shelf stands before it: shop (a shop of the Tower), or tab (things, cards, upgrades, rooms)
+  again({ shop, tab, card, upgrade } = {}) { if (shop === 'workshop' || upgrade) tab = 'upgrades'; if (shop === 'gallery' || card) tab = 'cards'; const at = where(shop, tab); if (at) this.tab = at.tab; this.want = card ?? upgrade ?? null; this.to = this.want ? null : at?.shelf ?? null }
+  open() {
+    const { cards = [] } = this.link.feed.collectibles ?? {}; if (this.want && cards.some(c => c.id === this.want)) { const id = this.want; this.want = null; this.to = 'cards'; setTimeout(() => this.s.show('card', { id })) }
+    // what came since I was here last says so. (The first time everything is new, so nothing is)
+    const { settings } = this.s, all = (this.shop.catalog ?? []).map(i => i.id), had = settings.seen('things')?.split(' '); this.fresh = new Set(had ? all.filter(id => !had.includes(id)) : []); settings.see('things', all.join(' '))
+    // what is mine stands first on every shelf. (As it was when I came in: nothing jumps when I buy it)
+    this.had = new Set((this.shop.catalog ?? []).filter(i => this.s.goods.stand(i).is === 'mine').map(i => i.id))
   }
+  close() { if (this.s.office.trying) this.s.office.try(null) }
+  extra() {
+    const { s } = this; return [(this.shop.catalog ?? []).length > MANY && h('button.knob.seek', { key: 'seek', class: this.finds ? 'on' : '', 'aria-label': 'Find a thing', 'aria-expanded': String(this.finds), title: 'Find a thing', onclick: () => { this.finds = !this.finds; this.find = this.only = ''; if (this.tab === 'office') this.tab = 'wear'; s.sound('tap'); s.redraw(); s.body.scrollTop = 0; if (this.finds) s.side?.querySelector('.finder input')?.focus({ preventScroll: true }) } }, icon('search')), this.link.me && h('span.purse-now', { key: 'purse' }, coin(), roll(this.link.coins))].filter(Boolean)
+  }
+  tabs() { const l = tops(this.link.feed); return l.length > 1 ? l : null }
+  draw() { const l = tops(this.link.feed); if (!l.length) return [h('div.empty', { key: 'shut' }, icon('market'), 'The shops are closed in this office.')]; if (!l.some(t => t.id === this.tab)) this.tab = l[0].id; return this.tab === 'office' ? l.at(-1).l.map(id => h('section.block', { key: id, 'data-shelf': id }, this[id]())) : this.things(l) }
+  get sells() { return this.tab !== 'office' }
+  // ---- one thing at a time is on my robot, or in its hand, or stands beside it; or a whole set from the dice
+  /** The list stays open while one buys something to wear, where there is room beside it (item.js). On a phone it sinks to half the screen
+   *  as soon as one looks at a thing: above it stands the robot that wears it */
+  get look() { return this.sells && (this.now || this.set) && this.s.rises ? 'low' : '' }
+  stays = true; now = null; set = null; error = ''; fresh = new Set()
+  get i() { return this.sells && !this.set && this.now ? this.s.goods.of(this.now) : null }
+  /** What is in the hand of my robot, or stands beside it (house/corner.js) */
+  get beside() { return this.i ?? (this.sells && this.set ? this.set.map(id => this.s.goods.of(id)).find(i => i?.slot === 'smack') ?? null : null) }
+  // the same thing once more: a finger takes it off again, and with the keys one goes on to its button
+  pick(i, e) {
+    const { s } = this, same = this.now === i.id && !this.set; if (same && e?.detail === 0) return s.side?.querySelector('.tray-go')?.focus(); this.set = null; this.now = same ? null : i.id; this.error = ''; if (s.rises && !same) this.want = i.id; s.sound('tap'); this.wears(); this.soon()
+  }
+  // what is mine I see on me too; the mirror sees to that
+  wears() { const { s } = this, { office } = s, i = this.i, l = this.set?.map(id => s.goods.of(id)).filter(Boolean); if (l?.length) office.try(l[0], { ...NOTHING, ...Object.fromEntries(l.map(q => [q.slot, q.id])) }); else if (i && wearable(i) && this.link.can('buy') && !['mine', 'free'].includes(s.goods.stand(i).is)) office.try(i); else if (office.trying) office.try(null) }
+  roll() { const { s } = this, r = dice(this.shop, { coins: this.link.coins, level: this.link.score()?.level?.n ?? 1, inventory: this.shop.inventory?.[this.link.me] }, { last: this.set ?? [] }); s.sound('wear'); if (!r) return s.toast({ icon: 'dice', text: 'There is nothing to put on here.' }); this.now = null; this.set = r.set.map(i => i.id); this.error = ''; if (s.rises) this.want = this.set[0]; this.wears(); this.soon() }
+  async all(e) {
+    const { s } = this, l = this.set.map(id => s.goods.of(id)).filter(Boolean), r = await s.ask_('set', e.currentTarget, () => s.office.dressAll(l, i => s.goods.stand(i)), { no: w => { this.error = w.message; this.soon() } }); if (!r.ok) return
+    s.sound('buy'); burst(s.fx, s.side?.querySelector('.tray') ?? s.hud.el, 18, 130); s.settings.do('wear'); this.set = null; if (s.rises) s.shut(); else this.soon()
+  }
+  // somebody (the shelf in the shop, or this list) chose a thing: both show the same one
+  chosen(i) { const t = i && this.sells && tops(this.link.feed).find(t => t.id !== 'office' && t.l.some(q => q.l.some(o => o.id === i.id))); if (t) { this.tab = t.id; this.want = i.id; this.only = this.find = '' } }
+  drawn(el) { if (this.want) { const e = el.querySelector(`[data-id="${CSS.escape(this.want)}"]`); if (e) { this.want = null; e.scrollIntoView({ block: 'center' }) } } if (this.to) { const e = el.querySelector(`[data-shelf="${CSS.escape(this.to)}"]`); if (e) { this.to = null; if (e.previousElementSibling) e.scrollIntoView({ block: 'start' }) } } }
+  turned() { this.now = this.set = null; this.find = this.only = ''; this.wears() }
+  // ---- things
+  things(l) {
+    const { s } = this, { goods } = s, want = this.find.trim().toLowerCase(), fits = i => { if (want && ![i.name, i.brand, about(i), i.rarity].some(t => t?.toLowerCase().includes(want))) return false; const { is } = goods.stand(i); return this.only === 'mine' ? is === 'mine' : this.only === 'can' ? is === 'buy' : true }, first = l => [...l.filter(i => this.had?.has(i.id)), ...l.filter(i => !this.had?.has(i.id))]
+    // (a search looks everywhere)
+    const here = l.filter(t => t.id !== 'office' && (this.finds && (want || this.only) || t.id === this.tab)).flatMap(t => t.l).map(q => ({ ...q, l: first(q.l.filter(fits)) })).filter(q => q.l.length), only = (id, sign, name) => h('button.pick', { key: `only ${id}`, class: this.only === id ? 'on' : '', 'aria-pressed': String(this.only === id), onclick: () => { this.only = this.only === id ? '' : id; s.sound('tap'); this.soon() } }, sign, name)
+    return [this.finds && h('div.finder', { key: 'finder' }, h('label.search', icon('search'), h('input', { type: 'search', placeholder: 'Find a thing', 'aria-label': 'Find a thing', value: this.find, autocomplete: 'off', oninput: e => { this.find = e.target.value; this.soon() } })), this.link.me && [only('can', coin(), 'I can buy'), only('mine', icon('check'), 'Mine')]),
+      here.length ? here.map(q => h('section.block', { key: q.id, 'data-shelf': q.id }, here.length > 1 && h('h4', q.name), h('ul.wares', { class: q.id === 'outfits' ? 'tall' : '' }, q.l.map(i => this.ware(i))))) : h('div.empty', { key: 'none' }, icon('market'), this.only === 'can' && !want ? h('span', h('b', 'Nothing for this money yet.'), ' Every finished thing brings coins.') : this.only === 'mine' && !want ? 'Nothing here is yours yet.' : want ? line`No shop sells “${this.find.trim()}”.` : 'The shops are empty.')]
+  }
+  // a big picture, what it is called, what it costs, and from which level on. Nothing to read
   ware(i) {
-    const { s } = this, st = s.goods.stand(i), owner = st.is === 'mine', now = trial(s.office) === i.id; return h('li', { key: i.id }, h('button.ware', { 'data-id': i.id, class: `${i.rarity ?? 'common'} ${st.is} ${st.on ? 'on' : ''} ${now ? 'trying' : ''}`, 'aria-current': now ? 'true' : null, 'aria-label': `${i.name}, ${owner ? (st.on ? 'yours, in use' : 'yours') : st.is === 'level' ? `opens at level ${i.level_min}` : count(i.price, 'coin')}`, onclick: () => s.show('ware', { id: i.id }) }, h('span.tile', h('i.glow'), picture(i), now && h('b.tick', icon('mirror'))), h('b', bdi(i.name)), owner ? h('span.tag.good', icon('check'), st.on ? 'In use' : 'Yours') : st.is === 'level' ? h('span.tag.lock', icon('lock'), `Level ${num(i.level_min)}`) : st.is === 'free' ? h('span.tag.good', 'Free') : h('span.tag', price(i.price))))
+    const { s, link } = this, st = s.goods.stand(i), own = st.is === 'mine', now = this.set ? this.set.includes(i.id) : this.now === i.id, level = i.level_min ?? 1; return h('li', { key: i.id }, h('button.ware', { 'data-id': i.id, class: `${i.rarity ?? 'common'} ${st.is} ${st.on ? 'on' : ''} ${now ? 'trying' : ''}`, 'aria-pressed': link.me ? String(now) : null, 'aria-label': `${i.name}, ${own ? (st.on ? 'yours, in use' : 'yours') : st.is === 'free' ? 'free' : count(i.price, 'coin')}${st.is === 'level' ? `, opens at level ${level}` : ''}${this.fresh.has(i.id) ? ', new' : ''}`, onclick: e => link.me ? this.pick(i, e) : s.show('ware', { id: i.id }) },
+      h('span.tile', h('i.glow'), picture(i, true), this.fresh.has(i.id) && !own && h('b.new', 'New'), st.is === 'level' && h('b.from', icon('lock'), `Level ${num(level)}`), st.is === 'locked' && h('b.from', icon('lock')), st.on && h('b.from.good', icon('check'), placed(i) ? 'On show' : 'On')), h('b', bdi(i.name)), own ? h('span.tag.good', icon('check'), 'Yours') : st.is === 'free' || !i.price ? h('span.tag.good', 'Free') : h('span.tag', price(i.price))))
+  }
+  // ---- at the foot: what I look at now, what it says, and the one button. Nothing yet: the dice, and the way to my colours
+  foot() {
+    const { s, link } = this, { goods } = s; if (!this.sells || !link.me || !link.can('buy')) return null; const i = this.i, l = this.set?.map(id => goods.of(id)).filter(Boolean), roll = this.tab === 'wear' && h('button.btn.dark.dice', { key: 'dice', 'aria-label': i || l ? 'Dress me' : null, title: 'A whole set by chance', onclick: () => this.roll() }, icon('dice'), !(i || l) && 'Dress me')
+    if (l?.length) {
+      const sum = l.reduce((n, i) => n + (['mine', 'free'].includes(goods.stand(i).is) ? 0 : i.price), 0), need = sum - link.coins; return [h('div.tray', { key: 'tray', class: 'tray-set' }, roll, h('span.pics', l.map(i => h('span.tile', { key: i.id, class: i.rarity ?? 'common' }, picture(i)))), h('div.main', h('b', list(l.map(i => i.name))), this.error ? h('small.no', { role: 'alert' }, this.error) : need > 0 && h('small.need', `${count(need, 'more coin')} to go`)),
+        h('button.btn.tray-go', { key: 'all', class: sum ? 'gold' : 'good', 'aria-disabled': need > 0 ? 'true' : null, onclick: e => need > 0 ? shakes(s, e.currentTarget) : this.all(e) }, sum ? ['Buy all', price(sum)] : [icon('check'), 'Wear it all']))]
+    }
+    if (!i) return this.tab === 'wear' && !this.finds ? [h('div.tray', { key: 'tray' }, roll, s.panels.design && link.has('looks') && h('button.btn.dark', { key: 'design', onclick: () => s.show('design', { id: link.me, tab: 'colours' }) }, icon('brush'), 'Colours and face'))] : null
+    const st = goods.stand(i), full = st.is === 'mine' && !st.on && placed(i) && !goods.free(i), need = this.error ? [h('small.no', { role: 'alert' }, this.error)] : st.is === 'level' ? `Opens at level ${num(i.level_min)}` : st.is === 'locked' ? i.lock_reason : st.is === 'poor' ? `${count(st.need, 'more coin')} to go` : full ? 'No room there. Put something away first.' : null
+    return [h('div.tray', { key: 'tray' }, roll, h('button.tray-look', { key: 'look', 'aria-label': `More about ${i.name}`, onclick: () => s.show('ware', { id: i.id }) }, h('span.tile', { class: i.rarity ?? 'common' }, picture(i)), h('span.main', h('b', bdi(i.name)), h('small', about(i)), need && (Array.isArray(need) ? need : h('small.need', need)))), deed(goods, i, { small: true, cls: 'tray-go', from: () => s.side?.querySelector('.tray .pic'), no: e => { this.error = e.message; this.soon() } }))]
   }
   // ---- cards: one of one
   cards() {
@@ -95,4 +138,10 @@ export class Card extends Panel {
     const { s } = this; if (poor) { s.sound('error'); return move(b, [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { ms: 260, ease: 'linear' }) } if (!this.sure) { this.sure = performance.now(); s.sound('tap'); clearTimeout(this.calm); this.calm = setTimeout(() => { this.sure = false; this.soon() }, 5000); return this.soon() }
     if (performance.now() - this.sure < 500) return /* a double click is no yes */; clearTimeout(this.calm); this.sure = false; this.error = ''; s.hud.from(s.side.querySelector('.art')); const r = await s.ask_(`card ${c.id}`, b, () => s.office.card(c), { no: e => { this.error = e.code === 'sold_out' ? 'Too late: somebody was faster. You paid nothing.' : e.message } }); if (r.ok) { s.sound('buy'); burst(s.fx, b, 24, 150); s.shut() } // and the world shows it
   }
+}
+// The tab "Clothes" where one changes how one looks (looks-design.js): the outfits that are mine, on and off with one tap, and the way to more.
+// null: nobody can dress this one here (an agent of mine)
+export function clothes(p, id = p.link.me) {
+  const { s, link } = p, { goods } = s, all = shelves(link.feed.shop).find(q => q.id === 'outfits')?.l; if (!all || id !== link.me || !link.can('wear')) return null; const mine = all.filter(i => ['mine', 'free'].includes(goods.stand(i).is))
+  return [mine.length ? h('ul.wares.tall', { key: 'mine' }, mine.map(i => { const { on } = goods.stand(i); return h('li', { key: i.id }, h('button.ware', { 'data-id': i.id, class: `${i.rarity ?? 'common'} mine ${on ? 'on' : ''}`, 'aria-pressed': String(on), 'aria-label': i.name, onclick: e => goods.use(i, !on, e.currentTarget) }, h('span.tile', picture(i, true), on && h('b.from.good', icon('check'), 'On')), h('b', bdi(i.name)))) })) : h('p.lead', { key: 'none' }, h('b', 'No outfit yet.'), ' The shop has a rail full of them.'), h('button.btn', { key: 'more', onclick: () => s.show('market', { shop: 'outfits' }) }, icon('market'), mine.length ? 'More outfits' : 'See them all')]
 }

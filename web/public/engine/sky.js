@@ -29,7 +29,7 @@ export function paintSky(renderer, name, towards) {
       const top = hill(seed, rows, high, rough).add(lift).add(trees ? crowns(seed + 2, rows * 3.2, trees) : 0), on = smoothstep(-0.0016, 0.0016, top.sub(D.y)), deep = clamp(top.sub(D.y).mul(14), 0, 1), dots = heap(vec3(ring.cos().mul(rows * 26), ring.sin().mul(rows * 26), D.y.mul(rows * 34)), 3)
       const land = v(dye).mul(mix(float(1.12), float(0.7), deep)).mul(dots.mul(0.7).add(0.62)).mul(mix(vec3(1), v(k.glow), 0.18)); base.assign(mix(base, mix(land, air, far), on))
     }
-    base.assign(mix(base, v(k.ground).mul(mix(float(0.75), float(1), exp(D.y.mul(5)))), smoothstep(0, -0.03, D.y)))
+    base.assign(mix(base, v(k.ground).mul(mix(float(0.75), float(1), exp(D.y.mul(5)))), smoothstep(-0.03, 0, D.y).oneMinus()))
     return vec4(squash(base), 1)
   })()
   const quad = new T.QuadMesh(material), was = renderer.getRenderTarget()

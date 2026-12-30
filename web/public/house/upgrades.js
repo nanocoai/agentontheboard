@@ -40,13 +40,13 @@ export class Upgrades extends World {
     // near it, or with a tap on it: its page in the shop, where one can give (and where one sees who gave)
     office.add((see, me) => { if (me.mode === 'walk') for (const t of this.floor(house.byFloor[me.floor][0])) if (t.o.is === 'ghost' && t.box) { const [x0, z0, x1, z1] = t.box; see('upgrade', t.o.id, (t.edge ??= new T.Vector3()).set(clamp(me.pos.x, x0, x1), me.pos.y, clamp(me.pos.z, z0, z1)), 1.4, `Give coins: ${t.o.say}`, { up: 1.2 }) } })
     ;(office.points ??= []).push(see => { const f = s.eye.floor, raise = house.raised(f); for (const t of this.floor(house.byFloor[f][0])) see('upgrade', t.o.id, t.c, 0, t.o.is === 'ghost' ? `Give coins: ${t.o.say}` : t.o.say, { raise, wide: clamp(t.r * 0.6, 0.3, 0.8), up: 0 }) })
-    office.on('use', n => { if (n.kind === 'upgrade') this.look(n.id) }); this.warm()
+    office.on('use', n => { if (n.kind === 'upgrade') this.look(n.id) }); office.on('grew', () => this.lay()); this.warm()
   }
   names() { return new Board(this.stage, 6) }
   // the picture with the names is made ready before one sees it
   async warm() { const { house } = this.stage, { herd } = this.board; if (!herd.whole && !herd.meshes.length) { herd.make(herd.most); herd.spare = [...herd.meshes] } await house.prepare(herd.meshes); if (house.polish) await house.prepare(herd.meshes, house.polish.sharp, house.polish.eye); this.ready_ = true }
   // ---- where they stand
-  spot(o, { kind }) { const l = PLACES[o.name], has = k => this.stage.house.places.some(p => p.kind === k); if (!l) return kind === 'roof' ? null : SPARE[o.spare]; return l[kind] ?? (kind === 'roof' ? null : l.floor ?? (l.spare && kind === 'canteen' && !SIDES.some(k => l[k] && has(k)) ? l.spare : null)) }
+  spot(o, { like: kind, hall }) { if (hall) return null; const l = PLACES[o.name], has = k => this.stage.house.places.some(p => p.like === k); if (!l) return kind === 'roof' ? null : SPARE[o.spare]; return l[kind] ?? (kind === 'roof' ? null : l.floor ?? (l.spare && kind === 'canteen' && !SIDES.some(k => l[k] && has(k)) ? l.spare : null)) }
   lay() {
     let n = 0; this.rooms.clear(); for (const o of this.all.values()) { o.is = this.now(o); if (!PLACES[o.name]) o.spare = n++ % SPARE.length } const { desk } = this.stage; if (desk) { desk.rooms.clear(); desk.version++ } // (it is in the way of what stands beside the desks, and of whoever walks by)
   }
@@ -67,12 +67,17 @@ export class Upgrades extends World {
   }
   // ---- the eye goes near it, as long as the list is open
   look(id) { const { eye, house, closer } = this.stage, t = this.floor(house.byFloor[eye.floor][0]).find(t => t.o.id === id); if (t) closer.look('market', { ...this.items.size(t.o.name), c: t.c, turn: t.turn, side: t.side }) }
+  // the garden is away for a moment, while a floor comes under it (grow.js): what stands there goes along. ride: null, and it is at its place again
+  carry(t, ride) {
+    const { R, S } = t.q, was = t.rode ??= [R?.slice(0, 8), S?.slice(0, 8)], turn = (this.turn_ ??= new T.Quaternion()), q = this.q_ ??= new T.Quaternion(); if (ride) turn.setFromRotationMatrix(ride)
+    for (const [a, b] of [[R, was[0]], [S, was[1]]]) if (a) { a.set(b); if (ride) { V.set(b[0], b[1], b[2]).applyMatrix4(ride); q.set(b[4], b[5], b[6], b[7]).premultiply(turn); a.set([V.x, V.y, V.z, b[3], q.x, q.y, q.z, q.w]) } } if (!ride) t.rode = null
+  }
   // ---- in every picture
   update(dt, camera) {
     const { link, house, items, eye } = this.stage, c = camera.position; if (this.changed && link?.feed?.shop) { this.changed = false; this.set(link.feed.shop.upgrades) } this.grow(dt); this.dance(dt)
     if (items.here) for (const p of house.near) {
-      const up = house.raised(p.floor), said = []; for (const t of this.floor(p)) {
-        const { o, q } = t, pale = o.is === 'ghost'; V.copy(t.c).y += up; const d = V.distanceTo(c); if (d > (pale ? PALE : FAR) || eye.before(t.c, 0.4)) continue; BALL.center.copy(V); BALL.radius = t.r * 1.15; if (house.frustum && !house.frustum.intersectsSphere(BALL)) continue
+      const up = house.raised(p.floor), said = [], ride = p.floor === house.n ? this.stage.grow?.ride ?? null : null; for (const t of this.floor(p)) {
+        const { o, q } = t, pale = o.is === 'ghost'; if (ride || t.rode) this.carry(t, ride); V.copy(t.c); if (ride) V.applyMatrix4(ride); V.y += up; const d = V.distanceTo(c); if (d > (pale ? PALE : FAR) || eye.before(t.c, 0.4)) continue; BALL.center.copy(V); BALL.radius = t.r * 1.15; if (house.frustum && !house.frustum.intersectsSphere(BALL)) continue
         if (o.name === DISCO) { q.R[5] = sin(this.turned * 0.2); q.R[7] = cos(this.turned * 0.2) } q.R[11] = o.code; items.put(q, items.fine(d, 1.9), t.low && d < 34 && o.part > 0.1, camera); if (pale) said.push(t); else if (o.name === NAMES && this.ready_ && d < 28) this.board.show(t, q.R)
       } this.signs(dt, p, said, up, camera)
     } this.board.draw()

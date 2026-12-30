@@ -17,7 +17,7 @@ export const wide = (id, y) => [at(BODY[id][0], y), at(BODY[id][1], y)]
 // a place on the body: the way round (0 the middle of the back, PI / 2 the left side, PI the face), the height
 export function skinAt(id, round, y, off = 0) { const [a, b] = wide(id, y), n = BODY[id][2], s = sin(round), c = cos(round), r = pow(pow(abs(s) / a, n) + pow(abs(c) / b, n), -1 / n) + off; return [s * r, y, -c * r] }
 // ---- hats with an opening: how wide it is inside and how far below the anchor
-export const HAT = { cap: [0.236, 0.15], beanie: [0.243, 0.165], crown: [0.194, 0.08], 'top-hat': [0.19, 0.082], 'wizard-hat': [0.2, 0.108] }
+export const HAT = { cap: [0.236, 0.15], beanie: [0.243, 0.165], crown: [0.194, 0.08], 'top-hat': [0.19, 0.082], 'wizard-hat': [0.2, 0.108], 'chef-hat': [0.196, 0.0875], 'propeller-cap': [0.226, 0.12], 'cowboy-hat': [0.202, 0.108], 'viking-helmet': [0.236, 0.135], halo: [0.178, 0.07], 'party-hat': [0.125, 0.035] }
 // how each sits on each head: [height of its rim, how tall it is, tipped back, tipped to the side, [its width by hand]]. The coral one
 // has headphones of its own: a cap goes under their band, a crown and a tall hat rest on it. The violet one has a feeler left and right:
 // a small top hat stands between them, through all other hats they come out (rings of brass, see wear.js)
@@ -28,6 +28,15 @@ export const FIT = {
   'bot-violet': { cap: [1.27, 1.35, 0.1], beanie: [1.26, 1.25, 0.12], crown: [1.38, 1.35, 0.06], 'top-hat': [1.445, 1.15, 0.04, 0, [0.86, 0.86]], 'wizard-hat': [1.34, 1.35, 0.08] },
   'bot-coral': { cap: [1.25, 1.2, 0.1, 0, [1.66, 1.47]], beanie: [1.24, 1.12, 0.12, 0, [1.63, 1.46]], crown: [1.46, 1.35, 0.06, 0.05, [1.55, 1.32]], 'top-hat': [1.462, 1.3, 0.06, 0.06, [1.6, 1.45]], 'wizard-hat': [1.462, 1.35, 0.08, 0, [1.52, 1.4]] },
   'bot-sky': { cap: [1.24, 1.35, 0.1], beanie: [1.23, 1.25, 0.12], crown: [1.33, 1.35, 0.06, 0.1], 'top-hat': [1.32, 1.25, 0.06, 0.12], 'wizard-hat': [1.3, 1.35, 0.08] }
+}
+// The hats that came later sit like an older one: [like which, times as tall, how much higher]; the width follows from the two openings.
+// So they fit every head that one of the older hats fits, a head of a pack too. A small paper cone sits up where the head is as narrow as it is
+const LATER = { 'chef-hat': ['crown', 0.92, -0.01], 'propeller-cap': ['cap', 1.02, 0.045], 'cowboy-hat': ['wizard-hat', 0.95, 0], 'viking-helmet': ['beanie', 1.08, 0.015], halo: ['crown', 1, 0.02] }
+export const topOf = id => { let y = 1.52; while (y > 0.8 && wide(id, y)[0] < 0.12) y -= 0.01; return y }
+export function sits(id, name) {
+  const own = FIT[id]; if (!own || own[name]) return own?.[name]
+  if (name === 'party-hat') { let y = topOf(id); while (y > 0.8 && wide(id, y)[1] < 0.15) y -= 0.005; return own[name] = [max(y, (own.crown?.[0] ?? 0) + 0.005), 1.25, 0.03, 0.16, [1.35, 1.35]] }
+  const [like, tall, up] = LATER[name] ?? [], f = own[like]; if (!f) return; const k = HAT[like][0] / HAT[name][0]; return own[name] = [f[0] + up, f[1] * tall, f[2], f[3], f[4]?.map(v => v * k)]
 }
 // the lines of the feelers, from the head to the ball at the end
 export const FEELERS = { 'bot-violet': [-1, 1].map(s => [[0.088, 1.43, 0], [0.121, 1.53, 0], [0.15, 1.585, -0.004], [0.187, 1.635, -0.01], [0.254, 1.7, -0.019]].map(([x, y, z]) => [x * s, y, z])), 'bot-sky': [[[0, 1.44, 0], [-0.0055, 1.53, 0], [-0.0165, 1.585, 0], [-0.038, 1.635, 0], [-0.085, 1.69, 0], [-0.212, 1.745, 0]]] }
@@ -49,4 +58,14 @@ export function straps(id, fine = 1) {
   for (const s of [1, -1]) { const from = pos.length / 3; for (let i = 0; i <= N; i++) { const t = i / N, p = line(t), d = unit(sub(line(min(1, t + 0.012)), line(max(0, t - 0.012)))), a = atan2(p[0], -p[2]), e = 0.02, up = unit(sub(skinAt(id, a, p[1] + e), skinAt(id, a, p[1] - e))), out = unit(cross(sub(skinAt(id, a + e, p[1]), skinAt(id, a - e, p[1])), up)).map(v => -v), n = out[0] * p[0] + out[2] * p[2] < 0 ? out.map(v => -v) : out, b = unit(cross(n, d)); for (const [x, h, nx, nh] of ring) { const q = p.map((v, k) => v + b[k] * x * W + n[k] * h * H), m = unit(n.map((v, k) => v * nh + b[k] * nx)); pos.push(q[0] * s, q[1], q[2]); nrm.push(m[0] * s, m[1], m[2]) } } const R = ring.length; for (let i = 0; i < N; i++) for (let j = 0; j < R - 1; j++) { const a = from + i * R + j, b = a + 1, c = a + R, d = c + 1; s > 0 ? idx.push(a, c, b, b, c, d) : idx.push(a, b, c, b, d, c) } }
   return { pos, nrm, idx }
 }
+// ---- more bodies than the six: characters of a pack, measured when they are packed (web/tools/cast.mjs), join while the office is open
+/** Is this body known? Whoever is not wears nothing. */
+export const fits = id => !!BODY[id]
+/** The one of the six that comes nearest: its cape and its straps fit too. */
+export const kin = id => LIKE[id] ?? id
+const LIKE = {}
+// (only what it has: whoever goes through these tables finds no empty places. An own 3D model wears hats and nothing else)
+export function shape(id, { body, hats, phones, shades, back, like = 'bot-mint' }) { for (const [all, one] of [[BODY, body], [FIT, hats], [PHONES, phones], [SHADES, shades], [BACK, back], [LIKE, like]]) if (one) all[id] = one; else delete all[id] }
+/** Nobody has this body any more. */
+export function unshape(id) { for (const all of [BODY, FIT, PHONES, SHADES, BACK, LIKE]) delete all[id] }
 export { mix, clamp }

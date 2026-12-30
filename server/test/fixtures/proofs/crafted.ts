@@ -24,7 +24,7 @@ export function hollowJpeg(width: number, height: number, ns: number, dcSize = 2
 export function manySegmentsJpeg(bytes = 5 * 1024 * 1024): Buffer {
   const base = hollowJpeg(16, 16, 1);
   const n = Math.floor((bytes - base.length) / 4), filler = Buffer.alloc(n * 4);
-  for (let i = 0; i < filler.length; i += 4) { filler[i] = 0xff; filler[i + 1] = 0xf0; filler[i + 3] = 2; }
+  for (let i = 0; i < filler.length; i += 4) { filler[i] = 0xff; filler[i + 1] = 0xfe; filler[i + 3] = 2; }
   return Buffer.concat([base.subarray(0, 2), filler, base.subarray(2)]);
 }
 

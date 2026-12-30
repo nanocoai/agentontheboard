@@ -63,7 +63,8 @@
                 "additionalProperties": false,
                 "properties": {
                   "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
-                  "name": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 }
+                  "name": { "type": "string", "$ref": "#/$defs/oneLine", "minLength": 1, "maxLength": 40 },
+                  "style": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$", "description": "How this wing's floor looks: a word the page knows (spec/docs/model.md). Without it, or with a word it does not know, the page chooses." }
                 }
               }
             }
@@ -106,6 +107,16 @@
         },
         "currency": { "type": "object", "properties": { "name": { "type": "string", "$ref": "#/$defs/oneLine" }, "symbol": { "type": "string" } } },
         "features": { "type": "object", "additionalProperties": { "type": "boolean" } },
+        "looks": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Theme office: how people and their agents look (spec/docs/looks.md).",
+          "properties": {
+            "on": { "type": "boolean", "description": "People choose their own look and that of their agents (default true). false: everybody looks as people: says, and the office takes no files." },
+            "logos": { "type": "boolean", "description": "Everybody may wear a logo (default true)." },
+            "models": { "type": "boolean", "description": "A 3D model of one's own may take the place of the body (default true)." }
+          }
+        },
         "links": { "type": "object", "additionalProperties": { "type": "string", "format": "uri" } }
       }
     },
@@ -345,7 +356,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
-        "type": { "type": "string", "description": "github | webhook | rest, or a connector plugin's type (a folder under src/connectors/)" },
+        "type": { "type": "string", "description": "github | github-hook | webhook | rest, or a connector plugin's type (a folder under src/connectors/)" },
         "enabled": { "type": "boolean" },
         "privacy": { "enum": ["public", "members", "private"], "description": "Default privacy of this source's scopes (default members)." },
         "readers": { "type": "array", "items": { "type": "string" }, "description": "Who may read private scopes that list no readers of their own." },

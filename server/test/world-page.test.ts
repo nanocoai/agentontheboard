@@ -320,12 +320,13 @@ test('an office without sign-in: /world opens the page at once, and its files ar
   try {
     const b = new Browser();
     assert.equal((await b.req(`${srv.url}/world?lang=he&as=ada`)).location, `/world/${build.id}/?lang=he`);
+    assert.equal((await b.req(`${srv.url}/world?home=ada-l_2`)).location, `/world/${build.id}/?home=ada-l_2`, 'a link to somebody\'s room');
     for (const look of ['house', 'tower']) assert.equal((await b.req(`${srv.url}/world?look=${look}&floor=2`)).location, `/world/${build.id}/?look=${look}&floor=2`, 'which look of the office');
     assert.equal((await b.req(`${srv.url}/world/${build.id}/?as=ada`)).status, 200);
     const f = await raw(`${srv.url}/world/${build.id}/office/main.js`);
     assert.deepEqual([f.status, f.headers['cache-control']], [200, 'public, max-age=31536000, immutable']);
     assert.match((await b.req(`${srv.url}/join`)).body, /<div class="stack"><a class="button primary big" href="\/world">Open the office<\/a>\n<a class="button" href="agentoffice:/);
-    for (const q of ['floor=401', 'floor=-3', 'floor=1.5', 'floor=x', 'floor=', 'quality=ultra', 'lang=xx', 'look=castle', 'tv=0', 'go=world']) assert.equal((await b.req(`${srv.url}/world?${q}`)).location, `/world/${build.id}/`, q);
+    for (const q of ['floor=401', 'floor=-3', 'floor=1.5', 'floor=x', 'floor=', 'quality=ultra', 'lang=xx', 'look=castle', 'tv=0', 'go=world', 'home=', 'home=Ada%20L', 'home=..%2Fadmin', 'home=%0d%0ax']) assert.equal((await b.req(`${srv.url}/world?${q}`)).location, `/world/${build.id}/`, q);
   } finally { await srv.close(); office.close(); }
 });
 

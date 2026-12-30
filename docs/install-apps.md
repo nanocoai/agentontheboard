@@ -3,6 +3,9 @@
 What people download, where the download links point, and the words that tell them how to open an app the first
 time. The web site's download area and an office's invite page (`/join`) use these words. Phones come later.
 
+> **There is no release yet**, so the links below do not work until then. You do not need an app: the office runs in your
+> browser, on a computer or a phone, at `/world` on its address.
+
 ## The download links
 
 Each release (`.github/workflows/release-apps.yml`, for a version tag) attaches files whose names never change. So
