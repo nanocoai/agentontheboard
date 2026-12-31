@@ -19,7 +19,8 @@ Everybody's rooms are the section `homes`, by person id:
     "since": "2030-01-05T09:12:00Z", "at": "2030-01-07T09:40:00Z",
     "wall": "dark", "floor": "oak",
     "readme": "There is no place like 127.0.0.1",
-    "things": [["box-desk", 16, 7, 0], ["cactus", 3, 21, 2]],
+    "things": [["box-desk", 16, 7, 0], ["cactus", 3, 21, 2], ["duck-pool", 20, 15, 0]],
+    "kits": { "duck-pool": [3, 8] },
     "stars": 2, "forks": 0
   }
 }
@@ -31,6 +32,8 @@ Everybody's rooms are the section `homes`, by person id:
 - `things` is what stands in it, each `[id, x, z, turn]`: where the middle of it stands, in quarter metres from the back
   left corner (`x` to the right, `z` to the door), and its turn in eighths of a full turn. The same thing may stand there
   as often as one likes: one buys it once, and copies are free.
+- `kits` is what they still put together ([below](#some-assembly-required)): for each thing how many parts are in it, and
+  how many it has. A client draws it as far as it is, and nobody uses it yet. A thing that is not in it stands.
 - `stars` is how many people like it, and `starred: true` says that the viewer is one of them. `forks` is how many rooms
   were made after this one, and `from` whose room this one was made after.
 - A person without a room is not in it. Agents have no rooms.
@@ -52,12 +55,32 @@ Everybody's rooms are the section `homes`, by person id:
   `coffee`, `fun`, `legacy`), a size (`big`: wide and deep in quarter metres) and, where it matters, how it stands (`on`: `wall` for what hangs on
   the back wall, `flat` for what one walks over, `small` for what may also stand on a table).
 - `free: true` belongs to everybody: the cardboard box, the folding chair.
+- `parts` says that it comes in a box, and in how many parts. Without it, it stands at once.
 - `paid` is what the viewer has paid for rooms so far, where that is something. A size costs so much less: its price less `paid`,
   or less the price of the room they have if that is more. (Who left the office for days and came back has no room, but has paid.)
 - What somebody owns is in `shop.inventory` with everything else they own. What they own for their desk (the shop's
   other things that stand somewhere) may stand in their room as well.
 
 A client that does not know an id, or a slot, or the whole section leaves it out, as everywhere in the feed.
+
+## Some assembly required
+
+Something big is not simply there. It comes in a box, and whoever bought it puts it together by working: **each piece of
+work that they finish after they bought it puts one part in**, whatever it is, as long as it earns points (a merge, a
+review, a task, a doc, an answer, and what their agents do for them). A duck pool for 300 coins has 8 parts.
+
+- It has one part for each 40 coins of its price, at least 3 and at most 20. What costs less than 100 coins stands at
+  once, as everything outside of a room does. An office sets the four numbers itself, in `rules.kits` (`from`,
+  `coins_per_part`, `least`, `most`; `coins_per_part: 0` = nothing comes in parts).
+- One kit after the other, in the order in which they were bought.
+- It may stand in the room, be turned and be moved from the first day, as an outline of what it will be.
+- How many parts a kit has is settled when it is bought. What somebody owned before an office had kits stands, and no
+  later price takes anything apart again.
+- The server works all of it out from the ledger, by the order in which the lines came in, as it does with the bar of the
+  next floor ([flight](flight.md)). There is no counter that could be wrong, and nothing to send for a client.
+
+When a part goes in, the room of its owner goes out again, alone (below). A client may let somebody put the parts that
+came since they were last there in by hand. That is a show of the client's own: the server does not wait for it.
 
 ## What changes is sent alone
 
@@ -77,7 +100,7 @@ Only a person of the office may do these, for themselves: agents and guests look
 | action | what |
 |---|---|
 | `{ "type": "buy_home", "size": "container" }` | the first room, or a bigger one. Everything moves along, and what somebody paid for a room before counts: who has one pays only the difference |
-| `{ "type": "buy", "item": "cactus" }` | furniture is bought like everything else in the shop, once |
+| `{ "type": "buy", "item": "cactus" }` | furniture is bought like everything else in the shop, once. What has `parts` comes in a box |
 | `{ "type": "arrange", "home": { "wall", "floor", "readme", "things", "from"? } }` | the whole room as it is now |
 | `{ "type": "star", "person": "bob", "on": true }` | a star for somebody's room, or none any more |
 

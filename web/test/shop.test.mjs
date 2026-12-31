@@ -41,7 +41,7 @@ test('the dice: what is mine costs nothing; who can pay for nothing sees a dream
 
 test('four words at the top, and every thing of the catalogue is under one of them', () => {
   const tabs = [...YAML.matchAll(/^  - \{ id: ([a-z]+), name: ([^,}]+)( \}|, icon)/gm)].map(m => ({ id: m[1], name: m[2].trim() })), catalog = [...YAML.split('\nupgrades:')[0].matchAll(/^  - \{ id: ([\w-]+),(.*)\}/gm)].filter(m => m[2].includes('tab: ')).map(m => ({ id: m[1], tab: /tab: (\w+)/.exec(m[2])[1], slot: /slot: (\w+)/.exec(m[2])?.[1], price: +/price: (\d+)/.exec(m[2])[1], sport: /themes: \[(?!.*office)/.test(m[2]) })).filter(i => !i.sport)
-  const feed = { office: {}, shop: { tabs, catalog, upgrades: [{}] }, collectibles: { cards: [{}] }, rooms: [{}] }, l = tops(feed); assert.deepEqual(l.map(t => t.name), ['Wear', 'Desk', 'Smackers', 'Office']); assert.deepEqual(l.at(-1).l, ['upgrades', 'rooms', 'cards'])
+  const feed = { office: {}, shop: { tabs, catalog, upgrades: [{}] }, collectibles: { cards: [{}] }, rooms: [{}] }, l = tops(feed); assert.deepEqual(l.map(t => t.name), ['Wear', 'Desk', 'For pings', 'Office']); assert.deepEqual(l.at(-1).l, ['upgrades', 'rooms', 'cards'])
   const under = l.slice(0, 3).flatMap(t => t.l).flatMap(q => q.l.map(i => i.id)); assert.equal(under.length, catalog.length); assert.equal(new Set(under).size, catalog.length); assert.ok(catalog.length >= 70, `${catalog.length} things`); for (const q of shelves(feed.shop)) assert.ok(q.l.every((i, k) => !k || i.price >= q.l[k - 1].price), `${q.name}: the cheapest first`)
   // an office may close a part of it, and one may sell only cards
   assert.deepEqual(tops({ ...feed, office: { features: { shop: false } } }).map(t => t.id), ['office']); assert.deepEqual(tops({}), [])

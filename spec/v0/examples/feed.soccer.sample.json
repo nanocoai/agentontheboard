@@ -33,7 +33,7 @@
     "timezone": "Europe/Lisbon",
     "layout": {"ref": "default:soccer_stadium"},
     "features": {"flight": true},
-    "rules": {"flight": {"min": 40, "max": 20000, "countdown_seconds": 12, "gift": 15}}
+    "rules": {"flight": {"min": 40, "max": 20000, "steeper": 10, "countdown_seconds": 12, "gift": 15}}
   },
   "people": [
     {"id": "ana", "kind": "human", "name": "Ana Sample", "avatar": {"cast": "default:bot-mint"}},

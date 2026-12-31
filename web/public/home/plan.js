@@ -22,6 +22,15 @@ export function fork(theirs, { from, to, owns, things }) {
   const kx = min(1, to.wide / from.wide), kz = min(1, to.deep / from.deep), mine = [], gone = new Set(); for (const [id, x, z, turn] of theirs.things) { if (!owns(id)) { gone.add(id); continue } if (mine.length < to.things) mine.push([id, min(to.wide / Q - 1, max(0, round(x * kx))), min(to.deep / Q - 1, max(0, round(z * kz))), turn]) }
   const missing = [...gone].map(id => things.find(t => t.id === id)).filter(Boolean).sort((a, b) => a.price - b.price); return { wall: theirs.wall, floor: theirs.floor, things: mine, missing, cost: missing.reduce((s, t) => s + (t.locked ? 0 : t.price), 0), locked: missing.filter(t => t.locked).length }
 }
+// Where the box stands of a thing that is still being put together (kits.js): at one of its corners, the front right one first, where there is room for it. R: half of its width with
+// its flaps open. In metres
+export function corner(p, others, { wide, deep }, R = 0.5) {
+  const [l, r, b, f] = around(p.thing, p.q[2]), X = p.q[0] * Q, Z = p.q[1] * Q; let best = [X, Z], most = -1e9
+  for (const [x, z] of [[r + R, f * 0.7], [r * 0.6, f + R], [-l * 0.6, f + R], [-l - R, f * 0.7], [r + R, -b * 0.6], [-l - R, -b * 0.6], [0, -b - R]]) {
+    const a = X + x, c = Z + z; let free = min(a - R, wide - R - a, c - R, deep - R - c); for (const o of others) { if (o === p || o.of === p || o.gone || o.over || o.on === 'wall' || o.on === 'flat' || o.at[1] > 0.3) continue; const [ol, or, ob, of] = around(o.thing, o.q?.[2]), [ox, oz] = o.q ? [o.q[0] * Q, o.q[1] * Q] : [o.at[0], o.at[2]]; free = min(free, max(ox - ol - a, a - ox - or, oz - ob - c, c - oz - of) - R * 0.9) }
+    if (free > 0) return [a, c]; if (free > most) { most = free; best = [min(wide - R, max(R, a)), min(deep - R, max(R, c))] }
+  } return best
+}
 export const formOf = p => [p.id, ...p.q]
 // two lists of furniture that become one another: which piece stays (moves), which goes, which is new. pieces: { id, q }, want: [[id, x, z, turn]]
 export function change(pieces, want) {

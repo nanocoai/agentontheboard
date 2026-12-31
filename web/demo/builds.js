@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // What the made-up office of "Walk in" builds, how fast it ships, and the pings: by the rules of the server and in its words
 // (server/src/halls.ts, flight.ts, velocity.ts, pings.ts; test/demo.test.mjs holds the two against each other).
-const { min, round, ceil } = Math, HOUR = 3_600_000, DAY = 24 * HOUR
+import { HOUSE } from './house.js'
+const { min, round, ceil } = Math, HOUR = 3_600_000, DAY = 24 * HOUR, RULES = HOUSE.office.rules.flight
 export const HALLS = [['arcade', 'The Arcade'], ['canteen', 'The Canteen'], ['cinema', 'The Cinema'], ['pool', 'The Pool']]
 /** The three floors to pick from for build n: those that the office has fewest of. */
 export function choicesFor(n, built) {
   const times = id => built.filter(x => x === id).length, out = []; for (let k = min(...HALLS.map(([id]) => times(id))); out.length < 3; k++) { const left = HALLS.filter(([id]) => times(id) === k); for (let i = 0; i < left.length && out.length < 3; i++) out.push(left[((n - 1) * 2 + i) % left.length][0]) } return out
 }
+/** What the next floor takes: a bit more for each one that they have built, up to twice as much. */
+export const steeper = (goal, floors) => floors ? min(RULES.max, round(goal * min(2, 1 + floors * RULES.steeper / 100) / 10) * 10) : goal
 export const hallName = (id, before = []) => { const v = before.filter(x => x === id).length + 1; return (HALLS.find(h => h[0] === id)?.[1] ?? 'A new floor') + (v > 1 ? ` v${v}` : '') }
 // what they had built before the visitor came: [hall, who pressed]. Only one: every hall is something more to load
 export const BUILT = [['pool', 'ada']]

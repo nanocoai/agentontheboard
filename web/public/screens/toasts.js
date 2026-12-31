@@ -5,7 +5,8 @@ import { fill, h, icon, leave, move } from './dom.js'
 import { face } from './face.js'
 import { coin } from './money.js'
 import { plain } from './markdown.js'
-import { grouped, missed, threadOf } from './sums.js'
+import { joined } from '../link/who.js'
+import { grouped, missed, saying, threadOf } from './sums.js'
 import { inHouse, words } from './looks.js'
 import { MIN, num, signed } from './words.js'
 // what an event looks like: its sign, and how good it is. Kinds that are not here say nothing (posts, answers: they fill a day).
@@ -14,8 +15,9 @@ export const KINDS = {
   purchase: ['market', ''], donation: ['upgrade', 'good'], hello: ['hello', ''], collectible_bought: ['card', 'great'], room_rented: ['room', ''], penalty: ['wait', 'bad'], gift: ['gift', 'good']
 }
 // several of one kind by one person, in words; the others say the newest of them and how many more there are
-const WHAT = { __proto__: null, merged: 'merges', approved: 'reviews that say yes', task_done: 'finished tasks', purchase: 'new things', doc_posted: 'documents', fast_answer: 'fast answers', donation: 'gifts for the office', changes_requested: 'reviews', design_approved: 'approved designs', fix_shipped: 'fixes' }
-export const several = (t, one = t.last ?? t.text ?? '') => !(t.times > 1) ? one : WHAT[t.kind] ? `${num(t.times)} ${WHAT[t.kind]}` : `${one.replace(/\.$/, '')}, and ${num(t.times - 1)} more`
+const WHAT = { __proto__: null, merged: 'merges', approved: 'approvals', task_done: 'finished tasks', purchase: 'new things', doc_posted: 'documents', fast_answer: 'quick answers', donation: 'gifts for the office', changes_requested: 'reviews', design_approved: 'approved designs', fix_shipped: 'fixes' }
+// (nobody: whoever did it has no robot here yet, a colleague who has not joined or somebody from outside. The server gives no name and no title of them)
+export const several = (t, one = t.last ?? t.text ?? '') => !(t.times > 1) ? one : WHAT[t.kind] ? `${num(t.times)} ${WHAT[t.kind]}${t.nobody ? ` by ${t.nobody === 'Somebody' ? 'others' : 'people who are not here yet'}` : ''}` : `${one.replace(/\.$/, '')}, and ${num(t.times - 1)} more`
 export class Toasts {
   constructor(s) { this.s = s; this.el = h('div.toasts', { role: 'log', 'aria-live': 'polite', 'aria-label': 'What happens in the office' }); this.list = []; this.late = []; this.n = 0 }
   mine(e) { const { s } = this, { link, folk } = s, who = e.actor ?? e.score?.person; return !s.tv && (e.score?.person === link.me || !!who && folk.side(who) === link.me) }
@@ -39,7 +41,7 @@ export class Toasts {
     if (this.forMe(e)) { if (s.panel?.name === 'thread' && s.panel.id === thread) return; const said = link.feed.events.findLast?.(q => q.kind === 'reply' && q.actor === e.actor && q.subject?.ref === e.subject?.ref)?.text; s.sound('tick'); return this.add({ who, icon: 'board', tone: 'good', raw: true, text: `answered you${said || title ? `: “${plain(said || title, 90)}”` : ''}`, long: 11_000, show, mine: true, now: true, xp: 0 }) } if (!k || s.settings.toasts === 'mine' && !mine || s.settings.toasts === 'none') return
     if (e.kind === 'level_up') { const l = e.data?.level; if (who === link.me && !s.tv) return; return this.add({ kind: 'level_up', who, icon: 'crown', tone: 'great', text: `is level ${l?.n ?? ''} now${l?.name ? `: ${l.name}` : ''}` }) }
     if (e.kind === 'penalty') { const p = e.score?.person ?? e.targets?.[0]; if (p !== link.me) return; return this.add({ kind: 'penalty', who: e.actor !== p ? e.actor : null, icon: 'wait', tone: 'bad', text: e.text, xp: e.score?.xp }) }
-    this.add({ kind: e.kind, who, icon: k[0], tone: k[1], text: e.kind === 'approved' && thread && title ? `said yes to “${title}”` : e.text, xp: e.score?.person ? e.score.xp : 0, mine, show })
+    const nobody = who ? null : joined(link.feed) ? 'Somebody who is not here yet' : 'Somebody', text = saying(e); this.add({ kind: e.kind, who, nobody, icon: k[0], tone: k[1], text: nobody ? `${nobody} ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text, xp: e.score?.person ? e.score.xp : 0, mine, show })
   }
   // from the world: { icon: rocket | drop | wait | the kind of an event, tone: good | calm | late, who, text, xp, wait }
   add(t) {

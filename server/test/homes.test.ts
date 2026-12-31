@@ -11,6 +11,7 @@ import { Actions, type ActionResult } from '../src/actions.ts';
 import { snapshot, delta } from '../src/feed.ts';
 import { loadConfig } from '../src/config.ts';
 import { startServer } from '../src/http.ts';
+import { adminEdit } from '../src/admin.ts';
 import { Office } from '../src/office.ts';
 import { tempConfig } from './helpers.ts';
 import { CATALOG, LIST, homesBlock, withHomes } from '../tools/homes.ts';
@@ -43,9 +44,14 @@ function setup(over: Record<string, unknown> = {}) {
     if (d) assert.deepEqual(specErrors('live', d), []);
     return d;
   };
+  /** Somebody finishes `times` pieces of work (a source states what each one pays: the default rules' claims). */
+  let claims = 0;
+  const work = (person: string, times = 1, at = office.now()): void => {
+    for (let i = 0; i < times; i++) { const id = `claim-${++claims}`; office.ingest('hook', { events: [{ id, kind: 'post', at: new Date(at).toISOString(), actor: `demo:${person}`, data: { claim: 'press', url: id, points: 5 }, subject: { kind: 'doc', ref: id, title: id } }] }); }
+  };
   /** The room of `person` as a page sends it, with something else. */
   const room = (person: string, more: Record<string, unknown> = {}) => { const { wall, floor, readme, things } = read(person).homes[person]; return { home: { wall, floor, readme, things, ...more } }; };
-  return { ...h, act, read, since, room, viewer };
+  return { ...h, act, read, since, room, work, viewer };
 }
 
 test('the catalogue\'s homes are the list of the things that the page can draw (node tools/homes.ts writes them)', () => {
@@ -103,6 +109,99 @@ test('furniture: bought once like everything else, never in the catalogue for a 
   office.cfg.shop.homes.things.find((t) => t.id === 'cactus')!.price = 45;
   office.changed(['scores', 'shop']);
   assert.equal(office.balances().get('bob')!.coins, 105);
+});
+
+test('something big comes in a box: each piece of work puts one part in, one box after the other, and everybody sees it grow', async () => {
+  const { office, clock, act, read, since, room, work } = setup(), kits = () => read('bob').homes.alice.kits;
+  const parts = Object.fromEntries(read('bob').shop.homes.things.map((t: any) => [t.id, t.parts]));
+  assert.deepEqual([parts['box-desk'], parts.cactus, parts.sudo, parts.swing, parts['duck-pool'], parts['cable-throne'], parts.fossil], [undefined, undefined, 3, 4, 8, 15, 20]);
+  await act('alice', 'buy_home', { size: 'container' });
+  work('alice', 3);
+  assert.equal((await act('alice', 'buy', { item: 'cactus' })).ok, true);
+  assert.equal(kits(), undefined, 'something small stands at once');
+  // the box comes, and everybody hears of it; what was done before counts for nothing
+  let cursor = office.cursor();
+  assert.equal((await act('alice', 'buy', { item: 'duck-pool' })).ok, true);
+  assert.deepEqual([since('bob', cursor).patch.homes.alice.kits, kits()], [{ 'duck-pool': [0, 8] }, { 'duck-pool': [0, 8] }]);
+  // it may stand in the room from the first day
+  assert.equal((await act('alice', 'arrange', room('alice', { things: [['duck-pool', 8, 8, 0]] }))).ok, true);
+  // a part goes out as one room; somebody else's work, a gift and a penalty are no part
+  cursor = office.cursor();
+  work('alice');
+  const d = since('bob', cursor);
+  assert.deepEqual([Object.keys(d.patch.homes), d.patch.homes.alice.kits, d.replace.homes], [['alice'], { 'duck-pool': [1, 8] }, undefined]);
+  work('bob', 2);
+  office.store.appendLedger({ id: 'p1', person: 'alice', at: AT, rule: 'wait_penalty', kind: 'penalty', xp: -6, coins: 0, group_key: 'w' });
+  office.store.appendLedger({ id: 'g1', person: 'alice', at: AT, rule: 'weekly', kind: 'gift', xp: 0, coins: 50, text: 'Friday coins' });
+  cursor = office.cursor();
+  office.changed(['scores']);
+  assert.deepEqual([since('bob', cursor).patch, kits()], [undefined, { 'duck-pool': [1, 8] }]);
+  // an agent works for its owner, and what is scored late counts when it is scored
+  work('alice/bot');
+  clock.add(3_600_000);
+  work('alice', 1, office.now() - 24 * 3_600_000);
+  assert.deepEqual(kits(), { 'duck-pool': [3, 8] });
+  // a second box waits for the first one
+  assert.equal((await act('alice', 'buy', { item: 'swing' })).ok, true);
+  work('alice', 4);
+  assert.deepEqual(kits(), { 'duck-pool': [7, 8], swing: [0, 4] });
+  work('alice', 2);
+  assert.deepEqual(kits(), { swing: [1, 4] }, 'the pool stands, and the next part is one for the swing');
+  work('alice', 9);
+  assert.equal(kits(), undefined);
+  // what was left over is no part for what comes later
+  assert.equal((await act('alice', 'buy', { item: 'sudo' })).ok, true);
+  assert.deepEqual(kits(), { sudo: [0, 3] });
+});
+
+test('what stands is never taken apart: what they had before there were kits, another price, other rules, and a restart', async () => {
+  const t = setup({ opening: { at: '2026-12-01T00:00:00Z', balances: { alice: { xp: 900, owned: ['gong'] } } }, rules: { kits: { coins_per_part: 0 } } }), { act, read, work } = t, over = { opening: { at: '2026-12-01T00:00:00Z', balances: { alice: { xp: 900, owned: ['gong'] } } } };
+  const kits = () => read('bob').homes.alice.kits, parts = (id: string) => read('bob').shop.homes.things.find((x: any) => x.id === id).parts;
+  await act('alice', 'buy_home', { size: 'container' });
+  await act('alice', 'buy', { item: 'swing' });
+  assert.deepEqual([parts('swing'), kits()], [undefined, undefined], 'an office may have no kits at all');
+  update(t, over);
+  assert.deepEqual([parts('swing'), kits()], [4, undefined], 'they had the swing and the gong before');
+  await act('alice', 'buy', { item: 'duck-xl' });
+  work('alice', 2);
+  assert.deepEqual(kits(), { 'duck-xl': [2, 4] });
+  // the price of today is for who buys today
+  update(t, { ...over, shop: { prices: { 'duck-xl': 400 } }, rules: { kits: { coins_per_part: 20, most: 30 } } });
+  assert.deepEqual([parts('duck-xl'), kits()], [20, { 'duck-xl': [2, 4] }]);
+  t.office.close();
+  const again = new Office(loadConfig(t.file), { clock: t.clock, dataDir: join(dirname(t.file), 'data') });
+  assert.deepEqual(again.homes.kits.of('alice'), { 'duck-xl': [2, 4] }, 'the ledger has it all');
+  // no kits any more: all of it stands
+  again.cfg.rules.kits.coins_per_part = 0; again.cfg.hash = 'other';
+  assert.equal(again.homes.kits.of('alice'), undefined);
+  again.close();
+});
+
+test('a purchase that is undone leaves no box, and what the shop has no more takes no part', async () => {
+  const t = setup(), { office, act, read, work } = t, S = office.store, kits = () => read('bob').homes.alice.kits;
+  await act('alice', 'buy_home', { size: 'container' });
+  assert.equal(kits(), undefined);
+  assert.throws(() => S.tx(() => {
+    S.appendLedger({ id: 'spend:buy:alice:swing', person: 'alice', at: AT, rule: 'buy', kind: 'spend', xp: 0, coins: -140, text: 'Bought', group_key: null, meta: { item: 'swing', parts: 4 } });
+    office.changed(['scores']);
+    assert.deepEqual(office.homes.kits.of('alice'), { swing: [0, 4] });
+    throw new Error('undone');
+  }), /undone/);
+  assert.equal(kits(), undefined);
+  for (const item of ['swing', 'sudo']) assert.equal((await act('alice', 'buy', { item })).ok, true);
+  update(t, { shop: { remove: ['swing'] } });
+  work('alice');
+  assert.deepEqual(kits(), { sudo: [1, 3] });
+});
+
+test('the rules of the kits: whole numbers within their limits, on the admin page too', () => {
+  const { office } = setup(), edit = (path: string, value: number) => adminEdit(office, 'rule', { path: `kits.${path}`, value });
+  assert.match(String(edit('most', 2)), /kits\.least is at most rules\.kits\.most/);
+  assert.match(String(edit('from', 0)), /from 1 to 100000/);
+  assert.match(String(edit('coins_per_part', 2.5)), /whole number/);
+  assert.equal(edit('coins_per_part', 100), null);
+  assert.equal(office.homes.kits.parts(office.homes.thing('fossil')!), 9);
+  for (const kits of [{ least: 0 }, { least: 9, most: 8 }, { from: '100' }, null]) assert.throws(() => testOffice({ rules: { kits } }), /rules\.kits/, JSON.stringify(kits));
 });
 
 test('the whole room as it is now: what may stand where, and what may not', async () => {
@@ -279,7 +378,13 @@ test('a large office: a room is a few hundred bytes, a change is one room, and t
     const big = H.sizes[i % 10 ? 0 : 1];
     office.homes.move(p.id, big, office.now());
     S.run('UPDATE homes SET things = ? WHERE person = ?', JSON.stringify(things(big.things)), p.id);
+    // and half of them put something together
+    const line = (id: string, more: object) => S.appendLedger({ id, person: p.id, at: AT, rule: 'merge', kind: 'earn', xp: 5, coins: 0, group_key: null, ...more });
+    if (i % 2) line(`spend:buy:${p.id}:fossil`, { rule: 'buy', kind: 'spend', xp: 0, coins: -900, meta: { item: 'fossil', parts: 20 } });
+    for (let k = 0; k < 6; k++) line(`work:${p.id}:${k}`, {});
   }));
+  // (their lines are read once: with the first feed, or here)
+  assert.deepEqual([office.homes.kits.of('p7'), office.homes.kits.of('p8')], [{ fossil: [6, 20] }, undefined]);
   const all = S.all.bind(S), get = S.get.bind(S);
   let asked = 0;
   S.all = ((sql: string, ...v: never[]) => { asked++; return all(sql, ...v); }) as typeof S.all;
@@ -287,7 +392,7 @@ test('a large office: a room is a few hundred bytes, a change is one room, and t
   const rooms = office.homes.doc(viewer('p1'));
   S.all = all; S.get = get;
   assert.deepEqual([Object.keys(rooms).length, asked], [1500, 4]);
-  assert.ok(size(rooms.p1) < 850, `${size(rooms.p1)} bytes for a full container`);
+  assert.ok(size(rooms.p1) < 880, `${size(rooms.p1)} bytes for a full container`);
   assert.ok(size(rooms.p0) < 1900, `${size(rooms.p0)} bytes for a full monolith`);
   assert.ok(size(rooms) < 1500 * 1000, `${size(rooms)} bytes for all`);
   // somebody moves a chair (the bar for the next floor is set before: the first feed of an office does that)
@@ -298,6 +403,13 @@ test('a large office: a room is a few hundred bytes, a change is one room, and t
   const d = since('p2', cursor);
   assert.deepEqual([d.replace, Object.keys(d.patch.homes)], [undefined, ['p7']]);
   assert.ok(size(d) < 1000, `${size(d)} bytes for one change`);
+  // somebody finishes something: one room goes out, and nobody else's lines are read for it
+  S.appendLedger({ id: 'work:p7:last', person: 'p7', at: AT, rule: 'merge', kind: 'earn', xp: 5, coins: 0, group_key: null });
+  const people7: unknown[] = [];
+  S.all = ((sql: string, ...v: never[]) => { if (/FROM ledger WHERE (id|person)/.test(sql)) people7.push(v.find((x) => /^p\d+$/.test(String(x)))); return all(sql, ...v); }) as typeof S.all;
+  assert.deepEqual([office.homes.kits.moved(), people7], [['p7'], ['p7', 'p7']]);
+  S.all = all;
+  assert.deepEqual([office.homes.kits.of('p7'), office.homes.kits.moved()], [{ fossil: [7, 20] }, []]);
 });
 
 test('a store from before there were rooms and looks opens, and has them', async () => {

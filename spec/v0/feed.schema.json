@@ -401,10 +401,11 @@
             },
             "flight": {
               "type": "object",
-              "description": "The flight's numbers (docs/flight.md), where office.features.flight is true: the goal's limits in litres, the seconds from the press to the lift-off, and the coins for everybody aboard.",
+              "description": "The flight's numbers (docs/flight.md), where office.features.flight is true: the goal's limits in litres, how many percent more work each floor of an office makes the next one, the seconds from the press to the lift-off, and the coins for everybody aboard.",
               "properties": {
                 "min": { "type": "integer", "minimum": 1 },
                 "max": { "type": "integer", "minimum": 1 },
+                "steeper": { "type": "integer", "minimum": 0 },
                 "countdown_seconds": { "type": "integer", "minimum": 1 },
                 "gift": { "type": "integer", "minimum": 0 }
               }
@@ -882,7 +883,8 @@
                   "group": { "type": "string", "description": "Where a client lists it: desks, seats, tables, coffee, light, plants, fun, walls or legacy." },
                   "big": { "type": "array", "prefixItems": [{ "type": "integer", "minimum": 1 }, { "type": "integer", "minimum": 1 }], "minItems": 2, "maxItems": 2, "description": "[wide, deep] in quarter metres, at turn 0." },
                   "on": { "enum": ["wall", "flat", "small"], "description": "wall: it hangs on a wall. flat: other things stand on it. small: it stands on whatever is below it. Absent: on the floor." },
-                  "free": { "type": "boolean", "description": "Everybody owns it." }
+                  "free": { "type": "boolean", "description": "Everybody owns it." },
+                  "parts": { "type": "integer", "minimum": 1, "description": "It comes in a box, in so many parts: each piece of work that its owner finishes after they bought it puts one in. Absent: it stands at once." }
                 }
               }
             }
@@ -951,6 +953,16 @@
             "prefixItems": [{ "type": "string" }, { "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 0, "maximum": 7 }],
             "minItems": 4,
             "maxItems": 4
+          }
+        },
+        "kits": {
+          "type": "object",
+          "description": "What they still put together, by thing: [parts that are in, parts it has]. What is not here stands. It may name a thing that does not stand in the room yet.",
+          "additionalProperties": {
+            "type": "array",
+            "prefixItems": [{ "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 1 }],
+            "minItems": 2,
+            "maxItems": 2
           }
         },
         "stars": { "type": "integer", "minimum": 0 },

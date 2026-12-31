@@ -16,9 +16,9 @@ registerHooks({
 })
 // (a page without anything: a pen that draws nothing, a worker that never answers, a renderer that says yes)
 const pen = () => new Proxy(() => {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : pen(), apply: () => pen(), set: () => true }), told = []
-Object.assign(globalThis, { location: { search: '?tier=desk', href: 'http://localhost/' }, self: globalThis, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {} }), document: { createElement: () => ({ getContext: pen }), body: { dataset: {} } }, fetch: async u => new Response(readFileSync(u)), createImageBitmap: async () => ({ width: 8, height: 8 }), Worker: class { postMessage(m) { told.push(m) } terminate() {} } })
+Object.assign(globalThis, { location: { search: '?tier=desk', href: 'http://localhost/' }, self: globalThis, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, matchMedia: () => ({ matches: false, addEventListener() {} }), document: { createElement: () => ({ getContext: pen }), body: { dataset: {} }, documentElement: { classList: { contains: () => false } } }, fetch: async u => new Response(readFileSync(u)), createImageBitmap: async () => ({ width: 8, height: 8 }), Worker: class { postMessage(m) { told.push(m) } terminate() {} } })
 const renderer = new Proxy({ backend: { isWebGPUBackend: true }, coordinateSystem: 2001, xr: {}, library: {}, _pipelines: { caches: new Map() }, hasInitialized: () => true, getClearColor: c => c, getSize: v => v.set(1280, 800), getDrawingBufferSize: v => v.set(1280, 800) }, { get: (o, k) => o[k] ?? (() => null), set: (o, k, v) => { o[k] = v; return true } })
-const T = await import('three/webgpu'), { Room } = await import('../public/home/room.js'), { Outfits } = await import('../public/office/outfits.js'), { CAST: [ONE] } = await import('../public/office/crowd.js')
+const T = await import('three/webgpu'), { Room } = await import('../public/home/room.js'), { Kits } = await import('../public/home/kits.js'), { Outfits } = await import('../public/office/outfits.js'), { CAST: [ONE] } = await import('../public/office/crowd.js')
 
 test('whatever a room asked the graphics card for, it gives back when one leaves', async () => {
   const stage = { picture: { renderer }, link: { feed: { shop: HOUSE.shop } } }, visit = async who => { const home = HOMES[who], room = new Room(stage, home.size); await room.load(home.things.map(t => t[0])); room.setHour('evening'); await room.set(home); room.pictures(); room.ball(); room.ball(); for (let i = 0; i < 6; i++) room.bring('cone', [i, i, 0]); room.free() }
@@ -26,6 +26,20 @@ test('whatever a room asked the graphics card for, it gives back when one leaves
   for (const who of ['ben', 'eve']) await visit(who); made = []; for (const who of ['cleo', 'ada', 'eve']) await visit(who); const all = made; made = null
   const is = { paints: o => o.isMaterial, shapes: o => o.isBufferGeometry, pictures: o => o.isTexture && (o.image || o.renderTarget), targets: o => o.isRenderTarget }
   for (const [what, of] of Object.entries(is)) { const l = all.filter(of), left = l.filter(o => !back.has(o) && !back.has(o.renderTarget)); assert.ok(l.length > 12, `${l.length} ${what}: does it still look at them?`); assert.deepEqual(left.map(o => `${o.type} ${o.name}`), [], `${left.length} of ${l.length} ${what} stay`) }
+})
+
+test('a room in which things are still being put together: each has its box, a finished one loses it, and all of it is given back, too', async () => {
+  const stage = { picture: { renderer }, link: { feed: { shop: HOUSE.shop } } }, visit = async then => {
+    const home = HOMES.ada, state = { kits: { tree: [3, 7], mainframe: [0, 12], board: [2, 4], fireplace: [4, 7] } }, room = new Room(stage, home.size), homes = { room, mine: false, person: 'ada', homeOf: () => state }, kits = room.kits = new Kits(homes)
+    await room.load([...home.things.map(t => t[0]), 'kit-box']); kits.ready(); room.setHour('day'); await room.set(home); room.pictures(); then?.({ room, kits, state }); room.free()
+  }
+  await visit(({ room, kits, state }) => {
+    const { all, beside } = room.many, of = id => all.filter(p => p.id === id), run = s => { for (let i = 0; i < s * 20; i++) room.play.update(0.05) }; assert.deepEqual(beside.map(b => b.of.id).sort(), ['board', 'fireplace', 'mainframe', 'tree'], 'one box for each kind, also where there are two of it')
+    for (const p of all) assert.equal(!!p.kit, p.id in state.kits, p.id); const [tree] = of('tree'), { lo, hi } = tree.thing; assert.ok(Math.abs(tree.kit.cut - (lo[1] + (hi[1] - lo[1]) * 3 / 7)) < 1e-6, 'so high it stands'); for (const p of of('mainframe')) assert.ok(p.kit.cut < p.thing.lo[1], 'nothing of it yet')
+    state.kits = { ...state.kits, tree: [4, 7] }; delete state.kits.fireplace; kits.look(); run(3); assert.ok(Math.abs(tree.kit.cut - (lo[1] + (hi[1] - lo[1]) * 4 / 7)) < 1e-6, 'one part higher'); assert.equal(of('fireplace')[0].kit, null, 'it stands'); assert.ok(!beside.some(b => !b.over && b.of.id === 'fireplace'))
+  })
+  made = []; for (let i = 0; i < 2; i++) await visit(); const all = made; made = null
+  for (const [what, of] of [['paints', o => o.isMaterial], ['shapes', o => o.isBufferGeometry], ['pictures', o => o.isTexture && (o.image || o.renderTarget)]]) { const l = all.filter(of), left = l.filter(o => !back.has(o) && !back.has(o.renderTarget)); assert.ok(l.length > 12, `${l.length} ${what}`); assert.deepEqual(left.map(o => `${o.type} ${o.name}`), [], `${left.length} of ${l.length} ${what} stay`) }
 })
 
 test('a suit that everybody goes on asking for while it is sewn is not sewn again', () => {

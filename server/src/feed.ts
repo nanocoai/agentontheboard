@@ -362,7 +362,7 @@ function shopDoc(ctx: FeedCtx): Doc {
   // the furniture of a room of one's own is not in the catalogue: an app from before it would offer what it cannot show
   const H = cfg.shop.homes, homes = o.homes.on() ? {
     sizes: H.sizes, walls: H.walls, floors: H.floors, paid: (me && o.homes.paid(me)) || undefined,
-    things: H.things.filter((t) => !t.hidden).map((t) => clean({ ...onSale(t, ROOM), about: t.about, group: t.group, big: t.big, on: t.on, free: t.free || undefined })),
+    things: H.things.filter((t) => !t.hidden).map((t) => clean({ ...onSale(t, ROOM), about: t.about, group: t.group, big: t.big, on: t.on, free: t.free || undefined, parts: o.homes.kits.parts(t) || undefined })),
   } : undefined;
   const inventory: Doc = {};
   const worn = new Map<string, Record<string, string>>();

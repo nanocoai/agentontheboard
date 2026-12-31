@@ -17,8 +17,8 @@ export class News extends Panel {
   title = 'What’s new'; sign = 'news'; most = 4; error = ''; since = this.s.settings.seen('news') ?? this.link.now - 2 * DAY
   constructor(s, data) { super(s, data); this.d = s.drafts.idea ??= { kind: 'feature', text: '' } }
   focus() { return null } get all() { return this.link.feed.whats_new ?? [] }
-  open() { this.look() } look() { const last = Math.max(0, ...this.all.map(at)); if (last && last !== this.s.settings.seen('news')) this.s.settings.see('news', last) }
-  drawn() { this.look() }
+  open() { this.saw() } saw() { const last = Math.max(0, ...this.all.map(at)); if (last && last !== this.s.settings.seen('news')) this.s.settings.see('news', last) }
+  drawn() { this.saw() }
   draw() {
     const { all } = this, l = PARTS.map(([kind, name, sign]) => ({ kind, name, sign, l: sorted(all, kind) })).filter(p => p.l.length), more = l.reduce((n, p) => n + Math.max(0, p.l.length - 4), 0)
     if (!l.length) return [h('div.empty', { key: 'none' }, icon('news'), h('b', 'Nothing here yet'), h('span', 'The people who build this office write down every change here.', this.can ? ' Tell them what you would like.' : ''))]

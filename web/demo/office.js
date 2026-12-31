@@ -8,8 +8,9 @@
 //
 // The story of a visit (story()): the bar for the next floor is nearly full, and a colleague waits at the visitor's desk with a
 // question. The answer earns the first points, the colleague's work brings the last ones, and the button lights up. After that
-// the office goes on by itself (life()): somebody finishes something every few seconds, buys a hat, or asks.
-import { BUILT, EVERY, choicesFor, hallName, velocityOf, worldOf } from './builds.js'
+// the office goes on by itself (life()): somebody finishes something every few seconds, buys a hat, or asks. And whoever buys big
+// furniture puts it together (hurry()): what takes days in an office of one's own takes a minute here.
+import { BUILT, EVERY, choicesFor, hallName, steeper, velocityOf, worldOf } from './builds.js'
 import { HOUSE } from './house.js'
 import { ASKS, FOLK, MINE, NEWS, TEAMS, WORK } from './folk.js'
 import { HOMES, arranged, moved, moving } from './homes.js'
@@ -29,7 +30,7 @@ const ROOMS = HOUSE.shop.homes, RULES = HOUSE.office.rules, PAYS = Object.fromEn
 const SAYS = {
   merged: (w, n) => [{ kind: 'pull_request', ref: `${w.at}#${n}`, title: w.title }, `Merged ${w.title}`], approved: (w, n) => [{ kind: 'pull_request', ref: `${w.at}#${n}`, title: w.title }, `Approved ${w.title}`],
   changes_requested: (w, n) => [{ kind: 'pull_request', ref: `${w.at}#${n}`, title: w.title }, `Asked for changes on ${w.title}`], task_done: (w, n) => [{ kind: 'task', ref: `task-${n}`, title: w.title }, `Completed task: ${w.title}`],
-  doc_posted: (w, n) => [{ kind: 'doc', ref: `docs/${n}`, title: `Plan: ${w.title}` }, `Wrote the plan for ${w.title}`], design_approved: (w, n) => [{ kind: 'design', ref: `design-${n}`, title: `Design: ${w.title}` }, `Approved the design of ${w.title}`],
+  doc_posted: (w, n) => [{ kind: 'doc', ref: `docs/${n}`, title: `Plan: ${w.title}` }, `Wrote the plan for ${w.title}`], design_approved: (w, n) => [{ kind: 'design', ref: `design-${n}`, title: w.title }, `Design approved: ${w.title}`],
   fast_answer: (w, n) => [{ kind: 'thread', ref: `t-${n}`, title: w.title }, `Answered in ${w.minutes ?? 1 + n % 9} min`], fix_shipped: (w, n) => [{ kind: 'pull_request', ref: `${w.at}#${n}`, title: w.title }, `Shipped the fix for ${w.title}`]
 }
 // what an office begins with: its name, its floors, its people. These are made up; repo-office.js takes them from a public repository
@@ -38,7 +39,7 @@ export class Office {
   // now, later, seed: for tests, which hold the clock themselves. calm: the past and the rules, but no story and no life
   // house: which look the visitor sees, for the news: what they tell has to be there. countdown: its seconds, for a page that has less time
   constructor({ now = () => Date.now(), later = (s, f) => setTimeout(f, s * SEC), seed = 11, calm = false, house = false, countdown = RULES.flight.countdown_seconds, world = MADE_UP } = {}) {
-    Object.assign(this, { now, later, calm, countdown, world, turn: 1, n: 200, lines: new Set(), begun: false, asked: 0 }); this.dice = luck(seed); const t = now()
+    Object.assign(this, { now, later, calm, countdown, world, turn: 1, n: 200, lines: new Set(), begun: false, asked: 0, kits: [] /* what the visitor still puts together, as in server/src/kits.ts: [thing, parts in it, parts it has] */, things: world.whole ? ROOMS.things.map(({ parts, ...t }) => t) : ROOMS.things }); this.dice = luck(seed); const t = now()
     this.people = world.folk.map(p => ({ ...p, worn: { ...p.worn }, owned: [...new Set([...Object.values(p.worn ?? {}), ...(p.shown ?? []), ...(p.owned ?? [])])], shown: [...(p.shown ?? [])], books: { xp: 0, coins: p.coins ?? 0, gifts: 0, spent: 0, week: 0, lines: [] } })); this.by = new Map(this.people.map(p => [p.id, p]))
     this.events = []; this.waits = []; this.claps = 13; this.news = world.news.map(({ days, house: own, ...n }) => ({ ...n, ...(house && own), at: iso(t - days * DAY) })); this.upgrades = copy(HOUSE.shop.upgrades).map(u => ({ ...u, funded: 0, donors: {} })); this.cards = copy(HOUSE.collectibles.cards)
     // the rooms of their own: what stands in one has been bought, with what they had earned before
@@ -75,7 +76,7 @@ export class Office {
   // somebody did something: its event, its points and its litres
   did(kind, id, { at = this.now(), work = this.work(), to, free = false, rule = PAYS[kind]?.id } = {}) {
     const p = this.by.get(id), pays = PAYS[kind], xp = free ? 0 : pays?.xp ?? 0, payee = this.by.get(p.owner ?? id), n = ++this.n, [subject, text] = work.says ?? SAYS[kind](work, n), e = { id: `e${n}`, at: iso(at), kind, actor: id, ...(to && { targets: [to] }), subject, text, source: 'demo', visibility: 'public', ...(xp && { score: { person: payee.id, xp, rule } }) }
-    if (xp) { payee.books.xp += xp; payee.books.coins += xp; if (at > this.now() - 7 * DAY) payee.books.week += xp; payee.books.lines.unshift({ at: e.at, rule, xp, text: payee === p ? text : `${p.name}: ${text}`, event: e.id }); if (this.flight) { this.flight.fuel += xp; this.flight.by[payee.id] = (this.flight.by[payee.id] ?? 0) + xp } }
+    if (xp) { payee.books.xp += xp; payee.books.coins += xp; if (at > this.now() - 7 * DAY) payee.books.week += xp; payee.books.lines.unshift({ at: e.at, rule, xp, text: payee === p ? text : `${p.name}: ${text}`, event: e.id }); if (this.flight) { this.flight.fuel += xp; this.flight.by[payee.id] = (this.flight.by[payee.id] ?? 0) + xp } const [kit] = this.kits; if (kit && payee.id === ME && ++kit[1] >= kit[2]) this.kits.shift() }
     this.keep(e); return e
   }
   // a page may stay open for days: what nobody sees any more goes
@@ -95,8 +96,8 @@ export class Office {
     presence: () => Object.fromEntries(this.people.map(p => [p.id, { state: p.id === ME ? 'working' : p.state, since: iso(this.first - 40 * MIN), last_active_at: iso(p.last ?? (p.state === 'offline' ? this.first - 9 * HOUR : this.now() - 2 * MIN)), ...(p.state === 'working' && p.doing && { task: { title: p.doing }, activity: p.doing }) }])),
     scores: () => Object.fromEntries(this.people.filter(p => !p.owner).map(p => { const { xp, coins, gifts, spent, week, lines, asks = [] } = p.books; return [p.id, { xp, coins, level: this.level(xp), earned: xp, penalties: 0, gifts, spent, week, history: lines.slice(0, 50), ...(p.id === ME && { not_paid: [], asks: asks.slice(-5), asks_left: max(0, 5 - asks.length) }) }] })),
     team: () => { const day = k => iso(this.now() - k * DAY).slice(0, 10), week = this.events.filter(e => Date.parse(e.at) > this.now() - 7 * DAY), count = (l, ...k) => l.filter(e => k.includes(e.kind)).length, sum = this.people.reduce((a, p) => a + p.books.week, 0), L = RULES.office_levels; let n = 0; while (L[n + 1] && sum >= L[n + 1].score) n++; return { window_seconds: 604800, totals: { messages: week.length, approvals: count(week, 'approved'), merges: count(week, 'merged'), asks: 9, median_first_answer_seconds: 540, people: this.crew().length }, daily: [6, 5, 4, 3, 2, 1, 0].map(day).map(date => { const l = week.filter(e => e.at.startsWith(date)); return { date, messages: l.length, approvals: count(l, 'approved'), merges: count(l, 'merged'), asks: 0 } }), office_level: { n: n + 1, name: L[n].name, score: sum }, velocity: this.speed } },
-    shop: () => ({ ...HOUSE.shop, catalog: sale(HOUSE.shop.catalog, this.mine), homes: { ...ROOMS, things: sale(ROOMS.things, this.mine) }, inventory: Object.fromEntries(this.people.filter(p => !p.owner).map(p => [p.id, { owned: p.owned, worn: p.worn, shown: p.shown }])), upgrades: this.upgrades }), rooms: () => HOUSE.rooms, collectibles: () => ({ ...HOUSE.collectibles, cards: this.cards }),
-    homes: () => Object.fromEntries(Object.entries(this.homes).map(([id, h]) => [id, { ...h, forks: h.forks + Object.values(this.homes).filter(o => o.from === id).length }])),
+    shop: () => ({ ...HOUSE.shop, catalog: sale(HOUSE.shop.catalog, this.mine), homes: { ...ROOMS, things: sale(this.things, this.mine) }, inventory: Object.fromEntries(this.people.filter(p => !p.owner).map(p => [p.id, { owned: p.owned, worn: p.worn, shown: p.shown }])), upgrades: this.upgrades }), rooms: () => HOUSE.rooms, collectibles: () => ({ ...HOUSE.collectibles, cards: this.cards }),
+    homes: () => Object.fromEntries(Object.entries(this.homes).map(([id, h]) => [id, { ...h, forks: h.forks + Object.values(this.homes).filter(o => o.from === id).length, ...(id === ME && this.kits.length && { kits: Object.fromEntries(this.kits.map(([thing, ...n]) => [thing, n])) }) }])),
     whats_new: () => this.news, live: () => ({ watchers: [], shoppers: [], claps: this.claps }),
     flight: () => { const { next, ...f } = this.flight; return { ...f, ready: f.fuel >= f.goal, next: next && { id: next.id, number: next.number, at: next.at, left_ms: max(0, Date.parse(next.at) - this.now()), by: next.by, hall: next.hall }, choices: choicesFor(f.number, this.halls), built: this.built } }
   }
@@ -128,15 +129,15 @@ export class Office {
   // these parts are new: whoever has the tower open hears it
   tell(parts, ...events) { this.turn++; const m = copy({ t: 'feed', cursor: this.cursor, replace: Object.fromEntries(parts.map(k => [k, this.parts[k]()])), events: events.filter(Boolean) }); for (const l of [...this.lines]) l.tell(m) }
   // somebody finished something, now
-  done(kind, id, more) { const e = this.did(kind, id, more), p = this.by.get(id); if (p.state !== 'working' && id !== ME) p.state = 'working'; this.tell(['scores', 'flight', 'team', 'presence'], e); return e }
+  done(kind, id, more) { const e = this.did(kind, id, more), p = this.by.get(id); if (p.state !== 'working' && id !== ME) p.state = 'working'; this.tell(['scores', 'flight', 'team', 'presence', ...(p.owner ?? id) === ME ? ['homes'] : []], e); return e }
   // ---- what the visitor does
   act({ id, type, ...r }) {
     const base = { spec: 'agent-office-feed/0.1', id }; try { const [parts = [], ...events] = this.does[type]?.(r, id) ?? no('invalid', 'Unknown action.'); if (parts.length || events.length) queueMicrotask(() => this.tell(parts, ...events)); return { ...base, ok: true, coins: this.by.get(ME).books.coins } } catch (e) { if (!(e instanceof No)) throw e; return { ...base, ok: false, error: { code: e.code, message: e.message } } }
   }
   item(id) { return HOUSE.shop.catalog.find(i => i.id === id) ?? no('not_found', 'There is no such item.') }
   buys(who, id) {
-    const p = this.by.get(who), thing = ROOMS.things.find(t => t.id === id), it = thing ?? this.item(id); if (!it.price || p.owned.includes(id)) no('already_owned', 'You already have this.'); if ((it.level_min ?? 1) > this.level(p.books.xp).n) no('level_too_low', `You need level ${it.level_min}.`)
-    this.spend(who, it.price, `Bought ${it.name}`, 'buy'); p.owned.push(id); if (thing) return [['shop', 'scores']]; if (wornAt(it) && (it.auto_wear || !p.worn[it.slot])) p.worn[it.slot] = id; return [['shop', 'scores', 'people'], this.said('purchase', who, `${p.name} bought ${it.name}`, { subject: { kind: 'other', ref: id, title: it.name } })]
+    const p = this.by.get(who), thing = this.things.find(t => t.id === id), it = thing ?? this.item(id); if (!it.price || p.owned.includes(id)) no('already_owned', 'You already have this.'); if ((it.level_min ?? 1) > this.level(p.books.xp).n) no('level_too_low', `You need level ${it.level_min}.`)
+    this.spend(who, it.price, `Bought ${it.name}`, 'buy'); p.owned.push(id); if (thing) { if (thing.parts && who === ME) { this.kits.push([id, 0, thing.parts]); this.hurry() } return [['shop', 'scores', 'homes']] } if (wornAt(it) && (it.auto_wear || !p.worn[it.slot])) p.worn[it.slot] = id; return [['shop', 'scores', 'people'], this.said('purchase', who, `${p.name} bought ${it.name}`, { subject: { kind: 'other', ref: id, title: it.name } })]
   }
   does = {
     buy: r => this.buys(ME, r.item), wear: r => { const p = this.by.get(ME), it = this.item(r.item); if (!wornAt(it)) no('invalid', 'This item is not worn.'); if (it.price && !p.owned.includes(it.id)) no('forbidden', 'You do not own this item.'); p.worn[it.slot] = it.id; return [['shop', 'people']] }, unwear: r => { delete this.by.get(ME).worn[r.slot]; return [['shop', 'people']] },
@@ -157,7 +158,7 @@ export class Office {
     clap: () => { this.claps++; return [['live']] },
     request: (r, id) => { const text = String(r.text ?? '').trim(); if (!text || text.length > 280) no('invalid', 'Write 1 to 280 characters.'); this.news.unshift({ id: `req:${id}`, at: iso(this.now()), kind: 'request', title: text.slice(0, 120), body: text, by: 'You', state: 'open', mine: true }); return [['whats_new']] },
     ask_why: (r, id) => { const { books } = this.by.get(ME), question = String(r.text ?? '').replace(/\s+/g, ' ').trim(), at = iso(this.now()); if (!question || question.length > 300) no('invalid', 'Write 1 to 300 characters.'); books.asks ??= []; if (books.asks.length >= 5) no('rate_limited', 'You can ask 5 questions a day. Ask again tomorrow.'); const l = books.lines.find(l => l.xp > 0); books.asks.push({ id: `wy:${id}`, at, question, state: 'answered', answered_at: at, answer: `Points come from finished work: ${RULES.earn.filter(r => r.xp).slice(0, 4).map(r => `${r.id.replace(/_/g, ' ')} +${r.xp}`).join(', ')}.${l ? ` Your newest line is "${l.text}", +${l.xp}.` : ''} Being online earns nothing.` }); return [['scores']] },
-    reply: r => { const w = this.waits.find(w => w.id === r.wait && w.to.includes(ME)) ?? no('not_found', 'This ask is closed or unknown.'); this.waits = this.waits.filter(q => q !== w); const e = this.did('fast_answer', ME, { to: w.from, work: { title: w.subject.title, minutes: max(1, round((this.now() - Date.parse(w.since)) / MIN)) } }); this.later(0.1, () => w.then?.(r.choice === 'yes' ? 'yes' : r.choice === 'no' ? 'no' : 'message')); return [['waits', 'scores', 'flight'], e] },
+    reply: r => { const w = this.waits.find(w => w.id === r.wait && w.to.includes(ME)) ?? no('not_found', 'This ask is closed or unknown.'); this.waits = this.waits.filter(q => q !== w); const e = this.did('fast_answer', ME, { to: w.from, work: { title: w.subject.title, minutes: max(1, round((this.now() - Date.parse(w.since)) / MIN)) } }); this.later(0.1, () => w.then?.(r.choice === 'yes' ? 'yes' : r.choice === 'no' ? 'no' : 'message')); return [['waits', 'scores', 'flight', 'homes'], e] },
     launch: r => {
       const f = this.flight, all = choicesFor(f.number, this.halls); if (f.next) return []; if (f.fuel < f.goal) no('locked', `Not enough points to build yet: ${f.fuel} of ${f.goal}.`); if (r.hall !== undefined && !all.includes(r.hall)) no('invalid', `Pick one of these: ${all.map(h => hallName(h, this.halls)).join(', ')}.`)
       const at = ceil(this.now() / SEC) * SEC + this.countdown * SEC; f.next = { id: `flight-${f.number}`, number: f.number, at: iso(at), by: ME, crew: this.crew(), hall: r.hall ?? all[0] }; this.later((at - this.now()) / SEC, () => this.takeOff()); return [['flight']]
@@ -182,7 +183,9 @@ export class Office {
     this.tell(['flight', 'scores', 'team'], this.said('launched', next.by, `You started build ${next.number}: ${what}. It passed.`, { subject: { kind: 'other', ref: next.id, title: `Build ${next.number}: ${what}` } }))
   }
   // what the build after this one takes. (In the story it is small: whoever stays sees a second one)
-  get then() { return 90 }
+  get then() { return steeper(90, this.built.length) }
+  // The visitor has something to put together: until it stands, their agents finish something every few seconds
+  hurry() { if (this.calm || this.hurries) return; this.hurries = true; const mine = this.people.filter(p => p.owner === ME), next = s => this.later(s, () => { if (!this.kits.length || !mine.length) { this.hurries = false; return } this.done(this.kind(), mine[floor(this.dice() * mine.length)].id); next(4.4 + this.dice() * 2) }); next(3) }
   // ---- what happens by itself
   // somebody walks over with a question. then(choice): what they do with the answer
   asks({ from, title, text, minutes = 0.2, then }) { const w = { id: `w_${++this.n}`, from, to: [ME], since: iso(this.now() - minutes * MIN), kind: 'question', subject: { kind: 'thread', ref: `t-${this.n}`, title }, text, visibility: 'public', penalty: { now: 0, cap: RULES.waits.cap, clock_seconds: round(minutes * 60), grace_seconds: RULES.waits.grace_hours * 3600 }, reply: { options: ['yes', 'no', 'message'] } }; Object.defineProperty(w, 'then', { value: then, enumerable: false }); this.waits = [...this.waits, w]; return w }
@@ -190,7 +193,7 @@ export class Office {
     const { fuel, goal } = this.flight, last = { at: 'web', title: 'Two lines, reviewed' }; let went = false
     // the last litres: the work that the visitor said yes to (or, after a no, a few words or no answer at all, somebody else's)
     const full = (kind, who, work) => { if (went) return; went = true; this.done(kind, who, { work }); const lack = this.flight.goal - this.flight.fuel; if (lack > 0) this.later(3, () => this.done('fast_answer', 'cleo', { to: 'finn' })); this.askedAt = this.now(); this.later(8, () => this.life()) }
-    this.later(1.5, () => { const w = this.asks({ from: 'ben', minutes: 2, title: 'Quick review? It is two lines.', text: 'Two lines. And then a few other things. The tests pass, most of them.', then: choice => { this.later(2.6, () => { if (choice !== 'yes') return full('design_approved', 'cleo', { title: 'One pixel to the left' }); if (went) this.done('merged', 'ben', { work: last }); else full('merged', 'ben', last) }) } }); this.tell(['waits']); /* no answer: Ben taps your shoulder, gently */ this.later(40, () => { if (!this.waits.includes(w)) return; w.pings = [{ by: 'ben', to: ME, at: iso(this.now()) }]; this.tell(['waits']) }); return w })
+    this.later(1.5, () => { const w = this.asks({ from: 'ben', minutes: 2, title: 'Can I merge this today?', text: 'It is two lines. And then a few other things. The tests pass, most of them.', then: choice => { this.later(2.6, () => { if (choice !== 'yes') return full('design_approved', 'cleo', { title: 'One pixel to the left' }); if (went) this.done('merged', 'ben', { work: last }); else full('merged', 'ben', last) }) } }); this.tell(['waits']); /* no answer: Ben taps your shoulder, gently */ this.later(40, () => { if (!this.waits.includes(w)) return; w.pings = [{ by: 'ben', to: ME, at: iso(this.now()) }]; this.tell(['waits']) }); return w })
     this.later(5, () => this.done('approved', 'dora', { work: { at: 'api', title: 'Search, now in O(log n)' } })); this.later(100, () => full('design_approved', 'cleo', { title: 'One pixel to the left' })); return { fuel, goal }
   }
   life() {

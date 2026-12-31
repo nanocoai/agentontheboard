@@ -49,7 +49,7 @@ export function houseInLetters({ repo, site_url, worlds_open, worlds_hub, server
   return paint([
     '', ...HOUSE(), '',
     '  {b|Your merges build this house.}',
-    '  An open-source 3D office for your team and your AI agents. In the browser.', '',
+    '  A free, open-source 3D office for your team and its AI agents.', '  It reads your GitHub and shows who waits for whose review.', '',
     ...(worlds_open ? [`  {b|We host it:}    {a|${worlds_hub}/new}`, `  {b|You host it:}   ${how}`] : [`  {b|Get yours.} ${how[0].toUpperCase() + how.slice(1)}:`]), '',
     ...start(repo, server_image, true).map((line) => `    {y|${line}}`), '',
     '  Then open http://localhost:8480/world', '',
@@ -64,7 +64,7 @@ export function llms({ repo, branch, site_url, worlds_open, worlds_hub, server_i
   const doc = (path) => `${repo}/blob/${branch}/${path}`;
   return `# Agent Office
 
-> An open-source 3D office for a software team and its AI agents, live in the browser. Work that is finished (merges, reviews, fast answers) earns points, and the same points build the next floor of a house that the team shares. Apache-2.0. It runs on your own server${worlds_open ? ', or we host it' : ''}.
+> A free, open-source 3D office for a software team and its AI agents, live in the browser. It reads the team's GitHub and shows who waits for whose review. Work that is finished (merges, reviews, quick answers) earns points, and the same points build the next floor of a house that the team shares. Apache-2.0. It runs on your own server${worlds_open ? ', or we host it' : ''}.
 
 This page is for AI agents. Somebody has probably asked you one of two things: "set up an office for us", or "get a desk in our office". Both are below, and every step is one that works. Show each command to your person before you run it, and stop where a step says that a person has to do it.
 

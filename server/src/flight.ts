@@ -50,7 +50,7 @@ interface Flown { id: string; number: number; at: string; by: string; crew: stri
 interface Built { n: number; hall: string; at: string; by?: string }
 
 /** The ledger's lines that are fuel: points earned. Not what an office carried over from an earlier system. */
-const FUEL = "xp > 0 AND rule <> 'opening'";
+export const FUEL = "xp > 0 AND rule <> 'opening'";
 /** The points of this many days make the goal, and a new office's first tank. */
 const GOAL_DAYS = 14, FIRST_DAYS = 7;
 /** Flights kept; people of a crew kept by name with each; people named in the feed, in `by` and in a flight's crew. */
@@ -101,10 +101,11 @@ export class Flight {
   private goal(want: number): number { const R = this.o.cfg.rules.flight; return Math.min(R.max, Math.max(R.min, want)); }
   /** What a tank that begins now shall need, to the nearest 10. In an office and in a class it is half of the points of
    *  the 14 days before: about what they earn in a week. In a club it is all of them. A club's journey takes the evening
-   *  of everybody who is there, and it is something to look forward to: about once in two weeks. */
-  private wanted(now: number): number {
+   *  of everybody who is there, and it is something to look forward to: about once in two weeks. In an office each of the
+   *  `floors` it has built makes the next one a bit more work (rules.flight.steeper, in percent), up to twice as much. */
+  private wanted(now: number, floors = 0): number {
     const n = Number(this.o.store.get(`SELECT SUM(xp) AS n FROM ledger WHERE at > ? AND at <= ? AND ${FUEL}`, iso(now - GOAL_DAYS * DAY), iso(now))?.n || 0);
-    return Math.round(n / (this.club ? 10 : 20)) * 10;
+    return Math.round((n * Math.min(2, 1 + (floors * this.o.cfg.rules.flight.steeper) / 100)) / (this.club ? 10 : 20)) * 10;
   }
   /** Only people fly: agents watch the office. */
   private flies(person: string): boolean { return this.o.ids.people.get(person)?.kind === 'human'; }
@@ -185,8 +186,8 @@ export class Flight {
     for (const p of crew) {
       if (coins && this.o.ids.isPlayer(p)) S.appendLedger({ id: `gift:flight:${f.number}:${p}`, person: p, at: f.at, rule: 'flight_gift', kind: 'gift', xp: 0, coins, text: this.name(f.number) + this.words.gift, group_key: null });
     }
-    this.keep({ number: f.number + 1, want: this.wanted(ms(f.at)), since: f.at, from: S.ledgerSeq(), carry: Object.fromEntries(carry), rest, next: null });
     const built = this.built(), had = built.map((b) => b.hall), hall = this.builds ? f.hall ?? choicesFor(f.number, had)[0] : '', what = hall && hallName(hall, had);
+    this.keep({ number: f.number + 1, want: this.wanted(ms(f.at), hall ? built.length + 1 : 0), since: f.at, from: S.ledgerSeq(), carry: Object.fromEntries(carry), rest, next: null });
     if (hall) S.setKv(BUILT, [...built, { n: f.number, hall, at: f.at, by: f.by }]);
     S.setKv(FLOWN, [{ id: f.id, number: f.number, at: f.at, by: f.by, crew: crew.slice(0, KEPT_CREW), crew_count: crew.length, fuel: f.fuel }, ...S.kv<Flown[]>(FLOWN, [])].slice(0, KEPT));
     const by = this.flies(f.by) ? f.by : undefined;

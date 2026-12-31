@@ -266,8 +266,9 @@ export class Office {
     if (set.has('scores')) {
       this.balanceCache = null;
       this.notPaidCache = null;
-      // points are fuel too
+      // points are fuel too, and work puts parts into furniture
       if (this.flight.moved()) set.add('flight');
+      if (this.homes.on()) rooms = [...rooms, ...this.homes.kits.moved()];
     }
     if (set.size || !rooms.length) this.store.touch(set.size ? set : ['live']);
     if (!set.has('homes')) for (const person of new Set(rooms)) this.store.touch(['homes'], person);

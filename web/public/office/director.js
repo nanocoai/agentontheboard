@@ -5,7 +5,7 @@ import * as T from 'three/webgpu'
 import { FH } from './plan.js'
 import { mouthAt, pipeAt } from './where.js'
 const { abs, max, min, floor } = Math
-const SAY = { merged: 'merged', approved: 'approved', changes_requested: 'reviewed', fast_answer: 'fast answer', answer: 'answered', task_done: 'task done', doc_posted: 'new doc', design_approved: 'design approved', fix_shipped: 'fix shipped!', post: 'new post', joined: 'hello, I am new!', level_up: 'level up!' }
+const SAY = { merged: 'merged', approved: 'approved', changes_requested: 'reviewed', fast_answer: 'quick answer', answer: 'answered', task_done: 'task done', doc_posted: 'new doc', design_approved: 'design approved', fix_shipped: 'fix shipped!', post: 'new post', joined: 'hello, I am new!', level_up: 'level up!' }
 const WHO = { merged: 'joy', approved: 'joy', fast_answer: 'excited', task_done: 'joy', doc_posted: 'happy', design_approved: 'joy', fix_shipped: 'excited', changes_requested: 'thinking' }
 const FUEL = ['#ffb340', '#ff7a4a', '#ff5c9a', '#ffe08a']
 export class Director {

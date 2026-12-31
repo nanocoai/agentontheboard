@@ -41,9 +41,9 @@ export class Board extends Panel {
   title = 'Board'; sign = 'board'; wide = true; get words() { return WORDS }
   constructor(s, data) { super(s, data); this.tab = data?.tab ?? (s.office.waits?.mine?.some(w => w.thread) ? 'waiting' : 'open') }
   get key() { return 'board' } focus() { return null } again(data) { if (data?.tab) this.tab = data.tab }
-  open() { this.look(); this.timer = setInterval(() => { if (!document.hidden && this.s.panel === this) this.look() }, 30_000) } close() { clearInterval(this.timer); clearTimeout(this.later) }
-  look() { this.s.threads.load(this.tab); if (this.tab === 'open') this.s.threads.load('all'); this.s.settings.see('board', this.link.now) } turned() { this.look() }
-  happened(e) { if (threadOf(e.subject?.ref)) { clearTimeout(this.later); this.later = setTimeout(() => this.look(), 1000) } }
+  open() { this.fetch_(); this.timer = setInterval(() => { if (!document.hidden && this.s.panel === this) this.fetch_() }, 30_000) } close() { clearInterval(this.timer); clearTimeout(this.later) }
+  fetch_() { this.s.threads.load(this.tab); if (this.tab === 'open') this.s.threads.load('all'); this.s.settings.see('board', this.link.now) } turned() { this.fetch_() }
+  happened(e) { if (threadOf(e.subject?.ref)) { clearTimeout(this.later); this.later = setTimeout(() => this.fetch_(), 1000) } }
   tabs() { const me = this.link.me, many = this.s.threads.list('waiting')?.threads.length ?? 0; return FILTERS.filter(([id]) => me || !['waiting', 'mentions'].includes(id)).map(([id, name]) => ({ id, name, many: id === 'waiting' ? many : 0 })) }
   draw() {
     const { s } = this, l = s.threads.list(this.tab); if (!s.link.board) return [h('p.empty', 'This office has no board.')]; if (!l) return [ghosts(5)]; const { words } = this, [none, then] = words.none[this.tab]
@@ -63,11 +63,11 @@ export class Thread extends Panel {
   get key() { return this.id } get t() { return this.s.threads.thread(this.id) } get title() { return this.t?.title ?? 'A thread' } get draft() { return this.s.drafts[`thread ${this.id}`] ?? '' } set draft(v) { this.s.drafts[`thread ${this.id}`] = v }
   get sub() { const { t, s } = this; if (!t) return null; const l = t.ask ?? []; return [t.state === 'resolved' ? 'Done. ' : '', l.length ? [t.author.id === this.link.me ? 'You ask ' : [bdi(nameOf(s, t.author)), ' asks '], names(s, l)] : [t.author.id === this.link.me ? 'You wrote it' : [bdi(nameOf(s, t.author)), ' wrote it']], `, ${ago(t.created_at, this.link.now)}`] }
   focus(el) { return this.s.input === 'touch' ? null : el.querySelector('.foot textarea') }
-  open() { this.look(); this.timer = setInterval(() => { if (!document.hidden) this.look() }, 30_000) } close() { clearInterval(this.timer); clearTimeout(this.later) }
-  async look() { try { await this.s.threads.read(this.id); this.error = '' } catch (e) { this.error = e.status === 404 ? 'This thread is gone.' : said(e, 'The board did not answer. Try again in a moment.') } this.soon() }
-  happened(e) { if (threadOf(e.subject?.ref) === this.id) { clearTimeout(this.later); this.later = setTimeout(() => this.look(), 1000) } }
+  open() { this.fetch_(); this.timer = setInterval(() => { if (!document.hidden) this.fetch_() }, 30_000) } close() { clearInterval(this.timer); clearTimeout(this.later) }
+  async fetch_() { try { await this.s.threads.read(this.id); this.error = '' } catch (e) { this.error = e.status === 404 ? 'This thread is gone.' : said(e, 'The board did not answer. Try again in a moment.') } this.soon() }
+  happened(e) { if (threadOf(e.subject?.ref) === this.id) { clearTimeout(this.later); this.later = setTimeout(() => this.fetch_(), 1000) } }
   draw() {
-    const { s, t } = this; if (!t) return this.error ? [h('div.empty', { key: 'gone' }, icon('board'), h('span', this.error), h('button.btn.dark', { onclick: () => { this.error = ''; this.look(); this.soon() } }, icon('redo'), 'Try again'))] : [ghosts(3, 'post')]
+    const { s, t } = this; if (!t) return this.error ? [h('div.empty', { key: 'gone' }, icon('board'), h('span', this.error), h('button.btn.dark', { onclick: () => { this.error = ''; this.fetch_(); this.soon() } }, icon('redo'), 'Try again'))] : [ghosts(3, 'post')]
     const rest = t.posts ?? [], cut = this.all ? 0 : Math.max(0, rest.length - LATE), w = (s.office.waits?.mine ?? []).find(w => w.thread === t.id), cost = w && toll(w.cost, this.link.feed.office.rules?.waits)
     return [h('ul.posts', { key: 'posts' }, this.post({ id: t.id, author: t.author, body: t.body, created_at: t.created_at }, true), cut > 0 && h('li.gap', { key: 'gap' }, h('button.text-btn', { onclick: () => { this.all = true; this.soon() } }, icon('up'), `Show ${count(cut, 'earlier reply', 'earlier replies')}`)), rest.slice(cut).map(p => this.post(p))), cost?.line && h('p.toll', { key: 'toll', class: cost.phase }, hourglass(cost), h('span', cost.line))]
   }

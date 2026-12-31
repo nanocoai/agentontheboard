@@ -12,7 +12,7 @@ import { Score } from './score.js'
 import { houseOf, kindOf } from './size.js'
 import { ranks } from './sums.js'
 import { ago, count, num } from './words.js'
-const FRESH = 10 * 60_000, SAYS = { paid: 'What my work was worth', week: 'Who did most in the last seven days', teams: 'Which floor ships fastest?', world: 'How fast does our office ship?', how: 'What pays how much' }
+const FRESH = 10 * 60_000, SAYS = { paid: 'My points, and what they are for', week: 'Points of the last seven days', teams: 'Which floor ships fastest?', world: 'How fast does our office ship?', how: 'How points work' }
 const fast = v => Number(v).toLocaleString('en', { maximumFractionDigits: 1 })
 /** Up or down against the seven days before: { way: 1, 0, -1, by: '9%', say }. Nothing before: null. */
 export const change = ({ velocity, before }) => { if (!(before > 0)) return null; const by = Math.round((velocity / before - 1) * 100); return { way: Math.sign(by), by: `${Math.abs(by)}%`, say: by ? `${by > 0 ? 'up' : 'down'} ${Math.abs(by)} percent against the week before` : 'as fast as the week before' } }
@@ -20,15 +20,15 @@ const arrow = o => { const c = change(o); return c ? h('span.arrow', { class: c.
 /** The table with our own office in it, by its newest numbers. listed: is it in there for the others too? */
 export function among(offices, us) { const others = offices.filter(o => o.name !== us.name), listed = others.length < offices.length; return { listed, l: [...others, { ...us, us: true }].sort((a, b) => b.velocity - a.velocity || b.people - a.people || (a.name < b.name ? -1 : 1)) } }
 export class World extends Score {
-  tab = this.data?.tab ?? (this.link.score(this.link.me) ? 'paid' : 'week'); sign = 'world'; failed = false
+  tab = this.data?.tab ?? (this.link.score(this.link.me) ? 'paid' : 'week'); sign = 'star'; failed = false
   get mine() { return !this.data?.id || this.me } get speed() { return this.link.feed.team?.velocity ?? null }
-  get title() { return this.mine ? 'World' : super.title } get sub() { return !this.mine ? super.sub : this.tab === 'week' && !ranks(this.link.feed) ? 'What people did in the last seven days' : SAYS[this.tab] }
+  get title() { return this.mine ? 'Score' : super.title } get sub() { return !this.mine ? super.sub : this.tab === 'week' && !ranks(this.link.feed) ? 'What people did in the last seven days' : SAYS[this.tab] }
   tabs() {
     if (!this.mine) return super.tabs(); const { feed } = this.link, v = this.speed
-    return [this.link.score(this.who) && { id: 'paid', name: 'Me' }, { id: 'week', name: 'People' }, v?.teams?.length > 1 && { id: 'teams', name: 'Teams' }, v && feed.office.links?.world && { id: 'world', name: 'World' }, this.tab === 'how' && { id: 'how', name: 'What pays' }].filter(Boolean)
+    return [this.link.score(this.who) && { id: 'paid', name: 'Me' }, { id: 'week', name: 'People' }, v?.teams?.length > 1 && { id: 'teams', name: 'Teams' }, v && feed.office.links?.world && { id: 'world', name: 'World' }, this.tab === 'how' && { id: 'how', name: 'Rules' }].filter(Boolean)
   }
   draw() { if (!['teams', 'world'].includes(this.tab)) return super.draw(); if (!this.speed) { this.tab = 'week'; return super.draw() } return this[this.tab]() }
-  week() { const l = super.week(); return this.mine ? [...l, h('button.text-btn', { key: 'how', onclick: () => { this.tab = 'how'; this.soon() } }, 'What pays how much')] : l }
+  week() { const l = super.week(); return this.mine ? [...l, h('button.text-btn', { key: 'how', onclick: () => { this.tab = 'how'; this.soon() } }, 'How points work')] : l }
   // the one number, large: what it is, and where it goes
   much(v, what) { const c = change(v); return h('div.speed', { key: 'speed' }, h('b', fast(v.velocity)), h('p', h('span', 'points for each person who did something in the last seven days'), h('small', c ? [arrow(v), ` against the week before${what ? `, ${what}` : ''}`] : 'It is the first week.'))) }
   one(o, i, { pic, name, sub, on, best, hue, self, more }) {

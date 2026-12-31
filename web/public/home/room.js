@@ -42,6 +42,8 @@ export class Room {
   within(x, z) { return [min(this.place.wide - 0.27, max(0.27, x)), min(this.place.deep - 0.27, max(0.27, z))] }
   // whoever stands where something was just put goes a step aside
   aside() { for (const w of this.walkers) { if (w.mode !== 'walk' || w !== this.me) continue; const [x, z] = this.ways.nearest(w.pos.x, w.pos.z); if (Math.hypot(x - w.pos.x, z - w.pos.z) > 0.05) { w.robot.hop(1); this.sound('hop', w); w.back = { t: 0, from: [w.pos.x, 0, w.pos.z], to: [x, z], flat: false }; w.mode = 'back'; w.feel('surprised', 1.2) } } }
+  // the boxes of a thing for the light. Of one that is half finished only what is there: a drawing is in nobody's light
+  cells(p) { const { cells: c } = p.thing; if (!p.kit) return c.data; const top = (p.kit.cut - c.from[1]) / 0.1, [w, h] = c.n; return c.data.map((v, i) => Math.floor(i / w) % h < top ? v : 0) }
   relight() { this.many.dirty = true; this.settle({ few: this.held ? 2 : 1 }) }
   sound(name, who) { this.sounds.play(name, who ? [who.pos.x, who.robot.group.position.y + 0.2, who.pos.z] : null) }
   say(who, text, long) { if (!this.hush) this.homes?.ui?.say(who, text, long) }
@@ -76,7 +78,7 @@ export class Room {
   }
   // after something was moved: what stands on what, what is dark, and the light. few: only a quick look, while somebody still holds a thing
   settle({ few = 1, times = 2 } = {}) {
-    const { many, light } = this; stand(many.all, this.place); many.dirty = true; const here = many.all.filter(p => !p.air); /* (what somebody wears for a moment, or what is not found, stands nowhere) */ this.hem.paint(here.filter(p => !p.held)); this.ways.build(here); const what = { few, times, things: here.filter(p => p.thing.cells).map(p => ({ n: p.thing.cells.n, from: p.thing.cells.from, data: p.thing.cells.data, at: p.at, turn: Math.round(p.turn / (PI / 4)) })), lamps: this.lamps() }
+    const { many, light } = this; stand(many.all, this.place); many.dirty = true; const here = [...many.all, ...many.beside].filter(p => !p.air && !p.over); /* (what somebody wears for a moment, or what is not found, stands nowhere) */ this.hem.paint(here.filter(p => !p.held && p.kit?.has !== 0)); this.ways.build(here); const what = { few, times, things: here.filter(p => p.thing.cells).map(p => ({ n: p.thing.cells.n, from: p.thing.cells.from, data: this.cells(p), at: p.at, turn: Math.round(p.turn / (PI / 4)) })), lamps: this.lamps() }
     if (this.look) { this.look = false; const h = this.place[this.hour]; what.hour = { sky: h.sky, sun: h.sun, tints: this.tints() } } light.send(what); this.stale = 0.9
   }
   lamps() { const evening = this.hour === 'evening', k = evening ? 1 : 0.42, l = this.place.lamps(evening); for (const p of this.many.all) for (const q of p.thing.head.lamps ?? []) { if (p.power < 0.02) continue; const c = cos(p.turn), s = sin(p.turn), turn = v => [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s], a = turn(q.at); l.push({ at: a.map((v, i) => v + p.at[i]), rgb: q.rgb.map(v => v * k * p.power), size: q.size, own: q.own, ...(q.to && { to: turn(q.to), wide: q.wide }) }) } return l }

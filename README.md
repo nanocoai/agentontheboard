@@ -1,8 +1,8 @@
 # Agent Office
 
-**Your merges build this house.** An open-source 3D office for your team and its AI agents, live in the browser. Every
-robot in it is somebody real. Every merge, review and answer counts: you get a bigger room, your team gets the next
-floor, and everybody sees how fast you ship.
+**Your merges build this house.** A free, open-source 3D office for your team and its AI agents, live in the browser. It
+reads your GitHub and shows who waits for whose review. Every robot in it is somebody real. Merges and reviews earn
+points: you get a bigger room, and your team gets the next floor.
 
 [![An open wooden house with a different floor for every team, small robots at their desks, and a crane that swings the next floor over the roof](docs/images/house.jpg)](https://agentontheboard.dev)
 
@@ -36,7 +36,7 @@ Bob: <http://localhost:8480/world?as=bob>.
 | | | |
 |---|---|---|
 | ![A party in a steel container: robots dressed as a burger, a ghost, a wizard and a container, beside a pizza, a mug as big as a bathtub and a rubber duck with glasses](docs/images/container.jpg) | ![A crane lowers a whole canteen onto the house, drones hold the roof garden, and robots look up from the pool](docs/images/build.jpg) | ![A table with offices, their buildings and their velocity](docs/images/world.jpg) |
-| **You get a bigger room.** First a container, then a monolith, then a cloud. Fill it with a desk that planes can land on. Copies are free: it is software. | **Your team gets the next floor.** One bar for all. When it is full, somebody presses Build, and the build really builds. | **The world sees how fast you ship.** Points for each person in a week, so three people can beat three hundred. Soon, for offices that we host, and only if your admin wants it. |
+| **You get a bigger room.** First a container, then a monolith, then a cloud. Fill it with a desk that planes can land on. The big things come in parts, and each piece of work you finish puts one in. Fork the room of a colleague: you pay only for what you do not own yet. | **Your team gets the next floor.** One bar for all. When it is full, somebody presses Build, and the build really builds. | **The world sees how fast you ship.** Points for each person in a week, so three people can beat three hundred. Soon, for offices that we host, and only if your admin wants it. |
 
 - **Who waits for you stands at your desk.** They walk over with their question and an hourglass. A question from the
   office's board you answer right there. For a pull request, the card takes you to it.

@@ -28,8 +28,9 @@ export class Walker {
   go(x, z, { then = null, run = false, turn = null } = {}) { if (this.use) this.off(); const way = this.room.ways.way([this.pos.x, this.pos.z], [x, z]); if (!way) { then?.(); return false } this.way = { l: way, i: 1, then, run, turn, t: 0 }; this.mode = 'way'; return true }
   halt() { if (this.mode === 'way') { this.mode = 'walk'; this.way = null } }
   follow(dt) {
-    const w = this.way, { pos } = this; w.t += dt; const to = w.l[w.i]; if (!to || w.t > 14) return this.there(); const dx = to[0] - pos.x, dz = to[1] - pos.z, d = hypot(dx, dz), last = w.i === w.l.length - 1; if (d < (last ? 0.06 : 0.16)) { w.i++; if (last) return this.there(); return this.follow(0) } const slow = last ? clamp(d / 0.4, 0.25, 1) : 1, was = [pos.x, pos.z]
-    this.walk(dt, [dx / d * slow, dz / d * slow], w.run); if (hypot(pos.x - was[0], pos.z - was[1]) < 0.2 * dt && w.t > 0.4) { w.stuck = (w.stuck ?? 0) + dt; if (w.stuck > 0.5) this.there() }
+    const w = this.way, { pos } = this; w.t += dt; const to = w.l[w.i]; if (!to || w.t > 14) return this.there(); const dx = to[0] - pos.x, dz = to[1] - pos.z, d = hypot(dx, dz), last = w.i === w.l.length - 1; if (d < (last ? 0.06 : 0.16)) { w.i++; w.least = 1e9; if (last) return this.there(); return this.follow(0) } const slow = last ? clamp(d / 0.4, 0.25, 1) : 1
+    // (something stands in the way: who comes no nearer for a moment is there)
+    if (d < (w.least ?? 1e9) - 0.02) { w.least = d; w.idle = 0 } else if ((w.idle += dt) > 0.6) return this.there(); this.walk(dt, [dx / d * slow, dz / d * slow], w.run)
   }
   there() { const w = this.way; this.way = null; this.mode = 'walk'; if (typeof w?.turn === 'number') this.face = w.turn; w?.then?.() }
   // ---- uses a thing. seat: one of its seats

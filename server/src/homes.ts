@@ -8,6 +8,7 @@ import type { Office } from './office.ts';
 import type { CatalogItem, HomePut, HomeSize, HomeStyle, HomeThing, HomesCatalog } from './config.ts';
 import type { Viewer } from './types.ts';
 import { clean, featureOn } from './feed.ts';
+import { Kits, type Parts } from './kits.ts';
 import { iso, ms } from './time.ts';
 import { oneLineName } from './one-line.ts';
 
@@ -27,7 +28,9 @@ const kept = (r: Row): Kept => ({ size: String(r.size), since: String(r.since), 
 
 export class Homes {
   private readonly o: Office;
-  constructor(office: Office) { this.o = office; }
+  /** What people still put together. */
+  readonly kits: Kits;
+  constructor(office: Office) { this.o = office; this.kits = new Kits(office); }
 
   on(): boolean { return featureOn(this.o, 'homes'); }
   private get cat(): HomesCatalog { return this.o.cfg.shop.homes; }
@@ -114,19 +117,19 @@ export class Homes {
   /** The feed's rooms, by person; `only`: those of these people (null: they have none any more). */
   doc(viewer: Viewer, only?: ReadonlySet<string>): Doc {
     const S = this.o.store, out: Doc = {}, here = this.o.ids.people, one = (sql: string, p: string): Row | undefined => S.get(sql, p);
-    if (only) for (const p of only) { const r = here.has(p) ? one('SELECT * FROM homes WHERE person = ?', p) : undefined; out[p] = r ? this.room(kept(r), this.stars(p), Number(one('SELECT COUNT(*) AS n FROM homes WHERE from_p = ?', p)?.n || 0), !!viewer.person && !!S.get('SELECT 1 FROM home_stars WHERE person = ? AND home = ?', viewer.person, p)) : null; }
+    if (only) for (const p of only) { const r = here.has(p) ? one('SELECT * FROM homes WHERE person = ?', p) : undefined; out[p] = r ? this.room(kept(r), this.stars(p), Number(one('SELECT COUNT(*) AS n FROM homes WHERE from_p = ?', p)?.n || 0), !!viewer.person && !!S.get('SELECT 1 FROM home_stars WHERE person = ? AND home = ?', viewer.person, p), this.kits.of(p)) : null; }
     else {
       const count = (sql: string): Map<string, number> => new Map(S.all(sql).map((r) => [String(r.p), Number(r.n)]));
       const stars = count('SELECT home AS p, COUNT(*) AS n FROM home_stars GROUP BY home'), forks = count('SELECT from_p AS p, COUNT(*) AS n FROM homes WHERE from_p IS NOT NULL GROUP BY from_p');
       const mine = new Set(viewer.person ? S.all('SELECT home FROM home_stars WHERE person = ?', viewer.person).map((r) => String(r.home)) : []);
-      for (const r of S.all('SELECT * FROM homes ORDER BY since, person')) { const p = String(r.person); if (here.has(p)) out[p] = this.room(kept(r), stars.get(p) || 0, forks.get(p) || 0, mine.has(p)); }
+      for (const r of S.all('SELECT * FROM homes ORDER BY since, person')) { const p = String(r.person); if (here.has(p)) out[p] = this.room(kept(r), stars.get(p) || 0, forks.get(p) || 0, mine.has(p), this.kits.of(p)); }
     }
     return out;
   }
   /** What the catalogue has no more is left out: nobody could draw it. */
-  private room(h: Kept, stars: number, forks: number, starred: boolean): Doc {
+  private room(h: Kept, stars: number, forks: number, starred: boolean, kits: Parts | undefined): Doc {
     const { walls, floors } = this.cat, style = (list: HomeStyle[], id: string): string => (list.find((s) => s.id === id) ?? list[0]).id;
     return clean({ size: this.size(h.size).id, since: iso(ms(h.since)), at: iso(ms(h.at)), wall: style(walls, h.wall), floor: style(floors, h.floor), readme: h.readme,
-      things: h.things.filter(([id]) => this.fits(id)), stars, starred: starred || undefined, forks, from: h.from && this.o.ids.people.has(h.from) ? h.from : undefined });
+      things: h.things.filter(([id]) => this.fits(id)), kits, stars, starred: starred || undefined, forks, from: h.from && this.o.ids.people.has(h.from) ? h.from : undefined });
   }
 }

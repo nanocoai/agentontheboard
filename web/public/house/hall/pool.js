@@ -5,6 +5,7 @@ import { X1, Z0 } from '../measures.js'
 import { mesh, painted, shape, signs, tube, word } from './kit.js'
 import { notice } from './notices.js'
 import { Water } from './water.js'
+import { apart } from './swim.js'
 import { duck, mattress, ring } from './things.js'
 const { sin, cos, PI, atan2, exp, hypot, max, min } = Math, D = POOL.deck, clamp = (x, a, b) => max(a, min(b, x)), wrap = a => a - Math.floor(a / (PI * 2) + 0.5) * PI * 2
 const CORAL = '#d8452b', TEAL = '#12696b', INK = '#2b2622', board = (c, W, H) => { c.fillStyle = TEAL; c.fillRect(0, 0, W, H * 0.2) }
@@ -86,7 +87,7 @@ export class Hall {
 class Float {
   constructor(hall) { Object.assign(this, { hall, v: [0, 0], up: 0, vy: 0, rim: 0 }) }
   step(dt, me, go) {
-    const { hall, v } = this, { water: w } = hall, l = hypot(...go), drag = exp(-dt * 1.1); for (const i of [0, 1]) v[i] = (v[i] + go[i] * 2.9 * dt) * drag; let x = me.pos.x + v[0] * dt, z = me.pos.z + v[1] * dt; const r = 0.62
+    const { hall, v } = this, { water: w } = hall, l = hypot(...go), drag = exp(-dt * 1.1); for (const i of [0, 1]) v[i] = (v[i] + go[i] * 2.9 * dt) * drag; let [x, z] = apart(hall.swimmers().flatMap(q => q.p ?? []), me.pos.x + v[0] * dt, me.pos.z + v[1] * dt, dt, 1.15); const r = 0.62
     if (x < POOL.x0 + r) { x = POOL.x0 + r; v[0] *= -0.4 } if (x > POOL.x1 - r) { x = POOL.x1 - r; v[0] *= -0.4 } if (z < POOL.z0 + r) { z = POOL.z0 + r; v[1] *= -0.4 } if (z > POOL.z1 - r) { z = POOL.z1 - r; v[1] *= -0.4 }
     const out = l > 0.5 && (z < POOL.z0 + r + 0.05 && go[1] < -0.5 * l ? [x, POOL.z0 - 0.75] : x < POOL.x0 + r + 0.05 && go[0] < -0.5 * l ? [POOL.x0 - 0.8, z] : null); this.rim = out ? this.rim + dt : 0; if (this.rim > 0.4) { me.play(new Climb(me, out)); return }
     // up and down with the water, and after a jump

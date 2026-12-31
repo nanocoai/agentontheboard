@@ -3,7 +3,7 @@
 // (src/activity/sport.ts SPORT_LIMITS). Edits go to the overrides file like the page's others (admin.ts).
 import type { Office } from '../office.ts';
 import { isSportWorld } from '../brand.ts';
-import { flightProblem, merge, type Overrides, type Rules } from '../config.ts';
+import { flightProblem, kitsProblem, merge, type Overrides, type Rules } from '../config.ts';
 import { MAX_PLAYERS_LIMIT, MIN_PLAYERS_ADMIN } from '../world.ts';
 import { activityOn } from './activity.ts';
 import { SPORT_LIMITS, defaultSport, sportValueProblem } from './sport.ts';
@@ -44,12 +44,13 @@ export function worldAdminEdit(o: Office, ov: Overrides, body: Record<string, un
   return null;
 }
 
-/** The Rule values card's check for one value: sport and flight values stay within their limits (`rules`: those of now);
+/** The Rule values card's check for one value: sport, flight and kit values stay within their limits (`rules`: those of now);
  *  the preset follows the theme. */
 export function ruleEditProblem(path: string[], value: unknown, rules: Rules): string | null {
   if (path[0] === 'preset') return 'The rules preset follows the world\'s theme (office.yaml).';
   if (path[0] === 'sport') return sportValueProblem(path.slice(1).join('.'), value);
   if (path[0] === 'flight') return flightProblem({ ...rules.flight, [path[1]]: value });
+  if (path[0] === 'kits') return kitsProblem({ ...rules.kits, [path[1]]: value });
   return null;
 }
 

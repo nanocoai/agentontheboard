@@ -206,26 +206,33 @@ export interface Rules {
     /** Items count at today's catalogue price (a price change refunds or charges owners); collectibles at the price paid. */
     reprice: boolean;
   };
-  /** The flight (flight.ts): the goal's limits in litres, the time from the press to lift-off, each flyer's coins. */
+  /** The flight (flight.ts): the goal's limits in litres, how much more each floor of an office needs than the one before
+   *  (percent), the time from the press to lift-off, each flyer's coins. */
   flight: FlightRules;
+  /** Some assembly required (kits.ts): furniture from this price comes in parts, one for each so many coins (0: none does). */
+  kits: KitRules;
   presence: { working_minutes: number; around_minutes: number; away_hours: number };
   office_levels: { window_days: number; per_activity: number; answer_bonus_seconds: number; levels: Array<{ score: number; name: string }> };
   history: { max: number };
 }
 
-export interface FlightRules { min: number; max: number; countdown_seconds: number; gift: number }
-/** What each value of rules.flight may be: a whole number, from and to. */
-export const FLIGHT_LIMITS: Record<keyof FlightRules, readonly [number, number]> = { min: [1, 100_000], max: [1, 100_000], countdown_seconds: [5, 120], gift: [0, 1000] };
-/** Why rules.flight cannot be used, or null. */
-export function flightProblem(f: unknown): string | null {
-  if (!isObj(f)) return 'rules.flight is missing';
-  for (const [k, [least, most]] of Object.entries(FLIGHT_LIMITS)) {
+export interface FlightRules { min: number; max: number; steeper: number; countdown_seconds: number; gift: number }
+export interface KitRules { from: number; coins_per_part: number; least: number; most: number }
+/** What each value of rules.flight and of rules.kits may be: a whole number, from and to. */
+export const FLIGHT_LIMITS: Record<keyof FlightRules, readonly [number, number]> = { min: [1, 100_000], max: [1, 100_000], steeper: [0, 100], countdown_seconds: [5, 120], gift: [0, 1000] };
+export const KIT_LIMITS: Record<keyof KitRules, readonly [number, number]> = { from: [1, 100_000], coins_per_part: [0, 100_000], least: [1, 100], most: [1, 100] };
+/** Why rules.flight or rules.kits (`at`) cannot be used, or null. `low` is at most `high`. */
+function limitsProblem(at: string, f: unknown, limits: Record<string, readonly [number, number]>, low: string, high: string): string | null {
+  if (!isObj(f)) return `rules.${at} is missing`;
+  for (const [k, [least, most]] of Object.entries(limits)) {
     const v = f[k];
-    if (typeof v !== 'number' || !Number.isInteger(v)) return `rules.flight.${k} is a whole number`;
-    if (v < least || v > most) return `rules.flight.${k} is from ${least} to ${most}`;
+    if (typeof v !== 'number' || !Number.isInteger(v)) return `rules.${at}.${k} is a whole number`;
+    if (v < least || v > most) return `rules.${at}.${k} is from ${least} to ${most}`;
   }
-  return Number(f.min) > Number(f.max) ? 'rules.flight.min is at most rules.flight.max' : null;
+  return Number(f[low]) > Number(f[high]) ? `rules.${at}.${low} is at most rules.${at}.${high}` : null;
 }
+export const flightProblem = (f: unknown): string | null => limitsProblem('flight', f, FLIGHT_LIMITS, 'min', 'max');
+export const kitsProblem = (k: unknown): string | null => limitsProblem('kits', k, KIT_LIMITS, 'least', 'most');
 
 /** The game's name in ledger lines ("padel" → "Padel"). */
 export const gameName = (g: string | undefined): string => { const s = String(g || 'match').trim() || 'match'; return s[0].toUpperCase() + s.slice(1); };
@@ -687,7 +694,7 @@ function checkConfig(c: OfficeConfig, wings: LayoutWing[], blocks: ReadonlySet<s
   const wp = worldProblem(c.world);
   if (wp) throw new ConfigError(wp);
   if (c.rules.preset === 'sport') { const sp = sportProblem(c.rules.sport); if (sp) throw new ConfigError(sp); }
-  const fp = flightProblem(c.rules.flight);
+  const fp = flightProblem(c.rules.flight) ?? kitsProblem(c.rules.kits);
   if (fp) throw new ConfigError(fp);
   const lv = c.rules.levels.map((l) => l.xp);
   if (lv.some((x, i) => i > 0 && x <= lv[i - 1])) throw new ConfigError('rules.levels: xp thresholds must rise');

@@ -12,6 +12,7 @@ import { WORDS } from '../public/screens/looks.js'
 import { Folk } from '../public/screens/people.js'
 import { Places } from '../public/screens/person.js'
 import { Toasts } from '../public/screens/toasts.js'
+import { WaitCard } from '../public/screens/waits.js'
 import { speak } from '../public/screens/words.js'
 import { all, paper, press, says } from './dom.mjs'
 const ONLY_TOWER = /\b(tower|lobby|slide|dome|market floor|ball pit|podium)\b/i, NAMES = ['Ana', 'Bo', 'Cai', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal'], TEAMS = ['Accounts', 'Billing', 'Brand', 'Data', 'Events', 'Finance', 'Growth', 'Hardware', 'Insight', 'Journeys', 'Kitchen', 'Legal', 'Mobile', 'Nordics', 'Operations', 'People', 'Quality', 'Research', 'Security', 'Travel']
@@ -65,6 +66,15 @@ test('after a flight (the Tower) one gets the patch once: who flew, or who saw i
 })
 test('a line of news has the name of who did it once: "You", a first name, or the whole one where two are called the same', () => {
   const line = (teams, who, text) => says(new Toasts(office(teams)).line({ id: 1, tone: '', who, text })); assert.equal(line(2, 'p1-0', 'You pressed the red button. Hold on!'), 'You pressed the red button. Hold on!'); assert.equal(line(1, 'p0-1', 'Bo 1 waves at you'), 'Bo waves at you'); assert.equal(line(2, 'p0-1', 'Bo 1 waves at you'), 'Bo 1 waves at you')
+})
+test('a review that a tool asks for: its title once, its number, and one button that leads there', () => {
+  const s = office(2), of = more => { s.office.waits = { mine: [{ id: 'r', from: 'p0-1', to: ['p1-0'], title: 'Fix the login page', text: 'Review web#7: Fix the login page', ref: 'web#7', since: new Date(s.link.now).toISOString(), kind: 'review', cost: { now: 0, cap: 0, late: false, left: 14_400, share: 0 }, thread: null, url: 'https://github.com/acme/web/pull/7', choices: [], pings: [], ...more }], asked: [] }; const card = new WaitCard(s); card.id = 'r'; card.draw(); return { text: says(card.el), links: all(card.el, 'a').map(a => [says(a), a.href ?? a.getAttribute('href')]) } }
+  const { text, links } = of({}); assert.match(text, /^Bo 1 waits for you A review · just now .*Fix the login page web#7 /); assert.equal(text.split('Fix the login page').length, 2, text); assert.deepEqual(links, [['Review it on GitHub', 'https://github.com/acme/web/pull/7']])
+  assert.deepEqual(of({ url: 'https://git.example.com/7' }).links.map(l => l[0]), ['Review it']); assert.deepEqual(of({ kind: 'question', text: 'Which one?' }).links.map(l => l[0]), ['Answer it on GitHub']); assert.deepEqual(of({ url: null }).links, []); assert.deepEqual(of({ choices: ['yes', 'no'] }).links.map(l => l[0]), ['Open it'], 'what one can answer here has a small link')
+})
+test('what somebody without a robot here did has a sentence of its own, and not only a number', () => {
+  const s = Object.assign(office(2), { settings: { toasts: 'all' }, hud: { paid() {} } }), t = new Toasts(s), merged = (id, n) => t.happened({ id, kind: 'merged', at: new Date(s.link.now).toISOString(), text: `Merged web#${n}`, subject: { kind: 'pull_request', ref: `web#${n}` } }), read = () => { clearInterval(t.timer); return t.list.map(q => says(t.line(q))) }
+  merged(1, 7); assert.deepEqual(read(), ['Somebody who is not here yet merged web#7']); merged(2, 8); assert.deepEqual(read(), ['2 merges by people who are not here yet']); t.list = []; s.link.feed.office = { ...s.link.feed.office, features: { joined: false } }; merged(3, 9); assert.deepEqual(read(), ['Somebody merged web#9'], 'where nobody has joined it says nothing about who is here')
 })
 test('while one furnishes, or picks the next floor, the news of others wait for the end; an answer to me does not wait', () => {
   const s = Object.assign(office(2), { settings: { toasts: 'all' }, hud: { paid() {} } }), t = new Toasts(s), tell = (kind, targets = []) => t.happened({ id: 1, kind, actor: 'p0-1', at: new Date(s.link.now).toISOString(), text: 'said something', targets, subject: {} }), said = () => { const l = t.list.map(says1), n = t.late.length; t.list = []; t.late = []; clearInterval(t.timer); clearTimeout(t.catching); return [l, n] }, says1 = q => q.text

@@ -59,7 +59,9 @@ test('nobody stands in a thing, and one comes from the lift to everything that o
   for (const kind of KINDS) {
     const l = spaces(kind); assert.ok(l.length > 1500, `${kind} has room to walk`); for (const [x, z] of l) { assert.ok(x > X0 && x < X1 && z > Z0 && z < Z1); assert.ok(room(kind, x, z) >= BODY - 1e-9, `${kind} ${x} ${z}`) }
     // (into the water nobody walks: there the walk ends where the slide begins, or the hop over the stones)
-    for (const q of spotsFor(kind)) { const [x, z] = landOf(kind).tail?.(q.x, q.z)?.at ?? [q.x, q.z]; assert.ok(nearest(kind, x, z, 1.6), `${kind}: a place beside ${q.what ?? q.name ?? ''} ${q.x} ${q.z}`); const way = route(kind, ...LIFT.out, x, z); assert.deepEqual(way.at(-1), [x, z]) }
+    for (const q of spotsFor(kind)) { const [x, z] = landOf(kind).tail?.(q.x, q.z)?.at ?? [q.x, q.z]; assert.ok(nearest(kind, x, z, 1.6), `${kind}: a place beside ${q.what ?? q.name ?? ''} ${q.x} ${q.z}`); const way = route(kind, ...LIFT.out, x, z); assert.deepEqual(way.at(-1), [x, z])
+      // whoever goes into the water stays as deep in it as they came, and leaves it from there
+      for (const end of [landOf(kind).tail?.(q.x, q.z)?.line.at(-1), landOf(kind).head?.(q.x, q.z)?.line[0]]) if (end) assert.ok(Math.abs(end[1] - (q.y ?? 0)) < 0.05, `${kind}, ${q.what} ${q.x} ${q.z}: the way ends at ${end[1]}, and one is at ${q.y ?? 0}`) }
   }
 })
 test('a way leads around the tables', () => {

@@ -28,7 +28,7 @@ export class Hall extends Shore {
   }
   scared(x, z) { this.koi.scare(x, z) }
   dive(me) {
-    const on = abs(me.pos.z - BRIDGE) < 0.7, front = on && Math.cos(me.turn) > 0.3 /* over the rail to which one looks */, to = on ? [clamp(me.pos.x, 11.2, 13.5), -0.02, front ? BRIDGE + HALF + 0.1 : BRIDGE - 2.0] : [11.25, -0.02, clamp(me.pos.z, -3.9, -0.4)]
+    const on = abs(me.pos.z - BRIDGE) < 0.7, front = on && Math.cos(me.turn) > 0.3 /* over the rail to which one looks */, x = clamp(me.pos.x, 11.2, 13.5), z = clamp(me.pos.z, -3.9, -0.4), [X, Z] = this.free(on ? [0, 0.95, -0.95, 1.9, -1.9].map(d => [x + d, front ? BRIDGE + HALF + 0.1 : BRIDGE - 2.0]).filter(([x]) => x >= 11.2 && x <= 13.5) : [0, 0.95, -0.95, 1.9, -1.9].map(d => [11.25, z + d]).filter(([, z]) => z >= -3.9 && z <= -0.4)), to = [X, -0.02, Z]
     me.feel('joy', 3); me.play(new Arc(me, to, { high: on ? 1.25 : 0.9, spin: on && !front ? 1 : 0, then: () => { this.splash(to[0], to[2]); me.play(new Wade(this, { keep, out })); me.how.v = [0, front ? 0.4 : -0.8]; me.how.step(0, me, [0, 0]); if (on) this.say(this.s.people.mine, this.next('dive', ['Deployed.', 'Push to pond.', 'Deep dive.', 'It is one foot deep.'])) } }))
   }
   // ---- crumbs. They fly, float for a while, and are eaten

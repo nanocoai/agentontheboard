@@ -10,7 +10,7 @@ import { inline, markdown, plain, safeUrl } from '../public/screens/markdown.js'
 import { fresh, sorted } from '../public/screens/news.js'
 import { Settings } from '../public/screens/settings.js'
 import { shelves } from '../public/screens/shelves.js'
-import { Once, before, bookOf, contrast, crew, daily, feeds, grouped, inkOn, missed, pace, ranking, room, rowsOf, stalls, stand, standing, streak, threadOf, toll, told, until, ways, weekOf } from '../public/screens/sums.js'
+import { Once, before, bookOf, contrast, crew, daily, feeds, grouped, inkOn, missed, pace, ranking, room, rowsOf, saying, stalls, stand, standing, streak, threadOf, toll, told, until, ways, weekOf } from '../public/screens/sums.js'
 import { KINDS, several } from '../public/screens/toasts.js'
 import { ago, clock, count, day, dayOf, few, first, full, list, long, nth, num, offsetOf, placed, said, signed, speak, verbs, wearable, when } from '../public/screens/words.js'
 const H = 3_600_000, D = 24 * H, iso = t => new Date(t).toISOString(), NOW = Date.parse('2026-06-17T10:00:00Z') // a Wednesday
@@ -59,7 +59,7 @@ describe('what one earned', () => {
 
 describe('what one can afford', () => {
   const earn = [{ id: 'merge', on: 'merged', xp: 5 }, { id: 'approve', on: 'approved', xp: 4 }, { id: 'fix', on: 'fix_shipped', xp: 25 }, { id: 'fast', on: 'fast_answer', xp: 2, max_per_day: 2 }, { id: 'claim', on: 'post', xp: 10, variable: true }]
-  it('says the shortest way, and first what one does anyway', () => { assert.deepEqual(ways(40, earn).map(w => w.text), ['two shipped fixes', 'eight merges']); assert.equal(ways(40, earn, [row(H, 4, { rule: 'approve' })])[0].text, 'ten reviews that say yes'); assert.equal(ways(5, earn)[0].text, 'one merge'); assert.deepEqual(ways(0, earn), []); assert.deepEqual(ways(40, []), []) })
+  it('says the shortest way, and first what one does anyway', () => { assert.deepEqual(ways(40, earn).map(w => w.text), ['two shipped fixes', 'eight merges']); assert.equal(ways(40, earn, [row(H, 4, { rule: 'approve' })])[0].text, 'ten approvals'); assert.equal(ways(5, earn)[0].text, 'one merge'); assert.deepEqual(ways(0, earn), []); assert.deepEqual(ways(40, []), []) })
   it('never offers what a day does not allow or nobody can count on', () => { const l = ways(6, earn, [row(H, 2, { rule: 'fast' }), row(H, 3, { rule: 'claim' })]); assert.ok(!l.some(w => w.on === 'fast_answer' || w.on === 'post')) })
   const me = { coins: 50, level: 2, inventory: { owned: ['cap', 'lamp'], worn: { hat: 'cap' }, shown: [] } }
   it('knows where one stands with each thing', () => {
@@ -75,6 +75,13 @@ describe('what a line on the receipt means', () => {
     const book = bookOf({ events: [{ id: 'e1', subject: { ref: 'tt_sU-95mGYO4wJ', title: 'Which colour?' } }, { id: 'e2', subject: { ref: 'web#7', title: 'Improve the search', url: 'https://example.com/7' } }, { id: 'e3', subject: { ref: 'tt_aaaaaaaa' } }] })
     assert.deepEqual(told({ event: 'e1', text: 'Approved tt_sU-95mGYO4wJ' }, book), { text: 'Approved “Which colour?”', title: '', thread: 't_sU-95mGYO4wJ', url: null }); assert.deepEqual(told({ event: 'e2', text: 'Merged web#7' }, book), { text: 'Merged web#7', title: 'Improve the search', thread: null, url: 'https://example.com/7' })
     assert.equal(told({ event: 'e3', text: 'Approved tt_aaaaaaaa' }, book).text, 'Approved a request'); assert.deepEqual(told({ event: 'gone', text: 'Merged web#1' }, book), { text: 'Merged web#1', title: '', thread: null, url: null })
+  })
+  it('says what somebody did with its title, not with the number that a tool has in its text', () => {
+    const pull = { kind: 'pull_request', ref: 'web#7', title: 'Improve the search' }, thread = { kind: 'thread', ref: 'tt_sU-95mGYO4wJ' }, says = (kind, subject, text = 'Changes requested on web#7') => saying({ kind, subject, text })
+    assert.deepEqual(['merged', 'approved', 'changes_requested', 'fix_shipped'].map(k => says(k, pull)), ['merged “Improve the search”', 'approved “Improve the search”', 'asked for changes on “Improve the search”', 'shipped a customer fix: “Improve the search”'])
+    assert.equal(says('changes_requested', { ...pull, title: undefined }), 'asked for changes on web#7', 'a title that one may not read'); assert.equal(says('approved', { ...thread, title: 'Which colour?' }), 'said yes to “Which colour?”'); assert.equal(says('approved', thread, 'Approved a request'), 'Approved a request', 'nobody can read the name of a thread')
+    assert.equal(says('merged', { ...pull, kind: 'other' }, 'Committed Improve the search'), 'Committed Improve the search'); assert.equal(says('purchase', pull, 'Bo bought Beanie'), 'Bo bought Beanie'); assert.equal(saying({ kind: 'merged' }), ''); assert.equal(says('merged', { ...pull, title: 'x'.repeat(300) }).length, 72 + 'merged “”'.length)
+    const hidden = kind => saying({ kind, redacted: true, subject: { kind: 'pull_request', redacted: true } }); assert.deepEqual(['merged', 'changes_requested', 'fix_shipped', 'purchase'].map(hidden), ['merged something private', 'asked for changes on something private', 'shipped a customer fix', ''])
   })
 })
 

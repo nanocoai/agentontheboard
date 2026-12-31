@@ -363,6 +363,8 @@ export class Store {
   eventSeq(): number { return Number(this.meta('seq:events') || 0); }
 
   // ---- ledger (append-only) ----
+  /** Whose ledger got a line since the kits were last worked out (kits.ts). Only where to look: a line may be undone. */
+  readonly written = new Set<string>();
   hasLedger(id: string): boolean { return !!this.get('SELECT 1 FROM ledger WHERE id = ?', id); }
   /** Appends an entry; returns false when the idempotency key was already used. */
   appendLedger(e: LedgerEntry): boolean {
@@ -370,6 +372,7 @@ export class Store {
     this.run('INSERT INTO ledger (id, seq, person, at, rule, kind, xp, coins, event, text, source, scope, group_key, meta, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       e.id, this.nextSeq('ledger'), e.person, e.at, e.rule, e.kind, Math.trunc(e.xp), Math.trunc(e.coins), e.event ?? null, e.text ?? null,
       e.source ?? null, e.scope ?? null, e.group_key ?? null, j(e.meta), new Date().toISOString());
+    this.written.add(e.person);
     return true;
   }
   private rowLedger(r: Row): LedgerEntry {

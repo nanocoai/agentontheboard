@@ -15,7 +15,7 @@
 #madeup:has(#madeup-card:not([hidden])) .line, #madeup .short { display: none }
 @keyframes madeup-in { from { opacity: 0; transform: translateY(26px) scale(.94) } }
 /* after a while, or when one has answered somebody, it is only one line */
-#madeup .line, #madeup .go, #madeup-what { transition: all .4s } #madeup-what span { overflow: hidden; max-width: 12em; max-height: 2.7em; white-space: nowrap; transition: max-width .4s, opacity .3s }
+#madeup .line, #madeup .go, #madeup-what { transition: all .4s } #madeup-what span { overflow: hidden; text-overflow: ellipsis; max-width: 13em; max-height: 2.7em; white-space: nowrap; transition: max-width .4s, opacity .3s }
 #madeup.is-small #madeup-what span { max-width: 0; max-height: 1.3em; opacity: 0 } #madeup.is-small #madeup-what { gap: 0; min-height: 36px; padding: 0 5px } #madeup.is-small :where(.line) .go { min-height: 36px; padding: 0 14px } #madeup.is-small .long br { display: none }
 /* somebody reads: only the word. A film or a great moment of the office: nothing for as long as it takes */
 .reads #madeup :is(.line > .go, #madeup-what span) { display: none } .reads #madeup-what { padding: 0 6px; min-height: 38px }

@@ -58,16 +58,29 @@ test('a second finger means the room, not the thing', () => {
 // the screens of the room: what stands beside a thing
 function screens() {
   const said = [], el = document.createElement('div'); el.hidden = true; const ui = Object.create(Ui.prototype); Object.defineProperties(ui, { hand: { value: { chosen: null, held: null, choose(p) { this.chosen = p }, turn: () => said.push('turn'), away: p => said.push(`away ${p.id}`) } } })
-  Object.assign(ui, { tool: el, touched: null, furnishing: false, homes: { room: { play: { jump: () => said.push('jump') } } }, furnish(on) { this.furnishing = on; said.push(on ? 'furnish' : 'done') }, /* (drawn anew each time: this page cannot change what is there) */ tools() { el.replaceChildren(); Ui.prototype.tools.call(this) } }); return { ui, el, said, button: name => all(el, 'button').find(b => says(b) === name) }
+  Object.assign(ui, { tool: el, touched: null, furnishing: false, homes: { kits: { near: null, use: p => said.push(`use ${p.id}`) }, room: { play: { jump: () => said.push('jump') } } }, furnish(on) { this.furnishing = on; said.push(on ? 'furnish' : 'done') }, /* (drawn anew each time: this page cannot change what is there) */ tools() { el.replaceChildren(); Ui.prototype.tools.call(this) } }); return { ui, el, said, button: name => all(el, 'button').find(b => says(b) === name) }
 }
 test('"Move it" stands at the thing for some seconds, and brings one to it: drag it, turn it, put it away', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] }); const { ui, el, said, button } = screens(), sofa = { id: 'sofa', on: 'floor' }; ui.touch(sofa); assert.equal(el.hidden, false); assert.equal(says(el), 'Move it'); t.mock.timers.tick(5900); assert.equal(el.hidden, false); t.mock.timers.tick(200); assert.equal(el.hidden, true, 'it does not stay for ever')
   ui.touch(sofa); press(button('Move it')); assert.deepEqual(said.splice(0), ['furnish', 'jump']); assert.equal(ui.hand.chosen, sofa); ui.tools(); assert.equal(says(el), 'Drag it, or Turn Put away'); press(button('Turn')); press(button('Put away')); assert.deepEqual(said.splice(0), ['turn', 'away sofa'])
   ui.dragged = true; ui.tools(); assert.equal(says(el), 'Turn Put away', 'who has done it once knows it'); ui.hand.chosen = { id: 'poster', on: 'wall' }; ui.tools(); assert.equal(says(el), 'Put away', 'what hangs on a wall is not turned'); ui.hand.held = {}; ui.tools(); assert.equal(el.hidden, true)
 })
+test('a thing that is still being put together says how far it is, and offers the next part to whoever has one', () => {
+  const { ui, el, said, button } = screens(), { kits } = ui.homes, pool = { id: 'pool', on: 'floor', kit: { has: 2, needs: 8, waits: 0 } }, now = () => { ui.tools(); return says(el) }; ui.homes.mine = true; assert.equal(now(), ''); assert.equal(el.hidden, true)
+  kits.near = pool; assert.equal(now(), '2 of 8 parts Finish something to get the next one.'); assert.equal(el.hidden, false); pool.kit.has = 0; assert.match(now(), /to get the first one\.$/); Object.assign(pool.kit, { has: 2, waits: 3 }); assert.equal(now(), '2 of 8 parts Put in part 3'); press(button('Put in part 3')); assert.deepEqual(said.splice(0), ['use pool'])
+  // whoever has touched it can move it, too; it is a sign there, not the word
+  ui.touch(pool); assert.equal(now(), '2 of 8 parts Put in part 3'); press(all(el, 'button').at(-1)); assert.deepEqual(said.splice(0), ['furnish', 'jump']); ui.furnishing = false; ui.touch(null)
+  // in the room of somebody else there is nothing to do; and one that stands is a thing like all others
+  ui.homes.mine = false; assert.equal(now(), '2 of 8 parts'); pool.kit.over = true; assert.equal(now(), ''); assert.equal(el.hidden, true)
+})
 test('nothing is offered for a thing that is gone', () => { const { ui, el } = screens(), p = { id: 'cone', on: 'floor' }; ui.touch(p); p.gone = true; ui.tools(); assert.equal(el.hidden, true); ui.touch(null) })
 test('while the doors shut nobody furnishes any more', () => { const { ui, said } = screens(); delete ui.furnish; ui.leaving = true; ui.homes.mine = true; ui.change({ id: 'sofa', on: 'floor' }); assert.deepEqual([ui.furnishing, ui.hand.chosen, said], [false, null, []]) })
 test('"Move it" stands at the foot of the thing itself, also when that stands on a table', () => {
   const { ui, el } = screens(), at = []; Object.assign(ui, { words: [], low: 74, soon() {}, project: q => { at.push(q); return [500, 400, 0] } }); Object.assign(el, { offsetWidth: 100, offsetHeight: 40 }); ui.homes.room.under = () => 0.8
   for (const more of [{ small: true, on: 'small' }, { on: 'floor' }]) { ui.touch({ id: 'mug', at: [2, 0.95, 3], thing: { lo: [0, 0.01, 0], hi: [1, 1, 1] }, ...more }); ui.frame() } assert.deepEqual(at, [[2, 0.81, 3], [2, 0.01, 3]], 'and it does not jump when the thing does'); assert.match(el.style.transform, /^translate\(500px, 416px\) translate\(-50%, 0\)$/); ui.touch(null)
+})
+test('a robot that something stops goes no further after a moment: it does not run against it for a quarter of a minute', async () => {
+  const { Walker } = await import('../public/home/me.js'), { Ways } = await import('../public/home/ways.js'), wall = { at: [4, 0, 3], turn: 0, thing: { cells: { n: [2, 12, 60], from: [-0.1, 0, -3], data: new Uint8Array(2 * 12 * 60).fill(255) } } }, ways = new Ways(8, 6).build([wall]), set = () => {}
+  const me = new Walker({ scene: { add() {} }, ways, within: (x, z) => [x, z] }, { group: { position: { set }, rotation: { set } }, play() {}, hop() {}, feel() {}, update() {} }), go = (a, b) => { let t = 0, there = false; me.at(...a); me.go(...b, { then: () => { there = true } }); for (; !there && t < 16; t += 1 / 60) me.update(1 / 60); return t }
+  assert.ok(go([1, 1], [3, 1]) < 1.6); assert.ok(Math.hypot(me.pos.x - 3, me.pos.z - 1) < 0.1, 'nothing in the way: there it is'); ways.way = (a, b) => [a, b]; const t = go([1, 3], [7, 3]); assert.ok(t > 1 && t < 2.6, `${t} s`); assert.ok(me.pos.x > 3 && me.pos.x < 4 && me.mode === 'walk', 'before the wall')
 })

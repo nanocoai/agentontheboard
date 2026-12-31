@@ -34,6 +34,14 @@ export function told(r, book) {
   const q = book?.get(r.event)?.subject, thread = threadOf(q?.ref), raw = r.text ?? ''; if (!q) return { text: raw, title: '', thread: null, url: null }
   const text = thread && raw.includes(q.ref) ? raw.replace(q.ref, q.title ? `“${q.title}”` : 'a request') : raw, title = q.title && !text.toLowerCase().includes(q.title.toLowerCase()) ? q.title : ''; return { text, title, thread, url: q.url ?? null }
 }
+// What somebody did, in the words after their name: merged “Fix the login page”. The text of a tool has only a number ("Merged web#41", "Changes requested on
+// web#41"), and nobody knows those by heart. Without a title (one may not read it) the number stands there. What this does not know says its own text.
+const DEEDS = { __proto__: null, merged: 'merged', approved: 'approved', changes_requested: 'asked for changes on', task_done: 'finished', doc_posted: 'wrote', design_approved: 'got a yes for', fix_shipped: 'shipped a customer fix:' }
+export function saying(e, most = 72) {
+  const q = e.subject, thread = threadOf(q?.ref), verb = thread && e.kind === 'approved' ? 'said yes to' : DEEDS[e.kind], what = q?.title ? `“${q.title.length > most ? `${q.title.slice(0, most - 1).trimEnd()}…` : q.title}”` : thread ? '' : q?.ref
+  if (e.redacted && verb) return e.kind === 'fix_shipped' ? 'shipped a customer fix' : `${verb} something private`
+  return verb && what && q.kind !== 'other' ? `${verb} ${what}` : e.text ?? ''
+}
 // the points of the last n days, one number for each day, the oldest first
 export function daily(rows, now, zone, n = 7) {
   const today = dayOf(now, zone), out = Array.from({ length: n }, (_, i) => ({ day: today - n + 1 + i, xp: 0, lost: 0, coins: 0 }))

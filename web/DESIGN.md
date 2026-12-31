@@ -189,6 +189,11 @@ What the office keeps of it is in `spec/docs/homes.md`: the size, a wall, a floo
 - **Many at a time.** `many.js` draws all copies of a thing at once, with four rows of numbers for each: what a room costs depends on how many
   kinds of things are in it. What rests is drawn into the shadow picture once, and only what moves comes anew.
 - **Each thing does something** when one taps it (`play.js`): one small joke, none of it is kept.
+- **Big things come in a box.** From 100 coins on a thing has parts, and every piece of work that its owner finishes puts one in (`spec/docs/homes.md`, the office counts).
+  Up to there it stands, above that it is a drawing of itself (`kits.js`; the cut and the drawing are two more paints in `paint.js`, so a half-built thing costs one more
+  drawing and no new shape), and beside it lies the box with what is left. In one's own room one puts in by hand what came since one was last there, one blow of the hammer
+  for each part, or all of them while one holds the button. That is only for the eye: this browser remembers how many one did (`screens/kits.js`), and one that remembers
+  nothing sees them all in their place. Whoever has a part to put in finds a number at the round button of their room.
 - **Together.** Who is in a room walks with `f: -1` and `to`, the owner (`spec/docs/homes.md`). Nobody at home: a note on the doormat.
 - **In the garden** (`yard.js`) the containers of everybody stand beside the house, in the colour of their robots; on a narrow window in one row
   before it. `spot_()` takes the first place where the window cuts none and no bar lies on one, in the very first picture (the name of the
@@ -370,7 +375,7 @@ planet) prepares it with `prepared(renderer, quad, target)` from `engine/quad.js
     event kind "launched": actor, data.number, text; the crew are the people whose app is open at that moment
 
 The tank holds about what the team earns in a good week: `goal = clamp(round(points of the last 14 days / 2), min, max)`, worked out when
-a flight takes off and kept until the next one. `rules.flight: { min: 40, max: 5000, countdown_seconds: 12, gift: 15 }`: everybody of the
+a flight takes off and kept until the next one. In an office each floor that it has built makes the next one `steeper` percent more, up to twice as much. `rules.flight: { min: 40, max: 5000, steeper: 10, countdown_seconds: 12, gift: 15 }`: everybody of the
 crew gets the gift in coins. Penalties never take fuel away.
 
 ## Walking together (server, live socket)

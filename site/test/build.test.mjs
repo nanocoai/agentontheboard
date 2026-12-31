@@ -203,7 +203,8 @@ test('the numbers are the numbers of the office', () => {
   assert.equal(homes.length, 3);
   const text = words(section(html, 'room'));
   for (const [, , name, price, wide, deep, about] of homes) assert.ok(text.includes(`${name} ${wide} x ${deep} m, ${Number(price).toLocaleString('en')} coins ${about.replace('’', "'")}`), name);
-  assert.ok(text.includes('Copies are free. It is software.'));
+  // a new colleague can pay for the first one, and a fork costs what one does not own yet (web/public/home/plan.js, fork)
+  const gift = Number(/\n  welcome: \{ coins: (\d+)/.exec(rules)[1]); assert.ok(text.includes(`You start with ${gift} coins`)); assert.ok(homes.some(([, id, , price]) => id === 'container' && Number(price) <= gift));
   // the floors that one can build
   for (const [, name, line] of section(html, 'floors').matchAll(/<h4>([^<]+)<\/h4><p>([^<]+)<\/p>/g)) assert.ok(Object.values(HALLS).some((h) => h.name === name && h.line === line), `${name}: ${line}`);
 });
@@ -229,7 +230,7 @@ test('the terminal gets the office of the demo, and the page says the same befor
   const html = closed().text('index.html'), now = JSON.parse(/<script type="application\/json" id="office-now">([\s\S]*?)<\/script>/.exec(html)[1]);
   assert.deepEqual(now, officeNow());
   const [, name, sum] = /id="bar-name">([^<]+)<[\s\S]*?id="bar-sum">([^<]+)</.exec(html), [have, goal] = sum.split('/').map(Number);
-  assert.equal(name, `build ${now.built.length + 1}`);
+  assert.equal(name, 'next floor'); assert.ok(have < goal);
   assert.ok(html.includes(`Your office is behind 'bigger' by ${goal - have} points.`));
 });
 

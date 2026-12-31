@@ -14,12 +14,13 @@ import { flightOf } from './flight.js'
 import { inHouse, words } from './looks.js'
 import { newsFresh } from './news.js'
 import { hasHomes } from './home.js'
+import { waiting } from './kits.js'
 import { asked } from './ping.js'
 import { kindOf, nextKind } from './size.js'
 const SAY = { person: 'Talk', wait: 'Answer', item: 'Look at it', card: 'Look at the card', upgrade: 'Give coins for it', score: 'Look at my score', board: 'Read the board', podium: 'See who leads', get patches() { return words().patches }, get button() { return words().button }, lift: 'Take the lift', slide: 'Slide down', keeper: 'Ask the shopkeeper' }
 export class Hud {
   constructor(s) {
-    this.s = s; this.buttons = [['people', 'people', 'People'], ['market', 'market', words().shop], ['home', 'room', 'My room'], ['board', 'board', 'Board'], ['score', inHouse() ? 'world' : 'score', words().score], ...inHouse() ? [] /* the bar at the top leads there */ : [['flight', 'flight', words().flight]], ['settings', 'settings', 'Settings']].map(([id, sign, name]) => ({ id, sign, name })); this.shown = {}
+    this.s = s; this.buttons = [['people', 'people', 'People'], ['market', 'market', words().shop], ['home', 'room', 'My room'], ['board', 'board', 'Board'], ['score', inHouse() ? 'star' : 'score', words().score], ...inHouse() ? [] /* the bar at the top leads there */ : [['flight', 'flight', words().flight]], ['settings', 'settings', 'Settings']].map(([id, sign, name]) => ({ id, sign, name })); this.shown = {}
     this.purse = roll(0); this.gauge = new Gauge('small'); this.el = h('div.hud', this.left = h('div.left'), this.top = h('div.middle'), this.right = h('div.right'), this.low = h('div.low', this.prompt = h('div.prompt', { 'aria-live': 'polite' }), s.first.el, this.dock = h('nav.dock', { 'aria-label': 'Screens' })), this.front = h('div.front'))
   }
   // (on an upright window the name of the office stands where the top row goes: it leaves first)
@@ -99,7 +100,7 @@ export class Hud {
   }
   // ---- the round buttons
   button(b, i) {
-    const { s } = this, on = s.stack[0]?.name === b.id, name = b.id === 'score' && !s.link.me && !inHouse() ? 'Scores' : b.name, n = b.id === 'board' ? s.threads.news : b.id === 'settings' ? newsFresh(s) : 0
+    const { s } = this, on = s.stack[0]?.name === b.id, name = b.id === 'score' && !s.link.me && !inHouse() ? 'Scores' : b.name, n = b.id === 'board' ? s.threads.news : b.id === 'settings' ? newsFresh(s) : b.id === 'home' ? waiting(s) : 0
     return h('button', { key: b.id, class: `${b.id} ${on ? 'on' : ''}`, 'aria-label': n ? `${name}, ${n} new` : name, 'aria-pressed': String(on), 'aria-keyshortcuts': String(i + 1), onclick: () => s.toggle(b.id) }, h('span.dot', icon(b.sign)), h('span.tip', name, s.input === 'keys' && h('kbd', num(i + 1))), n ? h('b.many', num(n)) : null)
   }
   // ---- what one can do right here

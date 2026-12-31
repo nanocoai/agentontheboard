@@ -5,7 +5,7 @@
 //   tops(feed)           the words: [{ id, name, l: its shelves; for the office: which of upgrades, rooms, cards it has }]
 //   where(shop, tab)     where somebody wants to go who comes from a shop of the Tower, or asks for the cards: { tab, shelf }
 import { stalls } from './sums.js'
-const TOPS = { wear: ['Wear', ['outfits', 'hats', 'wings', 'pets']], desk: ['Desk', ['furniture', 'desk']], smack: ['Smackers', ['smack', 'racket']] }, OFFICE = ['upgrades', 'rooms', 'cards']
+const TOPS = { wear: ['Wear', ['outfits', 'hats', 'wings', 'pets']], desk: ['Desk', ['furniture', 'desk']], smack: ['For pings', ['smack', 'racket']] }, OFFICE = ['upgrades', 'rooms', 'cards']
 const FROM = { outfits: 'outfits', hats: 'hats', wings: 'wings', petshop: 'pets', depot: 'furniture', smackbar: 'smack', workshop: 'upgrades', gallery: 'cards' }
 // (the shop's own tabs; what one wears stands on three shelves)
 export function shelves(shop) {

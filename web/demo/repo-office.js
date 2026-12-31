@@ -8,12 +8,13 @@
 // they are here or at work, they say nothing and answer nothing, and a number is only as sure as GitHub's lists, which have the last things and
 // not all of them. A pull request that waits for a review costs nobody a point here. What is play: their robots, what those wear and what
 // they do all day, and what the visitor builds and buys.
+import { steeper } from './builds.js'
 import { Office, no } from './office.js'
 import { news } from './github.js'
 import { HOUSE } from './house.js'
 const { ceil, max, min } = Math, SEC = 1000, HOUR = 3_600_000, DAY = 24 * HOUR, ME = 'you', RULES = HOUSE.office.rules, iso = t => new Date(Math.floor(t / 1000) * 1000).toISOString().replace('.000Z', 'Z')
 // the floors, from the ground up
-const TEAMS = { machines: 'Machine room', door: 'At the door', before: 'Before that', week: 'This week' }
+const TEAMS = { machines: 'Machine room', door: 'First pull request', before: 'Active earlier', week: 'Recently active' }
 const CASTS = [['bot-mint', '#3fcf9f'], ['bot-coral', '#ff6a5c'], ['bot-violet', '#9a7bff'], ['bot-gold', '#e7b13d'], ['bot-blue', '#4a7dff'], ['bot-sky', '#4cc3f7']]
 // what the robots wear, by lot: friendly things only
 const WEAR = [{ hat: 'cap' }, { hat: 'headphones' }, { outfit: 'hoodie' }, { hat: 'beanie' }, { back: 'backpack' }, { hat: 'shades' }, {}, { outfit: 'astronaut' }, { hat: 'cowboy-hat' }, { back: 'jetpack' }, { outfit: 'wizard' }, { hat: 'propeller-cap' }, { back: 'cape' }, { outfit: 'detective' }, { hat: 'vr-headset' }, { outfit: 'builder' }, {}, { hat: 'chef-hat' }, { outfit: 'diver' }, { hat: 'top-hat' }]
@@ -28,18 +29,18 @@ function worldOf(data, as, now) {
   const all = data.people, by = new Map(all.map(p => [p.id, p])), me = as && by.get(as.toLowerCase()), id = q => me && q === me.id ? ME : q, open = new Map(Object.entries(data.open))
   // What one did, in a few words. GitHub's lists end somewhere: so it is "lately", or when the last one was, and never how many there are in all
   const did = new Map(); for (const d of data.deeds) { const what = d.direct ? 'commit' : d.kind === 'merged' ? 'merge' : 'review', c = did.get(d.by) ?? {}; (c[what] ??= []).push(d.at); did.set(d.by, c) }
-  const bare = p => p.asked ? 'Asked for a review' : p.code ? 'Wrote code' : p.did ?? '', title = p => { if (p.owner) return `Writes with ${by.get(p.owner).name}`; if (p.agent) return p.ai ? 'AI agent' : 'Bot'; const c = did.get(p.id) ?? {}; for (const what of KINDS) if (c[what]) { const last = max(...c[what]), l = c[what].filter(t => now - t < 30 * DAY); return l.length ? `${times(l.length, what)} lately` : `Last ${what} in ${month(last)}` } return openly(p.open) || bare(p) }
+  const bare = p => p.asked ? 'Has a review to do' : p.code ? 'Wrote code' : p.did ?? '', title = p => { if (p.owner) return `Writes with ${by.get(p.owner).name}`; if (p.agent) return p.ai ? 'AI agent' : 'Bot'; const c = did.get(p.id) ?? {}; for (const what of KINDS) if (c[what]) { const last = max(...c[what]), l = c[what].filter(t => now - t < 30 * DAY); return l.length ? `${times(l.length, what)} lately` : `Last ${what} in ${month(last)}` } return openly(p.open) || bare(p) }
   // The floors say when, and never who counts more: something of theirs happened this week (or somebody asked them for a review), or before that; the first pull request of those at the door is still open; and the bots. A handful gets no floor of its own
   const crew = all.filter(p => !p.owner), when = p => now - max(p.last, p.asked) < 7 * DAY ? 'week' : 'before', group = new Map(crew.map(p => [p.id, p.agent ? 'machines' : p.door ? 'door' : when(p)])), size = g => [...group.values()].filter(q => q === g).length
   for (const g of ['door', 'machines']) if (size(g) < 4) for (const p of crew) if (group.get(p.id) === g) group.set(p.id, when(p))
-  const names = { ...TEAMS }; if (size('week') < 5 || size('before') < 4) { if (size('before')) names.week = 'Everybody'; for (const [k, g] of group) if (g === 'before') group.set(k, 'week') }
+  const names = { ...TEAMS }; if (size('week') < 5 || size('before') < 4) { if (size('before')) names.week = 'Contributors'; for (const [k, g] of group) if (g === 'before') group.set(k, 'week') }
   const teams = Object.entries(names).filter(([g]) => g === 'week' || size(g)).map(([g, name], _, l) => [g, l.length === 1 ? data.name.split('/')[1] : name]), faces = {}, folk = all.map((p, i) => {
     const n = lot(p.id), [cast, colour] = CASTS[n % CASTS.length]; if (p.agent) faces[id(p.id)] = { body: 'bot-mint', paint: HELPER[p.name] ?? ['#5f6f82', '#7d8f6b', '#8a6f9b'][n % 3], face: '#141a20', ink: '#ffb454', eyes: p.owner ? 'code' : 'visor', logo: p.owner ? 'prompt' : 'found', logo_at: 'chest' }
     const worn = p.agent ? {} : { ...WEAR[lot(p.id, 'wear') % WEAR.length] }; if (!p.agent && lot(p.id, 'pet') % 5 === 0) worn.pet = PETS[lot(p.id, 'which') % PETS.length]
     return { id: id(p.id), name: p.name, team: group.get(p.owner ?? p.id) ?? 'week', title: title(p), cast, colour, state: 'around', worn, shown: p.agent ? [] : [...new Set([DESK[lot(p.id, 'a') % DESK.length], ...(n % 3 ? [DESK[lot(p.id, 'b') % DESK.length]] : [])])], coins: 0, joined: now - 400 * DAY + (p.owner ? all.length + i : i) * HOUR, last: p.last, seen: p.seen, open: open.get(p.id) ?? [], bare: bare(p), ...(p.owner && { owner: id(p.owner) }), ...(p.agent && { agent: true }) }
   })
   if (!me) folk.unshift({ id: ME, name: 'You', team: 'week', title: 'Guest', cast: 'bot-mint', colour: '#3fcf9f', state: 'working', worn: {}, shown: [], coins: 0, joined: now - 401 * DAY })
-  return { id: `repo-${data.name.toLowerCase().replace('/', '--')}`, name: data.name, sign: data.name.split('/')[1].toUpperCase().slice(0, 16), teams, folk, homes: {}, faces, news: [], links: {}, features: { joined: false, ranks: false, ambient_banter: false, smack: false, hello: false, whats_new: false, ask_why: false, collectibles: false }, data, called: id }
+  return { id: `repo-${data.name.toLowerCase().replace('/', '--')}`, name: data.name, sign: data.name.split('/')[1].toUpperCase().slice(0, 16), teams, folk, homes: {}, whole: true /* nobody works for the visitor here, so what they buy comes in one piece */, faces, news: [], links: {}, features: { joined: false, ranks: false, ambient_banter: false, smack: false, hello: false, whats_new: false, ask_why: false, collectibles: false }, data, called: id }
 }
 export class RepoOffice extends Office {
   constructor(data, { as = null, now = () => Date.now(), ...more } = {}) { super({ ...more, now, house: true, world: worldOf(data, as, now()) }); this.known = new Set(data.known); this.titles = new Map(Object.entries(data.titles)); this.desks() }
@@ -55,7 +56,7 @@ export class RepoOffice extends Office {
     for (const p of this.people) { const { id, last } = this.by.get(p.owner) ?? p, state = id === ME || now - last < DAY || last > third && now - last < 7 * DAY ? 'working' : 'around'; if (p.state !== state) { p.state = state; changed = true } } return changed
   }
   // what a build takes: half of what they earned in the last two weeks, as in every office. Nobody has pressed the button yet, so all their points are in the bar
-  get then() { const from = iso(this.first - 14 * DAY); return this.takes ??= min(RULES.flight.max, max(RULES.flight.min, ceil(this.people.reduce((a, p) => a + p.books.lines.reduce((b, l) => b + (l.xp > 0 && l.at > from ? l.xp : 0), 0), 0) / 2))) }
+  get then() { const from = iso(this.first - 14 * DAY); this.takes ??= min(RULES.flight.max, max(RULES.flight.min, ceil(this.people.reduce((a, p) => a + p.books.lines.reduce((b, l) => b + (l.xp > 0 && l.at > from ? l.xp : 0), 0), 0) / 2))); return steeper(this.takes, this.built?.length) }
   // (a small or a quiet one has fewer than any build takes: there, all of them are the first floor)
   tank(t) { this.first = t; const fuel = this.people.reduce((a, p) => a + p.books.xp, 0), { by, since } = this.newest(fuel, t); this.flight = { number: 1, goal: fuel ? min(this.then, fuel) : this.then, fuel, by, since: iso(since), next: null, flown: [] }; this.built = [] }
   waiting(t) { const { data, called } = this.world; this.waits = data.waits.map(w => ({ id: w.id, from: called(w.from), to: w.to.map(called), since: iso(min(w.since, t)), kind: 'review', subject: { kind: 'pull_request', ref: w.ref, title: w.title, url: `https://github.com/${this.world.name}/pull/${w.ref.slice(1)}` }, visibility: 'public', penalty: { now: 0, cap: 0, clock_seconds: 0, grace_seconds: RULES.waits.grace_hours * 3600 } })) }

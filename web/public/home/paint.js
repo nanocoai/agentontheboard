@@ -2,6 +2,7 @@
 // What a room of one's own is painted with. Furniture is drawn many at a time: every copy of a thing brings four rows of numbers (many.js):
 //   i0  where it stands and how it is turned      i1  how this part of it is turned (a quaternion)
 //   i2  how far the part is moved, and its size   i3  power (its lamps, 0 to 1), warmth of the hand over it, squeezed (1: not), a number of its own
+//       (of a thing that is still being put together, kits.js: how high one part is, the hand, squeezed, how high it stands)
 // Its light comes out of the air of the room (light.js, worked out while one furnishes); the floor and the walls have a picture of their own.
 import * as T from 'three/webgpu'
 import { Fn, If, Loop, abs, attribute, cameraPosition, cos, cross, dFdx, dFdy, dot, exp, faceDirection, float, floor, fract, int, inverseSqrt, length, max, min, mix, normalize, positionGeometry, positionWorld, pow, reflect as bounce, sin, smoothstep, sqrt, step, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
@@ -33,36 +34,59 @@ export function paints({ light, skin, prints, dye, time, beat }) {
   }
   // light in a hollow goes to and fro, and takes the colour of the hollow
   const hollow = (air, paint) => vec3(air).div(vec3(1).sub(paint.mul(air.oneMinus())))
-  const solid = () => {
-    const m = new T.NodeMaterial(); m.positionNode = place(); m.shadowSide = T.DoubleSide; m.name = 'home solid'
+  // ---- half finished: up to the cut the thing is there, above it one sees a drawing of it. over: how far above the cut a place is, in metres
+  const over = () => positionWorld.y.sub(varying(i0.y)).div(varying(i3.z)).sub(varying(i3.w)), slip = x => abs(dFdx(x)).add(abs(dFdy(x)))
+  // (in the evening it is a quiet drawing) bright: the colour of the line along the cut
+  const paper = light.level.mul(1.9).clamp(0.5, 1), bright = vec3(0.9, 1.35, 1.7).mul(paper).div(light.exposure)
+  // the bright line along the cut. It is on both sides of it, so nobody sees where one ends and the other begins
+  const seam = (d, N) => { const f = slip(d), w = f.max(0.008); return smoothstep(w, w.add(f).add(1e-3), abs(d)).oneMinus().mul(abs(N.y).oneMinus().mul(3).clamp()) }
+  const solid = (half = false) => {
+    const m = new T.NodeMaterial(); m.positionNode = place(); m.shadowSide = T.DoubleSide; m.name = half ? 'home half' : 'home solid'; if (half) { m.side = T.DoubleSide; m.maskShadowNode = over().lessThan(0) }
     const Nc = inside(across), dyeV = inside(vec4(tint.rgb.mul(tint.rgb), tint.a)), S = inside(surf), uvs = varying(at), air = inside(n4.w), own = varying(i3), low = phone ? inside(light.air(positionWorld.add(across.mul(0.2)), across)) : null
     m.fragmentNode = Fn(() => {
+      const d = half && over().toVar(); if (half) d.greaterThan(0).discard()
       const P = positionWorld, N0 = normalize(Nc), kind = floor(S.x.mul(15).add(0.5)).toVar(), is = n => step(n - 0.5, kind).mul(step(kind, n + 0.5)), g = grain(kind, uvs, P, N0), written = is(K.print), wet = is(K.liquid), leafy = is(K.leaf)
       const said = texture(prints, uvs), base = dyeV.rgb.mul(mix(vec3(1), dye, is(K.dye))).mul(g.paint), paint = mix(base, base.mul(said.a.oneMinus()).add(said.rgb), written).min(0.95).toVar()
       const ripple = vec3(sin(P.x.mul(9).add(time.mul(1.3))).add(sin(P.z.mul(14).sub(time))), 0, cos(P.z.mul(11).add(time.mul(1.1)))).mul(0.012), N = normalize(g.N.add(ripple.mul(wet))), V = normalize(cameraPosition.sub(P)), near = blobs(P, N0).toVar(), sun = shades().mul(near.mul(0.6).add(0.4)).toVar()
       const amb = (phone ? low : light.air(P.add(N0.mul(0.2)), N)).mul(hollow(air, paint)).mul(near), nl = dot(N0, light.to)
       const c = light.shade({ albedo: paint, normal: N, rough: dyeV.a.mul(g.rough), metal: S.y, coat: S.z, coatRough: float(0.14), light: amb, sun: sun.mul(mix(float(1), smoothstep(0, 0.6, air), 0.5)), sheen: mix(paint, vec3(1), 0.25).mul(S.w).mul(0.8), shine: air.mul(0.75).add(0.25), back: leafy.mul(0.5) }).toVar()
       // a glow blinks if it has a way of blinking (metal: how much, coat: when), and goes out with its thing. A screen shows code
-      const wave = sin(time.mul(S.z.mul(3).add(1.2)).add(S.z.mul(40)).add(own.w.mul(9))).mul(0.5).add(0.5), blink = mix(float(1), smoothstep(0.25, 0.75, wave), S.y), shine = paint.mul(dyeV.a).mul(12).mul(blink).mul(own.x)
-      c.assign(mix(c, shine, is(K.glow))); const lines = code(uvs, time.mul(1.1).add(own.w.mul(50))).mul(paint).mul(dyeV.a).mul(20).add(paint.mul(0.02)).mul(own.x); c.assign(mix(c, lines.add(c.mul(0.12)), is(K.screen)))
+      const wave = sin(time.mul(S.z.mul(3).add(1.2)).add(S.z.mul(40)).add(own.w.mul(9))).mul(0.5).add(0.5), blink = mix(float(1), smoothstep(0.25, 0.75, wave), S.y), power = half ? float(0) : own.x, shine = paint.mul(dyeV.a).mul(12).mul(blink).mul(power)
+      if (!half) c.assign(mix(c, shine, is(K.glow))); /* (half finished: no power yet, only its colour) */ const lines = code(uvs, time.mul(1.1).add(own.w.mul(50))).mul(paint).mul(dyeV.a).mul(20).add(paint.mul(0.02)).mul(power); c.assign(mix(c, lines.add(c.mul(0.12)), is(K.screen)))
       c.addAssign(vec3(1, 0.86, 0.6).mul(own.y).mul(pow(dot(N, V).clamp(0, 1).oneMinus(), 2.4).mul(0.55).add(0.012)).mul(light.level.mul(4))); void nl
+      if (half) c.assign(mix(mix(c, sheet(P, d), step(faceDirection, 0)), bright, seam(d, N0)))
       return light.finish(c)
     })(); return m
   }
-  // glass, and flames. What one sees through it stays; what it mirrors comes on top
-  const clear = () => {
-    const m = Object.assign(new T.NodeMaterial(), { name: 'home clear', transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }); m.positionNode = place()
+  // what is hollow is closed at the cut, with the slanting lines that such a place has in a drawing: where the eye goes through the cut, whatever is behind it
+  const sheet = (P, d) => { const C = cameraPosition, cut = P.y.sub(d.mul(varying(i3.z))), Q = C.add(P.sub(C).mul(C.y.sub(cut).div(C.y.sub(P.y).max(1e-3)))), a = Q.x.add(Q.z).mul(14); return mix(vec3(0.2, 0.42, 0.74), vec3(0.62, 0.86, 1.1), lines(a, 0.24, slip(a))).mul(paper).div(light.exposure) }
+  // the drawing: its front only (first how far away that is, then its colour), a fine line where each part ends, bright where it turns away from the eye
+  const plan = veil => {
+    const m = Object.assign(new T.NodeMaterial(), { name: veil ? 'home veil' : 'home plan', transparent: true, depthWrite: veil }, veil ? { colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } : { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }); m.positionNode = place()
+    const Nc = varying(across), own = varying(i3)
+    m.fragmentNode = Fn(() => {
+      const d = over().toVar(); d.lessThan(0).discard(); if (veil) return vec4(0)
+      const N = normalize(Nc), V = normalize(cameraPosition.sub(positionWorld)), rim = pow(dot(N, V).clamp(0, 1).oneMinus(), 2.2), n = d.div(own.x), thin = float(0.007).div(own.x), marks = lines(n.add(thin.mul(0.5)), thin, slip(n)).mul(abs(N.y).oneMinus().mul(3).clamp()), cut = seam(d, N), warm = own.y
+      const a = N.y.mul(0.1).add(0.4).add(rim.mul(0.38)).add(marks.mul(0.22)).add(warm.mul(0.08)).max(cut).clamp(0, 1), c = mix(mix(vec3(0.13, 0.38, 0.72), vec3(0.6, 0.82, 0.95), rim.mul(0.85).max(marks.mul(0.7)).clamp()), squash(vec3(0.9, 1.35, 1.7)), cut).mul(paper)
+      return vec4(c.mul(a), a)
+    })(); return m
+  }
+  // glass, and flames (none in what is half finished). What one sees through it stays; what it mirrors comes on top
+  const clear = (half = false) => {
+    const m = Object.assign(new T.NodeMaterial(), { name: half ? 'home half clear' : 'home clear', transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor }); m.positionNode = place()
     const Nc = varying(across), C = varying(vec4(tint.rgb.mul(tint.rgb), tint.a)), S = varying(surf), uvs = varying(at), own = varying(i3)
     m.fragmentNode = Fn(() => {
+      const d0 = half && over().toVar(); if (half) d0.greaterThan(0).discard()
       const P = positionWorld, V = normalize(cameraPosition.sub(P)), N = normalize(Nc).mul(faceDirection), nv = dot(N, V).abs().clamp(0.02, 1), kind = floor(S.x.mul(15).add(0.5)), fire = step(K.flame - 0.5, kind).mul(step(kind, K.flame + 0.5)), F = pow(nv.oneMinus(), 4).mul(0.9).add(0.05), R = bounce(V.negate(), N)
       const H = normalize(light.to.add(V)), glint = pow(dot(N, H).clamp(0, 1), 240).mul(6).mul(shades()), glass = light.seen(P, R, float(0.08)).mul(F).add(light.sun.mul(glint)).add(C.rgb.mul(light.air(P, N)).mul(0.035)), veil = F.mul(0.5).add(0.05)
+      if (half) { fire.greaterThan(0.5).discard(); return mix(vec4(squash(glass.mul(light.exposure)), veil), vec4(squash(bright.mul(light.exposure)), 1), seam(d0, N)) }
       // a flame: a tongue whose edge is eaten away by waves that run up
       const y = uvs.y, x = uvs.x.sub(0.5).mul(2), t = time.mul(1.7).add(S.z.mul(20)), sway = sin(y.mul(5).sub(t.mul(3))).mul(0.16).add(sin(y.mul(11).sub(t.mul(5.3))).mul(0.07)).mul(y), d = abs(x.add(sway)), edge = pow(y.oneMinus().max(0), 0.7).mul(0.85).mul(smoothstep(0, 0.12, y).mul(0.4).add(0.6)), eaten = sin(x.mul(7).add(t)).mul(sin(y.mul(13).sub(t.mul(4)))).mul(0.16).mul(y.add(0.25)), body = smoothstep(0, 0.42, edge.sub(d).add(eaten)).mul(own.x)
       const hot = mix(vec3(1, 0.16, 0.02), vec3(1, 0.72, 0.26), smoothstep(0.15, 0.85, body.mul(y.oneMinus().mul(0.7).add(0.45)))), flame = hot.mul(body).mul(C.a).mul(7)
       return mix(vec4(squash(glass.mul(light.exposure)), veil), vec4(squash(flame.mul(light.exposure)), body.mul(0.35)), fire)
     })(); return m
   }
-  return { solid: solid(), clear: clear() }
+  return { solid: solid(), clear: clear(), half: solid(true), glass: clear(true), veil: plan(true), plan: plan(false) }
 }
 // ---- floor and walls: light from their own picture (light.js), and what one chose to put on them. The names are those of tools/home/things.json
 export const FLOORS = ['own', 'oak', 'concrete', 'checker', 'carpet', 'terrazzo', 'grass'], WALLS = ['own', 'paint', 'plaster', 'ply', 'dark', 'blueprint', 'moss']

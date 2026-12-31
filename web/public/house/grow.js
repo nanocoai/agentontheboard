@@ -45,7 +45,7 @@ export class Grow {
   // the pieces of a show that is over
   clear() { this.floor?.free(); this.roof?.free(); this.floor = this.roof = null; this.home = false }
   // the shadow of the floor in the air: a plain board that only the sun sees
-  shadow() { const m = new T.Mesh(new T.BoxGeometry(X1 - X0 + 0.6, 0.9, Z1 - Z0 + 0.6), this.s.house.dark); m.castShadow = true; m.frustumCulled = false; m.layers.set(MOVES); m.visible = false; this.s.scene.add(m); return m }
+  shadow() { const m = new T.Mesh(new T.BoxGeometry(X1 - X0 + 0.6, 0.9, Z1 - Z0 + 0.6), this.s.house.caster); m.castShadow = true; m.frustumCulled = false; m.layers.set(MOVES); m.visible = false; this.s.scene.add(m); return m }
   // ---- the show. late: so many seconds of it are over already
   begin(late = 0) {
     const { s } = this, { game, people, eye, office } = s, { me } = game; if (this.film || !this.set) return false; office?.leave(); document.body.classList.add('film'); this.was = { mode: eye.mode, floor: eye.floor, near: eye.inTo, turn: eye.turn }; game.greet = game.opens = null; me.robot.lookAt(null); s.hint(''); game.words('where', ''); game.words('tag', '')

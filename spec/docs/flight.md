@@ -54,7 +54,7 @@ at that moment, so that no child misses it.
   among them when they flew), `crew_count` says how many there were.
 - Points change the tank, so a live update that brings `scores` brings `flight` too.
 
-`office.rules.flight` has the numbers: `min`, `max`, `countdown_seconds` and `gift`.
+`office.rules.flight` has the numbers: `min`, `max`, `steeper`, `countdown_seconds` and `gift`.
 
 ## What a build makes
 
@@ -89,6 +89,8 @@ The floors and their names are in `server/src/halls.ts`. A client that does not 
   is something to look forward to: a club of three gets there about once in two weeks, and so does one of fifty. The goal
   is worked out when a flight takes off and kept until the next one. (An admin who changes `min` or `max` changes it at
   once.)
+- **Each floor of an office makes the next one a bit more work**: `steeper` percent for each floor it has built (10), and
+  twice as much at most. With three floors the fourth one takes about a week and a third. A small office stays at `min`.
 - **The first tank** of an office is not empty when the team has worked: it holds the newest points of the last 7
   days, at most one full tank.
 

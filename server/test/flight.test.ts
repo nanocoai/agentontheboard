@@ -82,7 +82,7 @@ test('every point is a litre, whoever earns it; penalties, gifts, spending and a
     earn(office, 'bob', 30);
     const full = flight(office);
     assert.deepEqual([full.fuel, full.goal, full.ready, full.by], [54, 40, true, { bob: 42, alice: 12 }], 'the real number, above the goal too');
-    assert.deepEqual(feed(office).office.rules.flight, { min: 40, max: 5000, countdown_seconds: 12, gift: 15 });
+    assert.deepEqual(feed(office).office.rules.flight, { min: 40, max: 5000, steeper: 10, countdown_seconds: 12, gift: 15 });
     assert.equal(feed(office).office.features.flight, true);
   } finally { office.close(); }
 });
@@ -235,7 +235,7 @@ test('an event that is scored late counts for the tank that fills now, and no po
     let seed = 7;
     const dice = (k: number): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % k; };
     let flights = 0;
-    for (let i = 0; i < 400; i++) {
+    for (let i = 0; i < 800; i++) {
       earn(office, ['alice', 'bob', 'carol'][dice(3)], 1 + dice(30), office.now() - dice(3) * DAY);
       clock.add(dice(4 * 3_600_000));
       if (!dice(5) && (await press(office, 'bob')).ok) flights++;
@@ -261,7 +261,7 @@ test('the goal: half of the last 14 days, to the nearest 10, within the limits; 
     assert.equal(flight(office).goal, 170, 'more points do not move it');
     await press(office, 'bob');
     clock.add(12_000);
-    assert.deepEqual([flight(office).goal, flight(office).fuel], [670, 1000], '1,333 points in two weeks');
+    assert.deepEqual([flight(office).goal, flight(office).fuel], [730, 1000], '1,333 points in two weeks, and a tenth more for the floor that is there');
     assert.equal(adminEdit(office, 'rule', { path: 'flight.max', value: 500 }), null);
     assert.equal(flight(office).goal, 500, 'an admin\'s limits count at once');
     assert.match(String(adminEdit(office, 'rule', { path: 'flight.min', value: 501 })), /flight\.min is at most rules\.flight\.max/);
@@ -276,6 +276,23 @@ test('the goal: half of the last 14 days, to the nearest 10, within the limits; 
   for (const flightRules of [{ min: 0 }, { min: 900, max: 800 }, { gift: -1 }, { countdown_seconds: '12' }, null]) {
     assert.throws(() => testOffice({ rules: { flight: flightRules } }), (e: Error) => e instanceof ConfigError && /rules\.flight/.test(e.message), JSON.stringify(flightRules));
   }
+});
+
+test('each floor of an office makes the next one a bit more work: a tenth more for each, twice as much at most', async () => {
+  const next = async (floors: number, rules = {}): Promise<number> => {
+    const { office, clock } = testOffice({ people: BASE_CONFIG.people, rules: { flight: rules } }, NOON);
+    try {
+      flight(office);
+      office.store.setKv('flight:built', Array.from({ length: floors - 1 }, (_, i) => ({ n: i + 1, hall: 'arcade', at: NOON })));
+      earn(office, 'bob', 1000);
+      await press(office, 'bob');
+      clock.add(12_000);
+      assert.equal(flight(office).built.length, floors);
+      return flight(office).goal;
+    } finally { office.close(); }
+  };
+  assert.deepEqual([await next(1), await next(2), await next(5), await next(10), await next(40)], [550, 600, 750, 1000, 1000]);
+  assert.deepEqual([await next(5, { steeper: 0 }), await next(5, { steeper: 50 }), await next(5, { max: 700 })], [500, 1000, 700], 'a rule like the others');
 });
 
 test('an office that never flew: the first tank holds the last week, one full tank at most', () => {
@@ -491,7 +508,7 @@ test('nobody reads a flight that should be gone: the tag and a delta take it off
     earn(office, 'bob', 40);
     await press(office, 'bob');
     clock.add(12_000);
-    assert.deepEqual((await press(office, 'bob')).error?.message, 'Not enough points to build yet: 0 of 40.');
+    assert.deepEqual((await press(office, 'bob')).error?.message, 'Not enough points to build yet: 0 of 50.');
     assert.equal(flight(office).number, 3, 'the refusal undid nothing');
   } finally { office.close(); }
 });

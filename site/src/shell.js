@@ -22,14 +22,14 @@ export function choicesFor(n, built, all) {
 export const logOf = (n, friday) => [`compiling floor ${n} ...`, 'linking stairs ...', 'watering 14 plants ...', '0 errors, 214 warnings', friday ? 'tests: skipped (it is Friday)' : 'tests: 211 passed, 1 is shy', 'build passed', 'calling the crane ...',
   'lifting the roof ...', `mounting floor ${n} ...`, 'warning: not level', 'retrying with a kick ...', `ok: floor ${n} is level`, 'ok: that was close', 'lights: on'];
 export const toneOf = (line) => (/^(warning|error)/.test(line) ? 'gold' : /passed$|^ok|^lights/.test(line) ? 'good' : 'dim');
-const STORY = ['push', 'approve', 'merge', 'build', 'ping', 'smack', 'blame', 'coffee', 'dance', 'help'];
-const TYPED = { push: 'git push', approve: 'approve', merge: 'merge', build: 'build', ping: 'ping ben', smack: 'ping -f ben', blame: 'git blame', coffee: 'coffee', dance: 'dance', help: 'help' };
+const STORY = ['push', 'approve', 'merge', 'build', 'start', 'ping', 'smack', 'blame', 'coffee', 'dance', 'help'];
+const TYPED = { push: 'git push', approve: 'approve', merge: 'merge', build: 'build', start: 'start', ping: 'ping ben', smack: 'ping -f ben', blame: 'git blame', coffee: 'coffee', dance: 'dance', help: 'help' };
 const dim = (...l) => l.map((t) => ['dim', t]);
 
 export class Shell {
   // built: what stands on the house already; halls: what one can build here, { pool: [its name, its line] } (site/office.mjs)
   constructor({ built = [], number = built.length + 1, halls, goal = 380, have = goal - POINTS.merge - POINTS.review_approved - POINTS.fast_answer, day = new Date().getDay() }) {
-    Object.assign(this, { number, goal, have, day, halls, built: [...built], seen: new Set(), waits: null, lgtm: false, asks: false, tries: 0, typed: [] });
+    Object.assign(this, { number, goal, have, day, halls, built: [...built], stood: built.length, seen: new Set(), waits: null, lgtm: false, asks: false, tries: 0, typed: [] });
   }
 
   get full() { return this.have >= this.goal; }
@@ -56,7 +56,7 @@ export class Shell {
 
   get chips() {
     if (this.asks) return this.choice.map((h) => `build ${h}`);
-    return ['git push', 'approve', 'merge', 'build', 'ping ben', 'ping -f ben', 'coffee', 'help'];
+    return [...(this.built.length > this.stood ? ['start'] : []) /* (whoever has built a floor may want an office of their own) */, 'git push', 'approve', 'merge', 'build', 'ping ben', 'ping -f ben', 'coffee', 'help'];
   }
 
   // Tab on an empty line: the best ten, not all fifty
@@ -87,11 +87,11 @@ export class Shell {
   }
 
   // ---- the bar, and the button that really builds
-  bar() { return this.full ? [['gold', `build ${this.number}: ${this.goal} of ${this.goal}. The bar is full.`]] : [['', `build ${this.number}: ${this.have} of ${this.goal}`]]; }
+  bar() { return this.full ? [['gold', `next floor: ${this.goal} of ${this.goal}. The bar is full.`]] : [['', `next floor: ${this.have} of ${this.goal}`]]; }
 
   build(hall) {
     this.seen.add('build');
-    if (!this.full) return { say: [['bad', `build ${this.number}: ${this.left} ${this.left === 1 ? 'point' : 'points'} missing`], ['dim', 'This is the only build that needs real work first.']] };
+    if (!this.full) return { say: [['bad', `next floor: ${this.left} ${this.left === 1 ? 'point' : 'points'} missing`], ['dim', 'This is the only build that needs real work first.']] };
     const { choice } = this;
     if (!hall || !choice.includes(hall)) {
       const wide = Math.max(...choice.map((h) => h.length)) + 2, no = !hall ? [] : [['bad', this.halls[hall] ? `${this.halls[hall][0]} is not on the list this time.` : `No plans for "${hall.slice(0, 24)}" yet.`]];
@@ -101,7 +101,7 @@ export class Shell {
     const name = this.nameOf(hall);
     this.asks = false; this.built.push(hall); this.have = 0; this.goal += 20; this.number++;
     const n = this.floors;
-    return { scene: { do: 'build', hall }, slow: logOf(n, this.day === 5), after: [['gold', `${name} is open. It is floor ${n}.`], ['dim', `+${POINTS.gift} coins for everybody who was there.`]] };
+    return { scene: { do: 'build', hall }, slow: logOf(n, this.day === 5), after: [['gold', `${name} is open. It is floor ${n}.`], ['dim', `+${POINTS.gift} coins for everybody who was there.`], ['', 'Your own office begins with one floor. Type start.']] };
   }
 }
 
@@ -145,13 +145,13 @@ const COMMANDS = [
     this.seen.add('push');
     if (this.waits) return { say: [...dim('Everything up-to-date.'), ['', 'Ben still stands at your desk. With the hourglass.']], scene: { do: 'push' } };
     const force = /-f|--force/.test(how); this.waits = 'ben'; this.lgtm = false;
-    return { say: [...dim(force ? ' + 7a1c0de...c0ffee5 main -> main (forced)' : '   7a1c0de..c0ffee5  main -> main'), ['', 'remote: Ben waits for your review.'], ['', force ? 'remote: Ben is running. With an hourglass.' : 'remote: Ben comes over. With an hourglass.']], scene: { do: 'push', fast: force } };
+    return { say: [...dim(force ? ' + 7a1c0de...c0ffee5 main -> main (forced)' : '   7a1c0de..c0ffee5  main -> main'), ['', 'remote: Ben reviews yours when you have reviewed theirs.'], ['', force ? 'remote: Ben is running. With an hourglass.' : 'remote: Ben comes over. With an hourglass.']], scene: { do: 'push', fast: force } };
   }],
   [/^(git )?(approve|lgtm|review|gh pr review.*|\+1)$/, function () {
     this.seen.add('approve');
     if (!this.waits) return { say: [['', this.lgtm ? 'You approved it already. Now merge it.' : 'Nobody waits for you. Enjoy it, or type git push.']] };
     this.waits = null; this.lgtm = true; this.add(POINTS.review_approved + POINTS.fast_answer);
-    return { say: [...dim('2,114 lines, read in 4 seconds.'), ['', 'Looks good to me.'], ['plus', `+${POINTS.review_approved}  you approved`], ['plus', `+${POINTS.fast_answer}  a quick answer`]], scene: { do: 'approve' } };
+    return { say: [...dim('2,114 lines, read in 4 seconds.'), ['', 'Looks good to me.'], ['plus', `+${POINTS.review_approved}  you approved`], ['plus', `+${POINTS.fast_answer}  within 15 minutes`]], scene: { do: 'approve' } };
   }],
   [/^((git|gh pr) )?merge(.*)$/, function () {
     this.seen.add('merge'); const alone = !this.lgtm; this.lgtm = false; const was = this.full; this.add(POINTS.merge);
@@ -177,7 +177,7 @@ const COMMANDS = [
   [/^git blame(.*)$/, function () { this.seen.add('blame'); return { say: [...dim('c0ffee5 (wrench 2026-03-14 03:14)  // temporary'), ['', 'Wrench is an AI agent. Wrench says: legacy.']], scene: { do: 'blame' } }; }],
   [/^git diff.*$/, function () {
     const p = POINTS;
-    return { say: [['plus', `+${p.merge}   merged`], ['plus', `+${p.review_approved}   approved`], ['plus', `+${p.task_done}   a task is done`], ['plus', `+${p.fast_answer}   a quick answer`], ['plus', `+${p.doc_posted}  a doc. Somebody wrote a doc!`], ['minus', '-1   Ben waits for you'], ['dim', ' 0   three meetings']] };
+    return { say: [['plus', `+${p.merge}   merged`], ['plus', `+${p.review_approved}   approved`], ['plus', `+${p.task_done}   a task is done`], ['plus', `+${p.fast_answer}   an answer within 15 minutes`], ['plus', `+${p.doc_posted}  a doc. Somebody wrote a doc!`], ['minus', '-1   Ben waits for you'], ['dim', ' 0   three meetings']] };
   }],
   [/^git status$/, function () { return { say: [['', 'On branch main'], this.full ? ['gold', 'Your office can build now. Type build.'] : ['', `Your office is behind 'bigger' by ${this.left} points.`], ...dim('nothing to commit, coffee machine clean')] }; }],
   [/^git commit(?: .*?(?:-m|--message)[ =]?["']?(.*?)["']?)?$/, function ([, m], typed) {
@@ -241,7 +241,7 @@ const COMMANDS = [
   [/^echo ?(.*)$/, function (_, typed) { return { say: [['', typed.slice(5).replace(/^(["'])(.*)\1$/, '$2')]] }; }],
   [/^yes$/, function () { return { say: [['', 'y'], ['', 'y'], ['', 'y'], ['dim', 'Okay, we believe you.']] }; }],
   [/^(hi|hello|hey|shalom|hola)\W*$/, function () { return { say: [['', 'Hello. There is a free desk by the window.']], scene: { do: 'me' } }; }],
-  [/^(start|install|sign ?up|join|get|host|create)( .*)?$/, function () { return { say: [['', 'Good. This way:']], go: 'start' }; }],
+  [/^(start|install|sign ?up|join|get|host|create)( .*)?$/, function () { this.seen.add('start'); return { say: [['', 'Good. This way:']], go: 'start' }; }],
   [/^(demo|play|enter|walk in|house)$/, function () { return { say: [['', 'The door is open:']], go: 'demo' }; }],
   [/^clear$/, function () { return { wipe: true }; }],
   [/^(help|\?|-h|--help|h|commands)$/, function () {

@@ -30,7 +30,7 @@ export class Goods {
   use(i, on, button, no) { const { s } = this; return s.ask_(`item ${i.id}`, button, () => placed(i) ? s.office.show(i, on) : s.office.wear(i, on), { ok: () => s.sound(on ? 'wear' : 'tap'), no }) }
   free(i) { const [have, most] = room(this.shop, this.link.me)[i.slot] ?? [0, 1]; return most === undefined || have < most }
   try(i) { const { s } = this, on = trial(s.office) === i.id; s.sound('tap'); s.office.try(on ? null : i); s.soon() }
-  // "You need 40 more coins: eight merges, or ten reviews that say yes. About 2 days at your pace."
+  // "You need 40 more coins: eight merges, or ten approvals. About 2 days at your pace."
   hint(i, st = this.stand(i)) {
     const { link } = this, rows = rowsOf(link.feed, link.me); if (!link.me) return null; if (st.is === 'level') return [h('b', `Opens at level ${num(i.level_min)}.`), ` You are level ${num(link.score()?.level?.n ?? 1)}.`]; if (st.is === 'locked') return [i.lock_reason || 'It is locked for now.']; if (st.is !== 'poor') return null
     const w = ways(st.need, link.feed.office.rules?.earn, rows).map(q => q.text), day = pace(rows, link.now); return [h('b', `You need ${count(st.need, 'more coin')}`), w.length ? `: ${list(w, 'or')}.` : '.', day >= 1 && st.need / day < 60 ? h('span.pace', `At your pace that is ${st.need / day < 1 ? 'less than a day' : long(Math.ceil(st.need / day) * DAY)}.`) : null]

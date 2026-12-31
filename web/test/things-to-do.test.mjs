@@ -38,4 +38,14 @@ for (const way of LOOKS) test(`${way}: one gets to everything, it does something
   }
   for (const a of acts) if (a.they) { const f = await floor(way), b = f.hall.acts.find(o => o.id === a.id), [x, z, far] = b.they[0].length ? b.they[0] : b.they, p = f.others.find(p => Math.hypot(p.at.x - x, p.at.z - z) < far); b.does(p); f.run(2); assert.ok(f.said.length + f.heard.length + f.sparks.length > 0, `${way}, ${a.id}: a colleague does it, and nothing happens`); assert.equal(f.me.mode, 'walk', 'and it does not take you along'); assert.equal(f.s.eye.mode, 'floor', 'nor your camera'); f.run(20) }
 })
+test('nobody swims through anybody, and one jumps in where nobody is yet', async () => {
+  const { apart } = await import('../public/house/hall/swim.js'), at = (x, z) => ({ at: { x, z } }); for (const [way, id, near] of [['tea', 'dive', 0.8], ['harbour', 'swim', 1.15]]) {
+    const f = await floor(way), { me } = f; f.run(0.1); const wet = f.hall.wades.filter(p => !p.you), far = p => Math.hypot(p.at.x - me.pos.x, p.at.z - me.pos.z), next = () => Math.min(...wet.map(far)); assert.ok(wet.length > 1, `${way}: nobody else is in the water`)
+    f.start(f.hall.acts.find(a => a.id === id)); let first = null; for (let i = 0; i < 60 && first === null; i++) { f.run(1 / 30); if (me.how?.v) first = next() } assert.ok(first > near - 0.05, `${way}: one lands ${first?.toFixed(2)} from somebody`)
+    for (const p of wet) for (let i = 0; i < 150; i++) { const d = far(p); f.run(1 / 30, d < 0.01 ? [0, 0] : [(p.at.x - me.pos.x) / d, (p.at.z - me.pos.z) / d]); if (me.mode !== 'play') break; assert.ok(next() > near * 0.85, `${way}: ${next().toFixed(2)} from somebody`) }
+  }
+  // between two one stays in the middle, and does not shake; whoever swims into you pushes you gently
+  let q = [0.2, 0]; const two = [at(-0.5, 0), at(0.5, 0)]; for (let i = 0; i < 60; i++) q = apart(two, ...q, 1 / 60, 0.8); assert.ok(Math.hypot(...q) < 1e-6 && Math.hypot(...apart(two, ...q, 1 / 60, 0.8)) < 1e-6, `${q}`)
+  q = apart([at(0, 0)], 0, 0, 1 / 60, 0.8); assert.ok(Math.hypot(...q) > 0.01 && Math.hypot(...q) < 0.05, 'one push of at most a few centimetres'); assert.deepEqual(apart([{ you: true, at: { x: 0, z: 0 } }, at(2, 0)], 0.1, 0, 1 / 60, 0.8), [0.1, 0])
+})
 test('whoever wants it calm gets no jolts and no flashes', async () => { classes.add('calm'); try { for (const way of LOOKS) { const f = await floor(way); for (const a of f.hall.acts) { f.start(a); f.run(3); assert.equal(f.s.smacks.kick, 0, `${way}, ${a.id}: the picture shakes`); if (f.me.mode === 'play') f.me.at(0, ...LIFT.out, 0) } } } finally { classes.delete('calm') } })

@@ -217,8 +217,10 @@ export class Actions {
         if (it.requires && it.requires.some((x) => !this.owns(me, x))) refuse('locked', 'You need another item first.');
         if ((it.level_min || 1) > this.levelOf(me)) refuse('level_too_low', `You need level ${it.level_min}.`);
         this.need(me, it.price);
+        // something big comes in parts (kits.ts): how many, by today's rules
+        const parts = thing && o.homes.kits.parts(thing);
         S.run('INSERT INTO inventory (person, item, at, paid, via) VALUES (?,?,?,?,?)', me, it.id, iso(now), it.price, 'shop');
-        S.appendLedger({ id: `spend:buy:${me}:${it.id}`, person: me, at: iso(now), rule: 'buy', kind: 'spend', xp: 0, coins: -it.price, text: `Bought ${nameIn(it.name)}`, group_key: null, meta: { item: it.id } });
+        S.appendLedger({ id: `spend:buy:${me}:${it.id}`, person: me, at: iso(now), rule: 'buy', kind: 'spend', xp: 0, coins: -it.price, text: `Bought ${nameIn(it.name)}`, group_key: null, meta: { item: it.id, ...(parts ? { parts } : {}) } });
         if (thing) return { sections: ['shop', 'scores'], coinsChanged: true };
         const slot = wornIn(it);
         if (slot && (it.auto_wear || !S.get('SELECT 1 FROM worn WHERE person = ? AND slot = ?', me, slot))) S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, slot, it.id);

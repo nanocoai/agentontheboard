@@ -100,8 +100,8 @@ function draw() {
 // The bar is the heart of it: when points come in, the number runs there and the bar jumps a little
 let shown = Math.min(shell.have, shell.goal), of = shell.goal, runs = 0;
 function count() {
-  const { number, goal, full } = shell, to = Math.min(shell.have, goal), bar = $('bar'), from = of === goal ? shown : to, t0 = performance.now();
-  bar.classList.toggle('is-full', full); $('bar-name').textContent = `build ${number}`; $('bar-now').style.width = `${to / goal * 100}%`;
+  const { goal, full } = shell, to = Math.min(shell.have, goal), bar = $('bar'), from = of === goal ? shown : to, t0 = performance.now();
+  bar.classList.toggle('is-full', full); $('bar-now').style.width = `${to / goal * 100}%`;
   if (to > shown && of === goal && !calm.matches) { bar.classList.remove('is-up'); void bar.offsetWidth; bar.classList.add('is-up'); }
   of = goal; cancelAnimationFrame(runs);
   const step = (t) => { const k = calm.matches ? 1 : Math.min(1, Math.max(0, (t - t0) / 700)); shown = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); $('bar-sum').textContent = `${shown}/${goal}`; if (k < 1) runs = requestAnimationFrame(step); };

@@ -7,7 +7,7 @@ const DUCK = ['Have you read the error message?', 'And what did the logs say?', 
 export class Play {
   constructor(room) { this.room = room; this.runs = []; this.t = 0; this.idle = new Map(); this.hats = []; this.said = 0 }
   // ---- one thing that goes on for a while: step(k) from 0 to 1. what: the piece or one of its parts, that is live meanwhile. key: only one of these at a time
-  run(what, long, step, { key = step, done = null, wait = 0 } = {}) { const was = this.runs.findIndex(r => r.key === key && r.what === what); if (was >= 0) { const [r] = this.runs.splice(was, 1); r.step(1) } const l = what === null ? [] : Array.isArray(what) ? what : [what]; for (const w of l) this.wake(w); this.runs.push({ what, l, long, step, key, done, t: -wait }) }
+  run(what, long, step, { key = step, done = null, wait = 0 } = {}) { const was = this.runs.findIndex(r => r.key === key && r.what === what); if (was >= 0) { const [r] = this.runs.splice(was, 1); r.step(1); for (const w of r.l) this.rest(w) } const l = what === null ? [] : Array.isArray(what) ? what : [what]; for (const w of l) this.wake(w); this.runs.push({ what, l, long, step, key, done, t: -wait }) }
   wake(w) { if (!w.live) { w.live = true; this.room.many.dirty = true } w.lives = (w.lives ?? 0) + 1 } rest(w) { w.lives = max(0, (w.lives ?? 1) - 1); if (!w.lives && !w.always) { w.live = false; this.room.many.dirty = true } }
   squash(p, by = 0.12, long = 0.5) { this.run(p, long, k => { p.squash = 1 - by * ring(k, 2) - (k < 1 ? by * (1 - k) ** 3 : 0) }, { key: 'squash', done: () => { p.squash = 1 } }) }
   jump(p, high = 0.3, long = 0.42, wait = 0) { const y = p.at[1]; this.run(p, long, k => { p.at[1] = y + (k < 1 && k > 0 ? high * 4 * k * (1 - k) : 0) }, { key: 'jump', wait, done: () => { p.at[1] = y; this.squash(p, 0.08, 0.35) } }) }
@@ -18,11 +18,11 @@ export class Play {
   power(p, to, long = 0.25, { tell = true } = {}) { const from = p.power; this.run(null, long, k => { p.power = from + (to - from) * k; this.room.many.dirty = true }, { key: p, done: () => { if (tell) this.room.relight() } }) }
   say(p, text, long) { this.room.say(p, text, long) } sound(name, p, k) { this.room.sounds.play(name, p?.at ? [p.at[0], p.at[1] + 1, p.at[2]] : null, k) }
   // all lamps of the room at once
-  lamps(on, but = null) { for (const p of this.room.many.all) if (p.thing.head.lamps?.length && p !== but) p.power = on ? 1 : 0; this.room.dark = !on; this.room.many.dirty = true; this.room.relight() }
+  lamps(on, but = null) { for (const p of this.room.many.all) if (p.thing.head.lamps?.length && p !== but && !p.kit) p.power = on ? 1 : 0; this.room.dark = !on; this.room.many.dirty = true; this.room.relight() }
   // everything in the room jumps, first what is near
   wave(from, high = 0.35) { for (const p of this.room.many.all) { if (p === from || p.on === 'wall') continue; const d = hypot(p.at[0] - from.at[0], p.at[2] - from.at[2]), { lo, hi } = p.thing, heavy = (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2]); this.jump(p, high / (1 + heavy * 0.12), 0.4, d * 0.07) } for (const w of this.room.walkers) setTimeout(() => { if (w.mode === 'walk') w.hop(3.4); w.feel('surprised', 1.2) }, hypot(w.pos.x - from.at[0], w.pos.z - from.at[2]) * 70) }
   // ---- what moves by itself while the thing stands there
-  settle() { this.idle.clear(); this.hats = this.hats.filter(h => !h.p.gone); for (const p of this.room.many.all) { const f = IDLE[p.id]; if (!f) continue; const l = f.parts?.(p) ?? []; for (const w of l) if (w && !w.always) { w.always = true; w.live = true; this.room.many.dirty = true } this.idle.set(p, f) } }
+  settle() { this.room.kits?.look(); this.idle.clear(); this.hats = this.hats.filter(h => !h.p.gone); for (const p of this.room.many.all) { const f = !p.kit && IDLE[p.id]; if (!f) continue; const l = f.parts?.(p) ?? []; for (const w of l) if (w && !w.always) { w.always = true; w.live = true; this.room.many.dirty = true } this.idle.set(p, f) } }
   update(dt) {
     this.t += dt; for (const r of [...this.runs]) { r.t += dt; if (r.t < 0) continue; const k = min(1, r.t / r.long); try { r.step(k) } catch (e) { console.warn('play:', e); r.t = r.long } if (k >= 1) { this.runs.splice(this.runs.indexOf(r), 1); for (const w of r.l) this.rest(w); r.done?.() } }
     for (const [p, f] of this.idle) if (!p.held) f.step(p, this.t, dt, this)

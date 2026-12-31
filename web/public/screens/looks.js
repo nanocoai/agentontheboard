@@ -33,7 +33,7 @@ export const WORDS = {
   house: {
     view: 'The office: a 3D house with a floor for every team. Walk with W, A, S and D; press Tab for the buttons.', other: 'The office in its first look',
     icon: 'house', all: 'The whole house', seeAll: 'See the whole house', from: 'From outside: tap a floor to go in', about: 'an office of Agent on the Board', shop: 'Shop',
-    score: 'World', scored: 'world', flight: 'Builds', button: 'Build', patches: 'See our builds', points: 'And every point is a point for the next floor.', tank: 'for the next floor', fills: 'Then finished work fills the bar by itself',
+    score: 'Score', scored: 'score', flight: 'Builds', button: 'Build', patches: 'See our builds', points: 'And every point is a point for the next floor.', tank: 'for the next floor', fills: 'Then finished work fills the bar by itself',
     crew: 'The office',
     grows: 'The house grows with everybody who comes', more: 'more hands for the next one', wakes: 'Whoever opens the office wakes up.', here: 'In the office right now', know: 'You know your way around now.', roof: 'A garden, and a wide view',
     look: 'Have a look at the shop', first: 'Nothing yet. A hat is a good start.', saves: ' What the office saves up for together appears in the house. Giving coins never lowers your points.', stands: 'It stands in the house', built: 'Everybody has it now. Go and look!'

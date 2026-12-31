@@ -10,7 +10,7 @@ import { Sign } from './sign.js'
 const ask = new URLSearchParams(location.search), $ = id => document.getElementById(id), own = location.pathname.startsWith('/repo/'), wanted = repoIn(own ? ask.get('repo') : location.pathname) // (at its own address a repository is the one in the address, whatever stands behind the question mark)
 const clock = t => new Date(t).toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 const WHY = {
-  'not-public': () => 'GitHub does not show a repository with this name to everybody. Is it private? Then an office of your own is the way: it stays between you and GitHub.',
+  'not-public': () => 'There is no public repository with this name. Is it spelled right? A private one needs an office of your own: then it stays between you and GitHub.',
   'used-up': ({ resets, soon }) => `GitHub answers only so many questions for one internet connection, and yours has none left.${soon ? ' Try it again in a minute.' : goesOn({ resets }) ? ` It goes on at ${clock(goesOn({ resets }))}.` : ''}`,
   unreachable: () => 'GitHub does not answer just now. Try it again in a moment.',
   broken: () => 'Something went wrong while this office opened. Try it again, or open another repository.'
@@ -23,12 +23,14 @@ async function begin() {
   document.title = `${wanted} as an office`; name(wanted); let data; try { data = await look(wanted) } catch (e) { if (!WHY[e.why]) throw e; return closed(e.why, e) }
   const office = new RepoOffice(data, { as: ask.get('as'), calm: ask.has('calm') }), link = new Link({ fetch: office.fetch, WebSocket: office.WebSocket, origin: location.origin }); if (ask.has('peek')) globalThis.repoOffice = office
   try { if (!sessionStorage.getItem('tower.at')) localStorage.removeItem('tower.came') } catch { /* a browser that keeps nothing: it plays anyway */ }
-  name(data.name); await link.open(); const stage = await open(link); if (stage) { who(data); part(data); new Sign(stage) } // (this order: the sign keeps the keys that are pressed on it to itself)
+  name(data.name); await link.open(); const stage = await open(link); if (stage) { called(data); who(data); part(data); new Sign(stage) } // (this order: the sign keeps the keys that are pressed on it to itself, and its words)
 }
+// which repository this is: on the sign, and on its card
+function called({ name }) { const line = $('madeup-what').children[1], text = $('madeup-text'); line.replaceChildren(name, document.createElement('br'), line.textContent.split('. ').at(-1).trim()); line.title = name; text.textContent = text.textContent.replace('this repository', name) }
 // GitHub has not said everything: the sign says so, and until when, if it is because of the sixty questions
 function part({ part, left, resets }) {
   if (!part) return; const on = goesOn({ left, resets }), till = on ? clock(on) : '', p = $('repo-part'), again = document.createElement('a'); again.href = ''; again.textContent = till ? `Open it again after ${till}.` : 'Open it again.'
-  p.append(`This is only a part. ${till ? `GitHub has no more answers for your internet connection until ${till}.` : 'GitHub did not answer everything.'} Who waits for whom is missing. `, again); p.hidden = false; const [tag, line] = $('madeup-what').children; tag.textContent = 'Only a part'; line.textContent = till ? `GitHub goes on at ${till}.` : 'GitHub did not answer everything.'
+  p.append(`This is only a part. ${till ? `GitHub has no more answers for your internet connection until ${till}.` : 'GitHub did not answer everything.'} Who waits for whom is missing. `, again); p.hidden = false; const [tag, line] = $('madeup-what').children; tag.textContent = 'Not all'; line.textContent = till ? `GitHub answers again at ${till}.` : 'GitHub did not answer everything.'
 }
 // "Are you one of them?": then the page opens again, with their own desk (the answers of GitHub are still here)
 function who(data) {

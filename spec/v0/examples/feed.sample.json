@@ -484,7 +484,8 @@
       "alice": {
         "owned": [
           "cap-red",
-          "cactus"
+          "cactus",
+          "duck-pool"
         ],
         "worn": {
           "head": "cap-red"
@@ -595,7 +596,23 @@
           ],
           "about": "It still runs payroll.",
           "locked": true,
-          "lock_reason": "Level 4 needed"
+          "lock_reason": "Level 4 needed",
+          "parts": 5
+        },
+        {
+          "id": "duck-pool",
+          "name": "Duck pool",
+          "slot": "room",
+          "group": "fun",
+          "price": 300,
+          "level_min": 3,
+          "rarity": "epic",
+          "big": [
+            12,
+            10
+          ],
+          "about": "Two hundred reviewers. No comments.",
+          "parts": 8
         }
       ]
     }
@@ -711,8 +728,20 @@
           5,
           20,
           5
+        ],
+        [
+          "duck-pool",
+          20,
+          15,
+          0
         ]
       ],
+      "kits": {
+        "duck-pool": [
+          3,
+          8
+        ]
+      },
       "stars": 2,
       "forks": 0
     }

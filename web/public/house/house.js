@@ -95,11 +95,11 @@ export class House {
     const { group, light, stage } = this; this.most = MOST; this.leaves = weave(stage.picture.renderer); this.polish = !phone && !ask.has('plain') && new Polish(this); const p = this.paint = paints(this), P = this.paper = { few: { floor: p.solid(), solid: null, print: p.print(), leaf: p.leaf(), land: p.solid({ fades: true }) }, near: { floor: p.solid({ rich: true, ground: true }), solid: p.solid({ rich: true }), print: p.print({ rich: true }), leaf: p.leaf({ rich: true }) } }; P.few.solid = P.few.floor; if (this.polish) this.polish.build()
     for (const part of Object.keys(this.shapes)) if (!MOVING.includes(part)) for (const way of ['few', 'tiny']) this.add(way, part, this.shapes[part])
     // what the sun sees: one floor, and the garden over it
-    this.casts = {}; this.dark = p.caster(); for (const part of Object.keys(this.shapes)) this.throws(part); this.casting(null); stage.scene.add(group); return this
+    this.casts = {}; this.caster = p.caster(); for (const part of Object.keys(this.shapes)) this.throws(part); this.casting(null); stage.scene.add(group); return this
   }
   // the shapes of a part as the sun sees them
   throws(part) {
-    if (MOVING.includes(part) || part === 'ground') return; const { group, shapes: { [part]: lists } } = this, cast = g => { const o = new T.Mesh(g, this.dark); if (part === 'top') o.position.y = RISE; o.castShadow = true; o.frustumCulled = false; o.layers.set(STILL); o.visible = part === 'top' || part === 'base'; group.add(o); return o }
+    if (MOVING.includes(part) || part === 'ground') return; const { group, shapes: { [part]: lists } } = this, cast = g => { const o = new T.Mesh(g, this.caster); if (part === 'top') o.position.y = RISE; o.castShadow = true; o.frustumCulled = false; o.layers.set(STILL); o.visible = part === 'top' || part === 'base'; group.add(o); return o }
     this.casts[part] = [...PAINTS, 'roof'].filter(k => lists[k] && k !== 'floor' && !(part === 'top' && k === 'print')).map(k => cast(part.startsWith('hall-') && k === 'solid' ? sunny(lists[k], 0.04, 0) /* its own left wall, and what hangs flat on it */ : part !== 'base' ? lists[k] : k === 'leaf' ? within(lists[k]) : k === 'solid' ? sunny(lists[k]) : lists[k]))
   }
   add(way, part, lists) {

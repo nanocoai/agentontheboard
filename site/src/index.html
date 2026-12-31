@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Office · Your merges build this house</title>
-<meta name="description" content="An open-source 3D office for your team and your AI agents, live in the browser. Every merge, review and answer counts: you get a bigger room, and your team builds the next floor.">
+<meta name="description" content="A free, open-source 3D office for your team and its AI agents, in the browser. It reads your GitHub and shows who waits for whose review. Merges and reviews earn points, and points build the next floor.">
 {{#if site_url}}<link rel="canonical" href="{{site_url}}/">{{/if}}{{#if noindex}}<meta name="robots" content="noindex">{{/if}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agent Office">
 <meta property="og:title" content="Your merges build this house.">
-<meta property="og:description" content="An open-source 3D office for your team and your AI agents. Ship work, get a bigger room. Ship together, get the next floor.">
+<meta property="og:description" content="A free, open-source 3D office for your team and its AI agents. It reads your GitHub and shows who waits for whose review. Merges and reviews earn points, and points build new floors.">
 {{#if site_url}}<meta property="og:url" content="{{site_url}}/">{{/if}}
 {{#if og_image}}<meta property="og:image" content="{{og_image}}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="In the evening, a crane swings a lit floor over a tall wooden house full of small robots. Beside it: Your merges build this house.">{{/if}}
 <meta name="twitter:card" content="summary_large_image">
@@ -40,8 +40,8 @@
 <section class="hero hour" aria-labelledby="hero-title">
   <div class="hero-words">
     <h1 id="hero-title">Your merges <br>build this house.</h1>
-    <p class="lead">An open-source 3D office for your team and your AI agents. Ship work, get a bigger room. Ship together,
-      get the next floor.{{#if worlds_open}} We host it, or you do.{{/if}}</p>
+    <p class="lead">A free, open-source 3D office for your team and its AI agents. It reads GitHub, shows who waits for whose
+      review, and grows when you ship.{{#if worlds_open}} We host it, or you do.{{/if}}</p>
     {{> repo}}
     <div class="go">
       <a class="btn btn-line" href="start/" data-go="start">Get your office</a>
@@ -65,7 +65,7 @@
   </button>
   <script type="application/json" id="office-now">{{{office_now}}}</script>
   <div class="term" id="term">
-    <p class="term-top"><b>you@office</b> <span class="live" id="live" hidden>live beside this terminal</span></p>
+    <p class="term-top"><b>you@office</b> <span class="live" id="live" hidden>the house shows what you type</span></p>
     <div class="term-out" id="out" role="log" aria-label="The terminal" tabindex="0">
       <p class="t-cmd"><i>~/office $ </i><b>git status</b></p>
       <p>On branch main</p>
@@ -73,7 +73,7 @@
     </div>
     <form class="term-in" id="say" hidden><label for="line">~/office $<span class="sr"> Type a command</span></label><span class="term-line"><span class="ghost" id="ghost" aria-hidden="true"></span><input id="line" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="200"></span></form>
     <div class="chips" id="chips" role="group" aria-label="Commands" hidden></div>
-    <p class="term-bar" id="bar"><span id="bar-name">build {{shell.number}}</span><span class="meter" aria-hidden="true"><i id="bar-now" style="width:{{shell.percent}}%"></i></span><span id="bar-sum">{{shell.have}}/{{shell.goal}}</span></p>
+    <p class="term-bar" id="bar"><span id="bar-name">next floor</span><span class="meter" aria-hidden="true"><i id="bar-now" style="width:{{shell.percent}}%"></i></span><span id="bar-sum">{{shell.have}}/{{shell.goal}}</span></p>
   </div>
 </section>
 
@@ -112,8 +112,9 @@
     <header class="head">
       <div><a class="cmd" href="#term" data-run="fork ada"><i>$</i> fork ada</a>
         <h2 id="room-title">Everybody gets a container.</h2></div>
-      <p>Your coins buy a room of your own. Fill it with things that no budget would ever approve. Anybody may visit it, star it
-        and fork it. Copies are free. It is software.</p>
+      <p>You start with {{welcome}} coins, and that is what the first one costs. Fill it with things that no budget would ever
+        approve. The big ones come in parts: each piece of work you finish puts one in. Anybody may visit your room, star it
+        and fork it.</p>
     </header>
     <figure class="show">{{{pic.room}}}<figcaption>Design review. The burger has concerns.</figcaption></figure>
     <ol class="sizes" tabindex="0" aria-label="Three sizes">

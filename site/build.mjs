@@ -75,7 +75,9 @@ const PAGES = [
   { file: '404.html', to: '404.html', at: '/', home: '/', start: '/start/' },
 ];
 
-// The rooms one can buy (server/catalog/default.yaml, homes): a test holds the two together.
+// What everybody gets when they join (server/rules/default.yaml, gifts), and
+// the rooms one can buy (server/catalog/default.yaml, homes): a test holds them together.
+const WELCOME = 100;
 const HOMES = {
   container: { wide: 8, deep: 6, price: 100 },
   monolith: { wide: 14, deep: 9, price: 600 },
@@ -101,7 +103,7 @@ function values(cfg, page, preview) {
     noindex: cfg.site_url && cfg.listed ? '' : '1',
     preview_bar: preview ? PREVIEW_BAR : '',
     about: aboutIt(cfg),
-    points: POINTS, homes: HOMES, picks: picks(choice, page.at),                          // {{{picks}}}: the three floors, with the words of the office itself
+    points: POINTS, welcome: WELCOME, homes: HOMES, picks: picks(choice, page.at),                          // {{{picks}}}: the three floors, with the words of the office itself
     top: { day: top('day', page.at), evening: top('evening', page.at) },                  // {{{top.day}}}: the house beside the terminal
     film: Object.fromEntries(FILMS.map((f) => [f.name, film(f, page.at)])),               // {{{film.build}}}
     pic: Object.fromEntries(PICTURES.map((p) => [p.name, picture(p, page.at)])),          // {{{pic.room}}}

@@ -25,7 +25,7 @@ export class Life {
   }
   later(t, f) { this.todo.push([this.t + t, f]) } say(text, long) { if (text && this.w && !this.w.gone) this.room.say(this.w, text, long) }
   // the nearest one that nobody uses
-  thing(id) { const { w, room } = this, far = p => w ? hypot(p.at[0] - w.pos.x, p.at[2] - w.pos.z) : 0; return room.many.all.filter(p => p.id === id && !p.gone && !p.ghost && !room.walkers.some(o => o !== w && o.use?.piece === p)).sort((a, b) => far(a) - far(b))[0] ?? null }
+  thing(id) { const { w, room } = this, far = p => w ? hypot(p.at[0] - w.pos.x, p.at[2] - w.pos.z) : 0; return room.many.all.filter(p => p.id === id && !p.gone && !p.ghost && !p.kit && !room.walkers.some(o => o !== w && o.use?.piece === p)).sort((a, b) => far(a) - far(b))[0] ?? null }
   // goes to a thing and uses it
   use(p, long, words = []) {
     const { w, room } = this, { seats = [] } = p.thing.head, tell = () => { this.left = long; words.forEach((text, i) => this.later(0.7 + i * 2.8, () => this.say(text))) }; this.left = 30
@@ -42,7 +42,7 @@ export class Life {
   door() {
     const { homes, room, office } = this; if (office.calm || homes.scene || homes.hand.on) { this.quiet = this.t; return } if (this.t - (this.quiet ?? 0) < (this.n ? 75 : 9) || this.n >= CALLERS.length) return; const [id, empty] = CALLERS[this.n++], { place, ways, me } = room
     const w = this.w = room.join(homes.robot(id), { id }); w.acts = true; w.at(place.wide - 0.35, place.deep * 0.5, -PI / 2).feel('happy'); w.robot.hop(1); room.sound('hop', w); homes.dress(); homes.ui?.came(id); this.left = 1e9
-    const best = room.many.all.filter(p => ABOUT[p.id] && !p.gone && !p.ghost).sort((a, b) => (room.shop.get(b.id)?.price ?? 0) - (room.shop.get(a.id)?.price ?? 0))[0], sit = best ?? this.thing('folding-chair'), look = me && !me.use ? atan2(me.pos.x - place.wide * 0.6, me.pos.z - place.deep * 0.6) : 0
+    const best = room.many.all.filter(p => ABOUT[p.id] && !p.gone && !p.ghost && !p.kit).sort((a, b) => (room.shop.get(b.id)?.price ?? 0) - (room.shop.get(a.id)?.price ?? 0))[0], sit = best ?? this.thing('folding-chair'), look = me && !me.use ? atan2(me.pos.x - place.wide * 0.6, me.pos.z - place.deep * 0.6) : 0
     w.go(...ways.nearest(place.wide * 0.62, place.deep * 0.62), { turn: look, then: () => { w.do('wave', 1.3, 'joy'); this.say('Knock, knock.', 1.6); this.later(1.9, () => { const words = [best ? ABOUT[best.id] : empty]; if (sit && !sit.gone) this.use(sit, 8, words); else { this.left = 8; this.say(words[0]) } this.later(12, () => this.bye(id)) }) } })
   }
   bye(id) {

@@ -25,7 +25,7 @@ const FOOT = 4.4, CROWN = 6.6, FILL = 0.82, GROUND = 0.965
 // first of n on top (places: x, layer, z and turn of each)
 const tower = n => ({ x: 22.5, z: 13, ground: { x: [-6.5, 23.5], z: [-9.5, 5.5], step: 0.34 }, places: Array.from({ length: n }, (_, i) => i ? [[0.15, -0.24, 0.3, -0.09][i % 4], n - 1 - i, [0, 0.18, -0.12, 0.09][i % 4], [0.024, -0.04, 0.036, -0.024][i % 4]] : [-0.1, n - 1, 0.1, -0.36]) })
 // what they ask when they stand there. Anybody else has the last words
-const ASK = { ben: ['Quick review?', 'Two lines. And then a few other things.'], ada: ['Done, or done done?', 'I only need to know which of the two.'], bruno: ['Can I delete this?', 'It says TODO 2019. The tests pass without it.'] }, ANY = ['Got a second?', 'It will take five minutes. It always does.']
+const ASK = { ben: ['Can I merge this today?', 'It is two lines. And then a few other things.'], ada: ['Done, or done done?', 'I only need to know which of the two.'], bruno: ['Can I delete this?', 'It says TODO 2019. The tests pass without it.'] }, ANY = ['Got a second?', 'It will take five minutes. It always does.']
 export class Theatre {
   constructor(s, office) {
     Object.assign(this, { s, office, name: 'house', left: 0.2, close: 1, line: Promise.resolve(), long: 0 }); const { eye, names, people: { staff }, picture } = s
