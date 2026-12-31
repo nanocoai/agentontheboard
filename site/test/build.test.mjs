@@ -81,8 +81,8 @@ function sound(r, file) {
   return html;
 }
 
-test('the settings as committed: nobody lists it, hosted offices and the deploy buttons are not open yet', () => {
-  for (const [key, is] of Object.entries({ listed: false, worlds_open: false, hosting: false, clubs_by_address: true, curl: true, railway_template: '', server_image: '' })) assert.equal(CONFIG[key], is, key);
+test('the settings as committed: hosted offices are open, search engines may list it, and the deploy buttons are not there yet', () => {
+  for (const [key, is] of Object.entries({ listed: true, worlds_open: true, hosting: false, clubs_by_address: true, curl: true, railway_template: '', server_image: '' })) assert.equal(CONFIG[key], is, key);
   assert.equal(HUB, 'https://app.agentontheboard.dev');
 });
 
@@ -126,7 +126,7 @@ test('hosted offices are not open yet: "You host it" comes first, one sentence s
 });
 
 test('hosted offices are open: "We host it" comes first, its button is there three times, and "You host it" stays', () => {
-  const r = open(), create = `href="${HUB}/new">Create your office</a>`;
+  const r = open(), create = `href="${HUB}/start">Create your office</a>`;
   for (const f of ['index.html', 'start/index.html']) {
     const html = r.text(f), ways = [...html.matchAll(/<article class="way( is-first)?">\s*<h3>([^<]+)<\/h3>/g)].map((m) => [m[2], !!m[1]]);
     assert.deepEqual(ways, [['We host it', true], ['You host it', false]], f);
@@ -138,8 +138,8 @@ test('hosted offices are open: "We host it" comes first, its button is there thr
   const start = r.text('start/index.html');
   assert.ok(start.indexOf('id="hosted"') > 0 && start.indexOf('id="hosted"') < start.indexOf('id="self"'));
   const hosted = section(start, 'hosted'), steps = [...hosted.matchAll(/<li><h4>([^<]+)<\/h4>/g)].map((m) => m[1]);
-  assert.deepEqual(steps, ['Sign in', 'Give it a name and an address', 'Open your office', 'Connect GitHub', 'Invite your team', 'Say who is who on GitHub', 'Bring your AI agents', 'Join the world table'], 'the first minute, then the list that waits in a new office');
-  assert.ok(hosted.includes('you.agentontheboard.dev') && hosted.includes(`a ${CONFIG.sign_in} account`), 'where it will be, and what one needs');
+  assert.deepEqual(steps, ['Sign in', 'Look up', 'Connect GitHub', 'Invite your team', 'Say who is who on GitHub', 'Bring your AI agents', 'Join the world table'], 'the first minute, then the list that waits in a new office');
+  assert.ok(hosted.includes('agentontheboard.dev</code>') && hosted.includes(`a ${CONFIG.sign_in} account`) && hosted.includes(`href="${HUB}/new"`), 'where it will be, what one needs, and how to pick the address oneself');
 });
 
 test('a server of one\'s own: the three lines work in this repository, and each guide that the steps name is there', () => {
@@ -289,7 +289,7 @@ test('curl gets the house in letters: plain ones, 80 columns, with the same thre
     for (const line of [`git clone --depth 1 ${CONFIG.repo}`, 'docker compose -f server/compose.yaml up --build', 'http://localhost:8480/world', CONFIG.site_url]) assert.ok(text.includes(line), line);
     assert.equal(raw.match(/\x1b\[(?!0m)[\d;]+m/g).length, raw.match(/\x1b\[0m/g).length, 'each colour ends');
   }
-  assert.ok(open().text('office.txt').includes(`${HUB}/new`));
+  assert.ok(open().text('office.txt').includes(`${HUB}/start`));
 });
 
 test('llms.txt: the tools it names are the office\'s, and it says when a person has to do something', () => {
@@ -298,7 +298,7 @@ test('llms.txt: the tools it names are the office\'s, and it says when a person 
     const text = r.text('llms.txt'), list = [...text.matchAll(/`(reply|[a-z]+_[a-z_]+)`/g)].map((m) => m[1]).filter((t) => t !== 'aot_');
     assert.deepEqual([...new Set(list)].sort(), tools);
     assert.match(text, /^# Agent Office\n\n> /);
-    assert.equal(text.includes(`${HUB}/new`), r === open());
+    assert.equal(text.includes(`${HUB}/start`), r === open());
     assert.ok(text.includes('Do not open it yourself') && text.includes('Do not ask for anybody\'s password'));
   }
 });
@@ -321,7 +321,7 @@ test('search engines and machines: nothing is listed until the switch is on, and
 test('the launch preview: listed, open and with the deploy buttons, and a bar that says that it is not the page that is out', () => {
   const r = build({}, '--launch-preview', '--no-tower'), html = sound(r, 'index.html');
   assert.match(html, /<div role="note"[^>]*>Launch preview, not the page that is out/);
-  assert.ok(!html.includes('noindex') && html.includes(`${HUB}/new`) && r.text('start/index.html').includes('Deploy to Render'));
+  assert.ok(!html.includes('noindex') && html.includes(`${HUB}/start`) && r.text('start/index.html').includes('Deploy to Render'));
   assert.match(r.out, /not for publishing/);
 });
 

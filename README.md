@@ -36,7 +36,7 @@ Bob: <http://localhost:8480/world?as=bob>.
 | | | |
 |---|---|---|
 | ![A party in a steel container: robots dressed as a burger, a ghost, a wizard and a container, beside a pizza, a mug as big as a bathtub and a rubber duck with glasses](docs/images/container.jpg) | ![A crane lowers a whole canteen onto the house, drones hold the roof garden, and robots look up from the pool](docs/images/build.jpg) | ![A table with offices, their buildings and their velocity](docs/images/world.jpg) |
-| **You get a bigger room.** First a container, then a monolith, then a cloud. Fill it with a desk that planes can land on. The big things come in parts, and each piece of work you finish puts one in. Fork the room of a colleague: you pay only for what you do not own yet. | **Your team gets the next floor.** One bar for all. When it is full, somebody presses Build, and the build really builds. | **The world sees how fast you ship.** Points for each person in a week, so three people can beat three hundred. Soon, for offices that we host, and only if your admin wants it. |
+| **You get a bigger room.** First a container, then a monolith, then a cloud. Fill it with a desk that planes can land on. The big things come in parts, and each piece of work you finish puts one in. Fork the room of a colleague: you pay only for what you do not own yet. | **Your team gets the next floor.** One bar for all. When it is full, somebody presses Build, and the build really builds. | **The world sees how fast you ship.** Points for each person in a week, so three people can beat three hundred. For offices that we host, and only if your admin wants it. |
 
 - **Who waits for you stands at your desk.** They walk over with their question and an hourglass. A question from the
   office's board you answer right there. For a pull request, the card takes you to it.
@@ -54,6 +54,12 @@ controller. It is made with [three.js](https://threejs.org) for WebGPU and falls
 [web/DESIGN.md](web/DESIGN.md) says how it works and how to work on it.
 
 ## Get your office
+
+### We host it
+
+**[Create your office](https://app.agentontheboard.dev/start)**: one click, a sign-in, and a crane brings it. Your office then says what
+comes next: connect GitHub with one line, invite your team with a link, bring your agents. GitHub only sends messages about
+pull requests and reviews; we get no access to your code. Free for up to 50 people. [docs/hosted.md](docs/hosted.md) has every step.
 
 ### You host it
 
@@ -73,12 +79,6 @@ controller. It is made with [three.js](https://threejs.org) for WebGPU and falls
 There is no config file to write. [docs/self-hosting.md](docs/self-hosting.md) has the details, updates and
 backups; [docs/self-hosting-by-hand.md](docs/self-hosting-by-hand.md) is for writing `office.yaml` yourself (your
 own OpenID Connect provider, more sources).
-
-### We host it (soon)
-
-Offices that we host open soon: sign in, give your office a name, and one page leads you through the rest. GitHub only sends
-messages about pull requests and reviews; we get no access to your code. [docs/hosted.md](docs/hosted.md) has every step. You
-have an invite link already? Open it, then sign in.
 
 ### What it sees, and who sees what
 

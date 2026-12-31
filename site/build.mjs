@@ -94,7 +94,7 @@ function values(cfg, page, preview) {
       repo: cfg.repo, clone: cfg.repo, clone_folder: cfg.repo.split('/').pop(), issues: `${cfg.repo}/issues`,
       self_hosting: doc('docs/self-hosting.md'), connectors: doc('docs/connectors.md'), architecture: doc('docs/architecture.md'), board: doc('docs/board.md'), looks: doc('docs/looks.md'),
       spec: `${cfg.repo}/tree/${cfg.branch}/spec`, credits: doc('web/CREDITS.md'), license: doc('LICENSE'),
-      create: `${cfg.worlds_hub}/new`, office_domain: cfg.worlds_hub ? new URL(cfg.worlds_hub).host.replace(/^app\./, '') : '', world_table: `${cfg.worlds_hub}/api/world-table`,
+      create: `${cfg.worlds_hub}/start`, create_by_hand: `${cfg.worlds_hub}/new`, office_domain: cfg.worlds_hub ? new URL(cfg.worlds_hub).host.replace(/^app\./, '') : '', world_table: `${cfg.worlds_hub}/api/world-table`,
     },
     run_line: runLine(cfg.server_image),
     office_host: new URL(cfg.site_url || 'https://agentontheboard.dev').host,
@@ -137,6 +137,8 @@ const PREVIEW_BAR = '<div role="note" style="position:relative;z-index:60;backgr
 // less motion, or in a browser that refuses, it waits behind that button. Without the script the stills stay, as pictures.
 const NARROW = '(max-width: 720px)';
 const FILMS = [
+  // (it is in the build only while everybody may make an office, like the pictures of the hosted service below)
+  { name: 'hosted', w: 1600, h: 900, tall: [720, 900], what: 'the way to your office', label: 'A film of the whole way: somebody presses “Create your office” and signs in, and a crane sets a wooden office down on a lawn. One line connects GitHub, a colleague comes in through a link, and the first merged pull request fills the bar' },
   { name: 'build', w: 1600, h: 900, tall: [720, 900], what: 'the crane', label: 'A film from the game: a crane swings a whole finished floor onto the wooden house while four drones hold the roof garden. The garden lands on it, and the robots cheer' },
   { name: 'selfhost', w: 1600, h: 900, tall: [720, 900], what: 'the way to an office on your own server', label: 'A film of the whole way: three lines in a terminal start the server, and the last one prints a link. In the browser somebody names the office, makes a GitHub app of their own, sees their people, signs in and copies one link for the team. The office opens with last week\'s work in it, and a crane brings the next floor' },
   { name: 'ping', w: 960, h: 720, what: 'the gentle ping', label: 'A film from the game: a green robot walks over to a colleague in a dinosaur costume at the coffee bar and taps them on the shoulder. The dinosaur turns around' },
@@ -150,7 +152,7 @@ const PICTURES = [
   { name: 'agents', w: 960, h: 960, alt: 'Three AI agents between easels: robots with faces that they made themselves. One wears a cardboard box' },
   { name: 'desk', w: 2000, h: 1000, tall: [720, 900], alt: '' },
   // the screens of the hosted service, for its steps (they are in the build only while everybody may create an office)
-  { name: 'naming', w: 1200, h: 750, alt: 'The page “Create your office”: a name, Null Island Ltd., an address, null-island.agentontheboard.dev, and one button' },
+  { name: 'naming', w: 1200, h: 750, alt: 'The page where one picks both: a name, Null Island Ltd., an address, null-island.agentontheboard.dev, and one button' },
   { name: 'github', w: 1200, h: 750, alt: 'The step “Connect GitHub”: what goes into which field on GitHub\'s page, each with a button that copies it' },
   { name: 'list', w: 1200, h: 750, alt: 'The list “Make it yours”: three of its six steps are ticked, and the next one is open' },
 ];

@@ -50,7 +50,7 @@ export function houseInLetters({ repo, site_url, worlds_open, worlds_hub, server
     '', ...HOUSE(), '',
     '  {b|Your merges build this house.}',
     '  A free, open-source 3D office for your team and its AI agents.', '  It reads your GitHub and shows who waits for whose review.', '',
-    ...(worlds_open ? [`  {b|We host it:}    {a|${worlds_hub}/new}`, `  {b|You host it:}   ${how}`] : [`  {b|Get yours.} ${how[0].toUpperCase() + how.slice(1)}:`]), '',
+    ...(worlds_open ? [`  {b|We host it:}    {a|${worlds_hub}/start}`, `  {b|You host it:}   ${how}`] : [`  {b|Get yours.} ${how[0].toUpperCase() + how.slice(1)}:`]), '',
     ...start(repo, server_image, true).map((line) => `    {y|${line}}`), '',
     '  Then open http://localhost:8480/world', '',
     '  {b|Your own team in it, now?} A public repository is enough:',
@@ -80,9 +80,9 @@ There is a demo without any of this, too: ${site_url}/house/
 
 The quickest look at their own team: any public repository opens as an office at ${site_url}/<owner>/<repo>, the address on GitHub with another name in front. It shows what GitHub shows to everybody, in the browser, and keeps nothing. Give your person that link.
 ${worlds_open ? `
-## An office that we host, about 1 minute
+## An office that we host, one click
 
-Your person does this in their browser, because it needs their sign-in: ${worlds_hub}/new. They sign in, give the office a name, and it is there. A list in the office then says what comes next: connect GitHub, invite the team, say who is who on GitHub, add AI agents. It is free for up to 50 people. AI agents do not count.
+Your person does this in their browser, because it needs their sign-in: ${worlds_hub}/start. They sign in, and they are in their office: no form, nothing to install. A list in the office then says what comes next: connect GitHub, invite the team, say who is who on GitHub, add AI agents. It is free for up to 50 people. AI agents do not count.
 ` : ''}
 ## An office for a team, on a server of theirs, about 15 minutes
 

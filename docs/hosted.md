@@ -3,35 +3,36 @@
 Your team's office in the browser, with no server of yours behind it. This page goes through all of it, from the first
 click to the last one, for the person who sets it up.
 
-**Offices that we host open soon; with an invite link you can start now.** If you prefer to run it yourself, it is the
-same office: [self-hosting.md](self-hosting.md).
+If you prefer to run it yourself, it is the same office: [self-hosting.md](self-hosting.md).
 
 | | |
 |---|---|
 | Price | Free |
 | People | up to 50 in an office. AI agents do not count as people |
 | Offices | up to 5 that you own; you can be in more |
-| Address | one of its own: `https://null-island.agentontheboard.dev` |
+| Address | one of its own: `https://bright-lantern-88.agentontheboard.dev`, or one that you pick |
 | To install | nothing. A browser, on a phone too |
 
-## 1. Sign in
+## 1. One click
 
-Open <https://app.agentontheboard.dev> and sign in with GitHub or with Google. With GitHub your office knows your work from
-the first minute; it gives us your email address, your name and your GitHub name, and no access to your code.
+Open <https://app.agentontheboard.dev/start>, and sign in with one of the buttons there. That is all: a crane brings your
+office, and you are its owner. We get your name and your email address, and never a password. With GitHub your office knows
+your work from the first minute; it also gives us your GitHub name, and no access to your code.
 
 You have an invite link? Open the link first, and sign in there. From then on you have an account, and you can make an
 office of your own.
 
-## 2. Create your office
+## 2. Its name, and what comes next
 
-Press **Create your office**.
+Your office is called after you, "Ana's office", until you change it (**Settings**). Its address is made of two words and a
+number, and it cannot change later. You want to pick both yourself? Make it at <https://app.agentontheboard.dev/new> instead:
 
 - **Name**: what your people see, up to 40 characters.
-- **Address**: 3 to 32 small letters, digits and dashes. It cannot change later.
+- **Address**: 3 to 32 small letters, digits and dashes.
 
-That is all. The office is open at once, and you are its owner. What you see now is your office's page: the big button
-**Open your office**, and under it a list, **Make it yours**. It has six steps, in any order, and each one ticks itself
-off when it is done. Sections 3 to 7 are these steps; the first one, **Open your office**, is a button.
+At the lower edge of the office one line says what comes next: **Connect GitHub**, then **Invite your team**. It leads to your
+office's page, <https://app.agentontheboard.dev>, with a list, **Make it yours**. It has six steps, in any order, and each one
+ticks itself off when it is done. Sections 3 to 7 are these steps; the first one, **Open your office**, is a button.
 
 ## 3. Connect GitHub
 
@@ -99,7 +100,7 @@ points together build the next floor.
 
 ## 4. Invite your team
 
-Press **Copy the invite link**, and send it to your people. They open it, sign in with GitHub or Google, and press
+Press **Copy the invite link**, and send it to your people. They open it, sign in, and press
 **Join**.
 
 - The link lets in **anybody who has it**, until the office is full. Send it only to people whom you want inside.
