@@ -49,3 +49,7 @@ test('nobody swims through anybody, and one jumps in where nobody is yet', async
   q = apart([at(0, 0)], 0, 0, 1 / 60, 0.8); assert.ok(Math.hypot(...q) > 0.01 && Math.hypot(...q) < 0.05, 'one push of at most a few centimetres'); assert.deepEqual(apart([{ you: true, at: { x: 0, z: 0 } }, at(2, 0)], 0.1, 0, 1 / 60, 0.8), [0.1, 0])
 })
 test('whoever wants it calm gets no jolts and no flashes', async () => { classes.add('calm'); try { for (const way of LOOKS) { const f = await floor(way); for (const a of f.hall.acts) { f.start(a); f.run(3); assert.equal(f.s.smacks.kick, 0, `${way}, ${a.id}: the picture shakes`); if (f.me.mode === 'play') f.me.at(0, ...LIFT.out, 0) } } } finally { classes.delete('calm') } })
+test('whoever has gone on to another floor, or to the whole house, before their robot is there stays where they are: nothing takes their view back', async () => {
+  for (const way of LOOKS) for (const [mode, eye] of [['me', { floor: 1, mode: 'floor' }], ['tower', { floor: 0, mode: 'house' }]]) for (const { id } of (await floor(way)).hall.acts) { const f = await floor(way); Object.assign(f.s.eye, eye); f.s.game.mode = mode; f.start(f.hall.acts.find(a => a.id === id)); f.run(3); assert.deepEqual({ floor: f.s.eye.floor, mode: f.s.eye.mode }, eye, `${way}, ${id}`) }
+  const { seen } = await import('../public/house/hall/kit.js'); assert.deepEqual([['me', 2], ['me', 3], ['tower', 2]].map(([mode, floor]) => seen({ q: { f: 2 }, s: { game: { mode }, eye: { floor } } })), [true, false, false])
+})

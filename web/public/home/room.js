@@ -40,8 +40,11 @@ export class Room {
   // a place on a thing, or on a part of it that moves, as a place in the room: [x, y, z, how much further it is turned]
   onto(p, at, part) { let [x, y, z] = at, more = 0; const w = part && p.parts[part]; if (w) { const v = v3([x - w.at[0], y - w.at[1], z - w.at[2]]).applyEuler(new T.Euler(w.r[0], w.r[1], w.r[2], 'YXZ')).multiplyScalar(w.s); x = v.x + w.at[0] + w.m[0]; y = v.y + w.at[1] + w.m[1]; z = v.z + w.at[2] + w.m[2]; more = w.r[1] } const c = cos(p.turn), s = sin(p.turn); return [p.at[0] + x * c + z * s, p.at[1] + y, p.at[2] + z * c - x * s, more] }
   within(x, z) { return [min(this.place.wide - 0.27, max(0.27, x)), min(this.place.deep - 0.27, max(0.27, z))] }
-  // whoever stands where something was just put goes a step aside
-  aside() { for (const w of this.walkers) { if (w.mode !== 'walk' || w !== this.me) continue; const [x, z] = this.ways.nearest(w.pos.x, w.pos.z); if (Math.hypot(x - w.pos.x, z - w.pos.z) > 0.05) { w.robot.hop(1); this.sound('hop', w); w.back = { t: 0, from: [w.pos.x, 0, w.pos.z], to: [x, z], flat: false }; w.mode = 'back'; w.feel('surprised', 1.2) } } }
+  // whoever stands in something that was just put there goes a step aside. (Whoever only touches it, or stands on top of it, stays)
+  aside() {
+    const w = this.me; if (w?.mode !== 'walk') return; const { x, z } = w.pos, out = this.ways.settle(x, z, w.jump); if (Math.hypot(out[0] - x, out[1] - z) < 0.05) return; const to = this.ways.nearest(x, z)
+    w.robot.hop(1); this.sound('hop', w); w.back = { t: 0, from: [x, w.jump, z], to, flat: false }; w.jump = w.rise = 0; w.mode = 'back'; w.feel('surprised', 1.2)
+  }
   // the boxes of a thing for the light. Of one that is half finished only what is there: a drawing is in nobody's light
   cells(p) { const { cells: c } = p.thing; if (!p.kit) return c.data; const top = (p.kit.cut - c.from[1]) / 0.1, [w, h] = c.n; return c.data.map((v, i) => Math.floor(i / w) % h < top ? v : 0) }
   relight() { this.many.dirty = true; this.settle({ few: this.held ? 2 : 1 }) }
@@ -71,6 +74,8 @@ export class Room {
     sky.top.value.set(h.top); sky.low.value.set(h.low); sky.ground.value.set(h.ground); sky.shade.value.set(h.shade ?? h.ground); sky.above.value.set(...h.sky.above); sky.side.value.set(...h.sky.side); sky.night.value = hour === 'evening' ? 1 : 0; light.above.value.set(...h.sky.above); light.side.value.set(...h.sky.side); light.below.value.set(...h.sky.below)
     if (place.windows.length) { const [, a, b, c, d] = place.windows[0], q = place.wide; void q; light.windowsAt([['x', 0, (a + b) / 2, (c + d) / 2, (b - a) / 2, (d - c) / 2, 1]]); light.haze.value = 0.05; light.hazeTint.value.set(1, 0.92, 0.8) } else light.haze.value = 0; this.look = true
   }
+  // what stands here: neither what somebody only tries, nor what is on its way out
+  get things() { return this.many.all.filter(p => !p.ghost && !p.gone) }
   // the whole room, as the office has it: { wall, floor, things: [[id, x, z, turn]] }
   async set({ wall = 'own', floor = 'own', things = [] }) { await fetchAll(things.map(t => t[0])); this.many.clear(); for (const [id, ...q] of things) this.bring(id, q); this.dress(wall, floor); this.settle(); this.play.settle() }
   dress(wall, floor) {

@@ -56,7 +56,7 @@ export class Homes {
   close() { const { room } = this; if (!room) return; this.life = null; for (const w of [...room.walkers]) { if (w.use) w.off(); clearTimeout(w.calms); room.part(w) } room.sounds.end(); this.room = null; this.kits.end(); room.free(); Object.assign(this.hand, { past: [], future: [], chosen: null, over: null, held: null }) }
   // ---- news from the office: somebody furnishes while I look, or I do it in another window
   news() {
-    const home = this.homeOf(this.person), { room, hand } = this; if (home && room) this.kits.look(); if (!home || !room || this.mine && (hand.on || hand.dirty || hand.busy)) return this.ui?.soon(); this.readme = home.readme || NEW.readme; if (home.size !== room.id) return this.ui?.soon(); const { stay, fresh, gone } = change(room.many.all.filter(p => !p.ghost), home.things); if (!fresh.length && !gone.length && stay.every(([p, w]) => p.q.every((v, i) => v === w[i + 1])) && room.wall === home.wall && room.floor === home.floor) return this.ui?.soon()
+    const home = this.homeOf(this.person), { room, hand } = this; if (home && room) this.kits.look(); if (!home || !room || this.mine && (hand.on || hand.dirty || hand.busy)) return this.ui?.soon(); this.readme = home.readme || NEW.readme; if (home.size !== room.id) return this.ui?.soon(); const { stay, fresh, gone } = change(room.things, home.things); if (!fresh.length && !gone.length && stay.every(([p, w]) => p.q.every((v, i) => v === w[i + 1])) && room.wall === home.wall && room.floor === home.floor) return this.ui?.soon()
     fetchAll(home.things.map(t => t[0])).then(() => { if (this.room === room) { hand.become(home); room.play.settle(); this.ui?.soon() } })
   }
   // the office did not take it: the room is again as the office has it

@@ -41,7 +41,7 @@ export class Kits {
     for (const p of first.values()) {
       let b = this.box(p); if (p.held) continue; const at = p.q.join(), to = b?.by === at ? null : corner(p, [...many.all, ...many.beside], room.place)
       if (!b) { b = many.add(BOX, [to[0], 0, to[1]], 0.18 + 0.3 * p.seed, p); if (!b) { thing(BOX).then(() => { if (this.room === room) this.look() }).catch(() => {}); continue } b.parts.screw.s = NONE; moved = true }
-      else if (to) { const from = [...b.at]; play.run(b, 0.3, k => { b.at[0] = from[0] + (to[0] - from[0]) * soft(k); b.at[2] = from[2] + (to[1] - from[2]) * soft(k) }, { key: 'glide', done: () => room.settle() }); moved = true }
+      else if (to) { const from = [...b.at]; play.run(b, 0.3, k => { b.at[0] = from[0] + (to[0] - from[0]) * soft(k); b.at[2] = from[2] + (to[1] - from[2]) * soft(k) }, { key: 'glide', done: () => { room.settle(); room.aside() } }); moved = true }
       b.by = at; this.fill(b)
     } if (moved) { room.settle(); room.aside() }
   }

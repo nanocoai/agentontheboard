@@ -53,7 +53,7 @@ export class Many {
   }
   // what a finger points at: the boxes of each thing are asked (tools/home/pack.mjs: cells), so nothing needs its triangles. o: from, d: direction
   pick(o, d, but = null) {
-    let best = null, far = 1e9; for (const p of [...this.all, ...this.beside]) { if (p === but) continue; const t = hit(p, o, d, far); if (t < far) { far = t; best = p } } return best && { piece: best.of ?? best, far, point: o.map((v, i) => v + d[i] * far) }
+    let best = null, far = 1e9; for (const p of [...this.all, ...this.beside]) { if (p === but || p.gone) continue; const t = hit(p, o, d, far); if (t < far) { far = t; best = p } } return best && { piece: best.of ?? best, far, point: o.map((v, i) => v + d[i] * far) }
   }
   free() { for (const k of this.kinds.values()) for (const l of [...k.piles, ...k.half ?? []]) for (const p of l) p?.free(); this.kinds.clear(); this.all.length = this.beside.length = 0 }
 }

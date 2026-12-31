@@ -9,7 +9,7 @@ export class Hand {
   constructor(homes) { Object.assign(this, { homes, on: false, held: null, chosen: null, past: [], future: [], wait: 0, busy: false, cursor: null, few: 0 }) }
   get room() { return this.homes.room } get place() { return this.room.place }
   // ---- what the office would hear
-  get form() { const { room, homes } = this; return { wall: room.wall, floor: room.floor, readme: homes.readme, things: room.many.all.filter(p => !p.ghost).map(formOf), ...(homes.from && { from: homes.from }) } }
+  get form() { const { room, homes } = this; return { wall: room.wall, floor: room.floor, readme: homes.readme, things: room.things.map(formOf), ...(homes.from && { from: homes.from }) } }
   start() { this.on = true; this.choose(null) } stop() { if (this.held) this.put(); for (const p of [...this.room.many.all]) if (p.ghost) this.drop(p); this.on = false; this.choose(null); this.hover(null); this.cursor = null }
   // ---- back and forth
   remember() { const f = JSON.stringify({ ...this.form, readme: undefined }); if (this.past.at(-1) !== f) this.past.push(f); if (this.past.length > KEEP) this.past.shift(); this.future.length = 0; this.homes.ui?.soon() }
@@ -17,12 +17,12 @@ export class Hand {
   undo() { const tried = !this.held && this.on && this.room.many.all.find(p => p.ghost && !p.gone); if (tried) { this.drop(tried); return true } return this.step(this.past, this.future) } redo() { return this.step(this.future, this.past) }
   step(from, to) { if (this.held) { this.cancel(); return true } const now = JSON.stringify({ ...this.form, readme: undefined }); let f = from.pop(); if (f === now) f = from.pop(); if (!f) return false; to.push(now); this.become(JSON.parse(f)); this.sound('undo'); this.changed(); return true }
   // the room becomes this: what is there already walks to its new place
-  become({ wall, floor, things }) { const { room } = this, { stay, fresh, gone } = change(room.many.all.filter(p => !p.ghost), things); for (const p of gone) this.drop(p, false); for (const [p, w] of stay) this.lay(p, w.slice(1)); for (const [id, ...q] of fresh) { const p = room.bring(id, q); if (p) { p.squash = 0.02; room.play.run(p, 0.45, k => { p.squash = max(0.02, 1 - (1 - k) ** 3 + 0.1 * Math.sin(k * PI)) }, { key: 'squash', done: () => { p.squash = 1 } }) } } if (wall !== undefined && (wall !== room.wall || floor !== room.floor)) room.dress(wall, floor); room.settle(); this.choose(null) }
+  become({ wall, floor, things }) { const { room } = this, { stay, fresh, gone } = change(room.things, things); for (const p of gone) this.drop(p, false); for (const [p, w] of stay) this.lay(p, w.slice(1)); for (const [id, ...q] of fresh) { const p = room.bring(id, q); if (p) { p.squash = 0.02; room.play.run(p, 0.45, k => { p.squash = max(0.02, 1 - (1 - k) ** 3 + 0.1 * Math.sin(k * PI)) }, { key: 'squash', done: () => { p.squash = 1 } }) } } if (wall !== undefined && (wall !== room.wall || floor !== room.floor)) room.dress(wall, floor); room.settle(); room.aside(); this.choose(null) }
   // furniture out of the room of somebody else: all of each thing inside of this one
   fit(things) { const { room, place } = this; return things.map(([id, x, z, t]) => { const thing = room.on(id) !== 'wall' && at_hand(id); return [id, ...(thing ? inside(x, z, place, around(thing, t)) : [x, z]), t] }) }
   lay(p, q) { p.q = [...q]; this.glide(p) }
-  // a piece moves softly to its place
-  glide(p) { const { room } = this, a = [...p.at], t = p.turn, to = [p.q[0] / 4, 0, p.q[1] / 4], d = wrap(p.q[2] * PI / 4 - t); room.play.run(p, 0.28, k => { const e = 1 - (1 - k) ** 3; p.at[0] = a[0] + (to[0] - a[0]) * e; p.at[2] = a[2] + (to[2] - a[2]) * e; p.turn = t + d * e }, { key: 'glide', done: () => { p.at[0] = to[0]; p.at[2] = to[2]; p.turn = p.q[2] * PI / 4; room.settle() } }) }
+  // a piece moves softly to its place. (Whoever takes it meanwhile decides where it goes: then this one is over)
+  glide(p) { const { room } = this, { q } = p, on = () => p.q === q && !p.held, a = [...p.at], t = p.turn, to = [p.q[0] / 4, 0, p.q[1] / 4], d = wrap(p.q[2] * PI / 4 - t); room.play.run(p, 0.28, k => { if (!on()) return; const e = 1 - (1 - k) ** 3; p.at[0] = a[0] + (to[0] - a[0]) * e; p.at[2] = a[2] + (to[2] - a[2]) * e; p.turn = t + d * e }, { key: 'glide', done: () => { if (!on()) return; p.at[0] = to[0]; p.at[2] = to[2]; p.turn = p.q[2] * PI / 4; room.settle(); room.aside() } }) }
   // ---- it hangs on the hand
   hover(p) { if (this.over === p) return; if (this.over) this.over.hover = this.over === this.chosen ? 0.35 : 0; this.over = p; if (p) p.hover = 1; this.room.many.dirty = true }
   choose(p) { if (this.chosen && this.chosen !== p) this.chosen.hover = 0; this.chosen = p; if (p) p.hover = 0.35; if (this.room) this.room.many.dirty = true; this.homes.ui?.soon() }
@@ -46,7 +46,7 @@ export class Hand {
   }
   cancel() { const h = this.held; if (!h) return; if (!h.was) { h.out = true; this.put(); return } h.p.q = h.was; h.out = false; this.past.pop(); this.put() }
   // out of the room: it is still mine, and goes back to the shelf
-  drop(p, sound = true) { const { room } = this; if (this.held?.p === p) { this.held = null; p.held = false; room.held = false; room.play.rest(p) } if (this.chosen === p) this.choose(null); if (this.over === p) this.over = null; if (sound) this.sound('gone', 0, p); room.leave(p); p.gone = true; room.play.run(p, 0.2, k => { p.squash = max(0.02, 1 - k) }, { key: 'squash', done: () => { room.many.remove(p); room.settle(); room.play.settle(); this.homes.ui?.soon() } }) }
+  drop(p, sound = true) { const { room } = this; if (this.held?.p === p) { this.held = null; p.held = false; room.held = false; room.play.rest(p) } if (this.chosen === p) this.choose(null); if (this.over === p) this.over = null; if (sound) this.sound('gone', 0, p); room.leave(p); p.gone = true; room.play.run(p, 0.2, k => { p.squash = max(0.02, 1 - k) }, { key: 'gone', done: () => { room.many.remove(p); room.settle(); room.play.settle(); this.homes.ui?.soon() } }) }
   away(p = this.held?.p ?? this.chosen) { if (!p) return false; if (!p.ghost && !this.held) this.remember(); this.drop(p); if (!p.ghost) this.changed(); return true }
   // a thing from the shelf. at: the point of the floor under the pointer; none: in the middle of what one looks at, where there is room
   add(id, { at = null, ghost = false, hang = false } = {}) {

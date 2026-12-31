@@ -51,7 +51,7 @@ export class Together extends Live {
     if (g) {
       const { left } = this; if (left > 0) { const n = this.log.length; if (n !== this.n) { this.n = n; noise?.line?.(n, g.log.length); launch.tell?.('countdown', { lines: this.log }) } if (left < 5 && !this.loud) { this.loud = true; people.excite(true) } }
       // its moment: the show, or for whoever likes it quiet (or came too late) a line, and the floor is there
-      else if (!g.flew && !launch.film) { if (!calm() && left > -(LONG - 4) && launch.set) g.flew = launch.begin(-left); else if (calm() || left < -7) { g.flew = true; launch.still() } }
+      else if (!g.flew && !launch.film) { if (!calm() && left > -(LONG - 4) && launch.set) { g.flew = true /* (also when it breaks in the middle: one floor comes once) */; g.flew = launch.begin(-left) } else if (calm() || left < -7) { g.flew = true; launch.still() } }
       if (g.flew && !launch.film && left < -1) this.going = null
     }
     if (this.tidy > 0 && (this.tidy -= dt) <= 0) people.staff?.sure(); this.wait = (this.wait ?? 0) - dt; if (this.wait <= 0) { this.wait = 0.2; this.tell() }

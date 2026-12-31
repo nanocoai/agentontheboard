@@ -36,7 +36,7 @@ export class Grow {
       const { s } = this, { house } = s; site_ ??= await import('./crane.js'); const { Dust } = await import('./dust.js'); this.site ??= new site_.Site(s); this.dust ??= new Dust(s); this.site.stand(house.n * RISE); if (what.floor) this.site.foundation()
       // (a piece is in the picture as soon as it is made: out of it at once, the others may take longer. And what came is given back when the other one did not: without its roof the house would stand there bald)
       const hide = p => { p.group.visible = false; if ('bald' in house) house.bald = false; return p }
-      const [floor, roof] = await Promise.allSettled([house.piece(what.floor ?? hallFloor(what, house.n)).then(hide), house.piece('roof').then(hide), this.site.ready()]), bad = [floor, roof].find(r => r.reason); if (bad || this.key !== key) { floor.value?.free(); roof.value?.free(); if (bad) throw bad.reason; return }
+      const [floor, roof] = await Promise.allSettled([house.piece(what.floor ?? hallFloor(what, house.n, house.plan.floors)).then(hide), house.piece('roof').then(hide), this.site.ready()]), bad = [floor, roof].find(r => r.reason); if (bad || this.key !== key) { floor.value?.free(); roof.value?.free(); if (bad) throw bad.reason; return }
       this.floor = floor.value; this.roof = roof.value; await house.prepare([this.dust.mesh]); this.shade ??= this.shadow(); if (this.key === key) this.set = true
     })().catch(e => { console.warn('the build:', e.message); this.set = false; this.key = null })
   }
@@ -46,10 +46,12 @@ export class Grow {
   clear() { this.floor?.free(); this.roof?.free(); this.floor = this.roof = null; this.home = false }
   // the shadow of the floor in the air: a plain board that only the sun sees
   shadow() { const m = new T.Mesh(new T.BoxGeometry(X1 - X0 + 0.6, 0.9, Z1 - Z0 + 0.6), this.s.house.caster); m.castShadow = true; m.frustumCulled = false; m.layers.set(MOVES); m.visible = false; this.s.scene.add(m); return m }
-  // ---- the show. late: so many seconds of it are over already
-  begin(late = 0) {
-    const { s } = this, { game, people, eye, office } = s, { me } = game; if (this.film || !this.set) return false; office?.leave(); document.body.classList.add('film'); this.was = { mode: eye.mode, floor: eye.floor, near: eye.inTo, turn: eye.turn }; game.greet = game.opens = null; me.robot.lookAt(null); s.hint(''); game.words('where', ''); game.words('tag', '')
-    if (this.what.floor) { s.together.first(); this.stands = [me.pos.x, me.pos.z, me.turn]; me.robot.place(...PATH, 0.86 * PI, ON_PATH); me.robot.feel('wonder') } else if (this.site.base) this.site.base.visible = false; this.film = SHOTS.map(q => q[0]); this.at = 0; this.lines = []; this.done = new Set(); people.hide(true); eye.go('film', { floor: s.house.n, long: 1.5 }); this.start(); if (late > 0.05) { eye.go('film', { floor: s.house.n, now: true }); this.quietly = true; for (let k = 0; k < late; k += 0.05) this.world(min(0.05, late - k)); this.quietly = false } s.noise?.arm?.(); this.tell('crane'); return true
+  // ---- the show. late: so many seconds of it are over already. If it breaks, it is over, and the floor is simply there
+  begin(late = 0) { if (this.film || !this.set) return false; try { this.opens(late) } catch (e) { this.broke(e) } return true }
+  broke(e) { console.error('the crane:', e); this.end() }
+  opens(late) {
+    const { s } = this, { game, people, eye, office } = s, { me } = game; office?.leave(); document.body.classList.add('film'); this.was = { mode: eye.mode, floor: eye.floor, near: eye.inTo, turn: eye.turn }; game.greet = game.opens = null; me.robot.lookAt(null); s.hint(''); game.words('where', ''); game.words('tag', '')
+    if (this.what.floor) { s.together.first(); this.stands = [me.pos.x, me.pos.z, me.turn]; me.robot.place(...PATH, 0.86 * PI, ON_PATH); me.robot.feel('wonder') } else if (this.site.base) this.site.base.visible = false; this.film = SHOTS.map(q => q[0]); this.at = 0; this.lines = []; this.done = new Set(); people.hide(true); eye.go('film', { floor: s.house.n, long: 1.5 }); this.start(); if (late > 0.05) { eye.go('film', { floor: s.house.n, now: true }); this.quietly = true; for (let k = 0; k < late; k += 0.05) this.world(min(0.05, late - k)); this.quietly = false } s.noise?.arm?.(); this.tell('crane')
   }
   start() {
     const { s, site } = this, { house, people } = s; this.floor.group.visible = true; if (this.roof) { this.roof.group.visible = true; if ('bald' in house) house.bald = true } site.show(true); this.swing = { x: 0, z: 0, vx: 0, vz: 0 }; this.sag = { x: 0.016, v: 0 }; this.bend = 0.016; this.shakes = 0; this.hop = -9; this.dust.hour(document.body.dataset.hour === 'evening'); this.dust.clean(); this.last = null; this.floor.lamps?.(1)
@@ -93,7 +95,7 @@ export class Grow {
   step(dt, input) {
     if (!this.film) { if (this.crowd.length) this.home_(); if (this.home && this.floor) { const up = this.s.house.raised(this.s.house.n); this.floor.group.position.y = up; if (this.roof) this.roof.group.position.y = up + RISE } return false }
     const any = input.press || input.hits.has('Escape') || input.pad?.fresh(1) || input.pointers.some(p => p.ended && p.far < 0.035); if (any && this.at > 1) { this.skip(); return true }
-    this.world(dt); if (!this.film) return true; let t = this.at; this.i = 0; while (this.i < SHOTS.length - 1 && t >= SHOTS[this.i][1]) t -= SHOTS[this.i++][1]; this.t = t; const fresh = this.shot !== this.film[this.i]; this.shot = this.film[this.i]; if (fresh) this.s.together?.tell(); this.look(this.shot, t, fresh); if (this.at >= LONG) this.end(); return true
+    try { this.world(dt) } catch (e) { this.broke(e) } if (!this.film) return true; let t = this.at; this.i = 0; while (this.i < SHOTS.length - 1 && t >= SHOTS[this.i][1]) t -= SHOTS[this.i++][1]; this.t = t; const fresh = this.shot !== this.film[this.i]; this.shot = this.film[this.i]; if (fresh) this.s.together?.tell(); this.look(this.shot, t, fresh); if (this.at >= LONG) this.end(); return true
   }
   before(dt) { this.dust?.update(dt, this.s.camera) }
   // once, when its time has come (a second is not enough: somebody may come late, then all that is over makes no noise)

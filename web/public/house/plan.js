@@ -177,13 +177,13 @@ export function planOf(feed) {
   }
   choose(floors, office, q => q.seats.reduce((a, id) => { const t = by.get(id)?.joined_at; return t && (!a || t < a) ? t : a }, ''))
   // over them what the office built, the newest on top. (A cellar would lie below the ground: not yet)
-  for (const b of feed.flight?.built ?? []) if (b.hall !== 'cellar') floors.push(hallFloor(b, floors.length))
+  for (const b of feed.flight?.built ?? []) if (b.hall !== 'cellar') floors.push(hallFloor(b, floors.length, floors))
   return { size: 'house', floors, seats, people: people.length, sign: signOf(floors) }
 }
 /** Two plans with the same sign are the same house. */
 export const signOf = floors => floors.map(f => f.key + f.name + (f.kind === 'team' ? f.way : '')).join('|')
 /** A floor that the office built, as number f of the house. b: { n, hall } of the feed. One that this page does not know yet is empty. */
-export function hallFloor({ n, hall }, f) { const known = Object.hasOwn(HALLS, hall) ? hall : 'plain'; return { f, key: `hall:${n}:${hall}`, name: HALLS[known].name, kind: 'hall', hall: known, n, way: `hall-${HALLS[known].made ? known : 'plain'}`, look: 0, side: 0, seats: [] } }
+export function hallFloor({ n, hall }, f, before = []) { const known = Object.hasOwn(HALLS, hall) ? hall : 'plain', v = before.filter(q => q.hall === known && q.n < n).length + 1; return { f, key: `hall:${n}:${hall}`, name: HALLS[known].name + (v > 1 ? ` v${v}` : ''), kind: 'hall', hall: known, n, way: `hall-${HALLS[known].made ? known : 'plain'}`, look: 0, side: 0, seats: [] } }
 /** The parts of the house (tools/house/pack.mjs) of which a floor is made. */
 export const partsOf = q => ['base', ...(q.kind === 'hall' ? [q.way] : ['desks', ...(q.style ? [q.style] : ['calm', `side${q.side}`])])]
 /** On which floor somebody is at home. */

@@ -8,7 +8,7 @@ import { MID } from '../../office/plan.js'
 import { CINEMA } from '../halls.js'
 import { H, Z0 } from '../measures.js'
 import { Film } from './film.js'
-import { laid, mesh, over, painted, shape, signs, tube, word } from './kit.js'
+import { laid, mesh, over, painted, seen, shape, signs, tube, word } from './kit.js'
 import { notice } from './notices.js'
 const { cos, PI, floor, hypot, random, exp, abs, atan2 } = Math, M = Math, TAU = PI * 2, { screen: S, block: B, rows, ahead, xs, projector: R, cart, round: O, booth, door, sweet, posters, sign: G } = CINEMA, LENS = { x: R.x, y: R.y, z: R.z - 0.72 }
 const GOLD = '#e2ab52', RED = '#a3202b', CREAM = '#f3ead8', INK = '#1a1310', HALF = [S.w / 2, S.h / 2], FAR = LENS.z - S.z - 0.03, KERNELS = 72, CORN = 9 // so many of them are always in the air over the cart
@@ -93,7 +93,7 @@ export class Hall {
     // ---- 24 pictures a second; from far away 8 are enough, with less motion 2
     const fps = calm ? 2 : here ? 24 : 8, n = floor(this.t * fps); if (n !== this.drawn) { this.drawn = n; const q = film.draw(this.t, calm); this.map.needsUpdate = true; this.scene(q); const [, at] = film.at(this.t); if (q.id === 'build' && at > 7.3 && !this.landed) { this.landed = true; this.sound('land'); for (const p of this.crowd()) if (random() < 0.7) { p.robot?.play?.('cheer', { then: 'sit', again: true }); p.robot?.feel?.('joy', 3) } } }
     // ---- one sits down: the light goes down, and the eye goes to the last row
-    const seated = me.mode === 'sit' && me.floor === this.q.f && rows.some(z => abs(z - 0.2 - me.chair.at.z) < 0.25) && me.chair.at.x > B.x0 && me.chair.at.x < B.x1; if (seated && !this.sat) { this.sat = { was: eye.inTo }; this.begin(); const x = S.x - 0.3 + (me.chair.at.x - S.x) * 0.12; eye.go('shot', { long: 2.2, shot: { floor: this.q.f, to: new T.Vector3(x, this.q.f * house.rise + 2.2, S.z), a: 0.19, b: 0.06, r: 11.6, lens: 33, wide: 1.62, cinema: true } }) }
+    const seated = me.mode === 'sit' && me.floor === this.q.f && rows.some(z => abs(z - 0.2 - me.chair.at.z) < 0.25) && me.chair.at.x > B.x0 && me.chair.at.x < B.x1; if (seated && !this.sat && seen(this)) { this.sat = { was: eye.inTo }; this.begin(); const x = S.x - 0.3 + (me.chair.at.x - S.x) * 0.12; eye.go('shot', { long: 2.2, shot: { floor: this.q.f, to: new T.Vector3(x, this.q.f * house.rise + 2.2, S.z), a: 0.19, b: 0.06, r: 11.6, lens: 33, wide: 1.62, cinema: true } }) }
     if (!seated && this.sat) { if (eye.mode === 'shot' && eye.shot?.cinema) eye.go('floor', { floor: this.q.f, near: this.sat.was, long: 1.4 }); this.sat = null; this.show = 0 } this.show = M.max(0, this.show - dt); const dark = this.sat || this.show > 0 ? 1 : 0, k = 1 - exp(-dt * 1.3); house.hush.value += ((dark ? 0.16 : 0.9) - house.hush.value) * k
     // ---- the light of the film on the seats and the people: softly after it, never a flash
     const [q] = film.at(this.t), day = M.min(1, light.sun.value.x / 5.1), power = (dark ? 0.62 : 0.8) * (1.25 - 0.35 * day), beat = calm ? 1 : 1 + 0.035 * M.sin(this.clock * 21) * M.sin(this.clock * 13.7); this.glow.forEach((v, i) => { this.glow[i] = v + (q.light[i] * power - v) * (1 - exp(-dt * 3.2)) }); house.film.value.set(...this.glow).multiplyScalar(beat); this.strong.value += ((dark ? 1.12 : 0.92) * (0.72 + 0.28 * day + (1 - day) * 0.22) - this.strong.value) * k

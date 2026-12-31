@@ -42,14 +42,16 @@ const BUILT = { wood: '#bd9468', wall: '#ede6da' } // (tools/house/things.js: th
 const SPARE = 6, SHARED = { base: 1, desks: 2 } // so many floors can still come while the page is open; the parts that are the same in all rooms, and so in the light of the first ones
 // from one number to another, so far on the way. Bright and dark are told by how much, not by how many more: so the way is as even for the eye
 const way = (x, y, k) => x > 0 && y > 0 ? x * (y / x) ** k : x * (1 - k) ** 2 + y * k ** 2
+/** Room for the numbers and for the words of a house with n floors, and of all that can still come while the page is open. */
+export const roomFor = n => ({ wide: max(1, n) + SPARE, words: min(MOST, n + SPARE) + 1 })
 export class House {
   constructor(stage, plan) {
     Object.assign(this, { stage, light: stage.light, plan, group: new T.Group(), n: plan.floors.length, lo: Infinity, hi: Infinity, mid: 0, up: 0, hole: null, tops: TOPS, rooms: {}, jobs: new Map(), sets: { few: {}, tiny: {}, near: {} } }); this.group.name = 'house'
     this.lids = uniform(new T.Vector4(1e6, 1e6, 0, 0)); this.clock = uniform(new T.Vector2()); this.lit = uniform(0) /* the red button: the glass is full */; this.flame = uniform(1); this.wet = uniform(0) /* the clock of the ponds */; this.dark = null /* the floor that has no current */; this.film = uniform(V(0.6, 0.72, 0.9)); this.hush = uniform(1) /* the cinema: what light its screen gives, and how far its lamps are on */; this.desks = uniformArray(desksOf(), 'vec4'); this.weights = [0, 1, 2].map(() => uniform(V(1, 1, 1)))
     this.count = uniform(this.n)
     // the facts of all floors
-    const w = this.wide = max(1, this.n) + SPARE; this.numbers = new Float32Array(w * ROWS * 4); this.facts = new T.DataTexture(this.numbers, w, ROWS, T.RGBAFormat, T.FloatType); this.facts.needsUpdate = true
-    this.balls = {}; this.now = 'day'; this.words = new Words(min(MOST, plan.floors.length + 2) + 1); this.skin = skins(); this.slots = SLOTS; this.cells = CELLS; this.sayings = new Map()
+    const w = this.wide = roomFor(this.n).wide; this.numbers = new Float32Array(w * ROWS * 4); this.facts = new T.DataTexture(this.numbers, w, ROWS, T.RGBAFormat, T.FloatType); this.facts.needsUpdate = true
+    this.balls = {}; this.now = 'day'; this.words = new Words(roomFor(plan.floors.length).words); this.skin = skins(); this.slots = SLOTS; this.cells = CELLS; this.sayings = new Map()
     this.patterns = [...new Set(plan.floors.filter(q => q.kind === 'team').map(q => lookOf(q).rug).filter(r => r !== null).map(r => r ?? 'kilim'))]; const wool = new Uint8Array(NX * NZ * 4 * max(2, this.patterns.length)); this.patterns.forEach((p, i) => wool.set(woven(p), NX * NZ * 4 * i)); this.wool = new T.DataArrayTexture(wool, NX, NZ, max(2, this.patterns.length)); Object.assign(this.wool, { format: T.RGBAFormat, type: T.UnsignedByteType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, anisotropy: phone ? 4 : 12, needsUpdate: true })
   }
   async load() {
@@ -184,7 +186,8 @@ export class House {
     const { plan, sets, polish } = this, n = this.n + 1; if (q.f !== this.n || n > this.wide || min(MOST, n) > this.words.holds.length) return false
     const parts = partsOf(q); for (const p of parts) if (!this.shapes[p]) this.know(p, await room(p, true)); const fresh = parts.filter(p => !sets.few[p])
     await this.prepare(fresh.flatMap(p => ['few', 'tiny'].flatMap(way => this.add(way, p, this.shapes[p])))); for (const p of fresh) this.throws(p); if (polish) await polish.more(fresh)
-    // from here on without a break: the next picture has all of it
+    // from here on without a break: the next picture has all of it. (Somebody else may have put it there meanwhile)
+    if (q.f !== this.n) return false
     plan.floors.push(q); plan.sign = signOf(plan.floors); this.count.value = this.n = n; this.kinds_ = this.lists = null; this.enter(q); this.tell(this.feed ?? {}); this.bald = false; this.hole = null; if (!this.up) this.lid(); this.light.still.shadow.needsUpdate = true; return true
   }
   // ---- one floor by itself

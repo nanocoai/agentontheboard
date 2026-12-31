@@ -7,10 +7,10 @@ import { APART, Aside } from '../public/house/aside.js'
 import { Cabin } from '../public/house/cabin.js'
 import { hallOf } from '../public/house/halls.js'
 import { Loose } from '../public/house/loose.js'
-import { DESKS, X0, X1, Z0, hardOf, leap, onto, seatAt, spotsFor, standable } from '../public/house/plan.js'
+import { DESKS, X0, X1, Z0, Z1, hardOf, leap, nearest, onto, seatAt, spaces, spotsFor, standable } from '../public/house/plan.js'
 import { CELL, KINDS, floors, heights } from '../tools/house/solid.mjs'
 const web = new URL('../public/', import.meta.url); registerHooks({ resolve: (name, at, next) => next(name === 'three/webgpu' ? new URL('vendor/three/build/three.webgpu.js', web).href : name, at) })
-const { Ways } = await import('../public/house/ways.js'), { hypot, sin, cos, ceil, floor, max, min, abs, PI } = Math
+const { Ways } = await import('../public/house/ways.js'), { Me } = await import('../public/house/me.js'), { hypot, sin, cos, ceil, floor, max, min, abs, PI } = Math
 
 test('whatever stands on a floor is hard: nobody can stand in it', async () => {
   // the steps of the pool are there to walk on; and where the slide begins, one sits down on it
@@ -46,4 +46,22 @@ test('a ball that somebody walks into rolls away, off the walls, and comes to re
   const wall = (x, z, r) => [max(r, min(6 - r, x)), max(r, min(4 - r, z))], b = new Loose([[1, 2], [2.2, 2]], 0.16, { wall }), [a, c] = b.all; assert.equal(b.step(1 / 60, []), false, 'nothing moves by itself')
   let hit = 0, turned = 0; for (let t = 0; t < 1; t += 1 / 60) { b.step(1 / 60, [{ x: 0.6 + t * 0.4, z: 2, v: 2.7 }]); hit = max(hit, b.hit); turned = max(turned, abs(a.q[2])) } assert.ok(hit > 2, 'one hears it'); assert.ok(a.x > 1.4 || c.x > 2.4, 'it is on its way'); assert.ok(turned > 0.9, 'and it turns')
   let t = 0; while (b.step(1 / 60, []) && t < 60) t += 1 / 60; assert.ok(t < 20, 'at rest'); for (const q of b.all) { assert.ok(q.x >= 0.159 && q.x <= 5.841 && q.z >= 0.159 && q.z <= 3.841, 'in the room'); assert.ok(abs(q.y - 0.16) < 1e-6) } assert.ok(hypot(a.x - c.x, a.z - c.z) > 0.3, 'not in each other')
+})
+
+// ---- my own robot
+const nothing = () => new Proxy(() => {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : nothing(), apply: () => undefined, set: () => true })
+const mine = kind => Object.assign(Object.create(Me.prototype), { stage: { people: { all: [] } }, house: { raised: () => 0 }, floor: 0, robot: nothing(), v: [0, 0], turn: 0, mode: 'walk', jump: 0, rise: 0, steps: 0, busy: 0, press: 0, up: 0, asked: 0, pos: { x: 0, y: 0, z: 0 }, map: () => kind, kind: () => kind })
+/** So deep is a robot at x, z in what is higher than its feet, or in a wall. */
+const deep = (kind, x, z, feet = 0) => hardOf(kind).reduce((d, [x0, z0, x1, z1, tall]) => tall <= feet + 0.06 ? d : max(d, 0.27 - hypot(x - max(x0, min(x1, x)), z - max(z0, min(z1, z)))), 0.27 - min(x - X0, X1 - x, z - Z0, Z1 - 0.2 - z))
+test('whoever points at a pot before the wall, or behind a counter, gets to the next place where a robot fits: not into the wall, and not through the counter', () => {
+  for (const [kind] of KINDS) { const me = mine(kind); for (let x = X0; x <= X1; x += 0.23) for (let z = Z0; z <= Z1; z += 0.23) { const to = me.fits(0, x, z); if (!to || hypot(to[0] - x, to[1] - z) > 1.3) continue; assert.ok(deep(kind, ...to) < 0.13, `${kind}: whoever points at ${x.toFixed(2)} ${z.toFixed(2)} stands in something at ${to}`); const q = nearest(kind, ...to); assert.ok(standable(kind, ...to) || hypot(q[0] - to[0], q[1] - to[1]) < 0.3, `${kind}: no way leads to ${to}`) } }
+})
+test('whoever runs and jumps against a wall or a cupboard does not get into it, and nothing pulls them back', () => {
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  for (const [kind] of KINDS) {
+    const me = mine(kind), l = spaces(kind); for (let n = 0; n < 40; n++) {
+      const [x, z] = l[floor(rnd() * l.length)]; Object.assign(me.pos, { x, z }); Object.assign(me, { v: [0, 0], jump: 0, rise: 0, asked: 0, up: me.ground(x, z) })
+      for (let k = 0; k < 4; k++) { const a = floor(rnd() * 16) * PI / 8, go = [cos(a), sin(a)]; me.hop(); for (let t = 0; t < 0.9; t += 1 / 60) { const was = { ...me.pos }; me.walk(1 / 60, go, true); const { pos } = me, at = `${kind}: ${pos.x.toFixed(2)} ${pos.z.toFixed(2)}`; assert.ok(min(pos.x - X0, X1 - pos.x, pos.z - Z0, Z1 - pos.z) > 0.2, `${at} is in the wall`); assert.ok(hypot(pos.x - was.x, pos.z - was.z) < 0.25, `${at}: with one jerk from ${was.x.toFixed(2)} ${was.z.toFixed(2)}`); if (!(me.jump > 0)) assert.ok(deep(kind, pos.x, pos.z, me.up) < 0.07, `${at} is in something`) } }
+    }
+  }
 })

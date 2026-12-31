@@ -50,10 +50,12 @@ export function tube(c, t, W, H, colour, { core = '#fff4ea', weight = 500, size 
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `${weight} ${size}px ${SANS}`; if ('letterSpacing' in c) c.letterSpacing = `${space * size}px`; const w = c.measureText(t).width, k = min(1, W * 0.93 / w); c.save(); c.translate(W / 2, y); c.scale(k, k); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = colour
   for (const [blur, line, a] of [[size * 0.5, size * 0.1, 0.5], [size * 0.22, size * 0.09, 0.7], [size * 0.07, size * 0.075, 1]]) { c.shadowColor = colour; c.shadowBlur = blur; c.globalAlpha = a; c.lineWidth = line; c.strokeText(t, 0, 0) } c.shadowBlur = 0; c.globalAlpha = 1; c.strokeStyle = core; c.lineWidth = size * 0.036; c.strokeText(t, 0, 0); c.restore()
 }
+/** Does one look at this floor just now? (My robot may still be here, or on its way here, while one looks at another floor or at the whole house. Then nothing here takes the eye) */
+export const seen = hall => { const { s: { game, eye }, q } = hall; return game.mode === 'me' && eye.floor === q.f }
 /** The eye looks at something in the hall for a while, and then back to the floor: when the time is over, or as soon as one walks away. */
 export class Gaze {
   constructor(hall) { this.hall = hall; this.on = false; this.left = 0 }
-  to(at, { a = 0.4, b = 0.4, r = 4, lens = 30, wide = 1.4, long = 6 } = {}) { const { s: { eye, house, game: { me } }, q } = this.hall; if (!this.on) this.was = eye.inTo; Object.assign(this, { on: true, left: long, x: me.pos.x, z: me.pos.z }); eye.go('shot', { long: 1.1, shot: { floor: q.f, to: new T.Vector3(at[0], q.f * house.rise + at[1], at[2]), a, b, r, lens, wide, hall: this } }) }
+  to(at, { a = 0.4, b = 0.4, r = 4, lens = 30, wide = 1.4, long = 6 } = {}) { if (!seen(this.hall)) return; const { s: { eye, house, game: { me } }, q } = this.hall; if (!this.on) this.was = eye.inTo; Object.assign(this, { on: true, left: long, x: me.pos.x, z: me.pos.z }); eye.go('shot', { long: 1.1, shot: { floor: q.f, to: new T.Vector3(at[0], q.f * house.rise + at[1], at[2]), a, b, r, lens, wide, hall: this } }) }
   back(long = 1.1) { const { eye } = this.hall.s; if (!this.on) return; this.on = false; if (eye.mode === 'shot' && eye.shot?.hall === this) eye.go('floor', { floor: this.hall.q.f, near: this.was, long }) }
   /** stays: it does not matter where one stands (somebody plays) */
   step(dt, stays = false) { if (!this.on) return; const { me } = this.hall.s.game; this.left -= dt; if (this.left >= 0 && (stays || me.floor === this.hall.q.f && ['walk', 'play'].includes(me.mode) && Math.hypot(me.pos.x - this.x, me.pos.z - this.z) <= 0.12)) return; if (me.mode === 'walk' && this.left > 0) me.busy = 0; this.back() }

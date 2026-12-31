@@ -7,7 +7,7 @@ import { test } from 'node:test'
 // (what a page finds by its import map, and the little of a page that these files ask for)
 const web = new URL('../public/', import.meta.url), three = { three: 'build/three.webgpu.js', 'three/webgpu': 'build/three.webgpu.js', 'three/tsl': 'build/three.tsl.js' }
 registerHooks({ resolve: (name, at, next) => next(three[name] || name.startsWith('three/addons/') ? new URL(`vendor/three/${three[name] ?? name.replace('three/addons', 'examples/jsm')}`, web).href : name, at) })
-globalThis.location ??= new URL('http://localhost/house/'); globalThis.matchMedia ??= () => ({ matches: false }); globalThis.document ??= { hidden: false }
+globalThis.location ??= new URL('http://localhost/house/'); globalThis.matchMedia ??= () => ({ matches: false }); globalThis.document ??= { hidden: false, documentElement: { classList: { contains: () => false } } }
 const T = await import('three/webgpu'), { Grow } = await import('../public/house/grow.js'), { Site } = await import('../public/house/crane.js')
 const CINEMA = { n: 3, hall: 'cinema' }
 
@@ -52,4 +52,28 @@ test('an office that somebody has just made: the land is bare until the crane ha
 })
 test('… and when one part of the show does not come, it simply stands there', async () => {
   for (const lost of ['floor', 'roof']) for (const long of ORDERS) { const s = new Stage(long, lost), { grow, house } = s; house.n = 1; let came = null; await quiet(async () => { grow.first().then(ok => { came = ok }); await s.until(() => came !== null, () => {}) }); assert.deepEqual([came, house.n, house.bald, s.pieces.length], [false, 1, false, 0], JSON.stringify({ lost, long })) }
+})
+
+// ---- what a visitor who pressed anything in any order has found
+test('somebody at the table football kicks when the crane comes: the crowd does not know that move, and the show begins all the same', async () => {
+  const { Crowd } = await import('../public/office/crowd.js'), c = Object.assign(Object.create(Crowd.prototype), { rows: [{ idle: { long: 2, frames: 60, from: 0 }, walk: { long: 1, frames: 30, from: 60 } }], time: { value: 3.5 } }), p = { cast: 0, clip: 'kick', speed: 1, phase: 0, at: {}, turn: 0, A: 0, half: 0, floor: 0, zone: 0 }
+  assert.equal(c.now(p), 0.75); c.since(p, 0.25); assert.equal(c.now(p), 0.25); c.hour([p]); assert.equal(c.now(p), 0.25, 'the clock begins again, and everybody goes on where they are'); assert.equal(c.record(p)[8], 0); p.clip = 'walk'; assert.equal(c.record(p)[8], 60)
+})
+test('every floor that can still come while the page is open has room for its words', async () => {
+  const { roomFor } = await import('../public/house/house.js'); for (let n = 1; n < 40; n++) { const { wide, words } = roomFor(n); assert.ok(wide >= n + 6, `${n}`); for (let k = n; k <= wide; k++) assert.ok(Math.min(24, k) <= words, `a house of ${n}: floor ${k}`) }
+})
+test('one floor comes once: also when the show breaks in the middle, and when two put it there at the same time', async () => {
+  const { House } = await import('../public/house/house.js'), q = { f: 6, kind: 'hall', hall: 'arcade', way: 'hall-arcade', key: 'hall:7:arcade', name: 'The Arcade', seats: [] }, parts = { base: [], 'hall-arcade': [] }, house = Object.assign(Object.create(House.prototype), { n: 6, wide: 12, words: { holds: Array(13) }, plan: { floors: Array.from({ length: 6 }, (_, f) => ({ f, key: `${f}`, name: '' })) }, sets: { few: parts }, shapes: parts, count: {}, light: { still: { shadow: {} } }, prepare: async () => {}, enter() {}, tell() {}, lid() {} })
+  assert.deepEqual(await Promise.all([house.grow(q), house.grow({ ...q })]), [true, false]); assert.equal(house.n, 7); assert.equal(house.plan.floors.length, 7)
+  const { Together } = await import('../public/house/together.js'), did = [], launch = { set: true, film: null, begin() { did.push('begin'); this.film = []; throw Error('in the middle of it') }, still() { did.push('still') } }, t = Object.assign(Object.create(Together.prototype), { stage: { launch, people: { excite() {} } }, going: { at: 0, flew: false, log: [], long: 12 }, say() {}, tell() {}, far: () => false, n: 0 }); Object.defineProperty(t, 'link', { value: { now: 1000 } })
+  assert.throws(() => t.update(0.1), /in the middle/); for (let i = 0; i < 40; i++) { t.link.now += 500; if (i === 30) launch.film = null; t.update(0.5) } assert.deepEqual(did, ['begin']); assert.equal(t.going, null, 'and then it is over')
+})
+test('a show that breaks, at its beginning or later, is over at once, and the floor is simply there', async () => {
+  const stage = () => { const s = new Stage(ORDERS[0]), { grow } = s, over = []; Object.assign(grow.s, { game: { me: { robot: { group: {}, lookAt() {} } }, words() {}, whole() {} }, people: { hidden: 0, hide(on) { this.hidden += on ? 1 : -1 }, all: [] }, eye: { go() {} }, office: { tell: what => over.push(what), leave() {} }, hint() {} }); document.body = { classList: { list: new Set(), add(c) { this.list.add(c) }, remove(c) { this.list.delete(c) } }, dataset: {} }; Object.assign(grow, { dust: { mesh: {}, clean() {}, hour() {} }, riders() {}, back() {} }); return { s, grow, over } }
+  const { error } = console, said = []; console.error = (...a) => said.push(a.join(' ')); try {
+    for (const when of ['begin', 'later']) {
+      const { s, grow, over } = stage(); grow.prepare(CINEMA); await s.until(() => grow.set, () => {}); if (when === 'begin') grow.start = () => { throw Error('in the middle of it') }; else { grow.start = () => {}; grow.world = () => { throw Error('in the middle of it') } }
+      assert.equal(grow.begin(), true); if (when === 'later') { assert.ok(grow.film); grow.at = 5; assert.equal(grow.step(0.1, { hits: new Set(), pointers: [] }), true) } assert.equal(grow.film, null, when); let there = false; grow.settled.then(ok => { there = ok }); await s.until(() => there, p => assert.equal(p.gardens, 1)); assert.deepEqual([s.house.n, s.house.bald, over.includes('built'), document.body.classList.list.has('film'), grow.s.people.hidden], [7, false, true, false, 0], when)
+    } assert.equal(said.filter(t => /^the crane: Error: in the middle of it/.test(t)).length, 2)
+  } finally { console.error = error }
 })

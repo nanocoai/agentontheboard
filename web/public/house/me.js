@@ -4,7 +4,7 @@
 //   mode: 'walk' | 'sit' | 'path' (a few steps to a chair and the hop down from it) | 'trip' (on its own way, also with the lift) | 'play' (something of a hall moves it: how)
 import * as T from 'three/webgpu'
 import { Aside } from './aside.js'
-import { MIRROR_AT, RISE, X0, X1, Z0, Z1, hardOf, landOf, leap, onto, route, standable } from './plan.js'
+import { BODY, MIRROR_AT, RISE, X0, X1, Z0, Z1, hardOf, landOf, leap, nearest, onto, route, standable } from './plan.js'
 import { OUT } from './ways.js'
 const { sin, atan2, hypot, max, min, PI, floor, round, exp } = Math, TAU = PI * 2, wrap = a => a - floor(a / TAU + 0.5) * TAU, clamp = (x, a, b) => max(a, min(b, x)), smooth = t => t * t * (3 - 2 * t)
 const WIDE = 0.34, FALL = 15.7, STEP = 0.06 // (so much lower than its top one's feet may be, and one is on it)
@@ -34,7 +34,11 @@ export class Me {
       } if (!hit) break
     } return [x, z]
   }
-  free(f, x, z, wide = 0.27) { return this.settle(f, x, z, wide) }
+  free(f, x, z, wide = BODY) { return this.settle(f, x, z, wide) }
+  /** So far it is from x, z to whatever is hard there, or to the wall. feet: so high they are, and what is lower is not in the way. */
+  gap(f, x, z, feet = 0) { let d = min(x - X0, X1 - x, z - Z0, Z1 - 0.2 - z); for (const [x0, z0, x1, z1, tall] of hard(this.map(f))) if (!(tall <= feet + STEP)) d = min(d, hypot(x - clamp(x, x0, x1), z - clamp(z, z0, z1))); return d }
+  /** Where one goes when somebody points at x, z: there, or beside what stands there. A pot leaves no room before the wall, and behind a counter there is no way in: then it is the next place where one really fits. null: there is none (out on the water). */
+  fits(f, x, z) { const kind = this.map(f), [a, b] = this.settle(f, x, z); if (standable(kind, a, b)) return [a, b]; const q = nearest(kind, a, b); return q && hypot(q[0] - a, q[1] - b) < 0.3 && this.gap(f, a, b) > BODY - 0.02 ? [a, b] : q }
   /** The name of the net of ways of floor f, with what people have put beside their desks (desk.js). */
   map(f = this.floor) { return this.stage.desk?.map(this.room(f)) ?? this.kind(f) }
   // the boards of the roof, the steps of a hall, the round step before the mirror; and what one has jumped on: a low table, a bench (their boxes in plan.js say how high they are)
@@ -48,7 +52,12 @@ export class Me {
     if (s > 0.02) {
       let x = pos.x + this.v[0] * dt, z = pos.z + this.v[1] * dt, tight = false
       for (const p of this.stage.people.all) { if (p.floor !== this.floor || p.you || p.lift !== undefined || p.spot?.lie) continue; const dx = x - p.at.x, dz = z - p.at.z, d = hypot(dx, dz), room = p.sits ? 0.58 : 0.8 * (1 - 0.44 * this.press); if (d < room && d > 1e-3) { tight ||= !p.sits; x = p.at.x + dx / d * room; z = p.at.z + dz / d * room } }
-      let [a, b] = this.settle(this.floor, x, z, WIDE, this.up + this.jump); const off = hypot(a - x, b - z); if (this.jump > 0 && off > dt * 4) { a = x + (a - x) * dt * 4 / off; b = z + (b - z) * dt * 4 / off } /* (down from a table: beside it, not with one jerk) */ const real = this.real = hypot(a - pos.x, b - pos.z) / max(dt, 1e-4); this.press = clamp(this.press + (tight && real < s * 0.4 ? dt * 2.4 : -dt * 1.6), 0, 1) // (between two colleagues one squeezes through)
+      const feet = this.up + this.jump; let [a, b] = this.settle(this.floor, x, z, WIDE, feet)
+      // (nothing pulls one with one jerk: down from a table one gets beside it. But whoever only runs and jumps against something does not get into it)
+      const down = this.jump > 0 && this.settle(this.floor, pos.x, pos.z, WIDE, feet), off = hypot(a - pos.x, b - pos.z), most = down && hypot(down[0] - pos.x, down[1] - pos.z) > 0.02 ? dt * 4 : s * dt + 0.1; if (off > most) { a = pos.x + (a - pos.x) * most / off; b = pos.z + (b - pos.z) * most / off }
+      // (and where two things leave no room between them one does not get in)
+      const room = this.gap(this.floor, a, b, feet); if (room < BODY - 0.05 && room <= this.gap(this.floor, pos.x, pos.z, feet)) { a = pos.x; b = pos.z }
+      const real = this.real = hypot(a - pos.x, b - pos.z) / max(dt, 1e-4); this.press = clamp(this.press + (tight && real < s * 0.4 ? dt * 2.4 : -dt * 1.6), 0, 1) // (between two colleagues one squeezes through)
       pos.x = a; pos.z = b; if (l > 0.05) this.turn += wrap(atan2(this.v[0], this.v[1]) - this.turn) * (1 - exp(-dt * 11)); this.steps += min(s, real) * dt; if (this.steps > 0.74) { this.steps = 0; this.stage.noise?.step(this) }
     } else this.real = 0
     // in the air, on the ground, or on something low; and over an edge of that one falls

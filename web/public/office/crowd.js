@@ -165,14 +165,16 @@ export class Crowd {
     m.fragmentNode = Fn(() => { const r = dot(at, at), foot = at.sub(vec2(0.32, 0.12)), foot2 = at.sub(vec2(-0.32, 0.12)), a = exp(r.mul(-2.6)).mul(0.5).add(exp(dot(foot, foot).mul(-22)).add(exp(dot(foot2, foot2).mul(-22))).mul(0.42)).mul(smoothstep(0.7, 1, r).oneMinus()).mul(deep); return vec4(0, 0, 0, a.min(0.9)) })(); return m
   }
   // ---- what everybody does now. all: people (see people.js)
-  record(p) { const c = this.rows[p.cast], clip = c[p.clip] ?? c.idle, r = p.record ??= new Float32Array(16); r[0] = p.at.x; r[1] = p.at.y; r[2] = p.at.z; r[3] = p.size ?? 1; if (p.lean) { r[4] = p.lean.x; r[5] = p.lean.y; r[6] = p.lean.z; r[7] = p.lean.w } else { r[4] = 0; r[5] = Math.sin(p.turn / 2); r[6] = 0; r[7] = Math.cos(p.turn / 2) } r[8] = clip.from; r[9] = clip.frames + 256 * Math.max(0, MOODS.indexOf(p.mood)) + 4096 * (p.style?.row ?? 0); r[10] = p.phase; r[11] = p.speed / clip.long; r[12] = p.A; r[13] = p.half; r[14] = (p.lift ?? p.floor) * FH; r[15] = p.zone; return r }
+  // what the body of somebody does. (A move that only the real robots have, like a kick, is not in the table: the crowd stands meanwhile)
+  clip(p) { const c = this.rows[p.cast]; return c[p.clip] ?? c.idle }
+  record(p) { const clip = this.clip(p), r = p.record ??= new Float32Array(16); r[0] = p.at.x; r[1] = p.at.y; r[2] = p.at.z; r[3] = p.size ?? 1; if (p.lean) { r[4] = p.lean.x; r[5] = p.lean.y; r[6] = p.lean.z; r[7] = p.lean.w } else { r[4] = 0; r[5] = Math.sin(p.turn / 2); r[6] = 0; r[7] = Math.cos(p.turn / 2) } r[8] = clip.from; r[9] = clip.frames + 256 * Math.max(0, MOODS.indexOf(p.mood)) + 4096 * (p.style?.row ?? 0); r[10] = p.phase; r[11] = p.speed / clip.long; r[12] = p.A; r[13] = p.half; r[14] = (p.lift ?? p.floor) * FH; r[15] = p.zone; return r }
   // how far a move is: 0 to 1
-  now(p) { const c = this.rows[p.cast][p.clip], x = this.time.value * p.speed / c.long + p.phase; return x - Math.floor(x) }
-  since(p, t) { const c = this.rows[p.cast][p.clip], x = t - this.time.value * p.speed / c.long; p.phase = x - Math.floor(x) }
+  now(p) { const x = this.time.value * p.speed / this.clip(p).long + p.phase; return x - Math.floor(x) }
+  since(p, t) { const x = t - this.time.value * p.speed / this.clip(p).long; p.phase = x - Math.floor(x) }
   // where the body of somebody is, as they stand: a matrix in their own frame (for what they wear)
   body(p, out) { const { rows, data, wide } = this.tables[p.cast], clip = rows[p.clip] ?? rows.idle, x = this.time.value * p.speed / clip.long + p.phase, f = (x - Math.floor(x)) * (clip.frames - 1), i = Math.floor(f), k = f - i, o = ((clip.from + i) * wide + 6) * 4, q = o + wide * 4, v = n => data[o + n] + (data[q + n] - data[o + n]) * k; return out.set(v(0), v(1), v(2), v(3), v(4), v(5), v(6), v(7), v(8), v(9), v(10), v(11), 0, 0, 0, 1) }
   // the graphics card counts in steps that grow with the number: once an hour the clock begins again, and everybody goes on where they are
-  hour(all) { const t = this.time.value; for (const p of all) { const c = this.rows[p.cast], clip = c[p.clip] ?? c.idle, x = p.phase + t * p.speed / clip.long; p.phase = x - Math.floor(x) } this.time.value = 0 }
+  hour(all) { const t = this.time.value; for (const p of all) { const x = p.phase + t * p.speed / this.clip(p).long; p.phase = x - Math.floor(x) } this.time.value = 0 }
   update(dt, all, camera, show) {
     this.time.value += dt; if (this.time.value > 3600) this.hour(all); for (const l of this.lots) for (const q of l) q.begin(); for (const q of this.extra ?? []) q.begin(); for (const q of this.stuck.values()) q.begin(); this.spots.begin(); for (const l of this.loads) l.begin(); const { tower } = this.stage, c = camera.position, F = tower.frustum, ball = this.ball ??= new T.Sphere(new T.Vector3(), 1.1), bent = tower.bent.value > 1e-4, spot = this.spot ??= new Float32Array(16), k = this.reach; let n = 0; if (!show || !F) { this.end(); return }
     for (const p of all) {
