@@ -2,11 +2,12 @@
 // The varnish on the boards of the floor one looks into. The room is drawn once more, small, as its boards see it from below, and each point
 // of that picture is spread out as far as the thing it shows is away from the boards: feet and legs stand in the wood, lamps are soft pools,
 // and what is high over the floor is not in it at all (there the wood shows the soft picture of the room that all shiny things have).
-// Only on computers, only on the one floor that is open, and never again when the card turned out to be too slow for it.
+// Only on computers, only on the one floor that is open, and not while the card has too much to do (engine/steady.js, Extra).
 import * as T from 'three/webgpu'
 import { Fn, length, max, min, mix, screenUV, smoothstep, step, texture, vec2, vec4 } from 'three/tsl'
 import { squash, unsquash } from '../engine/light.js'
 import { prepared } from '../engine/quad.js'
+import { Extra } from '../engine/steady.js'
 import { uniform } from '../engine/uniform.js'
 import { times } from './mesh.js'
 import { partsOf } from './plan.js'
@@ -17,7 +18,7 @@ const BRIGHT = 3.4
 const { round, cos, sin, sqrt, sign, exp } = Math
 export class Polish {
   constructor(house) {
-    this.house = house; this.stage = house.stage; this.floor = uniform(-9); this.much = uniform(0); this.is = -9
+    this.house = house; this.stage = house.stage; this.floor = uniform(-9); this.much = uniform(0); this.is = -9; this.extra = new Extra()
     const { eye } = Object.assign(this, { eye: new T.PerspectiveCamera(), size: new T.Vector2(), plane: new T.Plane(), corner: new T.Vector4(), beam: new T.Vector4(), up: new T.Vector3(), clear: new T.Color(), axes: [0, 1, 2].map(() => new T.Vector3()) }); eye.layers.set(SEEN); eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false
     this.sharp = new T.RenderTarget(4, 4, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, samples: 4 }); this.soft = new T.RenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false })
     const v = () => uniform(new T.Vector3()), X = this.X = v(), Y = this.Y = v(), Z = this.Z = v(), H = this.H = uniform(1), wide = this.wide = uniform(new T.Vector2(1, 1)), fine = this.fine = uniform(1), m = new T.NodeMaterial(); m.depthTest = m.depthWrite = false
@@ -46,7 +47,7 @@ export class Polish {
   // ---- in every picture. f: the open floor, or -1. It comes and goes softly
   see(camera, f) {
     const { stage, house, much } = this, { picture } = stage, now = stage.time, dt = Math.min(0.1, Math.max(0, now - (this.last ?? now))); this.last = now; if (!this.warmed || !house.ready('base')) return
-    if (picture.plain || picture.share < 0.8) this.tired = true; if (this.tired || f >= house.n) f = -1
+    if (picture.plain || !this.extra.next(dt, picture) || f >= house.n) f = -1
     if (f !== this.is) { much.value = Math.max(0, much.value - dt * 5); if (!much.value) { this.is = f; this.floor.value = f < 0 ? -9 : f; for (const [part, l] of Object.entries(this.room)) for (const m of l) { m.visible = f >= 0 && house.made(f).includes(part); m.geometry.attributes.spot.setXYZW(0, ...house.spot(part, Math.max(0, f))); m.geometry.attributes.spot.needsUpdate = true } } }
     else if (f >= 0) much.value += (1 - much.value) * (1 - exp(-dt * 3))
     if (this.is >= 0) this.draw(camera, house.y(this.is))

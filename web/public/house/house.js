@@ -46,7 +46,7 @@ const way = (x, y, k) => x > 0 && y > 0 ? x * (y / x) ** k : x * (1 - k) ** 2 + 
 export const roomFor = n => ({ wide: max(1, n) + SPARE, words: min(MOST, n + SPARE) + 1 })
 export class House {
   constructor(stage, plan) {
-    Object.assign(this, { stage, light: stage.light, plan, group: new T.Group(), n: plan.floors.length, lo: Infinity, hi: Infinity, mid: 0, up: 0, hole: null, tops: TOPS, rooms: {}, jobs: new Map(), sets: { few: {}, tiny: {}, near: {} } }); this.group.name = 'house'
+    Object.assign(this, { stage, light: stage.light, plan, group: new T.Group(), n: plan.floors.length, lo: Infinity, hi: Infinity, mid: 0, up: 0, hole: null, tops: TOPS, rooms: {}, jobs: new Map(), coming: new Map(), sets: { few: {}, tiny: {}, near: {} } }); this.group.name = 'house'
     this.lids = uniform(new T.Vector4(1e6, 1e6, 0, 0)); this.clock = uniform(new T.Vector2()); this.lit = uniform(0) /* the red button: the glass is full */; this.flame = uniform(1); this.wet = uniform(0) /* the clock of the ponds */; this.dark = null /* the floor that has no current */; this.film = uniform(V(0.6, 0.72, 0.9)); this.hush = uniform(1) /* the cinema: what light its screen gives, and how far its lamps are on */; this.desks = uniformArray(desksOf(), 'vec4'); this.weights = [0, 1, 2].map(() => uniform(V(1, 1, 1)))
     this.count = uniform(this.n)
     // the facts of all floors
@@ -182,9 +182,12 @@ export class House {
   /** The bare land, as if no floor were here yet (on), or all of them again: for the crane that brings the first one. */
   none(on) { this.count.value = this.n = on ? 0 : this.plan.floors.length; this.away = on; this.shadows = null; this.light.still.shadow.needsUpdate = true }
   // ---- one floor more
+  // A part that comes while the house is open. The crane and a floor that is missing may ask for the same one at the same moment: it is fetched once (its file goes to a helper, and
+  // whoever has the same file in the hand then finds it empty)
+  part(p) { if (this.shapes[p]) return null; const { coming } = this; if (!coming.has(p)) coming.set(p, room(p, true).then(r => this.know(p, r)).finally(() => coming.delete(p))); return coming.get(p) }
   async grow(q) {
     const { plan, sets, polish } = this, n = this.n + 1; if (q.f !== this.n || n > this.wide || min(MOST, n) > this.words.holds.length) return false
-    const parts = partsOf(q); for (const p of parts) if (!this.shapes[p]) this.know(p, await room(p, true)); const fresh = parts.filter(p => !sets.few[p])
+    const parts = partsOf(q); for (const p of parts) await this.part(p); const fresh = parts.filter(p => !sets.few[p])
     await this.prepare(fresh.flatMap(p => ['few', 'tiny'].flatMap(way => this.add(way, p, this.shapes[p])))); for (const p of fresh) this.throws(p); if (polish) await polish.more(fresh)
     // from here on without a break: the next picture has all of it. (Somebody else may have put it there meanwhile)
     if (q.f !== this.n) return false
@@ -192,7 +195,7 @@ export class House {
   }
   // ---- one floor by itself
   async piece(q) {
-    const { stage: { scene } } = this, roof = q === 'roof', f = roof ? this.n : q.f, parts = roof ? ['top'] : partsOf(q); if (!roof) { for (const p of parts) if (!this.shapes[p]) this.know(p, await room(p, true)); this.enter(q); this.numbers[(ROW.words * this.wide + f) * 4] = this.words.of(f, () => told(this.feed ?? {}, q)) } const p = this.paint, paper = this.paper.apart ??= { floor: p.solid({ apart: true }), print: p.print({ apart: true }), leaf: p.leaf({ apart: true }) }, group = new T.Group(), meshes = []
+    const { stage: { scene } } = this, roof = q === 'roof', f = roof ? this.n : q.f, parts = roof ? ['top'] : partsOf(q); if (!roof) { for (const p of parts) await this.part(p); this.enter(q); this.numbers[(ROW.words * this.wide + f) * 4] = this.words.of(f, () => told(this.feed ?? {}, q)) } const p = this.paint, paper = this.paper.apart ??= { floor: p.solid({ apart: true }), print: p.print({ apart: true }), leaf: p.leaf({ apart: true }) }, group = new T.Group(), meshes = []
     for (const part of parts) for (const k of PAINTS) { const l = this.shapes[part][k]; if (!l) continue; const g = times(l, 1), m = new T.Mesh(g, paper[k] ?? paper.floor); g.instanceCount = 1; g.attributes.spot.setXYZW(0, ...this.spot(part, f, f * RISE)); Object.assign(m, { name: `piece ${part} ${k}`, frustumCulled: false }); group.add(m); meshes.push(m) }
     group.name = 'piece'; group.visible = false; scene.add(group); await this.prepare(meshes); group.visible = true; if (roof) this.bald = true
     return { group, floor: q, lamps: k => { this.numbers[(ROW.room * this.wide + f) * 4 + 2] = k; this.facts.needsUpdate = true }, free: () => { if (roof) this.bald = false; scene.remove(group); for (const m of meshes) m.geometry.dispose() } }

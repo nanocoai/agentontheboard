@@ -59,6 +59,12 @@ export function children(a, now) {
 }
 // put these into el, and keep what stayed the same
 export const fill = (el, ...inside) => { const f = document.createDocumentFragment(); add(f, inside); children(el, [...f.childNodes]); return el }
+// a style that comes only when somebody needs it: once. It did not arrive (the line broke)? Then nothing is kept of it, and the next one who needs it asks again.
+// (ms: so long one waits for it, then one goes on without)
+export const style = (href, ms = 0) => new Promise((ok, no) => {
+  let l = [...document.querySelectorAll('link[rel=stylesheet]')].find(l => l.href === href); if (l?.sheet) return ok(); const there = l; l ??= h('link', { rel: 'stylesheet', href })
+  l.addEventListener('load', () => ok()); l.addEventListener('error', () => { l.remove(); no(Error(`${href} did not arrive`)) }); if (!there) document.head.append(l); if (ms) setTimeout(ok, ms)
+})
 // the first thing in el that stays (what leaves is still there for a moment)
 export const live = el => [...el.children].find(c => !c._going) ?? null
 // the keys were in this box, and the button that had them is gone: then the box itself has them, never the robot

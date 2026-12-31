@@ -5,6 +5,7 @@
 //   at, also: where its words hang and where one can tap, on the floor's own measure; far: from how near it is offered (0: only for a tap); sits: to whoever sits in
 //   this hall. to: where one goes first, none: run(me, p) knows the way itself, p: the place tapped on; play: what one does from there on (me.js, play)
 import * as T from 'three/webgpu'
+import { again } from '../../engine/load.js'
 const FILES = {
   'hall-pool': () => import('./pool.js'), 'hall-cinema': () => import('./cinema.js'), 'hall-arcade': () => import('./arcade.js'), 'hall-canteen': () => import('./canteen.js'),
   tea: () => import('./tea.js'), harbour: () => import('./harbour.js'), garage: () => import('./garage.js'), machines: () => import('./machines.js'), atelier: () => import('./atelier.js'), roof: () => import('./roof.js'), greenhouse: () => import('./greenhouse.js'), lab: () => import('./lab.js'),
@@ -15,7 +16,7 @@ export class Halls {
   /** The moving part of the hall on floor f, if it is there. */
   on(f) { return this.all.get(f) }
   async come(q) {
-    const { s } = this, { Hall } = await FILES[q.way](), group = new T.Group(), list = []; group.name = q.way; group.visible = false; group.position.y = s.house.y(q.f); const hall = new Hall(s, q, group); s.scene.add(group); group.traverse(o => { if (o.isMesh) list.push(o) }); await s.house.prepare(list); this.all.set(q.f, Object.assign(hall, { q, group }))
+    const { s } = this, { Hall } = await again(FILES[q.way]), group = new T.Group(), list = []; group.name = q.way; group.visible = false; group.position.y = s.house.y(q.f); const hall = new Hall(s, q, group); s.scene.add(group); group.traverse(o => { if (o.isMesh) list.push(o) }); await s.house.prepare(list); this.all.set(q.f, Object.assign(hall, { q, group }))
   }
   update(dt, camera) {
     const { s } = this, { house, plan, launch, eye } = s, near = launch.film || eye.mode === 'house' ? -1 : eye.floor, come = q => { if (!FILES[q.way] || this.coming.has(q.f)) return; this.coming.add(q.f); this.come(q).catch(e => console.warn(`${q.way}:`, e.message)) }

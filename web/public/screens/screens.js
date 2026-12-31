@@ -144,7 +144,7 @@ export class Screens {
   // the button on the screen: the world hears it like E, if it wants to
   press() { if (!this.near) return; this.sound('tap'); if (this.office.use) this.office.use(this.near); else this.use(this.near) }
   // an answer to what I pressed just now: a phone shows it also over an open panel
-  toast(t) { this.toasts.add({ now: true, ...t }) } moment(m) { this.moments.add(m) }
+  toast(t) { this.toasts.add({ now: true, mine: true, ...t }) } moment(m) { this.moments.add(m) }
   // ---- keys
   get typing() { const a = document.activeElement; return !!a?.matches?.(TYPES) } // (also into the field of the sign: web/demo/page.mjs)
   get busy() { if (this.filming && !this.written) return false; const a = document.activeElement, holds = this.side ?? this.waitCard.shown; if (this.typing || this.moments.holds || this.ended.holds) return true; if (this.input === 'pad') return !!holds || this.itemCard.held || this.pad.on || this.pad.took; return !!a && a !== document.body && !!(this.side?.contains(a) || this.waitCard.el.contains(a) || this.itemCard.held && this.itemCard.el.contains(a)) }

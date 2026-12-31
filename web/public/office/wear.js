@@ -7,7 +7,7 @@
 // floats and never cuts through a face. A cape lies around the back and swings, wings beat, a feeler comes out through a brass ring.
 // Clothes for the whole body are sewn for it (outfits.js): under them a hat sits a little further out, and so does what is on the back.
 import * as T from 'three/webgpu'
-import { phone } from '../engine/load.js'
+import { again, phone } from '../engine/load.js'
 import { CAST } from './crowd.js'
 import { BACK, CAPE, FEELERS, FIT, HAT, PHONES, SHADES, clamp, fits, kin, mix, sits, topOf, wide } from './fit.js'
 import { FH } from './plan.js'
@@ -35,7 +35,7 @@ export class Wear {
     const far = p.at.distanceTo(c); if (this.outfits) return this.outfits.wears(p, w.outfit, { bare: !!w.hat, far }); if (this.outfits === undefined && far < this.far) this.tailor(); return null
   }
   /** Whoever wants clothes sewn for somebody who is not in sight asks here (looks/portrait.js) */
-  tailor() { return this.sews ??= (this.outfits = null, import('./outfits.js')).then(m => this.outfits = new m.Outfits(this.stage)).catch(e => { console.warn('outfits:', e.message); return null }) }
+  tailor() { return this.sews ??= (this.outfits = null, again(() => import('./outfits.js'))).then(m => this.outfits = new m.Outfits(this.stage)).catch(e => { console.warn('outfits:', e.message); return null }) }
   dress(p, w, dt, camera, d = 0) {
     const { items } = this.stage; if (!this.frame(p)) return; const id = CAST[p.cast], e = M.elements, size = (hypot(e[0], e[1], e[2]) + hypot(e[4], e[5], e[6]) + hypot(e[8], e[9], e[10])) / 3, o = p.wearing ??= { at: new T.Vector3(0, -999, 0), v: new T.Vector3(), t: 0, back: { x: 0.1, v: 0 }, side: { x: 0, v: 0 }, hat: { x: 0, v: 0 }, beat: 0, up: 0 }; M.decompose(P, QB, S)
     // how the shoulders move, in the frame of the body

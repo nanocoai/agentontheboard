@@ -11,6 +11,7 @@
 // An office that somebody has just made comes the same way: the land is bare, and the crane brings the first floor (first()).
 import * as T from 'three/webgpu'
 import { MOVES } from '../engine/light.js'
+import { again } from '../engine/load.js'
 import { between } from './eye.js'
 import { calm } from './game.js'
 import { HALLS } from './halls.js'
@@ -33,7 +34,7 @@ export class Grow {
   prepare(what) {
     const key = `${what.n} ${what.hall} ${this.s.house.n}`; if (this.key === key) return this.job; this.key = key; this.what = what; this.set = false; this.clear()
     return this.job = (async () => {
-      const { s } = this, { house } = s; site_ ??= await import('./crane.js'); const { Dust } = await import('./dust.js'); this.site ??= new site_.Site(s); this.dust ??= new Dust(s); this.site.stand(house.n * RISE); if (what.floor) this.site.foundation()
+      const { s } = this, { house } = s; site_ ??= await again(() => import('./crane.js'), 4); const { Dust } = await again(() => import('./dust.js'), 4); this.site ??= new site_.Site(s); this.dust ??= new Dust(s); this.site.stand(house.n * RISE); if (what.floor) this.site.foundation()
       // (a piece is in the picture as soon as it is made: out of it at once, the others may take longer. And what came is given back when the other one did not: without its roof the house would stand there bald)
       const hide = p => { p.group.visible = false; if ('bald' in house) house.bald = false; return p }
       const [floor, roof] = await Promise.allSettled([house.piece(what.floor ?? hallFloor(what, house.n, house.plan.floors)).then(hide), house.piece('roof').then(hide), this.site.ready()]), bad = [floor, roof].find(r => r.reason); if (bad || this.key !== key) { floor.value?.free(); roof.value?.free(); if (bad) throw bad.reason; return }

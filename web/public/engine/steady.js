@@ -1,20 +1,33 @@
 // steady.js: how sharp the picture may be, from nothing but the time between two frames.
 // Late for about a second: fewer points. Good for long: more again, more carefully after every failure.
-// Fewest points and still no faster: a phone that saves power (30 frames a second), or work elsewhere. Then the points
-// are not the cause (busy): the full sharpness comes back and stays, and the next try waits twice as long.
+// Fewest points and still late, or a little late for long: are the points the cause at all? Then one round is drawn with all of them and one with few again, right after each other
+// (a time from half a minute ago says nothing: a computer that builds, or that woke up a moment ago, gets quicker by itself, and that is no help of fewer points).
+// Slower by a quarter or more with all of them: it is the card. Few points stay, and one asks again later, after twice the time. Not slower: a phone that saves power (30 frames a second), or
+// work elsewhere (busy). The full sharpness comes back and stays, and the next try waits twice as long.
 export class Steady {
-  constructor() { this.n = this.late = this.sum = this.good = this.hold = this.held = 0; this.wait = 3; this.rest = 40; this.from = null; this.busy = false /* it was not the points */ }
+  constructor() { this.n = this.late = this.sum = this.good = this.hold = this.held = this.slow = 0; this.wait = 3; this.rest = 40; this.ask = 1; this.raised = false; this.few = this.all = null; this.busy = false /* it was not the points */ }
   next(dt, share) {
-    if (dt > 0.0215) this.late++; this.sum += dt; if (++this.n < 75 && (this.sum < 1.6 || this.n < 12)) return share // (a very slow one does not wait for 75 pictures)
+    const { few, all } = this, trying = few && !all; if (dt > 0.0215) this.late++; this.sum += dt
+    if (++this.n < 75 && (this.sum < 1.6 || this.n < 12) /* (a very slow one does not wait for 75 pictures) */ && !(trying && this.n > 7 && this.sum / this.n > few.mean * 1.5) /* (much slower: seen at once) */) return share
     const late = this.late / this.n, mean = this.sum / this.n; this.n = this.late = this.sum = 0
+    if (trying) { if (mean < few.mean * 1.25) return this.free(mean, share); this.all = mean; return few.share }
+    if (all) { this.few = this.all = null; this.slow = 0; if (mean * 1.25 > all) return this.free(mean, 1) /* (as slow with few again: the work went up at that moment) */; this.ask = Math.min(320, Math.max(20, this.ask * 2)) }
     if (this.hold > 0 && mean < this.held * 1.2) { this.hold--; return share }
     this.hold = 0
-    if (late > 0.18) {
-      const good = this.good; this.good = 0
-      if (share > 0.55) { if (good < 6) this.wait = Math.min(60, this.wait * 2); this.from ??= { share, mean }; return Math.max(0.55, share * 0.86) }
-      if (this.from && mean > this.from.mean * 0.9) { const back = this.from.share; this.from = null; this.busy = true; this.hold = this.rest; this.rest = Math.min(640, this.rest * 2); this.held = mean; return back }
-    } else if (late < 0.03) { this.from = null; if (++this.good >= this.wait && share < 1) { this.good = 0; return Math.min(1, share * 1.12) } }
+    if (late < 0.03) { this.slow = 0; if (++this.good >= this.wait && share < 1) { this.good = 0; this.raised = true; return Math.min(1, share * 1.12) } return share }
+    if (late > 0.18 && share > 0.55) { if (this.raised && this.good < 6) this.wait = Math.min(60, this.wait * 2); this.raised = false; this.good = this.slow = 0; return Math.max(0.55, share * 0.86) }
+    if (share < 1 && ++this.slow >= (share > 0.55 ? Math.max(20, this.ask) : this.ask)) { this.few = { share, mean }; return 1 }
     return share
+  }
+  free(mean, share) { this.few = this.all = null; this.slow = this.good = 0; this.busy = true; this.ask = 1; this.wait = 3; this.hold = this.rest; this.rest = Math.min(640, this.rest * 2); this.held = mean; return share }
+}
+// Something beautiful that takes a second look at the room (the varnish on the floors: house/polish.js). It goes as soon as the card has too much to do, and it comes back when all
+// points have been there again for a minute; the next time one waits three times as long. When it was not the card but work elsewhere, it is soon back.
+export class Extra {
+  constructor() { this.on = true; this.wait = 60; this.t = 0 }
+  next(dt, { share, pace }) {
+    if (share < 0.8) { this.on = false; this.t = 0 } else if (!this.on) { const work = pace.hold > 0; if (share < 1) this.t = 0; else if ((this.t += dt) > (work ? 20 : this.wait)) { this.on = true; if (!work) this.wait *= 3 } }
+    return this.on
   }
 }
 // Fast screens ask 90 to 240 times a second. A card that is late now and then gives short and long steps in turn, and that looks like

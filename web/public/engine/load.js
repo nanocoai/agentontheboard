@@ -16,6 +16,9 @@ const get = (path, n = 0) => fetch(new URL(path, base)).then(r => { if (!r.ok) t
 export const bytes = path => { if (!kept.has(path)) { files++; kept.set(path, get(path).then(b => { done++; return b }, e => { files--; kept.delete(path); throw e })) } return kept.get(path) }
 // the same for what is needed only one time: nobody keeps it afterwards
 export const once = path => bytes(path).finally(() => kept.delete(path))
+// A script of the page that comes only when somebody needs it: again(() => import('./it.js')). Whoever asks for it asks once, so a line that breaks at that moment must not leave
+// it out until the page is opened again: it is asked for after a second, after two, four … and then every half a minute, for some minutes
+export const again = async (get, n = 14, wait = 1000) => { for (; ; wait = Math.min(30_000, wait * 2)) try { return await get() } catch (e) { if (!--n) throw e; await new Promise(r => setTimeout(r, wait)) } }
 // something else that takes time and that the bar of the waiting picture should know
 export const counted = job => { files++; return job.then(v => { done++; return v }) }
 export const json = async path => JSON.parse(new TextDecoder().decode(await bytes(path)))

@@ -93,7 +93,8 @@ export class Room {
   }
   // a picture of the room for everything that shines. Made when nobody holds anything, and without the robots: they would leave their colour on the floor
   ball() { const { renderer } = this.stage.picture, was = this.light.ball, off = [...this.hidden ?? [], ...this.walkers.map(w => w.robot.group)]; for (const o of off) o.visible = false; const b = mirror(renderer, this.scene, this.light, phone ? 64 : 128); for (const o of off) o.visible = true; reflect(this.light, b); gone(was) }
-  pictures() { const p = this.picture = new Picture(null, this.stage.picture.renderer); p.build(this.scene, this.camera, { far: !phone, deep: false }); p.blur.value = phone ? 0 : 0.35; p.glow.value = 0.42; return p }
+  // want: the quality that the person chose for the office (engine/picture.js)
+  pictures(want) { const p = this.picture = new Picture(null, this.stage.picture.renderer); p.build(this.scene, this.camera, { far: !phone, deep: false }); p.blur.value = phone ? 0 : 0.35; p.glow.value = 0.42; if (want) p.quality(want); return p }
   update(dt) { this.time.value += dt; this.play.update(dt); this.light.run(dt); if (this.stale > 0 && !this.light.busy && this.light.turn >= 1 && !this.held) { this.stale -= dt; if (this.stale <= 0) this.ball() } }
   draw() { const { light, camera, picture, view } = this; if (this.last !== undefined) { const dt = this.time.value - this.last; this.puffs?.update(dt, camera); this.rail?.draw(dt) } this.last = this.time.value; this.many.draw(camera, phone); light.near.shadow.needsUpdate = true; if (picture) { picture.focus.value = view.is.far; picture.render() } }
   // Everything goes back. three.js keeps a note of each thing that it ever drew, and with it the whole room, until the paint of that thing is given back: so every paint is

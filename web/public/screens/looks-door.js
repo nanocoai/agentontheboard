@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The door to the designer. Everybody gets only these lines; the designer itself, its drawings and its styles come when somebody opens it.
-import { h, icon } from './dom.js'
+import { h, icon, style } from './dom.js'
 import { Panel } from './panel.js'
-let real = null, coming = null
-const styled = () => new Promise(ok => { const l = h('link', { rel: 'stylesheet', href: new URL('looks-design.css', import.meta.url).href }); l.addEventListener('load', ok); l.addEventListener('error', ok); document.head.append(l) })
+let real = null, coming = null, failed = 0
+const styled = () => style(new URL('looks-design.css', import.meta.url).href)
 const bring = () => coming ??= Promise.all([import('./looks-design.js'), styled()]).then(([m]) => { real = m.Design }).catch(e => { coming = null; throw e })
 /** Whom one may design here: oneself, and an AI agent of one's own (an admin: also those that belong to nobody). */
 export const mayDesign = (link, p) => !!p && !!link.has('looks') && link.can('look') && (p.id === link.me || p.owner === link.me || link.admin && p.kind === 'agent' && !p.owner)
@@ -28,6 +28,6 @@ export function drops(s) {
 }
 export class Design extends Panel {
   sign = 'brush'; look = 'design'; title = 'My look'
-  constructor(s, data) { super(s, data); if (real) return new real(s, data); bring().then(() => { if (s.panel === this) { s.stack[s.stack.length - 1] = Object.assign(new real(s, data), { name: 'design' }); s.panel.open(); s.redraw() } }).catch(() => { this.gone = true; this.soon() }) }
-  draw() { return [h('div.empty', { key: 'wait' }, icon('brush'), this.gone ? 'This did not arrive. Close it and open it again.' : 'One moment …')] }
+  constructor(s, data) { super(s, data); if (real) return new real(s, data); bring().then(() => { if (s.panel === this) { s.stack[s.stack.length - 1] = Object.assign(new real(s, data), { name: 'design' }); s.panel.open(); s.redraw() } }).catch(() => { this.gone = ++failed; this.soon() }) }
+  draw() { return [h('div.empty', { key: 'wait' }, icon('brush'), !this.gone ? 'One moment …' : this.gone < 2 ? 'This did not arrive. Close it and open it again.' : 'This still did not arrive.', this.gone > 1 && h('button.btn', { onclick: () => location.reload() }, 'Load the page again'))] /* (why: home.js, enter) */ }
 }

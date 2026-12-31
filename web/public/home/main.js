@@ -2,7 +2,7 @@
 // Rooms of one's own. Everybody can buy one, fill it with huge and silly things, visit the others. A room is a stage of its own: while one is in there, the house (or the
 // Tower) is put away, as it stands. Nothing of this is loaded before somebody opens a room (screens/home.js).
 //   const homes = new Homes(stage); await homes.open(person)      homes.enter()      homes.leave()
-import { ask, phone } from '../engine/load.js'
+import { again, ask, phone } from '../engine/load.js'
 import { blank } from '../engine/stage.js'
 import { CAST } from '../office/crowd.js'
 import { hash } from '../office/plan-feed.js'
@@ -30,12 +30,12 @@ export class Homes {
   async open(person, { size, bare = false } = {}) {
     const { stage } = this, home = this.homeOf(person) ?? { ...NEW, size: size ?? 'container' }, t = [performance.now()]; this.person = person; this.readme = home.readme || NEW.readme; this.from = home.from ?? undefined
     const room = this.room = new Room(stage, size ?? home.size, { dye: this.color(person) }); room.homes = this; room.kits = this.kits; await room.load([...new Set(home.things.map(q => q[0])), ...this.kits.wanted ? ['kit-box'] : []], CAST.slice(0, 8)); /* (a company's own characters come with stage.looks) */ this.kits.ready(); t.push(performance.now()); room.setHour(hourNow()); await room.set(bare ? { ...home, things: [] } : home); if (this.link?.me) { const me = room.join(this.robot(this.link.me), { id: this.link.me, me: true }), at = room.ways.nearest(...this.start()); me.at(...at, 0.6).feel('happy') } this.life = await this.link?.life?.(this).catch(e => console.warn('at home:', e.message)); /* (the made-up office) */ t.push(performance.now())
-    const picture = room.pictures(), hats = this.dress(), done = await picture.ready(room.light); t.push(performance.now()); await room.light.first; room.update(1); room.view.cut(); room.draw(); room.ball(); room.draw(); done(); await Promise.race([hats, new Promise(r => setTimeout(r, 500))]); t.push(performance.now()); this.times = t.slice(1).map((v, i) => round(v - t[i])); return room
+    const picture = room.pictures(this.on ? this.was.want : stage.picture.want), hats = this.dress(), done = await picture.ready(room.light); t.push(performance.now()); await room.light.first; room.update(1); room.view.cut(); room.draw(); room.ball(); room.draw(); done(); await Promise.race([hats, new Promise(r => setTimeout(r, 500))]); t.push(performance.now()); this.times = t.slice(1).map((v, i) => round(v - t[i])); return room
   }
   // hats, capes and outfits: the wardrobe comes with the first one who has something on
   dress() {
     const { room, link } = this; if (!room) return; for (const w of room.walkers) w.wears = worn(link?.person?.(w.id)); if (room.rail !== undefined || !room.walkers.some(w => w.wears)) return; room.rail = null
-    return import('./worn.js').then(m => m.wardrobe(room)).then(r => { if (this.room === room) room.rail = r; else r?.free() }).catch(e => console.warn('wardrobe:', e.message))
+    return again(() => import('./worn.js')).then(m => m.wardrobe(room)).then(r => { if (this.room === room) room.rail = r; else r?.free() }).catch(e => console.warn('wardrobe:', e.message))
   }
   // one comes in at the right and stops where one is not in front of anything important
   start() { const { place } = this.room; return [place.wide - 0.5, place.deep * 0.6] } arrive() { const { me, place, ways, view } = this.room; if (!me) return; const host = this.room.walkers.find(w => w !== me), to = ways.nearest(...this.stop(host)), turn = host ? Math.atan2(host.pos.x - to[0], host.pos.z - to[1]) : view.is.a + 0.12; /* (one looks at whoever is at home) */ me.go(...to, { turn, then: () => me.do('wave', 1.1, 'joy') }) }
@@ -71,7 +71,7 @@ export class Homes {
   }
   // ---- every picture
   frame(dt, given) {
-    const { room, hand } = this; if (!room) return; let input = { ...blank(), ...given }; const s = this.screens; if (s?.busy) input = { ...input, move: [0, 0], act: false, press: false, next: false, run: false, codes: new Set(), hits: new Set(), pad: null }; room.picture.steady?.(dt); const still = room.frozen > 0; if (still) room.frozen -= dt; const step = still ? 0 : dt
+    const { room, hand } = this; if (!room) return; let input = { ...blank(), ...given }; const s = this.screens; if (s?.busy) input = { ...input, move: [0, 0], act: false, press: false, next: false, run: false, codes: new Set(), hits: new Set(), pad: null }; room.picture.steady?.(this.stage.took ?? dt); const still = room.frozen > 0; if (still) room.frozen -= dt; const step = still ? 0 : dt
     this.fit(); if (this.scene) input = { ...input, move: [0, 0], pointers: [], look: [0, 0], scroll: 0, squeeze: 0 }; else { this.point(dt, input); this.keys(dt, input); if (!this.room) return; this.kits.update(step, input) } if (!this.on && !this.films) return; const c = cos(room.view.is.a), n = sin(room.view.is.a), [mx, mz] = hand.on && (hand.held || hand.cursor) ? [0, 0] : input.move, go = [c * mx + n * mz, -n * mx + c * mz]
     room.me?.update(step, go, input.run); for (const w of [...room.walkers]) if (!w.me && !w.acts) { w.steer(step); if (performance.now() - w.last > 20_000 && !this.link?.feed?.presence?.[w.id]) { room.part(w); this.ui?.soon() } } this.squeeze(); for (const w of room.walkers) w.use?.each?.(step); this.ride(); hand.update(dt); this.scene?.(step); this.life?.update(step); room.update(step); if (still) room.light.run(dt)
     room.view.update(dt); room.sounds.hum(dt, room.time.value, room.hour === 'evening'); const e = room.light.exposure, want = room.place[room.hour].exposure * (room.gloom || 1); e.value += (want - e.value) * min(1, dt * 7); room.draw(); this.ui?.frame(dt); this.tell(dt); this.hourly(dt)

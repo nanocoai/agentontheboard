@@ -40,3 +40,11 @@ test('a room that does not open says so, and the next one opens', async t => {
 test('the first evening in a new room does not hold the doors: one can leave in the middle of it', async t => {
   const { ui, news } = street(t), { goes } = ui; ui.goes = async (...a) => ({ ...await goes.apply(ui, a), film: new Promise(() => {}) }); ui.go('me'); await nap(30); assert.equal(news(), 'shut me open'); await ui.exit(); assert.equal(news(), 'shut open'); assert.equal(ui.at, null)
 })
+test('the style of the rooms did not arrive: one is told, the next press asks again, and whoever is told twice may load the page again', async t => {
+  const { enter } = await import('../public/screens/home.js'), { ui, news } = street(t), links = [], told = [], s = { ui, shut() {}, toast: q => told.push([q.text, q.act?.[0]]) }, make = document.createElement; t.mock.method(console, 'error', () => {}); document.head = { append: l => links.push(l) }; document.querySelectorAll = () => links
+  document.createElement = q => Object.assign(make(q), { on: {}, addEventListener(k, f) { this.on[k] = f }, remove() { links.splice(links.indexOf(this), 1) } }); const press = async how => { const way = enter(s, 'bo'); await nap(); assert.equal(links.length, 1, 'it is asked for'); links[0].on[how](); await way }, SOON = ['This room does not open. Try again in a moment.', undefined]
+  try {
+    await press('error'); assert.deepEqual(told.splice(0), [SOON]); assert.equal(news(), '', 'the doors never shut'); assert.equal(ui.at, null); await press('error'); assert.deepEqual(told.splice(0), [['This room still does not open.', 'Load the page again']])
+    await press('load'); assert.deepEqual(told, []); assert.equal(ui.at, 'bo'); assert.equal(news(), 'shut bo open'); await ui.exit(); links.splice(0); await press('error'); assert.deepEqual(told, [SOON], 'and that was long ago')
+  } finally { document.createElement = make }
+})

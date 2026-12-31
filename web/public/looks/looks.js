@@ -12,6 +12,7 @@
 //                          world with a light of its own; without it: the office's. looks.free(robot) when it is no longer needed
 // Where the bytes of a character come from: link.character(id), or a pack of the office that has a build for the web (its url + <id>.bin).
 import * as T from 'three/webgpu'
+import { again } from '../engine/load.js'
 import { CAST } from '../office/crowd.js'
 import { shape } from '../office/fit.js'
 import { castOf } from '../office/staff.js'
@@ -74,7 +75,7 @@ export class Looks {
   }
   try(id, look = null, happy = false) { const { link, market, people } = this.stage, p = id ? link.person(id) : null; this.trial = p && { ...p, avatar: { ...p.avatar, look } }; this.mine(); if (!p) this.turns(); if (happy && p) { if (market?.here && market.shows) market.shows('look'); else people.me.robot.feel('joy', 3) } }
   // ---- characters
-  async begin() { this.on = true; const { office } = this.stage; if (office) office.look = (...a) => this.try(...a); const { Portraits } = await import('./portrait.js'); this.portraits = new Portraits(this); this.portraits.told = () => this.stage.office?.screens?.soon?.(); this.portraits.told(); return this.changed() }
+  async begin() { this.on = true; const { office } = this.stage; if (office) office.look = (...a) => this.try(...a); const { Portraits } = await again(() => import('./portrait.js')); this.portraits = new Portraits(this); this.portraits.told = () => this.stage.office?.screens?.soon?.(); this.portraits.told(); return this.changed() }
   // from whom one gets it
   async bytes(id) {
     const { link } = this.stage; if (link.character) return link.character(id); const [pack, name] = id.split(':'), web = link.feed.office?.packs?.find(p => p.id === pack)?.builds?.web; if (!web?.url || !/^[\w-]+$/.test(name)) return null

@@ -70,9 +70,10 @@ export class Stage {
     if (still) return
     // saving: the script needs too much of a frame (a slow phone). Then floor mirrors and other second looks are drawn in every
     // other frame; `oddFrame` says in which.
-    // The time of a step is the time of the screen (it comes with the call): more even than the moment in which the script starts.
+    // The time of a step is the time of the screen (it comes with the call): more even than the moment in which the script starts. Nothing moves more than 50 ms at once, but how
+    // sharp the picture may be follows the real time (took), else a very weak card looks like a busy computer.
     let last = performance.now(), asked = last, work = 4; this.saving = false; this.oddFrame = 0; const beat = this.beat = new Beat()
-    renderer.setAnimationLoop(now => { const t = now ?? performance.now(), draw = beat.next(Math.max(0, t - asked) / 1000); asked = t; if (!draw) return; const begin = performance.now(), dt = Math.min(0.05, Math.max(0.001, (t - last) / 1000)); last = t; picture.steady(dt); this.oddFrame ^= 1; this.frame(dt); work += (Math.min(40, performance.now() - begin) - work) * 0.02; this.saving = this.saving ? work > 6 : work > 9 })
+    renderer.setAnimationLoop(now => { const t = now ?? performance.now(), draw = beat.next(Math.max(0, t - asked) / 1000); asked = t; if (!draw) return; const begin = performance.now(), took = Math.max(0.001, (t - last) / 1000), dt = Math.min(0.05, took); last = t; picture.steady(this.took = Math.min(0.1, took)); this.oddFrame ^= 1; this.frame(dt); work += (Math.min(40, performance.now() - begin) - work) * 0.02; this.saving = this.saving ? work > 6 : work > 9 })
   }
   pause(on = !this.paused) { if (!this.ready || still) return; this.paused = on; document.body.classList.toggle('paused', on); this.sound?.hush(on) }
   pass(dt, input) {

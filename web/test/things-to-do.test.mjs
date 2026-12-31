@@ -53,3 +53,8 @@ test('whoever has gone on to another floor, or to the whole house, before their 
   for (const way of LOOKS) for (const [mode, eye] of [['me', { floor: 1, mode: 'floor' }], ['tower', { floor: 0, mode: 'house' }]]) for (const { id } of (await floor(way)).hall.acts) { const f = await floor(way); Object.assign(f.s.eye, eye); f.s.game.mode = mode; f.start(f.hall.acts.find(a => a.id === id)); f.run(3); assert.deepEqual({ floor: f.s.eye.floor, mode: f.s.eye.mode }, eye, `${way}, ${id}`) }
   const { seen } = await import('../public/house/hall/kit.js'); assert.deepEqual([['me', 2], ['me', 3], ['tower', 2]].map(([mode, floor]) => seen({ q: { f: 2 }, s: { game: { mode }, eye: { floor } } })), [true, false, false])
 })
+test('the line breaks when one looks at a floor for the first time: its things come a moment later all the same', async t => {
+  const { s } = await floor('garage'), { Halls } = await import('../public/house/hall/all.js'), lost = new Set(['./garage.js']), camera = new T.PerspectiveCamera(); registerHooks({ resolve: (name, at, next) => { if (lost.delete(name)) throw Error('the line broke'); return next(name, at) } })
+  Object.assign(s, { plan: { floors: [{ f: 0, kind: 'team', way: 'garage' }] }, launch: { film: null } }); Object.assign(s.house, { n: 1, seen: [0], prepare: async () => {} }); const halls = new Halls(s), look = async (n, ms = 10) => { for (let i = 0; i < n; i++) { halls.update(1 / 60, camera); await new Promise(r => setTimeout(r, ms)) } }
+  await look(3); assert.equal(lost.size, 0, 'it was asked for'); assert.equal(halls.on(0), undefined); await look(130); assert.ok(halls.on(0)?.acts.length > 1, 'one can drive now'); assert.equal(s.scene.children.filter(g => g.name === 'garage').length, 1, 'and it is there once')
+})

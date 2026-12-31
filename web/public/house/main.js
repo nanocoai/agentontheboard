@@ -2,7 +2,7 @@
 // The office as a house: every team has a floor, everybody is in sight, and it is quiet. (start.js opens the line to the office.)
 //   ?view=house|floor|near   ?floor=2   ?hour=day|evening   ?still   ?tv
 import { open } from '../engine/stage.js'
-import { ask, phone } from '../engine/load.js'
+import { again, ask, phone } from '../engine/load.js'
 import { Robots } from '../engine/robots.js'
 import { uniform } from '../engine/uniform.js'
 import { Waits } from '../link/waits.js'
@@ -95,9 +95,9 @@ const DRAW = parts({
 // What comes a moment after the page, and only when there is any of it: what everybody bought together or is saving for and what
 // moves in the halls that the office built
 const LATER = {
-  upgrades: { is: s => s.items.here && s.link.feed.shop?.upgrades?.some(u => u.done || u.funded > 0), get: async s => new (await import('./upgrades.js')).Upgrades(s) },
-  halls: { is: s => s.plan.floors.some(q => q.kind === 'hall') || s.eye.mode === 'floor', get: async s => new (await import('./hall/all.js')).Halls(s) },
-  yard: { is: s => s.link.has('homes') && !!s.link.feed.shop?.homes, get: async s => new (await import('../home/yard.js')).Yard(s) } // (the containers of everybody, in the garden)
+  upgrades: { is: s => s.items.here && s.link.feed.shop?.upgrades?.some(u => u.done || u.funded > 0), get: async s => new (await again(() => import('./upgrades.js'))).Upgrades(s) },
+  halls: { is: s => s.plan.floors.some(q => q.kind === 'hall') || s.eye.mode === 'floor', get: async s => new (await again(() => import('./hall/all.js'))).Halls(s) },
+  yard: { is: s => s.link.has('homes') && !!s.link.feed.shop?.homes, get: async s => new (await again(() => import('../home/yard.js'))).Yard(s) } // (the containers of everybody, in the garden)
 }
 function later(s, name, dt) { const q = LATER[name]; if (s[name]) s[name].update(dt, s.eye.eyes); else if (!q.job && q.is(s)) q.job = q.get(s).then(o => { s[name] = o }, e => console.warn(`${name}:`, e.message)) }
 // From near one sees more: the finer shapes of a floor come when somebody looks at it for a moment, and stay
