@@ -8,7 +8,7 @@ import { test } from 'node:test'
 const web = new URL('../public/', import.meta.url), three = { three: 'build/three.webgpu.js', 'three/webgpu': 'build/three.webgpu.js', 'three/tsl': 'build/three.tsl.js' }
 registerHooks({ resolve: (name, at, next) => next(three[name] || name.startsWith('three/addons/') ? new URL(`vendor/three/${three[name] ?? name.replace('three/addons', 'examples/jsm')}`, web).href : name, at) })
 globalThis.location ??= new URL('http://localhost/house/'); globalThis.matchMedia ??= () => ({ matches: false }); globalThis.document ??= { hidden: false, documentElement: { classList: { contains: () => false } } }
-const T = await import('three/webgpu'), { Grow } = await import('../public/house/grow.js'), { Site } = await import('../public/house/crane.js')
+const T = await import('three/webgpu'), { Grow } = await import('../public/house/grow.js'), { Together } = await import('../public/house/together.js'), { Site } = await import('../public/house/crane.js')
 const CINEMA = { n: 3, hall: 'cinema' }
 
 /** A house of six floors that gets its next one. long: after how many pictures the floor, the roof and the crane are ready; lost: the one that never comes. */
@@ -19,14 +19,16 @@ class Stage {
       n: 6, bald: false, sets: { few: {}, tiny: {}, near: { top: [top] } },
       // like the real one (house.js): out of sight while it is made, then in the picture, and the house does not draw its own roof any more
       piece: q => { const roof = q === 'roof', group = new T.Group(), p = { roof, group, floor: q, lamps() {}, free: () => { if (roof) house.bald = false; scene.remove(group); this.pieces.splice(this.pieces.indexOf(p), 1) } }, name = roof ? 'roof' : 'floor'; group.visible = false; scene.add(group); return after(long[name], () => { if (lost === name) throw new Error('it did not come'); this.pieces.push(p); group.visible = true; if (roof) house.bald = true; return p }) },
-      plan: { floors: [{ f: 0 }] }, none: on => { house.n = on ? 0 : 1 }, prepare: l => after(l === all ? long.crane : 1), grow: () => after(4, () => { house.n++; house.bald = false; return true })
+      plan: { floors: Array.from({ length: 6 }, (_, f) => ({ f })) }, none: on => { house.n = on ? 0 : 1 }, prepare: l => after(l === all ? long.crane : 1), grow: q => after(4, () => { if (this.refuses?.(q)) throw new Error('it did not come'); if (q.f !== house.n) return false; house.n++; house.plan.floors.push(q); house.bald = false; return true })
     }
-    const s = { scene, house, pile: { group: new T.Group() } }, site = this.site = Object.assign(Object.create(Site.prototype), { stage: s, man: {}, all, group: new T.Group(), stand() {}, foundation() { this.plate_ = true } }); site.group.visible = false
-    this.grow = Object.assign(new Grow(s), { site, dust: { mesh: {} }, shade: {}, what: CINEMA, higher() {} /* (who stands in the garden goes up with it: long-day.test.mjs) */ }); this.top = top
+    const s = { scene, house, plan: house.plan, pile: { group: new T.Group() } }, site = this.site = Object.assign(Object.create(Site.prototype), { stage: s, man: {}, all, group: new T.Group(), stand() {}, foundation() { this.plate_ = true } }); site.group.visible = false
+    this.grow = Object.assign(new Grow(s), { site, dust: { mesh: {} }, shade: {}, what: CINEMA, higher() {} /* (who stands in the garden goes up with it: long-day.test.mjs) */ }); this.top = top; s.launch = this.grow; s.people = { excite() {} }
+    // the office: what it has built, and which build it counts down to
+    this.feed = { flight: { built: [], next: null } }; const t = this.together = s.together = Object.assign(Object.create(Together.prototype), { stage: s, link: { now: 0, feed: this.feed }, going: null, n: 0, say() {}, tell() {} }); this.build = (b, left = 0) => { const { flight: f } = this.feed; if (f.next) f.built.push(f.next.b); f.next = left > 0 ? { id: `b${b.n}`, number: b.n, hall: b.hall, at: new Date(t.link.now + left * 1000).toISOString(), b } : null; if (left > 0) t.news(); else f.built.push(b) }
   }
   /** Picture after picture, until it is so. see: what has to be true in each of them. */
   async until(so, see) {
-    for (let i = 0; i < 99; i++) {
+    for (let i = 0; i < 999; i++) {
       this.now++; for (const w of this.waits.filter(w => w[0] <= this.now)) { this.waits.splice(this.waits.indexOf(w), 1); w[1]() } await new Promise(r => setImmediate(r)); this.top.visible = !this.house.bald; this.grow.bald()
       see({ gardens: this.pieces.filter(p => p.roof && p.group.visible).length + this.top.visible, floor: this.pieces.some(p => !p.roof && p.group.visible), crane: this.site.group.visible }); if (so()) return
     } assert.fail('it never came to an end')
@@ -38,7 +40,7 @@ test('nothing of the show is seen before it begins, whatever is ready first', as
   for (const long of ORDERS) { const s = new Stage(long), { grow, house, site } = s; grow.prepare(CINEMA); await s.until(() => grow.set, p => { assert.deepEqual(p, { gardens: 1, floor: false, crane: false }, JSON.stringify({ long, picture: s.now })); assert.equal(house.bald, false) }); assert.ok(grow.floor && grow.roof); site.show(true); assert.ok(site.group.visible) }
 })
 test('without the show the floor is there from one picture to the next, and the garden is always on the house', async () => {
-  for (const long of ORDERS) { const s = new Stage(long), { grow, house } = s, seen = []; grow.still(); await s.until(() => house.n === 7 && !grow.set, p => { assert.equal(p.gardens, 1, JSON.stringify({ long, picture: s.now })); assert.equal(p.crane, false); seen.push(p.floor || house.n === 7) }); assert.deepEqual(seen, [...seen].sort(), 'it does not go away again'); assert.equal(s.pieces.length, 0); assert.equal(house.bald, false) }
+  for (const long of ORDERS) { const s = new Stage(long), { grow, house } = s, seen = []; s.build(CINEMA); grow.still(); await s.until(() => house.n === 7 && !grow.adds, p => { assert.equal(p.gardens, 1, JSON.stringify({ long, picture: s.now })); assert.equal(p.crane, false); seen.push(p.floor || house.n === 7) }); assert.deepEqual(seen, [...seen].sort(), 'it does not go away again'); assert.deepEqual([s.pieces.length, house.bald, grow.set, house.plan.floors[6].hall], [0, false, false, 'cinema']) }
 })
 test('one of the two does not come: the other one is given back, and the house stands there as before', async () => {
   for (const lost of ['floor', 'roof']) for (const long of ORDERS) { const s = new Stage(long, lost), { grow, house } = s; const said = await quiet(async () => { let over = false; grow.prepare(CINEMA).then(() => { over = true }); await s.until(() => over, p => assert.deepEqual(p, { gardens: 1, floor: false, crane: false })) }); assert.deepEqual(said, ['the build: it did not come']); assert.ok(!grow.set && !grow.key && !s.pieces.length && !house.bald && house.n === 6) }
@@ -65,7 +67,7 @@ test('every floor that can still come while the page is open has room for its wo
 test('one floor comes once: also when the show breaks in the middle, and when two put it there at the same time', async () => {
   const { House } = await import('../public/house/house.js'), q = { f: 6, kind: 'hall', hall: 'arcade', way: 'hall-arcade', key: 'hall:7:arcade', name: 'The Arcade', seats: [] }, parts = { base: [], 'hall-arcade': [] }, house = Object.assign(Object.create(House.prototype), { n: 6, wide: 12, words: { holds: Array(13) }, plan: { floors: Array.from({ length: 6 }, (_, f) => ({ f, key: `${f}`, name: '' })) }, sets: { few: parts }, shapes: parts, count: {}, light: { still: { shadow: {} } }, prepare: async () => {}, enter() {}, tell() {}, lid() {} })
   assert.deepEqual(await Promise.all([house.grow(q), house.grow({ ...q })]), [true, false]); assert.equal(house.n, 7); assert.equal(house.plan.floors.length, 7)
-  const { Together } = await import('../public/house/together.js'), did = [], launch = { set: true, film: null, begin() { did.push('begin'); this.film = []; throw Error('in the middle of it') }, still() { did.push('still') } }, t = Object.assign(Object.create(Together.prototype), { stage: { launch, people: { excite() {} } }, going: { at: 0, flew: false, log: [], long: 12 }, say() {}, tell() {}, far: () => false, n: 0 }); Object.defineProperty(t, 'link', { value: { now: 1000 } })
+  const did = [], launch = { set: true, film: null, begin() { did.push('begin'); this.film = []; throw Error('in the middle of it') }, still() { did.push('still') } }, t = Object.assign(Object.create(Together.prototype), { stage: { launch, people: { excite() {} }, house: { plan: { floors: [] } } }, going: { at: 0, flew: false, log: [], long: 12 }, say() {}, tell() {}, far: () => false, n: 0 }); Object.defineProperty(t, 'link', { value: { now: 1000 } })
   assert.throws(() => t.update(0.1), /in the middle/); for (let i = 0; i < 40; i++) { t.link.now += 500; if (i === 30) launch.film = null; t.update(0.5) } assert.deepEqual(did, ['begin']); assert.equal(t.going, null, 'and then it is over')
 })
 test('a show that breaks, at its beginning or later, is over at once, and the floor is simply there', async () => {
@@ -76,4 +78,25 @@ test('a show that breaks, at its beginning or later, is over at once, and the fl
       assert.equal(grow.begin(), true); if (when === 'later') { assert.ok(grow.film); grow.at = 5; assert.equal(grow.step(0.1, { hits: new Set(), pointers: [] }), true) } assert.equal(grow.film, null, when); let there = false; grow.settled.then(ok => { there = ok }); await s.until(() => there, p => assert.equal(p.gardens, 1)); assert.deepEqual([s.house.n, s.house.bald, over.includes('built'), document.body.classList.list.has('film'), grow.s.people.hidden], [7, false, true, false, 0], when)
     } assert.equal(said.filter(t => /^the crane: Error: in the middle of it/.test(t)).length, 2)
   } finally { console.error = error }
+})
+test('two floors were built while one was in one\'s own room: both are there afterwards, the oldest first, and the third one comes with its own show, if there is still time for one', async () => {
+  const halls = ({ plan }) => plan.floors.slice(6).map(q => [q.f, q.n, q.name])
+  for (const long of ORDERS) for (const back of [-60, -14, -3, 0.5, 5, 40]) {
+    const s = new Stage(long), { grow, house, together: t, feed } = s, note = JSON.stringify({ long, back }); let shows = 0
+    grow.begin = late => { if (!grow.set) return false; shows++; assert.deepEqual([house.n, grow.floor.floor.f, grow.floor.floor.n, grow.what.n], [8, 8, 5, 5], `the crane brings the third one, over the two others: ${note}`); assert.ok(late < 13, note); grow.film = []; return true }
+    // (the house stands still in the meantime: what the office says comes all the same)
+    s.build({ n: 3, hall: 'cinema' }, 12); t.link.now += 40_000; s.build({ n: 4, hall: 'pool' }, 12); t.link.now += 40_000; s.build({ n: 5, hall: 'cinema' }, 70); const at = Date.parse(feed.flight.next.at); t.link.now = at + back * 1000; assert.equal(house.n, 6)
+    await s.until(() => house.n === 9 && !grow.adds && !t.going && !s.waits.length /* (nothing is on its way any more) */, p => { if (!grow.film) assert.equal(p.gardens, 1, note); assert.equal(p.crane, false); t.link.now += 100; if (t.link.now >= at && feed.flight.next) { feed.flight.built.push(feed.flight.next.b); feed.flight.next = null } t.update(0.1); if (grow.film && t.link.now > at + 16_000) { grow.film = null; grow.settle() } })
+    assert.equal(shows, back < 1 ? 1 : back > 13 ? 0 : shows, note); assert.deepEqual(halls(house), [[6, 3, 'The Cinema'], [7, 4, 'The Pool'], [8, 5, 'The Cinema v2']], note); assert.deepEqual([s.pieces.length, house.bald], [0, false], note)
+  }
+})
+test('a floor that does not come (the line broke) is asked for again a little later, and not in every picture', async () => {
+  const s = new Stage(ORDERS[0]), { grow, house, together: t } = s; let asked = 0; s.refuses = () => { asked++; return true }; s.build(CINEMA); const run = n => s.until(() => --n < 0, () => { t.link.now += 250; t.update(0.25) })
+  const said = await quiet(() => run(60)); assert.equal(asked, 1); assert.deepEqual(said, ['the new floor: it did not come']); s.refuses = null; await run(60); assert.deepEqual([house.n, house.plan.floors[6].n], [7, 3])
+})
+test('"Go in", pressed before the floor is there: one is in it as soon as it is, but not half a minute later', () => {
+  for (const [wait, to] of [[2000, [6]], [30_000, []]]) {
+    const went = [], { grow, house, together: t } = new Stage(ORDERS[0]); delete grow.higher; Object.assign(grow.s, { office: { tell() {}, go: ({ floor }) => went.push(floor) }, game: { me: { floor: 0, mode: 'walk' }, list() {} }, eye: { mode: 'house' }, people: { all: [], staff: {} } }); assert.equal(grow.enter(CINEMA), true); assert.deepEqual(went, [])
+    t.link.now += wait; house.plan.floors.push({ f: 6, kind: 'hall', n: 3 }); house.n = 7; grow.higher(6); assert.deepEqual(went, to); assert.equal(grow.enter(CINEMA), false, 'now it is a floor like all others'); grow.higher(7); assert.deepEqual(went, to)
+  }
 })

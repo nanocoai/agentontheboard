@@ -21,10 +21,12 @@ export class Together extends Live {
     const r = v => Math.round(v * 100) / 100, m = me.mode, up = m === 'trip' && me.trip.leg === 'ride', what = me.busy > 0 && me.act ? me.act : up ? 'ride' : m === 'sit' ? 'sit' : me.speed > 3.4 ? 'run' : me.speed > 0.35 && (m === 'trip' || me.real > 0.15) ? 'walk' : 'stand', { pos } = me, y = pos.y + (m === 'sit' ? me.chair.at.y - me.floor * this.stage.house.rise : me.up + me.jump), step = { f: Math.max(0, Math.round(me.floor)), p: [r(pos.x), r(y), r(pos.z), r(me.turn)], do: what, n: HOUSE + (what === 'sit' && me.chair.how === 'type' ? 2 : 0) }, key = JSON.stringify(step); if (key === this.last) return; this.last = key; this.since = 0; link.step(step)
   }
   // ---- the build
+  /** What the office has built and this house does not have. (Not the one whose show is still to come.) */
+  get missing() { const g = this.going, has = new Set(this.stage.house.plan.floors.map(q => q.n)); return (this.flight?.built ?? []).filter(b => b.hall !== 'cellar' && !has.has(b.n) && !(g && !g.flew && g.number === b.n)) }
   get long() { return max(1, this.link.feed?.office?.rules?.flight?.countdown_seconds ?? 12) }
   /** Somebody pressed Build, or one comes in while a build runs. */
   news() {
-    const n = this.flight?.next; if (n && this.going?.id !== n.id && !this.far(Date.parse(n.at))) { const { house, launch } = this.stage, at = Date.parse(n.at), what = { n: n.number, hall: n.hall ?? 'plain', by: n.by, at: n.at }; this.going = { id: n.id, number: n.number, hall: what.hall, at, by: n.by, flew: false, log: logOf(house.n + 1), film: [], long: max(1, Math.min(this.long, (at - this.link.now) / 1000)) }; this.n = 0; launch.what = what; launch.tell?.('countdown', { lines: [] }); if (!calm()) launch.prepare(what) } this.tell()
+    const n = this.flight?.next; if (n && this.going?.id !== n.id && !this.far(Date.parse(n.at))) { const { house, launch } = this.stage, at = Date.parse(n.at), what = { n: n.number, hall: n.hall ?? 'plain', by: n.by, at: n.at }; this.going = { id: n.id, number: n.number, hall: what.hall, at, by: n.by, flew: false, log: logOf(house.n + 1), film: [], long: max(1, Math.min(this.long, (at - this.link.now) / 1000)) }; this.n = 0; launch.what = what; launch.tell?.('countdown', { lines: [] }); if (!calm() && !this.missing.length) launch.prepare(what) } this.tell()
   }
   /** The crane brings the office itself, for whoever has just made it (grow.js, first): nobody pressed anything, so this page is alone with it. */
   first() { this.going = { id: 'first', number: 0, hall: null, at: this.link.now, by: null, flew: true, log: [], film: [], long: 1 } }
@@ -51,9 +53,9 @@ export class Together extends Live {
     if (g) {
       const { left } = this; if (left > 0) { const n = this.log.length; if (n !== this.n) { this.n = n; noise?.line?.(n, g.log.length); launch.tell?.('countdown', { lines: this.log }) } if (left < 5 && !this.loud) { this.loud = true; people.excite(true) } }
       // its moment: the show, or for whoever likes it quiet (or came too late) a line, and the floor is there
-      else if (!g.flew && !launch.film) { if (!calm() && left > -(LONG - 4) && launch.set) { g.flew = true /* (also when it breaks in the middle: one floor comes once) */; g.flew = launch.begin(-left) } else if (calm() || left < -7) { g.flew = true; launch.still() } }
+      else if (!g.flew && !launch.film) { if (!calm() && left > -(LONG - 4) && launch.set && !this.missing.length /* (first those that came before it) */) { g.flew = true /* (also when it breaks in the middle: one floor comes once) */; g.flew = launch.begin(-left) } else if (calm() || left < -7) { g.flew = true; launch.still() } }
       if (g.flew && !launch.film && left < -1) this.going = null
     }
-    if (this.tidy > 0 && (this.tidy -= dt) <= 0) people.staff?.sure(); this.wait = (this.wait ?? 0) - dt; if (this.wait <= 0) { this.wait = 0.2; this.tell() }
+    if (this.tidy > 0 && (this.tidy -= dt) <= 0) people.staff?.sure(); this.wait = (this.wait ?? 0) - dt; if (this.wait <= 0) { this.wait = 0.2; this.tell(); if (!launch.film && !(this.link.now < launch.again) && this.missing.length) launch.more() }
   }
 }

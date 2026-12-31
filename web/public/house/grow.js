@@ -31,7 +31,7 @@ export class Grow {
   // ---- before it: everything is fetched and made while the countdown runs, so that no picture waits
   /** what: { n, hall } of the feed (flight.next). Resolves when the show can begin. */
   prepare(what) {
-    const key = `${what.n} ${what.hall}`; if (this.key === key) return this.job; this.key = key; this.what = what; this.set = false; this.clear()
+    const key = `${what.n} ${what.hall} ${this.s.house.n}`; if (this.key === key) return this.job; this.key = key; this.what = what; this.set = false; this.clear()
     return this.job = (async () => {
       const { s } = this, { house } = s; site_ ??= await import('./crane.js'); const { Dust } = await import('./dust.js'); this.site ??= new site_.Site(s); this.dust ??= new Dust(s); this.site.stand(house.n * RISE); if (what.floor) this.site.foundation()
       // (a piece is in the picture as soon as it is made: out of it at once, the others may take longer. And what came is given back when the other one did not: without its roof the house would stand there bald)
@@ -63,9 +63,20 @@ export class Grow {
   }
   skip() { if (this.at < 0.6) return; this.end() }
   /** Without the show: the floor is simply there, and a card says so. */
-  async still() { const { what } = this; await this.prepare(what); if (this.film) return; if (this.set) { this.rest(); this.settle() } this.tell('done'); this.s.office?.tell('built', what) }
-  /** Into the new floor, once the house has it. False: it is one like all others already, and one goes there like anywhere. */
-  enter(b) { const { office, plan } = this.s, f = () => plan.floors.findIndex(q => q.kind === 'hall' && q.n === b.n); if (f() >= 0 || !this.settled || this.what?.n !== b.n) return false; this.settled.then(() => { if (f() >= 0) office.go({ floor: f() }) }); return true }
+  async still() { const { what } = this; if (this.film) return; this.clear(); this.set = false; this.key = null; await this.more(); this.tell('done'); this.s.office?.tell('built', what) }
+  /** The floors that the office built and this house does not have (together.js, missing: one was in one's own room, two came one after the other, the computer slept): they are simply there, the oldest first. */
+  more() { return this.adds ??= this.add().finally(() => { this.adds = null }) }
+  async add() {
+    const { house, together } = this.s; await this.settled
+    for (let b; !this.film && (b = together.missing[0]);) {
+      // (a piece that waits for its show was made for the place of this one: it is made again, one floor higher)
+      const old = house.n, { set, key } = this; this.set = false; let ok = false; try { ok = await house.grow(hallFloor(b, old, house.plan.floors)) } catch (e) { console.warn('the new floor:', e.message) }
+      if (!ok) { if (set && this.key === key) this.set = true; this.again = together.link.now + 20_000; return } this.clear(); this.key = null; this.higher(old)
+    }
+    const g = together.going; if (g && !g.flew && !calm() && this.what?.n === g.number) this.prepare(this.what)
+  }
+  /** Into the new floor, as soon as the house has it. False: it is one like all others already, and one goes there like anywhere. */
+  enter(b) { const { plan, together } = this.s; if (plan.floors.some(q => q.kind === 'hall' && q.n === b.n)) return false; this.into = { n: b.n, till: together.link.now + 15_000 }; return true }
   end() {
     if (!this.film) return; const { s } = this, { game, people, eye, noise } = s, { me } = game; this.film = null; document.body.classList.remove('film'); this.rest(); noise?.hush_?.(); this.riders(); this.dust.clean(); this.shade.visible = false; people.hide(false)
     me.robot.group.visible = !game.tv?.on; game.whole(); game.mode = 'tower'; if (this.what.floor) { this.settle(); me.at(0, ...this.stands); me.robot.lookAt(null); me.feel('happy'); this.tell('done'); game.begin(); return } if (!s.office?.screens) this.back(); this.tell('done'); s.office?.tell('built', this.what); this.settle()
@@ -90,6 +101,7 @@ export class Grow {
     const { game, eye, people, office } = this.s, { me } = game, { staff, all } = people; game.floors = me.floors = this.s.house.floors
     for (const p of all) if (!p.you) { if (p.trip || p.remote) { if (!p.remote && (p.floor === old || p.goal?.place?.floor === old + 1)) staff.put(p) } else if (p.floor === old) { p.floor++; p.at.y += RISE; if (p.base) p.base.y += RISE } }
     if (me.floor === old && me.mode !== 'trip') { me.floor++; me.pos.y += RISE; if (me.chair) me.chair.at.y += RISE } if (eye.mode !== 'house' && eye.floor === old) eye.go('floor', { floor: old + 1, now: true }); game.list(); office?.tell('grew', old)
+    const { into } = this, f = into ? this.s.plan.floors.findIndex(q => q.kind === 'hall' && q.n === into.n) : -1; if (f >= 0) { this.into = null; if (this.s.together.link.now < into.till) office.go({ floor: f }) }
   }
   // ---- every moment. True: the show has the picture
   step(dt, input) {
