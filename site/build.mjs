@@ -12,8 +12,8 @@
 // office.txt and llms.txt are for whoever comes without a browser: letters.mjs.
 // The switches in site.config.json:
 //   listed        search engines may list the pages (with a site_url). Until then they are asked not to.
-//   worlds_open   everybody may create an office at worlds_hub: "We host it" comes first, with its button and its steps. Until
-//                 then "You host it" comes first, and one sentence says that hosted offices open soon.
+//   worlds_open   everybody may create an office at worlds_hub: "Managed" comes first, with its button and its steps. Until
+//                 then "Self-hosted" comes first, and one sentence says that managed offices open soon.
 //   hosting       the button "Deploy to Render" (and Railway's, with a railway_template). Until then a link to each guide.
 //   clubs_by_address   the two clubs are at /padel/ and /soccer/, for trying them out. Nothing links them.
 //   curl          the host answers `curl agentontheboard.dev` with the house in letters (office.txt). If a host does not take that rule
@@ -43,7 +43,7 @@ const WEB = process.env.OFFICE_WEB || join(HERE, '..', 'web');   // the office: 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
-const SWITCHES = ['listed', 'worlds_open', 'hosting', 'clubs_by_address', 'curl'], WORDS = ['_fill_at_launch', 'site_url', 'made_by', 'repo', 'branch', 'railway_template', 'server_image', 'worlds_hub', 'sign_in'];
+const SWITCHES = ['listed', 'worlds_open', 'hosting', 'clubs_by_address', 'curl'], WORDS = ['_about', 'site_url', 'made_by', 'repo', 'branch', 'railway_template', 'server_image', 'worlds_hub', 'sign_in'];
 const PREVIEW = { listed: true, worlds_open: true, hosting: true };
 function readConfig(raw) {
   const url = (v, key) => {
@@ -138,7 +138,7 @@ const PREVIEW_BAR = '<div role="note" style="position:relative;z-index:60;backgr
 const NARROW = '(max-width: 720px)';
 const FILMS = [
   // (these two are in the build only while everybody may make an office, like the pictures of the hosted service below)
-  { name: 'ways', w: 1600, h: 900, tall: [720, 900], what: 'both ways', label: 'A short film of both ways. First “We host it”: one click and a sign-in, and a crane brings the office. One line connects GitHub, and a colleague comes in through a link. Then “You host it”: three lines in a terminal, four short steps in the browser, one link, and everybody has a desk. At the end both offices stand side by side, and each gets its next floor by crane. We host it: nothing to install, free for up to 50 people, no access to your code. You host it: your server, your data, open source, three lines to try it' },
+  { name: 'ways', w: 1600, h: 900, tall: [720, 900], what: 'both ways', label: 'A short film of both ways. First “Managed”: one click and a sign-in, and a crane brings the office. One line connects a public repo, and a colleague comes in through a link. Then “Self-hosted”: three lines in a terminal, four short steps in the browser, one link, and everybody has a desk. At the end both offices stand side by side, and each gets its next floor by crane. Managed: for public repos, nothing to install, free for up to 50 people. Self-hosted: for private repos, too, your server, your data, open source, three lines to try it' },
   { name: 'hosted', w: 1600, h: 900, tall: [720, 900], what: 'the way to your office', label: 'A film of the whole way: somebody presses “Create your office” and signs in, and a crane sets a wooden office down on a lawn. One line connects GitHub, a colleague comes in through a link, and the first merged pull request fills the bar' },
   { name: 'build', w: 1600, h: 900, tall: [720, 900], what: 'the crane', label: 'A film from the game: a crane swings a whole finished floor onto the wooden house while four drones hold the roof garden. The garden lands on it, and the robots cheer' },
   { name: 'selfhost', w: 1600, h: 900, tall: [720, 900], what: 'the way to an office on your own server', label: 'A film of the whole way: three lines in a terminal start the server, and the last one prints a link. In the browser somebody names the office, makes a GitHub app of their own, sees their people, signs in and copies one link for the team. The office opens with last week\'s work in it, and a crane brings the next floor' },
@@ -377,7 +377,7 @@ async function build(cfg, dist, preview, { alone = false } = {}) {
   if (preview) { console.log('the launch preview: listed, worlds_open and hosting are on (not for publishing)'); return; }
   if (!cfg.site_url) console.log('site_url is empty: no address for link previews, and search engines are asked not to list the page');
   else if (!listed) console.log('"listed" is false: search engines are asked not to list the page (set it to true at launch)');
-  if (!cfg.worlds_open) console.log('"worlds_open" is false: "You host it" comes first, and nothing leads to the hub (set it to true when everybody may create an office there)');
+  if (!cfg.worlds_open) console.log('"worlds_open" is false: "Self-hosted" comes first, and nothing leads to the hub (set it to true when everybody may create an office there)');
   if (!cfg.hosting) console.log('"hosting" is false: a guide for each place to deploy, and no deploy buttons');
   if (cfg.clubs_by_address) console.log('"clubs_by_address" is on: /padel/ and /soccer/ are there, and nothing links them');
 }

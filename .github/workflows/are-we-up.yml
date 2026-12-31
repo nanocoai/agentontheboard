@@ -1,0 +1,61 @@
+# The alarm of agentontheboard.dev: every few minutes somebody from outside looks whether the site, the demo, the sign-in and
+# the managed offices answer. When one of them does not, three times in a row, the run fails, and GitHub sends an email to
+# the person who looks after them. It runs only where the repository's variable ARE_WE_UP is "true": in your copy of this
+# code it does nothing. Your own office has an address for the same thing: https://office.example.com/healthz
+name: are we up
+
+on:
+  schedule:
+    - cron: "3-58/5 * * * *"   # every five minutes, as far as GitHub has a free computer (never at the full hour, when all want one)
+  workflow_dispatch:
+    inputs:
+      try_the_alarm:
+        description: "Fail on purpose, to see whether the email arrives"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: are-we-up
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: the site, the demo, the sign-in and the offices
+    if: vars.ARE_WE_UP == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Ask each of them
+        env:
+          SITE: https://agentontheboard.dev
+          HUB: https://app.agentontheboard.dev
+          # a name that no office has: it must say so, and only a working office server can
+          NOBODY: https://nobody-lives-here-7f3a.agentontheboard.dev
+          TRY: ${{ inputs.try_the_alarm }}
+        run: |
+          set -u
+          down=0
+          # look <what it is> <address> <the status that is right> <words that must be in the answer>
+          look() {
+            local n got
+            for n in 1 2 3; do
+              got=$(curl -sSL --max-time 20 -o answer -w '%{http_code}' -A 'agentontheboard.dev alarm' "$2" 2> trouble) || got="no answer"
+              if [ "$got" = "$3" ] && grep -qF -- "$4" answer; then echo "ok    $1"; return; fi
+              [ "$n" = 3 ] || sleep 25
+            done
+            echo "DOWN  $1: $got $(head -c 200 trouble)"
+            echo "::error title=$1 is down::$2 answers with $got"
+            down=1
+          }
+          look "the site" "$SITE/" 200 "Agent Office"
+          look "the demo" "$SITE/house/" 200 "<script"
+          program=$(grep -oE 'src="[^"]+\.js[^"]*"' answer | head -1 | cut -d'"' -f2)
+          case "$program" in https://*) ;; /*) program="$SITE$program" ;; *) program="$SITE/house/$program" ;; esac
+          look "the demo's program" "$program" 200 "import"
+          look "the hub" "$HUB/healthz" 200 "ok"
+          look "the sign-in" "$HUB/signin" 200 "Google"
+          look "the offices" "$NOBODY/healthz" 404 "There is no world here."
+          if [ "$TRY" = true ]; then echo "::error title=Only a test::Somebody tries the alarm. Nothing is down."; down=1; fi
+          exit "$down"

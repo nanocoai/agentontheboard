@@ -68,12 +68,12 @@ All of them are in `site.config.json`, and `node site/build.mjs` says what each 
 |---|---|
 | `site_url` | the page's `https://` address, for link previews and the sitemap. Empty: search engines are asked to stay away |
 | `listed` | search engines may list the page |
-| `worlds_open` | everybody may create an office at `worlds_hub`: "We host it" comes first, with its button and its steps. While it is `false`, "You host it" comes first, and one sentence says that hosted offices open soon |
+| `worlds_open` | everybody may create an office at `worlds_hub`: "Managed" comes first, with its button and its steps. While it is `false`, "Self-hosted" comes first |
 | `worlds_hub` | the hub's address |
-| `sign_in` | what one signs in with there, in words: `GitHub or Google`, or only `Google` as long as the hub has no button for GitHub |
-| `hosting` | the button "Deploy to Render", once the public repository has `render.yaml` and `deploy/`. Until then, a link to each guide |
+| `sign_in` | what one signs in with there, in words: `GitHub or Google`, or only `Google` |
+| `hosting` | the button "Deploy to Render". Without it, a link to each guide |
 | `railway_template` | with `hosting`: the address of Railway's template, for a second button |
-| `server_image` | the name of the server's image once everybody may download it, such as `ghcr.io/owner/name`, without a version. Then one line with Docker starts the example office, on every page, in `office.txt` and in `llms.txt`; while it is empty, three lines with git do |
+| `server_image` | the name of the server's image, such as `ghcr.io/owner/name`, without a version. Then one line with Docker starts the example office, on every page, in `office.txt` and in `llms.txt`; while it is empty, three lines with git do |
 | `curl` | `curl agentontheboard.dev` answers with the house in letters (`routes` in `dist/vercel.json`). The page does not need it |
 | `clubs_by_address` | the two clubs are in the build |
 | `repo`, `branch`, `made_by` | where the source is, and who is named in the footer |
@@ -88,8 +88,8 @@ node site/tools/check.mjs http://127.0.0.1:8610/ --out /tmp/site-check    # in a
 
 `tools/check.mjs` opens the page in headless Chrome (no packages; `CHROME_PATH` names another one) on a computer and on a phone with a
 slow line. It checks what loads and how soon the first picture is there, names and headings, contrast on the drawn page, the
-keyboard, the phone's layout, less motion, and that nothing fails. `--out` keeps its report and pictures. `--repo-tree <a clone of the
-public repository>` follows every link into the repository. Check the page as it is, and with `--launch-preview`.
+keyboard, the phone's layout, less motion, and that nothing fails. `--out` keeps its report and pictures. `--repo-tree <a clone of this
+repository>` follows every link into the repository. Check the page as it is, and with `--launch-preview`.
 
 ## Pictures and films
 
@@ -121,7 +121,7 @@ people who ask their system for less motion get stills.
 
 ## Publish
 
-Publish the page after the public repository's sync, never before: it links files there. `node site/build.mjs`, then upload `site/dist/`
+Publish the page after the repository has the files that it links, never before. `node site/build.mjs`, then upload `site/dist/`
 to any static host. Keep the cache time of the `index.html` files short; everything else carries a hash in its address or its folder.
 
 The demo asks three things of the host. Vercel reads them from `dist/vercel.json`; another host needs the same:

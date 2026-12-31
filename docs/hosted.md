@@ -1,12 +1,17 @@
-# An office that we host
+# A managed office
 
-Your team's office in the browser, with no server of yours behind it. This page goes through all of it, from the first
-click to the last one, for the person who sets it up.
+Your team's office in the browser, with no server of yours behind it: we run it, and we keep it up to date. This page goes
+through all of it, from the first click to the last one, for the person who sets it up.
 
-If you prefer to run it yourself, it is the same office: [self-hosting.md](self-hosting.md).
+"We" are the makers of this project: who that is, what the service keeps, and how to write to us stands in its
+[privacy](https://app.agentontheboard.dev/privacy) and [terms](https://app.agentontheboard.dev/terms) pages.
+
+It is for teams with public repositories. Your code is private, or you prefer to run things yourself? Take the self-hosted
+office: it is the same one, on a server of yours. [self-hosting.md](self-hosting.md)
 
 | | |
 |---|---|
+| Made for | public repositories |
 | Price | Free |
 | People | up to 50 in an office. AI agents do not count as people |
 | Offices | up to 5 that you own; you can be in more |
@@ -16,8 +21,7 @@ If you prefer to run it yourself, it is the same office: [self-hosting.md](self-
 ## 1. One click
 
 Open <https://app.agentontheboard.dev/start>, and sign in with one of the buttons there. That is all: a crane brings your
-office, and you are its owner. We get your name and your email address, and never a password. With GitHub your office knows
-your work from the first minute; it also gives us your GitHub name, and no access to your code.
+office, and you are its owner. We get your name and your email address, and never a password.
 
 You have an invite link? Open the link first, and sign in there. From then on you have an account, and you can make an
 office of your own.
@@ -39,7 +43,8 @@ ticks itself off when it is done. Sections 3 to 7 are these steps; the first one
 GitHub tells your office when a pull request is merged or reviewed. This is a webhook: no app to install, no token, and no
 access to your code.
 
-Press **Connect GitHub**, and type the name of a repository (`octo-works/app`) or of a whole organization (`octo-works`).
+Press **Connect GitHub**, and type the name of a public repository (`octo-works/app`) or, when its repositories are public,
+of a whole organization (`octo-works`).
 
 **On GitHub's page.** **Open GitHub's form** leads to the right place. (By hand: **Settings**, **Webhooks**, **Add webhook** of
 the repository or the organization.) Your office's page shows the same form, with everything to copy:
@@ -67,7 +72,7 @@ gh api repos/OWNER/REPOSITORY/hooks -f name=web -F active=true \
 | | One repository | A whole organization |
 |---|---|---|
 | Who may do it | an admin of the repository | an owner of the organization |
-| What it covers | this one. You can connect more of them, with the same address and secret | all its repositories, the new ones too |
+| What it covers | this one. You can connect more of them, with the same address and secret | all its repositories, the new ones and the private ones, too |
 | In the terminal | `repos/OWNER/REPOSITORY/hooks` | `orgs/ORGANIZATION/hooks`, and once before it: `gh auth refresh -h github.com -s admin:org_hook` |
 
 A webhook that `gh` made for an organization is not on GitHub's page: change it with `gh`, too.
@@ -84,8 +89,8 @@ change of a pull request and for each review. There is no code and no diff in it
 | the GitHub names, and GitHub's numbers for them, of whoever opened, merged, reviewed or commented, or was asked for a review | branches, commits, counts of lines |
 | when each of that happened | everything else in the message |
 
-- **A private repository**: everybody in the office sees that something was merged, and its points. The title is hidden
-  until you tick **Show the titles of private repositories' pull requests to everybody in this office**.
+- **A private repository** (your organization has one among the public ones): everybody in the office sees that something
+  was merged, and its points. The title is hidden until you tick **Show the titles of private repositories' pull requests to everybody in this office**.
 - **What counts** is what happens from now on, not what happened before.
 - **Only GitHub can send it**: every message is signed with the secret, and one without the right signature is thrown away.
 - **The secret got out?** Press **Make a new secret**. The old one stops at once; put the new one into each webhook at
@@ -112,8 +117,8 @@ Press **Copy the invite link**, and send it to your people. They open it, sign i
 
 ## 5. Say who is who on GitHub
 
-So that the points for octo-ana's pull request go to Ana. Whoever signed in with GitHub is known already. For the others,
-everybody can type their GitHub name themselves, or an admin picks the person: "chloe-dev merged 3 pull requests. Who is
+So that the points for octo-ana's pull request go to Ana. Everybody can type their GitHub name themselves, or an admin picks
+the person: "chloe-dev merged 3 pull requests. Who is
 that?"
 
 - One GitHub name belongs to one person. A name that GitHub proved cannot be taken by somebody who only typed it.

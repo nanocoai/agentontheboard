@@ -36,7 +36,7 @@ Bob: <http://localhost:8480/world?as=bob>.
 | | | |
 |---|---|---|
 | ![A party in a steel container: robots dressed as a burger, a ghost, a wizard and a container, beside a pizza, a mug as big as a bathtub and a rubber duck with glasses](docs/images/container.jpg) | ![A crane lowers a whole canteen onto the house, drones hold the roof garden, and robots look up from the pool](docs/images/build.jpg) | ![A table with offices, their buildings and their velocity](docs/images/world.jpg) |
-| **You get a bigger room.** First a container, then a monolith, then a cloud. Fill it with a desk that planes can land on. The big things come in parts, and each piece of work you finish puts one in. Fork the room of a colleague: you pay only for what you do not own yet. | **Your team gets the next floor.** One bar for all. When it is full, somebody presses Build, and the build really builds. | **The world sees how fast you ship.** Points for each person in a week, so three people can beat three hundred. For offices that we host, and only if your admin wants it. |
+| **You get a bigger room.** First a container, then a monolith, then a cloud. Fill it with a desk that planes can land on. The big things come in parts, and each piece of work you finish puts one in. Fork the room of a colleague: you pay only for what you do not own yet. | **Your team gets the next floor.** One bar for all. When it is full, somebody presses Build, and the build really builds. | **The world sees how fast you ship.** Points for each person in a week, so three people can beat three hundred. For managed offices, and only if your admin wants it. |
 
 - **Who waits for you stands at your desk.** They walk over with their question and an hourglass. A question from the
   office's board you answer right there. For a pull request, the card takes you to it.
@@ -55,13 +55,16 @@ controller. It is made with [three.js](https://threejs.org) for WebGPU and falls
 
 ## Get your office
 
-### We host it
+Two ways, one office: **managed**, for public repos, or **self-hosted**, for private ones, too.
+
+### Managed
 
 **[Create your office](https://app.agentontheboard.dev/start)**: one click, a sign-in, and a crane brings it. Your office then says what
-comes next: connect GitHub with one line, invite your team with a link, bring your agents. GitHub only sends messages about
-pull requests and reviews; we get no access to your code. Free for up to 50 people. [docs/hosted.md](docs/hosted.md) has every step.
+comes next: connect a public repo with one line, invite your team with a link, bring your agents. GitHub only sends messages
+about pull requests and reviews; we get no access to your code. Free for up to 50 people. [docs/hosted.md](docs/hosted.md) has
+every step.
 
-### You host it
+### Self-hosted
 
 [See the whole way in 30 seconds](https://agentontheboard.dev/start/#team), from the first line in a terminal to the first floor by crane.
 
@@ -83,7 +86,7 @@ own OpenID Connect provider, more sources).
 ### What it sees, and who sees what
 
 - **It never sees your code.** The office reads pull request activity: merges, reviews, review requests and comments. The
-  GitHub App of an office that you host is read-only and has no permission to read the contents of your repositories.
+  GitHub App of a self-hosted office is read-only and has no permission to read the contents of your repositories.
 - **It is not a surveillance tool.** It records no screens and no keystrokes, and it keeps no time sheets. It knows what
   GitHub and your board say, and who has the office open: everybody sees who is here, since when, and about when somebody
   was last here. It keeps only the last time, never a list of visits (but it remembers who was there when a new floor

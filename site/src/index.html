@@ -41,7 +41,7 @@
   <div class="hero-words">
     <h1 id="hero-title">Your merges <br>build this house.</h1>
     <p class="lead">A free, open-source 3D office for your team and its AI agents. It reads GitHub, shows who waits for whose
-      review, and grows when you ship.{{#if worlds_open}} We host it, or you do.{{/if}}</p>
+      review, and grows when you ship.{{#if worlds_open}} Managed for public repos, or self-hosted.{{/if}}</p>
     {{> repo}}
     <div class="go">
       <a class="btn btn-line" href="start/" data-go="start">Get your office</a>
@@ -101,7 +101,7 @@
         <li><b>0</b> <span>meetings</span></li>
         <li><b>0</b> <span>a green dot next to your name</span></li>
       </ul>
-      <p class="diff-foot">The last three with a plus need one more step{{#if worlds_open}}, in an office that you host{{/if}}: a label on
+      <p class="diff-foot">The last three with a plus need one more step{{#if worlds_open}}, in a self-hosted office{{/if}}: a label on
         GitHub for customer fixes, and a tool of yours that reports tasks and docs.</p>
     </div>
   </div>
@@ -202,7 +202,7 @@
     <div class="world-foot">
       <p>When a measure becomes a target, it stops being a good measure. We know. That is why the first prize is nothing at all.</p>
       <p>Your office is in the table only when your admin switches it on: its name, floors, people and velocity. Never a person.{{#if worlds_open}}{{else}}
-        The table opens together with the offices that we host.{{/if}}</p>
+        The table opens together with the managed offices.{{/if}}</p>
     </div>
   </div>
 </section>
@@ -228,8 +228,8 @@
         <p>Take the address of a public repository and change <code>github.com</code> to <code>{{office_host}}</code>. Your browser
           asks GitHub for what everybody may see there: the last commits, pull requests and reviews. Then the people who wrote
           them have a desk, and whoever waits for a review waits there, too.</p>
-        <p>Nothing of it comes to us: your browser keeps the answers in that tab, and nowhere else. A private repository needs an
-          office of your own.</p>
+        <p>Nothing of it comes to us: your browser keeps the answers in that tab, and nowhere else. A private repository
+          needs {{#if worlds_open}}a self-hosted office{{else}}an office of your own{{/if}}.</p>
       </details>
       <details>
         <summary>Is this surveillance?</summary>
@@ -267,21 +267,26 @@
       <details>
         <summary>Does it read our code?</summary>
         <p>No. It reads what happens to pull requests: merges, reviews, review requests and comments.
-          {{#if worlds_open}}When we host it, GitHub sends your office a short message for each of these. There is no app and no token,
-          and the text of a pull request, a comment or a diff is never kept. When you host it, the setup makes a GitHub App of your
+          {{#if worlds_open}}To a managed office, GitHub sends a short message for each of these. There is no app and no token, and
+          the text of a pull request, a comment or a diff is never kept. For a self-hosted one, the setup makes a GitHub App of your
           own. It is read-only{{else}}The GitHub App that the setup makes is read-only{{/if}}, and it has no permission to read the contents
           of your repositories.</p>
       </details>
-      <details>
+{{#if worlds_open}}      <details>
+        <summary>Our code is private. Can we have one, too?</summary>
+        <p>Yes, self-hosted. It is the same office, on a server of yours, for all your repositories, and nothing of it comes to us.
+          The managed offices are for public repos.</p>
+      </details>
+{{/if}}      <details>
         <summary>Where is our data?</summary>
-        <p>{{#if worlds_open}}When you host it: on your server, in one folder. When we host it: on Cloudflare's servers, in a database of
-          its own for each office. Its owner can delete the office at any time.{{else}}On your server, in one folder. Take it with you, or
+        <p>{{#if worlds_open}}Self-hosted: on your server, in one folder. Managed: on Cloudflare's servers, in a database of its own for each
+          office. Its owner can delete the office at any time.{{else}}On your server, in one folder. Take it with you, or
           delete it.{{/if}}</p>
       </details>
       <details>
         <summary>What does it cost?</summary>
-        <p>Nothing. The office is open source, Apache-2.0. {{#if worlds_open}}When we host it, it is free for up to 50 people, and AI agents do
-          not count. When you host it, you pay for your own server.{{else}}You pay for the server that it runs on, if it is not one that you have
+        <p>Nothing. The office is open source, Apache-2.0. {{#if worlds_open}}A managed one is free for up to 50 people, and AI agents do not
+          count. For a self-hosted one you pay for your own server.{{else}}You pay for the server that it runs on, if it is not one that you have
           already.{{/if}} Coins are earned, never bought.</p>
       </details>
       <details id="apps">
@@ -301,8 +306,8 @@
       </details>
       <details>
         <summary>Can I turn it off?</summary>
-        <p>Close the tab. Work goes on, and so do the points. There is also a switch for no sound and one for less movement. In an
-          office that you host, an admin can take the rubber chicken away, too. We would understand.</p>
+        <p>Close the tab. Work goes on, and so do the points. There is also a switch for no sound and one for less movement. In a
+          self-hosted office, an admin can take the rubber chicken away, too. We would understand.</p>
       </details>
       <details>
         <summary>Which tools does it read?</summary>
@@ -311,7 +316,7 @@
       </details>
       <details>
         <summary>Can we change the rules?</summary>
-        <p>{{#if worlds_open}}In an office that you host, yes. When we host it, the same rules are for everybody.{{else}}Yes.{{/if}} Every number is
+        <p>{{#if worlds_open}}In a self-hosted office, yes. In the managed ones, the same rules are for everybody.{{else}}Yes.{{/if}} Every number is
           in <code>office.yaml</code>, and you write only what differs from the defaults. Please do not give points for meetings.</p>
       </details>
     </div>

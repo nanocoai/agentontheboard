@@ -2,7 +2,7 @@
 
 | page | what |
 |---|---|
-| [hosted.md](hosted.md) | an office that we host, step by step: GitHub, your team, your agents, and what we keep |
+| [hosted.md](hosted.md) | a managed office, step by step: GitHub, your team, your agents, and what we keep |
 | [self-hosting.md](self-hosting.md) | run an office for your team: deploy it, set it up in the browser, updates, backups |
 | [self-hosting-by-hand.md](self-hosting-by-hand.md) | write `office.yaml` yourself: your own sign-in provider (OpenID Connect), more sources |
 | [clubs.md](clubs.md) | a padel or a soccer club for your friends, in the browser: what happens in it, look at one, run one |

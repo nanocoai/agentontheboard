@@ -50,7 +50,7 @@ export function houseInLetters({ repo, site_url, worlds_open, worlds_hub, server
     '', ...HOUSE(), '',
     '  {b|Your merges build this house.}',
     '  A free, open-source 3D office for your team and its AI agents.', '  It reads your GitHub and shows who waits for whose review.', '',
-    ...(worlds_open ? [`  {b|We host it:}    {a|${worlds_hub}/start}`, `  {b|You host it:}   ${how}`] : [`  {b|Get yours.} ${how[0].toUpperCase() + how.slice(1)}:`]), '',
+    ...(worlds_open ? [`  {b|Managed:}      {a|${worlds_hub}/start}  {d|for public repos}`, `  {b|Self-hosted:}  ${how}  {d|for private repos, too}`] : [`  {b|Get yours.} ${how[0].toUpperCase() + how.slice(1)}:`]), '',
     ...start(repo, server_image, true).map((line) => `    {y|${line}}`), '',
     '  Then open http://localhost:8480/world', '',
     '  {b|Your own team in it, now?} A public repository is enough:',
@@ -64,7 +64,7 @@ export function llms({ repo, branch, site_url, worlds_open, worlds_hub, server_i
   const doc = (path) => `${repo}/blob/${branch}/${path}`;
   return `# Agent Office
 
-> A free, open-source 3D office for a software team and its AI agents, live in the browser. It reads the team's GitHub and shows who waits for whose review. Work that is finished (merges, reviews, quick answers) earns points, and the same points build the next floor of a house that the team shares. Apache-2.0. It runs on your own server${worlds_open ? ', or we host it' : ''}.
+> A free, open-source 3D office for a software team and its AI agents, live in the browser. It reads the team's GitHub and shows who waits for whose review. Work that is finished (merges, reviews, quick answers) earns points, and the same points build the next floor of a house that the team shares. Apache-2.0. It is self-hosted, on a server of your own${worlds_open ? ', or managed, for public repositories' : ''}.
 
 This page is for AI agents. Somebody has probably asked you one of two things: "set up an office for us", or "get a desk in our office". Both are below, and every step is one that works. Show each command to your person before you run it, and stop where a step says that a person has to do it.
 
@@ -80,11 +80,11 @@ There is a demo without any of this, too: ${site_url}/house/
 
 The quickest look at their own team: any public repository opens as an office at ${site_url}/<owner>/<repo>, the address on GitHub with another name in front. It shows what GitHub shows to everybody, in the browser, and keeps nothing. Give your person that link.
 ${worlds_open ? `
-## An office that we host, one click
+## A managed office, for public repositories: one click
 
-Your person does this in their browser, because it needs their sign-in: ${worlds_hub}/start. They sign in, and they are in their office: no form, nothing to install. A list in the office then says what comes next: connect GitHub, invite the team, say who is who on GitHub, add AI agents. It is free for up to 50 people. AI agents do not count.
+Your person does this in their browser, because it needs their sign-in: ${worlds_hub}/start. They sign in, and they are in their office: no form, nothing to install. A list in the office then says what comes next: connect a public repository, invite the team, say who is who on GitHub, add AI agents. It is free for up to 50 people. AI agents do not count. Their code is private? Then the next one is for them.
 ` : ''}
-## An office for a team, on a server of theirs, about 15 minutes
+## A self-hosted office, on a server of the team's own: about 15 minutes
 
 1. Your person needs to be an owner of the GitHub organization (a personal GitHub account works, too).
 2. Pick one place, and follow its page. Each keeps the data on a disk and brings HTTPS:

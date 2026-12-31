@@ -112,12 +112,12 @@ test('what one can do has one name everywhere: "Get your office" and "Try the de
   }
 });
 
-test('hosted offices are not open yet: "You host it" comes first, one sentence says that the other way opens soon, and nothing leads to the hub', () => {
+test('managed offices are not open yet: "Self-hosted" comes first, one sentence says that the other way opens soon, and nothing leads to the hub', () => {
   const r = closed();
   for (const f of ['index.html', 'start/index.html']) {
     const html = r.text(f), ways = [...html.matchAll(/<article class="way( is-first)?">\s*<h3>([^<]+)<\/h3>/g)].map((m) => [m[2], !!m[1]]);
-    assert.deepEqual(ways, [['You host it', true], ['We host it', false]], f);
-    assert.match(html, /<strong>Offices that we host open soon\.<\/strong>/);
+    assert.deepEqual(ways, [['Self-hosted', true], ['Managed', false]], f);
+    assert.match(html, /<strong>Managed offices open soon\.<\/strong>/);
     assert.ok(!html.includes('Create your office'), `${f}: a button that leads nowhere`);
   }
   for (const f of r.files.filter((f) => /\.(?:html|txt|js|json)$/.test(f))) assert.ok(!r.text(f).includes(HUB), `${f} names the hub`);
@@ -125,21 +125,24 @@ test('hosted offices are not open yet: "You host it" comes first, one sentence s
   assert.match(r.out, /"worlds_open" is false/);
 });
 
-test('hosted offices are open: "We host it" comes first, its button is there three times, and "You host it" stays', () => {
+test('managed offices are open: "Managed" comes first, its button is there three times, and "Self-hosted" stays', () => {
   const r = open(), create = `href="${HUB}/start">Create your office</a>`;
   for (const f of ['index.html', 'start/index.html']) {
     const html = r.text(f), ways = [...html.matchAll(/<article class="way( is-first)?">\s*<h3>([^<]+)<\/h3>/g)].map((m) => [m[2], !!m[1]]);
-    assert.deepEqual(ways, [['We host it', true], ['You host it', false]], f);
+    assert.deepEqual(ways, [['Managed', true], ['Self-hosted', false]], f);
     assert.ok(!html.includes('open soon') && !/have an invite link\?/.test(html), f);
-    const film = html.indexOf('media/parts/ways.webm'); assert.ok(film > 0 && film < html.indexOf('<h3>We host it</h3>') && r.has('media/parts/ways-tall.mp4'), `${f}: the short film of both ways stands before them`);
+    const film = html.indexOf('media/parts/ways.webm'); assert.ok(film > 0 && film < html.indexOf('<h3>Managed</h3>') && r.has('media/parts/ways-tall.mp4'), `${f}: the short film of both ways stands before them`);
   }
   assert.equal(['index.html', 'start/index.html'].reduce((sum, f) => sum + r.text(f).split(create).length - 1, 0), 3);
-  assert.ok(words(r.text('index.html')).includes('We host it, or you do.'), 'the first sentence says so, too');
+  assert.ok(words(r.text('index.html')).includes('Managed for public repos, or self-hosted.'), 'the first sentence says so, too');
+  for (const f of FILES) assert.ok(!/\b(?:we|you) host\b/i.test(words(r.text(f))), `${f}: both ways have one name each`);
+  // the same in letters (curl) and for AI agents
+  for (const f of ['office.txt', 'llms.txt']) { const text = plain(r.text(f)); assert.ok(!/\b(?:we|you) host\b/i.test(text), `${f}: both ways have one name each`); assert.match(text, /managed/i); assert.match(text, /self-hosted/i); }
   // every step, in words: first the hosted way, then the other one
   const start = r.text('start/index.html');
   assert.ok(start.indexOf('id="hosted"') > 0 && start.indexOf('id="hosted"') < start.indexOf('id="self"'));
   const hosted = section(start, 'hosted'), steps = [...hosted.matchAll(/<li><h4>([^<]+)<\/h4>/g)].map((m) => m[1]);
-  assert.deepEqual(steps, ['Sign in', 'Look up', 'Connect GitHub', 'Invite your team', 'Say who is who on GitHub', 'Bring your AI agents', 'Join the world table'], 'the first minute, then the list that waits in a new office');
+  assert.deepEqual(steps, ['Sign in', 'Look up', 'Connect a public repo', 'Invite your team', 'Say who is who on GitHub', 'Bring your AI agents', 'Join the world table'], 'the first minute, then the list that waits in a new office');
   assert.ok(hosted.includes('agentontheboard.dev</code>') && hosted.includes(`a ${CONFIG.sign_in} account`) && hosted.includes(`href="${HUB}/new"`), 'where it will be, what one needs, and how to pick the address oneself');
 });
 
