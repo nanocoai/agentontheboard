@@ -121,7 +121,7 @@ test('hosted offices are not open yet: "You host it" comes first, one sentence s
     assert.ok(!html.includes('Create your office'), `${f}: a button that leads nowhere`);
   }
   for (const f of r.files.filter((f) => /\.(?:html|txt|js|json)$/.test(f))) assert.ok(!r.text(f).includes(HUB), `${f} names the hub`);
-  assert.ok(!r.text('start/index.html').includes('id="hosted"'));
+  assert.ok(!r.text('start/index.html').includes('id="hosted"') && !r.files.some((f) => f.includes('parts/ways')), 'nor the film that shows both ways');
   assert.match(r.out, /"worlds_open" is false/);
 });
 
@@ -131,6 +131,7 @@ test('hosted offices are open: "We host it" comes first, its button is there thr
     const html = r.text(f), ways = [...html.matchAll(/<article class="way( is-first)?">\s*<h3>([^<]+)<\/h3>/g)].map((m) => [m[2], !!m[1]]);
     assert.deepEqual(ways, [['We host it', true], ['You host it', false]], f);
     assert.ok(!html.includes('open soon') && !/have an invite link\?/.test(html), f);
+    const film = html.indexOf('media/parts/ways.webm'); assert.ok(film > 0 && film < html.indexOf('<h3>We host it</h3>') && r.has('media/parts/ways-tall.mp4'), `${f}: the short film of both ways stands before them`);
   }
   assert.equal(['index.html', 'start/index.html'].reduce((sum, f) => sum + r.text(f).split(create).length - 1, 0), 3);
   assert.ok(words(r.text('index.html')).includes('We host it, or you do.'), 'the first sentence says so, too');

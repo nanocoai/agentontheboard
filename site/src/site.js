@@ -52,13 +52,13 @@
     });
   }
 
-  // A film that has an upright cut (data-tall: for which windows) plays that one there, as its still does. Nothing of a
-  // film loads before it plays (preload="none").
-  for (const v of document.querySelectorAll('video[data-tall]')) {
-    if (!window.matchMedia(v.dataset.tall).matches) continue;
+  // A film that has an upright cut (data-tall: for which windows) plays that one there, as its still does. Nothing of a film loads
+  // before it plays (preload="none"), so the other files are named only then: load() asks for them at once.
+  const upright = (v) => {
+    if (!v.dataset.tall || !window.matchMedia(v.dataset.tall).matches) return;
     for (const s of v.querySelectorAll('source')) s.src = s.getAttribute('src').replace(/(\.\w+)$/, '-tall$1');
     v.load();
-  }
+  };
 
   // Each film plays while a quarter of it is in view, and pauses when it leaves. It has a button of its own: paused with it, it stays
   // paused until the same button plays it again. With less motion (also when it is asked for while the page is open), or when the browser
@@ -69,7 +69,7 @@
   const shows = new Map(); // what each film's own button says now
   const hold = (v) => { held.add(v); v.pause(); shows.get(v)?.(); };
   const play = (v) => {
-    if (v.preload !== 'auto') v.preload = 'auto';
+    if (v.preload !== 'auto') { v.preload = 'auto'; upright(v); }
     // NotAllowedError: the browser will not play it by itself. A pause while it starts (AbortError: it left the
     // view, or its button paused it) is not that, and a source it cannot play leaves the still.
     v.play()?.catch((e) => { if (e && e.name === 'NotAllowedError') hold(v); });

@@ -1,3 +1,4 @@
-<div class="ways{{#if worlds_open}}{{else}} is-soon{{/if}}">
+{{#if worlds_open}}<figure class="show is-below both-ways">{{{film.ways}}}<figcaption>Both ways in 25 seconds. The real thing, without the waiting.</figcaption></figure>
+{{/if}}<div class="ways{{#if worlds_open}}{{else}} is-soon{{/if}}">
 {{#if worlds_open}}{{> way-hosted}}{{> way-self}}{{else}}{{> way-self}}{{> way-hosted}}{{/if}}
 </div>
