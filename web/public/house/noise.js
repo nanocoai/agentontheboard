@@ -22,7 +22,7 @@ export class Noise extends Office {
     this.bar++
   }
   run(dt) {
-    if (!this.on || !this.from) return; const { s } = this, { game, launch, eye, house } = s, { me } = game, t = this.now, film = !!launch.film, inside = game.mode === 'me' && !film, f = eye.floor, roof = inside && f >= house.n, evening = document.body.dataset.hour === 'evening', set = (p, v, slow = 0.25) => p.setTargetAtTime(v, t, slow), near = inside ? 0.35 + 0.65 * eye.in : 0
+    if (!this.on || this.from === undefined) return; const { s } = this, { game, launch, eye, house } = s, { me } = game, t = this.now, film = !!launch.film, inside = game.mode === 'me' && !film, f = eye.floor, roof = inside && f >= house.n, evening = document.body.dataset.hour === 'evening', set = (p, v, slow = 0.25) => p.setTargetAtTime(v, t, slow), near = inside ? 0.35 + 0.65 * eye.in : 0
     // the piano: twelve to sixteen bars, then a long rest. Never while the crane is there
     set(this.dull.frequency, inside && !roof ? 1900 : 2900, 0.6); if (film) this.next = max(this.next, t + 6); else { if (this.next < t - 1) this.next = t + 0.2; while (this.next < t + 0.4) { this.play_(this.next); this.next += BAR; if (++this.played >= 12 + floor(random() * 2) * 4) { this.played = 0; this.bar = 0; this.next += 24 + random() * 26 } } }
     // the lift, for whoever looks at it

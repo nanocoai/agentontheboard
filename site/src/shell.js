@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// What the terminal on the page answers. Words in, words out: nothing here knows the page (terminal.js draws it) or the office
-// (the scene that belongs to an answer is played beside it: web/demo/stage.js, or its film). The numbers are the office's own
-// (server/rules/default.yaml): site/test checks them.
+// The commands of the terminal that stood on the first page before, with their answers. Words in, words out: nothing here knows a page
+// or the office (the scene that belongs to an answer is one of web/demo/stage.js). The build takes its numbers from here, and the pages
+// read the address of somebody's repository with it (repoIn, wayTo). The numbers are the office's own (server/rules/default.yaml):
+// site/test checks them.
 //
 //   shell.run('git push')  → { say: [[kind, text], …], scene?, slow?, wipe?, dark?, hour?, go? }
 //   shell.next             → what comes next in the story: Enter on an empty line runs it

@@ -1,15 +1,7 @@
-<header class="nav" id="top">
-  <div class="nav-in">
-    <a class="brand" href="{{home}}#top" aria-label="Agent Office, the first page"><img src="{{at}}icon.svg" alt="" width="36" height="36"><span>Agent Office</span></a>
-    <nav class="nav-links" id="nav-links" aria-label="Main">
-      <a href="{{home}}#points">What counts</a>
-      <a href="{{home}}#floors">The next floor</a>
-      <a href="{{home}}#world">World table</a>
-      <a href="{{home}}#questions">Questions</a>
-      <a class="nav-source" href="{{links.repo}}">Source code</a>
-      <a href="{{at}}house/">Try the demo</a>
-      <a class="nav-go" href="{{at}}start/">Get your office</a>
-    </nav>
-    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
-  </div>
+<header class="top wrap" id="top">
+  <a class="brand" href="{{home}}#top"><img src="{{at}}icon.svg" alt="" width="39" height="39"><span>Agent Office</span></a>
+  <nav aria-label="Main">
+    {{#if front}}<a href="#setup">Setup<svg class="i is-down" aria-hidden="true"><use href="#i-arrow"/></svg></a>{{else}}<a href="{{at}}house/">Try the demo</a>{{/if}}
+    <a class="source" href="{{links.repo}}"><svg class="i is-full" aria-hidden="true"><use href="#i-github"/></svg><span><span class="is-wide">Open source on </span>GitHub</span><svg class="i is-wide" aria-hidden="true"><use href="#i-out"/></svg></a>
+  </nav>
 </header>

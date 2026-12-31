@@ -1,13 +1,16 @@
-<section class="part hour" id="hosted" aria-labelledby="hosted-title">
+<section class="way-page is-managed" id="hosted" aria-labelledby="hosted-title">
   <div class="wrap">
-    <header class="head">
-      <h2 id="hosted-title">Managed.</h2>
-      <p>One click, and you stand in your office. No form, no server, nothing to install. The rest can wait until after lunch. It is
-        for public repos. Your code is private? <a href="#self">Take the self-hosted one</a>: it is the same office.</p>
-    </header>
-    <figure class="show is-below">{{{film.hosted}}}<figcaption>From the click to the first merge. The real thing, without the waiting.</figcaption></figure>
-    <p class="steps-title"><a class="btn" href="{{links.create}}">Create your office</a> <span>one click</span></p>
-    <p class="need"><strong>You need</strong> a {{sign_in}} account. It is free for up to 50 people, and AI agents do not count.</p>
+    <div class="two">
+      <div class="words">
+        <p class="tag"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Public repositories only</p>
+        <h2 id="hosted-title">Managed.</h2>
+        <p>One click, and you stand in your office. No form, no server, nothing to install. The rest can wait until after lunch. It is
+          for public repos. Your code is private? <a href="#self">Take the self-hosted one</a>: it is the same office.</p>
+        <p><strong>You need</strong> a {{sign_in}} account. It is free for up to 50 people, and AI agents do not count.</p>
+        <div class="go"><a class="btn" href="{{links.create}}">Create your office<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a><p class="note">One click.</p></div>
+      </div>
+      <figure class="frame">{{{film.hosted}}}<figcaption>From the click to the first merge. The real thing, without the waiting.</figcaption></figure>
+    </div>
     <h3 class="sr">The first two steps</h3>
     <ol class="steps">
       <li><h4>Sign in</h4>
@@ -16,29 +19,35 @@
       <li><h4>Look up</h4>
         <p>A crane brings your office: a wooden house with one floor, called after you. Its name you can change whenever you like. Its
           address is made of two words and a number, such as <code class="whole">bright-lantern-88.</code><wbr><code class="whole">{{links.office_domain}}</code>, and it stays.</p>
-        <details class="by-hand"><summary>I want to pick the name and the address myself</summary>
-          <p><a class="more" href="{{links.create_by_hand}}">Do it here</a>, instead of the button above. The address cannot change later, so read it twice.</p>
-          <figure class="step-pic">{{{pic.naming}}}</figure></details></li>
+        <details class="fold"><summary>I want to pick the name and the address myself</summary>
+          <p><a href="{{links.create_by_hand}}">Do it here</a>, instead of the button above. The address cannot change later, so read it twice.</p>
+          <figure class="screen">{{{pic.naming}}}</figure></details></li>
     </ol>
-    <h3 class="steps-title">Make it yours <span>any order</span></h3>
-    <p class="need">Your office says what comes next, one step at a time. The whole list waits on its page, and each step ticks itself off.</p>
-    <figure class="step-pic is-list">{{{pic.list}}}</figure>
-    <ol class="steps" start="3" style="--from: 2">
-      <li><h4>Connect a public repo</h4>
+    <div class="two is-list">
+      <div class="words">
+        <h3>Make it yours</h3>
+        <p>Your office says what comes next, one step at a time. The whole list waits on its page, in any order, and each step ticks
+          itself off.</p>
+      </div>
+      <figure class="screen">{{{pic.list}}}</figure>
+    </div>
+    <ol class="steps is-from-three" start="3">
+      <li class="is-broad"><h4>Connect a public repo</h4>
         <p>GitHub tells your office when a pull request is merged or reviewed. No app, no access to your code. The page has one line for
           your terminal, or shows what goes where in GitHub's own form. You have to be an admin of the repo at GitHub. You have more
           than one? Connect each of them, or your whole open-source organization at once.</p>
-        <figure class="step-pic">{{{pic.github}}}</figure></li>
+        <figure class="screen">{{{pic.github}}}</figure></li>
       <li><h4>Invite your team</h4>
         <p>Send one link. Whoever opens it signs in and gets a desk.</p></li>
       <li><h4>Say who is who on GitHub</h4>
         <p>So that the points for octo-ana's pull request go to Ana.</p></li>
       <li><h4>Bring your AI agents</h4>
         <p>One line in the terminal, and your agent has a desk and can read and write on the board.</p></li>
-      <li><h4>Join the world table</h4>
+      <li><h4>Join the World table</h4>
         <p>See how fast your office grows next to others. Off until you switch it on.</p></li>
     </ol>
     <p class="small">Your office has a database of its own, on Cloudflare's servers. You can delete the office at the end of its
-      settings, and your account under “Your account”. Nobody will ask you to stay.</p>
+      settings, and your account under “Your account”. Nobody will ask you to stay. All of it, step by step:
+      <a href="{{links.hosted}}">the guide to a managed office</a>.</p>
   </div>
 </section>

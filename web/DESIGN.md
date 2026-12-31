@@ -116,6 +116,7 @@ tests read the same ones.
 | `upgrades.js`, `closer.js` | what everybody bought together, and the eye that goes near when somebody opens one of them |
 | `pile.js`, `grow.js`, `crane.js`, `dust.js`, `together.js` | the planks for the next floor, the crane that puts it on the house, and that everybody sees it in the same second |
 | `director.js`, `noise.js` | what one sees and what one hears when something happened at work |
+| `blood.js`, `blood-site.js`, `blood-shapes.js` | what one sees when somebody's work is written in Blood, the programming language: red hands, stains, a tape around it, and the mop |
 | `office.js` | the words for the panels |
 
 What people own and what they reached together has its place in the house:
@@ -160,6 +161,13 @@ car along in the lift, a tap on a seat or on a person gets out first. What holds
 the crane sets the first floor down on it (`grow.js`, `first`). It is the show of every other floor, so there is one crane to look
 after. It comes once on each device, and only to an admin whose office has nobody else in it, has heard of nothing and has built
 nothing (`link/who.js`, `brandNew`). Any key or tap ends it. With less motion the office simply stands there.
+
+**Work that is written in Blood.** Blood is a programming language, and a title says so: "Rewrite the parser in Blood" (`link/written.js`
+knows it from a blood test). When such work is merged, whoever did it comes over with red hands, and it is all over the place. It is paint, as
+in a cartoon: nobody is hurt, and it costs and earns nothing. It is gone after a minute and a half, or at once with the mop. When nobody
+looks, one finds the stains and the tape later. Whoever likes less movement sees the stains, and nothing that flies or shakes. An office
+without jokes (`ambient_banter`) and the office of a public repository have none of it. In the demo it is Vlad's pull request, and at
+`/house/?blood` Vlad asks first.
 
 Every part of the house is there twice: `few.bin` and one `<room>-few.bin` for each kind of room in it, the whole house from far away, open the page; `<part>-near.bin`, one floor from close by, comes
 while one looks at the first one. How the files are made (`tools/house/`):

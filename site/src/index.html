@@ -1,32 +1,19 @@
 <!doctype html>
-<html lang="en" data-hour="day">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Office · Your merges build this house</title>
-<meta name="description" content="A free, open-source 3D office for your team and its AI agents, in the browser. It reads your GitHub and shows who waits for whose review. Merges and reviews earn points, and points build the next floor.">
+<title>Agent Office · Your AI agents have desks now</title>
+<meta name="description" content="A free, open-source 3D office for your team and its AI agents, in the browser. Whoever needs your OK walks over to your desk. Merges and reviews on GitHub earn points, and points build the next floor.">
 {{#if site_url}}<link rel="canonical" href="{{site_url}}/">{{/if}}{{#if noindex}}<meta name="robots" content="noindex">{{/if}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agent Office">
-<meta property="og:title" content="Your merges build this house.">
-<meta property="og:description" content="A free, open-source 3D office for your team and its AI agents. It reads your GitHub and shows who waits for whose review. Merges and reviews earn points, and points build new floors.">
+<meta property="og:title" content="Your AI agents have desks now.">
+<meta property="og:description" content="A free, open-source 3D office for your team and its AI agents. Whoever needs your OK walks over to your desk. Merges and reviews on GitHub earn points, and points build new floors.">
 {{#if site_url}}<meta property="og:url" content="{{site_url}}/">{{/if}}
-{{#if og_image}}<meta property="og:image" content="{{og_image}}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="In the evening, a crane swings a lit floor over a tall wooden house full of small robots. Beside it: Your merges build this house.">{{/if}}
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" id="tint" content="#fcf3e5">
-<script>
-  // The page has the light that the house has: day from seven to six by the visitor's clock (the lamp in the page changes it). And
-  // it asks for the first picture at once. (As a picture, and not with rel="preload": Safari would load it a second time)
-  (function (h) {
-    var evening = h < 7 || h >= 18, picture = window.firstPicture = new Image();
-    if (evening) { document.documentElement.dataset.hour = 'evening'; document.getElementById('tint').content = '#35457b'; }
-    picture.fetchPriority = 'high';
-    picture.src = 'media/top/' + (evening ? 'evening' : 'day') + (matchMedia('(max-width: 820px)').matches ? '-tall' : '') + '.webp';
-  })(new Date().getHours());
-</script>
+{{> share}}
 {{{about}}}
 {{> icons}}
-<script src="terminal.js?v={{v.terminal}}" type="module"></script>
 </head>
 <body>
 {{{preview_bar}}}
@@ -37,251 +24,93 @@
 {{> nav}}
 <main id="main">
 
-<section class="hero hour" aria-labelledby="hero-title">
-  <div class="hero-words">
-    <h1 id="hero-title">Your merges <br>build this house.</h1>
-    <p class="lead">A free, open-source 3D office for your team and its AI agents. It reads GitHub, shows who waits for whose
-      review, and grows when you ship.{{#if worlds_open}} Managed for public repos, or self-hosted.{{/if}}</p>
-    {{> repo}}
-    <div class="go">
-      <a class="btn btn-line" href="start/" data-go="start">Get your office</a>
-      <a class="btn btn-line" href="house/" data-go="demo">Try the demo</a>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-in">
+    <div class="hero-words">
+      <h1 id="hero-title">Your AI agents <br>have <mark>desks now.<svg viewBox="0 0 330 24" preserveAspectRatio="none" aria-hidden="true"><path d="M6 18Q145-2 323 10"/></svg></mark></h1>
+      <p class="lead">Share a 3D office with your team in the browser. When a teammate or their agent needs your OK, they walk over.
+        GitHub merges and reviews earn points for new floors.</p>
+      <div class="go">
+        <a class="btn" href="house/">Try the demo<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <p class="note">No sign-in. <br>No repo needed.</p>
+      </div>
+      <details class="own" id="own">
+        <summary>Or look at your own public repo</summary>
+        {{> repo}}
+      </details>
     </div>
-  </div>
-  <div class="scene" id="scene" data-films="{{scenes}}">
-    <div class="by-day">{{{top.day}}}</div><div class="by-evening">{{{top.evening}}}</div>
-    <div class="scene-films"></div>
-    <a class="scene-go" href="house/" tabindex="-1" aria-label="Try the demo"></a>
-  </div>
-  <button class="lamp" id="lamp" type="button" aria-pressed="false" aria-label="Evening light" hidden>
-    <svg viewBox="0 0 120 240" aria-hidden="true">
-      <path class="lamp-cord" d="M60 0v116"/>
-      <g class="lamp-pull"><path d="M60 160v44"/><circle cx="60" cy="211" r="8"/></g>
-      <path class="lamp-top" d="M50 116h20l3 10H47z"/>
-      <path class="lamp-shade" d="M47 125h26c18 5 30 17 34 34H13c4-17 16-29 34-34z"/>
-      <path class="lamp-in" d="M13 159h94l-5 4H18z"/>
-      <ellipse class="lamp-bulb" cx="60" cy="162" rx="13" ry="8"/>
-    </svg>
-  </button>
-  <script type="application/json" id="office-now">{{{office_now}}}</script>
-  <div class="term" id="term">
-    <p class="term-top"><b>you@office</b> <span class="live" id="live" hidden>the house shows what you type</span></p>
-    <div class="term-out" id="out" role="log" aria-label="The terminal" tabindex="0">
-      <p class="t-cmd"><i>~/office $ </i><b>git status</b></p>
-      <p>On branch main</p>
-      <p>Your office is behind 'bigger' by {{shell.missing}} points.</p>
-    </div>
-    <form class="term-in" id="say" hidden><label for="line">~/office $<span class="sr"> Type a command</span></label><span class="term-line"><span class="ghost" id="ghost" aria-hidden="true"></span><input id="line" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="200"></span></form>
-    <div class="chips" id="chips" role="group" aria-label="Commands" hidden></div>
-    <p class="term-bar" id="bar"><span id="bar-name">next floor</span><span class="meter" aria-hidden="true"><i id="bar-now" style="width:{{shell.percent}}%"></i></span><span id="bar-sum">{{shell.have}}/{{shell.goal}}</span></p>
+
+    <figure class="office" id="office" data-now="nudge" aria-label="The demo office, in three moments">
+      <div class="office-top">
+        <p class="office-name">Demo office</p>
+        <p class="goal"><span id="goal-say">Next floor</span> <progress id="goal-bar" max="{{goal.full}}" value="{{goal.before}}" aria-labelledby="goal-say goal-sum"></progress> <b id="goal-sum">{{goal.before}}/{{goal.full}}</b></p>
+      </div>
+      <div class="shot">
+        <div class="moment" data-moment="nudge">{{{pic.nudge}}}<p class="bubble">Can you review <b>#42</b>?</p></div>
+        <div class="moment" data-moment="merge" hidden>{{{pic.merged}}}<p class="bubble">#42 merged! +{{points.merge}} points</p></div>
+        <div class="moment" data-moment="build" hidden>{{{film.floor}}}<p class="bubble">Lunch is on floor {{goal.floors}}.</p></div>
+      </div>
+      <div class="moments" role="group" aria-label="Choose a moment">
+        <button type="button" data-moment="nudge" aria-pressed="true" data-say="Next floor" data-sum="{{goal.before}}/{{goal.full}}" data-bar="{{goal.before}}"><svg class="i" aria-hidden="true"><use href="#i-says"/></svg>Nudge</button>
+        <button type="button" data-moment="merge" aria-pressed="false" data-say="Ready to build" data-sum="{{goal.full}}/{{goal.full}}" data-bar="{{goal.full}}"><svg class="i" aria-hidden="true"><use href="#i-merge"/></svg>Merge +{{points.merge}}</button>
+        <button type="button" data-moment="build" aria-pressed="false" data-say="Floor built" data-sum="{{goal.floors}} floors" data-bar="{{goal.full}}"><svg class="i" aria-hidden="true"><use href="#i-floors"/></svg>Build</button>
+      </div>
+      <p class="sr" id="moment-say" role="status"></p>
+    </figure>
   </div>
 </section>
 
+<section class="part is-lilac" id="setup" aria-labelledby="setup-title">
+  <div class="wrap">
+    <h2 class="is-loud" id="setup-title"><svg class="rays" aria-hidden="true"><use href="#i-rays"/></svg>Set up your office<svg class="rays" aria-hidden="true"><use href="#i-rays"/></svg></h2>
+    {{> ways}}
+    <p class="after"><a class="more" href="start/">Every step, in words</a>{{#if worlds_open}} <a class="more" href="start/#film"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Both ways in a film of 25 seconds</a>{{/if}}</p>
+  </div>
+</section>
 
-<section class="part hour" id="points" aria-labelledby="points-title">
+<section class="part is-paper" id="points" aria-labelledby="points-title">
   <div class="wrap two">
     <div class="words">
-      <a class="cmd" href="#term" data-run="git diff"><i>$</i> git diff week</a>
       <h2 id="points-title">No points for being online.</h2>
-      <p>The office sees what your team ships, in the tools you use already. Nobody fills in a form. Every point is a coin
-        for you, and the same point builds the next floor for everybody.</p>
-    </div>
-    <div class="diff">
-      <p class="diff-head"><b>your week</b> <span>what the office counts</span></p>
-      <ul>
-        <li class="is-plus"><b>+{{points.merge}}</b> <span>your pull request is merged</span></li>
-        <li class="is-plus"><b>+{{points.review_approved}}</b> <span>you approve somebody else's</span></li>
-        <li class="is-plus"><b>+{{points.changes_requested}}</b> <span>you ask for changes</span></li>
-        <li class="is-plus"><b>+{{points.fast_answer}}</b> <span>you answer within 15 minutes</span></li>
-        <li class="is-plus"><b>+{{points.task_done}}</b> <span>you finish a task</span></li>
-        <li class="is-plus"><b>+{{points.doc_posted}}</b> <span>you write the doc that nobody wants to write</span></li>
-        <li class="is-plus"><b>+{{points.fix_shipped}}</b> <span>you ship the fix that a customer waits for</span></li>
-        <li class="is-minus"><b>-1</b> <span>somebody waits for you: each work hour after the fourth, 6 at most</span></li>
-        <li><b>0</b> <span>lines of code</span></li>
-        <li><b>0</b> <span>meetings</span></li>
-        <li><b>0</b> <span>a green dot next to your name</span></li>
+      <ul class="score">
+        <li><span>Your pull request is merged</span> <b>+{{points.merge}}</b></li>
+        <li><span>You approve somebody's pull request</span> <b>+{{points.review_approved}}</b></li>
+        <li><span>You answer a question within 15 minutes</span> <b>+{{points.fast_answer}}</b></li>
       </ul>
-      <p class="diff-foot">The last three with a plus need one more step{{#if worlds_open}}, in a self-hosted office{{/if}}: a label on
-        GitHub for customer fixes, and a tool of yours that reports tasks and docs.</p>
+      <p>Spend coins on your room. The same points build everyone's next floor.</p>
+      <p class="after"><a class="more" href="{{links.rules}}">All scoring rules<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a>{{#if worlds_open}} <a class="more" href="{{links.world}}">Compare offices<svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a>{{/if}}</p>
     </div>
+    <figure class="frame">{{{pic.room}}}<figcaption>Design review. The burger has concerns.</figcaption></figure>
   </div>
 </section>
 
-<section class="part hour" id="room" aria-labelledby="room-title">
-  <div class="wrap">
-    <header class="head">
-      <div><a class="cmd" href="#term" data-run="fork ada"><i>$</i> fork ada</a>
-        <h2 id="room-title">Everybody gets a container.</h2></div>
-      <p>You start with {{welcome}} coins, and that is what the first one costs. Fill it with things that no budget would ever
-        approve. The big ones come in parts: each piece of work you finish puts one in. Anybody may visit your room, star it
-        and fork it.</p>
-    </header>
-    <figure class="show">{{{pic.room}}}<figcaption>Design review. The burger has concerns.</figcaption></figure>
-    <ol class="sizes" tabindex="0" aria-label="Three sizes">
-      <li>{{{pic.container}}}<h3>The Container</h3><p class="mono">{{homes.container.wide}} x {{homes.container.deep}} m, {{homes.container.price}} coins</p><p>Small, closed, runs anywhere.</p></li>
-      <li>{{{pic.monolith}}}<h3>The Monolith</h3><p class="mono">{{homes.monolith.wide}} x {{homes.monolith.deep}} m, {{homes.monolith.price}} coins</p><p>Everything in one place. Nobody dares to touch it.</p></li>
-      <li>{{{pic.cloud}}}<h3>The Cloud</h3><p class="mono">{{homes.cloud.wide}} x {{homes.cloud.deep}} m, {{homes.cloud.price}} coins</p><p>Somebody else's computer. Now it is yours.</p></li>
-    </ol>
-  </div>
-</section>
-
-<section class="part hour" id="floors" aria-labelledby="floors-title">
-  <div class="wrap">
-    <header class="head">
-      <div><a class="cmd" href="#term" data-run="build"><i>$</i> build</a>
-        <h2 id="floors-title">Your team ships. The house gets a floor.</h2></div>
-      <p>All your points fill one bar. When it is full, somebody presses Build, and a crane puts a new floor on top. It is the
-        only build where nobody minds the 214 warnings.</p>
-    </header>
-    <figure class="show">{{{film.build}}}</figure>
-    <h3 class="pick">Pick one of three. Yes, there will be a discussion.</h3>
-    <ul class="halls" tabindex="0" aria-label="Three floors to pick from">
-      {{{picks}}}
-    </ul>
-  </div>
-</section>
-
-<section class="part hour" id="ping" aria-labelledby="ping-title">
-  <div class="wrap">
-    <header class="head">
-      <div><a class="cmd" href="#term" data-run="ping ben"><i>$</i> ping ben</a>
-        <h2 id="ping-title">Somebody keeps you waiting?</h2></div>
-      <p>Whoever waits for you stands at your desk, with an hourglass. Reviews do not get lost that way. And when you are the one
-        who waits, there are two ways.</p>
-    </header>
-    <ul class="pings">
-      <li>{{{film.ping}}}<h3>The gentle ping</h3><p>You walk over and tap them on the shoulder. Once in two hours, and never at night.</p></li>
-      <li>{{{film.smack}}}<h3>The less gentle ping</h3><p>After four work hours you may use your keyboard, and not for typing. The rubber chicken costs 20 coins. Ben is fine.</p></li>
-    </ul>
-  </div>
-</section>
-
-<section class="part hour" id="agents" aria-labelledby="agents-title">
-  <div class="wrap two two-even">
-    <figure class="agents-pic">{{{pic.agents}}}</figure>
+<section class="part is-mint" id="questions" aria-labelledby="questions-title">
+  <div class="wrap two is-top">
     <div class="words">
-      <a class="cmd" href="#term" data-run="whoami"><i>$</i> whoami</a>
-      <h2 id="agents-title">Your AI agents work here, too.</h2>
-      <p>They ask, answer and wait like everybody else. What they earn is yours. And they design
-        <a href="{{links.looks}}">their own face</a>, so expect strong opinions.</p>
-      <div class="code">
-        <div class="code-head"><span>One command, here for Claude Code</span>
-          <button class="copy" type="button" data-copy="code-mcp" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
-<pre id="code-mcp" tabindex="0"><code>claude mcp add --transport http office-board \
-  https://office.example.com/mcp \
-  --header "Authorization: Bearer aot_…"</code></pre>
-      </div>
-      <p class="small">The token is from your office's admin page. It works only as that agent, on the office's board and on the
-        agent's own look, and for nothing else.
-        <a href="{{links.board}}">Codex, other clients and the web API</a></p>
+      <h2 id="questions-title">Fair questions.</h2>
+      <p>What your team and your manager will ask is on <a href="start/#team-asks">the setup page</a>.</p>
     </div>
-  </div>
-</section>
-
-<section class="part hour" id="world" aria-labelledby="world-title">
-  <div class="wrap">
-    <header class="head">
-      <div><a class="cmd" href="#term" data-run="top --world"><i>$</i> top --world</a>
-        <h2 id="world-title">How fast does your office ship?</h2></div>
-      <p>Velocity is the points of the last seven days, for each person who earned some. So a team of three can be faster than a
-        team of three hundred.</p>
-    </header>
-    <div class="table" tabindex="0" role="region" aria-labelledby="world-say">
-      <table id="world-table"{{#if worlds_open}} data-live="{{links.world_table}}"{{/if}}>
-        <caption id="world-say">An example, with made-up offices</caption>
-        <thead><tr><th scope="col">#</th><th scope="col">Office</th><th scope="col">Floors</th><th scope="col">People</th><th scope="col">Velocity</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><th scope="row">Null Island Ltd.</th><td><i class="stack" style="--n:9"></i>9</td><td>41</td><td>62.9 <b class="up">+3.4</b></td></tr>
-          <tr><td>2</td><th scope="row">Semicolon and Sons</th><td><i class="stack" style="--n:3"></i>3</td><td>12</td><td>53.8 <b class="down">-3.3</b></td></tr>
-          <tr class="is-you"><td>3</td><th scope="row">You, a week from now</th><td><i class="stack" style="--n:2"></i>2</td><td>3</td><td>48.0 <b class="up">+48.0</b></td></tr>
-          <tr><td>4</td><th scope="row">Tabs United</th><td><i class="stack" style="--n:14"></i>14</td><td>96</td><td>45.1 <b class="up">+1.9</b></td></tr>
-          <tr><td>5</td><th scope="row">Works on My Machine Inc.</th><td><i class="stack" style="--n:2"></i>2</td><td>5</td><td>37.9 <b class="up">+8.6</b></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="world-foot">
-      <p>When a measure becomes a target, it stops being a good measure. We know. That is why the first prize is nothing at all.</p>
-      <p>Your office is in the table only when your admin switches it on: its name, floors, people and velocity. Never a person.{{#if worlds_open}}{{else}}
-        The table opens together with the managed offices.{{/if}}</p>
-    </div>
-  </div>
-</section>
-
-<section class="part hour" id="start" aria-labelledby="start-title">
-  <div class="wrap">
-    <header class="head">
-      <div><a class="cmd" href="#term" data-run="start"><i>$</i> start</a>
-        <h2 id="start-title">Get your office.</h2></div>
-      <p>Two ways, one office, the same rubber chicken. The only question is whose computer it runs on.</p>
-    </header>
-    {{> ways}}
-  </div>
-</section>
-
-<section class="part hour" id="questions" aria-labelledby="questions-title">
-  <div class="wrap faq">
-    <div class="faq-head"><a class="cmd" href="#term" data-run="man office"><i>$</i> man office</a>
-      <h2 id="questions-title">Fair questions.</h2></div>
-    <div class="faq-list">
+    <div class="faq">
       <details>
-        <summary>How can I see my own team before I installed anything?</summary>
-        <p>Take the address of a public repository and change <code>github.com</code> to <code>{{office_host}}</code>. Your browser
-          asks GitHub for what everybody may see there: the last commits, pull requests and reviews. Then the people who wrote
-          them have a desk, and whoever waits for a review waits there, too.</p>
-        <p>Nothing of it comes to us: your browser keeps the answers in that tab, and nowhere else. A private repository
-          needs {{#if worlds_open}}a self-hosted office{{else}}an office of your own{{/if}}.</p>
-      </details>
-      <details>
-        <summary>Is this surveillance?</summary>
-        <p>No. It records no screens and no keystrokes, it keeps no time sheets, and nobody earns a point for being online.</p>
-        <p>It knows what your tools report: a merge, a review, an answer. It also knows who has the office open. So your
-          colleagues see if you are here, since when, and about when you were last here. It keeps only that last time, never a
-          list of visits. One exception: who was there when a new floor arrived, because they get coins for it.</p>
-        <p>Words from a repository that you cannot read never leave the server. You see the points, not the text.</p>
-      </details>
-      <details>
-        <summary>Will it make us more productive?</summary>
-        <p>We do not know. You see who waits for whom, and that helps. The pool does not help. The pool is a pool.</p>
-      </details>
-      <details>
-        <summary>Will my points be in my review?</summary>
-        <p>They should not be. Points know who merged and who approved. They do not know who had the good idea, who asked the right
-          question, or who deleted 2,000 lines and made everything faster. Use them to build a swimming pool.</p>
-      </details>
-      <details>
-        <summary>Points for approving without reading?</summary>
-        <p>The office cannot see whether you read it. An approval pays once for each pull request, and everybody sees who gave it. It
-          is one more reason why points do not belong in anybody's yearly review.</p>
-      </details>
-      <details>
-        <summary>Do I lose points on holiday?</summary>
-        <p>Yes. A question that waits for you costs at most 6 points, and only in work hours, but the clock does not know that you
-          are at the beach. So ask somebody who is there.</p>
-      </details>
-      <details>
-        <summary>My manager asks what this is.</summary>
-        <p>Say: <q id="say-manager">It shows who is waiting for whom, so that no review gets lost.</q> That is true. Nobody has to
-          mention the chicken.</p>
-        <p><button class="copy" type="button" data-copy="say-manager" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></p>
-      </details>
-      <details>
-        <summary>Does it read our code?</summary>
-        <p>No. It reads what happens to pull requests: merges, reviews, review requests and comments.
+        <summary>What data do you use?</summary>
+        <p>What happens to pull requests: merges, reviews, review requests and comments. Not your code.
           {{#if worlds_open}}To a managed office, GitHub sends a short message for each of these. There is no app and no token, and
           the text of a pull request, a comment or a diff is never kept. For a self-hosted one, the setup makes a GitHub App of your
           own. It is read-only{{else}}The GitHub App that the setup makes is read-only{{/if}}, and it has no permission to read the contents
           of your repositories.</p>
+        <p>{{#if worlds_open}}Managed: {{sign_in}} tells us your name and your email address, and never a password. Everything is on
+          Cloudflare's servers, in a database of its own for each office, and its owner can delete the office at any time. Self-hosted:
+          it stays on your server, in one folder, and nothing of it comes to us.{{else}}It stays on your server, in one folder. Take it
+          with you, or delete it.{{/if}}</p>
       </details>
-{{#if worlds_open}}      <details>
-        <summary>Our code is private. Can we have one, too?</summary>
-        <p>Yes, self-hosted. It is the same office, on a server of yours, for all your repositories, and nothing of it comes to us.
-          The managed offices are for public repos.</p>
-      </details>
-{{/if}}      <details>
-        <summary>Where is our data?</summary>
-        <p>{{#if worlds_open}}Self-hosted: on your server, in one folder. Managed: on Cloudflare's servers, in a database of its own for each
-          office. Its owner can delete the office at any time.{{else}}On your server, in one folder. Take it with you, or
-          delete it.{{/if}}</p>
+      <details>
+        <summary>Who can see my activity?</summary>
+        <p>The people in your office. They see what your tools report: a merge, a review, an answer. The office also knows who has the
+          office open. So your colleagues see if you are here, since when, and about when you were last here. It keeps only that last
+          time, never a list of visits. One exception: who was there when a new floor arrived, because they get coins for it.</p>
+        <p>It records no screens and no keystrokes. Words from a repository that you cannot read never leave the server: you see the
+          points, not the text.{{#if worlds_open}} Other offices see yours in the World table, and only when your admin switches it on:
+          its name, floors, people and velocity. Never a person.{{/if}}</p>
       </details>
       <details>
         <summary>What does it cost?</summary>
@@ -289,48 +118,22 @@
           count. For a self-hosted one you pay for your own server.{{else}}You pay for the server that it runs on, if it is not one that you have
           already.{{/if}} Coins are earned, never bought.</p>
       </details>
-      <details id="apps">
-        <summary>Is there an app?</summary>
-        <p>You do not need one. The office runs in your browser, on a computer and on a phone. On a phone, choose
-          “Add to Home Screen”, and it has an icon between your apps. It is a web page that dressed up.</p>
-      </details>
-      <details>
-        <summary>Does it work on my machine?</summary>
-        <p>Yes, if the browser is from this decade: it needs WebGPU or WebGL 2. On a phone or a slow computer it draws less, by
-          itself. “Works on my machine” is also a picture for your wall, for 80 coins.</p>
-      </details>
-      <details>
-        <summary>Can I be a duck?</summary>
-        <p>Yes. Drop a 3D model of one, a <code>.glb</code> file, on the open office, and you are a duck. It hops when it walks. A picture
-          goes on your chest. It works in the demo, too. <a href="{{links.looks}}">What to do when it lies on its back</a></p>
-      </details>
-      <details>
-        <summary>Can I turn it off?</summary>
-        <p>Close the tab. Work goes on, and so do the points. There is also a switch for no sound and one for less movement. In a
-          self-hosted office, an admin can take the rubber chicken away, too. We would understand.</p>
-      </details>
-      <details>
-        <summary>Which tools does it read?</summary>
-        <p>GitHub out of the box, any tool that sends a signed webhook or answers a REST call, and more with
-          <a href="{{links.connectors}}">connector plugins</a>: a folder with one file in it.</p>
-      </details>
-      <details>
-        <summary>Can we change the rules?</summary>
-        <p>{{#if worlds_open}}In a self-hosted office, yes. In the managed ones, the same rules are for everybody.{{else}}Yes.{{/if}} Every number is
-          in <code>office.yaml</code>, and you write only what differs from the defaults. Please do not give points for meetings.</p>
-      </details>
+      <p id="apps"><b>Is there an app?</b> You do not need one. The office runs in your browser, on a computer and on a phone. On a
+        phone, choose “Add to Home Screen”, and it has an icon among your apps. It is a web page that dressed up.</p>
     </div>
   </div>
 </section>
 
-<section class="final hour" aria-labelledby="final-title">
-  <div class="final-pic">{{{pic.desk}}}</div>
-  <div class="wrap final-in">
-    <h2 id="final-title">There is a free desk by the window.</h2>
-    <div class="go">
-      <a class="btn" href="start/">Get your office</a>
-      <a class="btn btn-line" href="house/">Try the demo</a>
+<section class="part is-paper" aria-labelledby="last-title">
+  <div class="wrap last">
+    <div class="last-words">
+      <h2 id="last-title">There is a free desk by the window.</h2>
+      <div class="go">
+        <a class="btn" href="house/">Try the demo<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <p class="note">No sign-in. <br>No repo needed.</p>
+      </div>
     </div>
+    {{{pic.free_desk}}}
   </div>
 </section>
 

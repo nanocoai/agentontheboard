@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // All pictures and films of the page and of the README, taken from the demo itself, with one command (from anywhere):
-//   PW=<folder of playwright-core> node site/tools/pictures.mjs                  everything (about half an hour on a quiet computer)
-//   PW=… node site/tools/pictures.mjs top scenes/push build                      only these: groups, or one by one (--list says which there are)
-//   PW=… node site/tools/pictures.mjs --draft build ping                         a sheet of pictures instead: nothing of the page changes
+//   PW=<folder of playwright-core> node site/tools/pictures.mjs                  everything that the pages, the README and the link previews show
+//   PW=… node site/tools/pictures.mjs front scenes/push                          only these: groups, or one by one (--list says which there are)
+//   PW=… node site/tools/pictures.mjs --draft front/build ping                   a sheet of pictures instead: nothing of the page changes
 //   (--with='{"at":7}' tries other numbers in a draft, --as=<name> gives its sheet a name of its own)
 // Needs Chrome of Playwright, ffmpeg (with libsvtav1 and libx264) and cwebp. The pictures of a film wait in $TMPDIR and go away again.
 // What happens in each shot is in shots.js beside this file. Who sits where, the floors, the faces: whatever the demo has at that moment.
@@ -22,46 +22,51 @@ const args = process.argv.slice(2), draft = args.includes('--draft'), names = ar
 // ---- what there is. [w, h] is the window, k its points for each of it: the picture has w * k by h * k
 const floors = officeNow().built.length, made = Object.keys(HALLS).filter((h) => h !== 'plain' && HALLS[h].made);
 const scene = (shot, hour, hall) => ({ shot, hour, ...(hall && { hall }), w: 390, h: 260, k: 3, film: { into: 'scenes', name: `${shot}${hall ? `-${hall}` : ''}${hour === EVENING ? '-evening' : ''}`, size: 1080, crf: [50, 30] } });
-const SCENES = ['push', 'approve', 'merge', 'ping', 'smack', 'coffee', 'dance', 'blame', 'me'], { choice } = new Shell(officeNow()); // (choice: the three floors that the page's terminal offers)
+const SCENES = ['push', 'approve', 'merge', 'ping', 'smack', 'coffee', 'dance', 'blame', 'me'], { choice } = new Shell(officeNow()); // (choice: the three floors that src/shell.js offers)
 const picture = (into, name, more = {}) => ({ still: { into, name, q: 78, ...more } });
+// the whole house, for computers and (tall) phones. A phone sees the upper floors only: the whole house would be as wide as a thumb
+const house = (hour) => [{ shot: 'house', hour, w: 1000, h: 1000, k: 1.6, left: 0.24, ...picture('top', hour) }, { shot: 'house', hour, whole: { to: [1.3, 32.2, 1], a: 0.27, b: 0.24, high: 27.5, wide: 41, lens: 9 }, w: 520, h: 347, k: 2.25, ...picture('top', `${hour}-tall`) }];
 const GROUPS = {
-  // the first thing one sees: the office beside the terminal, for computers and (tall) phones. A phone sees the upper floors only, over its
-  // terminal: the whole house would be as wide as a thumb
-  top: [DAY, EVENING].flatMap((hour) => [{ shot: 'house', hour, w: 1000, h: 1000, k: 1.6, left: 0.24, ...picture('top', hour) }, { shot: 'house', hour, whole: { to: [1.3, 32.2, 1], a: 0.27, b: 0.24, high: 27.5, wide: 41, lens: 9 }, w: 520, h: 347, k: 2.25, ...picture('top', `${hour}-tall`) }]),
-  // what each command does, where the office itself does not run
+  // the first screen, in the frame beside the words: an agent that needs an OK, the moment after its merge, and the crane. Closer for a phone
+  front: [
+    ...['nudge', 'merged'].flatMap((shot) => [{ shot, hour: DAY, w: 720, h: 434, k: 2, ...picture('front', shot) }, { shot, tall: true, hour: DAY, w: 400, h: 288, k: 2.5, ...picture('front', `${shot}-tall`) }]),
+    { shot: 'the crane', hour: DAY, w: 720, h: 434, k: 2, film: { into: 'front', name: 'build', size: 1440, fade: 12, key: 1.9, crf: [50, 30] } }, { shot: 'the crane', hour: DAY, w: 400, h: 288, k: 2, film: { into: 'front', name: 'build-tall', size: 800, fade: 12, key: 1.9, crf: [51, 31] } },
+    { shot: 'desk', hour: DAY, w: 720, h: 424, k: 2, view: { to: [-6.2, 1.14, -3.9], a: 0.5, b: 0.15, high: 2.7, wide: 5.5 }, ...picture('front', 'desk') }, // (beside the last words)
+  ],
+  // how it grows (a party in a room of one's own, web/tools/home/cards-page.js), the agents of /start/, and the page for what is not there
+  rooms: [{ card: 'party', hour: DAY, w: 800, h: 450, k: 2, ...picture('parts', 'room') }, { card: 'party', near: 0.3, hour: DAY, w: 360, h: 450, k: 2, ...picture('parts', 'room-tall') }],
+  agents: [{ shot: 'agents', hour: DAY, w: 960, h: 960, k: 1, ...picture('parts', 'agents') }],
+  top: house(DAY),
+  // no page shows these now: only when one asks for them, for a post or a film. What each command of src/shell.js does, in both lights, …
   scenes: [DAY, EVENING].flatMap((hour) => [...SCENES.map((name) => scene(name, hour)), ...choice.map((hall) => scene('build', hour, hall))]),
-  // the parts of the page
+  // … the crane, the ping and the chicken larger, the floors that one can build, a desk and the house in the evening, …
   build: [{ shot: 'the crane', hour: DAY, w: 1600, h: 900, k: 1, film: { into: 'parts', name: 'build', size: 1600, fade: 12, key: 1.9, crf: [47, 29] } }, { shot: 'the crane', hour: DAY, w: 360, h: 450, k: 2, film: { into: 'parts', name: 'build-tall', size: 720, fade: 12, key: 1.9, crf: [50, 31] } }],
   ping: [{ shot: 'the ping', close: 0.8, hour: DAY, w: 480, h: 360, k: 2, film: { into: 'parts', name: 'ping', size: 960, fade: 10, key: 1.5, crf: [49, 30] } }],
   smack: [{ shot: 'the chicken', close: 0.8, hour: DAY, w: 480, h: 360, k: 2, film: { into: 'parts', name: 'smack', size: 960, fade: 10, key: 1.35, crf: [49, 30] } }],
   halls: made.map((hall) => ({ shot: 'floor', hall, built: [...made.filter((x) => x !== hall && x !== 'pool'), hall], hour: DAY, w: 960, h: 640, k: 1, ...picture('parts', hall) })),
-  agents: [{ shot: 'agents', hour: DAY, w: 960, h: 960, k: 1, ...picture('parts', 'agents') }],
+  evening: house(EVENING),
   desk: [{ shot: 'desk', hour: EVENING, w: 1000, h: 500, k: 2, ...picture('parts', 'desk') }, { shot: 'desk', hour: EVENING, w: 360, h: 450, k: 2, tall: true, ...picture('parts', 'desk-tall') }],
-  // rooms of one's own (web/tools/home/cards-page.js): a party in the smallest one, and the three sizes as on the cards of the office (the
-  // container from outside is that card itself)
-  rooms: [
-    { card: 'party', hour: DAY, w: 800, h: 450, k: 2, ...picture('parts', 'room') }, { card: 'party', near: 0.3, hour: DAY, w: 360, h: 450, k: 2, ...picture('parts', 'room-tall') },
-    { copy: 'web/public/assets/home/container.webp', w: 640, h: 480, k: 1, ...picture('parts', 'container') }, ...['monolith', 'cloud'].map((card) => ({ card, hour: DAY, w: 640, h: 480, k: 1, ...picture('parts', card) })),
-  ],
+  // … and the three sizes of a room as on the cards of the office (the container from outside is that card itself)
+  sizes: [{ copy: 'web/public/assets/home/container.webp', w: 640, h: 480, k: 1, ...picture('parts', 'container') }, ...['monolith', 'cloud'].map((card) => ({ card, hour: DAY, w: 640, h: 480, k: 1, ...picture('parts', card) }))],
   readme: [
     { shot: 'moment', at: 3.4, whole: { to: [-5.5, 26.6, 1], a: 0.3, b: 0.13, high: 66, wide: 44, lens: 12 }, hour: DAY, w: 1600, h: 1000, k: 1, readme: 'house' }, { shot: 'moment', at: 7.05, hour: DAY, w: 1600, h: 1000, k: 1, readme: 'build' },
     { card: 'party', hour: DAY, w: 800, h: 500, k: 2, readme: 'container' }, { panel: 'world', hour: DAY, w: 1280, h: 800, k: 1.25, readme: 'world' },
   ],
-  // what others see when somebody shares a link: og.html puts the words on it
+  // what others see when somebody shares a link: og.html puts the words on it (for the first page beside a picture of `front`)
   share: [
-    { shot: 'moment', at: 3.4, left: 0.54, whole: { to: [2.5, 36.6, 1], a: 0.3, b: 0.16, high: 29, wide: 27, lens: 14 }, hour: EVENING, w: 1200, h: 630, k: 1, share: 'og' },
+    { words: true, w: 1200, h: 630, k: 1, share: 'og-desks' },
     { shot: 'floor', hall: 'pool', left: 0.42, hour: EVENING, w: 1200, h: 630, k: 1, share: 'og-house' },
   ],
   // the screens of the hosted service beside its steps: from the folder --from, where its own tools have put them (new.png, github.png and
-  // list.png, 2000 x 1250). Only when one asks for them
+  // list.png, 2000 x 1250). Only when one asks for them, too
   hosted: [['new', 'naming'], ['github', 'github'], ['list', 'list']].map(([of, name]) => ({ copy: join(from, `${of}.png`), w: 1200, h: 750, k: 1, ...picture('parts', name, { q: 82 }) })),
   // the icons, from client/app/icon.svg. Only when one asks for them
   icons: [{ icon: 'touch-icon.html', w: 180, h: 180, k: 1, to: 'apple-touch-icon.png' }, { icon: '../src/icon.svg', w: 128, h: 128, k: 1, to: 'favicon.ico' }],
 };
-const all = Object.entries(GROUPS).filter(([g]) => !['icons', 'hosted'].includes(g)).flatMap(([, l]) => l), path = (s) => s.icon ? `icons/${s.to}` : s.share ? `share/${s.share}` : s.readme ? `readme/${s.readme}` : `${(s.film ?? s.still).into}/${(s.film ?? s.still).name}`;
+const ASKED = ['scenes', 'build', 'ping', 'smack', 'halls', 'evening', 'desk', 'sizes', 'hosted', 'icons'], all = Object.entries(GROUPS).filter(([g]) => !ASKED.includes(g)).flatMap(([, l]) => l), every = Object.values(GROUPS).flat(), path = (s) => s.icon ? `icons/${s.to}` : s.share ? `share/${s.share}` : s.readme ? `readme/${s.readme}` : `${(s.film ?? s.still).into}/${(s.film ?? s.still).name}`;
 if (args.includes('--list')) { for (const [g, l] of Object.entries(GROUPS)) console.log(g.padEnd(8), l.map(path).join(' ')); process.exit(); }
-const wrong = names.find((x) => !GROUPS[x] && !all.some((s) => path(s) === x)); if (wrong) { console.error(`pictures: there is no "${wrong}" (--list says what there is)`); process.exit(1); }
-const list = names.length ? names.flatMap((x) => GROUPS[x] ?? all.filter((s) => path(s) === x)) : all;
+const wrong = names.find((x) => !GROUPS[x] && !every.some((s) => path(s) === x)); if (wrong) { console.error(`pictures: there is no "${wrong}" (--list says what there is)`); process.exit(1); }
+const list = names.length ? names.flatMap((x) => GROUPS[x] ?? every.filter((s) => path(s) === x)) : all;
 
 // ---- helpers
 const WORK = mkdtempSync(join(tmpdir(), 'pictures-')), sheets = join(tmpdir(), 'pictures-draft'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -138,7 +143,7 @@ try {
     const s = { ...one, ...other }, name = args.find((a) => a.startsWith('--as='))?.slice(5) ?? path(s).replace('/', '-'), dir = `${String(++i).padStart(2, '0')}-${name}`, t = Date.now(), said = [];
     try {
       if (s.to === 'favicon.ico') copyFileSync(join(REPO, 'client', 'app', 'icon.svg'), join(SITE, 'src', 'icon.svg'));
-      const r = await (s.icon ? page(pathToFileURL(join(TOOLS, s.icon)), s, dir) : s.shot ? staged(s, dir) : plain(s, dir)); if (s.share) await page(`${pathToFileURL(join(TOOLS, 'og.html'))}?of=${s.share.slice(3)}&back=${pathToFileURL(join(WORK, dir, '0000.png'))}`, s, dir);
+      const r = s.words ? { n: 1, notes: [] } : await (s.icon ? page(pathToFileURL(join(TOOLS, s.icon)), s, dir) : s.shot ? staged(s, dir) : plain(s, dir)); if (s.share) await page(`${pathToFileURL(join(TOOLS, 'og.html'))}?of=${s.share.slice(3)}&back=${pathToFileURL(join(WORK, dir, '0000.png'))}`, s, dir);
       const W = Math.round(s.w * s.k), H = Math.round(s.h * s.k), from = join(WORK, dir);
       if (draft) { mkdirSync(sheets, { recursive: true }); const to = join(sheets, `${name}.jpg`), l = readdirSync(from).length; sh('ffmpeg', '-v', 'error', '-y', '-i', join(from, s.film ? '%04d.jpg' : '0000.png'), '-vf', s.film ? `scale=${W > H ? 480 : 300}:-2,tile=${Math.min(4, l)}x${Math.ceil(l / 4)}` : `scale=${Math.min(W, 1280)}:-2`, '-frames:v', 1, '-q:v', 3, to); said.push(to); }
       else if (s.icon) { const to = join(SITE, 'src', s.to); if (s.to.endsWith('.ico')) sh('ffmpeg', '-v', 'error', '-y', '-i', join(from, '0000.png'), '-vf', 'scale=32:32:flags=lanczos', '-c:v', 'png', '-f', 'ico', to); else copyFileSync(join(from, '0000.png'), to); said.push(`src/${s.to}: ${kb(to)}`); }

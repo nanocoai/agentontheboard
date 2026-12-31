@@ -1,14 +1,10 @@
 <!doctype html>
-<html lang="en" data-hour="day">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>404: no such floor · Agent Office</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" id="tint" content="#fcf3e5">
-<script>
-  (function (h) { if (h < 7 || h >= 18) { document.documentElement.dataset.hour = 'evening'; document.getElementById('tint').content = '#35457b'; } })(new Date().getHours());
-</script>
 {{> icons}}
 </head>
 <body>
@@ -18,20 +14,22 @@
 
 {{> nav}}
 <main id="main">
-<section class="lost hour" aria-labelledby="lost-title">
-  <div class="wrap lost-in">
-    <p class="cmd"><i>$</i> cd <span id="lost-where">there</span></p>
-    <h1 id="lost-title">No such floor.</h1>
-    <p class="lead" id="lost-say">404. The lift is confused, too. Maybe your team has not built this one yet.</p>
-    <div id="lost-owner" hidden>
+<section class="hero" aria-labelledby="lost-title">
+  <div class="wrap hero-in">
+    <div class="hero-words">
+      <p class="cmd"><i>$</i> cd <span id="lost-where">there</span></p>
+      <h1 id="lost-title">No such <mark>floor.<svg viewBox="0 0 330 24" preserveAspectRatio="none" aria-hidden="true"><path d="M6 18Q145-2 323 10"/></svg></mark></h1>
+      <p class="lead" id="lost-say">404. The lift is confused, too. Maybe your team has not built this one yet.</p>
+      <div id="lost-owner" hidden>
 {{> repo}}
+      </div>
+      <div class="go">
+        <a class="btn" href="/">Back to the ground floor</a>
+        <a class="more" href="/house/">Try the demo</a>
+      </div>
     </div>
-    <div class="go">
-      <a class="btn" href="/">Back to the ground floor</a>
-      <a class="btn btn-line" href="/house/">Try the demo</a>
-    </div>
+    <div class="frame is-house">{{{pic.house}}}</div>
   </div>
-  <div class="lost-pic"><div class="by-day">{{{top.day}}}</div><div class="by-evening">{{{top.evening}}}</div></div>
 </section>
 </main>
 

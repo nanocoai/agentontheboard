@@ -8,7 +8,8 @@
 //   --config <file>, --out <new folder>    with other settings, into another place (site/test)
 // The pages: src/index.html, src/start.html (as start/) and src/404.html. In them {{key}} or {{key.sub}} puts a value in
 // (HTML-escaped), {{{key}}} a snippet that this script makes (never config text), {{> name}} the file parts/name.html, and
-// {{#if key}} ... {{else}} ... {{/if}} keeps one side (they may nest). Of src/media only what a page names goes into the build.
+// {{#if key}} ... {{else}} ... {{/if}} keeps one side (they may nest). Of src/media, and of the scripts, only what a page names goes into
+// the build. One look for all pages is in style.css; no page has a style of its own in it.
 // office.txt and llms.txt are for whoever comes without a browser: letters.mjs.
 // The switches in site.config.json:
 //   listed        search engines may list the pages (with a site_url). Until then they are asked not to.
@@ -32,9 +33,8 @@ import { dirname, extname, join, normalize, relative, resolve, sep } from 'node:
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants as zlib, createBrotliDecompress } from 'node:zlib';
 import { POINTS, Shell } from './src/shell.js';
-import { HALLS } from '../web/public/house/halls.js';
 import { houseInLetters, llms } from './letters.mjs';
-import { officeNow } from './office.mjs';
+import { floorsNow, officeNow } from './office.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, 'src');
@@ -70,46 +70,35 @@ function hashOf(file) {
 // The pages: the file, where it goes, and how it names the others (at: the site's top folder, home: the first page, start: the page
 // with the two ways). The page for what is not there may show at any address, so it names everything from the top.
 const PAGES = [
-  { file: 'index.html', to: 'index.html', at: '', home: '', start: 'start/' },
+  { file: 'index.html', to: 'index.html', at: '', home: '', start: 'start/', front: '1' },
   { file: 'start.html', to: 'start/index.html', at: '../', home: '../', start: '' },
   { file: '404.html', to: '404.html', at: '/', home: '/', start: '/start/' },
 ];
 
-// What everybody gets when they join (server/rules/default.yaml, gifts), and
-// the rooms one can buy (server/catalog/default.yaml, homes): a test holds them together.
-const WELCOME = 100;
-const HOMES = {
-  container: { wide: 8, deep: 6, price: 100 },
-  monolith: { wide: 14, deep: 9, price: 600 },
-  cloud: { wide: 20, deep: 12, price: '2,400' },
-};
-
 // The values the templates can use: the config, links made from it, file hashes for caching, and snippets.
 function values(cfg, page, preview) {
   const doc = (path) => `${cfg.repo}/blob/${cfg.branch}/${path}`;
-  const now = officeNow(), { number, have, goal, choice } = new Shell(now);
+  const { goal } = new Shell(officeNow());   // what the next floor of the demo costs, in points
   return {
-    ...cfg, sign_in_github: /GitHub/.test(cfg.sign_in), at: page.at, home: page.home, start: page.start,
+    ...cfg, sign_in_github: /GitHub/.test(cfg.sign_in), at: page.at, home: page.home, start: page.start, front: page.front,
     links: {
       repo: cfg.repo, clone: cfg.repo, clone_folder: cfg.repo.split('/').pop(), issues: `${cfg.repo}/issues`,
-      self_hosting: doc('docs/self-hosting.md'), connectors: doc('docs/connectors.md'), architecture: doc('docs/architecture.md'), board: doc('docs/board.md'), looks: doc('docs/looks.md'),
+      self_hosting: doc('docs/self-hosting.md'), hosted: doc('docs/hosted.md'), connectors: doc('docs/connectors.md'), architecture: doc('docs/architecture.md'), board: doc('docs/board.md'), looks: doc('docs/looks.md'), rules: doc('server/rules/default.yaml'),
       spec: `${cfg.repo}/tree/${cfg.branch}/spec`, credits: doc('web/CREDITS.md'), license: doc('LICENSE'),
-      create: `${cfg.worlds_hub}/start`, create_by_hand: `${cfg.worlds_hub}/new`, office_domain: cfg.worlds_hub ? new URL(cfg.worlds_hub).host.replace(/^app\./, '') : '', world_table: `${cfg.worlds_hub}/api/world-table`,
+      create: `${cfg.worlds_hub}/start`, create_by_hand: `${cfg.worlds_hub}/new`, office_domain: cfg.worlds_hub ? new URL(cfg.worlds_hub).host.replace(/^app\./, '') : '', world: `${cfg.worlds_hub}/world`, privacy: `${cfg.worlds_hub}/privacy`, terms: `${cfg.worlds_hub}/terms`,
     },
+    clone_url: esc(cfg.repo).replace(/(?<=[^/]\/)(?=[^/])/g, '<wbr>'),   // {{{clone_url}}}: where a narrow window may break the line. Nobody copies that
     run_line: runLine(cfg.server_image),
     office_host: new URL(cfg.site_url || 'https://agentontheboard.dev').host,
-    v: { css: hashOf(join(SRC, 'style.css')), js: hashOf(join(SRC, 'site.js')), terminal: hashOf(join(SRC, 'terminal.js')) },
-    og_image: cfg.site_url ? `${cfg.site_url}/media/og.jpg` : '',
+    v: { css: hashOf(join(SRC, 'style.css')), js: hashOf(join(SRC, 'site.js')) },
+    og_image: cfg.site_url ? `${cfg.site_url}/media/${SHARE_PICTURE}` : '',
     noindex: cfg.site_url && cfg.listed ? '' : '1',
     preview_bar: preview ? PREVIEW_BAR : '',
     about: aboutIt(cfg),
-    points: POINTS, welcome: WELCOME, homes: HOMES, picks: picks(choice, page.at),                          // {{{picks}}}: the three floors, with the words of the office itself
-    top: { day: top('day', page.at), evening: top('evening', page.at) },                  // {{{top.day}}}: the house beside the terminal
-    film: Object.fromEntries(FILMS.map((f) => [f.name, film(f, page.at)])),               // {{{film.build}}}
+    points: POINTS,
+    goal: { full: goal, before: goal - POINTS.merge, floors: floorsNow() + 1 },     // the bar over the demo office: one merge before the next floor
+    film: Object.fromEntries(FILMS.map((f) => [f.name, film(f, page.at)])),               // {{{film.floor}}}
     pic: Object.fromEntries(PICTURES.map((p) => [p.name, picture(p, page.at)])),          // {{{pic.room}}}
-    scenes: scenes().join(' '),
-    office_now: JSON.stringify(now, null, 1).replace(/</g, '\\u003c'),                     // for the terminal (a line for each: no two } in a row)
-    shell: { number, have, goal, missing: goal - have, percent: Math.round(have / goal * 100) },   // what the terminal says before anybody typed
     deploy_buttons: deployButtons(cfg, doc),
   };
 }
@@ -121,85 +110,56 @@ const runLine = (image) => image ? `docker run --rm -p 127.0.0.1:8480:8080 ${ima
 function aboutIt({ site_url, repo, made_by }) {
   const it = { '@context': 'https://schema.org', '@type': ['SoftwareApplication', 'SoftwareSourceCode'], name: 'Agent Office', description: 'An open-source 3D office for a software team and its AI agents, live in the browser. Merges, reviews and answers earn points, and the points build the next floor of the house.',
     applicationCategory: 'DeveloperApplication', operatingSystem: 'Any, in the browser', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, license: 'https://www.apache.org/licenses/LICENSE-2.0', codeRepository: repo,
-    ...(site_url && { url: `${site_url}/`, image: `${site_url}/media/og.jpg` }), ...(made_by.name && { author: { '@type': 'Organization', ...made_by } }) };
+    ...(site_url && { url: `${site_url}/`, image: `${site_url}/media/${SHARE_PICTURE}` }), ...(made_by.name && { author: { '@type': 'Organization', ...made_by } }) };
   return `<script type="application/ld+json">${JSON.stringify(it, null, 1).replace(/</g, '\\u003c')}</script>`;   // (a line for each: two } in a row would look like a template)
 }
 
 // The bar at the top of the launch preview, so that no one takes it for the page that is out.
-const PREVIEW_BAR = '<div role="note" style="position:relative;z-index:60;background:#ffd54a;color:#1c1f2c;font:700 14px/1.45 system-ui,sans-serif;padding:8px 18px;text-align:center">'
+const PREVIEW_BAR = '<div role="note" class="preview-bar">'
   + 'Launch preview, not the page that is out: listed for search engines, open to everybody, with the deploy buttons.</div>';
 
-// The pictures and films of the parts, in site/src/media/parts: <name>.webp and <name>.jpg, and for a film <name>.webm (AV1) and <name>.mp4
-// (H.264, for browsers without AV1), with the first picture as the two stills. `tall`: there is an upright cut, <name>-tall.*, for a
-// narrow window. They come from the game itself, with the made-up people of the demo (site/tools/make-media.sh).
+// The pictures and films, in site/src/media/<file>: .webp and .jpg, and for a film .webm (AV1) and .mp4 (H.264, for browsers without AV1),
+// with one of its pictures as the two stills. `tall`: there is another cut, <file>-tall.*, for a narrow window (`narrow` says how narrow).
+// They come from the demo itself, with its made-up people (site/tools/pictures.mjs).
 // The still is a picture under the film, which shows it until the film plays, and for good when it never plays. The film has no controls
 // in the HTML: a video with controls and no frame draws a grey box over the still. site.js gives each one a button of its own; with
 // less motion, or in a browser that refuses, it waits behind that button. Without the script the stills stay, as pictures.
-const NARROW = '(max-width: 720px)';
+const NARROW = '(max-width: 720px)', PHONE = '(max-width: 600px)';
+// What a link to the page and to the demo shows elsewhere. A new picture gets a new name: whoever has the old one keeps it for weeks.
+// The one of before stays at its address, for the links that people shared before
+const SHARE_PICTURE = 'og-desks.jpg', SHARED_BEFORE = 'og.jpg', DEMO_PICTURE = 'og-house.jpg';
 const FILMS = [
+  { name: 'floor', file: 'front/build', w: 1440, h: 868, tall: [800, 576], narrow: PHONE, what: 'the crane', label: 'A film from the demo: a crane swings a whole finished floor, the canteen, onto the wooden house while four drones hold the roof garden. The garden lands on it, and the robots cheer' },
+  { name: 'selfhost', w: 1600, h: 900, tall: [720, 900], what: 'the way to an office on your own server', label: 'A film of the whole way: three lines in a terminal start the server, and the last one prints a link. In the browser somebody names the office, makes a GitHub app of their own, sees their people, signs in and copies one link for the team. The office opens with last week\'s work in it, and a crane brings the next floor' },
   // (these two are in the build only while everybody may make an office, like the pictures of the hosted service below)
   { name: 'ways', w: 1600, h: 900, tall: [720, 900], what: 'both ways', label: 'A short film of both ways. First “Managed”: one click and a sign-in, and a crane brings the office. One line connects a public repo, and a colleague comes in through a link. Then “Self-hosted”: three lines in a terminal, four short steps in the browser, one link, and everybody has a desk. At the end both offices stand side by side, and each gets its next floor by crane. Managed: for public repos, nothing to install, free for up to 50 people. Self-hosted: for private repos, too, your server, your data, open source, three lines to try it' },
   { name: 'hosted', w: 1600, h: 900, tall: [720, 900], what: 'the way to your office', label: 'A film of the whole way: somebody presses “Create your office” and signs in, and a crane sets a wooden office down on a lawn. One line connects GitHub, a colleague comes in through a link, and the first merged pull request fills the bar' },
-  { name: 'build', w: 1600, h: 900, tall: [720, 900], what: 'the crane', label: 'A film from the game: a crane swings a whole finished floor onto the wooden house while four drones hold the roof garden. The garden lands on it, and the robots cheer' },
-  { name: 'selfhost', w: 1600, h: 900, tall: [720, 900], what: 'the way to an office on your own server', label: 'A film of the whole way: three lines in a terminal start the server, and the last one prints a link. In the browser somebody names the office, makes a GitHub app of their own, sees their people, signs in and copies one link for the team. The office opens with last week\'s work in it, and a crane brings the next floor' },
-  { name: 'ping', w: 960, h: 720, what: 'the gentle ping', label: 'A film from the game: a green robot walks over to a colleague in a dinosaur costume at the coffee bar and taps them on the shoulder. The dinosaur turns around' },
-  { name: 'smack', w: 960, h: 720, what: 'the less gentle ping', label: 'A film from the game: the green robot taps the dinosaur with a big rubber chicken. Stars fly, and both laugh' },
 ];
 const PICTURES = [
+  // the demo office in the frame of the first screen (the first one is there at once), and beside the last words
+  { name: 'nudge', file: 'front/nudge', w: 1440, h: 868, tall: [1000, 720], narrow: PHONE, first: true, alt: 'The Product floor of the demo office. Scout, an AI agent, stands at your desk and waits. Around you the others work: one is dressed as a dinosaur, one as a firefighter' },
+  { name: 'merged', file: 'front/merged', w: 1440, h: 868, tall: [1000, 720], narrow: PHONE, alt: 'The same floor a moment later: paper flies, and you and Scout cheer' },
+  { name: 'free_desk', file: 'front/desk', w: 1440, h: 848, alt: 'A free desk in the morning sun, beside a coffee bar and a window with a tree' },
   { name: 'room', w: 1600, h: 900, tall: [720, 900], alt: 'A party in a steel container: robots dressed as a burger, a ghost, a wizard and a container, beside a pizza, a mug as big as a bathtub and a rubber duck with glasses' },
-  { name: 'container', w: 640, h: 480, alt: 'The smallest room: a shipping container with its door open' },
-  { name: 'monolith', w: 640, h: 480, alt: 'The middle room: one big hall, with two mainframes and a sofa made of three keys' },
-  { name: 'cloud', w: 640, h: 480, alt: 'The biggest room: no walls, only clouds around it, with a pool for a duck in the middle' },
   { name: 'agents', w: 960, h: 960, alt: 'Three AI agents between easels: robots with faces that they made themselves. One wears a cardboard box' },
-  { name: 'desk', w: 2000, h: 1000, tall: [720, 900], alt: '' },
+  { name: 'house', file: 'top/day', w: 1600, h: 1600, tall: [1170, 781], narrow: '(max-width: 900px)', first: true, alt: 'A wooden house with open floors in the sun. On every floor small robots sit at their desks, and there is a garden on the roof' },
   // the screens of the hosted service, for its steps (they are in the build only while everybody may create an office)
   { name: 'naming', w: 1200, h: 750, alt: 'The page where one picks both: a name, Null Island Ltd., an address, null-island.agentontheboard.dev, and one button' },
   { name: 'github', w: 1200, h: 750, alt: 'The step “Connect GitHub”: what goes into which field on GitHub\'s page, each with a button that copies it' },
   { name: 'list', w: 1200, h: 750, alt: 'The list “Make it yours”: three of its six steps are ticked, and the next one is open' },
 ];
-// The floors that a team can pick from. The page shows the three that its terminal offers (Shell.choice), with the office's own words; one
-// whose picture is not taken yet waits.
-const FLOORS = {
-  arcade: 'A floor of the house full of arcade machines, with robots playing',
-  cinema: 'A floor of the house with a big screen, red seats and popcorn, and robots who watch',
-  canteen: 'A floor of the house with a round oven and one long table, where robots eat pizza',
-  pool: 'A floor of the house that is a swimming pool, with robots floating on rings',
-};
-const has = (path) => existsSync(join(SRC, path));
-function picks(choice, at) {
-  const three = [...new Set([...choice, ...Object.keys(FLOORS)])].filter((h) => has(`media/parts/${h}.webp`)).slice(0, 3);
-  return three.map((h) => `<li>${picture({ name: h, w: 960, h: 640, alt: FLOORS[h] ?? HALLS[h].name }, at)}<h4>${esc(HALLS[h].name)}</h4><p>${esc(HALLS[h].line)}</p></li>`).join('\n      ');
-}
-function picture({ name, w, h, tall, alt }, at, { still = false } = {}) {
-  const file = `media/parts/${name}`;
-  for (const ext of ['.webp', '.jpg', ...(tall ? ['-tall.webp'] : [])]) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (site/tools/make-media.sh)`);
-  return `<picture${still ? ' class="still"' : ''}>${tall ? `<source media="${NARROW}" type="image/webp" srcset="${at}${file}-tall.webp" width="${tall[0]}" height="${tall[1]}">` : ''}<source type="image/webp" srcset="${at}${file}.webp">`
-    + `<img src="${at}${file}.jpg" alt="${esc(alt)}" width="${w}" height="${h}" decoding="async" loading="lazy"></picture>`;
+const has = (path) => existsSync(join(SRC, path)), fileOf = ({ name, file = `parts/${name}` }) => `media/${file}`;
+function picture(p, at, { still = false } = {}) {
+  const file = fileOf(p), { w, h, tall, narrow = NARROW, alt, first } = p;
+  for (const ext of ['.webp', '.jpg', ...(tall ? ['-tall.webp'] : [])]) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (site/tools/pictures.mjs)`);
+  return `<picture${still ? ' class="still"' : ''}>${tall ? `<source media="${narrow}" type="image/webp" srcset="${at}${file}-tall.webp" width="${tall[0]}" height="${tall[1]}">` : ''}<source type="image/webp" srcset="${at}${file}.webp">`
+    + `<img src="${at}${file}.jpg" alt="${esc(alt)}" width="${w}" height="${h}" decoding="async" ${first ? 'fetchpriority="high"' : 'loading="lazy"'}></picture>`;
 }
 function film(f, at) {
-  const file = `media/parts/${f.name}`, ends = ['.webm', '.mp4', ...(f.tall ? ['-tall.webm', '-tall.mp4'] : [])];
-  if (!has(`${file}.webm`)) return picture({ ...f, alt: f.label.replace(/^A film from the game: /, 'From the game: ') }, at);   // not taken yet: its picture
-  for (const ext of ends) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (FILMS in build.mjs)`);
-  return `<div class="film">${picture({ ...f, alt: '' }, at, { still: true })}<video muted loop playsinline preload="none" width="${f.w}" height="${f.h}" data-autoplay data-name="${esc(f.what)}"${f.tall ? ` data-tall="${NARROW}"` : ''} aria-label="${esc(f.label)}">`
+  const file = fileOf(f), { w, h, tall, narrow = NARROW } = f;
+  for (const ext of ['.webm', '.mp4', ...(tall ? ['-tall.webm', '-tall.mp4'] : [])]) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (FILMS in build.mjs)`);
+  return `<div class="film">${picture({ ...f, alt: '' }, at, { still: true })}<video muted loop playsinline preload="none" width="${w}" height="${h}" data-autoplay data-name="${esc(f.what)}"${tall ? ` data-tall="${narrow}"` : ''} aria-label="${esc(f.label)}">`
     + `<source src="${at}${file}.webm" type='${webmType(join(SRC, `${file}.webm`))}'><source src="${at}${file}.mp4" type="video/mp4"></video></div>`;
-}
-
-// The house at the top of the page, in both lights: the same picture that the stage beside the terminal draws (web/demo/stage.js), so
-// that the one can go over into the other. Wide: its left fifth lies under the words. `-tall` is for a narrow window.
-function top(hour, at) {
-  const [day, w, h, tw, th] = [hour === 'day', 1600, 1600, 1170, 781], file = `media/top/${hour}`;
-  for (const ext of ['.webp', '.jpg', '-tall.webp', '-tall.jpg']) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (site/tools/make-media.sh top)`);
-  return `<picture><source media="(max-width: 820px)" type="image/webp" srcset="${at}${file}-tall.webp" width="${tw}" height="${th}"><source type="image/webp" srcset="${at}${file}.webp">`
-    + `<img src="${at}${file}.jpg" width="${w}" height="${h}" decoding="async" loading="lazy" fetchpriority="high" alt="${day ? 'A wooden house with open floors in the sun. On every floor small robots sit at their desks, and there is a garden on the roof' : 'The same house in the evening, with lamps on every floor'}"></picture>`;
-}
-
-// What the terminal can show as a short film where the office itself does not run (site/src/terminal.js): media/scenes/<name>.webm, .mp4 and
-// .webp (its still, for less motion), and the same with -evening. A command without a film leaves the picture of the house.
-const SCENES = ['push', 'approve', 'merge', ...Object.keys(HALLS).map((hall) => `build-${hall}`), 'ping', 'smack', 'coffee', 'dance', 'blame', 'me'];
-function scenes() {
-  const there = SCENES.filter((name) => has(`media/scenes/${name}.webm`));
-  for (const name of there) for (const ext of ['.webm', '.mp4', '.webp']) for (const light of ['', '-evening']) if (!has(`media/scenes/${name}${light}${ext}`)) throw new Error(`site/src/media/scenes/${name}${light}${ext} is missing (SCENES in build.mjs)`);
-  return there;
 }
 
 // The WebM's codec, read from its header, so a browser that cannot play it goes straight to the MP4.
@@ -228,8 +188,8 @@ function webmType(file) {
 // there is a template (railway_template), both only with "hosting" on, and the guide for each other way.
 function deployButtons(cfg, doc) {
   const buttons = [
-    cfg.hosting && `<a class="btn btn-sm" href="https://render.com/deploy?repo=${esc(cfg.repo)}">Deploy to Render</a>`,
-    cfg.hosting && cfg.railway_template && `<a class="btn btn-line btn-sm" href="${esc(cfg.railway_template)}">Deploy on Railway</a>`,
+    cfg.hosting && `<a class="btn is-small" href="https://render.com/deploy?repo=${esc(cfg.repo)}">Deploy to Render</a>`,
+    cfg.hosting && cfg.railway_template && `<a class="btn is-small is-plain" href="${esc(cfg.railway_template)}">Deploy on Railway</a>`,
   ];
   const guides = [['render', 'Render', !cfg.hosting], ['fly', 'Fly.io', true], ['railway', 'Railway', !(cfg.hosting && cfg.railway_template)], ['compose', 'Your own machine', true]]
     .filter(([, , show]) => show).map(([path, name]) => `<a class="chip" href="${esc(doc(`deploy/${path}/README.md`))}">${name}</a>`);
@@ -266,8 +226,7 @@ function render(tpl, v) {
   return out;
 }
 
-// The demo: see the top of this file. A link to it shows this picture. Returns the name of its folder of files.
-const DEMO_PICTURE = 'og-house.jpg';
+// The demo: see the top of this file. Returns the name of its folder of files.
 async function tower(cfg, dist) {
   const { page } = await import(pathToFileURL(join(WEB, 'demo', 'page.mjs')).href);
   const under = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.'))
@@ -335,11 +294,10 @@ function hostRules(dist, builds, curl) {
 }
 
 // What a page, the style sheet or a script names of src/media goes into the build, and nothing else (and what a script puts together from
-// a name: the films of the commands, and the upright cut of a film).
+// a name: the other cut of a film).
 function media(dist, texts) {
   const names = new Set(texts.flatMap((t) => t.match(/media\/[\w./-]+\.\w+/g) || []));
-  for (const name of scenes()) for (const light of ['', '-evening']) for (const ext of ['.webm', '.mp4', '.webp']) names.add(`media/scenes/${name}${light}${ext}`);
-  for (const { name, tall } of FILMS) if (tall && names.has(`media/parts/${name}.webm`)) for (const ext of ['.webm', '.mp4']) names.add(`media/parts/${name}-tall${ext}`);
+  for (const f of FILMS) if (f.tall && names.has(`${fileOf(f)}.webm`)) for (const ext of ['.webm', '.mp4']) names.add(`${fileOf(f)}-tall${ext}`);
   for (const name of names) if (has(name)) cpSync(join(SRC, name), join(dist, name));
 }
 
@@ -353,12 +311,15 @@ async function build(cfg, dist, preview, { alone = false } = {}) {
     writeFileSync(join(dist, page.to), html);
     texts.push(html);
   }
-  for (const e of readdirSync(SRC, { withFileTypes: true })) {
-    if (!e.isFile() || e.name.endsWith('.html') || e.name.startsWith('.')) continue;
-    cpSync(join(SRC, e.name), join(dist, e.name));
-    if (/\.(?:css|js)$/.test(e.name)) texts.push(readFileSync(join(SRC, e.name), 'utf8'));
+  // the icons, the style sheet, and the scripts that a page or another script names
+  const own = new Set(readdirSync(SRC, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.endsWith('.html') && !e.name.startsWith('.')).map((e) => e.name));
+  for (let found = true; found;) {
+    found = false;
+    for (const name of own) if (!name.endsWith('.js') || texts.some((t) => new RegExp(`["'](?:[^"'\\s]*/)?${name.replace('.', '\\.')}`).test(t))) {
+      own.delete(name); found = true; cpSync(join(SRC, name), join(dist, name)); if (/\.(?:css|js)$/.test(name)) texts.push(readFileSync(join(SRC, name), 'utf8'));
+    }
   }
-  media(dist, [...texts, ...(alone ? [] : [`media/${DEMO_PICTURE}`])]);
+  media(dist, [...texts, `media/${SHARED_BEFORE}`, ...(alone ? [] : [`media/${DEMO_PICTURE}`])]);
   if (!alone) hostRules(dist, { tower: await tower(cfg, dist), clubs: cfg.clubs_by_address ? await clubs(cfg, dist) : null }, cfg.curl);
   writeFileSync(join(dist, 'office.txt'), houseInLetters(cfg));
   writeFileSync(join(dist, 'llms.txt'), llms(cfg));

@@ -4,7 +4,8 @@
 // - the page weight and the largest paint, on a computer and on a phone with a slow 4G line (the line and the CPU
 //   slowed down as Lighthouse does for phones);
 // - accessibility basics: alt text, names of links and buttons, headings, ids and links inside the page, contrast
-//   (WCAG AA), the keyboard (every stop has a visible focus ring), the phone menu by keyboard, less motion;
+//   (WCAG AA, also of what is folded), the keyboard (every stop has a visible focus ring), less motion;
+// - the demo office on the first screen: its moments come by themselves, by keyboard, and stay once somebody chose one;
 // - the link previews (Open Graph and Twitter cards), the icons, robots.txt;
 // - the phone layout: nothing wider than the screen, tap targets, small text;
 // - errors: the console, scripts, and requests that failed;
@@ -12,7 +13,7 @@
 // - with --repo-tree, each link into the public repository (a file, a folder, a heading, and the Render button's
 //   render.yaml) against a tree of that repository: a clone of it, or the tree a sync will publish. The page goes
 //   up only when the repository has them all.
-// Serve the build first (it checks what is served), then:
+// Serve the build first (it checks what is served), then, for each page (/, /start/ and /start/#self):
 //   node site/build.mjs --serve --port 8610
 //   node site/tools/check.mjs http://127.0.0.1:8610/ [--out <folder>] [--repo-tree <folder>]
 // --out keeps report.json and pictures of the page there (a computer and a phone: the first screen and the whole
@@ -29,8 +30,6 @@ const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : '';
 const TREE = args.includes('--repo-tree') ? args[args.indexOf('--repo-tree') + 1] : '';
 if (TREE && !existsSync(join(TREE, 'README.md'))) { console.error(`--repo-tree: ${TREE} is not a tree of the repository (no README.md)`); process.exit(2); }
 const CONFIG = JSON.parse(readFileSync(new URL('../site.config.json', import.meta.url), 'utf8'));
-// once hosted offices are open, the page asks the hub for its World table. There is no hub in this test: then the example stays, and that is right
-const HUB_TABLE = `${CONFIG.worlds_hub}/api/world-table`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Lighthouse's phone line: 150 ms round trip, 1.6 Mbit/s down, 750 kbit/s up, and a CPU four times slower
 const SLOW_4G = { latency: 150, downloadThroughput: (1638.4 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 };
@@ -161,7 +160,7 @@ async function tab(chrome, o) {
     if (e.method === 'Runtime.exceptionThrown') t.problems.push(`script: ${p.exceptionDetails?.exception?.description || p.exceptionDetails?.text}`);
     if (e.method === 'Runtime.consoleAPICalled' && ['error', 'assert'].includes(p.type)) t.problems.push(`console: ${p.args.map((a) => a.value ?? a.description).join(' ')}`);
     if (e.method === 'Runtime.consoleAPICalled' && p.type === 'warning') t.warnings.push(`console: ${p.args.map((a) => a.value ?? a.description).join(' ')}`);
-    if (e.method === 'Log.entryAdded' && p.entry.level === 'error' && p.entry.url !== HUB_TABLE) t.problems.push(`${p.entry.source}: ${p.entry.text}${p.entry.url ? ` (${p.entry.url})` : ''}`);
+    if (e.method === 'Log.entryAdded' && p.entry.level === 'error') t.problems.push(`${p.entry.source}: ${p.entry.text}${p.entry.url ? ` (${p.entry.url})` : ''}`);
     if (e.method === 'Log.entryAdded' && p.entry.level === 'warning') t.warnings.push(`${p.entry.source}: ${p.entry.text}`);
   });
   for (const d of ['Page', 'Runtime', 'Log', 'Network']) await cdp(`${d}.enable`);
@@ -245,6 +244,9 @@ const SCROLL = `(async () => { const step = innerHeight * 0.8;
   await Promise.all([...document.images].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 8000); })));
   await new Promise((r) => setTimeout(r, 300)); return true; })()`;
 
+// Opens what is folded, but not the field on the first screen: on a computer that one lies over what stands under it.
+const UNFOLD = `(async () => { for (const d of document.querySelectorAll('details')) d.open = d.id !== 'own' || innerWidth < 900; document.activeElement?.blur(); await new Promise((r) => setTimeout(r, 300)); return true; })()`;
+
 // The accessibility basics that can be read from the page.
 const AUDIT = `(() => {
   const out = {};
@@ -281,7 +283,7 @@ const TEXTS = `(() => {
   const desc = (el) => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '');
   for (const el of document.querySelectorAll('body *')) {
     const s = getComputedStyle(el);
-    if (s.visibility === 'hidden' || s.display === 'none' || el.closest('.sprite, .skip, [hidden]')) continue;
+    if (s.visibility === 'hidden' || s.display === 'none' || el.closest('.sprite, .skip, .sr, [hidden]')) continue;
     const nodes = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
     if (!nodes.length) continue;
     const rects = [];
@@ -471,15 +473,16 @@ async function load(chrome, o) {
 }
 
 async function keyboard(t) {
-  await t.eval('scrollTo(0, 0); document.activeElement?.blur(); true');
+  // from the top of the page, also when its address or a press has led further down
+  await t.eval(`scrollTo(0, 0); document.body.tabIndex = -1; document.body.focus(); document.body.blur(); document.body.removeAttribute('tabindex'); true`);
   const stops = [];
   for (let i = 0; i < 200; i++) {
     await t.key('Tab', 'Tab', 9);
     const s = await t.eval(`(() => { const e = document.activeElement; if (!e || e === document.body) return null;
       e.dataset.kbSeen = '1';
       const st = getComputedStyle(e), b = e.getBoundingClientRect();
-      // (the line of the terminal has its ring round the whole terminal)
-      const ring = (st.outlineStyle !== 'none' && parseFloat(st.outlineWidth) > 0) || st.boxShadow !== 'none' || e.id === 'line' && !!e.closest('.term:focus-within');
+      // (the field for a repository has its ring round the whole row)
+      const row = e.closest('.repo-row:focus-within'), has = (s) => s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0, ring = has(st) || e.tagName === 'INPUT' && !!row && has(getComputedStyle(row));
       return { el: e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/)[0] : ''),
         name: (e.getAttribute('aria-label') || e.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 32), ring,
         inView: b.bottom > 0 && b.top < innerHeight && b.width > 0, key: e.outerHTML.slice(0, 120) + Math.round(b.top + scrollY) }; })()`);
@@ -497,6 +500,22 @@ async function keyboard(t) {
     outOfView: stops.filter((s) => !s.inView).map((s) => `${s.el} "${s.name}"`), positiveTabindex: await t.eval(`document.querySelectorAll('[tabindex]:not([tabindex="0"]):not([tabindex="-1"])').length`) };
 }
 
+/** The demo office on the first screen (site.js): what it shows, and what its bar says. */
+const MOMENT = `(() => { const o = document.getElementById('office'), pressed = o.querySelector('[aria-pressed="true"]'); return [o.dataset.now, pressed.dataset.moment, [...o.querySelectorAll('.moment')].filter((m) => !m.hidden).map((m) => m.dataset.moment).join('+'), document.getElementById('goal-sum').textContent === pressed.dataset.sum].join(' '); })()`;
+async function moments(t) {
+  if (!await t.eval(`!!document.getElementById('office')`)) return { none: true };
+  const is = (name) => `${name} ${name} ${name} true`, until = async (what, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await t.eval(MOMENT) === what) return true; return false; };
+  await t.eval(`document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, 0); true`);
+  const out = { byItself: false, chosen: [] }, left = new Set(['nudge', 'merge', 'build'].map(is));   // (one round is 26 seconds)
+  for (const end = Date.now() + 32_000; left.size && Date.now() < end; await sleep(100)) left.delete(await t.eval(MOMENT));
+  out.byItself = !left.size;
+  for (const name of ['nudge', 'merge', 'build', 'nudge']) { await t.eval(`document.querySelector('#office button[data-moment="${name}"]').focus(), true`); await t.key('Enter', 'Enter', 13); out.chosen.push(await until(is(name), 2000)); }
+  await sleep(7500); out.stays = await t.eval(MOMENT) === is('nudge'); out.said = await t.eval(`document.getElementById('moment-say').textContent`);
+  await t.eval('document.activeElement?.blur(); true'); return out;
+}
+/** A film in a moment that is not shown is nowhere: press its button first. */
+const SHOW_FILM = `document.querySelector('#office button[data-moment="build"]')?.click(); true`;
+
 async function main() {
   const program = findChrome();
   if (!program) { console.error('Chrome is not installed here (set CHROME_PATH)'); process.exit(2); }
@@ -507,6 +526,7 @@ async function main() {
     // a computer: the weight, the timings, the accessibility basics, the keyboard, pictures
     const d = await load(chrome, DESKTOP);
     report.computer = d.report;
+    report.moments = await moments(d.t);
     await d.t.shot('desktop-top.jpg');
     await d.t.eval(SCROLL);
     await d.t.idle(2000, 15_000);
@@ -515,11 +535,12 @@ async function main() {
     // with motion: each video that plays by itself has a pause button, which stops it and plays it again (driven
     // from here: a page's own timers can be slowed down)
     report.pause = await (async () => {
-      // in the film's corner, or right after a film that fades out at its edges
-      const own = (v) => `(${v}.closest('.film').querySelector('button.vid-toggle') || ${v}.closest('.film').parentElement.querySelector(':scope > .film + button.vid-toggle'))`;
+      // in the film's corner
+      const own = (v) => `${v}.closest('.film').querySelector('button.vid-toggle')`;
+      await d.t.eval(SHOW_FILM); await sleep(600);
       const vids = await d.t.eval(`[...document.querySelectorAll('video[data-autoplay]')].map((v) => ({ button: !!${own('v')}, controls: v.controls }))`);
       const out = { videos: vids.length, withButton: vids.filter((v) => v.button).length, played: false, stopped: false, again: false };
-      const i = vids.findIndex((v) => v.button && !v.controls);
+      const i = await d.t.eval(`[...document.querySelectorAll('video[data-autoplay]')].findIndex((v) => ${own('v')}?.getClientRects().length && !v.controls)`);
       if (i < 0) return out;
       const V = `document.querySelectorAll('video[data-autoplay]')[${i}]`, B = own(V);
       const wait = async (expr, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await d.t.eval(expr)) return true; return false; };
@@ -534,8 +555,9 @@ async function main() {
       return out;
     })();
     report.audit = await d.t.eval(AUDIT);
-    report.audit.contrast = await contrast(d.t, DESKTOP);
     report.keyboard = await keyboard(d.t);
+    await d.t.eval(UNFOLD);
+    report.audit.contrast = await contrast(d.t, DESKTOP);
     await d.t.eval('document.activeElement?.blur(); true');
     await d.t.shot('desktop-page.jpg', true);
     report.problems = [...d.t.problems];
@@ -550,32 +572,23 @@ async function main() {
     await p.t.cdp('Emulation.setCPUThrottlingRate', { rate: 1 });
     await p.t.shot('phone-top.jpg');
     await p.t.eval(SCROLL);
+    await p.t.eval(UNFOLD);
     report.phoneLayout = await p.t.eval(PHONE);
     report.phoneContrast = await contrast(p.t, PHONE_DEVICE);
-    // the menu by keyboard: Enter opens it, Escape closes it
-    report.phoneMenu = await (async () => {
-      const has = await p.t.eval(`!!document.querySelector('.nav-toggle') && getComputedStyle(document.querySelector('.nav-toggle')).display !== 'none'`);
-      if (!has) return 'no menu button';
-      await p.t.eval(`document.querySelector('.nav-toggle').focus(); true`);
-      await p.t.key('Enter', 'Enter', 13);
-      await sleep(250);
-      const open = await p.t.eval(`document.querySelector('.nav-toggle').getAttribute('aria-expanded') === 'true' && getComputedStyle(document.getElementById('nav-links')).display !== 'none'`);
-      await p.t.key('Escape', 'Escape', 27);
-      await sleep(250);
-      const shut = await p.t.eval(`document.querySelector('.nav-toggle').getAttribute('aria-expanded') === 'false'`);
-      return open && shut ? 'Enter opens, Escape closes' : `open: ${open}, closed again: ${shut}`;
-    })();
     await p.t.shot('phone-page.jpg', true);
     report.problems.push(...p.t.problems);
     report.warnings.push(...p.t.warnings);
     report.laterFailed.push(...p.t.later);
     await p.t.close();
 
-    // less motion: no video plays by itself, and each waits on its still, behind a button of its own (or the red one)
-    // that plays it
+    // less motion: no video plays by itself, and each waits on its still, behind a button of its own that plays it. The demo office
+    // stands still, too
     const r = await tab(chrome, { width: 1440, height: 900, dpr: 1, media: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await r.open(BASE.href);
-    await sleep(1500);
+    await sleep(8000);
+    const still = report.moments.none || await r.eval(MOMENT) === 'nudge nudge nudge true';
+    await r.eval(SHOW_FILM);
+    await sleep(300);
     // each video near the screen in turn (driven from here: a page's own timers can be slowed down)
     const count = await r.eval(`document.documentElement.style.scrollBehavior = 'auto'; document.querySelectorAll('video').length`);
     for (let i = 0; i < count; i++) {
@@ -584,10 +597,10 @@ async function main() {
     }
     await r.eval('scrollTo(0, 0), true');
     await sleep(500);
-    const OWN = `const own = (v) => v.closest('.film').querySelector('button.vid-toggle') || v.closest('.film').parentElement.querySelector(':scope > .film + button.vid-toggle');`;
-    const motion = await r.eval(`(() => { ${OWN} return [...document.querySelectorAll('video')].map((v) => { const b = own(v), red = v.closest('#stage') && document.getElementById('press'), img = v.closest('.film').querySelector('.still img');
-      return { video: v.getAttribute('aria-label').slice(0, 40), playing: !v.paused, waits: b ? b.getAttribute('aria-label').startsWith('Play the film') : !!red && !red.hidden, still: !!img && (img.naturalWidth > 0 || !img.getClientRects().length) }; }) })()`);
-    report.lessMotion = { videos: motion.length, playing: motion.filter((v) => v.playing).length, withButton: motion.filter((v) => v.waits).length,
+    const OWN = `const own = (v) => v.closest('.film').querySelector('button.vid-toggle');`;
+    const motion = await r.eval(`(() => { ${OWN} return [...document.querySelectorAll('video')].map((v) => { const b = own(v), img = v.closest('.film').querySelector('.still img');
+      return { video: v.getAttribute('aria-label').slice(0, 40), playing: !v.paused, waits: !!b && b.getAttribute('aria-label').startsWith('Play the film'), still: !!img && (img.naturalWidth > 0 || !img.getClientRects().length) }; }) })()`);
+    report.lessMotion = { office: still, videos: motion.length, playing: motion.filter((v) => v.playing).length, withButton: motion.filter((v) => v.waits).length,
       withStill: motion.filter((v) => v.still).length, without: motion.filter((v) => !v.still || !v.waits || v.playing).map((v) => v.video) };
     // … and its button plays it, and stops it (a page without films has nothing to ask for)
     let ran = !motion.length;
@@ -605,7 +618,7 @@ async function main() {
     await chrome.close();
   }
 
-  const a = report.audit, k = report.keyboard, ph = report.phoneLayout, pv = report.previews, pz = report.pause;
+  const a = report.audit, k = report.keyboard, ph = report.phoneLayout, pv = report.previews, pz = report.pause, mo = report.moments;
   report.repoLinks = { tree: TREE || null, ...repoLinks(report.hrefs, TREE) };
   const checks = [
     ['nothing loaded from elsewhere', !report.computer.elsewhere.length && !report.phone.elsewhere.length, [...report.computer.elsewhere, ...report.phone.elsewhere].join(', ')],
@@ -622,10 +635,11 @@ async function main() {
     ['contrast (WCAG AA), phone', !report.phoneContrast.fails.length, report.phoneContrast.fails.map((f) => `${f.el} "${f.text}" ${f.ratio} < ${f.need}`).join('; ')],
     ['the keyboard reaches every control, each with a focus ring', !k.missed.length && !k.noRing.length && !k.positiveTabindex, `${k.stops} stops of ${k.focusable}; not reached: ${k.missed.join(', ') || 'none'}; no ring: ${k.noRing.join(', ') || 'none'}`],
     ['the first Tab is the skip link', /skip/.test(k.first), k.first],
-    ['the phone menu works by keyboard', report.phoneMenu === 'Enter opens, Escape closes', report.phoneMenu],
+    // (the setup page has none; the front page without one is the wrong page, or a broken one)
+    ...(mo.none && /\/start\/$/.test(BASE.pathname) ? [] : [['the demo office: its moments come by themselves, by keyboard, and stay once somebody chose one', !mo.none && mo.byItself && mo.chosen.every(Boolean) && mo.stays && !!mo.said, JSON.stringify(mo)]]),
     ['with motion: each video that plays by itself has a pause button that stops it', pz.videos === 0 || (pz.withButton === pz.videos && pz.played && pz.stopped && pz.again), JSON.stringify(pz)],
     ...(TREE ? [['the links into the repository are in its tree', !report.repoLinks.missing.length, report.repoLinks.missing.join(', ')]] : []),
-    ['less motion: no video plays by itself; each has its play button and its still', report.lessMotion.playing === 0 && report.lessMotion.withButton === report.lessMotion.videos && report.lessMotion.withStill === report.lessMotion.videos && report.lessMotion.onAsking, JSON.stringify(report.lessMotion)],
+    [`less motion: ${mo.none ? '' : 'the demo office stands still, '}no video plays by itself; each has its play button and its still`, report.lessMotion.office && report.lessMotion.playing === 0 && report.lessMotion.withButton === report.lessMotion.videos && report.lessMotion.withStill === report.lessMotion.videos && report.lessMotion.onAsking, JSON.stringify(report.lessMotion)],
     ['phone: nothing wider than the screen', ph.page <= ph.width && !ph.wide.length, `page ${ph.page} px on ${ph.width}; ${ph.wide.join(', ')}`],
     ['phone: tap targets of 24 px or more', !ph.small.length, ph.small.join(', ')],
     ['phone: no text under 12 px', !ph.tiny.length, ph.tiny.join(', ')],
@@ -636,6 +650,7 @@ async function main() {
   report.checks = checks.map(([what, ok, detail]) => ({ what, ok, detail }));
   if (OUT) writeFileSync(join(OUT, 'report.json'), JSON.stringify(report, null, 2) + '\n');
 
+  console.log(`${BASE.href}: "${pv.title}"`);   // (another program may answer at this address: then this is not the page you mean)
   const kb = (n) => (n >= 1024 ? `${(n / 1024).toFixed(2)} MB` : `${n} KB`);
   for (const dev of [report.computer, report.phone]) {
     console.log(`${dev.device} (${dev.viewport}, ${dev.line}): ${dev.requests} requests, ${kb(dev.kbAtLoad)} at the load event, `

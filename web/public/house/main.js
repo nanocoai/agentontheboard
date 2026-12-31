@@ -89,7 +89,7 @@ const MOVE = parts({
 })
 const DRAW = parts({
   light: s => { const { eye, house, light, launch, game } = s, film = launch.film, f = film ? house.n : eye.mode === 'house' ? game.me.floor : eye.floor; house.live.value = f; house.casting(film || eye.mode === 'house' ? null : f); if (film) launch.lit(light); else light.centreOn(light.near, 2.5, house.y(f) + 1.2, 1.5) },
-  people: (s, dt) => s.people.draw(dt, s.eye.eyes), desk: (s, dt) => s.desk.update(dt, s.eye.eyes), goods: (s, dt) => s.market.goods(dt, s.eye.eyes), upgrades: (s, dt) => later(s, 'upgrades', dt), halls: (s, dt) => later(s, 'halls', dt), cars: (s, dt) => later(s, 'cars', dt), yard: (s, dt) => later(s, 'yard', dt), closer: (s, dt) => s.closer?.watch(dt), wear: (s, dt) => s.wear.update(dt, s.eye.eyes), items: (s, dt) => s.items.draw(dt, s.eye.eyes), dust: (s, dt) => s.launch.before(dt), pile: (s, dt) => s.pile.update(dt), bits: (s, dt) => s.bits.update(dt, s.camera), names: (s, dt) => s.names.update(dt, s.camera), ball: s => { if (s.house.stale && !s.launch.film) s.house.ball() }, noise: (s, dt) => s.noise.run(dt),
+  people: (s, dt) => s.people.draw(dt, s.eye.eyes), desk: (s, dt) => s.desk.update(dt, s.eye.eyes), goods: (s, dt) => s.market.goods(dt, s.eye.eyes), upgrades: (s, dt) => later(s, 'upgrades', dt), halls: (s, dt) => later(s, 'halls', dt), cars: (s, dt) => later(s, 'cars', dt), blood: (s, dt) => later(s, 'blood', dt), yard: (s, dt) => later(s, 'yard', dt), closer: (s, dt) => s.closer?.watch(dt), wear: (s, dt) => s.wear.update(dt, s.eye.eyes), items: (s, dt) => s.items.draw(dt, s.eye.eyes), dust: (s, dt) => s.launch.before(dt), pile: (s, dt) => s.pile.update(dt), bits: (s, dt) => s.bits.update(dt, s.camera), names: (s, dt) => s.names.update(dt, s.camera), ball: s => { if (s.house.stale && !s.launch.film) s.house.ball() }, noise: (s, dt) => s.noise.run(dt),
   varnish: s => s.house.varnish(s.camera), mirror: s => s.market.draw()
 })
 // What comes a moment after the page, and only when there is any of it: what everybody bought together or is saving for and what
@@ -97,6 +97,7 @@ const DRAW = parts({
 const LATER = {
   upgrades: { is: s => s.items.here && s.link.feed.shop?.upgrades?.some(u => u.done || u.funded > 0), get: async s => new (await again(() => import('./upgrades.js'))).Upgrades(s) },
   cars: { is: s => s.game.t > 0.5, get: async s => { const o = new (await again(() => import('./cars.js'))).Cars(s); await s.house.prepare(o.meshes); return o } }, // (the small ones, one on each floor)
+  blood: { is: s => s.director.red, get: async s => { const o = new (await again(() => import('./blood.js'))).Blood(s); await s.house.prepare(o.meshes); return o } }, // (for the day when somebody writes something in Blood)
   halls: { is: s => s.plan.floors.some(q => q.kind === 'hall') || s.eye.mode === 'floor', get: async s => new (await again(() => import('./hall/all.js'))).Halls(s) },
   yard: { is: s => s.link.has('homes') && !!s.link.feed.shop?.homes, get: async s => new (await again(() => import('../home/yard.js'))).Yard(s) } // (the containers of everybody, in the garden)
 }

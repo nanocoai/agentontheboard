@@ -1,5 +1,7 @@
 <form class="repo" data-repo action="{{at}}repo/" method="get">
   <label for="repo"><b>See your own team in it.</b> Any public repository, no sign-in.</label>
-  <span class="repo-row"><i aria-hidden="true">github.com/</i><input id="repo" name="repo" type="text" placeholder="owner/repo" aria-describedby="repo-say" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required><button class="btn" type="submit">Open</button></span>
+  <span class="repo-row"><i aria-hidden="true">github.com/</i><input id="repo" name="repo" type="text" placeholder="owner/repo" aria-describedby="repo-say repo-how" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required><button class="btn is-small" type="submit">Open</button></span>
   <p id="repo-say" role="alert"></p>
+  <p class="small" id="repo-how">Your browser asks GitHub for what everybody may see there, and nothing of it comes to us. Or do it by hand: change
+    <code>github.com</code> to <code>{{office_host}}</code> in the repository's address.</p>
 </form>

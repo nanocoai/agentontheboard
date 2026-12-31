@@ -81,6 +81,22 @@ async function crane(hall) {
   const { halls } = O; Object.defineProperty(O, 'halls', { value: [...halls, ...['garden', 'canteen', 'quiet'].filter((h) => !HALLS[h]?.made)] });
   let over = false; T.does.build({ hall }).finally(() => { over = true; }); while (!grow.film && !over) { await hold(() => !grow.what || grow.set || over); await go(1); } if (!grow.film) throw new Error(`the crane did not come: ${JSON.stringify({ phase: grow.phase, set: grow.set, what: grow.what, key: grow.key, left: s.together?.left, bar: O.flight, over })}`); return () => over; }
 const done = async (over) => { while (!over()) await rest(15); };
+/** Somebody's AI agent stands at my desk and waits for my OK. The agents have their names in the picture, and I have mine: nobody else. */
+const FRONT = { wide: { to: [1.55, 0.74, 0.85], a: -0.38, b: 0.4, high: 5.6, wide: 9.4, lens: 22 }, tall: { to: [0.1, 1.1, 1.5], a: 0.28, b: 0.3, high: 4.3, wide: 6.0, lens: 22 } };
+async function meet(o) {
+  const { who: id = 'scout', names = ['scout', 'beep', 'wrench', 'sprout'] } = o; s.names.say = () => {}; s.names.glass = () => {}; await deed('push', { who: id });
+  for (const p of ['tess', 'hugo'].map(who)) if (p) { p.visit = { key: 'shot gone', place: place(2), x: 9, z: 5 + MID, turn: 0, clip: 'idle', speed: 1, mood: 'content' }; T.there(p); } // (they walk about, and would be cut by the picture's edge)
+  T.look('shot front', { ...FRONT[o.tall ? 'tall' : 'wide'], ...o.view }, 0); T.cast = new Set(names); await near(0); await secs(2); await dressed();
+  for (const p of on(0)) if (p.sits && p.robot && p.mood !== 'happy') p.robot.feel('focus', 9); // (whoever is content closes the eyes)
+  await secs(1); return who(id);
+}
+/** Both are glad, and paper flies. */
+function cheer(p) {
+  const { me } = G; me.busy = 4; me.act = null; for (const r of [p.robot, me.robot]) { r.play('cheer', { loop: false, then: 'idle', again: true, fade: 0.05 }); r.feel('joy', 5); r.hop?.(0.8); }
+  for (const at of [p.at, me.pos]) s.bits.burst({ at: { x: at.x, y: at.y + 1.5, z: at.z }, kind: 'paper', n: 46, fast: 3.4, up: 3.2, long: 2.4, size: 0.075, fall: 3 });
+}
+/** Nobody has the eyes closed in this picture. */
+const awake = async () => { for (const p of [...people.all, G.me]) if (p.robot) { p.robot.blink = 1; p.robot.lid = 1; } await go(12); };
 
 // ---- the shots
 const FLOOR = { // how one looks at a floor that the team has built: { to, from the side, from above, so many metres high and wide }
@@ -110,6 +126,9 @@ const SHOTS = {
   // floors, people, and the desk that nobody has yet
   floor: async (o) => { const f = O.built.length ? house.n - O.built.length + max(0, O.built.findIndex((b) => b.hall === o.hall)) : house.n - 1; T.cast = null; away(0); after(f, o.people ?? 12); await look({ ...FLOOR[o.hall] ?? FLOOR.any, ...o.view }, f); quiet(); await alive(f); return still(); },
   agents: async (o) => { quiet(); const { floor: f = 1, at: [x, z] = [9.4, 1.4] } = o, eyes = [x + 0.6, z + 5]; busy(f); stands('scout', f, x - 1.35, z - 0.2, eyes, 'idle', 'happy'); stands('pixel', f, x - 0.2, z + 0.15, eyes, 'wave', 'joy'); stands('wrench', f, x + 1.3, z - 0.35, eyes, 'idle', 'content'); away(f === 0 ? 2 : 0); await look({ to: [x, 1.0, z], a: 0.12, b: 0.16, high: 2.9, wide: 4.0, lens: 42, ...o.view }, f); return still(); }, // (between the easels of Design; the eye stands on the floor, before its posts and its rail)
+  // the first screen: a colleague's AI agent needs me and has come over; and the moment after its merge. The words are the page's own, so nobody says any here
+  nudge: async (o) => { await meet(o); await awake(); return still(); },
+  merged: async (o) => { cheer(await meet(o)); await secs(o.at ?? 0.2); await awake(); return still(); },
   desk: async (o) => { quiet(); away(2); const f = o.f ?? 0; late(f); await look({ to: [-6.0, 0.95, -3.6], a: 0.5, b: 0.17, high: 3.1, wide: o.tall ? 3.3 : 6.4, lens: 26, ...o.view }, f); return still(); },
 };
 

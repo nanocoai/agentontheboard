@@ -4,7 +4,7 @@
 // eye jumps nearer and shakes, everybody around turns their head, and whoever was hit shakes itself and laughs. It hurts nobody.
 //   taps.poke(p, q)      p (one of people.all) taps the shoulder of q. Resolves when the finger lands
 //   taps.tap(p, q)       the smack, with what p carries. Resolves when it lands
-//   taps.nearer(long, q) the eye comes closer to me and q for so many seconds, and goes back to where it was
+//   taps.nearer(long, q) the eye comes closer to me and q for so many seconds, and goes back to where it was. (share: how much of the way from me to q it looks; 0.5 is the middle)
 import * as T from 'three/webgpu'
 import { Smacks } from '../office/smacks.js'
 import { calm } from './game.js'
@@ -17,9 +17,9 @@ export class Taps extends Smacks {
   seen(q) { const { eye, game } = this.stage; return game.mode === 'me' && eye.mode !== 'film' && (q.you ? game.me.floor : Math.round(q.floor)) === eye.floor }
   at(q, out = V) { return out.copy(q.you ? this.stage.game.me.pos : q.at) }
   // the eye comes nearer to the middle between me and q, and goes back, unless a hand moves it meanwhile
-  nearer(long, q, k = NEAR) {
-    const { eye } = this.stage; if (calm() || eye.mode !== 'floor') return; if (!this.eyes) { const own = eye.who, M = new T.Vector3(), O = new T.Vector3(); this.eyes = true; eye.who = () => { const p = own(); if (!(this.mid > 1e-3) || !this.two) return p; M.copy(p); return M.lerp(this.at(this.two, O), 0.5 * this.mid) } }
-    this.two = q; this.till = this.t + long; if (eye.inTo >= k) return; const was = eye.inTo; eye.inTo = k; this.after(long, () => { if (abs(eye.inTo - k) < 1e-3 && eye.mode === 'floor') eye.inTo = was })
+  nearer(long, q, k = NEAR, share = 0.5) {
+    const { eye } = this.stage; if (calm() || eye.mode !== 'floor') return; if (!this.eyes) { const own = eye.who, M = new T.Vector3(), O = new T.Vector3(); this.eyes = true; eye.who = () => { const p = own(); if (!(this.mid > 1e-3) || !this.two) return p; M.copy(p); return M.lerp(this.at(this.two, O), this.share * this.mid) } }
+    this.two = q; this.share = share; this.till = this.t + long; if (eye.inTo >= k) return; const was = eye.inTo; eye.inTo = k; this.after(long, () => { if (abs(eye.inTo - k) < 1e-3 && eye.mode === 'floor') eye.inTo = was })
   }
   // one's face towards somebody, and back after a while
   faces(q, to, long) { const r = this.body(q); if (!r?.lookAt) return; const p = this.at(to, new T.Vector3()); p.y += 1.15; r.lookAt(p); this.after(long, () => r.lookAt(null)) }

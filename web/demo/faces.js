@@ -9,9 +9,11 @@ const svg = inside => `<svg xmlns="http://www.w3.org/2000/svg" width="256" heigh
 export const LOGOS = {
   prompt: svg('<rect x="4" y="10" width="56" height="44" rx="9" fill="#ffb454"/><path d="M15 23l10 9-10 9" fill="none" stroke="#141a20" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 42h16" stroke="#141a20" stroke-width="6" stroke-linecap="round"/>'),
   pointer: svg('<path d="M16 5v45l11-10 8 17 9-4-8-17h15z" fill="#ffffff" stroke="#2a1a3e" stroke-width="6" stroke-linejoin="round"/>'),
+  drop: svg('<path d="M32 5C40 19 51 28 51 41a19 19 0 0 1-38 0C13 28 24 19 32 5z" fill="#e0182a" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/><path d="M23 41a10 10 0 0 0 8 10" fill="none" stroke="#ffd5d8" stroke-width="5" stroke-linecap="round"/>'),
   found: svg('<circle cx="28" cy="28" r="17" fill="#ffffff" stroke="#5b3fd6" stroke-width="7"/><path d="M41 41l14 14" stroke="#5b3fd6" stroke-width="9" stroke-linecap="round"/><path d="M20 28l6 6 11-12" fill="none" stroke="#12b981" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
 }
 export const FACES = {
+  vlad: { body: 'bot-coral', paint: '#332d3a', trim: '#ece6ee', face: '#f6ecef', ink: '#b3101d', eyes: 'cat', logo: 'drop', logo_at: 'chest' },
   wrench: { body: 'bot-gold', paint: '#39434d', trim: '#ffb454', face: '#141a20', ink: '#ffb454', eyes: 'code', logo: 'prompt', logo_at: 'chest' },
   pixel: { body: 'bot-sky', paint: '#ff9ccb', trim: '#ffffff', face: '#2a1a3e', ink: '#7df9ff', eyes: 'pixel', logo: 'pointer', logo_at: 'chest' },
   scout: { body: 'bot-violet', paint: '#f3efe6', trim: '#5b3fd6', face: '#1b1430', ink: '#b9a5ff', eyes: 'visor', logo: 'found', logo_at: 'back' }

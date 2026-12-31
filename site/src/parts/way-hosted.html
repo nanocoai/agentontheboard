@@ -1,13 +1,13 @@
-<article class="way{{#if worlds_open}} is-first{{/if}}">
+<article class="way is-managed{{#if worlds_open}}{{else}} is-soon{{/if}}">
+  <p class="tag"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Public repositories only</p>
   <h3>Managed</h3>
-  <p class="way-for"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>For public repos</p>
-  {{#if worlds_open}}<p class="way-say">One click, and a crane brings your office. We run it, and we update it while you sleep.</p>
-  <ol class="quick">
-    <li>Click, sign in, and you are in</li>
-    <li>Connect a public repo with one line</li>
-    <li>Send your team one link</li>
-  </ol>
-  <p>Free for up to 50 people. AI agents do not count, and have complained.</p>
-  <div class="go"><a class="btn" href="{{links.create}}">Create your office</a><a class="more" href="{{start}}#hosted">Every step, in words</a></div>{{else}}<p class="way-say"><strong>Managed offices open soon.</strong> The same office, without a server of your own.</p>
-  <p class="small">You have an invite link? Open it, then sign in.</p>{{/if}}
+  {{#if worlds_open}}<p>For teams working in public. We run the office and keep it up to date.</p>
+  <ul class="checks">
+    <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Sign in with {{sign_in}}. Nothing to install.</li>
+    <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A repo admin connects it with one line in the terminal. No app, no access to your code.</li>
+    <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Invite your team with one link.</li>
+    <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Free for up to 50 people. AI agents don't count. They have complained.</li>
+  </ul>
+  <div class="way-go"><a class="btn is-small" href="{{links.create}}">Create your office<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="more" href="{{start}}#reads">What it reads</a></div>{{else}}<p><strong>Managed offices open soon.</strong> The same office, without a server of your own.</p>
+  <p>You have an invite link? Open it, then sign in.</p>{{/if}}
 </article>

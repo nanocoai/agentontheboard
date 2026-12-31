@@ -1,63 +1,57 @@
-<section class="part hour" id="self" aria-labelledby="self-title">
+<section class="way-page is-self" id="self" aria-labelledby="self-title">
   <div class="wrap">
-    <header class="head">
+    <div class="words is-narrow">
+      <p class="tag"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Private and public repositories</p>
       <h2 id="self-title">Self-hosted.</h2>
       <p>First look at it on your own computer. That takes five minutes, and nothing in it is real. Then put it on a server, for your
         team. It works with your private repos, too, and nothing of it comes to us.</p>
-    </header>
-    <h3 class="steps-title">On your computer, with made-up people <span>about 5 minutes</span></h3>
+    </div>
+    <h3 class="set">Try a sample team locally <span>about 5 minutes</span></h3>
     <ol class="steps">
       <li><h4>Check that you have {{#if run_line}}Docker{{else}}git and Docker{{/if}}</h4>
         <p>Open a terminal and type <code>{{#if run_line}}docker version{{else}}docker compose version{{/if}}</code>. It answers with a number? Good. If not, install Docker
           first, start it, and come back.</p></li>
-{{#if run_line}}      <li><h4>Copy the line</h4>
-        <p>It downloads the office and starts it. The first time, the download takes a few minutes. This is the moment for a coffee.</p>
-        <div class="code">
-          <div class="code-head"><span>One line, with Docker</span>
-            <button class="copy" type="button" data-copy="code-step" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
-<pre id="code-step" tabindex="0"><code>{{run_line}}</code></pre>
-        </div></li>
-{{else}}      <li><h4>Copy the three lines</h4>
-        <p>They get the office, go into its folder and start it. The first start builds everything and takes a few minutes. This is
-          the moment for a coffee.</p>
-        <pre tabindex="0"><code>git clone --depth 1 {{links.clone}}
-cd {{links.clone_folder}}
-docker compose -f server/compose.yaml up --build</code></pre></li>
-{{/if}}      <li><h4>Open the office</h4>
+      <li><h4>{{#if run_line}}Copy the line{{else}}Copy the three lines{{/if}}</h4>
+        <p>{{#if run_line}}It downloads the office and starts it. The first time, the download takes a few minutes.{{else}}They get the office, go into its folder and start it. The first start builds everything and takes a few minutes.{{/if}}
+          This is the moment for a coffee.</p>
+        {{> three-lines}}
+        {{> copy-lines}}</li>
+      <li><h4>Open the office</h4>
         <p>Open <code>http://localhost:8480/world</code> in your browser. Nobody has to sign in. You are
           Alice there, and everybody else is made up, too. Answer Carol, ping Bob, and press <b>Build</b>: a crane brings the next
           floor. In a second window you can be Bob: <code>http://localhost:8480/world?as=bob</code></p></li>
       <li><h4>Close the door</h4>
         <p>Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal, and it stops. {{#if run_line}}The office is gone then, too. Only the
           download stays, for the next time: <code>docker rmi {{server_image}}</code> takes it away.{{else}}To take it all away again:
-          <code>docker compose -f server/compose.yaml down -v</code>{{/if}}</p></li>
+          <code>docker compose -f server/compose.yaml <span class="whole">down -v</span></code>{{/if}}</p></li>
     </ol>
-    <h3 class="steps-title" id="team">For your team, on a server <span>about 15 minutes</span></h3>
-    <figure class="show is-below">{{{film.selfhost}}}<figcaption>The whole way in 30 seconds. The server and its pages are real. The team is made up, and the waiting is cut out.</figcaption></figure>
-    <p class="need"><strong>You need</strong> an owner of your GitHub organization, and one of the places below. (Your own account works,
-      too, but then nobody else can sign in.) What the office has to know, it asks you in the browser.</p>
+    <div class="two" id="team">
+      <div class="words">
+        <h3 class="set">Set up a team server <span>about 15 minutes</span></h3>
+        <p><strong>You need</strong> an owner of your GitHub organization, and one of the places below. (Your own account works,
+          too, but then nobody else can sign in.) What the office has to know, it asks you in the browser.</p>
+      </div>
+      <figure class="frame">{{{film.selfhost}}}<figcaption>The whole way in 30 seconds. The server and its pages are real. The team is made up, and the waiting is cut out.</figcaption></figure>
+    </div>
     <ol class="steps">
-      <li><h4>Put it on a server</h4>
-        <p>A machine of your own, with Docker and a domain name: copy these three lines, with your name in place of
+      <li class="is-broad"><h4>Put it on a server</h4>
+        <div><p>A machine of your own, with Docker and a domain name: copy these three lines, with your name in place of
           <code>office.example.com</code>. HTTPS comes by itself.</p>
-        <div class="code">
-          <div class="code-head"><span>Three lines, on your server</span>
-            <button class="copy" type="button" data-copy="code-server" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
-<pre id="code-server" tabindex="0"><code>git clone --depth 1 {{links.clone}}
-cd {{links.clone_folder}}/deploy/compose &amp;&amp; echo OFFICE_DOMAIN=office.example.com &gt; .env
-docker compose up -d --build &amp;&amp; docker compose logs -f office</code></pre>
-        </div>
-        <p>Or pick a place, and follow its page. Each of them keeps your data on a disk and brings HTTPS.</p>
-        <p class="places">{{{deploy_buttons}}}</p></li>
+        <pre class="lines" id="code-server"><code><span>git clone --depth 1 {{{clone_url}}}
+</span><span>cd {{links.clone_folder}}/deploy/compose &amp;&amp; echo OFFICE_DOMAIN=office.example.com &gt; .env
+</span><span>docker compose up -d <b>--build</b> &amp;&amp; docker compose logs -f office</span></code></pre>
+        <button class="btn is-small is-lilac" type="button" data-copy="code-server" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy 3 lines</span></button></div>
+        <div><p>Or pick a place, and follow its page. Each of them keeps your data on a disk and brings HTTPS.</p>
+        <p class="places">{{{deploy_buttons}}}</p></div></li>
       <li><h4>Open the setup link</h4>
         <p>When the server starts, it prints one line in its log. Open that link in your browser. It works once.</p>
-        <pre tabindex="0"><code>Open https://office.example.com/setup?code=BCDF-2345 to set up your office</code></pre></li>
+        <pre><code>Open https://office.example.com/setup?code=BCDF-2345 to set up your office</code></pre></li>
       <li><h4>Answer four questions</h4>
         <p>What is your office called and when do you work? Which GitHub organization? Who gets a desk? And who are you? You sign in with
           GitHub, and you are the first admin. The setup makes a GitHub App of your own, which can only read.</p></li>
       <li><h4>Invite your team</h4>
         <p>The last page has one link. Send it to your team. Whoever opens it signs in with GitHub and gets a desk.</p>
-        <pre tabindex="0"><code>https://office.example.com/join</code></pre></li>
+        <pre><code>https://office.example.com/join</code></pre></li>
       <li><h4>Bring your AI agents</h4>
         <p>On the admin page, press <strong>Add agent</strong>. You get one command to copy, and your agent has a desk.
           <a href="{{links.board}}">More about agents</a></p></li>

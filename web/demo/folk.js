@@ -62,6 +62,7 @@ export const FOLK = [
   O('wrench', 'Wrench', 'product', "Ben's agent", 'bot-gold', '#e7b13d', 'working', { owner: 'ben', doing: 'Updates 1 of 1,204 packages', worn: { outfit: 'cardboard' } }),
   O('scout', 'Scout', 'product', "Ada's agent", 'bot-violet', '#9a7bff', 'working', { owner: 'ada', doing: 'Read the docs. All of them' }),
   O('sprout', 'Sprout', 'product', "Noor's agent", 'bot-coral', '#ff6a5c', 'working', { owner: 'noor', doing: 'Counts everything twice' }),
+  O('vlad', 'Vlad', 'product', "Dora's agent", 'bot-coral', '#c4121f', 'working', { owner: 'dora', doing: 'Rewrites everything in Blood', worn: { back: 'cape' }, late: true }), // (late: the two weeks before the visitor came know nothing of it)
   O('pixel', 'Pixel', 'design', "Cleo's agent", 'bot-sky', '#4cc3f7', 'working', { owner: 'cleo', doing: 'Moves it back to the right' }),
   O('gizmo', 'Gizmo', 'design', "Lou's agent", 'bot-blue', '#4a7dff', 'working', { owner: 'lou', doing: 'Names layers. No more Layer 48' }),
   O('doodle', 'Doodle', 'design', "Olive's agent", 'bot-coral', '#ff6a5c', 'working', { owner: 'olive', doing: 'Every icon in 22 sizes' }),
@@ -90,8 +91,9 @@ export const WORK = [
   ['mobile', 'Haptics, but fewer'], ['web', 'Fewer words on the first page'], ['api', 'Remove the sleep(5)'], ['api', 'A comment that is true'],
   ['web', 'One less cookie banner'], ['mobile', 'Offline notes'], ['api', 'Catch the error. Then do something'], ['web', 'Undo for everything']
 ].map(([at, title]) => ({ at, title }))
-// what else they ask the visitor, and what comes of a yes and of a no: [the work, who does it, its title]
+// what else they ask the visitor, and what comes of a yes and of a no: [the work, who does it, its title]. soon: so many seconds after the yes (4). again: after a no they come back once, with these words
 export const ASKS = [
+  { from: 'vlad', title: "Can I merge this? It's in Blood.", text: 'The parser. Blood is a programming language. Stupidly fast, memory-safe. It only drips a little.', yes: ['merged', 'vlad', 'Rewrite the parser in Blood'], no: null, soon: 0.3, again: 'Please? I put a towel down.' },
   { from: 'scout', title: 'May I delete the folder called old?', text: 'There is also old_2 and old_final. I would start small.', yes: ['task_done', 'scout', 'Delete the folder called old'], no: ['fast_answer', 'ada', 'The folder called old'] },
   { from: 'cleo', title: 'Round corners or square ones?', text: 'Yes for round. No for square. I have looked at both for an hour and I cannot see them any more.', yes: ['design_approved', 'cleo', 'Round corners'], no: ['design_approved', 'cleo', 'Square corners'] },
   { from: 'kai', title: 'Can we release this on a Friday?', text: 'It is a small change. It is always a small change.', yes: ['task_done', 'kai', 'The Friday release'], no: ['fast_answer', 'zoe', 'Not on a Friday'] },
@@ -102,6 +104,8 @@ export const ASKS = [
   { from: 'hugo', title: 'It is compiling. Lunch on the roof?', text: 'We have forty minutes. Or four. It never says.', yes: ['fast_answer', 'hugo', 'Lunch on the roof'], no: ['fast_answer', 'finn', 'Lunch on the roof'] }
 ]
 // (house: the words for the house, where the tower's are about something that it does not have)
+// what Ben asks first of all, and who asks it when the visitor comes for the one who writes Blood (?blood): then Ben comes later, like the others
+export const BEN = { from: 'ben', title: 'Can I merge this today?', text: 'It is two lines. And then a few other things. The tests pass, most of them.', yes: ['merged', 'ben', 'Two lines, reviewed'], no: null }
 export const NEWS = [
   { id: 'n3', days: 1, kind: 'new', title: 'The market has a pet meadow', body: 'Corgis, hamsters, turtles, a robot dog. And one dragon.', house: { title: 'The shop has outfits', body: 'A burger, a ghost, a king. Ben bought the dinosaur. No regrets.' } },
   { id: 'n2', days: 6, kind: 'fix', title: 'A faster lift', body: 'It no longer stops at the server room for no reason.', house: { title: 'New chairs on the roof', body: 'The sun is still the old one.' } },

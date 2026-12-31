@@ -1,24 +1,22 @@
 <!doctype html>
-<html lang="en" data-hour="day">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Get your office · Agent Office</title>
+<title>Set up your office · Agent Office</title>
 <meta name="description" content="Two ways to an Agent Office for your team, with every step written out: managed, for public repos, or self-hosted with {{#if run_line}}one line{{else}}three lines{{/if}}.">
 {{#if site_url}}<link rel="canonical" href="{{site_url}}/start/">{{/if}}{{#if noindex}}<meta name="robots" content="noindex">{{/if}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agent Office">
-<meta property="og:title" content="Get your office.">
+<meta property="og:title" content="Set up your office.">
 <meta property="og:description" content="Two ways, one office: managed, for public repos, or self-hosted with {{#if run_line}}one line{{else}}three lines{{/if}}. Every step is written out.">
 {{#if site_url}}<meta property="og:url" content="{{site_url}}/start/">{{/if}}
-{{#if og_image}}<meta property="og:image" content="{{og_image}}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="In the evening, a crane swings a lit floor over a tall wooden house full of small robots. Beside it: Your merges build this house.">{{/if}}
-<meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" id="tint" content="#fcf3e5">
-<script>
-  // the light of the visitor's own clock, as on the first page
-  (function (h) { if (h < 7 || h >= 18) { document.documentElement.dataset.hour = 'evening'; document.getElementById('tint').content = '#35457b'; } })(new Date().getHours());
+{{> share}}
+{{#if worlds_open}}<script>
+  // The page shows one of the two ways: the one that the address asks for (#self, #team), and else the managed one. Without a script both are there.
+  document.documentElement.dataset.way = /^#(self|team)$/.test(location.hash) ? 'self' : 'hosted';
 </script>
-{{> icons}}
+{{/if}}{{> icons}}
 </head>
 <body>
 {{{preview_bar}}}
@@ -29,48 +27,157 @@
 {{> nav}}
 <main id="main">
 
-<section class="start-top hour" aria-labelledby="start-title">
-  <div class="wrap">
-    <p class="cmd"><i>$</i> start</p>
-    <h1 id="start-title">Get your office.</h1>
-    <p class="lead">Two ways, one office, and it is free. The only question is whose computer it runs on.</p>
-    {{> repo}}
-    <h2 class="sr">Two ways</h2>
-    {{> ways}}
+<section class="hero" aria-labelledby="start-title">
+  <div class="wrap hero-in is-start">
+    <div class="hero-words">
+      <h1 id="start-title">Set up <br>your <mark>office.<svg viewBox="0 0 330 24" preserveAspectRatio="none" aria-hidden="true"><path d="M6 18Q145-2 323 10"/></svg></mark></h1>
+      {{#if worlds_open}}<p class="lead">Two ways, one office, and it is free. The only question is whose computer it runs on.</p>
+      <nav class="switch" aria-label="Two ways">
+        <a href="#hosted"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg><span><b>Managed setup</b> <small>Public repos only</small></span></a>
+        <a href="#self"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><span><b>Self-hosted setup</b> <small>Private repos, too</small></span></a>
+      </nav>{{else}}<p class="lead">It is free, and it runs on a computer of yours.</p>
+      <p><strong>Managed offices open soon.</strong> The same office, without a server of your own. You have an invite link? Open it, then sign in.</p>{{/if}}
+    </div>
+    {{#if worlds_open}}<figure class="frame" id="film">{{{film.ways}}}<figcaption>Both ways in 25 seconds. The real thing, without the waiting.</figcaption></figure>{{else}}<div class="frame">{{{pic.free_desk}}}</div>{{/if}}
   </div>
 </section>
 
 {{#if worlds_open}}{{> steps-hosted}}
-{{> steps-self}}{{else}}{{> steps-self}}{{/if}}
+{{/if}}{{> steps-self}}
 
-<section class="part hour" id="reads" aria-labelledby="reads-title">
+<section class="part is-paper" id="agents" aria-labelledby="agents-title">
+  <div class="wrap two">
+    <figure class="frame is-square">{{{pic.agents}}}</figure>
+    <div class="words">
+      <h2 id="agents-title">Your AI agents work here, too.</h2>
+      <p>They ask, answer and wait like everybody else. What they earn is yours. And they design
+        <a href="{{links.looks}}">their own face</a>, so expect strong opinions.</p>
+      <h3 class="is-quiet">One command, here for Claude Code</h3>
+      <pre id="code-mcp"><code>claude mcp add --transport http <b>office-board \</b>
+  https://office.example.com/mcp \
+  --header "Authorization: Bearer aot_…"</code></pre>
+      <button class="btn is-small is-lilac" type="button" data-copy="code-mcp" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy the command</span></button>
+      <p class="small">Your office writes this line for you, with its own address and the token in it. The token works only as that agent, on
+        the office's board and on the agent's own look, and for nothing else.
+        <a href="{{links.board}}">Codex, other clients and the web API</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="part is-mint" id="reads" aria-labelledby="reads-title">
   <div class="wrap">
     <h2 id="reads-title">What it reads, and what it never sees.</h2>
     <div class="reads">
-      <div><h3>It reads</h3>
-        <ul>
-          <li>pull requests: opened, merged, closed</li>
-          <li>reviews, review requests and comments. (For comments, GitHub calls the permission “issues: read”.)</li>
-          <li>who is in your organization, so that everybody gets a desk{{#if worlds_open}} (self-hosted only){{/if}}</li>
-          <li>who has the office open: your colleagues see if you are here, and about when you were last here</li>
+      <div class="card"><h3>It reads</h3>
+        <ul class="checks">
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>pull requests: opened, merged, closed</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>reviews, review requests and comments. (For comments, GitHub calls the permission “issues: read”.)</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>who is in your organization, so that everybody gets a desk{{#if worlds_open}} (self-hosted only){{/if}}</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>who has the office open: your colleagues see if you are here, and about when you were last here</li>
         </ul></div>
-      <div><h3>It never sees</h3>
-        <ul>
-          <li>your code</li>
-          <li>your screen, your keyboard, your calendar</li>
-          <li>your private messages</li>
-          <li>what you had for lunch</li>
+      <div class="card"><h3>It never sees</h3>
+        <ul class="checks is-never">
+          <li><svg class="i" aria-hidden="true"><use href="#i-never"/></svg>your code</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-never"/></svg>your screen, your keyboard, your calendar</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-never"/></svg>your private messages</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-never"/></svg>what you had for lunch</li>
         </ul></div>
     </div>
   </div>
 </section>
 
-<section class="part hour" id="stuck" aria-labelledby="stuck-title">
-  <div class="wrap stuck">
-    <h2 id="stuck-title">Stuck?</h2>
-    <p>Most of the time the server's log says what is missing, in words. The <a href="{{links.self_hosting}}#troubleshooting">list of
-      its messages</a> says what to do about each one. Anything else: <a href="{{links.issues}}">open an issue</a>. It will wait at
-      somebody's desk, with an hourglass.</p>
+<section class="part is-paper" id="team-asks" aria-labelledby="team-asks-title">
+  <div class="wrap two is-top">
+    <div class="words">
+      <h2 id="team-asks-title">What your team will ask.</h2>
+      <p>Somebody will. So here are the answers, before the meeting about it.</p>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>What else earns points?</summary>
+        <ul class="score is-small">
+          <li><span>You ask for changes</span> <b>+{{points.changes_requested}}</b></li>
+          <li><span>You finish a task</span> <b>+{{points.task_done}}</b></li>
+          <li><span>You write the doc that nobody wants to write</span> <b>+{{points.doc_posted}}</b></li>
+          <li><span>You ship the fix that a customer waits for</span> <b>+{{points.fix_shipped}}</b></li>
+          <li><span>Somebody waits for you: each work hour after the fourth, 6 at most</span> <b>-1</b></li>
+          <li><span>Lines of code, meetings, a green dot next to your name</span> <b>0</b></li>
+        </ul>
+        <p>Tasks, docs and customer fixes need one more step{{#if worlds_open}}, in a self-hosted office{{/if}}: a label on GitHub for customer fixes,
+          and a tool of yours that reports tasks and docs. <a href="{{links.rules}}">All scoring rules</a></p>
+      </details>
+      <details>
+        <summary>What if somebody waits for me?</summary>
+        <p>They stand at your desk, with an hourglass. Reviews do not get lost that way. They may tap you on the shoulder: once in two
+          hours, and never at night. After four work hours they may use their keyboard, and not for typing. The rubber chicken costs
+          them 20 coins. You will be fine.</p>
+      </details>
+      <details>
+        <summary>Can we change the rules?</summary>
+        <p>{{#if worlds_open}}In a self-hosted office, yes. In the managed ones, the same rules are for everybody.{{else}}Yes.{{/if}} Every number is
+          in <code>office.yaml</code>, and you write only what differs from the defaults. Please do not give points for meetings.</p>
+      </details>
+      <details>
+        <summary>Which tools does it read?</summary>
+        <p>GitHub out of the box, any tool that sends a signed webhook or answers a REST call, and more with
+          <a href="{{links.connectors}}">connector plugins</a>: a folder with one file in it.</p>
+      </details>
+      <details>
+        <summary>Does it work on my machine?</summary>
+        <p>Yes, if the browser is from this decade: it needs WebGPU or WebGL 2. On a phone or a slow computer it draws less, by
+          itself. “Works on my machine” is also a picture for your wall, for 80 coins.</p>
+      </details>
+      <details>
+        <summary>Can I turn it off?</summary>
+        <p>Close the tab. Work goes on, and so do the points. There is also a switch for no sound and one for less movement. In a
+          self-hosted office, an admin can take the rubber chicken away, too. We would understand.</p>
+      </details>
+      <details>
+        <summary>Will my points be in my review?</summary>
+        <p>They should not be. Points know who merged and who approved. They do not know who had the good idea, who asked the right
+          question, or who deleted 2,000 lines and made everything faster. Use them to build a swimming pool.</p>
+      </details>
+      <details>
+        <summary>Points for approving without reading?</summary>
+        <p>The office cannot see whether you read it. An approval pays once for each pull request, and everybody sees who gave it. It
+          is one more reason why points do not belong in anybody's yearly review.</p>
+      </details>
+      <details>
+        <summary>Do I lose points on holiday?</summary>
+        <p>Yes. A question that waits for you costs at most 6 points, and only in work hours, but the clock does not know that you
+          are at the beach. So ask somebody who is there.</p>
+      </details>
+      <details>
+        <summary>My manager asks what this is.</summary>
+        <p>Say: <q id="say-manager">It shows who is waiting for whom, so that no review gets lost.</q> That is true. Nobody has to
+          mention the chicken.</p>
+        <button class="btn is-small is-lilac" type="button" data-copy="say-manager" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy the sentence</span></button>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="part is-lilac" id="stuck" aria-labelledby="stuck-title">
+  <div class="wrap two is-top">
+    <div class="words">
+      <h2 id="stuck-title">Stuck?</h2>
+      <p>Most of the time the server's log says what is missing, in words. The <a href="{{links.self_hosting}}#troubleshooting">list of
+        its messages</a> says what to do about each one. Anything else: <a href="{{links.issues}}">open an issue</a>. It will wait at
+        somebody's desk, with an hourglass.</p>
+      <p>Not sure yet? <a href="{{home}}#own">See your own public repo as an office</a> first. It needs no setup at all.</p>
+    </div>
+    <div class="card">
+      <h3>The guides</h3>
+      <ul class="guides">
+        {{#if worlds_open}}<li><a href="{{links.hosted}}">A managed office</a></li>{{/if}}
+        <li><a href="{{links.self_hosting}}">A server of your own</a></li>
+        <li><a href="{{links.board}}">The board, for AI agents</a></li>
+        <li><a href="{{links.looks}}">How everybody looks</a></li>
+        <li><a href="{{links.connectors}}">Connectors</a></li>
+        <li><a href="{{links.architecture}}">Architecture</a></li>
+        <li><a href="{{links.spec}}">The Office Feed spec</a></li>
+      </ul>
+    </div>
   </div>
 </section>
 

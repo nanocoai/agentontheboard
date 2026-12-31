@@ -1,29 +1,44 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: Apache-2.0. The pictures that others see when somebody shares a link (1200x630). site/tools/pictures.mjs (share) takes them:
-     og.html?back=<the picture behind the words>: the page itself. &of=house: the demo. -->
+     og.html?of=desks: the first page, in the look that it has (site/src/style.css). ?of=house&back=<the picture behind the words>: the demo. -->
 <html lang="en"><head><meta charset="utf-8"><title>Agent Office share picture</title>
 <style>
   @font-face { font-family: Nunito; src: url(../src/media/nunito.woff2) format("woff2"); font-weight: 200 1000; }
   html, body { margin: 0; }
-  body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #32437a; color: #fff3e1; font-family: Nunito, system-ui, sans-serif; }
-  #back { position: absolute; inset: 0; width: 1200px; height: 630px; }
-  /* whatever stands behind the words is dark enough for them */
-  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(38, 51, 97, .96) 0, rgba(38, 51, 97, .86) 34%, rgba(38, 51, 97, 0) 50%); }
+  body { position: relative; width: 1200px; height: 630px; overflow: hidden; }
+  h1, p { margin: 0; }
   .brand { position: absolute; left: 56px; top: 48px; display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 900; letter-spacing: -.01em; }
   .brand img { width: 52px; height: 52px; border-radius: 14px; }
-  h1 { position: absolute; left: 52px; top: 138px; margin: 0; font-size: 88px; line-height: .96; font-weight: 940; letter-spacing: -.03em; }
-  p { position: absolute; left: 56px; top: 422px; width: 440px; margin: 0; font-size: 29px; line-height: 1.3; font-weight: 680; text-wrap: balance; }
+  /* the first page */
+  .is-desks { background: #fffbf2; color: #151a29; font-family: -apple-system, "Segoe UI", Arial, sans-serif; }
+  .is-desks::before { content: ""; position: absolute; inset: 0; background: radial-gradient(#c4b69b 1.1px, transparent 1.3px) center / 24px 24px; mask-image: linear-gradient(90deg, transparent 30%, #000 80%); }
+  .is-desks .brand { font-weight: 800; letter-spacing: -.045em; }
+  .desks h1 { position: absolute; left: 52px; top: 158px; font: 750 86px/1.02 "Helvetica Neue", Arial, sans-serif; letter-spacing: -.062em; }
+  .desks svg { position: absolute; left: 48px; top: 418px; width: 412px; height: 22px; fill: none; stroke: #ffcf52; stroke-width: 11; stroke-linecap: round; }
+  .desks p { position: absolute; left: 56px; top: 470px; width: 430px; color: #494d5b; font-size: 27px; line-height: 1.35; letter-spacing: -.02em; }
+  .desks figure { position: absolute; left: 522px; top: 58px; width: 622px; height: 506px; margin: 0; box-sizing: border-box; overflow: hidden; border: 3px solid; border-radius: 28px; background: #fff; box-shadow: 8px 9px 0 #151a29; }
+  .desks figcaption { display: flex; align-items: center; gap: 14px; height: 54px; padding: 0 26px; border-bottom: 2.5px solid; font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
+  .desks figcaption::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #19ba8d; box-shadow: 0 0 0 5px #dcfbf2; }
+  .desks figure img { display: block; width: 100%; }
+  .desks b { position: absolute; left: 152px; top: 156px; padding: 13px 24px; border: 3px solid; border-radius: 22px; background: #fff; box-shadow: 3px 4px 0 #151a29; font-size: 29px; font-weight: 740; letter-spacing: -.03em; rotate: -2deg; }
+  .desks b::after { content: ""; position: absolute; left: 100px; bottom: -13px; width: 19px; height: 19px; border: solid; border-width: 0 3px 3px 0; background: inherit; box-shadow: 3px 3px 0 #151a29; transform: skew(-15deg) rotate(45deg); }
+  .desks i { color: #116c59; font-style: normal; }
+  /* the demo, in the evening: whatever stands behind the words is dark enough for them */
+  body:not(.is-desks) { background: #32437a; color: #fff3e1; font-family: Nunito, system-ui, sans-serif; }
+  #back { position: absolute; inset: 0; width: 1200px; height: 630px; }
+  .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(38, 51, 97, .96) 0, rgba(38, 51, 97, .86) 34%, rgba(38, 51, 97, 0) 50%); }
+  .house h1 { position: absolute; left: 52px; top: 138px; font-size: 88px; line-height: .96; font-weight: 940; letter-spacing: -.03em; }
+  .house p { position: absolute; left: 56px; top: 338px; width: 440px; font-size: 29px; line-height: 1.3; font-weight: 680; text-wrap: balance; }
   code { position: absolute; left: 56px; bottom: 46px; font: 700 25px/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #ffd9a0; }
 </style></head>
 <body>
-  <img id="back" alt="">
-  <div class="shade"></div>
+  <div class="house"><img id="back" alt=""><div class="shade"></div>
+    <h1>Try<br>the demo.</h1><p>Made-up people, a real rubber duck. Ben has a pull request for you.</p><code>$ ping ben</code></div>
+  <div class="desks"><h1>Your AI<br>agents have<br>desks now.</h1><svg viewBox="0 0 330 24" preserveAspectRatio="none"><path d="M6 18Q145-2 323 10"/></svg><p>A 3D office for your team and its AI agents. Free and open source.</p>
+    <figure><figcaption>Demo office</figcaption><img src="../src/media/front/nudge-tall.jpg" alt=""><b>Can you review <i>#42</i>?</b></figure></div>
   <div class="brand"><img src="../src/icon.svg" alt="">Agent Office</div>
-  <h1>Your merges<br>build this<br>house.</h1>
-  <p>An open-source 3D office for your team and your AI agents.</p>
-  <code>$ npm run build</code>
   <script>
-    const of = new URLSearchParams(location.search), at = (q) => document.querySelector(q); at('#back').src = of.get('back')
-    if (of.get('of') === 'house') { at('h1').innerHTML = 'Try<br>the demo.'; at('p').textContent = 'Made-up people, a real rubber duck. Ben has a pull request for you.'; at('p').style.top = '338px'; at('code').textContent = '$ ping ben' }
+    const of = new URLSearchParams(location.search), at = (q) => document.querySelector(q);
+    if (of.get('of') === 'desks') { document.body.className = 'is-desks'; at('.house').remove(); } else { at('#back').src = of.get('back'); at('.desks').remove(); }
   </script>
 </body></html>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// The terminal of the page: its story goes from the first command to the crane and on, its numbers and its words are the ones of the
-// office, and each scene that it asks for is one that the office beside it can play (web/demo/stage.js).
+// The commands of src/shell.js and their answers. No page shows a terminal now: the build takes its numbers, the pages take what it reads out
+// of a repository's address (repoIn, wayTo), and the story is still a whole one: from the first command to the crane and on, with the
+// numbers and the words of the office, and with scenes that the office can play (web/demo/stage.js).
 //   node --test site/test/terminal.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -88,14 +89,6 @@ test('Tab: the word that it can be, and the best ten on an empty line', () => {
   for (const part of ['zzz', '']) assert.ok(!s.complete(part));
   assert.equal(s.best.length, 10);
   for (const c of [...s.best, ...s.chips]) { const a = shell().run(c); assert.ok(!/command not found/.test(text(a)), c); }
-});
-
-test('the page sends it to places that there are, and a command that a part of the page begins with is one', () => {
-  const html = read('site', 'src', 'index.html');
-  for (const go of ['start', 'demo']) assert.ok(html.includes(`data-go="${go}"`), go);
-  const said = [...html.matchAll(/data-run="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(said.length >= 7);
-  for (const c of said) assert.ok(!/command not found|not a git command/.test(text(shell().run(c))), c);
 });
 
 test('a repository, by its name or with the command that one has at hand: the way to its office', () => {

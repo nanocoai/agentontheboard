@@ -1,6 +1,7 @@
 # Builds the site (site/build.mjs) as the config has it, and as it will be when the hosted offices are open, and checks both, and
-# once with the demo, the office itself from web/, and the two clubs from web/clubs/ (site/test/build.test.mjs). And it types into
-# the page's terminal (site/test/terminal.test.mjs). It uploads nothing: the site is published by hand. No dependencies, no secrets.
+# once with the demo, the office itself from web/, and the two clubs from web/clubs/ (site/test/build.test.mjs). And it reads the numbers
+# and the addresses of repositories as the pages do (site/test/terminal.test.mjs). It uploads nothing: the site is published by hand.
+# No dependencies, no secrets.
 name: site
 
 on:
@@ -30,5 +31,5 @@ jobs:
         with:
           node-version: "24"
 
-      - name: The site builds, with hosted offices closed and open, and its terminal knows what it says
+      - name: The site builds, with managed offices closed and open, and its numbers are those of the office
         run: node --test site/test/build.test.mjs site/test/terminal.test.mjs
