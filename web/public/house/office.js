@@ -34,7 +34,7 @@ export class Office extends World {
   /** My own chair: one sits down there. */
   chair() { const { staff } = this, d = staff.desk(this.me); if (!d) return null; const x = d.spot.x, z = d.spot.z - MID, { turn } = d.spot; return { floor: d.place.floor, x, z, turn: null, seat: { x, z, turn }, then: () => this.sit() } }
   /** The corner to dress up: on its round step, before the mirror. */
-  corner(f) { return { floor: f, x: MIRROR_AT.x, z: MIRROR_AT.z, turn: PI / 2 - 0.5 } }
+  corner(f) { return { floor: f, x: MIRROR_AT.x, z: MIRROR_AT.z, turn: PI / 2 - 0.5, feet: true } }
   sit() { const { me } = this.stage.game, d = this.staff?.desk(this.me); if (!d || me.mode !== 'walk' || me.floor !== d.place.floor) return; const { at, turn } = this.staff.spot({ place: d.place, i: d.i }); me.sit(at.clone(), turn, 'type'); this.tell('seated', true) }
   /** A postcard of the house (postcard.js). First the eye goes out in front of it, and whatever covered the window is gone.
    *  say(floors) → the words on the card. click(): it is taken now, the window should be white for a moment. → { canvas, words, stamp() }, or null while a film runs */
@@ -85,12 +85,13 @@ export class Office extends World {
   find() {
     const { stage, staff } = this, { game, people, launch, house, eye } = stage, { me } = game; if (game.mode !== 'me' || launch.film || game.greet || !staff || me.floor !== eye.floor || !['walk', 'sit'].includes(me.mode)) return null; let best = null, low = 1; const fx = sin(me.turn), fz = cos(me.turn), { x: X, z: Z } = me.pos
     const see = (kind, id, at, far, say, more = {}) => { const dx = at.x - X, dz = at.z - Z, d = hypot(dx, dz); if (d > far) return; const face = d > 0.05 ? (dx * fx + dz * fz) / d : 1, bad = d / far - face * 0.35 + (more.bias ?? 0); if (bad < low) { low = bad; best = { kind, id, at, say, ...more } } }
-    for (const p of people.all) if (p.soul && !p.you && p.floor === me.floor && !p.trip) { const q = p.queue; if (q) see('wait', q.waits[0].id, p.at, 2.7, `Answer ${p.soul.name}`, { p, wait: q.waits[0], waits: q.waits, bias: -0.3 }); else see('person', p.soul.id, p.at, 1.65, p.soul.name, { p, bias: 0.12 }) }
+    // (whoever drives past somebody does not want to talk to them)
+    if (!me.car || me.speed < 0.5) for (const p of people.all) if (p.soul && !p.you && p.floor === me.floor && !p.trip) { const q = p.queue; if (q) see('wait', q.waits[0].id, p.at, 2.7, `Answer ${p.soul.name}`, { p, wait: q.waits[0], waits: q.waits, bias: -0.3 }); else see('person', p.soul.id, p.at, 1.65, p.soul.name, { p, bias: 0.12 }) }
     if (me.mode === 'walk') {
       const place = house.byFloor[me.floor][0], d = staff.desk(this.me); see('lift', 'lift', this.door ??= { x: OUT[0], y: 0, z: OUT[1] }, 1.3, 'Take the lift', { up: 2.6 })
-      staff.spots(place).forEach((q, i) => { const own = d?.place === place && d.i === i; if (q.desk !== undefined && !own) return; const [say, clip, long, mood] = own ? ['Sit down at your desk'] : HERE[q.what] ?? []; if (!say || !staff.free(place, i, null)) return; const at = { x: q.x, y: me.pos.y + (q.y ?? 0), z: q.z - MID }; see(own ? 'sit' : 'do', own ? 'desk' : `${q.what} ${i}`, at, own ? 1.6 : 1.15, say, { up: 0.55, bias: own ? -0.15 : 0.1, act: () => own ? this.sit() : this.rest(place, i, q, clip, long, mood) }) })
+      if (!me.car) staff.spots(place).forEach((q, i) => { const own = d?.place === place && d.i === i; if (q.desk !== undefined && !own) return; const [say, clip, long, mood] = own ? ['Sit down at your desk'] : HERE[q.what] ?? []; if (!say || !staff.free(place, i, null)) return; const at = { x: q.x, y: me.pos.y + (q.y ?? 0), z: q.z - MID }; see(own ? 'sit' : 'do', own ? 'desk' : `${q.what} ${i}`, at, own ? 1.6 : 1.15, say, { up: 0.55, bias: own ? -0.15 : 0.1, act: () => own ? this.sit() : this.rest(place, i, q, clip, long, mood) }) })
     }
-    for (const src of this.more) src(see, me); return best
+    for (const src of this.more) if (!me.car || src.drives) src(see, me); return best
   }
   /** To a seat, and sit down on it: spot i of a place. Nobody else takes it meanwhile. */
   seat(place, i, clip = 'sit') {

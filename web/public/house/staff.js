@@ -78,14 +78,14 @@ export class Crew extends Staff {
   }
   // who is in the way on floor f just now, but for p: whoever stands or walks there, or sits where one can walk (at the edge of the pool)
   crowd_(f, p) {
-    const all = this.stands ??= new Map(), map = this.ways.map(this.tower.byFloor[f][0]); let l = all.get(f); if (!l) all.set(f, l = this.people.all.filter(o => !o.pet && (!o.sits || standable(map, o.at.x, o.at.z)) && o.lift === undefined && !o.spot?.lie && !o.fly && Math.round(o.floor) === f).map(o => o.at)); return l.filter(at => at !== p?.at)
+    const all = this.stands ??= new Map(), map = this.ways.map(this.tower.byFloor[f][0]); let l = all.get(f); if (!l) all.set(f, l = this.people.all.filter(o => !o.pet && (!o.sits || standable(map, o.at.x, o.at.z)) && o.lift === undefined && !o.spot?.lie && !o.fly && Math.round(o.floor) === f).map(o => o.at).concat(this.stage.cars?.round(f) ?? [])); return l.filter(at => at !== p?.at)
   }
   // somebody who walks about with their own keys, on their own screen
   follow(p, dt) {
     if (this.stage.launch?.film) return // (they look at the crane, too)
     const r = p.remote, x0 = p.at.x, z0 = p.at.z; r.since += dt; const late = min(0.35, (performance.now() - r.time) / 1000), x = r.at.x + r.v.x * late, y = r.at.y + r.v.y * late, z = r.at.z + r.v.z * late, k = 1 - exp(-dt * 10), f = clamp(r.f ?? 0, 0, this.tower.floors)
-    if (hypot(x - p.at.x, y - p.at.y, z - p.at.z) > 7) p.at.set(x, y, z); else { p.at.x += (x - p.at.x) * k; p.at.y += (y - p.at.y) * k; p.at.z += (z - p.at.z) * k } p.turn += wrap(r.turn - p.turn) * (1 - exp(-dt * 12)); p.floor = f; p.lift = r.do === 'ride' ? clamp(p.at.y / RISE, 0, this.tower.floors) : undefined; this.within(p, this.tower.byFloor[f][0])
-    const v = hypot(p.at.x - x0, p.at.z - z0) / max(dt, 1e-3), clip = r.do === 'stand' && v > 0.7 ? 'walk' : r.do === 'sit' && r.n === 2 ? 'type' : ({ walk: 'walk', run: 'walk', sit: 'sit', wave: 'wave', dance: 'dance', laugh: 'cheer', smack: 'smack', point: 'talk' })[r.do] ?? 'idle', speed = clip === 'walk' ? (r.do === 'run' ? 2.2 : 1.35) : 1; p.sits = r.do === 'sit'; if (clip !== p.clip || abs(speed - p.speed) > 0.3) { p.clip = clip; p.speed = speed; p.robot?.play(clip, { speed, fade: 0.15 }) }
+    if (hypot(x - p.at.x, y - p.at.y, z - p.at.z) > 7) p.at.set(x, y, z); else { p.at.x += (x - p.at.x) * k; p.at.y += (y - p.at.y) * k; p.at.z += (z - p.at.z) * k } p.turn += wrap(r.turn - p.turn) * (1 - exp(-dt * 12)); p.floor = f; p.lift = r.do === 'ride' ? clamp(p.at.y / RISE, 0, this.tower.floors) : undefined; p.car = r.n >= 100 ? r.n - 100 : null /* (cars.js) */; this.within(p, this.tower.byFloor[f][0])
+    const v = hypot(p.at.x - x0, p.at.z - z0) / max(dt, 1e-3), clip = p.car !== null && this.stage.cars ? 'type' : r.do === 'stand' && v > 0.7 ? 'walk' : r.do === 'sit' && r.n === 2 ? 'type' : ({ walk: 'walk', run: 'walk', sit: 'sit', wave: 'wave', dance: 'dance', laugh: 'cheer', smack: 'smack', point: 'talk' })[r.do] ?? 'idle', speed = p.car !== null ? 0.02 : clip === 'walk' ? (r.do === 'run' ? 2.2 : 1.35) : 1; p.sits = r.do === 'sit'; if (clip !== p.clip || abs(speed - p.speed) > 0.3) { p.clip = clip; p.speed = speed; p.robot?.play(clip, { speed, fade: 0.15 }) }
     if (r.fresh) { r.fresh = false; p.mood = { wave: 'joy', dance: 'excited', laugh: 'joy', sleep: 'asleep' }[r.do] ?? 'happy'; p.robot?.feel(p.mood) }
   }
   update(dt) {

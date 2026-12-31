@@ -2,7 +2,8 @@
 // How somebody gets from one place of the house to another: around the tables of a floor, and with the lift from one to the next.
 //   ways.go(from, to) → a way: step(dt) goes on; at, turn, floor, place, over say where one is, how: 'walk' | 'wait' (for the lift) | 'lift'
 //   ways.around(place, x, z, n) → free places to stand near a point
-//   A seat ({ seat: { x, z, turn } } in from or to) is no place to walk to: one gets on it with a small hop from the free side, and down from it the same way (plan.js, onto).
+//   A seat ({ seat: { x, z, turn } } in from or to) is no place to walk to: one gets on it with a small hop from the free side, and down from it the same way (plan.js, onto; or
+//   its `out`: [x, z], that side, for the seat of a car).
 //   how is 'hop' then. In `to` its height y goes with it; without y the way ends before the seat.
 //   A hall may have places to which nobody walks: in the water, for example. Its `tail` says where the walk ends and how it goes on from there (down
 //   the slide), its `head` how one gets out of there again (halls.js). how is 'glide' then.
@@ -57,14 +58,14 @@ class Way {
   start() {
     const { ways, from } = this, head = !from.inside && ways.head(from), q = !from.inside && !head && from.seat; this.again = false; if (head) { this.leg = 'head'; this.moves = head.how ?? 'glide'; this.trip = new Glide(head.line, from.floor); this.from = { ...from, x: head.at[0], z: head.at[1] }; this.pace = 1.7 }
     // (and whoever sits stands up first, to the free side of the chair)
-    else if (q) { const place = ways.building.byFloor[from.floor][0], d = onto(ways.map(place), q); this.leg = 'off'; this.pace = 1.7; this.trip = new Hop([from.x, from.y ?? from.floor * RISE, from.z], [d[0], from.floor * RISE + ways.ground(place, ...d), d[1]], leap(q, d), atan2(d[0] - from.x, d[1] - from.z)); this.from = { ...from, x: d[0], z: d[1], y: undefined, seat: null } } else this.begin()
+    else if (q) { const place = ways.building.byFloor[from.floor][0], d = q.out ?? onto(ways.map(place), q); this.leg = 'off'; this.pace = 1.7; this.trip = new Hop([from.x, from.y ?? from.floor * RISE, from.z], [d[0], from.floor * RISE + ways.ground(place, ...d), d[1]], leap(q, d), atan2(d[0] - from.x, d[1] - from.z)); this.from = { ...from, x: d[0], z: d[1], y: undefined, seat: null } } else this.begin()
   }
   begin() {
     const { ways, from, to, hurry, first } = this, a = [from.x, from.z]; if (from.floor === to.floor) this.last(a)
     else { this.leg = 'there'; this.spot = this.queue(); this.trip = from.inside ? null : ways.walk(from.floor, a, this.spot, hurry); if (from.inside) { this.ticket = ways.cabin.ask(from.floor, to.floor, { first }); this.leg = 'wait' } } this.pace = this.trip?.pace ?? 1.7
   }
   // the last walk: to the goal, to where the way down to it begins, or before the seat
-  last(a) { const { ways, to, hurry } = this, t = this.tail = ways.tail(to); this.leg = 'last'; this.trip = ways.walk(to.floor, a, t ? t.at : to.seat ? onto(ways.map(ways.building.byFloor[to.floor][0]), to.seat) : [to.x, to.z], hurry) }
+  last(a) { const { ways, to, hurry } = this, t = this.tail = ways.tail(to); this.leg = 'last'; this.trip = ways.walk(to.floor, a, t ? t.at : to.seat ? to.seat.out ?? onto(ways.map(ways.building.byFloor[to.floor][0]), to.seat) : [to.x, to.z], hurry) }
   // the first free place in the line before the door of a floor
   queue() { const { line } = this.ways, f = this.from.floor, kind = this.ways.kind(f), taken = new Set(line.filter(w => w !== this && w.floor === f).map(w => w.nth)); this.nth = LINE.findIndex(([x, z], i) => !taken.has(i) && standable(kind, OUT[0] + x, OUT[1] + z)); if (this.nth < 0) this.nth = 0; if (!line.includes(this)) line.push(this); return [OUT[0] + LINE[this.nth][0], OUT[1] + LINE[this.nth][1]] }
   /** Somebody wants to go somewhere else now. true: this way leads there. Whoever is in the lift, or stands before it and still needs it, keeps the ticket and rides to the

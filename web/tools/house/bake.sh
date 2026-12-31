@@ -6,7 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."; port=${PORT:-4320}; list=$1; [ "$list" = all ] && list="side0 side1 side2 side3 top ground cap cabin"
 . tools/turn.sh alone
 s=house-bake-$$; b() { agent-browser --session "$s" "$@"; }; trap 'b close >/dev/null 2>&1 || true; turn_over' EXIT
-export AGENT_BROWSER_ARGS="--mute-audio"; mkdir -p work/house-light
+export AGENT_BROWSER_ARGS="--mute-audio,--use-mock-keychain,--password-store=basic" # (else macOS asks whoever sits at it for the password of its keychain)
+mkdir -p work/house-light
 for w in $list; do
   b open "http://localhost:$port/house/bake.html?what=$w&rays=${2:-96}" >/dev/null; ok=
   for _ in $(seq 1 60); do

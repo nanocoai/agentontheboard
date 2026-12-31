@@ -112,6 +112,7 @@ tests read the same ones.
 | `eye.js`, `game.js`, `me.js`, `mark.js`, `lift.js`, `tv.js` | the camera, what happens when, one's own robot, the ring where one tapped, the lift, the show for a screen on a wall |
 | `building.js`, `people.js`, `staff.js`, `names.js`, `wear.js`, `items.js`, `desk.js`, `pets.js` | the people: who is where, their signs, what they wear and what stands at their desks. `building.js` says to the parts of `office/` where a place is and what light falls there |
 | `corner.js`, `mirror.js` | the corner to dress up, which is the shop of the house |
+| `wheels.js`, `cars.js`, `car-shapes.js` | the small cars: how they drive (only numbers), where each one is and who sits in it, what they look like |
 | `upgrades.js`, `closer.js` | what everybody bought together, and the eye that goes near when somebody opens one of them |
 | `pile.js`, `grow.js`, `crane.js`, `dust.js`, `together.js` | the planks for the next floor, the crane that puts it on the house, and that everybody sees it in the same second |
 | `director.js`, `noise.js` | what one sees and what one hears when something happened at work |
@@ -144,6 +145,16 @@ belongs to the team:
   `pack.mjs --only <name>`. Nothing may hang in front of the sign, the clock, the board of the week or the desks (`shell.js`, `free`).
   Small things are made inside `near(...)`: they stay out of the first picture. Water and the fan move by a mark (`moves.js`, `MARK`), and
   stand still with less motion.
+
+**The small cars.** One stands on each floor, before the lift, and anybody may take it. Nothing about it is a mode: whoever sits in one has the
+same keys, taps and controller as on foot, and drives instead of walking. A tap on the boards drives there, a tap on another floor takes the
+car along in the lift, a tap on a seat or on a person gets out first. What holds for all of them (`wheels.js`, `test/cars.test.mjs`):
+
+- A car never goes through anything, and never through anybody. Whoever it meets is pushed a little, and says that this was a merge conflict.
+- It never stays in a corner: in one of the eight directions it always gets away, whatever it stands before.
+- Nobody has to put it back. After a while without a driver it goes home by itself.
+- A colleague sees who drives which car (`n` of the walking message: 100 and the number of the car), and nobody can take the car of somebody else.
+- With less motion the eye does not swing and nothing shakes.
 
 **The crane brings a new office, too.** Whoever has just made an office stands before a bare lawn with a plate that says "deploy here", and
 the crane sets the first floor down on it (`grow.js`, `first`). It is the show of every other floor, so there is one crane to look

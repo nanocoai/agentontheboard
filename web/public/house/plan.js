@@ -7,7 +7,7 @@
 //     { f, key, name, kind: 'hall', hall, n, way, seats: [] }                the office built it, it was its build number n: nobody has a seat there
 //   way: the name of what one can do there and walk through (spotsFor, hardOf, net, route); the garden on the roof has 'roof'
 import { hash } from '../office/plan-feed.js'
-import { HALLS } from './halls.js'
+import { HALLS, TRACK } from './halls.js'
 import { LIFT, X0, X1, Z0, Z1, at, box, rows } from './measures.js'
 import { STYLES } from './styles.js'
 export { EDGE, H, LIFT, RISE, ROOF, SIT, SUN, T, X0, X1, Z0, Z1 } from './measures.js'
@@ -109,11 +109,18 @@ export const ownOf = way => HARD[way] ?? hall(way)?.hard ?? STYLES[way].hard
 export const hardOf = way => { const w = first(way), own = HARD[way] ?? ownOf(w); return w === 'roof' || hall(w) ? own : [...HARD.desks, ...(SPOTS[w] ? HARD.calm : []), ...own] }
 // ---- the ways: a net of small squares, half a robot away from everything hard
 export const CELL = 0.25, WIDE = round((X1 - X0) / CELL), DEEP = round((Z1 - Z0) / CELL), BODY = 0.27
+/** Where the small car of a floor stands (wheels.js): before the lift, at the front edge. There is room for it on every kind of floor. On the race track there are four. */
+export const PARK = { x: -7.85, z: 9.08, turn: PI / 2, w: 1.5, d: 0.96 }
+export const parksOf = way => way === 'hall-track' ? TRACK.pits.map(q => ({ ...PARK, ...q })) : way === 'roof' ? [] : [PARK]
+// (nobody walks over such a place, also when its car is on its way)
+const wides = {}
+/** The same net for something that is wider than a robot: its name, for route, nearest and standable. body: half of how wide it is. */
+export const wider = (kind, body) => { const name = `${kind} ~${body}`; wides[name] ??= [kind, body]; return name }
 const nets = {}, cell = (x, z) => [min(WIDE - 1, max(0, floor((x - X0) / CELL))), min(DEEP - 1, max(0, floor((z - Z0) / CELL)))]
 /** kind: the way of a floor, or 'roof'. 1: one can stand there. */
 export function net(kind) {
   if (nets[kind]) return nets[kind]; const free = new Uint8Array(WIDE * DEEP).fill(1), block = ([x0, z0, x1, z1], b) => { for (let j = max(0, floor((z0 - b - Z0) / CELL)); j < min(DEEP, ceil((z1 + b - Z0) / CELL)); j++) for (let i = max(0, floor((x0 - b - X0) / CELL)); i < min(WIDE, ceil((x1 + b - X0) / CELL)); i++) { const x = X0 + (i + 0.5) * CELL, z = Z0 + (j + 0.5) * CELL; if (hypot(max(x0 - x, 0, x - x1), max(z0 - z, 0, z - z1)) < b) free[j * WIDE + i] = 0 } }
-  for (const h of hardOf(kind)) block(h, BODY); for (const w of [[X0 - 1, Z0 - 1, X0, Z1 + 1], [X1, Z0 - 1, X1 + 1, Z1 + 1], [X0 - 1, Z0 - 1, X1 + 1, Z0], [X0 - 1, Z1 - 0.2, X1 + 1, Z1 + 1]]) block(w, BODY)
+  const [own, body] = wides[kind] ?? [kind, BODY]; for (const h of hardOf(own)) block(h, body); for (const w of [[X0 - 1, Z0 - 1, X0, Z1 + 1], [X1, Z0 - 1, X1 + 1, Z1 + 1], [X0 - 1, Z0 - 1, X1 + 1, Z0], [X0 - 1, Z1 - 0.2, X1 + 1, Z1 + 1]]) block(w, body); if (own === kind) for (const q of parksOf(first(own))) block(box(q.x, q.z, q.w, q.d), BODY)
   // only what one can get to from the lift: behind a long table there may be room, but no way in
   nets[kind] = free; const [i, j] = cell(...nearest(kind, ...LIFT.out)), seen = new Uint8Array(WIDE * DEEP), line = [j * WIDE + i]; seen[line[0]] = 1; while (line.length) { const v = line.pop(), x = v % WIDE; for (const w of [x ? v - 1 : -1, x < WIDE - 1 ? v + 1 : -1, v - WIDE, v + WIDE]) if (w >= 0 && w < WIDE * DEEP && free[w] && !seen[w]) { seen[w] = 1; line.push(w) } } return nets[kind] = seen
 }

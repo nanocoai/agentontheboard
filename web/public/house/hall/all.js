@@ -37,6 +37,6 @@ export class Halls {
   }
   start(h, a, p = a.at) {
     const { game } = this.s, { me } = game, { to } = a; if (me.mode === 'play' && a.again?.(me)) return
-    const run = (me, p) => a.run ? a.run(me, p) : a.does(this.s.people.mine); if (!to || me.mode === 'walk' && !to.play && me.floor === h.q.f && hypot(me.pos.x - to.x, me.pos.z - to.z) < 0.5) { if (to) me.turn = to.turn ?? me.turn; run(me, p); return } const { play } = to; game.visit({ floor: h.q.f, x: to.x, z: to.z, turn: to.turn, ...(play && { play: play(me) }) }, () => { if (me.floor === h.q.f && (a.run || a.does)) run(me) })
+    const run = (me, p) => a.run ? a.run(me, p) : a.does(this.s.people.mine); if (!to || me.mode === 'walk' && !me.car && !to.play && me.floor === h.q.f && hypot(me.pos.x - to.x, me.pos.z - to.z) < 0.5) { if (to) me.turn = to.turn ?? me.turn; run(me, p); return } const { play } = to; game.visit({ floor: h.q.f, x: to.x, z: to.z, turn: to.turn, ...(play && { play: play(me) }) }, () => { if (me.floor === h.q.f && (a.run || a.does)) run(me) })
   }
 }

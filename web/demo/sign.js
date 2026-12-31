@@ -36,7 +36,7 @@ export class Sign {
   }
   help() {
     const { game } = this.stage, { screens } = this; if (this.helped || !screens?.waitCard || !game || game.greet || game.mode !== 'me') return; const { me } = game, l = screens.waitCard.list; this.from ??= { x: me.pos.x, z: me.pos.z, f: me.floor }
-    if (screens.waitCard.shown || screens.side || me.mode === 'play' || me.floor !== this.from.f || Math.hypot(me.pos.x - this.from.x, me.pos.z - this.from.z) > 1.4) { this.helped = true; return }
+    if (screens.waitCard.shown || screens.side || me.mode === 'play' || me.car || me.floor !== this.from.f || Math.hypot(me.pos.x - this.from.x, me.pos.z - this.from.z) > 1.4) { this.helped = true; return }
     if (l.length && (this.waited = (this.waited ?? 0) + 1) >= 6) this.helped = screens.waitCard.offer(l[0].id)
   }
 }

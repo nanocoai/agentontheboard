@@ -40,15 +40,15 @@ export class People {
   }
   // whoever stands in your way hops to the side, and goes back to their place when you have passed
   aside(dt) {
-    const { me } = this; if (!me || this.flying) return; const [vx, vz] = me.v ?? [0, 0], s = hypot(vx, vz), on = me.mode === 'walk' && s > 0.5
+    const { me } = this; if (!me || this.flying) return; const [vx, vz] = me.v ?? [0, 0], s = hypot(vx, vz), on = (me.mode === 'walk' || me.car && !me.rides) && s > 0.5, far = me.car ? 1.3 + s * 0.34 : 1.5, reach = max(2, far), wide = me.car ? 1.02 : 0.96 // (a car comes faster: they see it from farther away)
     for (const p of this.all) {
-      if (p.pet || p.sits || p.lean || p.you || p.trip || p.remote || p.visit?.fixed || !p.give?.[0] && !p.give?.[1] && !(on && p.floor === me.floor && abs(p.at.x - me.pos.x) < 2 && abs(p.at.z - me.pos.z) < 2)) continue; const b = p.walks ? p.at : p.base ??= p.at.clone(), q = p.give ??= [0, 0]; let x = 0, z = 0
-      if (on && p.floor === me.floor) { const dx = b.x - me.pos.x, dz = b.z - me.pos.z, ahead = (dx * vx + dz * vz) / s, side = (dz * vx - dx * vz) / s, nx = -vz / s, nz = vx / s; if (ahead > -0.7 && ahead < 1.5 && abs(side) < 0.96) {
+      if (p.pet || p.sits || p.lean || p.you || p.trip || p.remote || p.visit?.fixed || !p.give?.[0] && !p.give?.[1] && !(on && p.floor === me.floor && abs(p.at.x - me.pos.x) < reach && abs(p.at.z - me.pos.z) < reach)) continue; const b = p.walks ? p.at : p.base ??= p.at.clone(), q = p.give ??= [0, 0]; let x = 0, z = 0
+      if (on && p.floor === me.floor) { const dx = b.x - me.pos.x, dz = b.z - me.pos.z, ahead = (dx * vx + dz * vz) / s, side = (dz * vx - dx * vz) / s, nx = -vz / s, nz = vx / s; if (ahead > -0.7 && ahead < far && abs(side) < wide) {
         // to the side where there is room: not into the rail, a wall or a table
-        if (!p.to) { const own = side < 0 ? -1 : 1, [X0, Z0] = me.free(p.floor, b.x, b.z), room = w => { const k = 0.96 * w - side, [X, Z] = me.free(p.floor, b.x + nx * k, b.z + nz * k); return ((X - X0) * nx + (Z - Z0) * nz) / k }, a = room(own); p.to = a > 0.6 || a > room(-own) ? own : -own }
-        const k = 0.96 * p.to - side; x = nx * k; z = nz * k
+        if (!p.to) { const own = side < 0 ? -1 : 1, [X0, Z0] = me.free(p.floor, b.x, b.z), room = w => { const k = wide * w - side, [X, Z] = me.free(p.floor, b.x + nx * k, b.z + nz * k); return ((X - X0) * nx + (Z - Z0) * nz) / k }, a = room(own); p.to = a > 0.6 || a > room(-own) ? own : -own }
+        const k = wide * p.to - side; x = nx * k; z = nz * k
       } }
-      const away = x || z; if (!away) p.to = 0; const k = 1 - exp(-dt * (away ? 9 : 1.7)); if (!away && hypot(...q) < 0.004) { if (q[0] || q[1]) { q[0] = q[1] = 0; p.hopped = false; if (!p.walks) p.at.copy(b) } continue }
+      const away = x || z; if (!away) p.to = 0; const k = 1 - exp(-dt * (away ? me.car ? 14 : 9 : 1.7)); if (!away && hypot(...q) < 0.004) { if (q[0] || q[1]) { q[0] = q[1] = 0; p.hopped = false; if (!p.walks) p.at.copy(b) } continue }
       if (hypot(x, z) > 0.2 && !p.hopped) { p.hopped = true; p.robot?.hop?.(0.6); if (this.now - (this.gave ?? -9) > 0.3) { this.gave = this.now; this.stage.noise?.puff() } }
       q[0] += (x - q[0]) * k; q[1] += (z - q[1]) * k; const [X, Z] = me.free(p.floor, b.x + q[0], b.z + q[1]), [X0, Z0] = me.free(p.floor, b.x, b.z); p.at.x = b.x + X - X0; p.at.z = b.z + Z - Z0
     }

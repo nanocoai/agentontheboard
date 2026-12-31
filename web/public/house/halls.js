@@ -134,10 +134,58 @@ const canteen = (() => {
     ]
   }
 })()
+// ---- the Race Track: one lap through the whole room, over a ramp and past the people who cheer; the cars stand beside the lift. Everybody may walk over it: whoever drives looks out
+export const TRACK = (() => {
+  const wide = 1.15 /* half of the road */, [A, B, C, D] = [-3.9, 0.2, 4.1, 8.1] /* its four straight parts, from the back to the front: to the right, to the left, to the right, to the left */, start = [2, A]
+  // the corners of the road as it is driven, and how round each is
+  const corners = [[12.7, A, 2.3], [12.7, D, 2.3], [-3.6, D, 2], [-3.6, C, 2], [8, C, 1.95], [8, B, 1.95], [-7.6, B, 2.05], [-7.6, A, 2.05]], parts = []; let long = 0, [x, z] = start; const put = q => { if (q.long < 1e-6) return; parts.push({ ...q, s: long }); long += q.long }
+  corners.forEach(([X, Z, r], i) => {
+    const [u, w] = corners[i + 1] ?? start, a = [Math.sign(X - x), Math.sign(Z - z)], b = abs(u - X) > abs(w - Z) ? [Math.sign(u - X), 0] : [0, Math.sign(w - Z)], from = [X - a[0] * r, Z - a[1] * r], way = a[0] * b[1] - a[1] * b[0] // way: 1 to the right, -1 to the left
+    put({ x, z, u: a[0], w: a[1], long: hypot(from[0] - x, from[1] - z) }); const c = [from[0] + b[0] * r, from[1] + b[1] * r]; put({ c, r, a: atan2(from[1] - c[1], from[0] - c[0]), way, long: r * PI / 2 }); [x, z] = [X + b[0] * r, Z + b[1] * r]
+  }); put({ x, z, u: 1, w: 0, long: start[0] - x })
+  const ring = (cx, cz, r, a, b, n) => Array.from({ length: n }, (_, i) => { const t = (a + (b - a) * i / (n - 1)) * PI / 180; return [cx + cos(t) * r, cz + sin(t) * r] })
+  return {
+    wide, parts, long, start, lanes: [A, B, C, D], grid: [0, 1, 2, 3].map(i => ({ back: 1.05 + i * 1.02, off: i % 2 ? 0.56 : -0.56 })), // so far behind the line, so far beside the middle
+    ramp: { x0: 4.9, x1: 6.7, z: D, half: 1.1, y: 0.42 }, // one drives up from x1 and flies off at x0
+    boosts: [{ x: -3.85, z: A, turn: PI / 2 }, { x: 8.75, z: D, turn: -PI / 2 }], puddle: { x: 1.4, z: B + 0.1, r: 0.64 },
+    pits: [2.3, 3.4, 4.5, 5.6].map(z => ({ x: -7.55, z, turn: PI / 2 })), bench: [-10, 1.7, -9.38, 4.7], tiles: [-10, 1.6, -5.3, 10], // the cars, the tools at the wall, the floor under them
+    screen: { x: -3.7, y: 2.95, w: 5.2, h: 2.75 }, gantry: { x: 2, z0: -5.35, z1: -2.45, y: 2.75 }, stand: { x0: 4.75, x1: 12.25, z0: -7, z1: -5.52, rows: [[-5.86, 0.45, [5.4, 6.7, 8, 9.3, 10.6, 11.9].map(x => x - 0.2)], [-6.52, 0.8, [6.05, 7.35, 8.65, 9.95, 11.25].map(x => x - 0.2)]] }, neon: { x: 8.5, y: 4.2 },
+    // stacks of tyres around the bends: one jumps back from them, in a car or on foot
+    tyres: { y: 0.5, r: 0.25, at: [...ring(10.4, -1.6, 3.85, -78, 2, 11), ...ring(10.4, 5.8, 3.85, -2, 62, 9), ...ring(-1.6, 6.1, 3.45, 116, 206, 11), ...ring(-5.55, -1.85, 3.55, 140, 236, 12), ...ring(6.05, 2.15, 3.42, -56, 56, 13)] },
+    barrier: [14.05, -1.3, 14.4, 5.45, 0.42], rail: [-1.4, 9.5, 11.4, 9.68, 0.4], board: [-3.4, -1.98, 3.6, -1.82, 0.72], podium: { x: 4.6, z: 6.1, w: 0.86, d: 0.8, y: [0.5, 0.34, 0.22] }, duck: { x: 10.55, z: 1.9, r: 0.62, y: 1.35 },
+    // cones: whoever drives into one sends it flying
+    cones: [[-4.85, 1.75], [-4.85, 2.45], [-4.85, 3.15], [6.35, -2.35], [7.1, -2.1], [7.75, -1.7], [-1.3, 5.45], [-1.55, 6.1], [-1.3, 6.75], [9.9, 5.35], [10.35, 4.95], [3.3, 2.15], [-2.4, 2.15]]
+  }
+})()
+/** The middle of the road after s metres: { x, z, turn: where one drives to, bend: 1 / how round, more than 0 to the right }. */
+export function roadAt(s) {
+  const { parts, long } = TRACK; s = (s % long + long) % long; let q = parts[0]; for (const p of parts) if (p.s <= s + 1e-9) q = p; const d = s - q.s; if (!q.c) return { x: q.x + q.u * d, z: q.z + q.w * d, turn: atan2(q.u, q.w), bend: 0 }
+  const a = q.a + q.way * d / q.r; return { x: q.c[0] + cos(a) * q.r, z: q.c[1] + sin(a) * q.r, turn: atan2(-sin(a) * q.way, cos(a) * q.way), bend: q.way / q.r }
+}
+/** Where on the road x, z is: { s: after so many metres, off: so far beside its middle, more than 0 to the right }. near: about where one was, so that nobody jumps to the lane beside. */
+export function onRoad(x, z, near = null) {
+  const { parts, long } = TRACK; let best = null, low = 1e9
+  for (const q of parts) {
+    let d, off, far; if (!q.c) { d = max(0, min(q.long, (x - q.x) * q.u + (z - q.z) * q.w)); off = (z - q.z) * q.u - (x - q.x) * q.w; far = hypot(x - q.x - q.u * d, z - q.z - q.w * d) } else { const X = x - q.c[0], Z = z - q.c[1]; let t = (atan2(Z, X) - q.a) * q.way; t -= floor(t / (2 * PI) + 0.25 / 2 + 0.25) * 2 * PI /* from -135 to 225 degrees: the quarter is in the middle */; t = max(0, min(PI / 2, t)); d = t * q.r; const a = q.a + q.way * t; far = hypot(X - cos(a) * q.r, Z - sin(a) * q.r); off = (q.r - hypot(X, Z)) * q.way }
+    const s = q.s + d, away = near === null ? 0 : abs(((s - near) / long % 1 + 1.5) % 1 - 0.5) * long, bad = far + max(0, away - 3) * 0.5; if (bad < low) { low = bad; best = { s, off, far } }
+  } return best
+}
+const track = (() => {
+  const { ramp: r, tyres, stand: t, barrier, rail, board, podium: p, duck: d, bench, gantry: g } = TRACK
+  return {
+    name: 'The Race Track', line: 'First one to the end wins. Race conditions apply.', pic: true, made: true, rail: false, levels: [r.y],
+    ground: (x, z) => x > r.x0 && x < r.x1 && abs(z - r.z) < r.half ? r.y * (r.x1 - x) / (r.x1 - r.x0) : 0,
+    spots: [...t.rows.flatMap(([z, sit, xs]) => xs.map(x => at('stands', x, z, 0, { clip: 'sit', sit }))), at('tools', bench[2] + 0.42, 3.05, -PI / 2, { clip: 'type' }), at('tools', bench[2] + 0.42, 4.25, -PI / 2, { clip: 'idle' }), at('watch', -5.6, 7.3, 1.9), at('watch', -6.2, 8.9, 2.1), at('watch', 3.4, -5.6, 0.5)],
+    hard: [
+      Object.assign([r.x0, r.z - r.half, r.x1, r.z + r.half, r.y], { ramp: true }) /* nobody walks over it, but whoever drives does */, ...tyres.at.map(([x, z]) => box(x, z, tyres.r * 1.8, tyres.r * 1.8, tyres.y, 1)), barrier, rail, board, [t.x0, t.z0, t.x1, t.z1], bench,
+      ...[[g.x, g.z0], [g.x, g.z1]].map(([x, z]) => box(x, z, 0.24, 0.24)), box(p.x, p.z, p.w, p.d, p.y[0]), box(p.x - p.w, p.z, p.w, p.d, p.y[1]), box(p.x + p.w, p.z, p.w, p.d, p.y[2]), box(d.x, d.z, d.r * 2, d.r * 2), [-6.4, -7, -1, -6.5] /* the shelf under the screen */
+    ]
+  }
+})()
 /** What hangs on the left wall beside the door of every hall (hall/notices.js): the middle, how wide and high, how far its sheet is from the wall. */
 export const NOTICE = { z: 5.75, y: 2.35, w: 0.84, h: 1.14, d: 0.036 }
 export const HALLS = {
-  canteen, arcade, cinema, pool,
+  canteen, arcade, cinema, pool, track,
   garden: empty('The Garden', 'Beehives. The only bugs we keep.'), quiet: empty('The Quiet Floor', 'Please do not merge loudly.'), gym: empty('The Gym', 'Heavy lifting, for once without a queue.'),
   // whatever the page does not know yet: a bare floor
   plain: { ...empty('A New Floor', 'Nobody knows yet what it will be.'), made: true }

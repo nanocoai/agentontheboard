@@ -206,6 +206,15 @@ const qa = new T.Quaternion(), qb = new T.Quaternion(), qc = new T.Quaternion(),
 const spring = (s, to, dt, stiff, damp) => { const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { s.v += ((to - s.x) * stiff - s.v * damp) * h; s.x += s.v * h } return s.x }
 export { spring }
 // the moves, one over the other
+// An arm so that its hand is at `to` (in the world): shoulder and elbow turn, the elbow goes out, to the front and round the body. For that it becomes longer, as far as it needs. k: 0 not at all, 1 all the way
+const ARMS = [['armS', 'armE', 'hand'], ['cardS', 'cardE', 'cards']], [vd, ve, vf, vg, vh, vi, vj] = Array.from({ length: 7 }, () => new T.Vector3()), [q1, q2, q3, q4, q5] = Array.from({ length: 5 }, () => new T.Quaternion())
+function bend([S, E, H], to, group, side, k) {
+  S.updateWorldMatrix(true, true); const a = ve.setFromMatrixPosition(S.matrixWorld), b = vf.setFromMatrixPosition(E.matrixWorld), c = vg.setFromMatrixPosition(H.matrixWorld); let l = b.distanceTo(a), m = c.distanceTo(b); const far = to.distanceTo(a), long = 1 + (Math.max(1, Math.min(1.65, far / (l + m) * 1.27)) - 1) * k; E.position.multiplyScalar(long); H.position.multiplyScalar(long)
+  const up = vh.copy(b).sub(a).divideScalar(l), low = vi.copy(c).sub(b).divideScalar(m); l *= long; m *= long; const d = Math.max(Math.abs(l - m) * 1.02 + 1e-4, Math.min(far, (l + m) * 0.999)), dir = vj.copy(to).sub(a).divideScalar(far || 1), x = (l * l - m * m + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l * l - x * x))
+  const out = b.set(side * 0.75, -0.34, 0.56).applyQuaternion(q5.setFromRotationMatrix(group.matrixWorld)); out.addScaledVector(dir, -out.dot(dir)).normalize(); const elbow = c.copy(dir).multiplyScalar(x).addScaledVector(out, h)
+  // (S and E turn in the world first, then as seen from what they hang on)
+  S.parent.getWorldQuaternion(q3); E.getWorldQuaternion(q4); q1.setFromUnitVectors(up, out.copy(elbow).normalize()); low.applyQuaternion(q1); q2.setFromUnitVectors(low, out.copy(dir).multiplyScalar(d).sub(elbow).normalize()); const s = q5.copy(q1).multiply(q3).multiply(S.quaternion) /* where S is then */; q4.premultiply(q1).premultiply(q2); q2.copy(s).invert().multiply(q4); E.quaternion.slerp(q2, k); q3.invert().multiply(s); S.quaternion.slerp(q3, k)
+}
 function moveBones(me, dt, order, pelvisBone) {
     const { bones } = me, n = order.length
     let first = true
@@ -274,6 +283,11 @@ export class Robot {
   hold(dt) { const k = Math.max(0, Math.min(1, spring(this.grip, HOLDS.has(this.doing) ? 1 : 0, dt, 160, 22))); if (this.model.bend) this.bone.cardE.quaternion.multiply(qc.setFromAxisAngle(UP, this.model.bend * k)); for (const h of this.hands) h.scale.setScalar(Math.max(k, 1e-3)) }
   // Where a bone is in the world (hand: left hand, cards: right hand, feeler: the tip on the head).
   point(name, out = new T.Vector3()) { return (name === 'feeler' ? this.feeler : this.bone[name]).getWorldPosition(out) }
+  // Both hands at a thing (a steering wheel): reach = [left, right], two places as seen from the robot's own spot (Vector3), or null: the arms are free again
+  grabs(dt) {
+    const h = this.holds ??= { k: 0, at: null, long: ARMS.map(a => a.slice(1).map(n => this.bone[n].position.clone())) }; if (this.reach) h.at = this.reach; h.k += ((this.reach ? 1 : 0) - h.k) * (1 - Math.exp(-dt * 9)); const off = !this.reach && h.k < 0.01
+    ARMS.forEach((names, i) => { const l = names.map(n => this.bone[n]); l[1].position.copy(h.long[i][0]); l[2].position.copy(h.long[i][1]); if (!off) bend(l, vd.copy(h.at[i]).applyMatrix4(this.group.matrixWorld), this.group, i ? -1 : 1, h.k) }); if (off) this.holds = null
+  }
   update(dt) {
     this.time += dt; const { order } = this
     moveBones(this, dt, order, this.bone.pelvis); if (this.model.low) this.bone.pelvis.position.y += this.model.low; if (this.hands) this.hold(dt)
@@ -292,6 +306,7 @@ export class Robot {
     // the spring in the step, and the feeler that is always a little late
     const p = Math.max(-0.4, Math.min(0.4, spring(this.puff, 0, dt, 190, 13))); this.mesh.scale.set(1 - p * 0.4, 1 + p * 0.75, 1 - p * 0.4)
     this.group.updateWorldMatrix(true, false); if (dt > 0) { this.feeler.parent.getWorldPosition(va); this.speed.copy(va).sub(this.was).divideScalar(dt); this.was.copy(va); this.speed.applyQuaternion(qa.copy(this.group.quaternion).invert()).clampLength(0, 4) }
+    if (this.reach || this.holds) this.grabs(dt)
     const fx = spring(this.sway[0], -this.speed.z * 0.2 - this.turned[1] * 0.3, dt, 120, 5.5), fz = spring(this.sway[1], this.speed.x * 0.2 - this.turned[0] * 0.25, dt, 120, 5.5); this.feeler.quaternion.setFromEuler(eul.set(fx, 0, fz, 'XYZ'))
     // the face
     if (this.back && this.time > this.back.at) { const to = this.back.name; this.back = null; this.now = to; this.want = looks[to].slice() }
