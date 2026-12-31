@@ -7,7 +7,7 @@ name: client builds
 on:
   # Working branches run through pull_request only. A push run there repeated the PR's run and could not
   # restore office-native's caches (a push run reads only its own branch's and the default branch's), so it
-  # did all the work again (decision 80).
+  # did all the work again.
   push:
     branches: ["main", "office-native"]
     paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", "spec/v0/pack-checks/**", "server/src/**", "server/catalog/**", "server/rules/**", "server/tools/**", "server/package.json", "spec/v0/examples/feed.soccer.sample.json", ".github/workflows/client-builds.yml", ".github/workflows/release-apps.yml", "docs/install-apps.md"]
@@ -30,8 +30,8 @@ env:
 jobs:
   macos:
     runs-on: macos-15
-    # About 52 minutes here (import 8 to 9, client tests 14 to 16, soccer end to end 4 to 5, export 17 to 19) and 91 on
-    # the public repository's Macs (3 CPUs and 7 GB, here 5 and 14), which import and export about twice as slowly:
+    # About 52 minutes on a Mac with 5 CPUs and 14 GB (import 8 to 9, client tests 14 to 16, soccer end to end 4 to 5,
+    # export 17 to 19) and 91 on one with 3 CPUs and 7 GB, which imports and exports about twice as slowly:
     # import 22.2, client tests 16.2, export 41.1. A hung import costs one more try (up to 30 more minutes): 121.
     timeout-minutes: 150
     steps:
@@ -80,7 +80,7 @@ jobs:
       - name: The import's time limit and second try (client/tools/ci_import.sh), with a stand-in for Godot
         run: client/tests/test_ci_import.sh
 
-      # A fresh import: 8 to 9 minutes here, 12 to 22.2 on the public repository's Macs. One there ran on to the job's
+      # A fresh import: 8 to 9 minutes on a faster Mac, 12 to 22.2 on a slower one. One ran on to the job's
       # limit (59 minutes) while the same files imported in 16 on another Mac. So each try gets 30 minutes, and a try
       # past them is stopped and the import tried once more (it keeps what the first try finished): one hung try does
       # not fail the job. Each try's whole log (macos-import-<try>.log, with a line a minute) is kept with the export
@@ -185,7 +185,7 @@ jobs:
           retention-days: 14
 
       # The app that people get, as it starts for the first time, and it draws: an empty home folder and the two clubs
-      # (client/tests/first_start.mjs). Godot 4.7.2 can stand still there for good (decision 98), which the headless
+      # (client/tests/first_start.mjs). Godot 4.7.2 can stand still there for good, which the headless
       # starts of the other steps cannot show. Not the office: its first start hangs the driver of this machine's
       # virtual GPU (6 of 9 starts; the app's own threads were free), and the whole machine with it, for ten minutes.
       - name: The finished app starts for the first time (it draws)
@@ -282,7 +282,7 @@ jobs:
           path: client/build/windows/agent-office-windows.zip
           retention-days: 14
 
-  # The web build (decision 88): Godot's web template without threads, so any static host serves it (no COOP/COEP
+  # The web build: Godot's web template without threads, so any static host serves it (no COOP/COEP
   # headers). The page's script runs first with a stand-in page (client/tests/web_shell.test.mjs). Linux exports the
   # build with the "Web" preset (client/tools/web.mjs); then headless Chrome opens the page with ?demo=1, first in a
   # background tab, and waits until the demo office is in and the picture holds still (client/tests/web_smoke.mjs),
@@ -292,8 +292,8 @@ jobs:
   # scripts, not the speed.
   web:
     runs-on: ubuntu-latest
-    # 27 to 51 minutes here (two kinds of runner: the import 9.7 to 19.8, the demo office's two steps 13 to 26), 18 to
-    # 25 on the public repository's runners. A hung import costs one more try (up to 30 more minutes): 81.
+    # 18 to 51 minutes, by the kind of runner (the import 5.8 to 19.8, the demo office's two steps 13 to 26). A hung
+    # import costs one more try (up to 30 more minutes): 81.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -330,7 +330,7 @@ jobs:
             ~/godot-tpl/templates/icudt_godot.dat "$tpl/"
           echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
 
-      # A fresh import every run (9.7 to 19.8 minutes here, 5.8 to 8.3 on the public repository's runners), with no
+      # A fresh import every run (5.8 to 19.8 minutes, by the kind of runner), with no
       # cache of Godot's imported files. The import extracts a model's pictures (outside.glb's outside_0.jpg and others,
       # which git ignores) only when it imports the model. With the imported files restored from a cache, it did not
       # import outside.glb again, so its pictures were not there, and the export left them out ("No loader found" in
@@ -357,7 +357,7 @@ jobs:
           node --test client/tests/glb_pictures.test.mjs
           node client/tools/glb_pictures.mjs --check packs
 
-      # The kids' gate (docs/worlds.md, "The school"): until the owner's OK, the web build this job uploads (every
+      # The gate (docs/worlds.md, "Worlds that are not finished"): the web build this job uploads (every
       # world's /play takes it) holds none of the school: web.mjs fails the export, and removes the build, when
       # index.pck holds anything the Web preset leaves out (the school's packs, packs/school and packs/classmates, and
       # its demo), by path or as a byte copy under another path (client/tools/web_holds.mjs; test_web.gd and the step
@@ -392,7 +392,7 @@ jobs:
           node client/tests/web_smoke.mjs --software --size 960x540 --hidden 70 --timeout 2400 --shot web-demo.png \
             --shot-wait 5 --quiet
 
-      # A Mac's Retina screen (2 device pixels per CSS pixel, decision 92), at medium: the canvas and the 3D view have
+      # A Mac's Retina screen (2 device pixels per CSS pixel), at medium: the canvas and the 3D view have
       # the screen's own pixels (a smaller view, stretched, blurred and sparkled), and the picture holds still there
       # (compared at CSS pixels). ?quality=medium keeps medium for the pictures: Auto would step down to low here,
       # where a frame takes seconds; the step above checks that Auto starts at medium on a fresh profile. 640x360 CSS
@@ -427,14 +427,14 @@ jobs:
       - name: A browser without WebGL 2 gets the page's notice
         run: node client/tests/web_smoke.mjs --expect-notice --timeout 120 --quiet
 
-      # The school in a browser, in the owner's web build with the school, which no step uploads (the kids' gate: the
-      # uploaded build has no school): the `Web school` preset, the Web preset without its last three patterns, the
+      # The school in a browser, in a web build with the school, which no step uploads (the gate: the uploaded
+      # build has no school): the `Web school` preset, the Web preset without its last three patterns, the
       # school's (packs/classmates/*, packs/school/*, demo/school.json: test_web.gd SCHOOL_GATE), and with the
       # school's feature (only a build with it opens the school: FeatureGate.FEATURE_ONLY), so the build holds the
       # classroom, its class and its demo, and opens them (web_holds.test.mjs holds the two presets to that).
-      # Exported into its own folder (a few seconds: the project is imported). Without the school's pack (the open
-      # mirror leaves it out) there is nothing to check.
-      - name: The owner's web build with the school, for the check below only (never uploaded)
+      # Exported into its own folder (a few seconds: the project is imported). Without the school's pack there is
+      # nothing to check.
+      - name: The web build with the school, for the check below only (never uploaded)
         if: hashFiles('packs/school/pack.json') != ''
         run: |
           set -euo pipefail
@@ -536,7 +536,7 @@ jobs:
 
       # A fresh import takes about 13 minutes here. It used to hang at floor2.glb, whose materials used pictures that
       # floor1.glb's import extracts (packs/tools/test/office.test.mjs now keeps each model to its own). Some runs
-      # still stall at floor2.glb's "Importing Scene...", at both tries (PROGRESS.md, decision 80), while on a Mac it
+      # still stall at floor2.glb's "Importing Scene...", at both tries, while on a Mac it
       # imports in under a second; the CPU line is there to match a stall to the runner's kind. As a guard, each try
       # gets 15 minutes, and a hung one is stopped and tried once more (the import keeps what it finished).
       - name: Import the project

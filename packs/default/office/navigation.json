@@ -126,7 +126,7 @@
    "inside one focus room: along its lane; inside other rooms: straight"
   ]
  },
- "route": "routeTo: on the ground and going up: ground rules to the stair foot, then bottom, top, corridor end, upstairs rules; coming down: the reverse (office3d.js:1821-1826)",
+ "route": "routeTo: on the ground and going up: ground rules to the stair foot, then bottom, top, corridor end, upstairs rules; coming down: the reverse",
  "graph": {
   "nodes": [
    {

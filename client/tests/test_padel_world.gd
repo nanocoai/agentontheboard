@@ -15,10 +15,10 @@ extends Node
 ## over the net passes over its tape (the rallies of the demo match's seed and 40 more, and the ball as drawn); nobody
 ## glides in the ready stance; the board in the replays' line-up shows the replayed point's score; the office's
 ## characters keep the office's path. The padel game asked for in the app while the club's people load opens once
-## they are in (main.gd's open_padel, decision 98), with no options too; the sheet's note says to keep it open, and
+## they are in (main.gd's open_padel), with no options too; the sheet's note says to keep it open, and
 ## the app says why the game will not open when the person closes it or opens another panel (not when they leave, not
 ## as it opens), in lines that fit an upright phone, for about 3 s, centred, naming the court that opens the sheet
-## (court 2 in the club); the office's own does the same while the office's people load (decision 100), and with them
+## (court 2 in the club); the office's own does the same while the office's people load, and with them
 ## in it opens at once, as before.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_padel_world.tscn      (TEST_VERBOSE=1 prints every check)
@@ -1009,8 +1009,8 @@ func _office_path(world: PadelWorld) -> void:
 
 ## In the app (main.gd), the padel game asked for while the club's people load (court 2's sheet, Play) opens once they
 ## are in, with the last ask's options, and the app says so meanwhile: the game's arena and players are made on the
-## main thread, which can freeze a first start while the club's loads fill the worker threads (decision 98). The
-## office's own game waits so for the office's people too (decision 100); with them in, it opens at once, as it always
+## main thread, which can freeze a first start while the club's loads fill the worker threads. The
+## office's own game waits so for the office's people too; with them in, it opens at once, as it always
 ## has. A headless club or office loads all at once, in the frame it is added in: the asks come from its on_screen
 ## signal, after it is on screen and before its people are made.
 func _game_waits() -> void:
@@ -1102,8 +1102,8 @@ func _game_waits() -> void:
 	await get_tree().process_frame
 
 
-## The person's last action wins over a padel game that waits for the people, in the padel club and in the office
-## (decision 100). Each is made to wait again here (its people "not in": headless, they come in the frame it is added
+## The person's last action wins over a padel game that waits for the people, in the padel club and in the office.
+## Each is made to wait again here (its people "not in": headless, they come in the frame it is added
 ## in), and its waits are called as its own last loading step calls them (Office.when_in; a club's after
 ## crowd_ready). The sheet's own Practice keeps it open, and its note says to keep it open, past the app's line (1.6 s,
 ## as ever); another panel, the sheet closed (its x) or leaving drops the wait, and no game opens by itself later; on

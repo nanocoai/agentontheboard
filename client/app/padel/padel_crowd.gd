@@ -1,6 +1,6 @@
 class_name PadelCrowd
 extends Node3D
-## The crowd around the padel court, as the reference game draws it: two rows behind the far glass facing the court,
+## The crowd around the padel court: two rows behind the far glass facing the court,
 ## and one row in front, seen from the back. Pastel shirts, a few signs on sticks; they bob, look at the ball, jump
 ## with the wave, cheer the big points and go wild at the end. Made of simple shapes, all of a kind in one draw.
 

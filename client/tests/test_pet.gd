@@ -5,7 +5,7 @@ extends Node
 ## it pops over when they are suddenly far away. Also a shop pet that is its item's own model (no skeleton): it waits
 ## and follows the same way, breathing while it waits and hopping while it walks; and one that stays (the web's
 ## parrot), which waits at its person's own desk wherever they are. And that it draws with the materials the office
-## builds ahead before a pet appears (OfficePet.upgraded_material, decision 81). Frames are stepped by hand (60 a
+## builds ahead before a pet appears (OfficePet.upgraded_material). Frames are stepped by hand (60 a
 ## second).
 ## A scene, not a --script run: the characters use the app's autoloads (Bench), which a --script run compiles
 ## without. After an import:
@@ -234,7 +234,7 @@ func _corner(seat_id: String, sgn: float) -> Vector3:
 
 
 ## The office builds a pet's pipelines before it appears, for OfficePet.upgraded_material of each surface's own
-## material (decision 81): the pet must draw with materials of the same kind (signature), or the build was for nothing.
+## material: the pet must draw with materials of the same kind (signature), or the build was for nothing.
 func _materials(pet: OfficePet) -> void:
 	var same := true
 	var upgraded := 0

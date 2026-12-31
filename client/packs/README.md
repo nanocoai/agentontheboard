@@ -5,9 +5,9 @@ Content packs the client reads at development time, as links to the real pack fo
 - `default` → `../../packs/default` (open pack, committed link)
 - `athletes` → `../../packs/athletes` (open pack, committed link: the sport worlds' people)
 - `soccer` → `../../packs/soccer` (open pack, committed link: the soccer club)
-- `school` → `../../packs/school` and `classmates` → `../../packs/classmates` (committed links: the school's
-  classroom, and its students and teacher; not public yet, so the web build leaves both packs out and the open
-  repository has neither the packs nor these links: `docs/worlds.md`, "The kids' gate")
+- `school` → `../../packs/school` and `classmates` → `../../packs/classmates` (the school's classroom,
+  and its students and teacher: links where the packs are; the web build leaves both out: `docs/worlds.md`,
+  "Worlds that are not finished")
 - any other pack is linked locally under `private/` and never committed, e.g.
   `mkdir -p packs/private && ln -s <path-to-your-pack> packs/private/<id>`; the public export presets leave
   `packs/private/` out, so such packs never reach a public build

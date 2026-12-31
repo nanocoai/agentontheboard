@@ -33,7 +33,7 @@ jobs:
       - name: Every script is whole and finds what it imports
         run: node web/tools/check.mjs
 
-      # link.test.mjs talks to a running test office (web/tools/office.sh), so it runs on the builders' machines only
+      # link.test.mjs talks to a running test office (web/tools/office.sh), so it does not run here
       - name: The page's tests
         run: node --test $(ls web/test/*.test.mjs | grep -v /link.test.mjs)
 

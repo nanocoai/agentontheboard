@@ -13,7 +13,7 @@ class_name HudRoom
 ##   (keep_pill; over a match it stands under the score: SoccerWatch). Around a framed room its own place is in the top
 ##   band, which the room keeps off.
 ##   Everywhere else, and on that phone outside a framed room (the office, a follow), the middle's pills stand where the
-##   web office has them (parity MD-06): above the bottom bar on the phone layout, under the top row on a desktop. In a
+##   web office has them: above the bottom bar on the phone layout, under the top row on a desktop. In a
 ##   club on a phone held sideways they stand under the top edge too (Hud.pills_on_top): above the bar they would lie on
 ##   the club's people.
 ##   The hello button ("👋 Say hello to …") waits while a room is framed: it comes back with the overview (as the

@@ -1,6 +1,7 @@
 class_name SoccerArena
 extends Node3D
-## The stand-in stadium round the pitch, until the stadium layout lands (worlds contract 6): the light and the sky
+## The stand-in stadium round the pitch, where the stadium layout is not there (docs/worlds.md, contract 6): the light
+## and the sky
 ## (day, or evening under floodlights), stands on all four sides, and the crowd. The world's people who are not
 ## playing stand at the front of the main stand as their own characters, and cheer at every goal; simple fans in
 ## the teams' colours fill the rest (one draw for all their bodies, one for their heads: soccer_fans.gdshader), and

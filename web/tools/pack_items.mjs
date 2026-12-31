@@ -2,7 +2,7 @@
 // Build time only. Everything one can buy in an office (packs/default: glTF models, pictures) -> public/assets/items.
 //   node web/tools/pack_items.mjs [models] [pets] [pictures] [report]      (nothing named: all of them)
 //   ONLY=globe,pizza … models   just these things (a few seconds each); all others stay as they are
-//   MODULES=<folder with node_modules: meshoptimizer, three, three-mesh-bvh>   (else the workshop of the demos beside this one)
+//   MODULES=<folder with node_modules: meshoptimizer, three, three-mesh-bvh>   (else web/work/modules)
 // items.bin   one corner is 12 bytes before packing: place (3 x 16 bit, steps of a tenth of a millimetre), number of its paint,
 //             how much open air it sees; direction, number of its moving part. Three levels of triangles share the corners.
 // one/*.bin   the same for one thing of the later shop: it comes when somebody has it (`alone` in items.json). The first shop (TOGETHER)
@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { OURS, ours } from './ours.mjs'
-const here = fileURLToPath(new URL('.', import.meta.url)), root = join(here, '../..'), shop = process.env.MODULES ?? join(root, '../webgpu-demos/tools')
+const here = fileURLToPath(new URL('.', import.meta.url)), root = join(here, '../..'), shop = process.env.MODULES ?? join(root, 'web/work/modules')
 // (their modern entry: the old one of three.js is empty)
 const from = async name => { const at = join(shop, 'node_modules', name), p = JSON.parse(readFileSync(join(at, 'package.json'))), e = p.exports?.['.']; return import(pathToFileURL(join(at, e?.import?.default ?? e?.import ?? e?.default ?? p.module ?? p.main)).href) }
 const { MeshoptEncoder, MeshoptSimplifier } = await from('meshoptimizer'), THREE = await from('three'), { MeshBVH } = await from('three-mesh-bvh'); await MeshoptEncoder.ready; await MeshoptSimplifier.ready

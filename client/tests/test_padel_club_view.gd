@@ -7,7 +7,7 @@ extends Node
 ##   line says who won. The final score stays on the board for FINAL_HOLD seconds after the end, also when the server
 ##   has already moved the match to `played`, then the best points replay.
 ## - The court waits for the world's people (SportWorld.is_crowd_ready): no match and no players before they are in
-##   (a first start's freeze, decision 98). Meanwhile its board says that a match on now is starting, not "Matches
+##   (a first start's freeze). Meanwhile its board says that a match on now is starting, not "Matches
 ##   play here" (which it says with no match on). The people who play leave the crowd while the match is on
 ##   (WorldCrowd.hold: they hide), and the crowd has them back when it is over (WorldCrowd.release: they walk to their
 ##   places), out through the court's side door.

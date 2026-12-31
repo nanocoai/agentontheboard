@@ -1,7 +1,7 @@
 // Judges: verdicts that need reading comprehension (is this ask done? did this merge fix a real customer problem?).
-// The reference game asks an LLM. Here a judge is pluggable and OFF by default:
+// A judge is pluggable and OFF by default:
 //   off      - no verdicts (asks stay open until a rule closes them; no customer-fix credits)
-//   replay   - verdicts read from recorded files (deterministic; parity tests and audits)
+//   replay   - verdicts read from recorded files (deterministic: tests and audits)
 //   llm      - an Anthropic-compatible Messages API; the key comes from an environment variable named in config
 // Analysis stays synchronous and pure: `prepare()` (async) fetches missing verdicts before a sync, `verdict()` only
 // reads what is known. Verdicts are cached in the server's database, so a restart never asks again.

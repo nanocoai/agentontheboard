@@ -15,7 +15,7 @@ import { FORMAT, pour } from '../public/looks/cast-file.js'
 import { HELD, PART, code } from '../public/looks/parts.js'
 const { abs, atan2, ceil, cos, floor, hypot, max, min, round, sin, sqrt, PI } = Math, clamp = (x, a, b) => max(a, min(b, x))
 const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : or }, fail = m => { console.error(`cast.mjs: ${m}`); process.exit(1) }
-const shop = resolve(process.env.MODULES ?? fileURLToPath(new URL('../../../webgpu-demos/tools', import.meta.url))), from = name => import(pathToFileURL(join(shop, 'node_modules', name)).href)
+const shop = resolve(process.env.MODULES ?? fileURLToPath(new URL('../work/modules', import.meta.url))), from = name => import(pathToFileURL(join(shop, 'node_modules', name)).href)
 const { MeshoptSimplifier: thinner } = await from('meshoptimizer/meshopt_simplifier.js'), { MeshoptEncoder: encoder } = await from('meshoptimizer/meshopt_encoder.js'), T = await from('three/build/three.module.js'), { MeshBVH } = await from('three-mesh-bvh/src/index.js'); await thinner.ready; await encoder.ready
 const STRIP = 256, enc = l => round(255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055))
 

@@ -8,7 +8,7 @@
 // miss. Each piece is thinned by itself: a cable of six millimetres and a deck of forty metres do not have the same measure.
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-const shop = process.env.MODULES ?? fileURLToPath(new URL('../../../../webgpu-demos/tools', import.meta.url)), from = name => import(pathToFileURL(join(shop, 'node_modules/meshoptimizer', name)).href)
+const shop = process.env.MODULES ?? fileURLToPath(new URL('../../work/modules', import.meta.url)), from = name => import(pathToFileURL(join(shop, 'node_modules/meshoptimizer', name)).href)
 const { MeshoptSimplifier: simplifier } = await from('meshopt_simplifier.js'), { MeshoptEncoder: encoder } = await from('meshopt_encoder.js'); await simplifier.ready; await encoder.ready
 const { hypot, max, min, round } = Math, clamp = (x, a, b) => max(a, min(b, x))
 /** So much of a point on the screen a corner may move: what its place may lose is reckoned in this. */

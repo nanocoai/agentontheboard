@@ -11,8 +11,8 @@ export class HttpError extends Error { status: number; retry?: number; construct
 const MB = 1 << 20;
 /** How long a body may take: 10 seconds for each megabyte that it may have, so a small one has 10 and a 3D model 40. */
 const BODY_MS = 10_000;
-/** All bodies together that this process has begun to read and not finished. A hosted world has 128 MB for everything, and
- *  shares them with other worlds. Past this, the body that has been coming for longest ends. */
+/** All bodies together that this process has begun to read and not finished. A small host has not much more
+ *  for everything. Past this, the body that has been coming for longest ends. */
 const COMING_MOST = 48 * MB;
 /** Up to here the rest of a body that is too large still comes in (and is dropped), so that who sent it can read why. */
 const HEAR_OUT = 64 * MB;
@@ -326,8 +326,8 @@ export function callersApart(req: IncomingMessage, publicUrl: string | undefined
 
 /** A time limit for one call: `signal` aborts after `ms`, as AbortSignal.timeout's does (with a TimeoutError), and
  *  done() drops the timer once the call is over. AbortSignal.timeout's timer runs to its end, and on a host where a
- *  pending timer keeps an object in memory (a Durable Object does not hibernate with one) a call that took a second
- *  would hold it there for the whole limit. On Node the timer does not keep the process up, as AbortSignal.timeout's
+ *  pending timer keeps the office awake a call that took a second would hold it there for the whole limit. On Node
+ *  the timer does not keep the process up, as AbortSignal.timeout's
  *  does not. */
 export function deadline(ms: number): { signal: AbortSignal; done(): void } {
   const c = new AbortController();

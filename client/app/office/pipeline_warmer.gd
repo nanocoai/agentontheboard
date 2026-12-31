@@ -1,7 +1,6 @@
 class_name PipelineWarmer
 extends RefCounted
-## Builds the office's render pipelines before the office shows what needs them, so that no frame waits for one
-## (decision 81).
+## Builds the office's render pipelines before the office shows what needs them, so that no frame waits for one.
 ##
 ## A pipeline is what the GPU needs to draw one kind of surface (a shader, a vertex layout, a pass). Godot builds a
 ## mesh's pipelines when the mesh is made (in the loading thread, which waits for them), for the materials the mesh
@@ -27,7 +26,7 @@ extends RefCounted
 ## the scene cold again). Each scene has its own note: the office's says nothing about a sport club's materials.
 ## Every start primes (prime() costs two frames): so a start with the caches warm asks for the same pipelines as the
 ## first start built, and not for the floors' pipelines without lightmaps first, which no start had built.
-## None of it runs without a renderer (headless) or on the Compatibility renderer (the web build, decision 88): that
+## None of it runs without a renderer (headless) or on the Compatibility renderer (the web build): that
 ## one compiles a shader when it first draws it, and a stand-in mesh builds nothing there, so the warm-up and the
 ## priming would only take time (and a web page has no worker threads: the tasks would run on the main thread).
 

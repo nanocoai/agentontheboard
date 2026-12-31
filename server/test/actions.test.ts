@@ -237,7 +237,7 @@ test('an action and its stored result commit together: a failure before the resu
   assert.equal(funded(), 10);
 });
 
-// ---- match results: the reference game's rule (the first report settles; ghost matches), plus a dispute rule ----
+// ---- match results: the first report settles; ghost matches; a dispute rule ----
 const feedOf = (office: ReturnType<typeof setup>['office'], person: string): any => snapshot({ office, viewer: { person, member: true, admin: false }, base: 'http://localhost', now: office.now() });
 async function liveMatch(stake = 50) {
   const t = setup();
@@ -247,7 +247,7 @@ async function liveMatch(stake = 50) {
   return { ...t, id, coins: (p: string) => t.office.balances().get(p)!.coins };
 }
 
-test('ghost matches follow the reference: the opponent is away only when neither active nor seen for 30 minutes', async () => {
+test('ghost matches: the opponent is away only when neither active nor seen for 30 minutes', async () => {
   const { go, office } = setup();
   const now = office.now();
   // bob is online (seen a minute ago) but has not done anything for two hours
@@ -267,7 +267,7 @@ test('a live match: two different winners mean no result and no coins', async ()
   const { go, office, clock, id, coins } = await liveMatch();
   const before = { alice: coins('alice'), bob: coins('bob') };
   assert.equal((await go('alice', { type: 'match_result', match: id, winner: 'alice', score: '3-1' })).ok, true);
-  assert.equal(coins('alice'), before.alice + 50, 'the first report settles at once, as in the reference game');
+  assert.equal(coins('alice'), before.alice + 50, 'the first report settles at once');
   assert.equal(feedOf(office, 'carol').matches.champion, 'alice');
   assert.equal((await go('alice', { type: 'match_result', match: id, winner: 'alice' })).error?.code, 'invalid', 'one report per player');
   clock.add(60_000);
@@ -301,7 +301,7 @@ test('a live match: the other player naming the same winner confirms it; a dispu
   assert.equal(feedOf(b.office, 'carol').matches.results.length, 1);
 });
 
-test('matches: a busy opponent is refused, as in the reference game (both players are checked)', async () => {
+test('matches: a busy opponent is refused (both players are checked)', async () => {
   const { go } = setup({ opening: { at: '2026-12-01T00:00:00Z', balances: { alice: { gifts: 400 }, bob: { gifts: 400 }, carol: { gifts: 400 } } } });
   assert.equal((await go('alice', { type: 'challenge', person: 'bob', stake: 20 })).ok, true);
   const r = await go('carol', { type: 'challenge', person: 'bob', stake: 20 });
@@ -348,7 +348,7 @@ test("matches: the feed's rules, stakes and pot, the champion's end, the debt wi
   assert.equal(feedOf(office, 'carol').matches.owes[0].state, 'paid');
 });
 
-test('matches: a report against the computer never disputes; the first report settles, as in the reference game', async () => {
+test('matches: a report against the computer never disputes; the first report settles', async () => {
   // both fell back to the computer after the live lobby: each played their own match
   const a = await liveMatch();
   assert.equal((await a.go('bob', { type: 'match_result', match: a.id, winner: 'bob', score: '7–5', mode: 'ai' })).ok, true);

@@ -309,7 +309,7 @@ func _builds() -> void:
 	# every build: the web's and the phones' (their test builds and pack builds too) leave the 2K pictures out, the
 	# computer apps' keep them; all keep the 1K ones
 	var lite := ["Web", "Android", "iOS", "pack mobile", "Android tests", "iOS tests", "Android school", "Web school"]
-	var full := ["macOS", "macOS private bench", "pack desktop", "Windows Desktop", "macOS school"]
+	var full := ["macOS", "macOS bench", "pack desktop", "Windows Desktop", "macOS school"]
 	var names := excludes.keys()
 	names.sort()
 	var known := lite + full

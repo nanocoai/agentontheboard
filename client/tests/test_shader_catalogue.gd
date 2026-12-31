@@ -1,10 +1,10 @@
 extends Node
-## Checks the shader catalogue (ShaderCatalogue, decision 82): that it lists every kind of material the demo office
+## Checks the shader catalogue (ShaderCatalogue): that it lists every kind of material the demo office
 ## draws once its people and pets are in, with each layout of the app's own pack and all its floors, every kind
 ## the app's own characters and pets and the athletes are drawn with, and every kind a club draws once its people are in,
 ## with its match (so the export bakes their shaders), that a saved copy has the same shader as the material it copies,
 ## and that it holds no pictures (only empty stand-ins, and gradients and curves, which are small). Also that the people
-## of the office and of the clubs are drawn with the kinds that a first start builds before they appear (decision 81).
+## of the office and of the clubs are drawn with the kinds that a first start builds before they appear.
 ## When it fails after a change to a material the app makes in code, make the catalogue again:
 ##   Godot --headless --path client res://tools/shader_catalogue.tscn
 ## A scene, not a --script run (the office uses the app's autoloads). After an import:

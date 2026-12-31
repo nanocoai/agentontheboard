@@ -31,7 +31,7 @@ func setup(o: Office) -> void:
 
 func _on_feed_changed(sections: PackedStringArray) -> void:
 	if not office.people_in() and AppQuit.cold_loading():
-		return   # a first start still loads people: the office dresses everyone once they are in (decision 98)
+		return   # a first start still loads people: the office dresses everyone once they are in
 	if "shop" in sections or "people" in sections or "office" in sections or "collectibles" in sections:
 		sync()
 

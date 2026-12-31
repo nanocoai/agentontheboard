@@ -1,6 +1,6 @@
 class_name OfficePadel
 extends Node3D
-## Lounge padel, as the reference game plays it between work: two free people walk onto the office's court through
+## Lounge padel between work: two free people walk onto the office's court through
 ## its side door and play first to 3. Each plays with the best racket they own from the shop (else the house
 ## racket), held in the hand, and a point goes to the better racket a little more often (50 % plus the difference of
 ## the two rackets' edge, kept within 20-80 %). A shot goes over the net to a bounce, and now and then off the back
@@ -345,7 +345,7 @@ func _process(delta: float) -> void:
 		_hold(g, i)
 
 
-## The ball along its shot (the reference game's curves: an arc to the bounce, the glass, up to the racket).
+## The ball along its shot (its curves: an arc to the bounce, the glass, up to the racket).
 func _fly(g: Dictionary, h: Dictionary, delta: float) -> void:
 	h["t"] = float(h["t"]) + delta
 	var t: float = h["t"]
@@ -404,7 +404,7 @@ func _face(g: Dictionary, i: int, delta: float) -> void:
 		g["swing"][i] = float(g["swing"][i]) + delta
 
 
-## The racket in the hand (the reference game's hold): the grip at the hand, the handle on along the forearm, the
+## The racket in the hand (its hold): the grip at the hand, the handle on along the forearm, the
 ## head up and out toward the other player, tipping forward through the swing.
 func _hold(g: Dictionary, i: int) -> void:
 	var rk: Node3D = _rk[i]

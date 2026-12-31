@@ -1,10 +1,10 @@
 extends Node
-## Checks PipelineWarmer's choices (decision 81): which (surface format, material) pairs it builds pipelines for, that
+## Checks PipelineWarmer's choices: which (surface format, material) pairs it builds pipelines for, that
 ## materials which differ only in colours and amounts count as one (they share a shader), that a label gets a pair for
 ## each kind of font it can draw with (its emoji come from a font without sharp text, MSDF, which is a second shader),
 ## that a primitive mesh's stand-in has the format Godot gives the primitive, and that nothing is built without a
 ## renderer, nor once the app quits. The building itself needs a GPU: the office's start-up runs (--trace-spikes) show
-## it. And the warm notes (decision 98): a new build id or a new version of a pack the scene's feed lists makes a scene
+## it. And the warm notes: a new build id or a new version of a pack the scene's feed lists makes a scene
 ## cold again.
 ## A scene, not a --script run (PipelineWarmer uses the AppQuit autoload). After an import:
 ##   Godot --headless --path client res://tests/test_pipelines.tscn      (TEST_VERBOSE=1 prints every check)

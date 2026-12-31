@@ -44,7 +44,7 @@ func _ready() -> void:
 	_stand()
 	for kind: String in WORLDS:
 		if kind == "school" and not PackIndex.has_pack("school"):
-			print("test_phone_cards: the school pack is not in this build (the open mirror leaves it out): the school not checked")
+			print("test_phone_cards: the school pack is not in this build: the school not checked")
 			continue
 		await _world(kind)
 	print("test_phone_cards: %d checks, %s" % [_checks, "ok" if _failed == 0 else "%d failed" % _failed])

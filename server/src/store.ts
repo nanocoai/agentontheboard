@@ -1,5 +1,5 @@
 // SQLite state through a SQL driver (db/driver.ts): node:sqlite on Node, one file per office (db/node-sqlite.ts); a
-// Durable Object's own SQLite in a hosted world. The ledger table is append-only (triggers refuse UPDATE
+// SQLite of its host in a hosted world. The ledger table is append-only (triggers refuse UPDATE
 // and DELETE); balances are always derived from it. Every write that changes what clients see records the feed
 // sections it touched in `changes`, which gives cursors and deltas. With auth.type github the office's sign-ins live
 // here too (oauth_families, and oauth_refresh with hashes of the refresh tokens, never the tokens). With auth.type

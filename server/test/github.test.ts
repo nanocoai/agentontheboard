@@ -1,6 +1,5 @@
 // The github connector on made-up recordings: repos mode (merges, reviews, review requests as waits, private repos)
-// and referenced mode on PR references a board source stored (refs.ts). Its tests with a real board source are in
-// the board connector's folder (src/connectors/<board connector>/).
+// and referenced mode on PR references a board source stored (refs.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -69,7 +68,7 @@ test('referenced mode: checks the PRs a board source stored (refs.ts) and pays e
   const gh = file({ state: { 'web#12': { merged: true, login: 'bob-gh', mt: T - 1 * H, st: 'merged', r: 'web', at: T } } });
   const { office } = testOffice({
     sources: [
-      // any source can be the board: here a webhook source, with the references a board connector would store
+      // any source can be the board: here a webhook source, with the references a connector would store
       { id: 'boards', type: 'webhook', secret_env: 'TEST_HOOK_SECRET', privacy: 'members' },
       { id: 'gh', type: 'github', mode: 'recorded', fixture: gh, options: { mode: 'referenced', refs_from: 'boards', org: 'example-org' } },
     ],

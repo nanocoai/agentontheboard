@@ -57,7 +57,7 @@ var _t := 0.0
 var _intro := INTRO_S
 var _want: Dictionary = {}         ## a shot: {p, dist, yaw, t0, until}
 var _shake := 0.0
-## The web build holds the camera still between moves: no idle sway and no TV drift (decision 88). Both turn the view
+## The web build holds the camera still between moves: no idle sway and no TV drift. Both turn the view
 ## by a fraction of a pixel each frame, and without TAA (Compatibility has none) the floor's highlights and the
 ## shadows' edges sparkle while it turns.
 var _hold := OS.has_feature("web")

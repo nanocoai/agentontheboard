@@ -1,6 +1,6 @@
 // The SQL driver contract (sql-driver-contract.ts) on node:sqlite, with a world's SQL limits where this Node can set
-// them (Node 24; Node 22 skips the cases about the limits). The hosted worlds' tests run the same cases on a Durable
-// Object's SQL, in workerd.
+// them (Node 24; Node 22 skips the cases about the limits). A hosted world's host runs the same cases on its
+// own SQL.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -31,8 +31,7 @@ test('node:sqlite: a file in WAL mode, made with its folder; without limits, as 
   if (!limited) assert.throws(() => openNodeSqlite(':memory:', { limits: WORLD_LIMITS }), /cannot set SQLite limits/);
 });
 
-// Here, not in the contract: Cloudflare's limits page gives a Durable Object 32 arguments a function, but local
-// workerd lets 127 through, so a workerd test cannot show this edge (33 would pass there).
+// Here, not in the contract: not every host's SQL shows this edge in a test.
 test("node:sqlite: a world's limits: a function takes 32 arguments, not 33", limited ? {} : { skip: 'this Node\'s node:sqlite cannot set SQLite limits' }, () => {
   const d = openNodeSqlite(':memory:', { limits: WORLD_LIMITS });
   try {

@@ -1,5 +1,5 @@
 extends Node
-## Makes res://app/office/shader_catalogue.tres (ShaderCatalogue, decision 82): opens the demo office without a window,
+## Makes res://app/office/shader_catalogue.tres (ShaderCatalogue): opens the demo office without a window,
 ## once for each layout of the app's own pack with all its floors shown, and saves one material of each kind it draws
 ## once its people and pets are in (with the padel corner main.gd adds: the champion's crown), with the first
 ## screen's and those of what comes later or on request (a padel racket, the padel game, the shop's try-on stage,

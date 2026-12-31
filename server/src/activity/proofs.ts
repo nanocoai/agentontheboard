@@ -88,8 +88,7 @@ CREATE TABLE IF NOT EXISTS proofs (
 CREATE INDEX IF NOT EXISTS proofs_person ON proofs(person, created_at);
 CREATE INDEX IF NOT EXISTS proofs_date ON proofs(date);
 -- the proofs still with the checker (resume; the manager's list and their time: waitingFor, expire): a world reads
--- them at each start and every RECHECK_MS, and a hosted world pays for each row it reads, so this reads those proofs
--- only, not the whole table
+-- them at each start and every RECHECK_MS, so this reads those proofs only, not the whole table
 CREATE INDEX IF NOT EXISTS proofs_checking ON proofs(created_at) WHERE state = 'checking';
 -- when each person started their proof posts (UPLOAD_TRIES_PER_DAY): a time each, nothing of the post; the tick
 -- deletes those older than a day, at most an hour late (forgetTries). "Delete all my activity" keeps them, as it keeps

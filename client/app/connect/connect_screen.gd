@@ -1228,7 +1228,7 @@ func _field_style(focused: bool) -> StyleBoxFlat:
 	return sb
 
 
-## The background: a dark blue-green gradient with a soft glow. Static, for the shader catalogue (decision 82).
+## The background: a dark blue-green gradient with a soft glow. Static, for the shader catalogue.
 static func gradient_material() -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """

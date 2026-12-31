@@ -50,7 +50,7 @@ func _ready() -> void:
 
 func _rule() -> void:
 	var steady := func(_i: int) -> float: return HZ120
-	# a busy computer: one frame in a hundred takes 60 ms (the 1% lows of decision 31)
+	# a busy computer: one frame in a hundred takes 60 ms (its 1% lows)
 	var stalls := func(i: int) -> float: return 60.0 if i % 100 == 99 else HZ120
 	var half := func(_i: int) -> float: return 1000.0 / 60.0   # 60 fps on a 120 Hz screen: no frame misses
 	var slow := func(_i: int) -> float: return 1000.0 / 30.0   # 30 fps: every frame misses (over 25 ms)
@@ -200,7 +200,7 @@ func _levels() -> void:
 	check(is_equal_approx(Quality.scale_for("high", 3.0), 2.0 / 3.0), "high on a 3x phone: 2 pixels per point")
 	check(is_equal_approx(Quality.scale_for("low", 3.0), 0.4), "low on a 3x phone: no lower than 0.4")
 	check(is_equal_approx(Quality.scale_for("low", 1.0), 1.0), "any level on a 1x screen: full resolution")
-	# a computer's browser (decision 92): medium and high draw the screen's own pixels, low keeps 1 pixel per point
+	# a computer's browser: medium and high draw the screen's own pixels, low keeps 1 pixel per point
 	check(is_equal_approx(Quality.scale_for("medium", 2.0, true), 1.0), "a browser, medium on a 2x screen: full resolution")
 	check(is_equal_approx(Quality.scale_for("high", 2.0, true), 1.0), "a browser, high on a 2x screen: full resolution")
 	check(is_equal_approx(Quality.scale_for("low", 2.0, true), 0.5), "a browser, low on a 2x screen: 0.5 (for a slow computer)")

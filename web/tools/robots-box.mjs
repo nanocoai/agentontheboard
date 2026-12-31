@@ -2,7 +2,7 @@
 // node web/tools/robots-box.mjs [folder, else web/public/assets/robots] : takes out of club.bin the things that no page asks for.
 // The robots' file was made with 24 things from the first shop beside the robots. A page now gets its things from items.bin or
 // things.bin, so nearly all of them only made every first visit longer. What stays is in KEEP, with the script that asks for it
-// (web/test/robots-box.test.mjs reads the scripts and compares). The pieces that stay are copied byte by byte.
+// (web/test/light-start.test.mjs reads the scripts and compares). The pieces that stay are copied byte by byte.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

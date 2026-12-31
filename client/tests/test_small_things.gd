@@ -33,7 +33,7 @@ var _verbose := OS.get_environment("TEST_VERBOSE") == "1"
 func _ready() -> void:
 	OfficeActions.local = true
 	if not PackIndex.has_pack("school"):
-		print("test_small_things: the school pack is not in this build (the open mirror leaves it out): the school's demo not checked")
+		print("test_small_things: the school pack is not in this build: the school's demo not checked")
 	_times()
 	await _counts()
 	_score_words()

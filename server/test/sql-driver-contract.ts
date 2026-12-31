@@ -1,6 +1,6 @@
 // The SQL driver contract (src/db/driver.ts): what the store needs of a driver, and the limits a world's SQL sets. One
-// list of cases, run on node:sqlite by sql-driver.test.ts and on a Durable Object's own SQLite in workerd by the hosted
-// worlds' tests. Each case gets a new, empty database. Only node:assert, node:buffer and the store's own files here:
+// list of cases, run on node:sqlite by sql-driver.test.ts and on a hosted world's SQLite by the tests of its
+// host. Each case gets a new, empty database. Only node:assert, node:buffer and the store's own files here:
 // the same file runs in both.
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
@@ -228,7 +228,7 @@ export const SQL_DRIVER_CASES: readonly DriverCase[] = [
       const s = new Store(d);
       s.exec('CREATE TABLE t (id TEXT PRIMARY KEY)');
       const ran: string[] = [], step = (name: string) => (): void => { ran.push(name); };
-      // resolves once the writes so far are on disk: node:sqlite's at once, a Durable Object's after its storage says so
+      // resolves once the writes so far are on disk: node:sqlite's at once, a hosted world's after its storage says so
       const onDisk = (): Promise<void> => new Promise<void>((r) => s.whenDurable(r));
       s.tx(() => {
         s.run('INSERT INTO t VALUES (?)', 'a');

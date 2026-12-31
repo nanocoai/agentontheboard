@@ -1,4 +1,4 @@
-// What a board source and the GitHub connector share about pull requests. A board connector writes the PR
+// What a board source and the GitHub connector share about pull requests. A connector that reads threads writes the PR
 // references it reads in posts to the store (`refs:<source id>`); the GitHub connector in `referenced` mode reads
 // them, checks each PR and writes what it learns back (`github:state`), so the board source can close waits and pay
 // merges once.

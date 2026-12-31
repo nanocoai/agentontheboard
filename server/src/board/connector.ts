@@ -1,7 +1,7 @@
 // The office's own board as a source: its threads (store.ts) go through the board rules (rules.ts), so posts, asks,
 // fast answers, approvals and the asks still waiting are paid and shown like any source's. Built in: the office adds
-// a source of this type unless office.features.board is false (config.ts). Options (all optional, the reference
-// numbers by default): fast_minutes, fast_min_chars, wait_min_minutes (here 0: whoever asks stands at the other one's desk
+// a source of this type unless office.features.board is false (config.ts). Options (all
+// optional): fast_minutes, fast_min_chars, wait_min_minutes (here 0: whoever asks stands at the other one's desk
 // at once, and may ping them), wait_max_hours, supersede_days, supersede_overlap, github_org, repo_words, repo_aliases,
 // default_repo.
 import { registerConnector, opt, type Connector, type ConnectorContext, type FetchResult, type SyncOutput, type WaitInput, type PresenceInput, type ReplyAction, type WriteResult } from '../connectors/types.ts';

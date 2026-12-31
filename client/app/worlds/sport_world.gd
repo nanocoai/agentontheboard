@@ -47,7 +47,7 @@ func _ready() -> void:
 	world_kind = WorldTheme.kind_of(Feed.office())
 	var t0 := Time.get_ticks_msec()
 	# as the office loads (Office._ready): the layout's pack first, the floors on worker threads, the cast's packs while
-	# they load, the primer and the warm-up of the render pipelines (decisions 20, 81 and 82)
+	# they load, the primer and the warm-up of the render pipelines
 	await Packs.wait_for(PackedStringArray([ref.split(":")[0]]))
 	ref = WorldTheme.layout_ref(Feed.office())   # a downloaded pack is read now: its layout may not be this world's
 	world_kind = WorldTheme.kind_of(Feed.office())

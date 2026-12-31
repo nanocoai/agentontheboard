@@ -1,6 +1,6 @@
 # The office in the browser
 
-An office of Agent on the Board, in any browser, with nothing to install: the real feed of a real Office Server, in 3D, on a
+An Agent Office, in any browser, with nothing to install: the real feed of a real Office Server, in 3D, on a
 computer or a phone. It has two looks. **The house** is how it opens: a quiet house, one floor for each team, everybody in sight.
 **The Tower** is the big show above the clouds. Everybody chooses their own in the settings, and both show the same office.
 

@@ -1,6 +1,6 @@
 class_name PadelOffice
 extends Control
-## Padel in the office (the reference game's padel module): a tap on the court opens the challenge panel (the
+## Padel in the office: a tap on the court opens the challenge panel (the
 ## clean-desk rule); the court's sign says how to play, or what to answer first (a click on a locked sign opens the
 ## waits); bubbles over the challenged people's desks (a match on, challenged you, a ghost match ready, challenged
 ## by …); the invite card on the challenged person's own screen (Accept & play, Not now), and in a club (hears_more) on
@@ -8,13 +8,13 @@ extends Control
 ## champion's crown for a
 ## day, with its tag; and in TV mode the newest padel line as a lower third. A mark goes over the person, above their
 ## name pill, while they are in the office, else over their desk; the crown floats over the champion, above their name
-## pill (and what they are saying), else over their desk (as the reference game's). Marks that would lie on each other
+## pill (and what they are saying), else over their desk. Marks that would lie on each other
 ## make way (keep_apart). The courtside TV is PadelTv, the panel PadelSheet, the game PadelGame.
 ## The state is the feed's matches section (the server settles every action); the actions are challenge, accept
 ## and decline (the game sends match_result).
 
 const BETS := [5, 10, 20, 40, 80]
-## The reference game's rules, for an office that sends none (feed matches.rules).
+## The rules for an office that sends none (feed matches.rules).
 const RULES := {"stake_min": 1, "stake_max": 500, "clean_desk": true, "ghost_after_minutes": 3, "away_minutes": 30,
 	"champion_hours": 24, "review_owed_hours": 2, "review_reward_coins": 4, "challenge_expires_hours": 24, "friendly": false}
 const LIME := Color("d8f03c")
@@ -171,7 +171,7 @@ static func agent_name(p: String) -> String:
 	return n if not n.is_empty() else who(p)
 
 
-## The reference game's short ages: "4 min", "3h".
+## Short ages: "4 min", "3h".
 static func ago(seconds: float) -> String:
 	var m := maxi(0, roundi(seconds / 60.0))
 	return Hebrew.say("%d min") % m if m < 60 else Hebrew.say("%dh") % roundi(m / 60.0)
@@ -780,7 +780,7 @@ func _lower_third() -> void:
 
 # --- the crown ------------------------------------------------------------------------------------------------------------
 
-## The reference game's crown: a gold band, six points with gems and balls on their tips, a warm light.
+## The crown: a gold band, six points with gems and balls on their tips, a warm light.
 func _make_crown() -> Node3D:
 	var g := Node3D.new()
 	g.name = "PadelCrown"

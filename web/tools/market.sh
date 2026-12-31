@@ -1,7 +1,7 @@
 #!/bin/bash
 # market.sh : makes work/draft, a copy of the page as it was last committed, with the kinds of rooms that are still being built
 # (market-kinds.js) and light files of its own. So the real page stays right all the time, and a half finished line in
-# somebody else's file does not stop the work. My own files (MINE) are links: what I save is there at once. Then:
+# another file does not stop the work. The files in MINE are links: what one saves there is in the draft at once. Then:
 #   tools/market-look.sh hats look '[["front",[0,1.7,9],[0,1.6,0],60]]'     photographs of a room
 #   tools/office-bake.sh 32 draft                                          light for the draft
 cd "$(dirname "$0")/.." || exit 1; d=work/draft; mkdir -p $d/assets/light; MINE="letters.js rooms.js rooms5.js rooms6.js market.js market-things.js market-alive.js market-staff.js market-stage.js market-shows.js market-beams.js market-sounds.js prints.js ${ALSO_MINE:-}"

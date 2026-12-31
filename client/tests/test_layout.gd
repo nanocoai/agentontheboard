@@ -1,5 +1,5 @@
 extends Node
-## Checks the phone layout (Layout, parity MD-06) on the demo feed: the theme's phone sizes (15-point text, 44-point
+## Checks the phone layout (Layout) on the demo feed: the theme's phone sizes (15-point text, 44-point
 ## buttons) and back; where panels go (full screen with a 44-point close button, the menu under its button, a card
 ## over the bottom bar, a card at the right on a phone turned sideways); the HUD's phone parts (no coins chip, no
 ## help line, a 44-point menu button, Shop and Clap in a pill, two ticker lines across the screen) and back; and the

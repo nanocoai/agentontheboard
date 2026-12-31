@@ -6,7 +6,7 @@ name: server and spec
 on:
   # Working branches run through pull_request only. A push run there repeated the PR's run and could not
   # restore office-native's caches (a push run reads only its own branch's and the default branch's), so it
-  # did all the work again (decision 80).
+  # did all the work again.
   push:
     branches: ["main", "office-native"]
     paths: ["server/**", "spec/**", "packs/tools/**", "web/tools/pack.mjs", "web/clubs/public/play/**", "web/clubs/tools/server-rules.mjs", "packs/default/pack.json", "packs/default/cast/**", "packs/default/office/layout.json", "packs/default/office/materials/**", "packs/padel/pack.json", "packs/padel/club/layout.json", "client/demo/feed.json", "client/demo/padel_feed.json", "client/demo/soccer.json", "client/demo/school.json", "client/app/net/office_link.gd", "packs/soccer/pack.json", "packs/school/pack.json", "packs/athletes/pack.json", "packs/athletes/cast/**", "packs/classmates/pack.json", "packs/classmates/cast/**", "deploy/**", ".github/workflows/server.yml"]
@@ -44,12 +44,13 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm validate
-          # the school's packs where they are (the open mirror leaves them out until the owner's OK: docs/worlds.md)
+          # the school's packs where they are (docs/worlds.md)
           school=""
           for p in ../packs/school/pack.json ../packs/classmates/pack.json; do if [ -f "$p" ]; then school="$school $p"; fi; done
           node tools/validate.mjs ../client/demo/feed.json ../client/demo/padel_feed.json ../packs/default/pack.json ../packs/padel/pack.json ../client/demo/soccer.json ../packs/soccer/pack.json $school ../packs/athletes/pack.json
-          # the school's demo feed where it is (held back with its packs: docs/worlds.md, "The kids' gate"), as it is: its
-          # theme, the school, is the spec's
+          # the school's demo feed where it is (docs/worlds.md, "Worlds that are not finished"), as it is: its theme,
+          # the school, is the
+          # spec's
           if [ -f ../client/demo/school.json ]; then
             node -e '
               const doc = JSON.parse(require("node:fs").readFileSync("../client/demo/school.json", "utf8"));
@@ -73,5 +74,5 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm check:default
           pnpm check:athletes
-          # the classmates (and the kit's school/ that bakes them) are not in the open copy: no script of the kit names them
+          # the classmates (and the kit's school/ that bakes them) are not in every copy: no script of the kit names them
           if [ -d ../../classmates ]; then node check.mjs ../../classmates/cast; else echo "no packs/classmates here"; fi

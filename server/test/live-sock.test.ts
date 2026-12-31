@@ -1,5 +1,5 @@
-// The live hub on a transport of its own (Sock), as a host whose sockets outlive the process's memory gives them (a
-// Cloudflare Durable Object's hibernatable WebSockets): the hub holds no timers, each socket keeps a record that
+// The live hub on a transport of its own (Sock), as a host whose sockets outlive the process's memory gives them: the
+// hub holds no timers, each socket keeps a record that
 // survives, and after a hibernation the clients are made again from the sockets and their records. A record over the
 // limit is refused, and the apps' ping is answered with a text a host can send without waking the office.
 import { test } from 'node:test';
@@ -131,7 +131,7 @@ test('a record over the limit is refused: the socket is closed and nothing kept;
   t.office.store.run("INSERT INTO challenges (id, from_p, to_p, stake, at, state) VALUES ('m_live', 'alice', 'bob', 10, ?, 'accepted')", '2026-12-02T11:50:00Z');
   const hub = new LiveHub(t.office, new Auth(t.office), { timers: false });
   try {
-    assert.ok(RECORD_MAX_BYTES <= 16_384, 'within what a Durable Object keeps with a socket');
+    assert.ok(RECORD_MAX_BYTES <= 16_384, 'within what a host keeps with a socket');
     // before its hello a record is the base address and the hello time: find what it adds to the address
     const probe = new FakeSock();
     hub.opened(probe, 'http://x');

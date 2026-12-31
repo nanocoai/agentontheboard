@@ -2,13 +2,13 @@ class_name PadelView
 extends Control
 ## The padel arena in 3D, drawn from a PadelSim each frame: an office padel court (blue turf, white lines, the net,
 ## back glass, a mesh side wall and a low glass rail in front), on a wooden floor under string lights, with a crowd
-## on both sides, a coffee machine, a water cooler, plants and the commentary desk (the reference game's room).
+## on both sides, a coffee machine, a water cooler, plants and the commentary desk.
 ## The two players are the office's own characters, in what they wear, with their rackets; the ball has its shadow
 ## and its trail (flames when it is on fire), and where it comes down the court has a mark for who plays (PadelMark).
 ## Its own 3D world in a viewport the size of the window.
 ##
 ## Court units → metres: x along the court (KX), y across it (KZ), z up (KY). The camera stands on the near side,
-## so the court runs left to right on the screen, as in the reference game.
+## so the court runs left to right on the screen.
 
 const KX := 0.016
 const KZ := 0.0206
@@ -566,7 +566,7 @@ func _plant(pos: Vector3, s: float) -> void:
 
 
 func _build_court() -> void:
-	# apron and turf (the reference game's blues), with faint stripes
+	# apron and turf (blue), with faint stripes
 	_box(Vector3(HALF_X * 2 + 1.0, 0.04, HALF_Z * 2 + 0.7), Vector3(0, 0.02, 0), _solid(Color("3f6684"), 0.85), false)
 	var turf := StandardMaterial3D.new()
 	var noise := FastNoiseLite.new()
@@ -1065,7 +1065,7 @@ func _size_racket(d: Dictionary) -> void:
 
 
 ## Turns the racket about its handle so the face shows: the hand's pose decides where the racket points, the
-## turn only shows its face (as the reference game draws it), most of the way.
+## turn only shows its face, most of the way.
 func _face_camera(rk: PadelRacket) -> void:
 	var gt := rk.global_transform
 	var axis := gt.basis.y.normalized()

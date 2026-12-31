@@ -11,7 +11,7 @@ extends Node3D
 ##   ambient     open waits over 30 minutes are acted out now and then (every 40-70 s), for show only: no points,
 ##               and only by a waiter who is not working (who works stays at the desk: the office's life)
 ## The director owns who is busy; this node plays the scene and tells the director when people are free again.
-## Not here yet: the other smackers and their sounds (the shop, Phase 4) and Focus Room knocks (Phase 4).
+## Not here yet: the other smackers and their sounds, and Focus Room knocks.
 
 const COOLDOWN_S := 14.0             ## at most one hit per person in this time
 const ZOOM_EVERY_S := 300.0          ## close-ups at most this often

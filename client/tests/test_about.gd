@@ -112,7 +112,7 @@ func _panel(phone: bool) -> void:
 	var s := hud._panel
 	var all := _text_of(s)
 	check(all.contains("Agent Office 0.1.0") and all.contains("Apache License 2.0"), "%s: the app and its licence" % on)
-	check(all.contains("Agent Office default pack") and all.contains("CC-BY-4.0 (CC0-1.0 for sources/ and materials/)"),
+	check(all.contains("Agent Office default pack") and all.contains("CC-BY-4.0 (CC0-1.0 for sources/, assets/ and materials/)"),
 		"%s: the default pack and its licence" % on)
 	check(all.contains("Godot Engine") and all.contains("Third-party parts of Godot"), "%s: Godot and its parts" % on)
 	check(all.contains("App Signs") and all.contains("App Names"), "%s: the app's signs font, and the ones for names" % on)

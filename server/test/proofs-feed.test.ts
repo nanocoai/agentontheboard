@@ -204,7 +204,7 @@ test('who may not read the board hears of no proof; an office that counts no act
   assert.equal(plain.activity.proofs.forFeed(AS.alice), null);
 });
 
-test('each feed reads the last days\' proofs only, through the indexes: never the whole table (a hosted world pays for every row it reads)', () => {
+test('each feed reads the last days\' proofs only, through the indexes: never the whole table', () => {
   const { office } = world();
   const plan = (sql: string, ...p: Array<string | number>): string[] => office.store.all(`EXPLAIN QUERY PLAN ${sql}`, ...p).map((r) => String(r.detail));
   assert.deepEqual(plan(FEED_SQL.approve, '2026-12-02', 'carol', 50).filter((x) => !/^(CORRELATED|SEARCH t) /.test(x)), ['SEARCH proofs USING INDEX proofs_date (date>?)', 'USE TEMP B-TREE FOR ORDER BY']);

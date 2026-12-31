@@ -159,9 +159,9 @@ static func emoji_font() -> Font:
 
 
 ## Where the colour emoji come from: "bundled" on phones, in the web build and with --phone, else "system".
-## --emoji=bundled|system picks one for a run. Phones use the app's own Noto Color Emoji (about 10 MB, decision 39):
+## --emoji=bundled|system picks one for a run. Phones use the app's own Noto Color Emoji (about 10 MB):
 ## an iPhone's emoji file is about 190 MB in memory, and an Android phone's differs by maker. A web page reaches no
-## system font at all (decision 88).
+## system font at all.
 static func emoji_source() -> String:
 	var a := Bench.parse_user_args()
 	var want := String(a.get("emoji", ""))

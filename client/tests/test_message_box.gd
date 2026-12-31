@@ -211,7 +211,7 @@ func _hidden() -> void:
 		% refused.get("error", ""))
 	ph.queue_free()
 	await _frames(2)
-	if FileAccess.file_exists(SCHOOL):   # the open mirror has no school
+	if FileAccess.file_exists(SCHOOL):   # not every copy has the class
 		var school: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SCHOOL))
 		((school["viewer"] as Dictionary)["can"] as Array).append("message")
 		Feed.apply_snapshot(school)

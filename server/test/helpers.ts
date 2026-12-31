@@ -41,7 +41,7 @@ export function tempConfig(over: Record<string, unknown> = {}): string {
   return file;
 }
 
-/** A hosted world's SQL limits (a Durable Object's: db/driver.ts) where this Node's node:sqlite can set them (Node 24):
+/** A hosted world's SQL limits (db/driver.ts) where this Node's node:sqlite can set them (Node 24):
  *  a test office's statements fail past them as a world's would. */
 export const SQL_LIMITS = nodeSqliteCanLimit() ? { limits: WORLD_LIMITS } : {};
 

@@ -4,7 +4,7 @@
 // and drawn) and "N people in" (every character landed). Fails on a GDScript or shader error, on the page's own
 // error notice, or when the office is not in within the time limit; so does a resource or a floor the build lacks
 // (an export filter that left out something the office loads). Then it checks that the picture holds still (the
-// web build holds the camera still between moves, decision 88): of pictures 1.2 s apart, the stillest pair may
+// web build holds the camera still between moves): of pictures 1.2 s apart, the stillest pair may
 // differ only where something moves (the people, their bubbles), at most --still-limit of the picture (0 skips the
 // check). A view that turns by a fraction of a pixel each frame makes the floor's highlights and the shadows' edges
 // sparkle without TAA. Chrome runs headless (no window) and is driven over its DevTools pipe (no packages). Prints
@@ -17,7 +17,7 @@
 // check then compares the pictures at CSS pixels (each 2x2 averaged), as the eye sees them. At any --dpr the canvas
 // must have the screen's own pixels, and the app must start at the level the address asks for (?quality=), else at
 // medium (Auto's start in a computer's browser on a fresh profile; with --profile it may start where it settled),
-// with the 3D view at the screen's own pixels at medium and high and the MSAA quality.gd sets (decision 92: a
+// with the 3D view at the screen's own pixels at medium and high and the MSAA quality.gd sets (a
 // smaller view, scaled up, blurs and sparkles). --still-frames: the frames the still check waits for first (70 or
 // more on a slow page, for the camera's fly-in).
 // --timeout covers the whole run, the checks after the office included. --software draws with Chrome's software
@@ -66,7 +66,7 @@ const keepProfile = opt('profile', null);
 const stillFrames = Number(opt('still-frames', 120));
 const noBptc = Boolean(opt('no-bptc', false));
 const wantPeople = opt('people', null);
-// MSAA in a computer's browser at each level (decision 92: quality.gd's msaa_for on Compatibility)
+// MSAA in a computer's browser at each level (quality.gd's msaa_for on Compatibility)
 const MSAA_AT = { high: 4, medium: 2, low: 2 };
 const CHROMES = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
   '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
@@ -310,7 +310,7 @@ async function checkArrays() {
 
 // How the app draws as it starts, from its own line and from the canvas; a reason to fail, or null. The level is the
 // address's ?quality= when it asks for one, else Auto's start in a computer's browser: medium on a fresh profile (a
-// start at low is the old blur, decision 92); with --profile Auto may start where it settled before. Medium and high
+// start at low is the old blur); with --profile Auto may start where it settled before. Medium and high
 // draw the 3D view at the screen's own pixels (up to 2 per point), low at 1 pixel per point; and the canvas has the
 // screen's own pixels (a canvas at CSS pixels would blur everything on a 2x screen, whatever the app says of its 3D
 // view).
@@ -339,7 +339,7 @@ async function checkDrawing() {
   const wantScale = Math.max(0.4, Math.min(1, (level === 'low' ? 1 : 2) / Math.max(1, dpr)));
   if (Math.abs(Number(scale) - wantScale) > 0.01 || Number(msaa) < (MSAA_AT[level] ?? 2)) {
     return `at ${level} the 3D view draws ${scale} of the screen's pixels with MSAA ${msaa}x; ` +
-      `${wantScale.toFixed(2)} and MSAA ${MSAA_AT[level] ?? 2}x or more expected (decision 92)`;
+      `${wantScale.toFixed(2)} and MSAA ${MSAA_AT[level] ?? 2}x or more expected`;
   }
   return null;
 }

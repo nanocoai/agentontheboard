@@ -26,7 +26,7 @@ import { photoWork } from '../src/activity/photo-work.ts';
 
 const program = findChrome();
 const skip = program || process.env.GITHUB_ACTIONS === 'true' ? false : 'Chrome is not installed here (set CHROME_PATH to its program to run these)';
-/** A hosted world's limits (private hosts set them; the Node server's are NODE_PROOF_LIMITS). */
+/** A hosted world's limits (its host sets them; the Node server's are NODE_PROOF_LIMITS). */
 const HOSTED: ProofLimits = { imageBytes: 3 * 1024 * 1024, side: 2048, pixels: 2048 * 2048 };
 const MB = 1024 * 1024;
 

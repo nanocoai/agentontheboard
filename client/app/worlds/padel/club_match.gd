@@ -204,7 +204,7 @@ func _set_match(m: Dictionary) -> void:
 
 ## Whether the world's people are in (SportWorld.is_crowd_ready; yes for a court without a world). Until then the court
 ## waits, as a soccer match view does: no match, no players. Making a player loads their athlete's model on the main
-## thread, and while a club starts for the first time (decision 98) its shaders are new. There
+## thread, and while a club starts for the first time its shaders are new. There
 ## Godot 4.7.2 holds one lock for all scene shaders while a new shader compiles on the worker threads, and the
 ## pipelines a model loaded on the main thread asks for take those threads, each waiting for that lock: the padel club
 ## froze on most first starts on the Android emulator, as its warm-up ran. Once the people are in, the athletes' models

@@ -1,6 +1,6 @@
 # Agent Office default shop catalogue. Models and icons come from content packs (`item: <pack>:<item>`); the
 # server owns prices, level gates, seasons and stock. Override or replace it in office.yaml under `shop:`.
-# Prices follow the reference game's tiers: common 15-40, rare 45-95, epic 100-175, legendary 220-260.
+# Prices come in tiers: common 15-40, rare 45-95, epic 100-175, legendary 220-260.
 # Worlds: an item, upgrade or card that names `themes` is for those worlds only (office, soccer, padel); one without
 # is for every world (wear, pets). A world's shop sells only what is for its theme, and the tabs that name its theme
 # come first there (spec/docs/packs.md "Themes"). Coins come only from real activity and the games: nothing here is
@@ -253,7 +253,7 @@ matches:
 claps:
   min_interval_seconds: 2
 
-# Ideas sent from the office (the reference limits; the wire format allows up to 2000 characters).
+# Ideas sent from the office (the wire format allows up to 2000 characters).
 requests:
   max_open_per_person: 10
   per_day: 5

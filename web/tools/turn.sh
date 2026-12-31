@@ -1,7 +1,7 @@
 # turn.sh : whose turn it is at the graphics card. Source it:
 #   . tools/turn.sh photo    photographs: up to three next to each other, never next to a measurement
 #   . tools/turn.sh alone    measuring time, real play: waits until nobody else works
-L=/tmp/webgpu-demos-look.lock; P=/tmp/webgpu-demos-photo; mkdir -p "$P"; [ -f "$L" ] && rm -f "$L"
+L=/tmp/agent-office-look.lock; P=/tmp/agent-office-photo; mkdir -p "$P"; [ -f "$L" ] && rm -f "$L"
 photographers() { local n=0 f; for f in "$P"/*; do [ -e "$f" ] || continue; if kill -0 "${f##*/}" 2>/dev/null; then n=$((n + 1)); else rm -f "$f"; fi; done; echo $n; }
 mine=; for _ in $(seq 1 ${WAIT:-280}); do mkdir "$L" 2>/dev/null && mine=1 && break; [ -n "$(find "$L" -maxdepth 0 -mmin +2 2>/dev/null)" ] && rmdir "$L" 2>/dev/null; sleep 0.5; done
 [ -n "$mine" ] || { echo "another test browser was busy all the time, try again"; exit 1; }

@@ -78,7 +78,7 @@ func _ready() -> void:
 		await _club(SOCCER, "the soccer club", ["default", "broadcast"])
 	if only in ["", "padel"]:
 		await _club(PADEL, "the padel club", ["default"])
-	if only in ["", "school"] and PackIndex.has_pack("school"):   # the open mirror leaves the class out
+	if only in ["", "school"] and PackIndex.has_pack("school"):   # not every copy has the class
 		await _class()
 	if only.is_empty():
 		_office()

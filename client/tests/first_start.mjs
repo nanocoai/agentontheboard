@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Starts that draw: opens each world as on a computer that never had the app (an empty home folder, so no shader and no
 // render pipeline is kept from before), waits until everybody is in, and then starts it once more with what the first
-// start kept. Godot 4.7.2 can stand still there for good when loads take all of its worker threads (decision 98;
-// AppQuit.request_load in client/app/app_quit.gd). Other checks start the finished app headless, so they cannot see it.
+// start kept. Godot 4.7.2 can stand still there for good when loads take all of its worker threads
+// (AppQuit.request_load in client/app/app_quit.gd). Other checks start the finished app headless, so they cannot see it.
 //
 //   node client/tests/first_start.mjs --app="client/build/macos/Agent Office.app" --worlds=soccer,padel
 //

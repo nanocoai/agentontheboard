@@ -4,7 +4,7 @@
 //
 //   node tools/homes.ts        (writes the block)
 //
-// test/homes-catalog.test.ts fails while the block is old. What is not in the list has its place here: the comment, the
+// test/homes.test.ts fails while the block is old. What is not in the list has its place here: the comment, the
 // words on a new doormat and what stands in a new room, where the list has none of its own (`readme`, `start`).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

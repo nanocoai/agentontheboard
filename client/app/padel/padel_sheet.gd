@@ -144,7 +144,7 @@ func _build_bets(top: int) -> void:
 	body.add_child(says)
 
 
-## The bets the office allows (the reference game's five, within the office's limits), after none where two people may
+## The bets the office allows (five, within the office's limits), after none where two people may
 ## play a friendly game.
 static func bets() -> Array:
 	var r := PadelOffice.rules()

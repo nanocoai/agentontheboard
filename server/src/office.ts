@@ -278,7 +278,7 @@ export class Office {
 
   // ---- running ----
   /** `firstRun: false`: the sources' first syncs and the first tick are not run now, because the caller runs the
-   *  scheduler's jobs right after (a Durable Object's alarm); by default they run now. */
+   *  scheduler's jobs right after; by default they run now. */
   start(opts: { firstRun?: boolean } = {}): void {
     const now = opts.firstRun !== false;
     for (const [id, c] of this.connectors) {

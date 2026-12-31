@@ -538,7 +538,7 @@ a median of 0.52 to 0.61 ms a frame against 0.43 ms now).
   1,000 at 11 a side, and up to 1.04 million triangles, two to three times the stand-in ground's 300 at 5 a side.
   That is likely more than a recent mid-range phone (the Mobile renderer) draws at 60 fps: expect less there, mostly
   at 11 a side, unless the crowd and the shadows are cut on Low. The watch's own work would be about 2 to 3 ms there
-  (three to four times this Mac's).
+  (three to four times a Mac's).
 
 ## Tests
 

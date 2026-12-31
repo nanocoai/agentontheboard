@@ -1,5 +1,5 @@
-# Agent Office: one Office Server on Render, as a Blueprint. The public repository has a copy of this file in its top
-# folder, where the "Deploy to Render" button reads it; deploy/render/README.md has the steps.
+# Agent Office: one Office Server on Render, as a Blueprint. A copy of this file is in the repository's top folder,
+# where the "Deploy to Render" button reads it; deploy/render/README.md has the steps.
 # - The server builds from server/Dockerfile.
 # - Its data (the store, the keys and the office.yaml that setup writes) is on a 1 GB disk at /data.
 # - Render's proxy is in front of it, so OFFICE_TRUST_PROXY is 1. Render runs behind Cloudflare, which sets

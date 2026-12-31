@@ -8,8 +8,9 @@
 // the next sweep (every 30 seconds).
 //
 // The hub sees each socket through a small interface (Sock), so the same rules serve any transport: `ws` on Node
-// (live-ws.ts, through upgrade()) and a host's sockets that outlive the process's memory (a Cloudflare Durable Object's
-// hibernatable WebSockets). What a socket must keep across such a sleep is its record (Sock.keep), written at every
+// (live-ws.ts, through upgrade()) and a host's sockets that outlive the process's memory (a hosted world's: the
+// office sleeps, and its sockets stay). What a socket must keep across such a sleep is its record (Sock.keep),
+// written at every
 // change: who it is, its cursor, watching and shopping, whether it walks and where it rests, its sign-in's expiry and
 // family, its conn and the matches it was told it may not send to; rebuild() makes the clients again from the sockets and their records. Not kept, on purpose:
 // the relay buckets and the last clap's time (a bucket idle for 10 seconds is nearly full again). A hub made with
@@ -31,7 +32,7 @@ import { Walk, type Peer as WalkPeer, type Step } from './walk.ts';
 import { Courts, type Clock } from './court.ts';
 
 /** Relay limits: token buckets (a burst, then so many a second) per socket and per person. A live match sends about
- * 20 match messages a second from each player (the reference game sends every third frame at 60 frames a second). */
+ * 20 match messages a second from each player (every third frame at 60 frames a second). */
 export const RELAY_LIMITS = {
   match: { socket: { burst: 60, perSecond: 30 }, person: { burst: 90, perSecond: 45 } },
   kickoff: { socket: { burst: 60, perSecond: 30 }, person: { burst: 60, perSecond: 30 } },
@@ -52,7 +53,7 @@ export const RELAY_LIMITS = {
   playBytes: 2048,
   /** walk messages bigger than this are dropped (a step has at most ten numbers, a word and an id) */
   walkBytes: 512,
-  /** match messages bigger than this are dropped (the reference game keeps a snapshot under 4 KB) */
+  /** match messages bigger than this are dropped (a snapshot stays under 4 KB) */
   matchBytes: 8 * 1024,
   /** after a match is reported, its players may still send this long (the last snapshots reach the other screen) */
   matchGraceMs: 20_000,
@@ -70,7 +71,7 @@ function buckets(forWhom: 'socket' | 'person', now: number): Buckets {
 }
 
 /** The apps' ping, exactly as they send it (office_link.gd, every 25 seconds), and the answer, exactly as the hub sends
- * it: a host can answer the one with the other without waking the office (a Durable Object's auto-response). */
+ * it: a host can answer the one with the other without waking the office. */
 export const PING = '{"t":"ping"}';
 export const PONG = '{"t":"pong"}';
 /** The answer to a message that is not a JSON object. */
@@ -107,8 +108,8 @@ type LiveRecord =
   | { v: 1; base: string; hello_by: number }
   | { v: 1; base: string; viewer: Viewer; cursor: string; watching: boolean; shopping: boolean; expires_at: number | null; family: string | null; conn: string; denied: string[]; walking?: true; step?: Step | null };
 type Kept = Extract<LiveRecord, { viewer: Viewer }>;
-/** A record's size at most: a Durable Object keeps at most 16,384 bytes with a socket (its attachment), and a record
- * leaves 64 of them for the attachment's own framing. A bigger one is refused, and its socket closed (1011). */
+/** A record's size at most: a host may keep no more than 16,384 bytes with a socket, and a record leaves 64 of them for
+ * the host's own framing. A bigger one is refused, and its socket closed (1011). */
 export const RECORD_MAX_BYTES = 16_384 - 64;
 /** The record kept with a socket: JSON in ASCII (other characters escaped), so its length is its size in bytes. */
 const recordText = (r: LiveRecord): string => JSON.stringify(r).replace(/[\u0080-\uffff]/g, (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
@@ -526,7 +527,7 @@ export class LiveHub {
           open = !!res && this.o.now() - ms(String(res.at)) <= RELAY_LIMITS.matchGraceMs;
         }
         if (!open) {
-          // said once per match and socket: a client stops waiting in its lobby at once (the reference game's "denied")
+          // said once per match and socket: a client stops waiting in its lobby at once ("denied")
           if (!c.denied.has(m.match) && c.denied.size < 100) {
             c.denied.add(m.match);
             this.send(c.sock, { t: 'error', code: 'forbidden', match: m.match, message: !row ? 'There is no such match.' : !player ? 'You do not play this match.' : row.state === 'open' ? 'The challenge is not accepted yet.' : 'This match is over.' });

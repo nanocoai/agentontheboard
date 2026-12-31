@@ -29,8 +29,8 @@ export const HOMES = {
     things: [['aquarium', 20, 4, 0], ['fossil', 58, 6, 0], ['duck-pool', 40, 26, 0], ['loop', 16, 32, 1], ['cloud-bed', 70, 34, 6], ['coffee-tank', 6, 14, 2], ['cable-throne', 40, 8, 0], ['tree', 74, 14, 0], ['tree', 6, 42, 3], ['swing', 58, 36, 5], ['teapot', 30, 40, 3], ['cone', 50, 18, 0]]
   }
 }
-// ---- the rules of a room, as in server/src/homes.ts and in its words, for every office that lives in a page (demo/office.js, and our own
-// team's). no(code, message) throws. They change nothing: each gives back what is new
+// ---- the rules of a room, as in server/src/homes.ts and in its words, for every office that lives in a page (such as
+// demo/office.js). no(code, message) throws. They change nothing: each gives back what is new
 const ROOMS = HOUSE.shop.homes
 /** Moving in, or on to a bigger one: which size, and what it costs. Who has a room already pays the difference. */
 export function moving(home, id, level, no) {

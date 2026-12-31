@@ -9,7 +9,7 @@
  },
  "generator": {
   "tool": "a three.js (r187) scene exported with GLTFExporter in headless Chrome",
-  "source": "the original web version of the office",
+  "source": "a scene of our own, in code",
   "light_modes": [
    "day",
    "evening"

@@ -1,5 +1,5 @@
 extends Node
-## Checks the padel game's rules (PadelSim, PadelGear) against the reference game: the seeded random numbers, the
+## Checks the padel game's rules (PadelSim, PadelGear) against known numbers: the seeded random numbers, the
 ## rackets, the ball's rules (net, double bounce, out, glass), the clock and the golden point, the coffee mug, and
 ## whole matches between computer players that always end with a fair score.
 ## After an import:
@@ -37,7 +37,7 @@ func _random() -> void:
 	var close := true
 	for want: float in [0.601103752, 0.448290559, 0.852465793, 0.669734041, 0.174813899]:
 		close = close and absf(s.rand() - want) < 1e-8
-	_ok(close, "the reference game's random numbers for seed 42")
+	_ok(close, "the known random numbers for seed 42")
 	s.reseed(7)
 	_ok(absf(s.rand() - 0.011704753) < 1e-8, "and for seed 7")
 

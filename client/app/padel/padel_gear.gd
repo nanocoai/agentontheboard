@@ -22,7 +22,7 @@ static func catalog(items: Array) -> Array[Dictionary]:
 
 
 ## The two loaners when nobody owns a racket: the left player gets the best edge, the right the best control of
-## the rest (the reference game lends its legendary and its control racket). Empty when the office sells none.
+## the rest (it lends the legendary and the control racket). Empty when the office sells none.
 static func loaners(rackets: Array) -> Array:
 	if rackets.is_empty():
 		return []
@@ -81,7 +81,7 @@ static func tier(g: Dictionary) -> String:
 	return "PRO CARBON" if pro and carbon else "PRO" if pro else "CARBON" if carbon else "BASIC"
 
 
-## What the racket does, in the reference game's words.
+## What the racket does, in words.
 static func effects_text(g: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	if g.get("power", false):

@@ -1,6 +1,6 @@
 # Agent Office default rules.
 #
-# These are the numbers the reference game uses today. Every value can be overridden in office.yaml under
+# Every value can be overridden in office.yaml under
 # `rules:` (same shape; maps merge key by key, lists replace). The engine is deterministic: the same events and the
 # same evaluation time always give the same ledger. The ledger is append-only and every entry has an idempotency
 # key, so reading a source again never pays twice.
@@ -137,7 +137,7 @@ waits:
   max_per_pair_day: 6
 
 # Coins = XP + gifts - spent. reprice: owned items count at today's catalogue price, so a price change refunds or
-# charges owners (the reference game does this); collectibles always count at the price paid.
+# charges owners; collectibles always count at the price paid.
 spend:
   reprice: true
 

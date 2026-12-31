@@ -7,14 +7,13 @@ extends RefCounted
 ##   behind the goal. The match is paused on each of its views.
 ## - the padel club from its demo feed: first the padel game, asked for as the club starts, before its people are in
 ##   (a tap on the game's court can ask for it then): it opens once they are in (SportWorld.when_in, as main.gd's
-##   open_padel waits, decision 98), with its two players made then, and its menu is held as a view; then the club's
+##   open_padel waits), with its two players made then, and its menu is held as a view; then the club's
 ##   overview (on a phone, the layout's closer phone camera), the live match on the match court in the match view (a
 ##   tap on the court), with its four players and the ball in play, by day and in the evening, and the overview in the
 ##   evening. The court is paused on each rally it shows.
 ## - the school's classroom from its demo feed: its overview by day (on a phone, the layout's closer phone camera)
 ##   and in the evening, with the children at their desks, in the reading corner and on the rug. A build without the
-##   school's pack (the open mirror leaves it out until the owner's OK, docs/worlds.md) says so and checks nothing
-##   there.
+##   school's pack (docs/worlds.md) says so and checks nothing there.
 ## - the office from its demo feed, with a whole team in it: every character and every pet of the default pack (eleven
 ##   models, the most an office's first start has to load), and what they own at their desks; its overview by day and
 ##   in the evening. The app itself (main.gd) opens it, and there Android's Back is pressed on the device: it closes
@@ -23,7 +22,7 @@ extends RefCounted
 ## longest. Each view: the camera settles, the frames are counted for a few seconds (the frame rate, printed and kept
 ## for information only: an emulator draws in software, and says little about a phone), and a picture of the screen
 ## is saved (user://worlds/<view>.png) and checked not to be blank. on_device.gd fails on any shader or script error
-## (ErrorLog) while they run. Such a first load must run one scene at a time (_until_in, decision 98). Each world prints
+## (ErrorLog) while they run. Such a first load must run one scene at a time (_until_in). Each world prints
 ## "on-device: world <name>" as it starts: run_android.sh names the world an app froze in. CI checks each world on its
 ## own emulator (`worlds`: run_android.sh's WORLDS).
 
@@ -40,25 +39,25 @@ const STILL_M := 0.02       ## then a gliding camera, until it moves less than t
 const SETTLE_MAX_S := 40.0
 const HOLD_S := 3.0         ## then its frames are counted for this long
 const LOAD_S := 4800.0      ## a world's first load, its shaders compiled on the device (minutes in software: CI's
-                            ## emulator took 573 to 943 s for the soccer club in decision 98's round 4, its stadium
+                            ## emulator took 573 to 943 s for the soccer club in one round of measurements, its stadium
                             ## ground about 650 of them, 491 to 1028 s for the padel club, 421 to 721 s for the school
                             ## and 1248 to 2323 s for the office with a whole team, with 5 of 17 runs stopped at the
                             ## 2400 s they had: one CI runner can be twice as slow as another)
 const STEP_S := 2000.0      ## each step of a match, or a change of light, at most (a slow device: minutes; the
                             ## soccer match's warm-up took 503 to 789 s in CI, and a runner can be twice as slow)
 const BACK_S := 300.0       ## what a press of Android's Back does, at most (run_android.sh presses it within seconds)
-## Soft lines (seconds), well below the limits above: about 1.3 times the slowest time of CI's four runs in decision
-## 98's round 4. A time past its soft line still passes, but run_android.sh prints a GitHub warning for it and marks it
+## Soft lines (seconds), well below the limits above: about 1.3 times the slowest time of four runs of CI. A time past
+## its soft line still passes, but run_android.sh prints a GitHub warning for it and marks it
 ## in the job summary, which lists every time with its soft line and its limit: a run twice as slow shows while CI
 ## stays green (_took).
 const SOFT_S := {
-	"soccer_load": 1200.0,       ## the soccer club's first load (round 4: 573 to 943 s)
+	"soccer_load": 1200.0,       ## the soccer club's first load (573 to 943 s)
 	"soccer_match": 1000.0,      ## the soccer match's warm-up (503 to 789 s)
 	"padel_load": 1300.0,        ## the padel club's first load (491 to 1028 s)
 	"padel_warm_load": 1000.0,   ## the padel club's load on its warm second start (443 to 745 s)
-	"padel_game": 450.0,         ## the padel game in the club, opened, drawn and held: not in round 4's runs. CI's
+	"padel_game": 450.0,         ## the padel game in the club, opened, drawn and held: not in the earlier runs. CI's
 	                             ## runs with it took 135 s (a padel club load of 628 s) and 188 s (a load of 563 s):
-	                             ## at the pace of round 4's slowest padel runner (a load of 1028 s), up to about 345 s
+	                             ## at the pace of the slowest padel runner (a load of 1028 s), up to about 345 s
 	"school_load": 950.0,        ## the classroom's first load, one model at a time (421 to 721 s in CI)
 	"office_load": 3200.0,       ## the office's first load, with a whole team (1248 to 2323 s, and 5 of 17 runs past
 	                             ## the 2400 s they had then)
@@ -194,7 +193,7 @@ func _padel() -> void:
 func _school() -> void:
 	print("on-device: world school")
 	if not PackIndex.has_pack("school"):
-		print("worlds: the school pack is not in this build (the open mirror leaves it out): the classroom not checked")
+		print("worlds: the school pack is not in this build: the classroom not checked")
 		return
 	if not _ok(WorldTheme.opens("school"), "a test build with the school's pack has the school's feature (the test presets)"):
 		return
@@ -326,7 +325,7 @@ static func _of_kind(kind: String) -> Array[String]:
 
 ## A second start of one world (run_android.sh's WARM_START), with the data of the run before: that run built the
 ## world's render pipelines and noted it (PipelineWarmer), so this start is warm: no warm-up, and no frame between its
-## loads (AppQuit.slots, decision 98), as most starts on a phone are. Its load and its first view.
+## loads (AppQuit.slots), as most starts on a phone are. Its load and its first view.
 func _warm_start(name: String) -> void:
 	print("on-device: world %s" % name)
 	var t0 := Time.get_ticks_msec()
@@ -358,7 +357,7 @@ func _warm_start(name: String) -> void:
 
 ## The padel game, asked for while the club's people loaded (a tap on the game's court can ask for it then): it opened
 ## once they were in (SportWorld.when_in calls _open_game back, as main.gd's open_padel waits for them), its arena and
-## its two players made on the main thread on this cold start, where Godot 4.7.2 can freeze (decision 98). Its menu,
+## its two players made on the main thread on this cold start, where Godot 4.7.2 can freeze. Its menu,
 ## with the two players on the court behind it, is held as a view; then the game closes and the club comes back.
 func _padel_game(world: PadelWorld, hud: WorldHud, game: Dictionary) -> void:
 	_ok(game.get("early", false) or not _drawn, "the padel game is asked for while the club's people load")
@@ -618,7 +617,7 @@ func _until(cond: Callable, seconds: float, what := "a check") -> bool:
 
 ## Waits until a world's people are in, at most LOAD_S. A first start loads one thing at a time,
 ## in AppQuit's queue, and nothing loads any more once everyone is in: what comes after makes models on the main
-## thread. Without that Godot can freeze (decision 98), but only in some starts: so every first start is checked.
+## thread. Without that Godot can freeze, but only in some starts: so every first start is checked.
 func _until_in(world: Office, what: String) -> bool:
 	_most = 0
 	_turns.clear()

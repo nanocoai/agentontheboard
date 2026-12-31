@@ -1,6 +1,6 @@
 class_name ShaderCatalogue
 extends Resource
-## One material of each kind the app draws with, saved so that the export bakes their shaders too (decision 82).
+## One material of each kind the app draws with, saved so that the export bakes their shaders too.
 ##
 ## The export's shader baker compiles, ahead, the shaders of the materials in the exported files. The office makes
 ## most of the materials it draws with in code (the characters' upgraded ones, the labels', the dressing's, the sky's,

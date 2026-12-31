@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks the app's load gate and its queue (AppQuit, decision 98) without a window. Loads never take all threads of the
+## Checks the app's load gate and its queue (AppQuit) without a window. Loads never take all threads of the
 ## worker pool: each keeps to one, and at most AppQuit.MOST load at once (_rule; _warm, here with two). The pool is
 ## the app's, not a scene's: a scene left while it loads leaves the loads that run. So while a cold scene loads
 ## (AppQuit.hold_cold) or a cold scene's load still runs, every new load waits for its turn, whoever asks for it; and a
@@ -156,7 +156,7 @@ func _run() -> void:
 	quit(1 if failed > 0 else 0)
 
 
-## How many loads may run at once, by the size of the worker pool, at every start and on every system (decision 98); and
+## How many loads may run at once, by the size of the worker pool, at every start and on every system; and
 ## nothing in the app loads a model past the gate: on the main thread (AppQuit.load_now gives it to a worker), or with a
 ## threaded request of its own.
 func _rule() -> void:

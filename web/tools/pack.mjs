@@ -126,8 +126,8 @@ export const workers = ({ parts }) => parts.flatMap((p, n) => p.k !== 'word' || 
 
 // ---- reading the page
 const lines = (src, at) => src.slice(0, at).split('\n').length, mb = n => `${(n / 1e6).toFixed(n < 1e5 ? 3 : 2)} MB`
-// (what is made by others travels with its licence, also when nothing names it: three.js's LICENSE, a font's OFL)
-const LICENCE = /(?:^|\/)(?:LICENSE|(?:[\w.-]+-)?OFL)\.txt$/
+// (what is made by others travels with its licence, also when nothing names it: three.js's LICENSE, LICENSE-earcut.txt of what is in it, a font's OFL)
+const LICENCE = /(?:^|\/)(?:LICENSE(?:-[\w.-]+)?|(?:[\w.-]+-)?OFL)\.txt$/
 // words on a sign in the house (a cabin door that says localhost), not an address: only these, only in these files, and with nothing around them that makes an address of them
 const SIGNS = { 'home/plan.js': ['127.0.0.1'], 'house/hall/film.js': ['localhost'], 'house/hall/pool.js': ['localhost', '0.0.0.0'] }
 const LIGHT = /^(?:assets\/)?light\//, IMPORT_MAP = /type\s*=\s*["']?importmap/i, HERE = /(?<![\w.-])(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\])(?![\w-])/gi

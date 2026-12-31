@@ -157,7 +157,7 @@ test('cookies over https get the __Host- prefix (Secure, Path=/), so a sibling s
 
 test('the server\'s data folder (its keys) is kept out of git', () => {
   const ignore = readFileSync(join(ROOT, '..', '.gitignore'), 'utf8').split('\n').map((l) => l.trim());
-  // this repository's line, or the public mirror's wider one (server/**/data/ covers server/data/ too)
+  // server/**/data/ covers server/data/ too
   assert.ok(ignore.includes('server/data/') || ignore.includes('server/**/data/'));
 });
 

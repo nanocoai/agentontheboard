@@ -1,6 +1,7 @@
 class_name FeatureGate
 extends RefCounted
-## Which worlds this build opens, and whose people it shows (docs/worlds.md, "The kids' gate"). Some worlds open only
+## Which worlds this build opens, and whose people it shows (docs/worlds.md, "Worlds that are not finished"). Some
+## worlds open only
 ## in the builds meant to have them (FEATURE_ONLY: the school): those with the world's own feature, a Godot custom
 ## feature of the same name that only the export presets meant to have the world set (client/export_presets.cfg). A
 ## build without it reads the world's theme as the office's (WorldTheme.theme_of), shows none of the world's people

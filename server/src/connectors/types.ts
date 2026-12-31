@@ -1,4 +1,4 @@
-// The connector plugin interface. A connector reads one tool (GitHub, a board hub, a webhook, any REST endpoint)
+// The connector plugin interface. A connector reads one tool (GitHub, a webhook, any REST endpoint)
 // and turns what it reads into normalized events. Identities in events are "<namespace>:<value>" strings; the
 // office maps them to people with the identity map. Connectors never score: the rules engine does.
 import type { NormalizedEvent, Privacy, Subject } from '../types.ts';

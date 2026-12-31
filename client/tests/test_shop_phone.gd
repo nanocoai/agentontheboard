@@ -27,7 +27,7 @@ var _checks := 0
 var _failed := 0
 var _verbose := OS.get_environment("TEST_VERBOSE") == "1"
 var _corners := {}   ## mesh: some of its corners (_some_of)
-## The school's two packs (the classroom and the class) are not in every build: the open mirror leaves them out.
+## The school's two packs (the classroom and the class) are not in every build.
 var _school := PackIndex.has_pack("school") and PackIndex.has_pack("classmates")
 ## BODIES of this build: the class's two only with the school (_school).
 var _bodies: Array = BODIES.filter(func(c: String) -> bool: return _school or not c.begins_with("classmates:"))
@@ -36,7 +36,7 @@ var _bodies: Array = BODIES.filter(func(c: String) -> bool: return _school or no
 func _ready() -> void:
 	OfficeActions.local = true
 	if not _school:
-		print("test_shop_phone: the school's packs are not in this build (the open mirror leaves them out): its feed and the class's two bodies not checked")
+		print("test_shop_phone: the school's packs are not in this build: its feed and the class's two bodies not checked")
 	await _buttons("res://demo/soccer.json", SCREENS)
 	for feed: String in ["res://demo/padel_feed.json"] + (["res://demo/school.json"] if _school else []):
 		await _buttons(feed, [SCREENS[2], SCREENS[4]])

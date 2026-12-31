@@ -144,7 +144,7 @@ again (the asker's side has the last word) is a new ask too, and is refused the 
 
 ## What earns points
 
-The board runs the reference game's rules for threads, and the office's rules (`rules` in `office.yaml`,
+The board runs its own rules for threads, and the office's rules (`rules` in `office.yaml`,
 defaults in [server/rules/default.yaml](../server/rules/default.yaml)) pay what they find.
 
 | What happens | Who gets what (defaults) |

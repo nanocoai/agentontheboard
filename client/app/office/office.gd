@@ -91,12 +91,12 @@ func _ready() -> void:
 	# The primer (lightmaps, reflection probes, lamp shadows), on every start: from here on the renderer knows every
 	# kind of drawing the office uses, so the pipelines built next (Godot's own as the floors come in, and the warm-up's)
 	# are the ones it draws with. So a start with the caches warm asks for the pipelines the first start built: without
-	# the primer it first asked for the floors' pipelines without lightmaps, which no start had built (decision 82).
+	# the primer it first asked for the floors' pipelines without lightmaps, which no start had built.
 	# Not before the floors load: their meshes build pipelines for their baked materials as they load, and the office
 	# never draws with those.
 	await _prime_renderer()
-	# The render pipelines are built before what needs them appears, on a start with nothing cached (decision 81;
-	# _check_warm).
+	# The render pipelines are built before what needs them appears, on a start with nothing cached
+	# (_check_warm).
 	if _warm_up:
 		# The floors and what the office adds to them come in hidden, with the materials they are drawn with; their
 		# pipelines are built on worker threads while the frames go on; then they appear together.
@@ -185,7 +185,7 @@ func _ready() -> void:
 	Bench.trace("all %d people in after %d ms" % [characters.size(), Time.get_ticks_msec() - t0])
 	Bench.mark_people_in(characters.size())
 	# A cold start: the pets' models come after everyone's. What follows makes models on the main thread
-	# (the items people own, a padel game that waits), which must not meet a load (decision 98); and the warm note is
+	# (the items people own, a padel game that waits), which must not meet a load; and the warm note is
 	# only true once the pets' shaders are built too.
 	if _one_by_one:
 		await AppQuit.wait_queue(get_tree())
@@ -195,7 +195,7 @@ func _ready() -> void:
 	_cull(true)
 	Bench.milestone("people_in", {"count": characters.size(), "first_start": _warm_up, "loads_at_once": AppQuit.most})
 	# A pet that comes later builds nothing first, as at any other start: nothing would hold that build back while a load
-	# runs, and the two could fill a pool of two threads (decision 98).
+	# runs, and the two could fill a pool of two threads.
 	_warm_up = false
 	Quality.watch(self)
 	_built = true
@@ -272,7 +272,7 @@ func people_in() -> bool:
 ## called once they are (deferred, after people_ready; in a sport world after crowd_ready). Asked again under the same
 ## name while it waits, the last ask's call replaces the one before: one call. The padel game waits so (main.gd's
 ## open_padel), in the office as in a club: its arena and players are made on the main thread, which can freeze a first
-## start while the loads fill the worker threads (decisions 98 and 100).
+## start while the loads fill the worker threads.
 func when_in(what: StringName, then: Callable) -> bool:
 	if people_in():
 		return false
@@ -391,7 +391,7 @@ func _resolve_layout(ref: String) -> PackedStringArray:
 			continue
 		var scene := PackIndex.pack_dir(layout_pack).path_join(String(fl["scene"]))
 		if OS.has_feature("web") and not ResourceLoader.exists(scene):
-			# the web build leaves out the floors the demo office does not show (decision 88); elsewhere a missing
+			# the web build leaves out the floors the demo office does not show; elsewhere a missing
 			# floor stays an error (_instance_floors)
 			push_warning("office: floor %s is not in this build; the office shows the others" % fl.get("id"))
 			continue
@@ -430,7 +430,7 @@ func _instance_floors(paths: PackedStringArray) -> void:
 		var node := ps.instantiate()
 		var empty := empty_meshes(node)
 		if empty > 0:
-			# decision 36: a rare double load in Godot's sub-threaded loader leaves meshes with no surfaces; this floor
+			# a rare double load in Godot's sub-threaded loader leaves meshes with no surfaces; this floor
 			# loads again, whole, on the main thread
 			push_warning("office: %s came with %d empty meshes; loading it again" % [path, empty])
 			Bench.milestone("floor_reloaded", {"path": path.get_file(), "empty": empty})
@@ -696,8 +696,8 @@ func _pipelines_built(task: int, what: String) -> void:
 	Bench.trace("pipelines for the %s built in %d ms" % [what, Time.get_ticks_msec() - t0])
 
 
-## The first time a character model comes, its pipelines are built on a worker thread before anyone with it appears
-## (decision 81), for the materials a character gives it (OfficeCharacter.drawn_materials).
+## The first time a character model comes, its pipelines are built on a worker thread before anyone with it appears,
+## for the materials a character gives it (OfficeCharacter.drawn_materials).
 func _build_cast_pipelines(job: Dictionary) -> void:
 	var bake := OfficeCharacter.bake_info(job["def"], job["dir"])
 	await _build_model_pipelines(job["path"], _cast_materials.bind(bake))
@@ -708,7 +708,7 @@ func _cast_materials(node: StringName, src: Material, bake: Dictionary) -> Array
 	return OfficeCharacter.drawn_materials(node, src, bake)
 
 
-## Builds a loaded model's pipelines on a worker thread (decision 81), read from its scene (no nodes made), for the
+## Builds a loaded model's pipelines on a worker thread, read from its scene (no nodes made), for the
 ## materials `materials_for` gives its surfaces: (mesh node's name, the surface's own material) -> the materials it is
 ## drawn with, none when it keeps its own (whose pipelines were built as the model loaded).
 func _build_model_pipelines(path: String, materials_for: Callable) -> void:

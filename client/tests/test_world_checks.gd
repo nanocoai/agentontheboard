@@ -9,7 +9,7 @@ extends Node
 ## view that the device checks depend on fails here first, without a phone. Then the padel club alone, and the classroom
 ## alone (run_android.sh's WORLDS: CI checks each world on its own emulator). A second start of the soccer club alone
 ## (run_android.sh's WARM_START): its load and first view (headless, every start is warm: nothing is built). The check of
-## a first start's loads (one at a time, decision 98) notices loads that go past the queue. And a check that waits says
+## a first start's loads (one at a time) notices loads that go past the queue. And a check that waits says
 ## so while it waits (a line a minute on a device; here a line every 0.1 s, on a clock that moves a fixed step a frame,
 ## and once on the real clock).
 ## A scene, not a --script run (the app's autoloads). After an import:
@@ -22,7 +22,7 @@ const VIEWS := ["club_overview_day", "club_broadcast_day", "club_bench_day", "cl
 	"match_close", "match_replay_side", "match_replay_goal", "padel_game", "padel_overview_day", "padel_match_day",
 	"padel_match_evening", "padel_overview_evening", "school_overview_day", "school_overview_evening",
 	"office_overview_day", "office_overview_evening"]
-## The classroom's views and time, which a build without the school's pack (the open mirror) does not have
+## The classroom's views and time, which a build without the school's pack does not have
 var _school_here := PackIndex.has_pack("school")
 
 var _checks := 0
@@ -62,7 +62,7 @@ func _ready() -> void:
 			school.checks, school.failed, school.fps.keys(), school.timings])
 	else:
 		_check(school.failed == 0 and school.fps.is_empty() and not school.timings.has("school"),
-			"without the school's pack (the open mirror), the classroom alone checks nothing and fails nothing")
+			"without the school's pack, the classroom alone checks nothing and fails nothing")
 	_check(get_child_count() == 0, "the classroom is gone after them (%d nodes left)" % get_child_count())
 	var again := WorldChecks.new()
 	again.warm = "soccer"

@@ -1,5 +1,5 @@
-// The world's match settings, read from the config's theme and `world` block (contract 1 in docs/worlds.md, owned by
-// the world server's stream: spec/docs/model.md, "Worlds"). Everything the matches read from the config goes through
+// The world's match settings, read from the config's theme and `world` block (contract 1 in docs/worlds.md:
+// spec/docs/model.md, "Worlds"). Everything the matches read from the config goes through
 // matchSettings(), so the field names live in one place. The theme picks what the config does not name.
 import type { OfficeConfig } from '../config.ts';
 import { isWeekday, type Weekday } from '../time.ts';

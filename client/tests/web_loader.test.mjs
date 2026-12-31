@@ -120,7 +120,8 @@ test('web.mjs changes the export\'s loader, and an export with another loader fa
 });
 
 test('web.mjs --school: the Web school preset into build/web-school only, and a build without the classroom fails', (t) => {
-  // the local copy's web build with the school (docs/worlds.md, "The kids' gate"): never in build/web, which the
+  // the local copy's web build with the school (docs/worlds.md, "Worlds that are not finished"): never in build/web,
+  // which the
   // worlds' upload takes, and held to its own preset
   const top = mkdtempSync(join(tmpdir(), 'web-school-'));
   t.after(() => rmSync(top, { recursive: true, force: true }));

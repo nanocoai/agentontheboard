@@ -6,8 +6,8 @@
 // light one would miss.
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-// MODULES=<folder with node_modules: meshoptimizer>, else the workshop of the demos beside this checkout
-const shop = process.env.MODULES ?? fileURLToPath(new URL('../../../../webgpu-demos/tools', import.meta.url)), from = name => import(pathToFileURL(join(shop, 'node_modules/meshoptimizer', name)).href)
+// MODULES=<folder with node_modules: meshoptimizer>, else web/work/modules
+const shop = process.env.MODULES ?? fileURLToPath(new URL('../../work/modules', import.meta.url)), from = name => import(pathToFileURL(join(shop, 'node_modules/meshoptimizer', name)).href)
 export const { MeshoptSimplifier: simplifier } = await from('meshopt_simplifier.js'), { MeshoptEncoder: encoder } = await from('meshopt_encoder.js'); await simplifier.ready; await encoder.ready
 const { hypot, max, min, round, PI } = Math, clamp = (x, a, b) => max(a, min(b, x))
 // how far the direction of a corner, and its paint and light, may be from what was there: [this, by the width of the piece measured in moves; never less, never more]. SLIP: so many moves its picture may slip

@@ -1,5 +1,5 @@
 extends Node
-## The screen's layout (parity MD-06): desktop, or the phone layout of the web office's mobile rules (every phone, a
+## The screen's layout: desktop, or the phone layout of the web office's mobile rules (every phone, a
 ## window at most 600 points wide, or one at most 480 points tall on a touch screen). On the phone layout the 2D parts
 ## are measured in the screen's points (one unit is one point, as the web's CSS pixels): the HUD keeps to the screen's
 ## edges and its safe area (notch, home bar) with 44-point targets, panels fill the screen, cards rise from the bottom,

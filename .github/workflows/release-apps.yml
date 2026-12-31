@@ -81,7 +81,7 @@ jobs:
           xcrun -f metal || xcodebuild -downloadComponent MetalToolchain
           xcrun -f metal
 
-      # A fresh import (about 22 minutes on the public repository's Macs): each try gets 30 minutes, and a try past
+      # A fresh import (about 22 minutes on a slower Mac): each try gets 30 minutes, and a try past
       # them is stopped and the import tried once more, which keeps what the first finished (client/tools/ci_import.sh,
       # as in client-builds.yml); a failed import fails the job. Both tries' logs are kept (below).
       - name: Import the project

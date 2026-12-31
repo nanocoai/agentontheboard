@@ -12,7 +12,7 @@ extends Node
 ##   -- --world=garden        preview a Butterfly Garden locally in a school build
 ##   -- --world=soccer|padel  a sport club's demo instead (WorldTheme.DEMOS; ?world=soccer in a browser)
 ##   -- --start-demo=<world>  that world's demo, only at a start with no world to open (no invite link, no last office
-##                            kept, no sign-in to go on with): the owner's school app opens the classroom's (start_demo)
+##                            kept, no sign-in to go on with): the school app opens the classroom's (start_demo)
 ##   -- --connect             the connect screen, even when a last office is kept (with --shots and
 ##                            --shot-from=start: screenshots of it)
 ##   -- --panel=<kind>[:<arg>] open this HUD panel once the office is shown (about, about:parts, menu, card:<id>,
@@ -183,7 +183,7 @@ func start(a: Dictionary, web: bool) -> void:
 			_open_file(demo, true)
 
 
-## The demo that --start-demo=<world> names (the owner's school app: the classroom's), "" for none: a world this build
+## The demo that --start-demo=<world> names (the school app: the classroom's), "" for none: a world this build
 ## opens (WorldTheme.opens) whose demo it holds (WorldTheme.DEMOS). With "" the start shows the connect screen, as in
 ## any other app.
 static func start_demo(a: Dictionary) -> String:
@@ -729,7 +729,7 @@ func _padel_asked(opts: Dictionary) -> void:
 ## the game has the whole machine; it comes back as it was. While the people are not in yet (the office's, or a sport
 ## world's), it opens once they are (Office.when_in), as the soccer match view does: its arena and its players are made
 ## on the main thread, and on a first start, while the loads fill the worker threads, that can freeze Godot 4.7.2
-## (decision 98; the office's own game waits so since decision 100). Meanwhile the padel sheet says so
+## (the office's own game waits so too). Meanwhile the padel sheet says so
 ## (_note_padel_wait), a new ask's options replace the last, and the person's last action wins: when they close the
 ## sheet, open another panel or leave, the game does not open by itself later (_still_waits); the app says so on a
 ## close or another panel (WORLD_WAIT_DROPPED), not on leaving. With the people in, it opens at once, as it always has.

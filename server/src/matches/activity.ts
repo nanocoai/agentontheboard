@@ -1,4 +1,4 @@
-// Where the stats read a person's real activity (contract 2 in docs/worlds.md, owned by the world server's stream:
+// Where the stats read a person's real activity (contract 2 in docs/worlds.md:
 // spec/docs/activity.md, "For the server's other modules"): activityOf(office, person, from, to) gives the counted
 // minutes and the sessions of each office day in [from, to]. It reads, in this order: a reader set for the office
 // (tests), made-up activity for a demo office (demo.seeder: its people are made up and never send any), else the

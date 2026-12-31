@@ -609,7 +609,7 @@ test('a proof left checking (its check and its hold both failed) goes to the che
   } finally { log.setSink(null); office.close(); }
 });
 
-test('the proofs still with the checker are read through an index of their own: a world reads them at each start and every RECHECK_MS, and a hosted world pays for every row it reads', () => {
+test('the proofs still with the checker are read through an index of their own: a world reads them at each start and every RECHECK_MS', () => {
   const t = testOffice({ office: { theme: 'padel' } });
   const plan = (o: Office): string[] => o.store.all(`EXPLAIN QUERY PLAN ${CHECKING}`).map((r) => String(r.detail));
   assert.deepEqual(plan(t.office), ['SCAN proofs USING INDEX proofs_checking'], 'the partial index, in its own order: no sort, no other rows');

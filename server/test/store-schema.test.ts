@@ -18,7 +18,7 @@ import type { Store } from '../src/store.ts';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const LIST = join(FIXTURES, 'store-schema.txt'), COLUMNS = join(FIXTURES, 'store-columns.txt');
-const HINT = 'The store\'s schema changed. In the same change: update test/fixtures/store-schema.txt, and raise the hosted world\'s SCHEMA_VERSION, and its READER_VERSION too when older code cannot read or write the change (a column renamed or dropped, a value whose meaning changed, a new UNIQUE index or a trigger that refuses a write). How: server/README.md, "How to raise the schema numbers".';
+const HINT = 'The store\'s schema changed. In the same change: update test/fixtures/store-schema.txt, and raise a host\'s SCHEMA_VERSION, and its READER_VERSION too when older code cannot read or write the change (a column renamed or dropped, a value whose meaning changed, a new UNIQUE index or a trigger that refuses a write). How: server/README.md, "How to raise the schema numbers".';
 
 const oneSpace = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim();
 /** By code point, as SQLite's own ORDER BY: the same order in every locale (localeCompare is not). */

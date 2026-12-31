@@ -6,7 +6,7 @@ import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
 
 /** The codes of every close call in the TypeScript files under `dir` (tests, type declarations and folders whose name
- *  starts with a dot aside: tools' own, such as wrangler's): a `.close(` whose first argument is not a function, and a
+ *  starts with a dot aside: tools' own): a `.close(` whose first argument is not a function, and a
  *  call of a function named in `wrappers` (a function that closes a socket for its caller), whose code is the argument
  *  at the index given. A code is read as a number, a const of the file (or a property of a const object of them), or
  *  either side of a `?:`, on whatever line of the call. A call whose code it cannot read is in `unread`, as file and

@@ -37,14 +37,15 @@ test('the Web preset leaves out the private packs, and the school until it goes 
 });
 
 test('every build that could go public leaves the school out; only the internal, test and owner\'s builds have it', () => {
-  // the kids' gate (docs/worlds.md): the store apps, the computer apps and the web build leave out the school's two
+  // the gate (docs/worlds.md, "Worlds that are not finished"): the store apps, the computer apps and the web build
+  // leave out the school's two
   // packs and its demo, with the same three patterns as the Web preset, and have no "school" feature; the internal and
   // test builds and the owner's own builds (Android school, macOS school, and Web school for the local copy only: never
   // uploaded) keep them and have the feature, the only thing that opens the school (FeatureGate.FEATURE_ONLY); the
   // pack builds (tools: one pack each, packs/tools/build-pack.mjs) open no world. A new preset is sorted here first.
   // To publish the school: the public presets keep the school too (and this test turns round with the one above).
   const PUBLIC = ['macOS', 'Android', 'Windows Desktop', 'iOS', 'Web'];
-  const SCHOOL = ['macOS private bench', 'Android tests', 'iOS tests', 'Android school', 'macOS school', 'Web school'];
+  const SCHOOL = ['macOS bench', 'Android tests', 'iOS tests', 'Android school', 'macOS school', 'Web school'];
   const TOOLS = ['pack desktop', 'pack mobile'];
   const school = ['packs/classmates/', 'packs/school/', 'demo/school.json'];
   const features = {};
@@ -73,7 +74,8 @@ test('every build that could go public leaves the school out; only the internal,
 });
 
 test("the owner's own builds are the public ones with the school, and the apps sit beside the public apps", () => {
-  // Android school, macOS school and Web school (docs/worlds.md, "The kids' gate"): the public build of the same
+  // Android school, macOS school and Web school (docs/worlds.md, "Worlds that are not finished"): the public build of
+  // the same
   // platform with the school's two packs, its demo and its feature, for the owner's own phone and Mac and for the
   // local copy's web build. The same files and options as the public build otherwise (no private pack: the internal
   // bench build has them), so a change to a public preset is made to its school build too; the apps' id is their own,

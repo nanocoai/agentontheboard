@@ -29,7 +29,7 @@
 # not reach the device, or could not install or start the app (the phone builds workflow tries those once more on a
 # new emulator). A run that fails also keeps the device's whole log (logcat-all.txt there); one whose app stops before
 # its result fails at once, and so does one whose log has no new line for 10 minutes (TEST_QUIET_S: a frozen app, as in
-# Godot's loading deadlock, godotengine/godot#125817, decision 98), after a dump of the app's threads (threads.txt
+# Godot's loading deadlock, godotengine/godot#125817), after a dump of the app's threads (threads.txt
 # there); in CI ($GITHUB_STEP_SUMMARY) the freeze also gets a line in the job's summary: where, when, and its threads'
 # file. A frozen app gets no second start: a phone gives it none either. tests/test_run_android.sh checks this with a
 # stand-in for adb.
@@ -39,7 +39,7 @@
 # dump of its threads (Godot's own end can wait for ever, app/app_quit.gd; on a phone the system ends the app).
 # WARM_START=soccer or padel: a second start of that world alone, after a run of this script on the same device: no
 # export, no install and no pm clear, so the app keeps that run's data (its shader cache, and the note that the world's
-# pipelines were built, decision 98). The world must start warm: no warm-up, and no frame between its loads, as
+# pipelines were built). The world must start warm: no warm-up, and no frame between its loads, as
 # on most starts on a phone (tests/world_checks.gd: its load and first view). Its log and pictures go to
 # client/build/test-logs/on_device-warm.log and on-device-warm/.
 # WORLDS=soccer, padel, school or office (all four by default): the worlds to check (CI checks each world on its own
@@ -49,7 +49,7 @@
 # world_checks.gd's SOFT_S) and the whole run's (from the install to the result; its soft line: TEST_SOFT_S, none
 # without it), each with its soft line and its limit. A time past its soft line still passes (the limits stay as they
 # are), but gets a GitHub warning, and in CI ($GITHUB_STEP_SUMMARY) the job summary has a table of every time on every
-# run, so a run twice as slow shows while the checks stay green (decision 98).
+# run, so a run twice as slow shows while the checks stay green.
 set -u
 case "${WARM_START:-}" in
   ""|soccer|padel) ;;
@@ -210,7 +210,7 @@ freeze_note() {
   local place="before the worlds"
   [ -z "${where:-}" ] || place="in $where"
   printf '%s\n\n%s\n\n%s\n\n' "### The app froze" \
-    "The app's log had no new line for $QUIET s, as in Godot's loading deadlock (godotengine/godot#125817, decision 98)." \
+    "The app's log had no new line for $QUIET s, as in Godot's loading deadlock (godotengine/godot#125817)." \
     "- The app froze $place at $(date -u +%H:%M:%S) UTC, $((SECONDS - start)) s after its start. Its threads: ${dumped:-none (the app had no process)}." \
     >> "$GITHUB_STEP_SUMMARY"
 }
@@ -266,7 +266,7 @@ times_report() {
     if [ "$soft" != "-" ] && awk -v a="$took" -v b="$soft" 'BEGIN { exit !(a > b) }'; then
       over=$((over + 1))
       cell="**$took s: over**"
-      echo "::warning title=Slower than its soft line::$what took $took s, over its soft line of $soft s (its limit: $limit s). The checks still pass, but this is more than about 1.3 times the slowest time of round 4's CI runs (decision 98)."
+      echo "::warning title=Slower than its soft line::$what took $took s, over its soft line of $soft s (its limit: $limit s). The checks still pass, but this is more than about 1.3 times the slowest time of earlier CI runs."
     fi
     [ "$soft" = "-" ] || soft="$soft s"
     echo "time: $what: $took s (soft line: $soft, limit: $limit s)"
@@ -288,7 +288,7 @@ times_report() {
   fi
   {
     printf '### On-device times: %s\n\n' "$title"
-    [ $over -eq 0 ] || printf '%s\n\n' "Past a soft line: $over (the checks still pass; a soft line is about 1.3 times the slowest time of round 4's CI runs)."
+    [ $over -eq 0 ] || printf '%s\n\n' "Past a soft line: $over (the checks still pass; a soft line is about 1.3 times the slowest time of earlier CI runs)."
     printf '| | Took | Soft line | Limit |\n|---|---:|---:|---:|\n%s\n' "$rows"
   } >> "$GITHUB_STEP_SUMMARY"
 }
@@ -412,7 +412,7 @@ while :; do
     device_log
     exit 1
   fi
-  # a frozen app (its main thread waits forever, as in Godot's loading deadlock, decision 98) writes nothing more: fail
+  # a frozen app (its main thread waits forever, as in Godot's loading deadlock) writes nothing more: fail
   # after QUIET seconds of silence, with its threads, rather than at the time limit
   size=$(wc -c < "$log")
   if [ "$size" -ne "$heard_size" ]; then

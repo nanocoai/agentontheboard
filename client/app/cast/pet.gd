@@ -148,7 +148,7 @@ func _setup_materials() -> void:
 
 ## The material a pet draws a model surface with, for its own one (`src`): the bots' plastic look for a plastic
 ## shell ("body"), a soft, matte look for fur. Null when it keeps its own (not a StandardMaterial3D). Static, so
-## that the office builds its pipelines before the pet appears (decision 81).
+## that the office builds its pipelines before the pet appears.
 static func upgraded_material(src: Material) -> StandardMaterial3D:
 	if not (src is StandardMaterial3D):
 		return null

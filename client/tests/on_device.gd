@@ -9,7 +9,7 @@ extends Node
 ## iOS tests build in an iPhone Simulator (the Compatibility renderer, with --no-worlds).
 ##
 ## First, that the build has its id (PipelineWarmer.BUILD_ID: each export writes a new one, and the scenes' warm notes
-## are keyed on it, decision 98). Then the kept sign-in (KeychainChecks), the app's Android plugin (PhoneChecks), the
+## are keyed on it). Then the kept sign-in (KeychainChecks), the app's Android plugin (PhoneChecks), the
 ## signs, emoji and names in the phone's own font with the app's two after it (SignChecks), then
 ## the sport worlds on the phone's renderer (WorldChecks; --no-worlds leaves them out). The engine's errors are counted
 ## from the start (ErrorLog): any shader or script error fails the run, and the other errors are listed.
@@ -54,7 +54,7 @@ func _ready() -> void:
 		printerr("FAIL build: no build id (%s): a new build would find its scenes warm" % PipelineWarmer.BUILD_ID)
 	print("on-device: build %s" % PipelineWarmer._build_stamp())
 	_add(out, "build", 1, 0 if has_id else 1)
-	# a cold start's loads, one after the other (decision 98): after a freeze, the log says what loaded; the frames say
+	# a cold start's loads, one after the other: after a freeze, the log says what loaded; the frames say
 	# what the turns cost on a phone, which draws them far faster than this emulator
 	AppQuit.say = func(line: String) -> void: print("on-device: %s (frame %d)" % [line, Engine.get_frames_drawn()])
 	var warm := _warm()

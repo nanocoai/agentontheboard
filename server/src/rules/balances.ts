@@ -2,7 +2,7 @@
 //   XP     = earned - penalties, applied in time order and never below 0 (a penalty on 0 XP is forgiven)
 //   coins  = max(0, XP + gifts - spent)
 //   spent  = owned items at today's catalogue price (collectibles at the price paid) + donations + rent + hello coins
-//            given (rules.spend.reprice: true, the reference behaviour), or the sum of all spending entries (false)
+//            given (rules.spend.reprice: true, the default), or the sum of all spending entries (false)
 import type { OfficeConfig } from '../config.ts';
 import type { Store } from '../store.ts';
 import type { IdentityMap } from '../identity.ts';

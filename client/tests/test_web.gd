@@ -1,5 +1,5 @@
 extends Node
-## Checks the web build's parts that run without a browser (decision 88): the options a page's address may give
+## Checks the web build's parts that run without a browser: the options a page's address may give
 ## (WebPage.parse_query: a short safe list, never the test, benchmark or sign-in options), that nothing reaches the
 ## page outside a browser, that the warm-up is off where nothing is built ahead, the page's shell (what the app and
 ## the web smoke test rely on), and the "Web" export preset: no threads, the shell, and an exclude filter that leaves
@@ -13,11 +13,11 @@ extends Node
 ## The page's script runs in tests/web_shell.test.mjs (Node, a stand-in page) and the page itself in
 ## tests/web_smoke.mjs (headless Chrome).
 
-## Named by the app's code but left out of the web build on purpose: the shader baker's list (decision 82), which
+## Named by the app's code but left out of the web build on purpose: the shader baker's list, which
 ## only the tools and tests load (the web build bakes no shaders); the school demo and the garden floor (SCHOOL_GATE).
 const LEFT_OUT := ["res://app/office/shader_catalogue.tres", "res://demo/school.json",
 	"res://packs/school/butterfly_garden/layout.json"]
-## The kids' gate (docs/worlds.md, "The school"): until the owner's OK the public web build (every world's /play, the
+## The gate (docs/worlds.md, "Worlds that are not finished"): the public web build (every world's /play, the
 ## server image's) leaves out the school's two packs (its class and its classroom) and its demo, the last three
 ## patterns of the Web preset's exclude filter (web.mjs fails a build that holds any of their files, by path or by
 ## bytes). CI checks the school in a web build of its own, made with those three taken out, that it never uploads

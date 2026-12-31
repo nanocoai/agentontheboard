@@ -4,7 +4,7 @@
 // than its 12 bytes, a maker's APP15, a colour profile with words (in two APP2 parts)
 // and bytes after its end; a PNG with eXIf (GPS), text, XMP, a time, a chunk of its own, a colour profile with words
 // under a name of its own, and bytes after its end. Each piece holds one of METADATA, which no copy may have. Nothing
-// here is Node's alone: the hosted test runs it in workerd.
+// here is Node's alone.
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
 /** What a copy must not have: each in the photos below, as Latin-1 text (and as UTF-16 in the profile's description). */

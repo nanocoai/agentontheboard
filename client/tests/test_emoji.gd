@@ -1,9 +1,9 @@
 extends Node
-## Checks the colour emoji (decision 39): a computer uses the system's emoji font and a phone the app's own (Noto
+## Checks the colour emoji: a computer uses the system's emoji font and a phone the app's own (Noto
 ## Color Emoji in fonts/emoji, with its licence); the app's own font has every emoji the app's words and the default
 ## pack use, draws them at the text's size (not at its 109-pixel pictures) and has mipmaps, which the phone's 2D
 ## view then uses; the desktop exports leave the font out, and the phone and web exports keep it with its licence (a
-## web page reaches no system font, decision 88). Every export of the app ships the text server's break data
+## web page reaches no system font). Every export of the app ships the text server's break data
 ## (project.godot: internationalization/locale/include_text_server_data): an export template has none of its own,
 ## and without it each code point is a letter, so a cut takes an emoji's skin tone or a keycap's mark away and Thai
 ## wraps inside words (the editor has the data built in, so no other test here sees that). A content pack's export

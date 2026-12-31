@@ -1,6 +1,6 @@
 // The board rules: a window of threads (a post and its replies) → normalized events (posts, asks, answers, fast
 // answers, approvals, changes requested, merge claims), the asks still waiting on someone and why the others
-// closed. A port of the reference game's board rules, with every organization value (repositories, the GitHub
+// closed. The board's rules, with every organization value (repositories, the GitHub
 // organization, boards, how a handle becomes an identity) taken from options. Pure: the same input and `now` give
 // the same output. The office's own board (board/connector.ts) runs them as they are; a connector for another board
 // can add its own parts between the steps (the object `threadRules` returns).
@@ -515,7 +515,7 @@ export function threadRules<X = unknown>(S: ThreadInput, O: Rules) {
       }
     },
 
-    /** Only waits on the busiest seats cost points (reference behaviour; topSeats null = all seats). */
+    /** Only waits on the busiest seats cost points (topSeats null = all seats). */
     seats(): void {
       if (O.topSeats == null) return;
       const top = new Set([...seatPosts.entries()].sort((a, b) => b[1] - a[1]).slice(0, O.topSeats).map(([a]) => a));

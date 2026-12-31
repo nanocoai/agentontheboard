@@ -43,7 +43,7 @@ Select **עברית** or **English** to keep that choice on this device. Use `--
 particular language. The web build accepts `lang=he` and `lang=en` in the query string. Names and messages from
 classmates and teachers stay as written.
 
-The private school build includes the following local previews. Open these after running
+The school build includes the following local previews. Open these after running
 `GODOT=/path/to/godot node client/tools/web.mjs --school` or use the options after `--` in Godot.
 
 | In the browser | On the desktop | Opens |
@@ -119,7 +119,7 @@ invisible direction marks of a right-to-left chat, and one closing sign of its s
   has ended the app behind the browser meanwhile, the app that starts goes on with it (`app/net/sign_in_note.gd`). Hosted
   worlds' `/join` pages are App Links too, but Android opens the app for them only once it has verified the host
   (its `/.well-known/assetlinks.json` names the app's signing key): until then they open in the browser, whose
-  `/join` page links the app with `agentoffice:`. The owner's school app (`Android school`) claims the same links and
+  `/join` page links the app with `agentoffice:`. The school app (`Android school`) claims the same links and
   its own sign-in's return: on a phone with both apps, Android asks which one opens an invite link.
 - **iOS**: no scheme yet (it needs native code).
 - **Phones**: the connect screen's "Paste invite link" reads the clipboard when it is tapped. It also finds the link in
@@ -229,7 +229,7 @@ creates and reopens a local office, then visits both sports clubs and returns th
 
 
 `tests/first_start.mjs` opens the finished app as on a computer that never had it, and it draws (so it opens windows:
-CI's Mac job runs it). A start must load one thing at a time, or it can stand still for good (decision 98): the script
+CI's Mac job runs it). A start must load one thing at a time, or it can stand still for good: the script
 tells such a start from a slow one, and keeps its threads:
 
     node client/tests/first_start.mjs --app="client/build/macos/Agent Office.app" --worlds=soccer,padel
@@ -246,8 +246,8 @@ pack), both by day and in the evening. There the script also presses Android's B
 second press puts the app in the background, and the script brings it back to the same office. Any shader or script
 error fails the run. Each view's picture goes to
 `build/test-logs/on-device/` (`<view>.png` as the app drew it, `<view>-screen.png` as the device showed it), and its
-frame rate is printed, for information only: an emulator draws in software. A first start must load one scene at a time
-(decision 98): the checks count the loads, and the log has a line as each one starts and ends (`on-device: load: ...`).
+frame rate is printed, for information only: an emulator draws in software. A first start must load one scene at a time:
+the checks count the loads, and the log has a line as each one starts and ends (`on-device: load: ...`).
 The checks open Health Connect's own permission screen and the script taps Allow on it with UI Automator (through adb,
 so an emulator with no window works too); `HEALTH=granted` allows the app beforehand instead, and then no screen opens.
 Godot's Android export settings must be set, as for an Android build:
@@ -289,11 +289,11 @@ it.
 | Android | `Android` | a Mac with Apple silicon (or another computer whose GPU runs the Mobile renderer) | baked |
 | iOS | `iOS` | a Mac with Xcode and Apple silicon (not a virtual machine) | baked |
 
-These and `Web` are the public builds: until the school is public, they leave out its two packs and its demo, and
-none has the `school` feature that opens it. The internal and test presets (`macOS private bench`, `Android tests`,
-`iOS tests`) and the owner's own builds (`macOS school`, `Android school` and `Web school`: the public builds with the
+These and `Web` are the public builds: they leave out the school's two packs and its demo, and
+none has the `school` feature that opens it. The bench and test presets (`macOS bench`, `Android tests`,
+`iOS tests`) and the school's builds (`macOS school`, `Android school` and `Web school`: the public builds with the
 school, each with its own name and id beside the public app) keep the school and have the feature; `pack desktop` and
-`pack mobile` build one content pack each (`docs/worlds.md`, "The kids' gate").
+`pack mobile` build one content pack each (`docs/worlds.md`, "Worlds that are not finished").
 
 Every build of the app carries Godot's text data (`icudt_godot.dat`, 4.8 MB, 2.8 MB with gzip), which the export
 takes from the installed export templates (`project.godot`, `internationalization/locale/include_text_server_data`).
@@ -305,7 +305,7 @@ the file.
 CI (`.github/workflows/client-builds.yml`) builds the macOS and Windows apps with baked shaders. The phone builds in
 CI (`phone-builds.yml`) are checks and test builds without baked shaders, so they compile their shaders on the phone
 at the first start: GitHub's runners have no GPU that runs the Mobile renderer. The android job builds the app and
-its tests build (and the internal school app, to check it, never uploaded); then four android on-device jobs run the
+its tests build (and the school app, only to check it); then four android on-device jobs run the
 on-device checks at once, each on its own Android emulator (the soccer club on one; the padel club and its warm
 second start on another; the school's classroom on the third; the office on the fourth), whose software GPU
 (SwiftShader) runs the Mobile renderer on Vulkan: the renderer compiles every shader the worlds use and draws them
@@ -405,16 +405,16 @@ A disk image on a Mac: export the macOS app (Builds, above), then `client/tools/
 
 ## The web build
 
-The same app in a desktop browser, for now with the demo office (decision 88 in `PROGRESS.md`). One command exports
-it and serves it on this computer:
+The same app in a desktop browser, for now with the demo office. One command exports it
+and serves it on this computer:
 
     GODOT=/path/to/godot node client/tools/web.mjs       # then open http://127.0.0.1:8486/?demo=1
 
 It exports with the `Web` preset into `client/build/web/` (git ignores it) and serves that folder on 127.0.0.1 only,
 at port 8486 or the next free one. `--no-export` serves the last build, `--no-serve` only exports, `--port <n>`
 starts at another port. Godot's 4.7.2 export templates must be installed (they include the web ones). `--school`
-does the same with the owner's `Web school` preset, into `client/build/web-school/` (open `?world=school` for the
-classroom's demo): a build that only this computer serves, never uploaded (`docs/worlds.md`, "The kids' gate").
+does the same with the `Web school` preset, into `client/build/web-school/` (open `?world=school` for the
+classroom's demo): a build that only this computer serves (`docs/worlds.md`, "Worlds that are not finished").
 
 - **The page** (`web/shell.html`): a loading screen with the app's name and the download's progress, kept until the
   app shows its first screen, a short notice when the browser has no WebGL 2, and one when the app does not start
@@ -442,7 +442,7 @@ classroom's demo): a build that only this computer serves, never uploaded (`docs
   with 4x: Compatibility can only stretch a smaller view (no FSR), which blurred and made moving edges sparkle; low
   keeps 1 pixel per point for a slow computer. A phone's or a tablet's browser starts at low (an iPad's Safari,
   which says Mac, counts by its touchscreen), and Auto judges the frames while the page is visible and keeps its
-  blocks across visits (decision 92). The first visit compiles the office's shaders in the browser (about 40 s on a
+  blocks across visits. The first visit compiles the office's shaders in the browser (about 40 s on a
   fast Mac; the next visits open in about 7 s). The browser keeps no sign-in (it has no keychain), the app never
   quits (close the tab), F asks the browser for full screen, a new version of the office asks for a reload, and the
   connect screen does not offer an invite link from the clipboard (the browser would ask for permission to read it).
@@ -451,8 +451,9 @@ classroom's demo): a build that only this computer serves, never uploaded (`docs
   Cyrillic and Hebrew). A name in Chinese, Japanese or Korean still shows as boxes there: their fonts are large
   (`fonts/names/README.md`). Signing in to an office from a browser is not built yet.
 - **What it leaves out**: every world's `/play` serves this build, so the `Web` preset leaves some packs out whole
-  (`packs/<id>/*` in its `exclude_filter`: the private packs, and the school's two packs until the school is public,
-  `docs/worlds.md`, "The kids' gate") and some files by their exact names (the school's demo among them). After each
+  (`packs/<id>/*` in its `exclude_filter`: your own packs, and the school's two packs,
+  `docs/worlds.md`, "Worlds that are not finished") and some files by their exact names (the school's demo among
+  them). After each
   export (and before it serves an old build) `web.mjs` reads `index.pck` (`tools/web_holds.mjs`) and, when it holds
   one of those files or a file of one of those packs, or their bytes under another path, removes the build and fails;
   the worlds' upload holds each build to the same check. `node --test client/tests/web_holds.test.mjs` tests the list

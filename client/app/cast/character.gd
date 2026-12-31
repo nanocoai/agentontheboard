@@ -213,8 +213,8 @@ static func bake_info(char_def: Dictionary, dir: String) -> Dictionary:
 ## The materials a surface of a character's model is drawn with (`node`: its mesh node, `src`: its baked material,
 ## `bake`: bake_info): the face's, or its upgraded one as an athlete's clothes change it (Athletes.worn_materials: the
 ## first is the one everybody comes in); none when it keeps its baked one. They are of the right kind, their colours and
-## pictures still to come: the office builds these materials' pipelines before the first character with the model appears
-## (decision 81).
+## pictures still to come: the office builds these materials' pipelines before the first character with the model
+## appears.
 static func drawn_materials(node: StringName, src: Material, bake: Dictionary) -> Array[Material]:
 	var m: Material = null
 	if node != &"face":
@@ -697,7 +697,7 @@ func _process(delta: float) -> void:
 
 
 func _root_layer(delta: float) -> void:
-	# Port of the web game's animBot root offsets. Model space: the character faces +Z, so lean is a rotation
+	# How the whole body sways and leans with what it does. Model space: the character faces +Z, so lean is a rotation
 	# about X (positive leans forward), spin about Y.
 	if model == null:
 		return

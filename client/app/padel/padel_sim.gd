@@ -1,8 +1,8 @@
 class_name PadelSim
 extends RefCounted
-## The padel game's rules, physics, computer players and commentary: the reference game's, step for step, at 60
+## The padel game's rules, physics, computer players and commentary, step for step, at 60
 ## steps a second, with no drawing. The view and the HUD read its state and drain its effects (fx); a live match
-## sends them to the other screen (PadelLive). Positions are the reference game's court units ("px"): x along the
+## sends them to the other screen (PadelLive). Positions are in court units ("px"): x along the
 ## court (the left player's side is -1, the net at NX), y across it, z height.
 ##
 ## States: menu → (lobby) → intro → serve ⇄ play → point → (serve | end). First to 7 points; the 60 s clock runs only
@@ -28,7 +28,7 @@ const TOO_HIGH := 80.0   ## a ball over this passes over the racket
 const SMASH_Z := 30.0    ## a ball over this can be smashed; a press under it is a power drive
 const EPS := 0.000001
 
-## Commentary lines (the reference game's). {W} point or match winner, {L} point loser, {S} server, {Q} catchphrase,
+## Commentary lines. {W} point or match winner, {L} point loser, {S} server, {Q} catchphrase,
 ## {R} racket, {WO}/{LO} the owners.
 const LINES := {
 	"serve": ["{S} to serve. Clean desk, clean serve.", "{S} serves. The office holds its breath.", "{S} serving. Somebody mute the chat."],
@@ -181,7 +181,7 @@ func reseed(seed_in := -1) -> void:
 	_seed = seed_value & 0xFFFFFFFF
 
 
-# --- random numbers (the reference game's: seeded, the same match for the same seed) ------------------------------
+# --- random numbers (seeded: the same match for the same seed) ----------------------------------------------------
 
 func rand() -> float:
 	_seed = (_seed + 0x6D2B79F5) & 0xFFFFFFFF

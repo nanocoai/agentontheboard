@@ -1,5 +1,5 @@
 extends Node
-## Graphics quality (parity MD-03): what the 3D views draw, at three levels.
+## Graphics quality: what the 3D views draw, at three levels.
 ##   high    every effect: ambient occlusion and indirect light (SSAO, SSIL), reflections (SSR), volumetric fog, soft
 ##           4K sun shadows, TAA, depth of field in TV mode; the 3D view at up to 2 pixels per point.
 ##   medium  no SSIL, SSR or volumetric fog; a lighter SSAO and shadow filter; up to 1.5 pixels per point.
@@ -7,7 +7,7 @@ extends Node
 ##           1 pixel per point, upscaled with FSR. Computers (Forward+) keep TAA: with FXAA alone (the web's low) the
 ##           edges and the small lights shimmered as the camera swayed. Phones (Mobile) use FXAA. The web build
 ##           (Compatibility: no TAA, FXAA, SSAO, SSIL, SSR or volumetric fog) smooths edges with MSAA, 2x at low.
-## The web build in a computer's browser (decision 92) draws medium and high at the screen's own pixels (up to 2 per
+## The web build in a computer's browser draws medium and high at the screen's own pixels (up to 2 per
 ## point), medium with MSAA 2x and high with 4x: Compatibility scales a smaller 3D view up bilinearly only (no FSR)
 ## and has no TAA, so on a 2x screen a smaller view blurred, and every edge that moves a fraction of a pixel (the
 ## people, the plants and the curtains as they sway) sparkled at its coarser pixels. Its low keeps 1 pixel per point,
@@ -30,7 +30,7 @@ const START_HOLD_S := 15.0   ## how long after the office's people are in Auto s
 ## where Auto settled last time on this device (the old key, auto_level, is left alone: Auto judged a 120 Hz screen's
 ## frames at 120 Hz then, so a level saved then is often lower than this device needs)
 const AUTO_SAVED := "auto_level_60"
-## the same in a computer's browser since decision 92, with Auto's blocks ({"level": ..., "blocks": ...}): its medium
+## the same in a computer's browser, with Auto's blocks ({"level": ..., "blocks": ...}): its medium
 ## draws the screen's own pixels now, so Auto learns its level again there from medium (a level saved before, often
 ## the low it started at, would keep the blur), and a level that was too slow waits for its block in the next visit
 const AUTO_SAVED_WEB := "auto_level_web"
@@ -150,7 +150,7 @@ func dof() -> bool:
 
 ## MSAA for a level on a renderer: none on Forward+ (TAA) or at the Mobile renderer's low (FXAA); 4x at high, else
 ## 2x (the web build in a computer's browser too: at the screen's own pixels its medium flickered little more with 2x
-## than with 4x, for half the samples, decision 92).
+## than with 4x, for half the samples).
 static func msaa_for(l: String, method: String) -> Viewport.MSAA:
 	if method == "forward_plus" or (l == "low" and method != "gl_compatibility"):
 		return Viewport.MSAA_DISABLED
@@ -213,7 +213,7 @@ static func browser_is_computer(system: String, touch: bool, hints: String) -> b
 
 
 ## Where Auto starts without a level saved on this device: high on a computer, medium in a computer's browser (the
-## screen's own pixels, decision 92), low on a phone and in a phone's browser.
+## screen's own pixels), low on a phone and in a phone's browser.
 static func start_level(on_phone: bool, web: bool, web_pc: bool) -> String:
 	if web_pc and not on_phone:
 		return "medium"

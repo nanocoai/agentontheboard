@@ -6,7 +6,7 @@ extends RefCounted
 ## effect at 60 fps, all macOS shows there on its 120 Hz screen, and low's picture shimmered as the camera swayed: 60
 ## fps or more with every effect looks better than 120 with fewer.) Frames are judged in windows of 4 s. Two bad
 ## windows in a row (10 % of the frames or more missed, for 8 s) step one level down; the short stalls of a busy
-## computer (about 1 % of the frames, decision 31) never do. Back up one level after 30 s with under 1 % missed, at
+## computer (about 1 % of the frames) never do. Back up one level after 30 s with under 1 % missed, at
 ## most once a minute, and never to a level that was too slow in the last 5 minutes; each time the same level is too
 ## slow again, it waits twice as long (at most an hour), so a computer on the edge does not switch back and forth
 ## every few minutes. The first 3 s after a change do not count (new shaders and buffers), nor do the first 15 s after

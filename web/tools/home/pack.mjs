@@ -2,7 +2,7 @@
 // Build time only. The furniture of a room of one's own (things.js) -> public/assets/home/<id>.bin, one file for each thing: a room
 // loads only what stands in it.
 //   node web/tools/home/pack.mjs [id …]                                      (nothing named: all of them)
-//   MODULES=<folder with node_modules: meshoptimizer, three, three-mesh-bvh>   (else the workshop of the demos beside this one)
+//   MODULES=<folder with node_modules: meshoptimizer, three, three-mesh-bvh>   (else web/work/modules)
 // A file is: the length of its head (4 bytes), the head (JSON), then the pieces the head names as [from, length, stride, count] (corners and
 // other rows of numbers, packed by meshoptimizer) or [from, length, count] (the order of the triangles).
 //   corners   24 bytes: place (3 x 16 bit), how much open air it sees, its part; direction; colour (square roots) and roughness; kind,
@@ -17,7 +17,7 @@ import { K, workshop } from './kit.js'
 import { THINGS as FURNITURE } from './things.js'
 import { OUTSIDE } from './outside.js'
 import { pack565 } from '../../public/home/trace.js'
-const here = fileURLToPath(new URL('.', import.meta.url)), root = join(here, '../../..'), shop = process.env.MODULES ?? join(root, '../webgpu-demos/tools'), out = join(here, '../../public/assets/home')
+const here = fileURLToPath(new URL('.', import.meta.url)), root = join(here, '../../..'), shop = process.env.MODULES ?? join(root, 'web/work/modules'), out = join(here, '../../public/assets/home')
 const from = async name => { const at = join(shop, 'node_modules', name), p = JSON.parse(readFileSync(join(at, 'package.json'))), e = p.exports?.['.']; return import(pathToFileURL(join(at, e?.import?.default ?? e?.import ?? e?.default ?? p.module ?? p.main)).href) }
 const { MeshoptEncoder, MeshoptSimplifier } = await from('meshoptimizer'), THREE = await from('three'), { MeshBVH } = await from('three-mesh-bvh'); await MeshoptEncoder.ready; await MeshoptSimplifier.ready
 const THINGS = { ...FURNITURE, ...OUTSIDE }; const { abs, ceil, floor, hypot, max, min, round, sqrt } = Math, clamp = (x, a = 0, b = 1) => max(a, min(b, x)), CELL = 0.1, POINT = 0.025, HEM = 0.2

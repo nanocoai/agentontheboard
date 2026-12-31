@@ -1,7 +1,7 @@
 // The columns an older store would not get (fixtures/store-columns.txt): an older version's store keeps its tables,
 // as CREATE TABLE IF NOT EXISTS does nothing, and gets a newer column only from Store.addColumns. So each column of a
 // fresh store must be in that file (the columns every store has) or in Store.added. store-schema.test.ts checks a
-// store on Node, and the hosted worlds' tests a World's store in workerd. No file access here: the callers read the
+// store on Node, and a hosted world's host checks its own. No file access here: the callers read the
 // file their own way.
 
 /** The file's columns: one `table.column` a line; `#` starts a comment line. */

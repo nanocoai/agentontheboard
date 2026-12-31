@@ -1,6 +1,6 @@
 class_name PadelRacket
 extends Node3D
-## A padel racket made by code (the reference game's shape): an oval head with a rim and a grid of holes, a throat
+## A padel racket made by code: an oval head with a rim and a grid of holes, a throat
 ## and a grip, in the racket's face and rim colours. About 0.45 m long; the grip's end is at the origin and the head
 ## points up +Y, the face toward +Z. A shop racket is its pack's model when the pack has one (the item kit makes them
 ## in the same frame: spec/docs/packs.md, slot `racket`), else the same shape in its own colours.

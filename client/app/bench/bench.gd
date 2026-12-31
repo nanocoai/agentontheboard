@@ -37,7 +37,7 @@ extends Node
 ##                         answer as an "action" milestone (debug builds; client/tests/e2e_connect.mjs)
 ##   --e2e-board           once the office's board is in, post, reply, resolve and approve through the board panel,
 ##                         a milestone a step (debug builds; BoardE2E, client/tests/e2e_board.mjs)
-##   --spread-loads=on     on: every scene loads as before decision 98, all at once and each on all threads; off: one
+##   --spread-loads=on     on: every scene loads as it did before the gate, all at once and each on all threads; off: one
 ##                         thing at a time, as a first start does; to measure the gate (AppQuit.request_load)
 ##   --loads-at-once=2     so many loads at once when nothing is cold, whatever the computer has (AppQuit.slots)
 ##   --quit-at=characters_loading   quit (the app's own way) when the app reaches this milestone (floors_loading,

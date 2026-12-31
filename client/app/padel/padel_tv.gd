@@ -1,6 +1,6 @@
 class_name PadelTv
 extends Node
-## The courtside scoreboard (the reference game's): "🎾 PADEL · OFFICE LEAGUE" on a lime bar with the champion at
+## The courtside scoreboard: "🎾 PADEL · OFFICE LEAGUE" on a lime bar with the champion at
 ## its right, then up to five lines, newest first: results, challenges in play, review debts (PadelOffice.tv_lines);
 ## "No matches yet. Tap the court to challenge." before the first. Drawn again only when its lines change, then
 ## kept as a picture with mipmaps, so it stays sharp from across the room.

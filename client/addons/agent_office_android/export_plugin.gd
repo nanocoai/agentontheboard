@@ -12,7 +12,7 @@ extends EditorExportPlugin
 ##     app for them only once it has verified the host: https://<the domain>/.well-known/assetlinks.json must name
 ##     the app's package and the SHA-256 of its signing certificate. Until then (and in debug builds, signed with
 ##     another key) they open in the browser, whose /join page links the app with agentoffice:.
-##   Every app takes them (filters_for), the owner's school app too (the "Android school" preset): it opens any world,
+##   Every app takes them (filters_for), the school app too (the "Android school" preset): it opens any world,
 ##   a classroom too, so a phone with both apps asks which one opens a link.
 ## The plugin's own manifest (client/native/android/plugin/src/main/AndroidManifest.xml) brings the rest: Health
 ## Connect's read permissions and privacy screen, the camera's file provider and the queries.
@@ -73,8 +73,8 @@ func _get_android_manifest_activity_element_contents(_platform: EditorExportPlat
 
 
 ## The intent filters of the app whose package is `package`: the same for every app, the public app, the tests build
-## and the owner's school app ("Android school", which opens any world, a classroom by its invite link too:
-## docs/worlds.md, "The kids' gate"). Tests read them for each Android preset.
+## and the school app ("Android school", which opens any world, a classroom by its invite link too:
+## docs/worlds.md, "Worlds that are not finished"). Tests read them for each Android preset.
 static func filters_for(_package: String) -> String:
 	return activity_filters(APP_LINK_HOSTS)
 

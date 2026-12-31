@@ -194,7 +194,7 @@ func _says() -> Array:
 
 func _first_time() -> void:
 	for w: Array in [[SOCCER, "club"], [PADEL, "club"], [SCHOOL, "classroom"], [OFFICE, "office"]]:
-		if w[0] == SCHOOL and not PackIndex.has_pack("school"):   # the open mirror leaves the class out
+		if w[0] == SCHOOL and not PackIndex.has_pack("school"):   # not every copy has the class
 			continue
 		_open(w[0])
 		_check(_app._hud.opening() and _card() != null, "%s: the world is still to come, and the card is there" % w[0])

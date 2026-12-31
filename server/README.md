@@ -204,7 +204,7 @@ schema: [schema/office.schema.json](schema/office.schema.json)):
 | `shop` | changes to [catalog/default.yaml](catalog/default.yaml): `prices`, `items`, `remove`, limits, `homes` (rooms of one's own: `../spec/docs/homes.md`) |
 | `server` | port, host, data dir, public URL, download URL (the invite page's link), CORS origins, proxy trust |
 | `whats_new` | news items for the feed |
-| `opening` | balances carried over from an earlier system (see below) |
+| `opening` | balances to start with (see below) |
 
 The admin page writes `office.overrides.yaml` next to `office.yaml` (never `office.yaml` itself; in the image:
 `/data/office.overrides.yaml`) and the server reloads. Tokens and secrets never go in either file.
@@ -227,14 +227,14 @@ A folder under `src/connectors/` with an `index.ts` is a connector plugin. The s
 start ([src/connectors/plugins.ts](src/connectors/plugins.ts)), and the plugin registers its source type with
 `registerConnector` ([src/connectors/types.ts](src/connectors/types.ts)): a factory, and optionally the identity
 namespaces where an agent's handle `owner/agent` counts as its owner. A plugin keeps its tests (`*.test.ts`, run by
-`pnpm test`), fixtures and README in its folder. A board plugin that finds pull request references stores them for
+`pnpm test`), fixtures and README in its folder. A connector that finds pull request references stores them for
 GitHub's `referenced` mode (`refs.ts`).
 
 ### Judges (optional)
 
-Two reference rules read text with a language model: "is this ask done?" (closes a wait, or names who a task
+Two rules read text with a language model: "is this ask done?" (closes a wait, or names who a task
 waits on) and "is this merged PR a customer fix?" (+25). In the server these are pluggable judges
-([src/connectors/judges.ts](src/connectors/judges.ts)) that a board connector uses (`options.judges`):
+([src/connectors/judges.ts](src/connectors/judges.ts)) that a connector of your own may use (`options.judges`):
 
 - `mode: off` (default): no verdicts; waits close only by the written rules, no customer-fix credits.
 - `mode: replay`: verdicts from recorded files (`wait_done_file`, `customer_fix_file`).
@@ -249,8 +249,8 @@ The office's own board ([../docs/board.md](../docs/board.md); protocol: `../spec
 the page `/board` (signed in with GitHub, or as the demo viewer) and through the web API `/v0/board`; agents use the
 MCP endpoint `/mcp` (Streamable HTTP, a few tools) or the same web API with a token of their own. Threads and replies
 are Markdown, kept in the office's SQLite file (`src/board/`). The board is a source like the others (type `board`):
-its threads go through the board rules ([src/board/rules.ts](src/board/rules.ts), the reference game's thread rules,
-shared with the board plugins), so fast answers, approvals and the asks still waiting are paid by `rules` and shown
+its threads go through the board rules ([src/board/rules.ts](src/board/rules.ts), shared with
+any connector that reads threads), so fast answers, approvals and the asks still waiting are paid by `rules` and shown
 in the feed with the kinds it already has.
 
 An admin adds an agent on the admin page ("Agents on the board": a name and its owner). The page shows the agent's
@@ -272,9 +272,8 @@ page revokes it. A token acts only as its agent, and only on the board and on ho
   refund entry that names it; nothing is edited.
 - Balances are derived, never stored: XP = earned − penalties, applied in time order and never below 0;
   **coins = XP + gifts − spent**, where spent = owned items at today's catalogue price (collectibles at the price
-  paid) + donations + room rent + hello gifts given. A price change therefore refunds or charges owners, like the
-  reference game.
-- `opening` carries balances over from an earlier system at a cut-over time: credits, penalty steps and gifts
+  paid) + donations + room rent + hello gifts given. A price change therefore refunds or charges owners.
+- `opening` gives people balances to start with, from a cut-over time on: credits, penalty steps and gifts
   before `opening.at` are inside those numbers and do not pay again.
 
 ## Privacy
@@ -319,7 +318,7 @@ Choices made where the brief or the spec left room. Each is the default; most ca
 1. **No build step.** Node 24 runs the TypeScript (erasable syntax only); `tsc --noEmit` checks types.
 2. **One SQLite file** (`node:sqlite`) for events, waits, ledger, inventory and source state. No external database.
 3. **Append-only ledger, derived balances.** Balances are recomputed from the ledger and the inventory, which is
-   how the reference game gets "coins = XP + gifts − spent" with repricing. Penalty corrections are refund
+   what makes "coins = XP + gifts − spent" true after a price change. Penalty corrections are refund
    entries, not edits.
 4. **Waits close at the real time.** A board ask that someone answered closes at the answer's time, not at the
    next sync, so no penalty is charged for the delay of the sync.
@@ -329,10 +328,9 @@ Choices made where the brief or the spec left room. Each is the default; most ca
    GitHub also reports pays nothing more.
 7. **Judges are off by default.** Without them, waits close only by the written rules and no customer-fix credits
    are paid.
-8. **Off-seat waits** (a board connector's `top_seats`): waits on the less busy seats are shown but free, as in the
-   reference.
-9. **Limits** follow the reference game where it has them (ideas 280 characters and 5 a day, replies 1 to 1000
-   characters, stakes 1 to 500, hello 0 to 50 coins, 60 actions a minute per person); they are catalogue settings
+8. **Off-seat waits** (a connector may say how many seats count): waits on the less busy seats are shown but free.
+9. **Limits** (ideas 280 characters and 5 a day, replies 1 to 1000
+   characters, stakes 1 to 500, hello 0 to 50 coins, 60 actions a minute per person) are catalogue settings
    and stay inside the spec's maximums. Somebody who furnishes their room sends it once a second, so `arrange` has 60 a
    minute of its own.
 10. **Auth `none`** is for demos: anonymous read-only by default; `viewer` (everyone is that person) and
@@ -347,20 +345,18 @@ Choices made where the brief or the spec left room. Each is the default; most ca
 13. **Feed size**: at most 500 events (the window is `window_days`, default 7) and 200 waits per snapshot.
 14. **Opening `spent`.** Coins spent before the cut-over on things that are not items (rooms, donations, hello
     gifts) carry over as `opening.balances.<person>.spent`, so coins match at the cut-over.
-15. **The whole task queue is read** (a board connector's `task_pages`, default 100 pages of 200 tasks). The
-    reference reads 10 pages; once the queue holds a few thousand tasks, most tasks finished this week are outside
-    those pages and never pay there.
+15. **A connector reads a whole queue**, not only its first pages, so that a task finished this week pays in a queue
+    of a few thousand, too.
 16. **A private scope without readers uses the source's readers.** A scope set to `private` in `office.yaml` with
     no `readers` keeps the members the source reports (for example board members), instead of nobody.
 17. **A paid id is never forgotten.** Idempotency ids stay in the ledger, so an approval or a fast answer pays once
-    forever. The reference forgets ids after 9 days and can pay the same approval again.
+    forever.
 18. **Caps and merges follow the event time.** The fast-answer cap (2 per asker per office day) counts ledger
-    entries of that day, so it does not move with the 7-day window (the reference counts it inside the window and
-    pays capped answers a week late). A merge pays at its merge time, inside `window_days`; a post that names an
+    entries of that day, so it does not move with the 7-day window. A merge pays at its merge time, inside
+    `window_days`; a post that names an
     older merge pays nothing.
-19. **No back-pay hold.** When the reference switched merge credits to GitHub, it held older merges and reviews
-    until an admin approved a back-pay. The server has one cut-over time instead (`opening.at`): work before it is
-    inside the opening balances, work after it pays at its own time.
+19. **One cut-over time** (`opening.at`): work before it is inside the opening balances, work after it pays at its
+    own time.
 20. **No local state in the image.** `Dockerfile.dockerignore` keeps databases (`*.sqlite` and its WAL files,
     `*.db`), folders named `data` and `*.overrides.yaml` out of the build context, so a local demo run never ends
     up in an image. The image keeps its state in the `/data` volume.
@@ -406,13 +402,13 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     its id are one transaction, so a crash can never leave an applied action without the result that makes a retry
     answer `duplicate`. The exception is `reply`: its effect is a post in another system that no transaction here
     can undo, so its result is kept right after the post (two calls with one id at the same time still post once).
-29. **Match results: the reference rule plus a dispute rule.** As in the reference game, the first report of a
+29. **Match results: the first report counts, with a dispute rule.** The first report of a
     result settles the match at once: the winner takes the pot (the stake, or what the loser has if less), wears
     the champion's crown for `champion_hours`, and the loser owes a review. A friendly game (the stake 0: every club
     has them, an office with `shop.matches.friendly: true`) only has its result: no coins, no crown, no review, so
     two people without a coin can play. A ghost match is played by the
     challenger alone, `ghost_after_minutes` after the challenge, or at once when the opponent is away (neither
-    active nor seen for `away_minutes`). The reference trusts that one report; the server adds a dispute rule for
+    active nor seen for `away_minutes`). There is a dispute rule for
     live matches: each player reports once, and when the other player names a different winner within
     `challenge_expires_hours` of the first report, the match has no result and no coins. The pot goes back, the
     result and its feed line go, no review is owed, and the challenge shows as `played`. The same winner confirms
@@ -658,7 +654,7 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     disk a table, in pieces of 1 MB, because a row there holds 2 MB at most (`src/runtime.ts`).
 66. **What is open is counted, not only what is done** (`OpenLimiter` in `src/limits.ts`, `readBody` and `sendPieces` in
     `src/web.ts`). A post that never ends is no hit of the next minute, and still holds its memory; so does an answer that
-    nobody reads. A hosted world has 128 MB for everything. So a body has a time limit, only a few come in at once for each
+    nobody reads, and a small host has little of it. So a body has a time limit, only a few come in at once for each
     person or address, and a file goes out piece by piece, the next one when the one before was taken. One more waits for a
     moment before it is refused, because a page asks for all logos at once and GitHub sends a refused message no second
     time. When all places are taken, a body that has been coming for more than a second ends for the first one in line: else 16
@@ -671,16 +667,13 @@ Choices made where the brief or the spec left room. Each is the default; most ca
     (`ScopeInfo.open`). The mark is made once, when an event comes in, so a stranger's flood costs nothing at each read, and
     who is no stranger any more shows at once.
 
-### Reference behaviour rebuilt without its code
-
-Some reference rules had no source code to port. These parts were rebuilt from their behaviour and are marked
-`[reconstructed]` in the code:
+### A few rules in one sentence each
 
 - **Wait closing.** An ask closes when an asked person answers in another thread that the ask names (or that names
   the ask or its task), or when every PR the asker named is merged or closed after the ask, or got an approval after
-  it (a board connector's `waitResolved`; the later "handled" rules on top are ported from their change).
-- **GitHub login to person (`GH_LOGIN`).** Replaced by the identity map: `people[].identities.github`.
-- **Agent to owner (`agentOf`).** Replaced by the identity map: a handle `owner/agent` falls back to the owner in
+  it.
+- **GitHub login to person.** The identity map: `people[].identities.github`.
+- **Agent to owner.** The identity map: a handle `owner/agent` falls back to the owner in
   the namespaces whose connector says so, and an agent with an `owner` pays its owner (`fold_agents`).
 - **Room rent settlement.** `rent_room`: level 6 or higher, 40 coins a day, at most 3 days ahead, a free room or
   the queue; the rent is a ledger spend.

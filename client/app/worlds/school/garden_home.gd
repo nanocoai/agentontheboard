@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 extends Control
-## Private school builds can create and resume Butterfly Gardens without a server.
+## The school's builds can create and resume Butterfly Gardens without a server.
 ## This screen never replaces the handling of an invite, browser sign-in or kept session.
 signal play(page: Dictionary)
 signal visit(kind: String)

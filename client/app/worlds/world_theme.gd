@@ -15,7 +15,8 @@ extends RefCounted
 ## office.world.theme (office, soccer or padel), else office.theme as a word or as an object with a "kind" (the
 ## server's config form); the office's look object of today (sign_text, accent, logo_url) has no kind: the office.
 ##
-## Some worlds open only by their own theme (THEME_ONLY: the school; docs/worlds.md, "The kids' gate"). A layout that
+## Some worlds open only by their own theme (THEME_ONLY: the school; docs/worlds.md, "Worlds that are not finished").
+## A layout that
 ## names such a world is never drawn as that world under another theme: the office draws its own layout (office_layout,
 ## office.gd), a sport world its own. So an office.yaml's `layout`, or a layout in a pack a server serves, cannot open
 ## the school; only a feed whose theme is the school can, and a server sends that theme only for a world made as a

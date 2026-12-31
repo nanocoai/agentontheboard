@@ -68,7 +68,7 @@ type HubFetch = (url: string, init?: RequestInit) => Promise<Response>;
  *  Runtime.issuerDocs); an office without one keeps its own (Node). Each document is kept by the provider's address
  *  and how it is reached (its back channel), frozen; the fetch is the caller's, never kept.
  *  `shareFetches`: callers at once wait for one fetch of a document (one office's calls); off where callers are
- *  separate objects whose events must not wait on each other's I/O (a Durable Object's). */
+ *  separate objects whose events must not wait on each other's I/O. */
 export class IssuerDocs {
   /** `failed`: when a read after `at` failed (the key path then keeps `doc` METADATA_RETRY_MS). */
   private meta = new Map<string, { at: number; doc: ProviderMetadata; failed: number }>();

@@ -2,7 +2,7 @@ extends Node
 ## Checks the rules for bought things in the office (OfficeItems): what stands at a desk when its person has not
 ## chosen (the newest desk items, up to the desk's spots, more with a big desk; the newest floor items), and whose
 ## cards stand on which desk; a model's vertex colours (glTF COLOR_0), which tint its base colour; and a phone's first
-## start (decision 98), which must not meet a model on the main thread while it loads people: a worker thread loads an
+## start, which must not meet a model on the main thread while it loads people: a worker thread loads an
 ## item's model, and a change in the feed dresses nobody until everyone is in.
 ## A scene, not a --script run: OfficeItems uses the app's autoloads (Feed), which a --script run compiles without.
 ## After an import:

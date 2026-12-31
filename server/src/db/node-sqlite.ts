@@ -1,5 +1,5 @@
-// The SQL driver (driver.ts) on node:sqlite: one database file in WAL mode, or ':memory:'. Node only: node:sqlite does
-// not run in a Durable Object (it is a stub there), and a World opens no store through this file.
+// The SQL driver (driver.ts) on node:sqlite: one database file in WAL mode, or ':memory:'. Node only: a hosted
+// world opens no store through this file.
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { Buffer } from 'node:buffer';
 import { mkdirSync } from 'node:fs';

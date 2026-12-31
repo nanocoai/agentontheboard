@@ -1,4 +1,5 @@
-// A classroom (theme school: spec/docs/model.md, Worlds; docs/worlds.md, "The school"): the classroom's layout, the
+// A classroom (theme school: spec/docs/model.md, Worlds; docs/worlds.md, "Worlds that are not finished"): the
+// classroom's layout, the
 // office's rules (its board) with the class's names on the office's ladders, its features as its demo has them, its
 // teacher in the feed and in discovery, and its pages in a class's words. The office and the clubs keep theirs. Made-up
 // people (test/helpers.ts).

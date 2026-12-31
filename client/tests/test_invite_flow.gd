@@ -30,7 +30,7 @@ extends Node
 ##     is slow to come, which takes over the clipboard's question about the same office; a yes over an open office
 ##   a web page's ?server= (main.gd's start in a browser): it asks as an invite link does, and nothing connects and
 ##     nothing is kept as the last office before a yes; a server that is no office address says why
-##   the owner's school app's start (--start-demo=school): the classroom's demo only with no world to open; a world kept
+##   the school app's start (--start-demo=school): the classroom's demo only with no world to open; a world kept
 ##     reopens and a link the app was started with asks, with no demo; no demo in a build without the school
 ##   one app takes the links (InstanceLink): a second copy hands its link over and gets "ok"; a wrong token, an odd
 ##     or over-long line, a copy that has gone or an old file get no "ok" and no question; a link too long for an
@@ -1024,11 +1024,11 @@ func _web_server() -> void:
 	await frames(2)
 
 
-# --- the owner's school app's start (main.gd, --start-demo) -------------------------------------------------------------
+# --- the school app's start (main.gd, --start-demo) ---------------------------------------------------------------------
 
 ## The classroom's demo only at a start with no world to open; a world kept reopens, as in any app, and the demo stays
-## shut. Only a world this build opens, whose demo it holds: in a build without the school the connect screen. Not
-## where the school's pack and demo are not in the build (the open mirror): there --start-demo opens nothing.
+## shut. Only a world this build opens, whose demo it holds: in a build without the school the connect screen, and
+## --start-demo opens nothing.
 func _start_demo() -> void:
 	if not PackIndex.has_pack("school") or not FileAccess.file_exists("res://demo/school.json"):
 		check(MainScript.start_demo({"start-demo": "school"}).is_empty(), "no school here: --start-demo=school opens no demo")

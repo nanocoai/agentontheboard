@@ -197,7 +197,7 @@ export interface Rules {
     shared_from: number;
     max_targets: number;
     expire_hours: number | null;
-    /** A wait that closed and comes back costs nothing for this many days (reference behaviour). */
+    /** A wait that closed and comes back costs nothing for this many days. */
     reopen_lock_days: number;
     /** The most XP the waits of one asker may cost one person in an office day, however many asks they send (null = no limit). */
     max_per_pair_day?: number | null;

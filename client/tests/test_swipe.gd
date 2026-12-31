@@ -58,7 +58,7 @@ func _ready() -> void:
 	var opened := {}
 	for feed: String in FEEDS:
 		if feed == "res://demo/school.json" and not PackIndex.has_pack("school"):
-			print("test_swipe: the school pack is not in this build (the open mirror leaves it out): its demo not checked")
+			print("test_swipe: the school pack is not in this build: its demo not checked")
 			continue
 		await _panels(feed, opened)
 	for kind: String in Hud.PANELS:

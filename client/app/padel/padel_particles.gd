@@ -1,6 +1,6 @@
 class_name PadelParticles
 extends MultiMeshInstance3D
-## The padel game's small effects, as the reference game draws them, in 3D: sparks, confetti, rings, dust, steam and
+## The padel game's small effects, in 3D: sparks, confetti, rings, dust, steam and
 ## the flames of a ball on fire. One quad per particle, turned to the camera; all in one draw. Sizes and speeds come
 ## in court units (PadelView.KX/KY/KZ turn them into metres).
 

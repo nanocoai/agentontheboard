@@ -774,7 +774,7 @@ test('no call for 30 minutes: new proofs wait for people from the start, the adm
   office.close();
 });
 
-test('the manager\'s proofs are read through the index of the proofs that wait, and the deleted ones it clears at each start through their own: a hosted world pays for every row it reads', () => {
+test('the manager\'s proofs are read through the index of the proofs that wait, and the deleted ones it clears at each start through their own', () => {
   const t = testOffice({ office: { theme: 'padel' } });
   const plan = (sql: string): string[] => t.office.store.all(`EXPLAIN QUERY PLAN ${sql}`, ...Array.from(sql.matchAll(/\?/g), () => 'x')).map((r) => String(r.detail));
   // the index's rows only: a scan of it in its order, or a search in it

@@ -179,7 +179,7 @@ export async function readUpload(req: IncomingMessage, ms = UPLOAD_MS): Promise<
 }
 /** The start of a post that is not kept whole (at most `max` bytes), for what was typed in it: the board page's form has
  *  the photo last. The rest is read and dropped before the answer, for at most `ms`: a browser shows the answer only once
- *  it has sent its whole post, and a hosted world's runtime closes the connection of a post that nobody reads, so the
+ *  it has sent its whole post, and some hosts close the connection of a post that nobody reads, so the
  *  answer would be lost. A post that goes on past `most` bytes is cut off: nobody keeps a world busy with one. */
 export function readStart(req: IncomingMessage, max = 64 * 1024, ms = UPLOAD_MS, most = DROP_BODY): Promise<Buffer> {
   return new Promise((resolve) => {

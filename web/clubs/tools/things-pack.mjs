@@ -4,7 +4,7 @@
 //   node web/clubs/tools/things-pack.mjs           writes things.bin and things.json, and says how big everything is
 //   node web/clubs/tools/things-pack.mjs cap coin  only these again, all others stay as they are
 //   HANDS=4                                        so many at the same time
-//   MODULES=<folder with node_modules: meshoptimizer, three, three-mesh-bvh>   (else the workshop of the demos beside this one)
+//   MODULES=<folder with node_modules: meshoptimizer, three, three-mesh-bvh>   (else web/work/modules)
 // things.bin   one corner is 12 bytes before packing: place (3 x 16 bit, steps of 0.2 mm), number of its paint, how much open air it
 //              sees; direction, number of its moving part. Three levels of triangles share the corners.
 // things.json  what is where, the paints, how big it is, on which part of a body it belongs; and `from`: a sign of its sources, so that a
@@ -17,7 +17,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { packed, root, sign } from './things-list.mjs'
 import { MADE } from './things-made.mjs'
 import { faces } from '../public/club/things-body.js'
-const here = fileURLToPath(new URL('.', import.meta.url)), shop = process.env.MODULES ?? join(root, '../webgpu-demos/tools'), out = join(here, '../public/assets/things')
+const here = fileURLToPath(new URL('.', import.meta.url)), shop = process.env.MODULES ?? join(root, 'web/work/modules'), out = join(here, '../public/assets/things')
 // (their modern entry: the old one of three.js is empty)
 const from = async name => { const at = join(shop, 'node_modules', name), p = JSON.parse(readFileSync(join(at, 'package.json'))), e = p.exports?.['.']; return import(pathToFileURL(join(at, e?.import?.default ?? e?.import ?? e?.default ?? p.module ?? p.main)).href) }
 const { MeshoptEncoder, MeshoptSimplifier } = await from('meshoptimizer'), THREE = await from('three'), { MeshBVH } = await from('three-mesh-bvh'); await MeshoptEncoder.ready; await MeshoptSimplifier.ready

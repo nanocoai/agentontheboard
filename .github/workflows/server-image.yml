@@ -7,8 +7,8 @@
 # The Tower and the clubs' pages (/world) need no job of their own: the Dockerfile packs them from web/public and
 # web/clubs/public with plain node.
 # Publishing is off. The publish job runs only when the repository variable PUBLISH_IMAGE is 'true' and the run is a
-# push to main or a version tag (v*): it then pushes ghcr.io/<owner>/agentontheboard-server. The variable stays
-# unset until the launch. Every other job reads the repository only.
+# push to main or a version tag (v*): it then pushes ghcr.io/<owner>/agentontheboard-server. Without the
+# variable nothing is published. Every other job reads the repository only.
 name: server image
 
 on:

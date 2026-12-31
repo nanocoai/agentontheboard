@@ -532,7 +532,7 @@ func send_shop(on: bool, item := "") -> void:
 	_send_own({"t": "shop", "on": on, "item": item} if on and not item.is_empty() else {"t": "shop", "on": on})
 
 
-## Relays a live match message (Phase 5).
+## Relays a live match message.
 func send_match(msg: Dictionary) -> void:
 	var m := msg.duplicate()
 	m["t"] = "match"

@@ -3,9 +3,10 @@
 // the layout the apps draw, the rules preset (sport for the sport themes) and the world block's defaults. config.ts
 // calls worldOf while it loads office.yaml; the feed sends worldDoc as office.world.
 //
-// The school is a classroom for a class and its teacher (docs/worlds.md, "The school"): the office's rules (its board),
+// The school is a classroom for a class and its teacher (docs/worlds.md, "Worlds that are not finished"): the
+// office's rules (its board),
 // the classroom's layout, its own words. Only the builds with the school's feature draw it; every other app reads the
-// theme as the office's (docs/worlds.md, "The kids' gate").
+// theme as the office's (docs/worlds.md, "Worlds that are not finished").
 import type { Weekday } from './time.ts';
 import type { WorldPage } from './page-files.ts';
 

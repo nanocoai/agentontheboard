@@ -60,7 +60,7 @@ export function validatorsModule(): { js: string; dts: string } {
   // ajv names its run-time helpers and ajv-formats' formats with require(): an ES module imports them instead, as
   // CommonJS modules. Their exports (module.exports) come as the namespace's default on Node and in a bundler's node
   // mode, and as the namespace itself in a bundler that honours __esModule (Vite's dependency bundling): the module
-  // takes them either way (cjsExports), so it runs the same under Node, Vite (the Worker's tests) and wrangler.
+  // takes them either way (cjsExports), so it runs the same under Node and in a bundle.
   const imports = new Map<string, string>();
   const code = standaloneCode(ajv, ids).replace(/^"use strict";\n/, '').replace(/require\("((?:ajv|ajv-formats)\/dist\/[\w/-]+)"\)/g, (_, mod: string) => {
     if (!imports.has(mod)) imports.set(mod, `cjs_${mod.split('/').pop()!.replace(/\W/g, '_')}_${imports.size}`);

@@ -341,7 +341,7 @@ func _export_plugin() -> void:
 	_check(f.contains("android:autoVerify=\"true\"") and f.contains("android:host=\"*.agentontheboard.dev\"")
 		and f.contains("android:path=\"/join\""), "hosted worlds' /join pages, verified")
 	_check(not (ep.call("activity_filters", []) as String).contains("autoVerify"), "no hosts: no App Links")
-	# every Android app takes them, the owner's school app too: it opens any world, and a classroom by its invite link
+	# every Android app takes them, the school app too: it opens any world, and a classroom by its invite link
 	var presets := ConfigFile.new()
 	var apps := PackedStringArray()
 	var without := PackedStringArray()
@@ -471,15 +471,15 @@ func _links() -> void:
 	Instance.link_received.connect(on_link)
 	kit.sign_in_link.connect(on_sign)
 	si.links = ["agentoffice://connect?office=https%3A%2F%2Ffc.example.com",
-		"dev.agentontheboard.client:/oauth/callback?code=c&state=s", "", "https://fc.agentontheboard.dev/join"]
+		"dev.agentontheboard.client:/oauth/callback?code=c&state=s", "", "https://quiet-panda-74.agentontheboard.dev/join"]
 	for i in 4:
 		Instance._notification(NOTIFICATION_APPLICATION_RESUMED)
 	Instance.link_received.disconnect(on_link)
 	kit.sign_in_link.disconnect(on_sign)
-	_eq(got, ["agentoffice://connect?office=https%3A%2F%2Ffc.example.com", "https://fc.agentontheboard.dev/join"],
+	_eq(got, ["agentoffice://connect?office=https%3A%2F%2Ffc.example.com", "https://quiet-panda-74.agentontheboard.dev/join"],
 		"invite links go to the app's invite question")
 	_eq(signed, ["dev.agentontheboard.client:/oauth/callback?code=c&state=s"], "the sign-in's link goes to the sign-in only")
-	_eq(InviteLink.parse(got[1])["office"], "https://fc.agentontheboard.dev", "a hosted world's /join page names its world")
+	_eq(InviteLink.parse(got[1])["office"], "https://quiet-panda-74.agentontheboard.dev", "a hosted world's /join page names its world")
 	si.free()
 
 

@@ -21,7 +21,7 @@
 # Mesa's software Vulkan the export stalled for 35 minutes without storing a file. So these builds compile their
 # shaders on the phone at the first start. Release builds bake them on a Mac with Apple silicon (client/README.md).
 #
-# When they run (decision 98). The on-device checks take about two hours of runners, so they do not run on every push:
+# When they run. The on-device checks take about two hours of runners, so they do not run on every push:
 # - android and ios: on every pull request that changes the client or the packs.
 # - android on-device: on a pull request only when it touches the core list (the changes job below: the loads and the
 #   render pipelines' warm-up, the characters, the shaders, the engine's and the export's settings, the graphics
@@ -35,22 +35,20 @@
 #   that waits, whose change the newer run checks too (its tree holds it). Not its iOS build: a replaced merge that
 #   changed the export settings, project.godot or this workflow gets no iOS build on office-native (its pull
 #   request's run built iOS).
-# No nightly run, and none by hand: GitHub starts scheduled runs and workflow_dispatch only for a workflow on the
-# default branch (main), which has no workflows.
+# No nightly run.
 name: phone builds
 
 on:
   # Working branches run through pull_request only. A push run there repeated the PR's run and could not
   # restore office-native's caches (a push run reads only its own branch's and the default branch's), so it
-  # did all the work again (decision 80).
+  # did all the work again.
   push:
     branches: ["main", "office-native"]
     paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", ".github/workflows/phone-builds.yml"]
   pull_request:
     types: [opened, synchronize, reopened, labeled]   # labeled: the on-device label starts the on-device checks
     paths: ["client/**", "packs/default/**", "packs/padel/**", "packs/soccer/**", "packs/school/**", "packs/athletes/**", "packs/classmates/**", ".github/workflows/phone-builds.yml"]
-  # by hand (every job, the on-device checks too): GitHub offers it only for a workflow on the default branch, main,
-  # which has no workflows, so it does not run now; the on-device label is the way to ask for the checks
+  # by hand: every job, the on-device checks too. In a pull request the on-device label asks for them
   workflow_dispatch:
 
 permissions:
@@ -94,7 +92,7 @@ jobs:
           # The core list: what changes the phone's loads and the shaders it compiles at its start, and the on-device
           # checks themselves. A * spans folders.
           core=(
-            # the loads and the warm-up of the render pipelines (decisions 81, 82 and 98), the characters
+            # the loads and the warm-up of the render pipelines, the characters
             client/app/app_quit.gd client/app/office/office.gd client/app/office/pipeline_warmer.gd
             client/app/worlds/sport_world.gd "client/app/cast/*"
             # every shader is compiled on the phone at its first start
@@ -105,7 +103,7 @@ jobs:
             "packs/*/stadium/*" "packs/*/assets/*" "packs/*/club/*" "packs/*/classroom/*" "packs/athletes/*" "packs/classmates/*" "packs/*/pack.json"
             # the worlds' scenes and what they build as they start (_build_world), which world a feed opens
             "client/app/*_world.tscn" "client/app/*_world.gd" client/app/worlds/world_theme.gd
-            # what a club makes in code as it starts: its people, the padel court's board and players (round 4's
+            # what a club makes in code as it starts: its people, the padel court's board and players (an earlier round's
             # freeze came from those players), the soccer pitch's turf and grass (their meshes and materials)
             client/app/worlds/world_crowd.gd client/app/worlds/padel/padel_club.gd
             client/app/worlds/padel/club_match.gd "client/app/soccer/turf/*" "client/app/worlds/school/*"
@@ -290,7 +288,8 @@ jobs:
           listing=$(unzip -l client/build/android/agent-office.apk)
           grep -q "lib/arm64-v8a/libgodot_android.so" <<< "$listing"
           echo "files in assets/: $(grep -c " assets/" <<< "$listing")"
-          # the kids' gate (docs/worlds.md): the app leaves out the school's two packs and its demo, as the web build does
+          # the gate (docs/worlds.md, "Worlds that are not finished"): the app leaves out the school's two packs and
+          # its demo, as the web build does
           school=$(grep -E ' assets/(packs/(classmates|school)/|demo/school\.json$)' <<< "$listing" || true)
           if [ -n "$school" ]; then
             echo "::error::the Android app holds the school: $(head -3 <<< "$school" | awk '{print $NF}' | tr '\n' ' ')"
@@ -328,13 +327,13 @@ jobs:
           path: client/build/android/agent-office-tests.apk
           retention-days: 1
 
-      # The owner's school app ("Android school"): the app with the school's two packs, its demo and its feature, for
-      # the owner's own phones until the school is public (docs/worlds.md, "The kids' gate"): a full app (it signs in,
+      # The school app ("Android school"): the app with the school's two packs, its demo and its feature (docs/worlds.md,
+      # "Worlds that are not finished"): a full app (it signs in,
       # takes invite links and opens any world, a classroom too), with the classroom's demo at a start with no world.
       # Exported only to check that it builds, holds the school, starts with the classroom's demo option and takes
-      # invite links; never uploaded. Without the school's pack (the open mirror leaves it out) there is nothing to
+      # invite links; never uploaded. Without the school's pack there is nothing to
       # check. No shader baking, as above; the preset file goes back as it was.
-      - name: Export the internal school app, for the check only (never uploaded)
+      - name: Export the school app, for the check only (never uploaded)
         if: hashFiles('packs/school/pack.json') != ''
         timeout-minutes: 15
         run: |
@@ -397,8 +396,8 @@ jobs:
       fail-fast: false
       matrix:
         # soft, warm_soft: the soft lines of the whole first start and of the warm second start (TEST_SOFT_S), about
-        # 1.3 times the slowest of round 4's CI runs: soccer 2240 to 3407 s, padel 1100 to 1985 s, its warm start 567
-        # to 933 s (decision 98). The padel club's also has room for the padel game its checks open now (about 345 s
+        # 1.3 times the slowest of some earlier CI runs: soccer 2240 to 3407 s, padel 1100 to 1985 s, its warm start 567
+        # to 933 s. The padel club's also has room for the padel game its checks open now (about 345 s
         # on the slowest runner: world_checks.gd's SOFT_S): 1.3 times 1985 + 345 s. The school took 728 to 1236 s,
         # one model at a time. The office took 1530 to 2865 s, 280 to 540 s of them after its load; its line is its
         # load's (3200 s) and 800 s.
@@ -490,12 +489,12 @@ jobs:
       # compiles every shader on the software GPU: minutes. An emulator that does not start, or a run where adb did not
       # reach it (run_android.sh's status 3), gets one more try on a new emulator (the first try's log and files stay,
       # as on_device-1.log and on-device-1). An app that writes no log line for 10 minutes froze (as in Godot's loading
-      # deadlock, godotengine/godot#125817, decision 98): that fails the step, with the app's threads in the artifact
+      # deadlock, godotengine/godot#125817): that fails the step, with the app's threads in the artifact
       # and a line in the job summary that names the world. It gets no second start: a phone has none, and a first start
       # loads one scene at a time so that it does not freeze (the checks count that, also when nothing froze). Each
       # emulator checks one world (WORLDS). The padel one then starts the padel club once more, alone, with the first
       # run's data (WARM_START): it must start warm, with no warm-up and its loads spread over the worker pool, as most
-      # starts on a phone do (decision 98). Each first start of the app may take 150 minutes (TEST_LIMIT_S), the warm
+      # starts on a phone do. Each first start of the app may take 150 minutes (TEST_LIMIT_S), the warm
       # one 30. Each run of run_android.sh ends with its times (a world's load, the soccer match's warm-up, the whole
       # run) in the job summary, with their soft lines (the whole run's: TEST_SOFT_S, from the matrix); a time past its
       # soft line gets a warning, and the step still passes.
@@ -587,10 +586,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
-    # 17 to 19.5 minutes here (the import 8.4 to 9.2). On the public repository's Macs: 31 to 34 in its earlier runs
-    # (the import 13 to 17.4, the other steps 15 to 19) and 43.6 in its latest (the import 22.3, the sign-in stopped at
-    # its old 8 minutes). 100 holds an import that uses both its tries (up to 65 minutes), the sign-in's 17 and the other
-    # steps at 14 (13.2 there).
+    # 17 to 19.5 minutes on a Mac with 5 CPUs (the import 8.4 to 9.2), 31 to 43.6 on one with 3 (the import 13 to 22.3,
+    # the other steps 15 to 19). 100 holds an import that uses both its tries (up to 65 minutes), the sign-in's 17 and
+    # the other
+    # steps at 14.
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
@@ -630,8 +629,8 @@ jobs:
       - name: Build the iOS Keychain extension
         run: client/native/apple_keychain/build.sh
 
-      # A fresh import takes 8 to 9 minutes here and 13 to 22.9 on the public repository's Macs, which import about
-      # twice as slowly. One hung here for 50 minutes and printed nothing, and one there ran on to the job's limit
+      # A fresh import takes 8 to 9 minutes on a faster Mac and 13 to 22.9 on a slower one, which imports about
+      # twice as slowly. One hung for 50 minutes and printed nothing, and another ran on to the job's limit
       # (69 minutes) while the same files imported in 16 on another Mac. So each try gets 30 minutes, and a try past
       # them is stopped and the import tried once more (it keeps what the first try finished; client/tools/ci_import.sh,
       # whose own checks run in client-builds.yml): one hung try does not fail the job. Each try's whole log
@@ -796,8 +795,8 @@ jobs:
 
       # The app (a debug build: its test browser stands in for the person's browser) signs in to a test office that
       # runs on the runner: a real Office Server and the test sign-in provider (client/tests/e2e_ios_simulator.mjs).
-      # Each start may take 400 s (--limit; the test says what takes the time): it takes about 90 s here, and on the
-      # public repository's Macs, where the office's floors begin to load after 145 to 171 s, up to about 190.
+      # Each start may take 400 s (--limit; the test says what takes the time): it takes about 90 s on a faster
+      # Mac, and on a slower one, where the office's floors begin to load after 145 to 171 s, up to about 190.
       - name: The app signs in to a test office in the Simulator
         if: ${{ !cancelled() && env.SIM != '' }}
         timeout-minutes: 17

@@ -4,9 +4,9 @@
 # table on every run), Android's Back (also with Android's box "<app> isn't responding" in front), and the app's end (a
 # crash as it quits fails the run, an app that does not end gets a warning), with a stand-in for
 # adb and one for the app: no device, about a minute. The
-# stand-in app prints what tests/on_device.gd prints, and stops printing (a freeze, as in Godot's loading deadlock,
-# decision 98) where a case says. Each case runs a copy of
-# run_android.sh in a folder of its own, on a new stand-in device (a warm start: on the device of the case before).
+# stand-in app prints what tests/on_device.gd prints, and stops printing (a freeze, as in Godot's loading deadlock)
+# where a case says. Each case runs a copy of run_android.sh in a folder of its own, on a new stand-in device (a warm
+# start: on the device of the case before).
 #   client/tests/test_run_android.sh            (TEST_VERBOSE=1 prints every check)
 set -u
 here=$(cd "$(dirname "$0")" && pwd)

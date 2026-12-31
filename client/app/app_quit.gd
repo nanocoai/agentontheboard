@@ -43,7 +43,7 @@ static var say := Callable()
 
 ## Loads a resource on a worker thread, until take_load(). Every load of the app goes through this gate, at every start
 ## and on every system, and waits until it may start: loads never take all threads of Godot's worker pool. Godot 4.7.2
-## stands still for good when they do, because what a load waits for needs a thread too (decision 98):
+## stands still for good when they do, because what a load waits for needs a thread too:
 ## - The renderer. Some of what a load makes (a floor's lightmap) goes to the renderer only when the main thread empties
 ##   its list, once a frame. And the main thread, as it draws, waits for work of its own on the pool: the occlusion
 ##   culling in every frame, a pipeline that a frame needs at once, an effect's first use. No shader needs to be new:
@@ -82,7 +82,7 @@ static func request_load(path: String, type_hint := "", cold := false, scene: Ob
 
 ## How many loads may run at once: one while something cold loads, else never more than half of the worker pool's
 ## threads, and never more than MOST. MOST is one until more are proven safe: one at a time costs a warm start a second
-## or two (decision 98).
+## or two.
 static func slots() -> int:
 	if cold_loading():
 		return 1
@@ -125,7 +125,7 @@ static func _waiting(path: String) -> Dictionary:
 ## or in one beside it, until every thread of the pool is in a load that waits, and none is left for what they wait for.
 ## For the same reason no load starts while render pipelines are built (PipelineWarmer), and in a cold start one whole
 ## frame goes by after each load: in it, whoever waited for the load starts to build its pipelines or puts it on screen,
-## and the frame is drawn. So what a cold start makes comes one piece after the other (decision 98).
+## and the frame is drawn. So what a cold start makes comes one piece after the other.
 static func _next_load() -> void:
 	if _turn_runs and not _in_progress(_turn):
 		_turn_runs = false
@@ -244,7 +244,7 @@ static func take_load(path: String) -> Resource:
 ## a shop item's). A worker thread loads it meanwhile, once a load may start. For a load on the main thread can make
 ## Godot stand still with no other load beside it: it does not wait for a mesh's pipelines as a worker's does, so they
 ## fill the pool, where they wait for the shader lock that it holds while it waits for its next mesh's shader
-## (godotengine/godot#125817; decision 98). A path that a worker loads already is joined, never loaded past the gate: it
+## (godotengine/godot#125817). A path that a worker loads already is joined, never loaded past the gate: it
 ## is in Godot's cache before it is whole, and ResourceLoader.load() would wait for it without emptying the renderer's
 ## list, for which the worker waits.
 static func load_now(path: String, type_hint := "") -> Resource:

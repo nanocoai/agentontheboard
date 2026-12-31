@@ -156,14 +156,14 @@ func _theme_shapes() -> void:
 	_check(WorldTheme.demo_feed({"world": "padel"}, OFFICE_DEMO) == (padel_demo if FileAccess.file_exists(padel_demo)
 		else OFFICE_DEMO), "--world=padel: the padel club's demo when this build has it, else the office's")
 	_check(WorldTheme.theme_of({"world": {"theme": "school"}}) == "school", "office.world.theme school: the school")
-	# the school's demo is held back with its packs (docs/worlds.md, "The kids' gate"): the open mirror has neither
+	# not every copy has the school's demo and its packs (docs/worlds.md, "Worlds that are not finished")
 	var school_demo := String(WorldTheme.DEMOS["school"])
 	if PackIndex.has_pack("school"):
 		_check(WorldTheme.demo_feed({"world": "school"}, OFFICE_DEMO) == school_demo
 			and FileAccess.file_exists(school_demo), "--world=school opens the school's demo")
 	else:
 		_check(WorldTheme.demo_feed({"world": "school"}, OFFICE_DEMO) == OFFICE_DEMO,
-			"--world=school without the school (the open mirror leaves it out): the office's demo")
+			"--world=school without the school: the office's demo")
 	_check(WorldTheme.layout_ref({"world": {"theme": "school"}}) == "school:classroom", "the school's layout: the classroom")
 
 
@@ -224,7 +224,8 @@ func _layout_refs() -> void:
 
 # --- the school's gate ---------------------------------------------------------------------------------------------
 
-## The kids' gate (docs/worlds.md, "The school"): only the feed's own theme opens a world in WorldTheme.THEME_ONLY, the
+## The gate (docs/worlds.md, "Worlds that are not finished"): only the feed's own theme opens a world in
+## WorldTheme.THEME_ONLY, the
 ## school. An office.yaml that keeps the office's theme and names the classroom's layout, or names a layout of a pack
 ## a server serves that names the school as its world, draws the office: the office's scene, its HUD, its own studio.
 ## A sport theme draws its own club. The school's theme opens the school (a server sends it for a world made as a
@@ -236,7 +237,7 @@ func _school_gate() -> void:
 	if PackIndex.has_pack("school"):
 		refs.append("school:classroom")
 	else:
-		print("test_worlds: the school pack is not here (the open mirror leaves it out): its own layout not checked")
+		print("test_worlds: the school pack is not here: its own layout not checked")
 	var served := _mount_served_pack()
 	_check(not served.is_empty(), "a made-up served pack whose layout names the school is mounted")
 	if not served.is_empty():
@@ -502,7 +503,7 @@ func _school_builds() -> void:
 			[["editor", "macos"], false, [], "the editor's binary running a build for everyone (--main-pack)"],
 			[["editor", "macos", "school"], false, [], "the editor's binary running a build with the feature, or one"
 				+ " whose override.cfg adds it"],
-			[["template", "release", "macos", "school"], false, ["school"], "an internal build (macOS private bench)"],
+			[["template", "release", "macos", "school"], false, ["school"], "an internal build (macOS bench)"],
 			[["template", "release", "android", "school"], false, ["school"], "an internal build (Android school)"],
 			[["template", "debug", "android", "on_device_tests", "school"], false, ["school"], "a test build"],
 			[["template", "release", "macos"], false, [], "a build for everyone"],
@@ -540,7 +541,7 @@ func _school_builds() -> void:
 	add_child(holder)
 	var class_here := PackIndex.has_pack("classmates")
 	if not class_here:
-		print("test_worlds: the classmates pack is not here (the open mirror leaves it out): no classmate checked")
+		print("test_worlds: the classmates pack is not here: no classmate checked")
 	for open: bool in [false, true]:
 		WorldTheme.features_here = kept if open else PackedStringArray()
 		if not open:
@@ -714,7 +715,7 @@ func _ground() -> void:
 ## whole room one tap away; a computer on the whole room), and a walking route from the middle of the room to every seat.
 func _classroom() -> void:
 	if not PackIndex.has_pack("school"):
-		print("test_worlds: the school pack is not here (the open mirror leaves it out): the classroom not checked")
+		print("test_worlds: the school pack is not here: the classroom not checked")
 		return
 	var l := PackIndex.layout("school", "classroom")
 	var dir := PackIndex.pack_dir("school")
@@ -842,7 +843,7 @@ func _builds() -> void:
 	var unused: Array[String] = []
 	for pack: String in ["res://packs/soccer", "res://packs/padel", "res://packs/school"]:
 		if not DirAccess.dir_exists_absolute(pack):
-			continue   # the school's, in the open mirror (it leaves the school out)
+			continue   # the school's: not every copy has it
 		var drawn := pack.path_join({"soccer": "stadium/textures/", "padel": "club/textures/", "school": "classroom/textures/"}[
 			pack.get_file()])
 		var files: Array[String] = []

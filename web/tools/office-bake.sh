@@ -3,7 +3,7 @@
 #   With `draft` it takes the rooms of work/draft (tools/market.sh) and leaves their light there, so that the real page does not notice.
 set -euo pipefail
 cd "$(dirname "$0")/.."; rm -rf work/light; s=office-bake-$$; b() { agent-browser --session "$s" "$@"; }
-. tools/turn.sh alone; trap 'b close >/dev/null 2>&1 || true; turn_over' EXIT; L=/tmp/webgpu-demos-look.lock
+. tools/turn.sh alone; trap 'b close >/dev/null 2>&1 || true; turn_over' EXIT; L=/tmp/agent-office-look.lock
 export AGENT_BROWSER_ARGS="--mute-audio"; mkdir -p public/assets/light
 page=office-bake.html to=public/assets/light; [ "${2:-}" = draft ] && page=draft/bake.html to=work/draft/assets/light
 b open "http://localhost:4320/$page?rays=${1:-96}" >/dev/null; ok=

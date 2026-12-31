@@ -1,6 +1,6 @@
 class_name PadelHud
 extends Control
-## Everything 2D in the padel game, as the reference game draws it on its 960 × 640 canvas (scaled to fit the
+## Everything 2D in the padel game, drawn on a 960 × 640 canvas (scaled to fit the
 ## window, centred; bars and dark overlays reach the window's edges): the score bar (players, scores, the pot, the
 ## clock), the comic bubbles over the court, the players' name tags, the commentary ticker with its LIVE pill, the
 ## live or ghost badge, the flash and the slow-motion vignette, and the screens: menu, pickers, intro, lobby and the
@@ -205,7 +205,7 @@ func button_at(p: Vector2) -> String:
 	return ""
 
 
-## A point of this control in the reference game's canvas units.
+## A point of this control in the canvas's units.
 func to_canvas(p: Vector2) -> Vector2:
 	return (p - _o) / _s
 

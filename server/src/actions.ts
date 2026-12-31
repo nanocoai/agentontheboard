@@ -402,7 +402,7 @@ export class Actions {
         return { sections: ['matches'] };
       }
       case 'match_result': {
-        // the reference game's rule: the first report settles the match at once (pot, champion, owed review); a
+        // the first report settles the match at once (pot, champion, owed review); a
         // ghost match is played by the challenger alone. On top of it, a live match may be disputed (see dispute).
         const M = cfg.shop.matches;
         const c = S.get('SELECT * FROM challenges WHERE id = ?', String(r.match)) || refuse('not_found', 'There is no such match.');
@@ -421,7 +421,7 @@ export class Actions {
         let ghost = false;
         if (state === 'open') {
           // a ghost match: the challenger plays the opponent's ghost after a short wait, or at once when the opponent
-          // is away (neither active nor seen for away_minutes, as in the reference)
+          // is away (neither active nor seen for away_minutes)
           if (me !== a) refuse('invalid', 'Accept the challenge first.');
           const waited = now - ms(String(c.at)) >= M.ghost_after_minutes * MINUTE;
           const seen = o.seenAt(b, now);
@@ -469,7 +469,7 @@ export class Actions {
    * within challenge_expires_hours of the first report, means no result and no coins: the pot goes back, the result
    * and its feed line go, and no review is owed. A ghost match (the opponent did not play) cannot be disputed, and
    * neither can a match against the computer: each player may have played their own, and the first report settles
-   * it (the reference game's rule). */
+   * it. */
   private dispute(c: Record<string, unknown>, me: string, winner: string, mode: string | null, now: number): Done {
     const S = this.o.store, M = this.o.cfg.shop.matches, id = String(c.id);
     const settled = (): never => refuse('invalid', 'This match is already settled.');

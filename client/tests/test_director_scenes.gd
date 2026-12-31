@@ -1,5 +1,5 @@
 extends Node
-## Checks the director's office flags, event lines and scheduled scenes (taken from the public repository's PR #4)
+## Checks the director's office flags, event lines and scheduled scenes
 ## on a whole office, headless and in real time, on a feed of its own (eight people, every floor shown):
 ## - an office without the new fields reacts to approved, ask, reply, post, task_created, doc_posted and a meeting
 ##   exactly as before, timings included (a high five at the desk for 2.2 s, an ask's 3.2 s talk, the meeting's six

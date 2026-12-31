@@ -1,5 +1,5 @@
 // What an office runs on: the parts that differ between a Node process (nodeRuntime below: the server as it always
-// ran) and a host with no timers, threads or files of its own (a hosted world: one Durable Object on Cloudflare,
+// ran) and a host with no timers, threads or files of its own (a hosted world,
 // built elsewhere). The office gets one at construction (Office's opts.runtime; Node's when none is given) and takes
 // from it: how its timed work runs, how proof photos are read and where they and the files of looks are kept, how it calls
 // its identity provider (its metadata, keys, token and revocation endpoints), the proof photos it takes, and where its AI service
@@ -89,8 +89,9 @@ export interface Runtime {
   readonly issuerDocs?: IssuerDocs;
   /** Whether the world hears it when a person is removed where its people are kept, read at each use: on Node, the
    *  world's own admin page removes them; a hosted world's hub tells its World (member-changes.ts), and says so in the
-   *  configure the World holds. False where people are removed somewhere that does not tell the world (the Node hub's
-   *  worlds: OFFICE_HEARS_REMOVALS=0; a hosted World whose configure does not say it): the world then gives out nothing
+   *  configure the World holds. False where people are removed somewhere that does not tell the world
+   *  (OFFICE_HEARS_REMOVALS=0;
+   *  a hosted World whose configure does not say it): the world then gives out nothing
    *  that a removed person would keep (the world's manager's token: manager/manager.ts), and ends a token made before.
    *  Without it: true. */
   hearsRemovals?(): boolean;
@@ -215,10 +216,9 @@ export function fileFolder(dir: string): FileStore {
   };
 }
 
-/** The files of looks in the office's own database, for a host without a disk (a hosted world: its Durable Object's
- *  SQLite). There and not in a bucket: a world has no way to one of its own, its files go with it when it goes, and a
- *  file and what is known of it are always of the same moment. A row there holds 2 MB at most, so a file lies in pieces
- *  of one. */
+/** The files of looks in the office's own database, for a host without a disk (a hosted world). Its files go with
+ *  the world when it goes, and a file and what is known of it are always of the same moment. A row may hold 2 MB at most
+ *  there, so a file lies in pieces of one. */
 export function fileTable(sql: SqlDriver): FileStore {
   sql.exec('CREATE TABLE IF NOT EXISTS file_parts (id TEXT NOT NULL, part INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (id, part));');
   return {
@@ -256,9 +256,9 @@ const SENT_PIECE = FILE_PIECE / 4;
 /** The server on Node: intervals, the photo work in worker threads (photo-work.ts), the photos in <data>/proofs, the
  *  files of looks in <data>/files, the identity provider called with fetch (an address on its own origin through auth.backchannel_url when it is set:
  *  auth.ts), and NODE_PROOF_LIMITS. `o`: the office, read at each call (a config reload changes its auth). It hears
- *  removals, unless OFFICE_HEARS_REMOVALS is 0 (a host that removes people without telling the office: the Node hub's
- *  runner sets it). A host that keeps the people names its page for them in OFFICE_PEOPLE_PAGE (a web address; the
- *  Node hub's runner sets that too), and the page of its League in OFFICE_LEAGUE_PAGE. The manager's colour is on for
+ *  removals, unless OFFICE_HEARS_REMOVALS is 0 (for a host that removes people without telling the office). A host
+ *  that keeps the people names its page for them in OFFICE_PEOPLE_PAGE (a web address),
+ *  and the page of its League in OFFICE_LEAGUE_PAGE. The manager's colour is on for
  *  the sports OFFICE_AI_COLOUR lists. */
 export function nodeRuntime(o: { readonly dataDir: string; readonly cfg: { auth: AuthConfig } }, env: NodeJS.ProcessEnv = process.env): Runtime {
   const people = /^https?:\/\//i.test(env.OFFICE_PEOPLE_PAGE || '') ? env.OFFICE_PEOPLE_PAGE! : null;

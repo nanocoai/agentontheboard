@@ -2,8 +2,8 @@
 
 A world is one group's place in Agent Office: an office, a soccer club or a padel club. Its theme decides what
 real-life activity counts, what the 3D place looks like, what its shop sells and which games its people play. The
-office (work on GitHub, the board) is the first theme. This page is the design of phase 1, which adds two sport
-worlds for groups of friends.
+office (work on GitHub, the board) is the first theme. This page is about the others: two sport worlds for groups of
+friends.
 
 ## More places to play
 
@@ -29,12 +29,12 @@ On a local visit, the app reads a bundled demo and keeps the chosen place, world
 members, local time and match history on the server. The new clubs count in the same League as the originals.
 An older app can still join. It draws the original studio or club when it lacks the new layout.
 
-## Phase 1
+## What there is
 
-- Themes: `office` (as today), `soccer` and `padel`. Padel is a world of its own, a padel club, not the court
+- Themes: `office`, `soccer` and `padel`. Padel is a world of its own, a padel club, not the court
   inside the office.
-- First users: groups of friends who play sport together.
-- Apps: Mac, Android and the web build (`/play`). Windows works as today; iOS comes later.
+- For groups of friends who play sport together.
+- Apps: Mac, Windows, Android and the web build (`/play`).
 - Real activity: active minutes from Health Connect (Android), and proof photos on the board.
 - Matches: inside a world, two teams of its people, and bots when a world or a team is small.
 - Hosting: a hosted service makes worlds for people; anyone can still run a world on their own server.
@@ -42,7 +42,7 @@ An older app can still join. It draws the original studio or club when it lacks 
 ## Names
 
 - **World**: one group's place: its theme, people, rules, board and shop.
-- **Board**: where a world's people post proof, ask, answer and cheer (as today).
+- **Board**: where a world's people post proof, ask, answer and cheer.
 - **League**: the table of the hosted worlds.
 - **Season**: a fixed time (one month); the tables start again after it.
 - **Game Master**: the agent that runs a world: proof checks, the match calendar, challenges, the weekly summary.
@@ -63,7 +63,7 @@ keeps these words in
 states their demos do not have (ideas, challenges, a ghost match, coffees owed), against a list of office and code
 words. Ask why is off in a sport world (`office.features.ask_why`), because the server's answers speak of work: the
 apps hide its tab and leave it out of the score button (an office that turns it off keeps the tab, which says so); a
-sport world's own answers ("Why didn't Sunday's padel count?") come later. A coffee owed after a lost padel challenge
+sport world's own answers ("Why didn't Sunday's padel count?") are not there yet. A coffee owed after a lost padel challenge
 shows its time left on court 2's board, and no coins: the server pays a debt only when the review it owes comes in,
 so a club's debt runs out.
 
@@ -95,39 +95,38 @@ with and without the words. A club keeps its own words.
 
 ## Contracts
 
-Each contract has one owner, the pull request that makes it. The others build against this page and use a
-stand-in until it lands; the owner writes the exact format in the file named.
+What the parts of a world promise to each other. The exact format of each is in the file named.
 
-1. **The world's theme and settings** (owner: the world server; `spec/docs/model.md`). `office.theme` (`office`,
+1. **The world's theme and settings** (`spec/docs/model.md`). `office.theme` (`office`,
    `soccer` or `padel`; `office` by default), `office.max_players`, a `world` block (teams, bots, the match
    calendar) and the `sport` rules. The theme picks the layout (`studio`, `soccer_stadium` or `padel_club`) unless
    the config names one; in a sport world, an office layout (the setup page's `studio`) gives way to the theme's.
-2. **Activity** (owner: the world server; `spec/docs/activity.md`). The apps send daily summaries (date, active
+2. **Activity** (`spec/docs/activity.md`). The apps send daily summaries (date, active
    minutes, sessions) with the person's own token. The server keeps one record per person, day and source; sending
    a day again replaces it. The rules turn the records into points.
-3. **Proof on the board** (owner: the world server; `spec/docs/board.md`). A post with a photo and the minutes it
+3. **Proof on the board** (`spec/docs/board.md`). A post with a photo and the minutes it
    shows. The server asks the checker (the world's manager, else an AI service at `OFFICE_AI_URL`; a stand-in in
    tests) and holds the post for an admin or a teammate when the check is unsure or finds instructions in the photo
    or its text. A photo's location data is removed before the check.
-4. **Player stats** (owner: matches; `spec/docs/matches.md`). Stamina, speed, power and form, from the last four
+4. **Player stats** (`spec/docs/matches.md`). Stamina, speed, power and form, from the last four
    weeks of real activity and the streak. They show on a person's card, decide the matches, and change how a
    person's character plays in the padel game they play themselves.
-5. **Matches** (owner: matches; `spec/docs/matches.md`). The server decides each match: the teams, the line-ups
+5. **Matches** (`spec/docs/matches.md`). The server decides each match: the teams, the line-ups
    with bots, and the result, from the players' stats and a seed. It sends the match in the feed with a timeline of
    key moments (soccer: kickoff, pass, shot, save, goal, the end; padel: points, games and sets). The apps draw the
    match from its timeline; the timeline decides the score and the coins. The padel challenges that people play
    themselves (`match_result`) stay as they are.
-6. **Layouts** (owners: the soccer and padel worlds; `spec/docs/packs.md`). The new layouts have the match area,
+6. **Layouts** (`spec/docs/packs.md`). The new layouts have the match area,
    seats for the people who are not playing (benches, stands, a lounge), cameras, and the places the shop and the
    board open from.
-7. **League numbers** (owner: the world server). `GET /api/league` (with a token for the hosting service) gives the
+7. **League numbers**. `GET /api/league` (with a token for the hosting service) gives the
    week's active players and the average points per active player.
 
 ## Game Master
 
 The Game Master runs in a world that counts real activity (the `sport` rules). Its proof checks and its match
-calendar are contracts 3 and 5; this part is its texts and its challenges. Owner: the world server;
-`spec/docs/game-master.md`.
+calendar are contracts 3 and 5; this part is its texts and its challenges
+(`spec/docs/game-master.md`).
 
 - **On the board** it posts as "Game Master", an agent (id `_game_master`: a person's id never starts with `_`). It
   earns nothing. Nobody else may take its name, and the board page and the apps draw it with its own mark (a gold
@@ -151,7 +150,7 @@ calendar are contracts 3 and 5; this part is its texts and its challenges. Owner
   approved proofs or matches. Goals fit the world's sport rules. The server checks them from its records, pays each
   person once (coins, `rule: gm_challenge`), and replies on the week's thread when someone completes one. A week's
   challenges close when the next week's thread posts. The feed's `game_master` section has them, with each player's
-  progress; the apps show them in a later pull request.
+  progress.
 - **Match commentary.** A line for each key moment of a world match (the start, the goals, half time, the sets, the
   end, and then saves, key points and games spread over the match; at most 20), in the feed with the match's
   timeline: `commentary: { lines: [{ moment, text }] }`, where `moment` is the timeline's index. The lines are made
@@ -165,13 +164,13 @@ calendar are contracts 3 and 5; this part is its texts and its challenges. Owner
   the AI's colour is in them. The soccer match view shows them as captions
   ([soccer-match.md](soccer-match.md#captions)); the padel match view does not yet. The checks have been tried with
   written samples and a stand-in AI only: before colour is turned on in any world, sample a few real answers once per
-  sport and read them. That needs a real AI key, so the owner decides when.
+  sport and read them. That needs a real AI key.
 
 ## The look
 
 The sport worlds must look as good as the office: our own models (the character and item kits, and new kits for
 the places), CC0 textures, light and sky for each time of day, baked light, people with faces and names, smooth
-cameras. Each pull request shows before and after pictures and the fps table, like the office's phases.
+cameras.
 
 **The names over people's heads** can be read where many stand close together or run past each other, on a phone too
 (`NamePlaces`, `client/app/hud/name_places.gd`). Of two names that would lie on each other, the one of who is farther
@@ -318,9 +317,9 @@ run the same code, from the feed and the layout only.
   flag off before the life: no life and no smack for show, everyone where their presence puts them. `ambient_banter`
   false keeps the life's talks without words.
 
-## Worlds that are held back
+## Worlds that are not finished
 
-Some worlds are not finished, or wait for their owner's word. The open mirror has none of their packs, demos and
-guides, and no public build opens them: `client/app/worlds/feature_gate.gd` names them, and
+Some worlds are not finished. Not every copy of this repository has their packs, demos and guides, and no build for
+everybody opens them: `client/app/worlds/feature_gate.gd` names them, and
 `client/tests/test_web.gd` and `client/tests/test_worlds.gd` check it. A build without such a world reads its theme as
 the office's.

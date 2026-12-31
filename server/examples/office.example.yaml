@@ -59,8 +59,7 @@ sources:
       org: example-org
       fix_label: customer-fix
 
-  # Connector plugins (folders under src/connectors/) add more source types, such as a board hub; each one's
-  # README has its options.
+  # A connector of your own (a folder under src/connectors/) adds a source type: docs/connectors.md.
 
   # A webhook: any tool posts signed event batches to /v0/hooks/ci with the headers X-Office-Delivery (a unique
   # id), X-Office-Timestamp (Unix seconds) and X-Office-Signature: sha256=<HMAC-SHA256 of

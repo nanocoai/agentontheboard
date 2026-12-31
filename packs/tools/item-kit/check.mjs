@@ -24,7 +24,7 @@ export const AURA_FX = ['ring', 'sparkles', 'lightning', 'galaxy', 'hearts', 'co
 export const HIT = { debris: ['keys', 'feathers', 'crumbs', 'sparks', 'glass', 'water', 'bubbles'], sound: ['clack', 'squeak', 'crunch', 'boing', 'splat', 'clang', 'zap', 'thud'], grabs: ['keyboard'] };
 export const HEAD = { centre: [0, -0.25, 0], radius: 0.25 }; // the reference head under a hat's anchor
 export const DESK_PARTS = ['monitor', 'keyboard']; // standard parts of a desk that gear replaces or a desk set hides
-// Worlds (spec/docs/packs.md "Themes" and "Sport gear"): the themes phase 1 knows, a shirt's patterns, the client's
+// Worlds (spec/docs/packs.md "Themes" and "Sport gear"): the themes there are, a shirt's patterns, the client's
 // celebrations
 export const THEMES = ['office', 'soccer', 'padel'];
 export const SHIRT_PATTERNS = ['plain', 'stripes', 'hoops', 'sash', 'halves'];

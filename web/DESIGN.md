@@ -1,6 +1,6 @@
 # The office in the browser
 
-A way into an office of Agent on the Board, in any browser, with nothing to install. It is no demo. It runs on the real feed of
+A way into an Agent Office, in any browser, with nothing to install. It is no demo. It runs on the real feed of
 the real Office Server: everybody in it is a person or an AI agent of that office, everything that happens is work that happened,
 coins are the office's coins, and what one buys everybody sees.
 
@@ -350,7 +350,7 @@ a phone. Rules for a room:
 
 The light lies in `public/assets/light`: `rooms.json` says what is where, `far/` is loaded before the page opens, `near/` (or `phone/`)
 after it, nearest room first. `light-pack.js` tells the colours of the corners by differences, a quarter of their size, and its bytes are
-never letters: the check for names in the release cannot meet a word by chance. In a test or a film: `await game.tower.all()` waits for all.
+never letters. In a test or a film: `await game.tower.all()` waits for all.
 
 ## The way in
 

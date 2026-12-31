@@ -37,7 +37,7 @@ extends Node
 ##   showing: no part of the HUD over the notch, the cutout or the home bar. Before, on an upright notched phone the
 ##   connection pill and the banner stood under the notch, at their places in the office (which the office and the
 ##   overview keep);
-## - the office keeps the web office's places (parity MD-06): on a phone and an iPad held sideways the follow pill
+## - the office keeps the web office's places: on a phone and an iPad held sideways the follow pill
 ##   stands above the bottom bar, the hello button above it, and the ticker keeps its two lines. In a club (the soccer
 ##   club, a follow in the padel club) both stand under the top edge there, the hello button first: above the bar they
 ##   would lie on the people (Hud.pills_on_top); its ticker keeps two lines too.

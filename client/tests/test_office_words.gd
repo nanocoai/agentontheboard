@@ -28,7 +28,7 @@ extends Node
 ##   before its note (24 wide letters too), the same size on both cards, and its rule lines stay inside the game; the
 ##   padel menu's way back keeps its 14 px with the longest place (and 24 wide letters), inside its button.
 ## - The clubs and the school (their demos with the same words in their themes): every text of theirs is as before.
-##   The school's demo is not in the open mirror (the kids' gate: docs/worlds.md): there the school is skipped.
+##   Without the school's demo (docs/worlds.md, "Worlds that are not finished") the school is skipped.
 ## A scene, not a --script run (the app's autoloads). After an import:
 ##   Godot --headless --path client res://tests/test_office_words.tscn      (TEST_VERBOSE=1 prints every check)
 
@@ -816,7 +816,7 @@ func _worlds() -> void:
 	for kind: String in WORLD_DEMOS:
 		if not FileAccess.file_exists(String(WORLD_DEMOS[kind])):
 			_check(kind == "school", "the %s demo is here (%s)" % [kind, WORLD_DEMOS[kind]])
-			continue   # the open mirror has no school
+			continue   # not every copy has the class
 		var snap: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(String(WORLD_DEMOS[kind])))
 		Feed.apply_snapshot(snap.duplicate(true))
 		var before := _world_texts(keys)

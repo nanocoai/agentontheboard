@@ -93,7 +93,7 @@ function whistle(tr, d, at = 0, vol = 0.0134) {
 const SOUNDS = {
   // the sound switch turned on (the web's 🔊)
   open: (t) => beep(t, 660, 0.1),
-  // a purchase and anything that went through (office3d.js buy: 880 then 1174 Hz)
+  // a purchase and anything that went through (880 then 1174 Hz)
   ok: (t) => { beep(t, 880, 0.08, 'triangle', 0.04); beep(t, 1174, 0.14, 'triangle', 0.04, 0.09); },
   // a loss (reward with a negative value)
   no: (t) => beep(t, 180, 0.2, 'sawtooth', 0.03),
@@ -134,7 +134,7 @@ const SOUNDS = {
   // the smack's wind-up (smackPre: sfxNoise(0.2, 400, 2600, 0.05 + 0.01 * heavy, 0, 1.4)), made for weight 1; the
   // app plays it louder for heavier smackers. Last in the list: the seeded random numbers above stay the same.
   whoosh: (t) => noise(t, 0.2, 400, 2600, 0.06, 0, 1.4),
-  // the padel game's own (one tone each, as the reference game's: f0 → f1 over d, its volume × 0.4 so the six sit
+  // the padel game's own (one tone each: f0 → f1 over d, its volume × 0.4 so the six sit
   // with the office's sounds); after the noise sounds, so those stay the same
   pd_hit: (t) => tone(t, 320, 160, 0.1, 'sine', 0.12 * 0.4),
   pd_smash: (t) => tone(t, 200, 50, 0.25, 'square', 0.22 * 0.4),

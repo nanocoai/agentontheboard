@@ -40,7 +40,7 @@ test('a fast, real answer by the person asked pays them; others, short or late a
   assert.equal(fast.length, 1);
   assert.equal(JSON.parse(String(fast[0].targets))[0], 'alice', 'the asker');
 
-  // as in the reference game, the first answer is the one that counts: someone who was not asked answered first
+  // the first answer is the one that counts: someone who was not asked answered first
   const t3 = await b.post(as('alice'), { title: 'Who has the keys to the server room?', ask: ['bob'] });
   clock.add(2 * MIN);
   await b.reply(as('carol'), t3.id, { body: 'The facilities team has them, in the cabinet by the door.' });

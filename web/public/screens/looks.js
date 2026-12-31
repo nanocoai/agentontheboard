@@ -22,7 +22,7 @@ export function choose(look, settings) { settings.building = look; const to = at
 export const WORDS = {
   tower: {
     view: 'The Tower: a 3D office. Walk with W, A, S and D; press Tab for the buttons.', other: 'The office without the tower',
-    icon: 'tower', all: 'The whole tower', seeAll: 'See the whole tower', from: 'From outside: tap a room to fly in', about: 'a tower of Agent on the Board', shop: 'Market',
+    icon: 'tower', all: 'The whole tower', seeAll: 'See the whole tower', from: 'From outside: tap a room to fly in', about: 'a tower of Agent Office', shop: 'Market',
     score: 'My score', scored: 'score', flight: 'Flight', button: 'The red button', patches: 'See our flights', points: 'And every point is a litre for the next flight.', tank: 'for the tank', fills: 'Then finished work fills the tank by itself',
     flies: 'the tower flies', can: 'The tower can fly', crew: 'The tower', wall: ' Its patch will hang here, and on the wall in the lobby.',
     space: ['Fly home', 'You are up there. The tower goes home by itself when the time is over.', 'Then we fly home.'], join: ['Fly after them', 'The others are up there already. There is still time to join them.', 'You can still join them.'],
@@ -32,7 +32,7 @@ export const WORDS = {
   },
   house: {
     view: 'The office: a 3D house with a floor for every team. Walk with W, A, S and D; press Tab for the buttons.', other: 'The office in its first look',
-    icon: 'house', all: 'The whole house', seeAll: 'See the whole house', from: 'From outside: tap a floor to go in', about: 'an office of Agent on the Board', shop: 'Shop',
+    icon: 'house', all: 'The whole house', seeAll: 'See the whole house', from: 'From outside: tap a floor to go in', about: 'made with Agent Office', shop: 'Shop',
     score: 'Score', scored: 'score', flight: 'Builds', button: 'Build', patches: 'See our builds', points: 'And every point is a point for the next floor.', tank: 'for the next floor', fills: 'Then finished work fills the bar by itself',
     crew: 'The office',
     grows: 'The house grows with everybody who comes', more: 'more hands for the next one', wakes: 'Whoever opens the office wakes up.', here: 'In the office right now', know: 'You know your way around now.', roof: 'A garden, and a wide view',
