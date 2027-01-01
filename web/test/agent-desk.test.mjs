@@ -12,7 +12,7 @@ const web = new URL('../public/', import.meta.url), THREE = { three: 'build/thre
 const pen = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? t => ({ width: 9 * String(t).length }) : () => ({ addColorStop() {} }), set: (o, k, v) => { o[k] = v; return true } })
 const free = paper('house'), make = document.createElement; document.createElement = t => Object.assign(make(t), { width: 0, height: 0, getContext: () => pen }); document.fonts = { ready: Promise.resolve() }; after(() => free())
 globalThis.location = new URL('http://office.test/house/'); globalThis.innerWidth = 1440; globalThis.innerHeight = 900; let less = false; globalThis.matchMedia = () => ({ matches: less, addEventListener() {} })
-const T = await import('three/webgpu'), { Theirs, forDesk, mates, whom } = await import('../public/screens/for-agent.js'), { Goods, deed, sheet } = await import('../public/screens/item.js'), { Market, Ware } = await import('../public/screens/shop.js'), { Folk } = await import('../public/screens/people.js'), { Person } = await import('../public/screens/person.js'), { speak } = await import('../public/screens/words.js'), { thanks } = await import('../public/office/thanks.js')
+const T = await import('three/webgpu'), { Theirs, forDesk, mates, whom } = await import('../public/screens/for-agent.js'), { whose } = await import('../public/screens/words.js'), { Goods, deed, sheet } = await import('../public/screens/item.js'), { Market, Ware } = await import('../public/screens/shop.js'), { Folk } = await import('../public/screens/people.js'), { Person } = await import('../public/screens/person.js'), { speak } = await import('../public/screens/words.js'), { thanks } = await import('../public/office/thanks.js')
 const { Desk } = await import('../public/office/desk.js'), { Director } = await import('../public/office/director.js'), { AtDesk } = await import('../public/house/at-desk.js'), { DESKS, RISE, planOf } = await import('../public/house/plan.js'), { Crew } = await import('../public/house/staff.js'); speak('en')
 
 // the catalogue as the office has it: every thing with its slot and price
@@ -73,6 +73,15 @@ test('the shop for an agent: its name, only things for a desk, and what is there
   // its own page is about the same agent
   m.now = 'racing-chair'; press(all(m.foot(), 'button.tray-look')[0]); assert.deepEqual(did.at(-1), ['show', 'ware', { id: 'racing-chair', who: 'beep' }]); const page = new Ware(s, did.at(-1)[2]); assert.equal(page.mate, 'beep'); assert.match(says(page.draw()), /Its chair.*Buy for Beep 160/); assert.doesNotMatch(says(page.draw()), /Try it on|\byour\b/i)
   assert.match(says(new Ware(s, { id: 'racing-chair' }).draw()), /Your chair.*Try it on/)
+})
+test('a name that ends in s', () => {
+  const { s } = office({}), { of } = s.folk; s.folk.of = id => id === 'beep' ? { ...of.call(s.folk, id), name: 'Team reviews' } : of.call(s.folk, id)
+  assert.equal(new Market(s, { tab: 'desk', who: 'beep' }).title, 'Team reviews\' desk'); assert.match(new Theirs(s, 'beep').noRoom(thing('globe')), /^Team reviews' desk is full/); assert.equal(whose('Beep'), 'Beep\'s')
+})
+test('who has many agents: the chosen one stands in the middle of the row, and after that the row is mine to move', () => {
+  const { s } = office({}), m = new Market(s, { tab: 'desk', who: 'beep' }); m.want = m.to = null; const box = (left, top, width, height) => ({ getBoundingClientRect: () => ({ left, top, width, height }) })
+  const row = { scrollLeft: 0, scrollTop: 0, ...box(0, 0, 386, 48), querySelector: () => box(700, 4, 200, 40) }, el = { querySelector: q => q === '.whom' ? row : null }
+  m.drawn(el); assert.deepEqual([row.scrollLeft, row.scrollTop], [607, 0]); row.scrollLeft = 20; m.drawn(el); assert.equal(row.scrollLeft, 20); m.who = null; m.drawn(el); assert.equal(row.scrollLeft, 627, 'another one: once more')
 })
 test('one comes from the card of one\'s own agent, and of no other', () => {
   const card = (id, o) => { const { s, did } = office(o), p = new Person(s, { id }), l = all(p.deeds(p.p, {}), 'button.deed'), b = l.find(e => says(e) === 'Build its desk'); return { b, did } }, { b, did } = card('beep'); press(b); assert.deepEqual(did, [['show', 'market', { tab: 'desk', who: 'beep' }]])

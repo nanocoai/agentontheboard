@@ -20,6 +20,8 @@ export const list = (l, and = 'and') => l.length < 2 ? l.join('') : `${l.slice(0
 // a sentence ends with one mark, never with two
 export const full = s => /[.!?…。！？]\s*$/.test(s) ? s : `${s}.`
 export const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s
+// Beep's desk, Team reviews' desk
+export const whose = name => `${name}'${/s$/i.test(name) ? '' : 's'}`
 // an error in words for people: what the office (or the line to it) said, never what the browser or the program calls it
 export const said = (e, other = 'That did not work. Try again in a moment.') => { if (typeof e?.status === 'number' && e.message) return e.message; if (e) console.error(e); return other }
 

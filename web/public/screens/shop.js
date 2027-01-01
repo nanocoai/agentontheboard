@@ -11,7 +11,7 @@ import { inHouse, words } from './looks.js'
 import { burst, coin, price, roll } from './money.js'
 import { Panel } from './panel.js'
 import { shelves, tops, where } from './shelves.js'
-import { cap, count, list, long, num, placed, wearable, when, DAY } from './words.js'
+import { cap, count, list, long, num, placed, wearable, when, whose, DAY } from './words.js'
 const SHOP = { hat: 'hats', back: 'wings', aura: 'wings', neck: 'wings', shirt: 'wings', hands: 'wings', feet: 'wings', pet: 'petshop', smack: 'smackbar', racket: 'smackbar' }
 const MANY = 40 // from so many things on one may want to search
 // what one takes off to put on a whole set
@@ -19,7 +19,7 @@ const NOTHING = { hat: null, back: null, aura: null }
 export class Market extends Panel {
   sign = 'market'; wide = true; tab = 'wear'; find = ''; only = ''; finds = false
   constructor(s, data = {}) { super(s); this.data = data; this.again(data) }
-  get key() { return 'market' } get title() { return this.mate ? `${this.goods.name}'s desk` : words().shop } get shop() { return this.link.feed.shop ?? {} } focus() { return null }
+  get key() { return 'market' } get title() { return this.mate ? `${whose(this.goods.name)} desk` : words().shop } get shop() { return this.link.feed.shop ?? {} } focus() { return null }
   // whoever comes for one shelf stands before it: shop (a shop of the Tower), or tab (things, cards, upgrades, rooms). who: an agent of mine whose desk I build
   again({ shop, tab, card, upgrade, who = null } = {}) { this.who = who; if (shop === 'workshop' || upgrade) tab = 'upgrades'; if (shop === 'gallery' || card) tab = 'cards'; const at = where(shop, tab); if (at) this.tab = at.tab; this.want = card ?? upgrade ?? null; this.to = this.want ? null : at?.shelf ?? null }
   open() {
@@ -62,7 +62,11 @@ export class Market extends Panel {
   }
   // somebody (the shelf in the shop, or this list) chose a thing: both show the same one
   chosen(i) { const t = i && this.sells && tops(this.link.feed).find(t => t.id !== 'office' && t.l.some(q => q.l.some(o => o.id === i.id))); if (t) { this.tab = t.id; this.want = i.id; this.only = this.find = '' } }
-  drawn(el) { if (this.want) { const e = el.querySelector(`[data-id="${CSS.escape(this.want)}"]`); if (e) { this.want = null; e.scrollIntoView({ block: 'center' }) } } if (this.to) { const e = el.querySelector(`[data-shelf="${CSS.escape(this.to)}"]`); if (e) { this.to = null; if (e.previousElementSibling) e.scrollIntoView({ block: 'start' }) } } }
+  drawn(el) {
+    // who has many agents finds the one that it is for in the middle of the row
+    const { mate } = this, row = el.querySelector('.whom'), on = row?.querySelector('.on'); if (on && this.asked !== mate) { this.asked = mate; const a = row.getBoundingClientRect(), b = on.getBoundingClientRect(); row.scrollLeft += b.left - a.left - (a.width - b.width) / 2; row.scrollTop += b.top - a.top - (a.height - b.height) / 2 }
+    if (this.want) { const e = el.querySelector(`[data-id="${CSS.escape(this.want)}"]`); if (e) { this.want = null; e.scrollIntoView({ block: 'center' }) } } if (this.to) { const e = el.querySelector(`[data-shelf="${CSS.escape(this.to)}"]`); if (e) { this.to = null; if (e.previousElementSibling) e.scrollIntoView({ block: 'start' }) } }
+  }
   turned() { this.now = this.set = null; this.find = this.only = ''; this.wears() }
   // ---- things
   things(l) {

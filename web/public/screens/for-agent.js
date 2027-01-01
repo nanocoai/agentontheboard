@@ -9,7 +9,7 @@ import { face } from './face.js'
 import { Goods, shakes } from './item.js'
 import { burst, price } from './money.js'
 import { room, stand } from './sums.js'
-import { count, placed, wearable } from './words.js'
+import { count, placed, wearable, whose } from './words.js'
 const PAUSE = 700 // after something was done its button is another one: a double click must not press that too
 export const forDesk = i => ['desk', 'floor', 'deskset', 'chair'].includes(i?.slot)
 export const mates = link => !link.can('give') ? [] : link.feed.people.filter(p => p.kind === 'agent' && p.owner === link.me && p.shown !== false)
@@ -23,7 +23,7 @@ export class Theirs extends Goods {
   free(i) { const [have, most] = room(this.shop, this.who)[i.slot] ?? [0, 1]; return most === undefined || have < most }
   // (the office takes no coins for a thing that has no place there)
   full(i, st = this.stand(i)) { return !st.on && placed(i) && !this.free(i) }
-  noRoom(i) { return i.slot === 'desk' ? `${this.name}'s desk is full. Take something back first.` : `No more room beside ${this.name}'s desk. Take something back first.` }
+  noRoom(i) { return i.slot === 'desk' ? `${whose(this.name)} desk is full. Take something back first.` : `No more room beside ${whose(this.name)} desk. Take something back first.` }
   /** type: buy, give, back, show, hide, wear, unwear. from: where the coins and the sparks start */
   async does(type, i, button, { from = button, no } = {}) {
     const { s, who } = this; if (performance.now() < this.done) return { ok: false }; if (type === 'buy') s.hud.from(from); const r = await s.ask_(`item ${i.id}`, button, () => s.office.forAgent(type, i, who), { no }); if (!r.ok) return r; this.done = performance.now() + PAUSE
