@@ -7,6 +7,7 @@ import type { IdentityMap } from '../identity.ts';
 import type { LedgerEntry, StoredEvent, WaitRecord } from '../types.ts';
 import { DAY, HOUR, iso, ms, localDate, weeklyBoundaries, weekKey, clockMs, clockCrossing, type WaitClock } from '../time.ts';
 import { nameIn, wordsIn } from '../one-line.ts';
+import { given } from '../agent-desks.ts';
 
 export interface PenaltyStep { k: number; at: number; points: number }
 /** Why a rule does not pay an event, as a code (the words are in `why`). */
@@ -45,6 +46,8 @@ export class RulesEngine {
     const O = this.cfg.opening;
     if (!O) return changed;
     const at = iso(ms(O.at));
+    // what somebody has given to an agent of theirs since (agent-desks.ts) does not come a second time
+    const away = new Set(given(this.store).map((g) => `${g.payer} ${g.item}`)), here = (p: string, item: string): boolean => !away.has(`${p} ${item}`);
     for (const [p, b] of Object.entries(O.balances)) {
       const pen = b.penalties ?? Math.max(0, (b.earned ?? b.xp ?? 0) - (b.xp ?? b.earned ?? 0));
       const earned = b.earned ?? (b.xp ?? 0) + pen;
@@ -54,13 +57,14 @@ export class RulesEngine {
       if (b.gifts) put({ id: `opening:gifts:${p}`, person: p, at, rule: 'opening', kind: 'gift', xp: 0, coins: b.gifts, text: 'Carried over: gifts before', group_key: null });
       if (b.spent) put({ id: `opening:spent:${p}`, person: p, at, rule: 'opening', kind: 'spend', xp: 0, coins: -b.spent, text: 'Carried over: coins spent before (not on items)', group_key: null });
       for (const item of b.owned || []) {
+        if (!here(p, item)) continue;
         const paid = b.paid?.[item] ?? this.cfg.shop.items.find((x) => x.id === item)?.price ?? this.cfg.shop.collectibles.cards.find((c) => c.id === item)?.price ?? 0;
         const card = this.cfg.shop.collectibles.cards.some((c) => c.id === item);
         const r = this.store.run('INSERT OR IGNORE INTO inventory (person, item, at, paid, via) VALUES (?,?,?,?,?)', p, item, at, paid, card ? 'opening-collectible' : 'opening');
         if (Number(r.changes)) changed.add(p);
       }
-      for (const [slot, item] of Object.entries(b.worn || {})) this.store.run('INSERT OR IGNORE INTO worn (person, slot, item) VALUES (?,?,?)', p, slot, item);
-      (b.shown || []).forEach((item, i) => this.store.run('INSERT OR IGNORE INTO shown (person, item, pos) VALUES (?,?,?)', p, item, i));
+      for (const [slot, item] of Object.entries(b.worn || {})) if (here(p, item)) this.store.run('INSERT OR IGNORE INTO worn (person, slot, item) VALUES (?,?,?)', p, slot, item);
+      (b.shown || []).forEach((item, i) => here(p, item) && this.store.run('INSERT OR IGNORE INTO shown (person, item, pos) VALUES (?,?,?)', p, item, i));
     }
     return changed;
   }

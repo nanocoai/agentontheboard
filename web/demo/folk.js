@@ -107,6 +107,7 @@ export const ASKS = [
 // what Ben asks first of all, and who asks it when the visitor comes for the one who writes Blood (?blood): then Ben comes later, like the others
 export const BEN = { from: 'ben', title: 'Can I merge this today?', text: 'It is two lines. And then a few other things. The tests pass, most of them.', yes: ['merged', 'ben', 'Two lines, reviewed'], no: null }
 export const NEWS = [
+  { id: 'n4', days: 0.2, kind: 'new', title: 'Build your agent\'s desk', body: 'A duck, a lava lamp, a throne. It only asked for more tokens.' },
   { id: 'n3', days: 1, kind: 'new', title: 'The market has a pet meadow', body: 'Corgis, hamsters, turtles, a robot dog. And one dragon.', house: { title: 'The shop has outfits', body: 'A burger, a ghost, a king. Ben bought the dinosaur. No regrets.' } },
   { id: 'n2', days: 6, kind: 'fix', title: 'A faster lift', body: 'It no longer stops at the server room for no reason.', house: { title: 'New chairs on the roof', body: 'The sun is still the old one.' } },
   { id: 'n1', days: 20, kind: 'new', title: 'The tower is open', body: 'Every floor has a red button now.', house: { title: 'The office is open', body: 'There is a button called Build. Somebody will press it.' } }

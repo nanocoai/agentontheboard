@@ -55,6 +55,20 @@ test('it says no where an office says no, in the same words', async () => {
     await yes('hello', { person: 'mila', coins: 5 }); assert.equal(v.link.feed.scores.mila.coins, 105); await no('hello', { person: 'mila', coins: 5 }, 'invalid'); for (let i = 0; i < 5; i++) await yes('ask_why', { text: 'Why?' }); await no('ask_why', { text: 'Why?' }, 'rate_limited')
   } finally { v.link.end('gone') }
 })
+test('the visitor builds the desk of Beep, their agent: they pay, it stands there at once, and it comes back (server/test/agent-desks.test.ts has the same rules)', async () => {
+  const v = await visit({ calm: true }); try {
+    const no = async (type, more, code) => { const r = await v.act(type, more); assert.equal(r.ok, false, type); assert.equal(r.error.code, code, `${type}: ${r.error.message}`); return r.error.message }, yes = async (type, more) => { const r = await v.act(type, more); assert.equal(r.ok, true, `${type}: ${r.error?.message}`); return r }, has = id => v.link.feed.shop.inventory[id], beep = { for: 'beep' }
+    assert.ok(v.link.can('give')); const had = coins(v); await yes('buy', { item: 'lava-lamp', ...beep }); assert.equal(coins(v), had - 20, 'the visitor pays'); assert.deepEqual([has('beep').owned, has('beep').shown, has('you').owned.includes('lava-lamp')], [['lava-lamp'], ['lava-lamp'], false])
+    const e = v.heard.at(-1); assert.deepEqual([e.kind, e.actor, e.targets, e.text], ['purchase', 'you', ['beep'], 'You bought Lava lamp for Beep']); await no('buy', { item: 'lava-lamp', ...beep }, 'already_owned'); right(v.link.feed)
+    // one of mine goes there and back, and nothing is there twice
+    await yes('buy', { item: 'rubber-duck' }); await yes('show', { item: 'rubber-duck' }); const poor = coins(v); await yes('give', { item: 'rubber-duck', ...beep }); assert.ok(!has('you').owned.includes('rubber-duck') && !has('you').shown.includes('rubber-duck') && has('beep').shown.includes('rubber-duck')); await no('give', { item: 'rubber-duck', ...beep }, 'forbidden')
+    await yes('give', { item: 'rubber-duck', back: true, ...beep }); assert.ok(has('you').owned.includes('rubber-duck') && !has('beep').owned.includes('rubber-duck') && !has('beep').shown.includes('rubber-duck')); assert.equal(coins(v), poor, 'no coins move')
+    // three things on a small desk, and no coin for the fourth; with a big one there is room
+    await yes('give', { item: 'rubber-duck', ...beep }); await yes('buy', { item: 'pizza', ...beep }); const full = coins(v); assert.match(await no('buy', { item: 'bonsai', ...beep }, 'invalid'), /^Beep's desk is full/); assert.equal(coins(v), full); await yes('hide', { item: 'pizza', ...beep }); assert.ok(!has('beep').shown.includes('pizza')); await yes('show', { item: 'pizza', ...beep })
+    await yes('buy', { item: 'big-desk', ...beep }); assert.equal(has('beep').worn.deskset, 'big-desk', 'used at once'); await yes('buy', { item: 'bonsai', ...beep }); await yes('give', { item: 'big-desk', back: true, ...beep }); assert.deepEqual([has('beep').shown.length, has('beep').worn.deskset], [3, undefined], 'what has no room is put away'); assert.equal(has('beep').owned.length, 4)
+    await no('buy', { item: 'cap', ...beep }, 'invalid'); await no('give', { item: 'bonsai', back: true, for: 'you' }, 'invalid'); await no('buy', { item: 'globe', for: 'wrench' }, 'forbidden'); await no('buy', { item: 'globe', for: 'nobody' }, 'not_found'); await no('unwear', { slot: 'hat', ...beep }, 'invalid'); right(v.link.feed)
+  } finally { v.link.end('gone') }
+})
 test('the last coins for the espresso bar build it, and the team hears who gave them', async () => {
   const v = await visit({ calm: true }); try { const bar = () => v.link.feed.shop.upgrades.find(u => u.id === 'espresso-bar'), { goal, funded } = bar(); assert.equal(goal - funded, 20); assert.equal((await v.act('donate', { upgrade: 'espresso-bar', coins: 50 })).ok, true); assert.equal(bar().funded, goal); assert.equal(bar().done, true); assert.match(v.heard.at(-1).text, /^You gave 20 coins and unlocked Espresso bar for the office!$/) } finally { v.link.end('gone') }
 })

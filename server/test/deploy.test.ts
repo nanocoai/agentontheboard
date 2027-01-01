@@ -205,5 +205,5 @@ test('the image\'s download link (the done page and the invite page) is the proj
   const df = readFileSync(DOCKERFILE, 'utf8');
   const site = JSON.parse(readFileSync(join(REPO, 'site', 'site.config.json'), 'utf8')) as { site_url: string };
   assert.match(df, new RegExp(`^ENV [\\s\\S]*?OFFICE_DOWNLOAD_URL=${site.site_url.replace(/[.]/g, '\\.')}/#apps \\\\$`, 'm'));
-  assert.match(readFileSync(join(REPO, 'site', 'src', 'index.html'), 'utf8'), /<details [^>]*id="apps"/, 'the page answers that question');
+  assert.match(readFileSync(join(REPO, 'site', 'src', 'index.html'), 'utf8'), /<(?:details|p) (?:[^>]* )?id="apps"/, 'the page answers that question');
 });

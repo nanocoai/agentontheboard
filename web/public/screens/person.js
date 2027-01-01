@@ -3,6 +3,7 @@
 import { bdi, calm, h, icon, line, move } from './dom.js'
 import { doors, outside } from './doors.js'
 import { bust, face, hueOf, moodOf } from './face.js'
+import { mates } from './for-agent.js'
 import { coin, hourglass, ring } from './money.js'
 import { picture } from './item.js'
 import { inHouse, words } from './looks.js'
@@ -74,7 +75,7 @@ export class Person extends Panel {
   deeds(p, { hello }) {
     const { s, link, folk } = this, { office } = s, deed = (id, sign, name, go, more = {}) => h('button.deed', { key: id, class: more.class ?? '', onclick: go, 'aria-disabled': more.off ? 'true' : null, title: more.title }, h('span.dot', icon(sign)), h('span', name)); const design = name => mayDesign(link, p) && deed('design', 'brush', name, () => s.show('design', { id: p.id })); if (this.me) return [design('My look'), deed('desk', 'desk', 'To my desk', () => { office.go('desk'); if (s.phone) s.shut() }, { class: 'go' }), deed('score', 'score', 'My score', () => s.show('score')), stalls(link.feed).length > 0 && deed('market', 'market', 'Shop', () => s.show('market')), hasHomes(s) && deed('home', 'room', 'My room', () => MyRoom.open(s)), link.board && deed('board', 'board', 'Board', () => s.show('board'))]
     const late = (s.office.waits?.asked ?? []).filter(w => w.to?.some(t => folk.side(t) === folk.side(p.id)) && w.cost.late), can = !!link.me && (link.can('ask') || !!link.board)
-    return [design('Change the look'), deed('go', 'walk', 'Go there', () => { office.go({ person: p.id }); if (s.phone) s.shut() }, { class: 'go' }), hello && link.can('hello') && !folk.greeted(p) ? deed('hello', 'hello', 'Say hello', () => this.greet(), { class: this.saying ? 'on' : '' }) : office.wave && folk.sees(p) && deed('wave', 'hello', 'Wave', e => this.wave(p, e.currentTarget)), link.can('clap') && deed('clap', 'clap', 'Clap', e => this.clap(p, e.currentTarget)), hasHomes(s) && homeOf(s, p.id) && s.ui?.at !== p.id && deed('home', 'room', 'Visit the room', () => enter(s, p.id)), can && p.kind !== 'agent' && deed('ask', 'ask', 'Ask', () => s.show('ask', { to: [p.id] })),
+    return [design('Change the look'), stalls(link.feed).includes('things') && mates(link).some(a => a.id === p.id) && deed('build', 'desk', 'Build its desk', () => s.show('market', { tab: 'desk', who: p.id })), deed('go', 'walk', 'Go there', () => { office.go({ person: p.id }); if (s.phone) s.shut() }, { class: 'go' }), hello && link.can('hello') && !folk.greeted(p) ? deed('hello', 'hello', 'Say hello', () => this.greet(), { class: this.saying ? 'on' : '' }) : office.wave && folk.sees(p) && deed('wave', 'hello', 'Wave', e => this.wave(p, e.currentTarget)), link.can('clap') && deed('clap', 'clap', 'Clap', e => this.clap(p, e.currentTarget)), hasHomes(s) && homeOf(s, p.id) && s.ui?.at !== p.id && deed('home', 'room', 'Visit the room', () => enter(s, p.id)), can && p.kind !== 'agent' && deed('ask', 'ask', 'Ask', () => s.show('ask', { to: [p.id] })),
       link.has('smack') && late.length ? deed('smack', 'smack', 'Smack', () => { s.sound('smack'); office.smack(p.id) }, { class: 'bad', title: 'You have waited long enough' }) : null]
   }
   wave(p, el) { const { s } = this; s.sound('tap'); s.settings.do('hello'); s.office.wave(p.id); this.fling('hello', el, 1); this.says('Hello!') }

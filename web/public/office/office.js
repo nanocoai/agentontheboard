@@ -109,6 +109,8 @@ export class Office {
     for (const i of items) { const r = await this.act('wear', { item: i.id }); if (!r.ok) return r } for (const slot of off) await this.act('unwear', { slot }); this.stage.market?.bought?.(items[0], { ...Object.fromEntries(['hat', 'back', 'aura'].map(slot => [slot, null])), ...Object.fromEntries(items.map(i => [i.slot, i.id])) }); this.try(null); return { ok: true }
   }
   show(item, on = true) { return this.act(on ? 'show' : 'hide', { item: item.id ?? item }) }
+  /** For the desk of an agent of mine (screens/for-agent.js): buy, show, hide, wear, unwear, or give it a thing of mine; back: it is mine again */
+  async forAgent(what, item, who) { const back = what === 'back', r = await this.act(back ? 'give' : what, { ...(what === 'unwear' ? { slot: item.slot } : { item: item.id }), for: who, ...(back && { back }) }); if (r.ok && what === 'give') this.stage.director?.thanks(who, { ref: item.id, title: item.name }); return r }
   async donate(upgrade, coins) { const r = await this.act('donate', { upgrade: upgrade.id ?? upgrade, coins }); if (r.ok) this.tell('donated', { upgrade, coins }); return r }
   async card(card) { const r = await this.act('buy_collectible', { card: card.id ?? card }); if (r.ok) { this.tell('bought', card); this.stage.market?.bought?.(card) } return r }
   async hello(person, coins = 0) { const r = await this.act('hello', { person, ...(coins && { coins }) }); if (r.ok) this.wave(person); return r }

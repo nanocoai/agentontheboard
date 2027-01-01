@@ -70,11 +70,11 @@ export class Desks extends Desk {
   map(place) { return this.rooms.get(place.id)?.map ?? place.kind }
   chair(f, i) { return this.chairs.has(f * 16 + i) }
   under(p) { const { house, game } = this.stage, place = p.you ? house.byFloor[game.me.floor][0] : p.place, r = place && this.rooms.get(place.id); if (r) for (const s of r.seats) if (s && abs(s.seat.x - p.at.x) + abs(s.seat.z - p.at.z) < 0.4) return s }
-  // a card shows its own page, any other thing the page of the shop. What stands at somebody else's desk while I have one too: there is nothing to buy, so it is about them
+  // a card shows its own page, any other thing the page of the shop. What stands at somebody else's desk while I have one too: there is nothing to buy, so it is about them. And at my agent's desk: on its card one builds it
   tell(f, see) {
     const { house, items, link: { me, feed }, people: { staff } } = this.stage, raise = house.raised(f), mine = feed.shop?.inventory?.[me]?.owned ?? []; if (items.here) for (const s of this.rooms.get(house.byFloor[f][0].id)?.seats ?? []) if (s) for (const q of s.list) {
       const id = q.what, k = q.o.size ?? 1, z = items.size(q.name), h = z.h * k, at = q.R ? { x: q.R[0], y: q.R[1], z: q.R[2] } : q.o.at, more = { raise, wide: max(0.16, min(0.5, max(z.w, z.h) / 2 * k)), up: h, who: s.id }, c = q.e.card && feed.collectibles.cards.find(c => c.item === id), i = !c && this.catalog.get(id), p = staff?.by.get(s.id)
-      if (c) see('card', c.id, at, h / 2, c.name, more); else if (i && s.id !== me && p && mine.includes(id)) see('person', s.id, at, h / 2, p.soul.name, { ...more, p }); else if (i) see('item', id, at, h / 2, i.name, more)
+      if (c) see('card', c.id, at, h / 2, c.name, more); else if (i && s.id !== me && p && (mine.includes(id) || p.soul.owner === me)) see('person', s.id, at, h / 2, p.soul.name, { ...more, p }); else if (i) see('item', id, at, h / 2, i.name, more)
     }
   }
   // ---- in every picture
@@ -87,7 +87,7 @@ export class Desks extends Desk {
         const d0 = DESKS[i], cut = eye.before(V.set(d0.x, f * RISE + 0.8, d0.z), 1); if (cut) this.chairs.add(f * 16 + i); house.bare(f, i, cut ? ALL : s && (s.set ? big : small) ? s.bits : 0); if (!s || !big || cut) return; if (s.chair) this.chairs.add(f * 16 + i); BALL.center.copy(s.c); BALL.center.y += up; BALL.radius = 2.1; if (house.frustum && !house.frustum.intersectsSphere(BALL)) return; const d = BALL.center.distanceTo(c)
         // a desk that can stand up does so when its owner gets up, and comes down to whoever sits (where nobody looked it is there already)
         const { up: u } = s; if (u) { const w = s.id === this.stage.link.me ? people.mine : people.staff?.by.get(s.id), sits = !TABLE || !!w?.sits && !w.trip && w.floor === f && abs(s.seat.x - w.at.x) + abs(s.seat.z - w.at.z) < 0.4; u.to = sits ? DOWN : u.top; if (s.seen !== this.tick - 1) { u.x = u.to; u.set = false } const was = u.x; u.x += (u.to - u.x) * (1 - exp(-dt * 1.7)); if (abs(u.x - was) > 1e-5 || !u.set) { u.set = true; const by = u.x - u.top; s.lift.forEach((q, n) => { if (!q.R) { q.o.at.y = u.base[n] + by; return } q.R[1] = u.base[n] + by; if (q.S) q.S[1] = q.R[1] + 0.003 }); u.q.R[9] = u.x / u.top - 1 } }
-        s.seen = this.tick; for (const q of s.list) if (q.big || small) items.put(q, items.fine(d, q.r > 0.45 ? 1.9 : 1), d < 34, camera)
+        s.seen = this.tick; for (const q of s.list) if (q.big || small) { if (q.pop) this.pop(q, dt); items.put(q, items.fine(d, q.r > 0.45 ? 1.9 : 1), d < 34, camera) }
       })
     }
   }

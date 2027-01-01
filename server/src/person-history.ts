@@ -26,6 +26,7 @@ export const HISTORY: readonly HistoryColumn[] = [
   ...cols('activity_days', 'person'), ...cols('activity_best', 'person'), ...cols('activity_months', 'person'), ...cols('activity_deletes', 'person'),
   ...cols('proofs', 'person'), ...cols('proof_tries', 'person'), ...cols('asks', 'person'), ...cols('presence', 'person'),
   ...cols('inventory', 'person'), ...cols('worn', 'person'), ...cols('shown', 'person'),
+  ...cols('inventory', 'via', 'json'), // who paid for a thing on an agent's desk (agent-desks.ts)
   ...cols('homes', 'person from_p'), ...cols('home_stars', 'person home'), ...cols('looks', 'person by_person'), ...cols('files', 'person'),
   ...cols('oauth_families', 'person'), ...cols('agent_tokens', 'agent'),
   ...cols('board_threads', 'resolved_by'), ...cols('board_threads', 'ask', 'json'), ...cols('proofs', 'approved_by'),

@@ -17,6 +17,7 @@ import { Pad } from './pad.js'
 import { Toasts } from './toasts.js'
 import { Moments } from './moments.js'
 import { WaitCard } from './waits.js'
+import { mates } from './for-agent.js'
 import { ItemCard, itemPictures } from './item.js'
 import { People, Person, Places } from './person.js'
 import { Ask, Board, Thread, Threads } from './board.js'
@@ -58,7 +59,7 @@ export class Screens {
     this.el = h('div.scr#screens', { class: this.tv ? 'tv' : '', lang: 'en', dir: 'ltr' }); this.first = new P.FirstSteps(this); this.hud = new P.Hud(this); this.ended = new P.Ended(this); this.toasts = new P.Toasts(this); this.moments = new P.Moments(this); this.waitCard = new P.WaitCard(this); this.countdown = new P.Countdown(this); this.landing = new P.Landing(this); this.itemCard = new P.ItemCard(this); this.pad = new P.Pad(this)
     this.veil = h('div.veil', { hidden: true, onpointerdown: () => this.shut() }); this.fx = h('div.fx', { 'aria-hidden': 'true' })
     this.el.append(this.hud.el, this.itemCard.el, this.veil, this.sides = h('div.sides'), this.waitCard.el, this.countdown.el, this.toasts.el, this.moments.el, this.fx, this.ended.el, this.voice = h('p.vh', { role: 'status', 'aria-live': 'polite' })); this.colours(); this.el.classList.add('wait')
-    styled(this.styles).then(() => { this.el.classList.remove('wait'); this.draw(); this.hud.enter(); const room = this.ask.get('home'); if (room && homeOf(this, room)) enter(this, room) /* ?home=ada: somebody's room */ }); root.append(this.el)
+    styled(this.styles).then(() => { this.el.classList.remove('wait'); this.draw(); this.hud.enter(); const room = this.ask.get('home'), desk = this.ask.get('desk'); if (room && homeOf(this, room)) enter(this, room) /* ?home=ada: somebody's room */; else if (desk && mates(link).some(p => p.id === desk)) this.show('market', { tab: 'desk', who: desk }) /* ?desk=beep: I build the desk of an agent of mine */ }); root.append(this.el)
     // what we listen to
     this.ears = new Ears(this); this.offs = [link.on('feed', names => { this.folk.look(); if (names.has('office')) this.colours(); if (names.has('homes')) arrived(this); this.hud.news(names); this.soon() }), link.on('event', e => { this.toasts.happened(e); this.stack.at(-1)?.happened?.(e) }), link.on('state', () => this.soon()), office.waits?.on('change', () => { this.ears.look(); this.soon() }), office.on('near', n => { this.near = n; if (n?.kind === 'sit') this.first.did('desk'); this.soon() }), office.on('seated', on => { if (on) this.first.did('desk') }), office.on('menu', () => this.panel ? this.back() : this.show('settings', {}, { root: true })), this.settings.on(k => this.tune(k)), office.on('use', n => this.use(n)), office.on('toast', t => this.toasts.add(t.icon === 'hello' && t.who && office.wave ? { ...t, back: true, long: 11_000 } : t)), office.on('where', w => { if (w?.shop) this.first.did('shop'); this.soon() }), office.on('flight', () => this.soon()), office.on('build', () => this.show('flight', {}, { root: true })), office.on('trying', i => { this.panel?.chosen?.(i); this.soon() })]
     this.keys = e => this.key(e); addEventListener('keydown', this.keys, true); for (const t of ['keydown', 'keyup', 'keypress']) listen(this.el, t, e => this.inside(e)); listen(this.el, 'click', e => { if (e.target.closest('button, a')) this.touched = performance.now() })

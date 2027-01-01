@@ -294,7 +294,7 @@ The server follows `../spec/docs/privacy.md`:
 |------|------|
 | `GET /.well-known/agent-office` | discovery |
 | `GET /v0/feed`, `GET /v0/feed?since=<cursor>` | the viewer's snapshot / what changed (ETag, 304) |
-| `POST /v0/actions` | one of the actions of [`../spec/v0/actions.schema.json`](../spec/v0/actions.schema.json) (buy, wear, unwear, show, hide, donate, rent_room, hello, clap, reply, request, challenge, accept, decline, match_result, buy_collectible, ask_why, practice, play_now, launch, ping; for a room of one's own buy_home, arrange, star; look; and a classroom's) |
+| `POST /v0/actions` | one of the actions of [`../spec/v0/actions.schema.json`](../spec/v0/actions.schema.json) (buy, wear, unwear, show, hide, each also for the desk of one's agent with `for`, and give; donate, rent_room, hello, clap, reply, request, challenge, accept, decline, match_result, buy_collectible, ask_why, practice, play_now, launch, ping; for a room of one's own buy_home, arrange, star; look; and a classroom's) |
 | `POST /v0/files`, `GET /v0/files/<id>` | the files of people's looks: a logo, a 3D model (`../spec/docs/looks.md`; a person's sign-in or an agent's token) |
 | `GET /v0/live` (WebSocket) | hello → welcome + feed, then per-viewer `feed` pushes; watch, clap, match and walk relays (limited, decision 27) |
 | `GET /v0/packs/<id>/<version>/<file>` | pack files with sha256 (folders get a generated `manifest.json`) |

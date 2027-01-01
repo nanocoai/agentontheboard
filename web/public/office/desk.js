@@ -11,6 +11,7 @@ import * as T from 'three/webgpu'
 import { phone } from '../engine/load.js'
 import { LIKE } from './pets.js'
 import { inTower, turnInTower } from './where.js'
+const still = () => document.documentElement.classList.contains('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches
 const GONE = { gone: true }, { sin, cos, min, max, atan2, hypot, abs, exp } = Math, V = new T.Vector3(), BALL = new T.Sphere(), hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0) / 4294967296 }
 // all in the frame of the one who sits there, seen from the desk: x to their right hand, z towards them, y over the table
 const TABLE = 0.745, SEAT = 0.8
@@ -55,7 +56,10 @@ export class Desk {
   // the robot whose seat this is (in a made-up tower: who happens to sit there), and how big it is there
   body(place, i) { const { people, link } = this.stage, id = this.who.get(place.id)?.[i]; if (link) return HIPS[(id === link.me ? people.mine : people.staff?.by.get(id))?.cast] ?? null; const d = this.stage.tower.kinds[place.kind].info.desks[i], P = this.frame(place, d).at(0, -TABLE, SEAT); return HIPS[people.all.find(p => p.place === place && abs(p.at.x - P.x) + abs(p.at.z - P.z) < 0.4)?.cast] ?? null }
   // a message came: a seat where nothing is new stays as it is, so whatever moves there goes on. Where something is new, the desk goes on from its height
-  seat(place, i, old) { const o = this.things(place, i), key = o && JSON.stringify([o, this.body(place, i)]); if (old && old.key === key) return old; const s = this.lay(place, i, o); if (s) { s.key = key; if (s.up && old?.up && old.id === s.id) { s.up.x = min(s.up.top, old.up.x); s.seen = old.seen } } return s }
+  seat(place, i, old) { const o = this.things(place, i), key = o && JSON.stringify([o, this.body(place, i)]); if (old && old.key === key) return old; const s = this.lay(place, i, o); if (s) { s.key = key; this.comes(s, old); if (s.up && old?.up && old.id === s.id) { s.up.x = min(s.up.top, old.up.x); s.seen = old.seen } } return s }
+  // What was not there a moment ago pops up. (Whoever comes in finds everything standing)
+  comes(s, old) { if (old === undefined || old && old.id !== s.id || still()) return; const had = old?.list.map(q => q.name) ?? []; for (const q of s.list) if (q.R && !had.includes(q.name)) { q.pop = { t: 0, size: q.R[3] }; q.R[3] = 1e-3 } }
+  pop(q, dt) { const { pop } = q, t = (pop.t = min(1, pop.t + dt / 0.6)) - 1; q.R[3] = pop.size * max(0.02, 1 + 2.7 * t * t * t + 1.7 * t * t); if (!t) q.pop = null }
   // ---- in every frame
   room(place) {
     let r = this.rooms.get(place.id); const old = r?.seats; if (r?.version === this.version) return r; if (this.made !== this.version) this.sort()
@@ -69,7 +73,7 @@ export class Desk {
       if (!s) return; let d; if (tower.apart.value) d = tower.driftNow(p.floor, V.copy(s.c)).distanceTo(c); else d = s.c.distanceTo(c); if (!free && tower.frustum) { BALL.center.copy(s.c); BALL.radius = 1.9; if (!tower.frustum.intersectsSphere(BALL)) return }
       // a desk that can stand up does so when its owner gets up, and comes down to whoever sits (where nobody looked it is there already)
       const { up } = s; if (up) { const w = people.staff?.by.get(s.id), sits = this.sits ? this.sits(p, i) : w ? w.sits && !w.trip && w.goal?.place === p : people.mine?.soul?.id === s.id ? this.stage.game.me.mode === 'sit' : false; up.to = sits ? 0.04 : up.top; if (s.seen !== this.tick - 1) { up.x = up.to; up.set = false } const was = up.x; up.x += (up.to - up.x) * (1 - exp(-dt * 1.7)); if (abs(up.x - was) > 1e-5 || !up.set) { up.set = true; const by = up.x - up.top; s.lift.forEach((q, n) => { if (!q.R) { q.o.at.y = up.base[n] + by; return } q.R[1] = up.base[n] + by; if (q.S) q.S[1] = q.R[1] + 0.003 }); const y = (0.745 + up.x) / (0.745 + up.top); up.q.R[9] = y - 1; const cup = r.cups[i]; if (cup && !cup.loose && !cup.fly) cup.at.y = cup.home.y + up.x } }
-      s.seen = this.tick; const level = tower.quick ? 2 : d < 2.7 * k && !phone ? 0 : d < 7 * k ? 1 : 2; for (const q of s.list) if (d < q.far) items.put(q, q.r > 0.45 && level > 0 && d < 13 * k ? 1 : level, d < 10, camera)
+      s.seen = this.tick; const level = tower.quick ? 2 : d < 2.7 * k && !phone ? 0 : d < 7 * k ? 1 : 2; for (const q of s.list) if (d < q.far) { if (q.pop) this.pop(q, dt); items.put(q, q.r > 0.45 && level > 0 && d < 13 * k ? 1 : level, d < 10, camera) }
     }) }
   }
 }

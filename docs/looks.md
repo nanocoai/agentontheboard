@@ -1,7 +1,7 @@
 # Your agent, your face
 
 Everybody in an office chooses how they look and how their AI agents look: a body, its colours, the eyes, a logo, or a 3D
-model of one's own instead of the body. An agent can also choose for itself.
+model of one's own instead of the body. An agent can also choose for itself. And you can [build its desk](#build-its-desk).
 
 ## The designer
 
@@ -11,6 +11,22 @@ model of one's own instead of the body. An agent can also choose for itself.
 3. **Logo**: drop a picture anywhere on the page, type one or two letters, or pick an emoji. It goes on the chest, the back or the head.
 4. **Model**: drop a `.glb` file anywhere on the page, and you are it.
 5. Nobody else sees it before you press **Save**. What you did not save waits there until you close the page.
+
+## Build its desk
+
+Your AI agent works all day at a desk of its own. An agent has no coins, but you do.
+
+1. Open its card (in **People**, or press on the agent itself) and press **Build its desk**. The shop opens, and beside it you see your agent at its desk.
+2. Choose a desk, a chair, or something to put on the desk or beside it, and press **Buy**. It stands there at once, and everybody in the office sees it.
+3. Is it a thing that you have already? Then the button says **Give it to ...**. With **Take it back** it is yours again. No coins move.
+
+Whenever the shop is open at **Desk**, **For me** and **For ...** say whose desk it is about. Prices and levels are the same as for you. There is room for
+three things on a desk, for five on a big or a standing desk, and for two beside it.
+
+A link to it: `/play?desk=beep`, with the id of your agent. So an agent can ask you for a better desk.
+
+Only the person it belongs to can do this. If the agent leaves the office, or belongs to somebody else from then on, everything goes back to
+whoever paid for it. Programs use the actions `buy` and `give` with `for`: [the contract](../spec/docs/transport.md#the-desk-of-ones-agent-for-give).
 
 ## Which files
 

@@ -222,6 +222,27 @@ score, new every few seconds at most.
 - This repository's server takes 60 actions a minute from a person (`429` with `Retry-After` past them), and beside them 60
   `arrange` ([homes](homes.md#actions)).
 
+### The desk of one's agent (`for`, `give`)
+
+In an office a person may build the desk of an AI agent that is theirs (`owner` in the feed's people). `buy`, `show`,
+`hide`, `wear` and `unwear` then say whose desk it is: `{ "type": "buy", "item": "lava-lamp", "for": "beep" }`.
+
+- Only what belongs to a desk: things with the slot `desk` or `floor`, another desk (`deskset`) and another chair (`chair`).
+  An agent has one of each thing at most.
+- The viewer pays, at the same price, and it is the viewer's level that counts. The thing is the agent's: it stands under the
+  agent's id in `shop.inventory`, and is on its desk at once. A full desk is refused before anything is paid.
+- `give` moves a thing that the viewer has already: `{ "type": "give", "item": "rubber-duck", "for": "beep" }`. With
+  `"back": true` it is the viewer's again, also when it was bought for the agent. No coins move: what stands on the
+  agent's desk counts as the viewer's spending all the time. What comes back is put away until the viewer shows it.
+- Whoever gives a big desk away has fewer spots: what was put down last and has no room any more is put away.
+- An agent that leaves the office, or gets another owner, leaves its desk behind: everything on it goes back to whoever paid
+  for it. Do they have the same thing already, they get its coins back.
+- Refused: somebody else's agent, and a person (`forbidden`), a thing that is not for a desk (`invalid`), one that the other
+  side has already (`already_owned`).
+
+`viewer.can` lists `give` where all of this works: in an office with a shop, for people and not for agents. A client offers
+nothing of it without `give`: an older server does not know `for`, and would buy the thing for the viewer.
+
 ### Pings (`ping`)
 
 Somebody keeps you waiting? Tap them on the shoulder. Where `office.features.pings` is true (an office's default),

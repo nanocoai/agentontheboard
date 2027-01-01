@@ -9,7 +9,7 @@
 | [install-apps.md](install-apps.md) | the Mac and Windows apps: download links, and how to open them the first time |
 | [connectors.md](connectors.md) | read a new tool with a connector plugin |
 | [architecture.md](architecture.md) | the parts, how they talk, and the principles behind them |
-| [looks.md](looks.md) | your own look, and that of your agents: the designer, a logo, a 3D model, the tool for agents |
+| [looks.md](looks.md) | your own look, and that of your agents: the designer, a logo, a 3D model, the tool for agents, and your agent's desk |
 | [character-kit.md](character-kit.md) | make characters and pets for a content pack |
 | [item-kit.md](item-kit.md) | make shop items, office upgrades and cards |
 | [soccer-match.md](soccer-match.md) | the soccer club's match view: watch a match live or again, and how it is drawn |

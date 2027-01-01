@@ -26,7 +26,7 @@ export interface FeedCtx { office: Office; viewer: Viewer; base: string; now: nu
 
 const FEED_SET = new Set<string>(FEED_KINDS);
 export const ACTIONS_BY_FEATURE: Record<string, string[]> = {
-  shop: ['buy', 'wear', 'unwear', 'show', 'hide', 'donate', ...SQUISHY_ACTIONS],
+  shop: ['buy', 'wear', 'unwear', 'show', 'hide', 'give', 'donate', ...SQUISHY_ACTIONS],
   collectibles: ['buy_collectible'],
   focus_rooms: ['rent_room'],
   hello: ['hello'],
@@ -43,9 +43,9 @@ export const ACTIONS_BY_FEATURE: Record<string, string[]> = {
 };
 /** Actions that spend coins: an agent viewer never does them (agents watch the office; only people buy). */
 export const SPEND_ACTIONS = new Set(['buy', 'buy_squishy', 'dip_squishy', 'buy_collectible', 'donate', 'rent_room', 'hello', 'challenge', 'accept', 'buy_home']);
-/** Actions an agent viewer is not offered: those that spend coins, the flight's button (only people fly), a class's tasks,
- *  and a room of one's own with its stars. */
-const PEOPLE_ACTIONS: ReadonlySet<string> = new Set([...SPEND_ACTIONS, 'launch', ...TASK_ACTIONS, ...HOME_ACTIONS]);
+/** Actions an agent viewer is not offered: those that spend coins or give things away, the flight's button (only people
+ *  fly), a class's tasks, and a room of one's own with its stars. */
+const PEOPLE_ACTIONS: ReadonlySet<string> = new Set([...SPEND_ACTIONS, 'give', 'launch', ...TASK_ACTIONS, ...HOME_ACTIONS]);
 export const FEATURES = ['shop', 'collectibles', 'matches', 'focus_rooms', 'smack', 'hello', 'claps', 'replies', 'pings', 'whats_new', 'ask_why', 'flight', 'walk', 'tasks', 'homes', 'looks'] as const;
 /** Features a sport world (the sport preset) has off unless its office.yaml turns them on: Ask why answers about work
  *  (rules/why.ts: merges, reviews, tasks); a sport world's own answers are still to come. */
@@ -90,6 +90,8 @@ export function viewerDoc(ctx: FeedCtx): Doc | undefined {
   const agent = ctx.office.cfg.people.find((p) => p.id === v.person)?.kind === 'agent';
   const can = v.member ? Object.entries(ACTIONS_BY_FEATURE).filter(([f]) => featureOn(ctx.office, f)).flatMap(([, a]) => a).filter((a) => !(agent && PEOPLE_ACTIONS.has(a)))
     .filter(a => !SQUISHY_ACTIONS.includes(a) || (ctx.office.cfg.world.theme === 'school' && !agent))
+    // things for the desks of one's agents (agent-desks.ts): only an office has such desks
+    .filter((a) => a !== 'give' || ctx.office.cfg.world.theme === 'office')
     // the teacher sets and checks, a child hands in; in a class the teacher rings the bell for the flight
     .filter((a) => !TASK_ACTIONS.includes(a) || (a === 'send_task' ? ctx.office.tasks.child(v.person) : ctx.office.tasks.teaches(v.person, v.admin)))
     .filter((a) => a !== 'launch' || ctx.office.cfg.world.theme !== 'school' || ctx.office.tasks.teaches(v.person, v.admin))

@@ -150,6 +150,10 @@ const FLOOR = { // how one looks at a floor that the team has built: { to, from 
 };
 const CUTS = [[0.9, 4.65], [6.6, 9.8], [12.22, 15.42]]; // the best seconds of the crane, for a phone that waits for them. (Each part lies in one of the show's own shots, house/grow.js: a cut of mine just before one of its own looks like a jerk)
 const GROWS = [[0.5, 4.5], [6.7, 9.6], [12.4, 15.8]]; // (and for the first screen)
+// The desk of an agent of mine from where one sees it while one builds it (web/public/house/at-desk.js): near at first, and further away the more stands there.
+// And what it gets: when, what, and for how long its words stand there
+const DESK = [[[6.46, 1.02, -0.22], 2.85], [[6.5, 0.9, -0.06], 3.6]];
+const GIFTS = [{ at: 0.9, what: 'rubber-duck', words: 2.3 }, { at: 3.4, what: 'battlestation', words: 1.7 }, { at: 5.2, what: 'neon-sign', words: 0 }, { at: 5.6, what: 'racing-chair', words: 0 }, { at: 6.1, what: 'pizza', words: 1.9 }, { at: 8.2, what: 'arcade', words: 2.4 }];
 const SHOTS = {
   // the office, as it stands beside the terminal before anybody types
   house: async (o) => { await deed('house'); if (o.whole) eye.view = () => T.frame({ ...o.whole, f: 0 }); await secs(6); return still(); },
@@ -180,6 +184,18 @@ const SHOTS = {
     quiet(); await secs(2); const { n } = house, own = eye.view.bind(eye), before = outside(), over = await crane(o.hall);
     eye.view = (m = eye.mode) => m === 'house' ? outside(grow.at > 9 ? n + 1 : n) : m !== 'film' ? own(m) : grow.at < 2 ? pull(before, own(m), EASE(grow.at, 0.5, 1.4)) : grow.at > 12 ? pull(own(m), outside(n + 1, o.tall ? -10 : 1.5), EASE(grow.at, 13, 2)) : own(m);
     return film(0, () => done(over), { ...o, speed: 1.3, when: () => GROWS.some(([a, b]) => grow.film && grow.at >= a && grow.at < b) });
+  },
+  // my AI agent gets its desk. What happens is what the shop does when one presses Buy (web/public/screens/for-agent.js), one thing after the other, and the agent
+  // says what it says then. (A line stays shorter than in the office, so that two are never on top of each other)
+  gifts: async (o) => {
+    const id = 'beep', p = who(id), f = p.floor ?? 0, { names, director } = s, say = names.say.bind(names), put = names.labels.put.bind(names.labels), thanks = director.thanks.bind(director), of = (x) => s.link.feed.shop.catalog.find((i) => i.id === x); let long = 0;
+    director.thanks = (to, thing) => { long = GIFTS.find((g) => g.what === thing?.ref)?.words ?? 0; thanks(to, thing); };
+    names.want = () => []; names.glass = () => {}; names.say = (q, text, more) => { if (q === p && long) say(q, text, { ...more, long }); }; names.labels.put = (l) => { if (!l.key.startsWith('pile ')) put(l); };
+    away(f ? 0 : 2); busy(f); staff.wanted = id; s.items.bring(); for (const { what } of GIFTS) await hold(() => s.items.ready(of(what).item ?? what), 20).catch(() => notes.push(`${what} did not come`));
+    // (from one place: behind it stands a beam of the house. So it does not go away, it only shows more)
+    const { secs: most = 11.5 } = o, mix = (a, b, k) => a + (b - a) * k, view = (k) => { const [[A, a], [B, b]] = DESK, high = mix(a, b, k); return { to: A.map((v, i) => mix(v, B[i], k)), a: 0.8, b: 0.33, high, wide: high, air: 0.05, lens: Math.atan(high / 2 / 9) * 360 / Math.PI, ...o.view }; };
+    await look(view(0), f); await secs(1); const from = now; eye.view = () => { eye.k = 1; return T.frame({ ...view(EASE(now - from, 2.6, 7.2)), f }); };
+    return film(most, async () => { for (const { at, what } of GIFTS) { await new Promise((r) => setTimeout(r, max(30, (at - (now - from)) * 1000))); const r = await s.office.forAgent('buy', of(what), id); if (!r.ok) notes.push(`${what}: ${r.error?.message}`); } }, o);
   },
   desk: async (o) => { quiet(); away(2); const f = o.f ?? 0; late(f); await look({ to: [-6.0, 0.95, -3.6], a: 0.5, b: 0.17, high: 3.1, wide: o.tall ? 3.3 : 6.4, lens: 26, ...o.view }, f); return still(); },
 };

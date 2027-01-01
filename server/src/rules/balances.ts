@@ -2,7 +2,8 @@
 //   XP     = earned - penalties, applied in time order and never below 0 (a penalty on 0 XP is forgiven)
 //   coins  = max(0, XP + gifts - spent)
 //   spent  = owned items at today's catalogue price (collectibles at the price paid) + donations + rent + hello coins
-//            given (rules.spend.reprice: true, the default), or the sum of all spending entries (false)
+//            given (rules.spend.reprice: true, the default), or the sum of all spending entries (false).
+//            Owned are also the things on the desks of one's agents that one paid for (agent-desks.ts)
 import type { OfficeConfig } from '../config.ts';
 import type { Store } from '../store.ts';
 import type { IdentityMap } from '../identity.ts';
@@ -10,6 +11,7 @@ import type { LedgerEntry } from '../types.ts';
 import { ms } from '../time.ts';
 import { nameIn } from '../one-line.ts';
 import { deletedHistory, isDeletedLine, type DeleteMark } from '../activity/deleted.ts';
+import { paidBy, type Given } from '../agent-desks.ts';
 
 export interface HistoryLine { at: string; rule: string; xp?: number; coins?: number; text?: string; event?: string; open?: boolean; source?: string | null; scope?: string | null }
 export interface Balance {
@@ -32,13 +34,15 @@ export function levelOf(cfg: OfficeConfig, xp: number): Balance['level'] {
   return { n: i + 1, name: L[i].name, progress: Math.round(progress * 1000) / 1000, next_xp: next };
 }
 
-/** What a person's owned items count for in `spent`. */
-export function itemsValue(cfg: OfficeConfig, store: Store, person: string): number {
+/** What a person's owned items count for in `spent`. gave: what they paid for and an agent of theirs has. */
+export function itemsValue(cfg: OfficeConfig, store: Store, person: string, gave: readonly Given[] = []): number {
   if (!cfg.rules.spend.reprice) return 0;
   const price = new Map([...cfg.shop.items, ...cfg.shop.homes.things].map((i) => [i.id, i.free ? 0 : i.price]));
   let sum = 0;
+  for (const g of gave) sum += price.get(g.item) ?? g.paid;
   for (const r of store.all('SELECT item, paid, via FROM inventory WHERE person = ?', person)) {
     const via = String(r.via);
+    if (paidBy(via)) continue;
     if (via === 'collectible' || via === 'opening-collectible') sum += Number(r.paid);
     else sum += price.has(String(r.item)) ? price.get(String(r.item))! : Number(r.paid);
   }
@@ -47,7 +51,7 @@ export function itemsValue(cfg: OfficeConfig, store: Store, person: string): num
 
 /** A person's balance and history. `deleted`: their last "Delete all my activity" (activity/deleted.ts): the lines
  *  their activity paid up to it count, but show as one line for the points and one for the coins. */
-export function deriveBalance(cfg: OfficeConfig, store: Store, ids: IdentityMap, person: string, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null, deleted: DeleteMark | null = null): Balance {
+export function deriveBalance(cfg: OfficeConfig, store: Store, ids: IdentityMap, person: string, now: number, waitOpen: (waitId: string) => { open: boolean; from: string | null; capped: boolean; hours: number } | null, deleted: DeleteMark | null = null, gave: readonly Given[] = []): Balance {
   const entries = store.ledgerOf(person);
   const cancelled = new Set(entries.filter((e) => e.rule === 'wait_refund' && e.meta?.cancels).map((e) => String(e.meta!.cancels)));
   let xp = 0, earned = 0, penalties = 0, gifts = 0, spentLedger = 0, week = 0;
@@ -68,7 +72,7 @@ export function deriveBalance(cfg: OfficeConfig, store: Store, ids: IdentityMap,
     else if (e.kind === 'spend' && !(reprice && ITEM_RULES.has(e.rule))) spentLedger += -e.coins;
     else if (e.kind === 'earn' && e.coins) gifts += e.coins;
   }
-  const spent = Math.max(0, spentLedger + itemsValue(cfg, store, person));
+  const spent = Math.max(0, spentLedger + itemsValue(cfg, store, person, gave));
   const coins = Math.max(0, xp + gifts - spent);
   return { person, xp, coins, earned, penalties, gifts, spent, week, level: levelOf(cfg, xp), history: historyOf(cfg, ids, entries, cancelled, applied, now, waitOpen, deleted) };
 }

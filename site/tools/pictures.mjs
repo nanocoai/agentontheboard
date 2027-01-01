@@ -37,6 +37,8 @@ const GROUPS = {
   // how it grows (a design review in a room of one's own, review.js beside this file), the agents of /start/, and the page for what is not there
   rooms: [{ room: 'review', hour: EVENING, w: 800, h: 450, k: 2, ...picture('parts', 'room') }, { room: 'review', tall: true, hour: EVENING, w: 360, h: 450, k: 2, ...picture('parts', 'room-tall') }],
   agents: [{ shot: 'agents', hour: DAY, w: 960, h: 960, k: 1, ...picture('parts', 'agents') }],
+  // the desk that one builds for an agent, with what the agent says
+  gifts: [{ shot: 'gifts', hour: DAY, w: 340, h: 340, k: 960 / 340, film: { into: 'parts', name: 'gifts', size: 960, fade: 10, key: 9.3, crf: [52, 32] } }],
   top: house(DAY),
   // no page shows these now: only when one asks for them, for a post or a film. What each command of src/shell.js does, in both lights, …
   scenes: [DAY, EVENING].flatMap((hour) => [...SCENES.map((name) => scene(name, hour)), ...choice.map((hall) => scene('build', hour, hall))]),

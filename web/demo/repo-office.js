@@ -92,10 +92,13 @@ export class RepoOffice extends Office {
   // The same parts as in every office, but what the demo makes up. Nobody gets a rank: only the visitor has a level
   parts = (all => ({
     ...all,
+    viewer: () => { const v = all.viewer(); return { ...v, can: v.can.filter(a => a !== 'give') } },
     office: () => { const o = all.office(); return { ...o, rules: { ...o.rules, waits: { ...o.rules.waits, cap: 0 } } } },
     presence: () => Object.fromEntries(this.people.map(({ id, state, seen, open }) => { const title = this.world.data.titles[open?.[0]]; return [id, { state, ...(id === ME ? { last_active_at: iso(this.now()) } : { ...(seen && { last_active_at: iso(seen) }), ...(title && { task: { title }, activity: title }) }) }] })),
     scores: () => Object.fromEntries(Object.entries(all.scores()).filter(([id]) => !this.by.get(id).agent).map(([id, { level, ...s }]) => [id, id === ME ? { ...s, level } : s])),
     team: () => { const { totals: { asks, median_first_answer_seconds: _, ...totals }, ...t } = all.team(); return { ...t, totals, velocity: { ...t.velocity, before: 0, teams: [] } } }
   }))(this.parts)
+  // (the agents here are real ones of real people: nobody builds their desks)
+  deskOf(id, it) { return id === undefined || id === ME ? super.deskOf(id, it) : no('not_found', 'There is no such agent here.') }
   does = { ...this.does, ping: r => no('invalid', `${this.by.get(r.person)?.name ?? 'They'} cannot hear it: this is only a look at the repository. In your own office it rings at their desk.`) }
 }

@@ -113,7 +113,7 @@ tests read the same ones.
 | `building.js`, `people.js`, `staff.js`, `names.js`, `wear.js`, `items.js`, `desk.js`, `pets.js` | the people: who is where, their signs, what they wear and what stands at their desks. `building.js` says to the parts of `office/` where a place is and what light falls there |
 | `corner.js`, `mirror.js` | the corner to dress up, which is the shop of the house |
 | `wheels.js`, `cars.js`, `car-shapes.js` | the small cars: how they drive (only numbers), where each one is and who sits in it, what they look like |
-| `upgrades.js`, `closer.js` | what everybody bought together, and the eye that goes near when somebody opens one of them |
+| `upgrades.js`, `closer.js`, `at-desk.js` | what everybody bought together, and the eye that goes near: to one of them when somebody opens it, and to the desk of one's agent while one builds it |
 | `pile.js`, `grow.js`, `crane.js`, `dust.js`, `together.js` | the planks for the next floor, the crane that puts it on the house, and that everybody sees it in the same second |
 | `director.js`, `noise.js` | what one sees and what one hears when something happened at work |
 | `blood.js`, `blood-site.js`, `blood-shapes.js` | what one sees when somebody's work is written in Blood, the programming language: red hands, stains, a tape around it, and the mop |
@@ -122,7 +122,8 @@ tests read the same ones.
 What people own and what they reached together has its place in the house:
 
 - **On one's desk:** what one shows of it stands beside the lamp and the books of the house, as long as there is room. What is really in the
-  way makes room, one part of the desk at a time (`desk.js`, `beside`).
+  way makes room, one part of the desk at a time (`desk.js`, `beside`). What is new there pops up. One builds the desk of one's own AI agent from the same
+  shop (`screens/for-agent.js`): the agent is glad, and says a line about it (`office/thanks.js`), where the office allows jokes.
 - **What the office buys together** (`upgrades.js`, `PLACES`): on the roof the espresso bar, the snacks and the lounge. On every floor the wall of
   plants and the board with the names of those who gave. The rest where the room is right for it: the aquarium beside the library and the
   meeting room, the skyline in the canteen and over the meeting table, the arcade and the mirror ball at the court. If there is no such

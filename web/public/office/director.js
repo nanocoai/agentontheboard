@@ -2,7 +2,9 @@
 // What one sees when something happened at work. Every event of the feed gets its small show where the person sits, and work that
 // earned points becomes fuel: a glowing capsule flies from the desk into the pipe in the middle, and light runs up to its top.
 import * as T from 'three/webgpu'
+import { banter } from '../link/who.js'
 import { FH } from './plan.js'
+import { thanks } from './thanks.js'
 import { mouthAt, pipeAt } from './where.js'
 const { abs, max, min, floor } = Math
 const SAY = { merged: 'merged', approved: 'approved', changes_requested: 'reviewed', fast_answer: 'quick answer', answer: 'answered', task_done: 'task done', doc_posted: 'new doc', design_approved: 'design approved', fix_shipped: 'fix shipped!', post: 'new post', joined: 'hello, I am new!', level_up: 'level up!' }
@@ -32,7 +34,7 @@ export class Director {
     if (e.kind === 'joined') { if (near) { names.say(p, SAY.joined, { tone: 'joy', long: 4 }); bits.burst({ at: this.over(p), n: 60, floor: p.floor * FH }); noise?.yay?.(p.at, 1) } return }
     if (e.kind === 'penalty') { const q = this.robot(e.targets?.[0] ?? e.score?.person ?? e.actor); if (this.sees(q)) { names.say(q, `${xp || e.score?.coins || -1}`, { tone: 'late' }); q.robot?.feel('surprised', 2.4); q.robot?.hop?.(0.7); noise?.sad?.(q.at) } return }
     if (e.kind === 'hello' || e.kind === 'gift') { const q = this.robot(e.targets?.[0]), n = min(9, max(0, e.score?.coins ?? 0)); if (near) { p.robot?.play('wave', { loop: false, then: p.clip, again: true }); names.jokes(p, 'hello!', { tone: 'joy' }) } if (q && this.sees(q)) { bits.burst({ at: this.over(q), kind: 'heart', n: 9, fast: 0.8, up: 1.6 }); q.robot?.feel('joy', 3); if (n && p) bits.fly({ from: this.over(p).clone(), to: v => this.over(q, v), n, long: 1.1 }); noise?.coin?.(q.at) } return }
-    if (e.kind === 'purchase') { if (near) { names.say(p, e.subject?.title ? `${e.subject.title}!` : 'something new!', { tone: 'coin' }); bits.burst({ at: this.over(p), kind: 'star', n: 8, fast: 1.6 }) } return }
+    if (e.kind === 'purchase') { if (e.targets?.length) { this.thanks(e.targets[0], e.subject); return } if (near) { names.say(p, e.subject?.title ? `${e.subject.title}!` : 'something new!', { tone: 'coin' }); bits.burst({ at: this.over(p), kind: 'star', n: 8, fast: 1.6 }) } return }
     if (e.kind === 'donation') { if (p && near) bits.fly({ from: this.over(p).clone(), to: pipeAt(p.floor + 0.45), n: 8, long: 1.3 }); return }
     if (['ask', 'review_requested', 'wait_opened'].includes(e.kind)) { const to = e.targets?.[0]; if (p && to && to !== this.link.me && !p.you && staff && !p.trip && !p.visit) { staff.visit(p, to, { long: 8 + (e.id?.length ?? 0) % 4 }); names.say(p, e.kind === 'review_requested' ? 'can you review?' : 'a question!', { tone: 'calm' }) } return }
     if (e.kind === 'post' || e.kind === 'reply') { if (near) { names.say(p, SAY.post, { tone: 'calm', long: 1.9 }); noise?.flutter?.(p.at) } return }
@@ -45,6 +47,11 @@ export class Director {
     }
     if (xp > 0) this.capsule(p ?? who, xp, near)
     if (mine) { const { me } = stage.game; bits.fly({ from: { x: me.pos.x, y: me.pos.y + 2.4, z: me.pos.z }, to: v => v.set(me.pos.x, me.pos.y + 0.9, me.pos.z), n: min(8, max(2, xp)), long: 0.8, high: 0.5, side: 0.5 }); noise?.coin?.(me.pos) }
+  }
+  /** Somebody put something new on the desk of the AI agent `id`: it did not expect that */
+  thanks(id, item) {
+    const p = this.robot(id), { names } = this.stage; if (!p || !this.sees(p)) return; this.party(p, false); p.robot?.feel('joy', 4.5); if (!banter(this.link.feed)) { names.say(p, item?.title ? `${item.title}!` : 'something new!', { tone: 'coin' }); return }
+    names.say(p, thanks(item?.ref, !this.link.feed.shop?.inventory?.[id]?.owned?.some(x => x !== item?.ref) /* (whether the feed knows of this one already or not) */, this.gifts = (this.gifts ?? 0) + 1), { tone: 'joy', long: 4.5 })
   }
   over(p, out = this.b) { return out.set(p.at.x, p.at.y + (p.you ? 1.9 : p.sits ? 1.5 : 1.85), p.at.z) }
   party(p, big) {

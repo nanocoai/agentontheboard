@@ -897,7 +897,7 @@
         },
         "inventory": {
           "type": "object",
-          "description": "Keyed by person id.",
+          "description": "Keyed by person id. What stands under an AI agent's id is for its desk: its owner bought it or gave it (actions.schema.json, for and give).",
           "additionalProperties": {
             "type": "object",
             "properties": {

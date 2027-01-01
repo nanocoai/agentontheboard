@@ -144,6 +144,7 @@ h2 { font-size: clamp(38px, 4vw, 58px); }
 .film { position: relative; }
 .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .film video.is-on { opacity: 1; }
+.film:has(.is-on) .still { visibility: hidden; } /* (else a line of it can stand out at the film's edge, where a pixel is shared) */
 .vid-toggle { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1.8px solid; border-radius: 12px; background: var(--card); box-shadow: 0 3px 0 var(--ink); }
 .vid-toggle:hover { background: var(--mint); }
 

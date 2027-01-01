@@ -5,6 +5,7 @@
   "description": "POST /v0/actions with a bearer token. The server checks the viewer may do it, applies it once (by id) and answers with a result. Clients show the result and wait for the next feed for the new state.",
   "oneOf": [{ "$ref": "#/$defs/request" }, { "$ref": "#/$defs/result" }],
   "$defs": {
+    "for": { "type": "string", "minLength": 1, "maxLength": 200, "description": "An AI agent of the viewer: the thing goes to its desk, not to the viewer's (docs/transport.md, The desk of one's agent). The viewer pays. Absent: the viewer." },
     "request": {
       "type": "object",
       "required": ["spec", "id", "type"],
@@ -12,13 +13,13 @@
         "spec": { "const": "agent-office-feed/0.1" },
         "id": { "type": "string", "minLength": 8, "maxLength": 100, "description": "Client-chosen idempotency key. The same id is applied at most once." },
         "type": {
-          "enum": ["buy", "buy_squishy", "open_squishy", "dip_squishy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "message", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why", "practice", "play_now", "launch", "set_task", "remove_task", "send_task", "check_task", "buy_home", "arrange", "star", "ping", "look"]
+          "enum": ["buy", "buy_squishy", "open_squishy", "dip_squishy", "wear", "unwear", "show", "hide", "donate", "rent_room", "hello", "clap", "reply", "message", "request", "challenge", "accept", "decline", "match_result", "buy_collectible", "ask_why", "practice", "play_now", "launch", "set_task", "remove_task", "send_task", "check_task", "buy_home", "arrange", "star", "ping", "look", "give"]
         }
       },
       "allOf": [
         { "if": { "properties": { "type": { "enum": ["buy_squishy", "open_squishy"] } } }, "then": { "required": ["pack"], "properties": { "pack": { "type": "integer", "minimum": 1, "maximum": 24, "description": "One plus the number of opened packs, for the same pack at purchase and opening." } } } },
         { "if": { "properties": { "type": { "const": "dip_squishy" } } }, "then": { "required": ["toy", "step"], "properties": { "toy": { "type": "integer", "minimum": 0, "maximum": 23, "description": "A design number of shop.squishies.owned." }, "step": { "type": "integer", "minimum": 1, "maximum": 5, "description": "One more than the steps this toy has had." } } } },
-        { "if": { "properties": { "type": { "const": "buy" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" } } } },
+        { "if": { "properties": { "type": { "const": "buy" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" }, "for": { "$ref": "#/$defs/for" } } } },
         {
           "if": { "properties": { "type": { "const": "set_task" } } },
           "then": {
@@ -80,9 +81,10 @@
           }
         },
         { "if": { "properties": { "type": { "const": "star" } } }, "then": { "required": ["person", "on"], "description": "A star for somebody's room, one for each person and room; on false takes it back.", "properties": { "person": { "type": "string", "maxLength": 200 }, "on": { "type": "boolean" } } } },
-        { "if": { "properties": { "type": { "const": "wear" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" }, "slot": { "type": "string" } } } },
-        { "if": { "properties": { "type": { "const": "unwear" } } }, "then": { "required": ["slot"], "properties": { "slot": { "type": "string" } } } },
-        { "if": { "properties": { "type": { "enum": ["show", "hide"] } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" } } } },
+        { "if": { "properties": { "type": { "const": "wear" } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" }, "slot": { "type": "string" }, "for": { "$ref": "#/$defs/for" } } } },
+        { "if": { "properties": { "type": { "const": "unwear" } } }, "then": { "required": ["slot"], "properties": { "slot": { "type": "string" }, "for": { "$ref": "#/$defs/for" } } } },
+        { "if": { "properties": { "type": { "enum": ["show", "hide"] } } }, "then": { "required": ["item"], "properties": { "item": { "type": "string" }, "for": { "$ref": "#/$defs/for" } } } },
+        { "if": { "properties": { "type": { "const": "give" } } }, "then": { "required": ["item", "for"], "description": "A thing of the viewer's for the desk of an AI agent of theirs, where it is used at once. With back it is the viewer's again.", "properties": { "item": { "type": "string" }, "for": { "$ref": "#/$defs/for" }, "back": { "type": "boolean", "description": "Default false. true takes back what the viewer paid for, bought for the agent or given to it. It is put away then, until the viewer shows or wears it." } } } },
         { "if": { "properties": { "type": { "const": "donate" } } }, "then": { "required": ["upgrade", "coins"], "properties": { "upgrade": { "type": "string" }, "coins": { "type": "integer", "minimum": 1 } } } },
         { "if": { "properties": { "type": { "const": "rent_room" } } }, "then": { "required": ["room"], "properties": { "room": { "type": "string" }, "days": { "type": "integer", "minimum": 1 } } } },
         { "if": { "properties": { "type": { "const": "hello" } } }, "then": { "required": ["person"], "properties": { "person": { "type": "string" }, "coins": { "type": "integer", "minimum": 0 } } } },

@@ -42,6 +42,7 @@ import { ClassTasks } from './class-tasks.ts';
 import { Homes } from './homes.ts';
 import { Looks } from './looks/looks.ts';
 import { takenIds } from './board/agent-ids.ts';
+import { bringBack, given } from './agent-desks.ts';
 import { nodeRuntime, type Runtime } from './runtime.ts';
 
 const KNOWN_KINDS = new Set<string>([...FEED_KINDS, ...INTERNAL_KINDS]);
@@ -137,7 +138,7 @@ export class Office {
     this.gm = new GameMaster(this);
     this.manager = new Manager(this);
     this.buildConnectors();
-    this.store.tx(() => { this.engine.applyOpening(); this.syncNews(); });
+    this.store.tx(() => { this.engine.applyOpening(); bringBack(this); this.syncNews(); });
     const out = cfg.shop.homes.left_out;
     if (out?.length && this.homes.on()) log.info('some furniture for rooms is not in this office: its shop has something else with that id', { ids: out });
   }
@@ -771,8 +772,8 @@ export class Office {
       const end = w.state === 'open' ? now : ms(w.closed_at || iso(now));
       return { open: w.state === 'open', from: w.from, capped: st.now >= st.cap, hours: Math.floor(clockMs(c, ms(w.since), end) / HOUR) };
     };
-    const deleted = deleteMarks(this.store);
-    for (const p of this.ids.players()) map.set(p, deriveBalance(this.cfg, this.store, this.ids, p, now, waitInfo, deleted.get(p) ?? null));
+    const deleted = deleteMarks(this.store), gave = Map.groupBy(given(this.store), (g) => g.payer);
+    for (const p of this.ids.players()) map.set(p, deriveBalance(this.cfg, this.store, this.ids, p, now, waitInfo, deleted.get(p) ?? null, gave.get(p)));
     this.balanceCache = { key, map };
     return map;
   }
@@ -844,7 +845,7 @@ export class Office {
     this.buildConnectors();
     this.balanceCache = null;
     this.notPaidCache = null;
-    this.store.tx(() => { this.engine.applyOpening(); this.syncNews(); });
+    this.store.tx(() => { this.engine.applyOpening(); bringBack(this); this.syncNews(); });
     this.rescore();
     this.changed(SECTIONS);
     // the manager's admin may have left the world or its list of admins: its token ends, and its proofs go to people

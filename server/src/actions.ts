@@ -16,6 +16,7 @@ import { settleChallenge } from './challenges.ts';
 import { DIP_PRICES, SQUISHY_COUNT, SQUISHY_PRICE, shelfFor, shelfKey, unseal } from './squishies.ts';
 import { TASK_LIMITS, type Repeat } from './class-tasks.ts';
 import { HOME_ACTIONS, TENTH } from './homes.ts';
+import { deskSlot, forDesk, hand, paidBy, viaOf } from './agent-desks.ts';
 
 type Req = Record<string, unknown> & { spec: string; id: string; type: string };
 export interface ActionResult { spec: string; id: string; ok: boolean; duplicate?: boolean; error?: { code: string; message?: string }; coins?: number; cursor?: string }
@@ -79,6 +80,7 @@ export class Actions {
     if (feature && !featureOn(this.o, feature)) return { ...base, ok: false, error: { code: 'forbidden', message: 'This office turned that off.' } };
     if (!this.o.ids.people.has(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'You are not in this office.' } };
     if (SPEND_ACTIONS.has(req.type) && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'Agents watch the office; only people spend coins.' } };
+    if (req.type === 'give' && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'Agents watch the office; only people give things away.' } };
     if (HOME_ACTIONS.includes(req.type) && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: 'Agents watch the office; only people have rooms of their own.' } };
     if (req.type === 'launch' && this.isAgent(viewer.person)) return { ...base, ok: false, error: { code: 'forbidden', message: this.o.cfg.world.theme === 'office' ? 'Agents fill the bar; only people press Build.' : 'Agents watch the office; only people fly.' } };
     const person = viewer.person;
@@ -130,6 +132,35 @@ export class Actions {
   private name(p: string): string { return nameIn(this.o.ids.firstName(p)); }
   /** Agents watch the office: they earn and lose coins by the rules, but never spend them (or bet them). */
   private isAgent(p: string): boolean { return this.o.cfg.people.find((x) => x.id === p)?.kind === 'agent'; }
+  /** Whose desk it is about (agent-desks.ts): mine, or with `for` the one of an agent of mine, for a thing that goes there. */
+  private deskOf(me: string, who: unknown, it?: CatalogItem): string {
+    if (who === undefined || who === me) return me;
+    const id = String(who), a = this.o.ids.people.get(id);
+    if (!a || this.o.cfg.world.theme !== 'office') return refuse('not_found', 'There is no such agent here.');
+    if (a.kind !== 'agent' || a.owner !== me) refuse('forbidden', `You build your own desk and those of your agents, not ${this.name(id)}'s.`);
+    if (it && !forDesk(it)) refuse('invalid', 'An agent only needs things for its desk.');
+    return id;
+  }
+  /** Refuses a thing that has no room any more at p's desk (or on p's part of the shelf). me: who asks. */
+  private hasRoom(p: string, it: CatalogItem, me: string): void {
+    const D = this.o.cfg.shop.desk, mine = p === me, have = this.standing(p, it.place!).length;
+    if (it.place === 'desk' && have >= this.spots(p)) refuse('invalid', `${mine ? 'Your' : `${this.name(p)}'s`} desk is full.`);
+    if (it.place === 'floor' && have >= D.floor_spots) refuse('invalid', `There is no more floor space at ${mine ? 'your' : `${this.name(p)}'s`} desk.`);
+    if (it.place === 'shelf' && have >= (D.shelf_spots ?? 3)) refuse('invalid', 'Your part of the trophy shelf is full.');
+  }
+  /** How many things stand on p's desk at most: more on a big one. */
+  private spots(p: string): number { const D = this.o.cfg.shop.desk; return D.big_desks.some((b) => this.owns(p, b)) ? D.big_spots : D.spots; }
+  /** What p shows on the desk, beside it or on the shelf: what came first, first. */
+  private standing(p: string, place: string): string[] {
+    return this.o.store.all('SELECT item FROM shown WHERE person = ? ORDER BY pos, rowid', p).map((x) => String(x.item)).filter((id) => this.o.cfg.shop.items.find((i) => i.id === id)?.place === place);
+  }
+  private putDown(p: string, item: string): void {
+    const S = this.o.store;
+    S.run('INSERT INTO shown (person, item, pos) VALUES (?,?,?)', p, item, Number(S.get('SELECT COUNT(*) AS n FROM shown WHERE person = ?', p)?.n || 0));
+  }
+  private putOn(p: string, slot: string, item: string): void {
+    this.o.store.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', p, slot, item);
+  }
   private gameEvent(kind: string, actor: string, id: string, text: string, extra: Record<string, unknown> = {}): StoredEvent[] {
     const e = this.o.gameEvent({ id, kind, at: iso(this.o.now()), actor, text, ...extra });
     return e ? [e] : [];
@@ -212,19 +243,39 @@ export class Actions {
       case 'buy': {
         // furniture for a room of one's own is bought like everything else; nobody hears of every chair
         const thing = o.homes.on() ? o.homes.thing(r.item) : undefined, it = thing ?? this.item(r.item);
-        if (it.free || this.owns(me, it.id)) refuse('already_owned', 'You already have this.');
+        const to = this.deskOf(me, r.for, it), mine = to === me;
+        if (it.free || this.owns(to, it.id)) refuse('already_owned', mine ? 'You already have this.' : `${this.name(to)} already has this.`);
         if (it.only_for && !it.only_for.includes(me)) refuse('forbidden', `Only ${it.only_for.map((p) => this.name(p)).join(', ')} can buy this.`);
         if (it.requires && it.requires.some((x) => !this.owns(me, x))) refuse('locked', 'You need another item first.');
         if ((it.level_min || 1) > this.levelOf(me)) refuse('level_too_low', `You need level ${it.level_min}.`);
+        if (!mine && it.place) this.hasRoom(to, it, me);
         this.need(me, it.price);
         // something big comes in parts (kits.ts): how many, by today's rules
         const parts = thing && o.homes.kits.parts(thing);
-        S.run('INSERT INTO inventory (person, item, at, paid, via) VALUES (?,?,?,?,?)', me, it.id, iso(now), it.price, 'shop');
-        S.appendLedger({ id: `spend:buy:${me}:${it.id}`, person: me, at: iso(now), rule: 'buy', kind: 'spend', xp: 0, coins: -it.price, text: `Bought ${nameIn(it.name)}`, group_key: null, meta: { item: it.id, ...(parts ? { parts } : {}) } });
+        // (somebody who buys a thing a second time, for an agent or because the first one is an agent's now, pays for it again)
+        const key = `buy:${me}:${it.id}`, once = mine && !S.hasLedger(`spend:${key}`) ? key : `${key}:${r.id}`;
+        S.run('INSERT INTO inventory (person, item, at, paid, via) VALUES (?,?,?,?,?)', to, it.id, iso(now), it.price, mine ? 'shop' : viaOf('shop', me));
+        S.appendLedger({ id: `spend:${once}`, person: me, at: iso(now), rule: 'buy', kind: 'spend', xp: 0, coins: -it.price, text: `Bought ${nameIn(it.name)}${mine ? '' : ` for ${this.name(to)}`}`, group_key: null, meta: { item: it.id, ...(parts ? { parts } : {}) } });
         if (thing) return { sections: ['shop', 'scores'], coinsChanged: true };
         const slot = wornIn(it);
-        if (slot && (it.auto_wear || !S.get('SELECT 1 FROM worn WHERE person = ? AND slot = ?', me, slot))) S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, slot, it.id);
-        return { sections: ['shop', 'scores', 'people'], events: this.gameEvent('purchase', me, `buy:${me}:${it.id}`, `${this.name(me)} bought ${nameIn(it.name)}`, { subject: { kind: 'other', ref: it.id, title: it.name } }), coinsChanged: true };
+        if (slot && (!mine || it.auto_wear || !S.get('SELECT 1 FROM worn WHERE person = ? AND slot = ?', me, slot))) this.putOn(to, slot, it.id);
+        if (!mine && it.place) this.putDown(to, it.id);
+        return { sections: ['shop', 'scores', 'people'], events: this.gameEvent('purchase', me, once, `${this.name(me)} bought ${nameIn(it.name)}${mine ? '' : ` for ${this.name(to)}`}`, { subject: { kind: 'other', ref: it.id, title: it.name }, ...(mine ? {} : { targets: [to] }) }), coinsChanged: true };
+      }
+      case 'give': {
+        // a thing of mine for the desk of an agent of mine, or (back) mine again: one row that moves (agent-desks.ts)
+        const it = this.item(r.item), agent = this.deskOf(me, r.for, it), back = r.back === true, from = back ? agent : me, to = back ? me : agent;
+        if (agent === me) refuse('invalid', 'Things go to an agent of yours, or back to you.');
+        const row = S.get('SELECT via FROM inventory WHERE person = ? AND item = ?', from, it.id) ?? refuse('forbidden', back ? `${this.name(agent)} does not have this.` : 'You do not own this item.');
+        const paid = paidBy(row.via);
+        if (back && paid?.payer !== me) refuse('forbidden', `This is ${this.name(agent)}'s own.`);
+        if (this.owns(to, it.id)) refuse('already_owned', back ? 'You have another one already.' : `${this.name(agent)} already has this.`);
+        if (!back && it.place) this.hasRoom(agent, it, me);
+        hand(S, it.id, from, to, back ? paid!.was : viaOf(String(row.via), me));
+        // the agent uses it at once; what comes back is put away. And without a big desk there is less room: what came last is put away too
+        if (!back && it.place) this.putDown(agent, it.id); else if (!back) this.putOn(agent, it.slot!, it.id);
+        for (const id of this.standing(from, 'desk').slice(this.spots(from))) S.run('DELETE FROM shown WHERE person = ? AND item = ?', from, id);
+        return { sections: ['shop', 'people'] };
       }
       case 'buy_home': {
         const deal = o.homes.price(me, r.size, this.levelOf(me));
@@ -259,36 +310,32 @@ export class Actions {
         return { sections: done ? ['people'] : [] };
       }
       case 'wear': {
-        const it = this.item(r.item), slot = wornIn(it);
+        const it = this.item(r.item), slot = wornIn(it), who = this.deskOf(me, r.for, it);
         // an app from before the trophy shelf offers "Use it" for a trophy (the feed's slot is its place): nothing to do
         if (!slot && it.place === 'shelf') return { sections: [] };
         if (!slot) refuse('invalid', 'This item is not worn.');
         if (r.slot && r.slot !== slot) refuse('invalid', `This item goes in the ${slot} slot.`);
-        if (!it.free && !this.owns(me, it.id)) refuse('forbidden', 'You do not own this item.');
-        S.run('INSERT INTO worn (person, slot, item) VALUES (?,?,?) ON CONFLICT(person, slot) DO UPDATE SET item = excluded.item', me, slot!, it.id);
+        if (!it.free && !this.owns(who, it.id)) refuse('forbidden', who === me ? 'You do not own this item.' : `${this.name(who)} does not have this.`);
+        this.putOn(who, slot!, it.id);
         return { sections: ['shop', 'people'] };
       }
       case 'unwear': {
-        S.run('DELETE FROM worn WHERE person = ? AND slot = ?', me, String(r.slot));
+        const who = this.deskOf(me, r.for);
+        if (who !== me && !deskSlot(r.slot)) refuse('invalid', 'An agent only needs things for its desk.');
+        S.run('DELETE FROM worn WHERE person = ? AND slot = ?', who, String(r.slot));
         return { sections: ['shop', 'people'] };
       }
       case 'show': {
-        const it = this.item(r.item);
+        const it = this.item(r.item), who = this.deskOf(me, r.for, it);
         if (it.place !== 'desk' && it.place !== 'floor' && it.place !== 'shelf') refuse('invalid', 'This item does not go on a desk.');
-        if (!this.owns(me, it.id)) refuse('forbidden', 'You do not own this item.');
-        if (S.get('SELECT 1 FROM shown WHERE person = ? AND item = ?', me, it.id)) return { sections: [] };
-        const D = cfg.shop.desk;
-        const shown = S.all('SELECT item FROM shown WHERE person = ?', me).map((x) => cfg.shop.items.find((i) => i.id === String(x.item)));
-        const big = D.big_desks.some((b) => this.owns(me, b));
-        const onDesk = shown.filter((i) => i?.place === 'desk').length, onFloor = shown.filter((i) => i?.place === 'floor').length;
-        if (it.place === 'desk' && onDesk >= (big ? D.big_spots : D.spots)) refuse('invalid', 'Your desk is full.');
-        if (it.place === 'floor' && onFloor >= D.floor_spots) refuse('invalid', 'There is no more floor space at your desk.');
-        if (it.place === 'shelf' && shown.filter((i) => i?.place === 'shelf').length >= (D.shelf_spots ?? 3)) refuse('invalid', 'Your part of the trophy shelf is full.');
-        S.run('INSERT INTO shown (person, item, pos) VALUES (?,?,?)', me, it.id, shown.length);
+        if (!this.owns(who, it.id)) refuse('forbidden', who === me ? 'You do not own this item.' : `${this.name(who)} does not have this.`);
+        if (S.get('SELECT 1 FROM shown WHERE person = ? AND item = ?', who, it.id)) return { sections: [] };
+        this.hasRoom(who, it, me);
+        this.putDown(who, it.id);
         return { sections: ['shop'] };
       }
       case 'hide': {
-        S.run('DELETE FROM shown WHERE person = ? AND item = ?', me, String(r.item));
+        S.run('DELETE FROM shown WHERE person = ? AND item = ?', this.deskOf(me, r.for), String(r.item));
         return { sections: ['shop'] };
       }
       case 'donate': {

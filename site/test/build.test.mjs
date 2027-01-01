@@ -309,7 +309,7 @@ test('the offices that run today send people to #apps: the answer stands there',
 test('the films: each has its still under it and both formats, and nothing of it loads before somebody comes near', () => {
   for (const r of [closed(), open()]) {
     const html = r.text('index.html') + r.text('start/index.html'), css = r.text('style.css'), seen = [...html.matchAll(/<div class="film"><picture class="still">([\s\S]*?)<\/picture>(<video [^>]*>)([\s\S]*?)<\/video><\/div>/g)];
-    assert.deepEqual(seen.map((m) => /media\/([\w/-]+)\.webm/.exec(m[3])[1]), ['front/waits', 'front/yes', 'front/build', ...(r === open() ? ['parts/ways', 'parts/hosted'] : []), 'parts/selfhost']);
+    assert.deepEqual(seen.map((m) => /media\/([\w/-]+)\.webm/.exec(m[3])[1]), ['front/waits', 'front/yes', 'front/build', 'parts/gifts', ...(r === open() ? ['parts/ways', 'parts/hosted'] : []), 'parts/selfhost']);
     for (const [, still, video, sources] of seen) {
       const name = /(media\/[\w/-]+)\.webm/.exec(sources)[1], tall = / data-tall="([^"]+)"/.exec(video)?.[1], front = name.startsWith('media/front/');
       assert.match(still, name === 'media/front/waits' ? /<img [^>]*fetchpriority="high"/ : /<img [^>]*loading="lazy"/, name);   // (the first picture of the page is there at once)
@@ -323,6 +323,12 @@ test('the films: each has its still under it and both formats, and nothing of it
   }
 });
 
+test('the desk of an agent: the film shows it, and one click leads to the same agent in the demo, which is the visitor\'s own', () => {
+  const part = section(closed().text('index.html'), 'agents'), [, who] = /<a href="house\/\?desk=([\w-]+)">Build its desk<\/a>/.exec(part);
+  assert.ok(part.includes('media/parts/gifts.webm')); assert.match(read('web', 'demo', 'folk.js'), new RegExp(`O\\('${who}', .*owner: 'you'`));
+  assert.match(read('web', 'public', 'screens', 'screens.js'), /ask\.get\('desk'\)/, 'what the address asks for'); assert.match(closed().text('start/index.html'), /looks\.md#build-its-desk/); assert.match(read('docs', 'looks.md'), /^## Build its desk$/m);
+  assert.match(closed().text('llms.txt'), /\/play\?desk=<your id>/, 'and an agent can ask for it');
+});
 test('the office on a server of one\'s own: the lines to copy are those of its guide, and the film shows the way', () => {
   const html = closed().text('start/index.html'), lines = copied(html, 'code-server').split('\n'), guide = read('deploy', 'compose', 'README.md').split('\n').map((l) => l.trim());
   assert.equal(lines.length, 3); const at = guide.indexOf(lines[0]); assert.ok(at > 0); assert.deepEqual(guide.slice(at, at + 3), lines); assert.match(read('deploy', 'compose', '.env.example'), /^OFFICE_DOMAIN=office\.example\.com$/m, 'the one setting that the second line writes');

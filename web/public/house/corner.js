@@ -56,9 +56,9 @@ export class Corner {
   }
   // ---- every moment
   update(dt, input) {
-    const { s } = this, { game, eye, launch } = s, open = this.stack.some(p => LISTS.has(p.name)); if (!open) this.left = false
+    const { s } = this, { game, eye, launch } = s, theirs = this.stack.some(p => p.mate) /* it is about the desk of an agent of mine: the eye goes there (at-desk.js) */, open = !theirs && this.stack.some(p => LISTS.has(p.name)); if (!open) this.left = false
     if (!this.on && open && !this.left && !launch.film && !game.tv?.on && this.stack.some(p => p.name === 'ware' || p.name === 'design' || p.name === 'market' && p.sells)) this.enter()
-    if (this.on) { if (eye.mode !== 'shot') this.leave(); else if (!open && ((this.stay -= dt) <= 0 || hypot(...input.move) > 0.2 || input.press)) this.leave(this.stay <= 0); else { this.frame(dt); this.pose(dt, input) } }
+    if (this.on) { if (theirs || eye.mode !== 'shot') this.leave(theirs); else if (!open && ((this.stay -= dt) <= 0 || hypot(...input.move) > 0.2 || input.press)) this.leave(this.stay <= 0); else { this.frame(dt); this.pose(dt, input) } }
     this.mine(); if (this.keep) this.bridge(dt); this.mirror.update(dt, this.on && eye.k > 0.55, eye.fine)
   }
   draw() { this.shades(); this.mirror.draw() }

@@ -11,6 +11,8 @@
 .calm .tray .tile .pic { animation: none }
 .phone .wares.tall { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px } .phone .wares.tall .tile { height: 116px } .phone .wares.tall .tile .pic { width: 110px; height: 110px } .phone .wares.tall .ware > b { font-size: 13.5px }
 .phone .tray { gap: 9px; min-height: 56px } .phone .tray-look { gap: 9px } .phone .tray .tile { width: 54px; height: 54px } .phone .tray .tile .pic { width: 51px; height: 51px } .phone .tray b { font-size: 14.5px } .phone .tray small { font-size: 12.5px } .phone .tray .btn { padding-inline: 13px } .phone .tray .pics .tile { width: 42px; height: 42px } .phone .tray .pics .pic { width: 39px; height: 39px }
+/* who is it for? (for-agent.js) */ .scr:has(.side.theirs) .prompt { display: none } /* (one looks at their desk, and not at what is beside oneself) */ .phone:has(.side.theirs) :is(.queue, .waits-on) { opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s } /* (on a phone the agent says its line there) */ .foot .whom { margin: -2px -20px 0; flex-wrap: nowrap; overflow: auto hidden } .whom .pick { max-width: 210px; padding-inline-start: 6px; gap: 8px } .whom .pick > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.phone .foot .whom { margin-inline: -16px; padding-inline: 16px } .phone .whom .pick { min-height: 40px }
 .phone .tray-set .main b { position: absolute; width: 1px; height: 1px; clip-path: inset(50%) } /* the pictures say it */
 .seek .ic { width: 20px; height: 20px } .seek.on { color: var(--on-pale); background: var(--pale); --hole: var(--pale) }
 .p-market .block + .block { margin-top: 6px }
