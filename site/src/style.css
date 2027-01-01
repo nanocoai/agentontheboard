@@ -87,7 +87,7 @@ mark svg { position: absolute; top: 91%; left: -3%; z-index: -1; width: 105%; he
 .repo [role="alert"]:not(:empty) { margin-top: 8px; }
 .repo .small { margin-top: 10px; }
 
-/* the demo office in a frame, in three moments (site.js changes them) */
+/* the demo office in a frame, in three films (site.js plays them) */
 .office { min-width: 0; overflow: hidden; border: 2px solid; border-radius: 24px; background: #fff; box-shadow: 5px 6px 0 var(--ink), 0 18px 45px #61380712; }
 .office-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 52px; padding: 0 22px; font-size: 15px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
 .office-name { display: flex; align-items: center; gap: 12px; }
@@ -103,19 +103,26 @@ mark svg { position: absolute; top: 91%; left: -3%; z-index: -1; width: 105%; he
 .shot { position: relative; isolation: isolate; aspect-ratio: 720 / 434; overflow: hidden; border-block: 1.6px solid; background: #fbf1e3; container-type: inline-size; }
 .moment, .moment .film, .moment img, .moment video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .moment.is-next { z-index: 1; }
-.bubble { position: absolute; bottom: 66%; left: 27%; translate: -50%; rotate: -2deg; padding: .6em 1em; border: 2px solid; border-radius: 1em; background: #fff; box-shadow: 2px 3px 0 var(--ink); font-size: clamp(14px, 3.05cqw, 22px); font-weight: 720; line-height: 1.4; letter-spacing: -.025em; white-space: nowrap; }
+.moment.is-film .still { display: none; }
+.bubble { position: absolute; bottom: 73.5%; left: 34%; translate: -50%; opacity: 0; rotate: -2deg; padding: .6em 1em; border: 2px solid; border-radius: 1em; background: #fff; box-shadow: 2px 3px 0 var(--ink); font-size: clamp(14px, 3.05cqw, 22px); font-weight: 720; line-height: 1.4; letter-spacing: -.025em; white-space: nowrap; }
 .bubble::after { content: ""; position: absolute; bottom: -.46em; left: 52%; width: .76em; height: .76em; border: solid; border-width: 0 2px 2px 0; background: inherit; box-shadow: 2px 2px 0 var(--ink); transform: skew(-15deg) rotate(45deg); }
 .bubble b { color: #116c59; }
-[data-moment="merge"] .bubble { bottom: 77%; background: var(--mint); }
+.bubble.is-said { opacity: 1; }
+[data-moment="merge"] .bubble { background: var(--mint); }
 [data-moment="build"] .bubble { top: 6%; bottom: auto; left: 3.5%; translate: none; background: var(--yellow); }
 [data-moment="build"] .bubble::after { display: none; }
 .moments { display: none; gap: 5px; padding: 9px; }
 .js .moments { display: flex; }
-.moments button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 6px; border: 1px solid transparent; border-radius: 13px; background: none; font-size: 15px; font-weight: 670; letter-spacing: -.015em; }
+.moments button { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 6px; border: 1px solid transparent; border-radius: 13px; background: none; font-size: 15px; font-weight: 670; letter-spacing: -.015em; }
 .moments button:hover { background: #f5f3ec; }
 .moments button:focus-visible { outline-offset: 1px; }
 .moments [aria-pressed="true"], .moments [aria-pressed="true"]:hover { background: var(--ink); color: #fff; }
 .moments [aria-pressed="true"] .i { color: var(--mint); }
+.moments progress { position: absolute; bottom: 5px; left: 14px; display: none; width: calc(100% - 28px); height: 3px; appearance: none; overflow: hidden; border: 0; border-radius: 2px; background: #ffffff38; }
+.moments progress::-webkit-progress-bar { background: #ffffff38; }
+.moments progress::-webkit-progress-value { background: var(--mint); }
+.moments progress::-moz-progress-bar { background: var(--mint); }
+.office:not(.is-still) [aria-pressed="true"] progress { display: block; }
 
 /* ---- the parts under it. Every other one has a colour */
 .part, .way-page { padding-block: clamp(56px, 5.6vw, 84px); border-top: 2px solid; }
@@ -176,6 +183,15 @@ pre b { font-weight: inherit; white-space: nowrap; }
 .score b { flex: none; min-width: 58px; padding: 5px 10px; border: 1.7px solid; border-radius: 10px; background: var(--yellow); box-shadow: 2px 2px 0 var(--ink); font: 700 17px/1.4 var(--mono); text-align: center; }
 .score.is-small li { padding-block: 9px; font-size: 16px; font-weight: 500; }
 .score.is-small b { box-shadow: none; font-size: 14px; }
+
+/* what the agents do */
+.plays { display: grid; gap: 18px; }
+.words .plays { margin-block: 28px 32px; }
+.plays li { display: flex; gap: 16px; }
+.plays .i { width: 46px; height: 46px; padding: 10px; border: 1.7px solid; border-radius: 12px; background: var(--mint); box-shadow: 2px 2px 0 var(--ink); }
+.plays li:nth-child(2) .i { background: var(--yellow); }
+.plays li:nth-child(3) .i { background: var(--lilac); }
+.plays b { display: block; font-size: 20px; letter-spacing: -.035em; line-height: 1.25; }
 
 /* questions, and whatever else opens */
 .is-top { align-items: start; }
@@ -333,9 +349,8 @@ main > :last-child { border-bottom: 2px solid; }
   .goal, .goal b { font-size: 12px; }
   .goal progress { width: 35px; height: 8px; }
   .shot { aspect-ratio: 400 / 288; }
-  .bubble { bottom: 63%; left: 39%; padding: .48em .75em; border-width: 1.5px; font-size: clamp(13px, 4cqw, 18px); }
+  .bubble { bottom: 67%; left: 38%; padding: .48em .75em; border-width: 1.5px; font-size: clamp(13px, 4cqw, 18px); }
   .bubble::after { border-width: 0 1.5px 1.5px 0; }
-  [data-moment="merge"] .bubble { bottom: 74%; }
   .moments { gap: 2px; padding: 5px; }
   .moments button { padding: 0 2px; border-radius: 11px; font-size: 13px; }
   .part, .way-page { padding-block: 44px 50px; }
@@ -383,10 +398,14 @@ main > :last-child { border-bottom: 2px solid; }
   h1 { font-size: 42px; }
   .hero .lead { margin-block: 16px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.js) .bubble { opacity: 1; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .is-soft { scroll-behavior: smooth; }
-  .moment.is-next { animation: come .45s; }
-  .js .bubble { animation: pop .3s ease-out; }
+  .moment.is-next:not(.is-cut) { animation: come .45s; }
+  .bubble { transition: opacity .15s; }
+  .bubble.is-said { animation: pop .3s ease-out; }
   @keyframes come { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: translateY(10px); } }
 }

@@ -5,7 +5,7 @@
 //   slowed down as Lighthouse does for phones);
 // - accessibility basics: alt text, names of links and buttons, headings, ids and links inside the page, contrast
 //   (WCAG AA, also of what is folded), the keyboard (every stop has a visible focus ring), less motion;
-// - the demo office on the first screen: its moments come by themselves, by keyboard, and stay once somebody chose one;
+// - the demo office on the first screen: its films follow each other, play when one asks for them by keyboard, and stop;
 // - the link previews (Open Graph and Twitter cards), the icons, robots.txt;
 // - the phone layout: nothing wider than the screen, tap targets, small text;
 // - errors: the console, scripts, and requests that failed;
@@ -506,11 +506,15 @@ async function moments(t) {
   if (!await t.eval(`!!document.getElementById('office')`)) return { none: true };
   const is = (name) => `${name} ${name} ${name} true`, until = async (what, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await t.eval(MOMENT) === what) return true; return false; };
   await t.eval(`document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, 0); true`);
-  const out = { byItself: false, chosen: [] }, left = new Set(['nudge', 'merge', 'build'].map(is));   // (one round is 26 seconds)
+  const out = { byItself: false, chosen: [] }, left = new Set(['nudge', 'merge', 'build'].map(is));   // (one round is 18 seconds)
   for (const end = Date.now() + 32_000; left.size && Date.now() < end; await sleep(100)) left.delete(await t.eval(MOMENT));
   out.byItself = !left.size;
-  for (const name of ['nudge', 'merge', 'build', 'nudge']) { await t.eval(`document.querySelector('#office button[data-moment="${name}"]').focus(), true`); await t.key('Enter', 'Enter', 13); out.chosen.push(await until(is(name), 2000)); }
-  await sleep(7500); out.stays = await t.eval(MOMENT) === is('nudge'); out.said = await t.eval(`document.getElementById('moment-say').textContent`);
+  for (const name of ['merge', 'build', 'nudge']) { await t.eval(`document.querySelector('#office button[data-moment="${name}"]').focus(), true`); await t.key('Enter', 'Enter', 13); out.chosen.push(await until(is(name), 8000)); }
+  out.said = await t.eval(`document.getElementById('moment-say').textContent`); out.goesOn = await until(is('merge'), 9000);
+  // its one button stops it where it is, and plays it on
+  const press = async () => { await t.eval(`document.querySelector('#office .vid-toggle').focus(), true`); await t.key('Enter', 'Enter', 13); await sleep(400); }, film = `[...document.querySelectorAll('#office video')].map((v) => v.paused ? 'x' : 'o').join('') + ' ' + document.querySelector('#office .vid-toggle').getAttribute('aria-label').split(' ')[0]`, clock = `Math.max(...[...document.querySelectorAll('#office video')].map((v) => v.currentTime))`;
+  await press(); const at = await t.eval(clock); await sleep(1500); out.stops = await t.eval(film) === 'xxx Play' && await t.eval(clock) === at;
+  await press(); out.again = await t.eval(film) === 'xox Pause';
   await t.eval('document.activeElement?.blur(); true'); return out;
 }
 /** A film in a moment that is not shown is nowhere: press its button first. */
@@ -597,7 +601,7 @@ async function main() {
     }
     await r.eval('scrollTo(0, 0), true');
     await sleep(500);
-    const OWN = `const own = (v) => v.closest('.film').querySelector('button.vid-toggle');`;
+    const OWN = `const own = (v) => (v.closest('.shot') ?? v.closest('.film')).querySelector('button.vid-toggle');`;   // (the films of the first screen have one together)
     const motion = await r.eval(`(() => { ${OWN} return [...document.querySelectorAll('video')].map((v) => { const b = own(v), img = v.closest('.film').querySelector('.still img');
       return { video: v.getAttribute('aria-label').slice(0, 40), playing: !v.paused, waits: !!b && b.getAttribute('aria-label').startsWith('Play the film'), still: !!img && (img.naturalWidth > 0 || !img.getClientRects().length) }; }) })()`);
     report.lessMotion = { office: still, videos: motion.length, playing: motion.filter((v) => v.playing).length, withButton: motion.filter((v) => v.waits).length,
@@ -605,7 +609,7 @@ async function main() {
     // … and its button plays it, and stops it (a page without films has nothing to ask for)
     let ran = !motion.length;
     if (motion.length) {
-      await r.eval(`(() => { ${OWN} const v = [...document.querySelectorAll('video[data-autoplay]')].find((v) => own(v) && own(v).getClientRects().length); globalThis.one = [v, own(v)]; one[1].click(); return true })()`);
+      await r.eval(`(() => { ${OWN} const v = [...document.querySelectorAll('video')].find((v) => own(v) && v.getClientRects().length && own(v).getClientRects().length); globalThis.one = [v, own(v)]; one[1].click(); return true })()`);
       for (const end = Date.now() + 6000; !ran && Date.now() < end; await sleep(100)) ran = await r.eval('!one[0].paused && one[0].currentTime > 0');
       await r.eval('one[1].click(), true');
       await sleep(300);
@@ -636,7 +640,7 @@ async function main() {
     ['the keyboard reaches every control, each with a focus ring', !k.missed.length && !k.noRing.length && !k.positiveTabindex, `${k.stops} stops of ${k.focusable}; not reached: ${k.missed.join(', ') || 'none'}; no ring: ${k.noRing.join(', ') || 'none'}`],
     ['the first Tab is the skip link', /skip/.test(k.first), k.first],
     // (the setup page has none; the front page without one is the wrong page, or a broken one)
-    ...(mo.none && /\/start\/$/.test(BASE.pathname) ? [] : [['the demo office: its moments come by themselves, by keyboard, and stay once somebody chose one', !mo.none && mo.byItself && mo.chosen.every(Boolean) && mo.stays && !!mo.said, JSON.stringify(mo)]]),
+    ...(mo.none && /\/start\/$/.test(BASE.pathname) ? [] : [['the demo office: its films follow each other, play when one asks for them by keyboard, and stop', !mo.none && mo.byItself && mo.chosen.every(Boolean) && mo.goesOn && mo.stops && mo.again && !!mo.said, JSON.stringify(mo)]]),
     ['with motion: each video that plays by itself has a pause button that stops it', pz.videos === 0 || (pz.withButton === pz.videos && pz.played && pz.stopped && pz.again), JSON.stringify(pz)],
     ...(TREE ? [['the links into the repository are in its tree', !report.repoLinks.missing.length, report.repoLinks.missing.join(', ')]] : []),
     [`less motion: ${mo.none ? '' : 'the demo office stands still, '}no video plays by itself; each has its play button and its still`, report.lessMotion.office && report.lessMotion.playing === 0 && report.lessMotion.withButton === report.lessMotion.videos && report.lessMotion.withStill === report.lessMotion.videos && report.lessMotion.onAsking, JSON.stringify(report.lessMotion)],

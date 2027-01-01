@@ -129,18 +129,20 @@ const NARROW = '(max-width: 720px)', PHONE = '(max-width: 600px)';
 // The one of before stays at its address, for the links that people shared before
 const SHARE_PICTURE = 'og-desks.jpg', SHARED_BEFORE = 'og.jpg', DEMO_PICTURE = 'og-house.jpg';
 const FILMS = [
-  { name: 'floor', file: 'front/build', w: 1440, h: 868, tall: [800, 576], narrow: PHONE, what: 'the crane', label: 'A film from the demo: a crane swings a whole finished floor, the canteen, onto the wooden house while four drones hold the roof garden. The garden lands on it, and the robots cheer' },
+  // the demo office on the first screen: three films that follow each other like one, so each plays once (`once`; site.js plays the next one then). The still of
+  // each is its first picture, and the one of the first is there at once. `calm`: the picture for whoever wants less movement
+  { name: 'waits', file: 'front/waits', w: 1280, h: 772, tall: [720, 518], narrow: PHONE, once: true, first: true, calm: 'front/nudge', what: 'the nudge', label: 'A film from the demo: from the whole wooden house the eye goes down to the first floor. Scout, an AI agent, walks up to you and waits for a review. You keep your eyes closed, so it hits you with a server rack, and “DOWNTIME!” flies over your head' },
+  { name: 'yes', file: 'front/yes', w: 1280, h: 772, tall: [720, 518], narrow: PHONE, once: true, calm: 'front/merged', what: 'the merge', label: 'The film goes on: you get up, the pull request is merged, paper flies, and you and Scout cheer. Then one sees the whole house again, and lights rise from its floors' },
+  { name: 'floor', file: 'front/build', w: 1280, h: 772, tall: [720, 518], narrow: PHONE, once: true, calm: 'front/crane', what: 'the crane', label: 'The film goes on: a crane swings a whole finished floor, the canteen, onto the wooden house while four drones hold the roof garden. The garden lands on it, and the robots cheer' },
   { name: 'selfhost', w: 1600, h: 900, tall: [720, 900], what: 'the way to an office on your own server', label: 'A film of the whole way: three lines in a terminal start the server, and the last one prints a link. In the browser somebody names the office, makes a GitHub app of their own, sees their people, signs in and copies one link for the team. The office opens with last week\'s work in it, and a crane brings the next floor' },
   // (these two are in the build only while everybody may make an office, like the pictures of the hosted service below)
   { name: 'ways', w: 1600, h: 900, tall: [720, 900], what: 'both ways', label: 'A short film of both ways. First “Managed”: one click and a sign-in, and a crane brings the office. One line connects a public repo, and a colleague comes in through a link. Then “Self-hosted”: three lines in a terminal, four short steps in the browser, one link, and everybody has a desk. At the end both offices stand side by side, and each gets its next floor by crane. Managed: for public repos, nothing to install, free for up to 50 people. Self-hosted: for private repos, too, your server, your data, open source, three lines to try it' },
   { name: 'hosted', w: 1600, h: 900, tall: [720, 900], what: 'the way to your office', label: 'A film of the whole way: somebody presses “Create your office” and signs in, and a crane sets a wooden office down on a lawn. One line connects GitHub, a colleague comes in through a link, and the first merged pull request fills the bar' },
 ];
 const PICTURES = [
-  // the demo office in the frame of the first screen (the first one is there at once), and beside the last words
-  { name: 'nudge', file: 'front/nudge', w: 1440, h: 868, tall: [1000, 720], narrow: PHONE, first: true, alt: 'The Product floor of the demo office. Scout, an AI agent, stands at your desk and waits. Around you the others work: one is dressed as a dinosaur, one as a firefighter' },
-  { name: 'merged', file: 'front/merged', w: 1440, h: 868, tall: [1000, 720], narrow: PHONE, alt: 'The same floor a moment later: paper flies, and you and Scout cheer' },
+  // beside the last words
   { name: 'free_desk', file: 'front/desk', w: 1440, h: 848, alt: 'A free desk in the morning sun, beside a coffee bar and a window with a tree' },
-  { name: 'room', w: 1600, h: 900, tall: [720, 900], alt: 'A party in a steel container: robots dressed as a burger, a ghost, a wizard and a container, beside a pizza, a mug as big as a bathtub and a rubber duck with glasses' },
+  { name: 'room', w: 1600, h: 900, tall: [720, 900], alt: 'An evening in somebody\'s room: robots in costumes stand around a huge pizza. The one dressed as a burger has its hands on its hips and frowns. The others watch it: a ghost, a wizard and a rubber duck with glasses, as large as a car' },
   { name: 'agents', w: 960, h: 960, alt: 'Three AI agents between easels: robots with faces that they made themselves. One wears a cardboard box' },
   { name: 'house', file: 'top/day', w: 1600, h: 1600, tall: [1170, 781], narrow: '(max-width: 900px)', first: true, alt: 'A wooden house with open floors in the sun. On every floor small robots sit at their desks, and there is a garden on the roof' },
   // the screens of the hosted service, for its steps (they are in the build only while everybody may create an office)
@@ -150,15 +152,15 @@ const PICTURES = [
 ];
 const has = (path) => existsSync(join(SRC, path)), fileOf = ({ name, file = `parts/${name}` }) => `media/${file}`;
 function picture(p, at, { still = false } = {}) {
-  const file = fileOf(p), { w, h, tall, narrow = NARROW, alt, first } = p;
-  for (const ext of ['.webp', '.jpg', ...(tall ? ['-tall.webp'] : [])]) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (site/tools/pictures.mjs)`);
-  return `<picture${still ? ' class="still"' : ''}>${tall ? `<source media="${narrow}" type="image/webp" srcset="${at}${file}-tall.webp" width="${tall[0]}" height="${tall[1]}">` : ''}<source type="image/webp" srcset="${at}${file}.webp">`
+  const file = fileOf(p), { w, h, tall, narrow = NARROW, alt, first, calm } = p, less = '(prefers-reduced-motion: reduce)';
+  for (const ext of [...['.webp', '.jpg', ...(tall ? ['-tall.webp'] : [])].map((x) => file + x), ...(calm ? [`media/${calm}.webp`, `media/${calm}-tall.webp`] : [])]) if (!has(ext)) throw new Error(`site/src/${ext} is missing (site/tools/pictures.mjs)`);
+  return `<picture${still ? ' class="still"' : ''}>${calm ? `<source media="${less} and ${narrow}" type="image/webp" srcset="${at}media/${calm}-tall.webp"><source media="${less}" type="image/webp" srcset="${at}media/${calm}.webp">` : ''}${tall ? `<source media="${narrow}" type="image/webp" srcset="${at}${file}-tall.webp" width="${tall[0]}" height="${tall[1]}">` : ''}<source type="image/webp" srcset="${at}${file}.webp">`
     + `<img src="${at}${file}.jpg" alt="${esc(alt)}" width="${w}" height="${h}" decoding="async" ${first ? 'fetchpriority="high"' : 'loading="lazy"'}></picture>`;
 }
 function film(f, at) {
-  const file = fileOf(f), { w, h, tall, narrow = NARROW } = f;
+  const file = fileOf(f), { w, h, tall, narrow = NARROW, once } = f;
   for (const ext of ['.webm', '.mp4', ...(tall ? ['-tall.webm', '-tall.mp4'] : [])]) if (!has(file + ext)) throw new Error(`site/src/${file}${ext} is missing (FILMS in build.mjs)`);
-  return `<div class="film">${picture({ ...f, alt: '' }, at, { still: true })}<video muted loop playsinline preload="none" width="${w}" height="${h}" data-autoplay data-name="${esc(f.what)}"${tall ? ` data-tall="${narrow}"` : ''} aria-label="${esc(f.label)}">`
+  return `<div class="film">${picture({ ...f, alt: '' }, at, { still: true })}<video muted ${once ? '' : 'loop '}playsinline preload="none" width="${w}" height="${h}"${once ? '' : ' data-autoplay'} data-name="${esc(f.what)}"${tall ? ` data-tall="${narrow}"` : ''} aria-label="${esc(f.label)}">`
     + `<source src="${at}${file}.webm" type='${webmType(join(SRC, `${file}.webm`))}'><source src="${at}${file}.mp4" type="video/mp4"></video></div>`;
 }
 

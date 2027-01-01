@@ -50,7 +50,7 @@ const TOP = { LICENSE: 'docs/LICENSE', 'render.yaml': 'deploy/render/render.yaml
 const FILES = ['index.html', 'start/index.html', '404.html'], IMAGE = 'ghcr.io/acme/office-server';
 /** The cards of the two ways, in their order: [which, not yet, its name, for which repositories]. */
 const cards = (html) => [...html.matchAll(/<article class="way is-(managed|self)( is-soon)?">([\s\S]*?)<\/article>/g)].map(([, way, soon = '', card]) => [way, soon, /<h3>([^<]+)<\/h3>/.exec(card)[1], words(/<p class="tag">([\s\S]*?)<\/p>/.exec(card)[1]).trim()]);
-const PARTS = { 'index.html': ['Set up your office', 'No points for being online.', 'Fair questions.', 'There is a free desk by the window.'],
+const PARTS = { 'index.html': ['Your agents run the game. You say yes.', 'Set up your office', 'No points for being online.', 'Fair questions.', 'There is a free desk by the window.'],
   'start/index.html': ['Managed.', 'Self-hosted.', 'Your AI agents work here, too.', 'What it reads, and what it never sees.', 'What your team will ask.', 'Stuck?'] };
 
 // a JPEG's [width, height], from its frame header
@@ -261,6 +261,8 @@ test('the numbers are the numbers of the office', () => {
   assert.ok(asks.includes('once in two hours, and never at night. After four work hours they may use their keyboard') && asks.includes('The rubber chicken costs them 20 coins') && asks.includes('for 80 coins'));
 });
 
+/** How long an .mp4 is: its `mvhd` says so (version 0: the units of a second, then how many of them). */
+const seconds = (file) => { const b = readFileSync(file), at = b.indexOf('mvhd') + 4; assert.equal(b[at], 0, file); return b.readUInt32BE(at + 16) / b.readUInt32BE(at + 12); };
 test('the demo office on the first screen: its bar, its points and its floors are the ones of the demo', () => {
   const s = new Shell(officeNow()), goal = s.goal, floors = TEAMS.length + BUILT.length + 1;   // (one floor for each team, those that they built, and the one that the crane brings)
   // the demo opens with three rewards missing (an approval, a fast answer, a merge): so the bar of the page is where it stands before the last one
@@ -272,7 +274,13 @@ test('the demo office on the first screen: its bar, its points and its floors ar
     assert.match(said, new RegExp(` Next floor ${goal - POINTS.merge}/${goal} `)); assert.ok(office.includes(`max="${goal}" value="${goal - POINTS.merge}"`));
     const buttons = [...office.matchAll(/<button type="button" data-moment="(\w+)" aria-pressed="(\w+)" data-say="([^"]+)" data-sum="([^"]+)" data-bar="(\d+)">([\s\S]*?)<\/button>/g)].map((m) => [...m.slice(1, 6), words(m[6]).trim()]);
     assert.deepEqual(buttons, [['nudge', 'true', 'Next floor', `${goal - POINTS.merge}/${goal}`, `${goal - POINTS.merge}`, 'Nudge'], ['merge', 'false', 'Ready to build', `${goal}/${goal}`, `${goal}`, `Merge +${POINTS.merge}`], ['build', 'false', 'Floor built', `${floors} floors`, `${goal}`, 'Build']]);
-    assert.deepEqual(['nudge', 'merge', 'build'].map((name) => [Boolean(at(name)[1]), /media\/front\/(\w+)\./.exec(at(name)[2])[1]]), [[false, 'nudge'], [true, 'merged'], [true, 'build']], 'without a script the first one stands there');
+    const media = (name) => [...new Set([...at(name)[2].matchAll(/media\/front\/(\w+?)(?:-tall)?\.\w+"/g)].map((m) => m[1]))];
+    assert.deepEqual(['nudge', 'merge', 'build'].map((name) => [Boolean(at(name)[1]), ...media(name)]), [[false, 'nudge', 'waits'], [true, 'merged', 'yes'], [true, 'crane', 'build']], 'a picture for less movement and a film each; without a script the first one stands there');
+    // what the frame says comes with the film's own seconds, and before the film ends
+    for (const name of ['nudge', 'merge', 'build']) {
+      const [, ...s] = / data-at="([\d.]+)" data-from="([\d.]+)" data-to="([\d.]+)">/.exec(at(name)[2]).map(Number), file = `media/${/media\/(front\/\w+)\.mp4/.exec(at(name)[2])[1]}`;
+      for (const cut of ['', '-tall']) { const long = seconds(join(r.at, `${file}${cut}.mp4`)); assert.ok(long > 4 && long < 9, `${file}${cut}: ${long} s, a short one`); assert.ok(s[0] <= s[1] && s[1] < s[2] && s[1] + 1 < long, `${name}: ${s} of ${long} s`); }
+    }
     assert.ok(said.includes(`#42 merged! +${POINTS.merge} points`) && said.includes(`Lunch is on floor ${floors}.`));
   }
   // the crane brings the first floor that is made and does not stand there yet (tools/pictures.mjs): one where one eats
@@ -301,11 +309,13 @@ test('the offices that run today send people to #apps: the answer stands there',
 test('the films: each has its still under it and both formats, and nothing of it loads before somebody comes near', () => {
   for (const r of [closed(), open()]) {
     const html = r.text('index.html') + r.text('start/index.html'), css = r.text('style.css'), seen = [...html.matchAll(/<div class="film"><picture class="still">([\s\S]*?)<\/picture>(<video [^>]*>)([\s\S]*?)<\/video><\/div>/g)];
-    assert.deepEqual(seen.map((m) => /media\/([\w/-]+)\.webm/.exec(m[3])[1]), r === open() ? ['front/build', 'parts/ways', 'parts/hosted', 'parts/selfhost'] : ['front/build', 'parts/selfhost']);
+    assert.deepEqual(seen.map((m) => /media\/([\w/-]+)\.webm/.exec(m[3])[1]), ['front/waits', 'front/yes', 'front/build', ...(r === open() ? ['parts/ways', 'parts/hosted'] : []), 'parts/selfhost']);
     for (const [, still, video, sources] of seen) {
-      const name = /(media\/[\w/-]+)\.webm/.exec(sources)[1], tall = / data-tall="([^"]+)"/.exec(video)?.[1];
-      assert.match(still, /<img [^>]*loading="lazy"/, name);
-      assert.match(video, / muted loop playsinline preload="none" [^>]* aria-label="[^"]{40,}"/, name);
+      const name = /(media\/[\w/-]+)\.webm/.exec(sources)[1], tall = / data-tall="([^"]+)"/.exec(video)?.[1], front = name.startsWith('media/front/');
+      assert.match(still, name === 'media/front/waits' ? /<img [^>]*fetchpriority="high"/ : /<img [^>]*loading="lazy"/, name);   // (the first picture of the page is there at once)
+      assert.match(video, front ? / muted playsinline preload="none" [^>]* aria-label="[^"]{40,}"/ : / muted loop playsinline preload="none" [^>]* data-autoplay [^>]* aria-label="[^"]{40,}"/, name);
+      // the films of the first screen play one after the other (site.js), and less movement gets a picture of its own
+      if (front) assert.match(still, new RegExp(`^<source media="\\(prefers-reduced-motion: reduce\\) and ${tall.replace(/[()]/g, '\\$&')}" type="image/webp" srcset="(media/front/\\w+)-tall\\.webp"><source media="\\(prefers-reduced-motion: reduce\\)" type="image/webp" srcset="\\1\\.webp">`), name);
       assert.ok(sources.includes('type=\'video/webm; codecs="av01.') && sources.includes(`${name}.mp4" type="video/mp4"`), name);
       if (tall) { assert.ok(css.includes(`@media ${tall} {`), tall); for (const ext of ['webm', 'mp4', 'webp']) assert.ok(r.has(`${name}-tall.${ext}`), `${name}-tall.${ext}`); }
     }
@@ -319,7 +329,7 @@ test('the office on a server of one\'s own: the lines to copy are those of its g
   const team = html.slice(html.indexOf('id="team"')); assert.ok(team.includes('media/parts/selfhost.webm') && team.indexOf('selfhost.webm') < team.indexOf('code-server')); assert.ok(html.includes('data-copy="code-server"'));
 });
 test('each copy button copies something that stands on its page, and it is there only with a script', () => {
-  for (const r of [closed(), open(), state('image', { server_image: IMAGE })]) for (const [f, all] of [['index.html', ['code-run']], ['start/index.html', ['code-run', 'code-server', 'code-mcp', 'say-manager']]]) {
+  for (const r of [closed(), open(), state('image', { server_image: IMAGE })]) for (const [f, all] of [['index.html', ['code-agent', 'code-run']], ['start/index.html', ['code-run', 'code-server', 'code-mcp', 'say-manager']]]) {
     const html = r.text(f), buttons = [...html.matchAll(/<button [^>]*data-copy="([^"]+)"[^>]*>/g)]; assert.deepEqual(buttons.map((m) => m[1]), all, f);
     for (const [button, id] of buttons) { assert.match(button, / hidden>$/, id); assert.ok(copied(html, id)?.length > 20, `${f}: ${id}`); }
   }

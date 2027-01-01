@@ -5,7 +5,7 @@ dependencies, no trackers and no analytics, and it loads nothing from another ho
 
 | Address | What it is | Made from |
 |---|---|---|
-| `/` | the first page: what it is, the demo office in three moments, and the two ways to an office | `src/index.html`, `src/parts/` |
+| `/` | the first page: what it is, the demo office in three short films, and the two ways to an office | `src/index.html`, `src/parts/` |
 | `/start/` | "Set up your office": every step, for both ways, in words | `src/start.html`, `src/parts/` |
 | `/house/` | the demo: the real office, with made-up people | `web/public`, `web/demo` |
 | `/<owner>/<repo>` | any public repository of GitHub, as an office: its people and their last work | `web/public`, `web/demo` (`repo.js`) |
@@ -26,13 +26,15 @@ It needs Node 20 or newer. The command builds once and then serves: run it again
 ## How the pages are made
 
 All pages have one look: `src/style.css`. No page has a style in its HTML, the letters are those of the visitor's own computer, and the
-scripts only add to what stands there. Without them the first page shows one picture of the demo office, the films are pictures, and
+scripts only add to what stands there. Without them the first page shows a picture of the demo office, the films are pictures, and
 `/start/` shows both ways.
 
-- **The first screen** shows the demo office in three moments: somebody's agent needs an OK (`nudge`), its merge (`merge`), and the
-  crane (`build`). They follow each other slowly until somebody presses a button there. They stand still with less motion or a data
-  saver, outside the window, in another tab and under a pointer (`src/site.js`). The numbers of the bar, of the points and of the
-  floors come from the demo's own files (`goal` in `build.mjs`), and `site/test` compares them.
+- **The first screen** shows the demo office in three short films that go on like one: somebody's agent needs an OK and does not get it
+  (`nudge`), its merge (`merge`), and the crane (`build`). They play round and round, and a button for each plays it from its start
+  (`src/site.js`). They load after the page, one after the other, and rest outside the window, in another tab and behind their button.
+  With less motion, a data saver or a browser that does not play them there are three pictures instead. What the frame says comes with
+  the film's own seconds (`data-at`, `data-from`, `data-to`): change them with the film. The numbers of the bar, of the points and of
+  the floors come from the demo's own files (`goal` in `build.mjs`), and `site/test` compares them.
 - **The field for one's own repository** is behind "Or look at your own public repo". It takes a name or any address of GitHub
   (`repoIn` in `src/shell.js`).
 - **`/start/`** shows one way at a time: the one in its address (`#hosted`, `#self`, `#team`), and else the managed one. The guides,
@@ -92,7 +94,7 @@ node site/tools/check.mjs http://127.0.0.1:8610/ --out /tmp/site-check    # in a
 
 `tools/check.mjs` opens one page in headless Chrome (no packages; `CHROME_PATH` names another one) on a computer and on a phone with a
 slow line. It checks what loads and how soon the first picture is there, names and headings, contrast on the drawn page, the
-keyboard, the moments of the demo office, the phone's layout, less motion, and that nothing fails. `--out` keeps its report and
+keyboard, the films of the demo office, the phone's layout, less motion, and that nothing fails. `--out` keeps its report and
 pictures. `--repo-tree <a clone of this repository>` follows every link into the repository. Check the pages as they are, and with
 `--launch-preview`.
 
@@ -111,9 +113,10 @@ PW=… node site/tools/pictures.mjs --draft front/build                     # a 
 It needs ffmpeg (with libsvtav1 and libx264) and cwebp. `tools/shots.js` says what happens in each shot. The office's clock belongs to
 the film while it is filmed, so the same shot is the same film each time, on a slow computer, too.
 
-- `src/media/front/`: the three moments of the first screen, for computers and (`-tall`) phones, and the free desk at its end. The crane
-  is a film: AV1 (`.webm`), H.264 (`.mp4`) and a still. In it stands the floor that the demo gets next, and a sentence on the page
-  says what one finds there: a test says when that is another floor.
+- `src/media/front/`: the three films of the first screen (`waits`, `yes`, `build`), for computers and (`-tall`) phones: AV1 (`.webm`),
+  H.264 (`.mp4`) and a still, which is the first picture of the film. `nudge`, `merged` and `crane` are the pictures for less motion,
+  from the same films, and `desk` is the free desk at the end of the page. The whole house is in these films: take all three again
+  when the demo gets another floor. A sentence on the page says what one finds on the new one, and a test says when that changes.
 - `src/media/parts/`: the pictures and films of the parts below and of `/start/`. `src/media/top/day`: the house on the page for what is
   not there.
 - `FILMS` and `PICTURES` in `build.mjs` list all of them with their words, and the build stops when a file is missing. Only what a page

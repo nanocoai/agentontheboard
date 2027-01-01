@@ -27,14 +27,15 @@ const picture = (into, name, more = {}) => ({ still: { into, name, q: 78, ...mor
 // the whole house, for computers and (tall) phones. A phone sees the upper floors only: the whole house would be as wide as a thumb
 const house = (hour) => [{ shot: 'house', hour, w: 1000, h: 1000, k: 1.6, left: 0.24, ...picture('top', hour) }, { shot: 'house', hour, whole: { to: [1.3, 32.2, 1], a: 0.27, b: 0.24, high: 27.5, wide: 41, lens: 9 }, w: 520, h: 347, k: 2.25, ...picture('top', `${hour}-tall`) }];
 const GROUPS = {
-  // the first screen, in the frame beside the words: an agent that needs an OK, the moment after its merge, and the crane. Closer for a phone
+  // the first screen, in the frame beside the words: three films that go on like one (the nudge, the merge, the crane), closer for a phone. The still of each is
+  // its first picture; `also`: one from its middle, for whoever wants less movement
   front: [
-    ...['nudge', 'merged'].flatMap((shot) => [{ shot, hour: DAY, w: 720, h: 434, k: 2, ...picture('front', shot) }, { shot, tall: true, hour: DAY, w: 400, h: 288, k: 2.5, ...picture('front', `${shot}-tall`) }]),
-    { shot: 'the crane', hour: DAY, w: 720, h: 434, k: 2, film: { into: 'front', name: 'build', size: 1440, fade: 12, key: 1.9, crf: [50, 30] } }, { shot: 'the crane', hour: DAY, w: 400, h: 288, k: 2, film: { into: 'front', name: 'build-tall', size: 800, fade: 12, key: 1.9, crf: [51, 31] } },
+    ...[['waits', 'waits', [53, 33], 'nudge', 3.2], ['yes', 'yes', [53, 32], 'merged', 1.25], ['grows', 'build', [57, 35], 'crane', 2.4]].flatMap(([shot, name, [av1, h264], still, key]) => ['', '-tall'].map((cut) => ({ shot, tall: Boolean(cut), hour: DAY, ...(cut ? { w: 400, h: 288 } : { w: 720, h: 434 }), k: 2,
+      film: { into: 'front', name: name + cut, size: cut ? 720 : 1280, key: 0, crf: cut ? [av1 + 3, h264 + 2] : [av1, h264], also: { name: still + cut, key } } }))),
     { shot: 'desk', hour: DAY, w: 720, h: 424, k: 2, view: { to: [-6.2, 1.14, -3.9], a: 0.5, b: 0.15, high: 2.7, wide: 5.5 }, ...picture('front', 'desk') }, // (beside the last words)
   ],
-  // how it grows (a party in a room of one's own, web/tools/home/cards-page.js), the agents of /start/, and the page for what is not there
-  rooms: [{ card: 'party', hour: DAY, w: 800, h: 450, k: 2, ...picture('parts', 'room') }, { card: 'party', near: 0.3, hour: DAY, w: 360, h: 450, k: 2, ...picture('parts', 'room-tall') }],
+  // how it grows (a design review in a room of one's own, review.js beside this file), the agents of /start/, and the page for what is not there
+  rooms: [{ room: 'review', hour: EVENING, w: 800, h: 450, k: 2, ...picture('parts', 'room') }, { room: 'review', tall: true, hour: EVENING, w: 360, h: 450, k: 2, ...picture('parts', 'room-tall') }],
   agents: [{ shot: 'agents', hour: DAY, w: 960, h: 960, k: 1, ...picture('parts', 'agents') }],
   top: house(DAY),
   // no page shows these now: only when one asks for them, for a post or a film. What each command of src/shell.js does, in both lights, …
@@ -80,15 +81,15 @@ function still(png, { into, name, q }, w, h) {
   const src = join(WORK, 'still.png'); sh('ffmpeg', '-v', 'error', '-y', '-i', png, '-vf', `scale=${w}:${h}:flags=lanczos,format=rgb24`, src);
   sh('cwebp', '-quiet', '-q', q, '-m', 6, '-sharp_yuv', src, '-o', `${at}.webp`); sh('ffmpeg', '-v', 'error', '-y', '-i', src, '-q:v', 4, `${at}.jpg`); return `${into}/${name}: ${kb(`${at}.webp`)} webp, ${kb(`${at}.jpg`)} jpg`;
 }
-/** <file>.webm (AV1), .mp4 (H.264) and its still from the pictures of a film. fade: over how many pictures its end goes over into its beginning, so that it goes round. key: the second that the still shows */
-function film(dir, n, fps, { into, name, size, fade = 0, key, crf }) {
+/** <file>.webm (AV1), .mp4 (H.264) and its still from the pictures of a film. fade: over how many pictures its end goes over into its beginning, so that it goes round. key: the second that the still shows. also: { name, key } of one more still */
+function film(dir, n, fps, { into, name, size, fade = 0, key, crf, also }) {
   const at = join(MEDIA, into, name), first = readdirSync(dir)[0]; mkdirSync(dirname(at), { recursive: true }); const ends = `scale=${size}:-2:${BT601},format=yuv420p`, V = join(WORK, `${name}.mkv`);
   const round_ = fade ? `[0]trim=start_frame=${fade}:end_frame=${n},setpts=PTS-STARTPTS[a];[0]trim=start_frame=0:end_frame=${fade},setpts=PTS-STARTPTS[b];[a][b]xfade=transition=fade:duration=${fade / fps}:offset=${(n - 2 * fade) / fps},${ends}[v]` : `[0]${ends}[v]`;
   sh('ffmpeg', '-v', 'error', '-y', '-framerate', fps, '-i', join(dir, '%04d.jpg'), '-filter_complex', round_, '-map', '[v]', ...TV, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', 3, V);
   sh('ffmpeg', '-v', 'error', '-y', '-i', V, '-an', ...TV, '-c:v', 'libsvtav1', '-preset', 5, '-crf', crf[0], '-g', 240, '-svtav1-params', 'tune=0', `${at}.webm`);
   sh('ffmpeg', '-v', 'error', '-y', '-i', V, '-an', ...TV, '-c:v', 'libx264', '-preset', 'slow', '-crf', crf[1], '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${at}.mp4`);
   const k = key === undefined ? n - 1 : Math.min(n - 1, Math.round(key * fps) + fade), [w, h] = sh('ffprobe', '-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', `${at}.mp4`).trim().split(',');
-  still(join(dir, first.replace('0000', String(k).padStart(4, '0'))), { into, name, q: 76 }, w, h); if (into === 'scenes') rmSync(`${at}.jpg`); return `${into}/${name}: ${(n / fps).toFixed(1)} s, ${kb(`${at}.webm`)} webm, ${kb(`${at}.mp4`)} mp4, ${kb(`${at}.webp`)} still`;
+  const one = (k, name) => still(join(dir, first.replace('0000', String(k).padStart(4, '0'))), { into, name, q: 76 }, w, h); one(k, name); if (also) one(Math.round(also.key * fps), also.name); if (into === 'scenes') rmSync(`${at}.jpg`); return `${into}/${name}: ${(n / fps).toFixed(1)} s, ${kb(`${at}.webm`)} webm, ${kb(`${at}.mp4`)} mp4, ${kb(`${at}.webp`)} still`;
 }
 
 // ---- the demo, a browser, and somebody who takes the pictures from it
@@ -119,7 +120,7 @@ async function staged(s, dir) {
   const p = await open(s, 'stage&bare&still&film'); await p.waitForFunction(() => globalThis.theatre, null, { timeout: 60_000 });
   await p.addScriptTag({ type: 'module', content: readFileSync(join(TOOLS, 'shots.js'), 'utf8') }); await p.waitForFunction(() => globalThis.shots, null, { timeout: 30_000 });
   const { shot, film: f, w, h, k, left, close, hall = made.find((x) => !officeNow().built.includes(x)), at, view, tall, floor } = s;
-  const o = { to: `${inbox}/${dir}`, wide: Math.round(w * k), high: Math.round(h * k), points: 1.5, fps: 30, left, close, hall, at, view, tall, floor, draft: draft && f ? 0.6 : 0, quiet: shot === 'moment', whole: s.whole };
+  const o = { to: `${inbox}/${dir}`, wide: Math.round(w * k), high: Math.round(h * k), points: 1.5, fps: 30, left, close, hall, at, view, tall, floor, draft: draft && f ? s.every ?? 0.6 : 0, quiet: shot === 'moment', whole: s.whole };
   p.setDefaultTimeout(0); const r = await p.evaluate(([name, o]) => globalThis.shots.take(name, o), [shot, o]); await p.context().close(); for (const line of r.notes) console.log('  note:', line); return r;
 }
 /** A page of site/tools with words on it. */
@@ -130,8 +131,9 @@ async function page(url, s, dir) {
 /** A room of one's own, or a panel of the demo: as they stand there. */
 async function plain(s, dir) {
   const at = join(WORK, dir, '0000.png'); mkdirSync(dirname(at), { recursive: true }); if (s.copy) { sh('ffmpeg', '-v', 'error', '-y', '-i', resolve(REPO, s.copy), '-vf', `crop=ih*${s.w}/${s.h}:ih,scale=${s.w * s.k}:${s.h * s.k}:flags=lanczos`, '-frames:v', 1, at); return { n: 1, notes: [] }; }
-  const p = await open(s, s.card ? 'bare&calm' : 'calm'); await sleep(800);
-  await p.addStyleTag({ content: s.card ? 'body > :not(#view) { display: none !important }' : '#madeup, .first { visibility: hidden !important }' });
+  const p = await open(s, s.card || s.room ? 'bare&calm' : 'calm'); await sleep(800);
+  await p.addStyleTag({ content: s.card || s.room ? 'body > :not(#view) { display: none !important }' : '#madeup, .first { visibility: hidden !important }' });
+  if (s.room) { await p.addScriptTag({ type: 'module', content: readFileSync(join(TOOLS, `${s.room}.js`), 'utf8') }); await p.waitForFunction((name) => globalThis[name], s.room, { timeout: 30_000 }); await p.evaluate(([name, o]) => globalThis[name](o), [s.room, { tall: s.tall }]); await sleep(600); await p.screenshot({ path: at }); await p.context().close(); return { n: 1, notes: [] }; }
   if (s.card) { await p.evaluate(async ([id, near = 0]) => { const m = await import('/home/cards-page.js'); await (id === 'party' ? m.party({ near }) : m.inside(id)); }, [s.card, s.near]); if (s.card === 'party') { await sleep(9000); await p.evaluate(() => globalThis.still.play()); await sleep(1300); await p.screenshot({ path: at }); await p.context().close(); return { n: 1, notes: [] }; } }
   else { await sleep(6000); for (let i = 0; i < 3 && await p.evaluate(() => document.body.classList.contains('reads')); i++) { await p.keyboard.press('Escape'); await sleep(900); } await p.getByRole('button', { name: /world/i }).first().click(); await sleep(900); await p.getByRole('tab', { name: 'World' }).or(p.locator('.scr button', { hasText: /^World$/ })).first().click(); }
   await sleep(3500); await p.screenshot({ path: at }); await p.context().close(); return { n: 1, notes: [] };

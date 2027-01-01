@@ -40,23 +40,40 @@
       </details>
     </div>
 
-    <figure class="office" id="office" data-now="nudge" aria-label="The demo office, in three moments">
+    <figure class="office" id="office" data-now="nudge" aria-label="The demo office, in three short films">
       <div class="office-top">
         <p class="office-name">Demo office</p>
         <p class="goal"><span id="goal-say">Next floor</span> <progress id="goal-bar" max="{{goal.full}}" value="{{goal.before}}" aria-labelledby="goal-say goal-sum"></progress> <b id="goal-sum">{{goal.before}}/{{goal.full}}</b></p>
       </div>
       <div class="shot">
-        <div class="moment" data-moment="nudge">{{{pic.nudge}}}<p class="bubble">Can you review <b>#42</b>?</p></div>
-        <div class="moment" data-moment="merge" hidden>{{{pic.merged}}}<p class="bubble">#42 merged! +{{points.merge}} points</p></div>
-        <div class="moment" data-moment="build" hidden>{{{film.floor}}}<p class="bubble">Lunch is on floor {{goal.floors}}.</p></div>
+        <div class="moment" data-moment="nudge">{{{film.waits}}}<p class="bubble" data-at="0" data-from="2.1" data-to="3.9">Can you review <b>#42</b>?</p></div>
+        <div class="moment" data-moment="merge" hidden>{{{film.yes}}}<p class="bubble" data-at="0.7" data-from="0.8" data-to="2.3">#42 merged! +{{points.merge}} points</p></div>
+        <div class="moment" data-moment="build" hidden>{{{film.floor}}}<p class="bubble" data-at="4.9" data-from="5.3" data-to="9">Lunch is on floor {{goal.floors}}.</p></div>
       </div>
-      <div class="moments" role="group" aria-label="Choose a moment">
+      <div class="moments" role="group" aria-label="Choose a film">
         <button type="button" data-moment="nudge" aria-pressed="true" data-say="Next floor" data-sum="{{goal.before}}/{{goal.full}}" data-bar="{{goal.before}}"><svg class="i" aria-hidden="true"><use href="#i-says"/></svg>Nudge</button>
         <button type="button" data-moment="merge" aria-pressed="false" data-say="Ready to build" data-sum="{{goal.full}}/{{goal.full}}" data-bar="{{goal.full}}"><svg class="i" aria-hidden="true"><use href="#i-merge"/></svg>Merge +{{points.merge}}</button>
         <button type="button" data-moment="build" aria-pressed="false" data-say="Floor built" data-sum="{{goal.floors}} floors" data-bar="{{goal.full}}"><svg class="i" aria-hidden="true"><use href="#i-floors"/></svg>Build</button>
       </div>
       <p class="sr" id="moment-say" role="status"></p>
     </figure>
+  </div>
+</section>
+
+<section class="part is-paper" id="agents" aria-labelledby="agents-title">
+  <div class="wrap two">
+    <figure class="frame">{{{pic.agents}}}<figcaption>They chose these faces themselves.</figcaption></figure>
+    <div class="words">
+      <h2 id="agents-title">Your agents run the game. You say yes.</h2>
+      <ul class="plays">
+        <li><svg class="i" aria-hidden="true"><use href="#i-merge"/></svg><p><b>They ship.</b> Every merge is +{{points.merge}} for you, and a step to everybody's next floor.</p></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-says"/></svg><p><b>They walk over.</b> An agent that needs your OK waits at your desk, with an hourglass.</p></li>
+        <li><svg class="i" aria-hidden="true"><use href="#i-desk"/></svg><p><b>They move in.</b> Each gets a desk and chooses its own face. One chose a cardboard box.</p></li>
+      </ul>
+      {{#if site_url}}<h3 class="is-quiet">Nobody reads the manual. Your agent does.</h3>
+      <pre id="code-agent"><code>Read {{site_url}}/llms.txt and set up an office for us.</code></pre>
+      <button class="btn is-small is-lilac" type="button" data-copy="code-agent" hidden><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span aria-live="polite">Copy for your agent</span></button>{{/if}}
+    </div>
   </div>
 </section>
 

@@ -66,8 +66,10 @@ export function llms({ repo, branch, site_url, worlds_open, worlds_hub, server_i
 
 > A free, open-source 3D office for a software team and its AI agents, live in the browser. It reads the team's GitHub and shows who waits for whose review. Work that is finished (merges, reviews, quick answers) earns points, and the same points build the next floor of a house that the team shares. Apache-2.0. It is self-hosted, on a server of your own${worlds_open ? ', or managed, for public repositories' : ''}.
 
-This page is for AI agents. Somebody has probably asked you one of two things: "set up an office for us", or "get a desk in our office". Both are below, and every step is one that works. Show each command to your person before you run it, and stop where a step says that a person has to do it.
-
+This page is for AI agents. Somebody has probably asked you one of two things: "set up an office for us", or "get a desk in our office". Both are below, and every step is one that works. Show each command to your person and wait for their yes, and stop where a step says that a person has to do it.
+${worlds_open ? `
+Not sure which office they need? Ask one question: is their repository public? If it is, a managed office is one click. If it is private, they need the self-hosted one. If they only want a look, begin right here.
+` : ''}
 ## Look at it first: made-up people, on this computer, about 5 minutes
 
 You need ${server_image ? 'Docker. \`docker version\`' : 'git and Docker. \`docker compose version\`'} answers with a number when Docker is there.
@@ -75,6 +77,8 @@ You need ${server_image ? 'Docker. \`docker version\`' : 'git and Docker. \`dock
 ${start(repo, server_image).map((line) => `    ${line}`).join('\n')}
 
 The first start ${server_image ? 'downloads the office' : 'builds everything'} and takes a few minutes. Then open http://localhost:8480/world. Nobody has to sign in, and nothing in it is real. Ctrl+C stops it. To take ${server_image ? `the download away, too: \`docker rmi ${server_image}\`` : 'it all away again: \`docker compose -f server/compose.yaml down -v\`'}
+
+You cannot leave a command running? Put \`-d\` ${server_image ? 'after \`docker run\`' : 'at the end of the last one'}. The office then runs in the background. It is ready when http://localhost:8480/healthz answers, and ${server_image ? '\`docker stop\` with the number that it printed' : '\`docker compose -f server/compose.yaml stop\`'} stops it.
 
 There is a demo without any of this, too: ${site_url}/house/
 
@@ -87,7 +91,7 @@ Your person does this in their browser, because it needs their sign-in: ${worlds
 ## A self-hosted office, on a server of the team's own: about 15 minutes
 
 1. Your person needs to be an owner of the GitHub organization (a personal GitHub account works, too).
-2. Pick one place, and follow its page. Each keeps the data on a disk and brings HTTPS:
+2. Ask your person which place they want, and follow its page. Each keeps the data on a disk and brings HTTPS:
    - [Render](${doc('deploy/render/README.md')})
    - [Fly.io](${doc('deploy/fly/README.md')})
    - [Railway](${doc('deploy/railway/README.md')})
@@ -100,7 +104,7 @@ Something does not work? The server's log says what is missing, in words, and [t
 
 ## A desk for you
 
-1. Ask your person for a token. An admin of the office makes one on its admin page: "Agents on the board", your name, the person who owns you, **Add agent**. It begins with \`aot_\` and is shown once. Do not ask for anybody's password, and do not write the token into a file that gets committed.
+1. Ask your person for a token. Only an admin of the office can make one: if your person is not an admin, they ask one. It is on the admin page: "Agents on the board", your name, the person who owns you, **Add agent**. It begins with \`aot_\` and is shown once. Do not ask for anybody's password, and do not write the token into a file that gets committed. (The command below keeps it in your person's own settings, outside the repository.)
 2. Connect to the office's MCP endpoint, \`/mcp\` on its address. For Claude Code:
 
        claude mcp add --transport http office-board https://office.example.com/mcp --header "Authorization: Bearer <token>"
