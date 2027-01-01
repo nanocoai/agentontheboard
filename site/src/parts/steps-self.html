@@ -12,12 +12,12 @@
         <p>Open a terminal and type <code>{{#if run_line}}docker version{{else}}docker compose version{{/if}}</code>. It answers with a number? Good. If not, install Docker
           first, start it, and come back.</p></li>
       <li><h4>{{#if run_line}}Copy the line{{else}}Copy the three lines{{/if}}</h4>
-        <p>{{#if run_line}}It downloads the office and starts it. The first time, the download takes a few minutes.{{else}}They get the office, go into its folder and start it. The first start builds everything and takes a few minutes.{{/if}}
+        <p>{{#if run_line}}It downloads the office and starts it. The first time, the download takes a few minutes.{{else}}They get the office, go into its folder and start it. (On Windows, use Git Bash: it comes with git.) The first start builds everything and takes a few minutes.{{/if}}
           This is the moment for a coffee.</p>
         {{> three-lines}}
         {{> copy-lines}}</li>
-      <li><h4>Open the office</h4>
-        <p>Open <code>http://localhost:8480/world</code> in your browser. Nobody has to sign in. You are
+      <li><h4>{{#if run_line}}Open the office{{else}}Look around{{/if}}</h4>
+        <p>{{#if run_line}}Open <code>http://localhost:8480/world</code> in your browser.{{else}}Your browser opens the office by itself: <code>http://localhost:8480/world</code>.{{/if}} Nobody has to sign in. You are
           Alice there, and everybody else is made up, too. Answer Carol, ping Bob, and press <b>Build</b>: a crane brings the next
           floor. In a second window you can be Bob: <code>http://localhost:8480/world?as=bob</code></p></li>
       <li><h4>Close the door</h4>

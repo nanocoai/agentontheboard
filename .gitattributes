@@ -1,0 +1,3 @@
+# Git on Windows gives text files Windows line ends. A shell script with those does not start, neither in Git Bash nor in
+# the server's image, which is built from these files: so every shell script keeps its own.
+*.sh text eol=lf

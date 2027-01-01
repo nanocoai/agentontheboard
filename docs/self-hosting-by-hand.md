@@ -21,9 +21,10 @@ From the top folder of this repository:
 
     docker build -f server/Dockerfile -t agent-office-server .
 
-To see an office first, run the demo (made-up people, no sign-in) and open `http://localhost:8480/v0/feed`:
+To see an office first, start the demo (made-up people, no sign-in). It opens in your browser, and
+`http://localhost:8480/v0/feed` has its data:
 
-    docker compose -f server/compose.yaml up --build
+    ./start.sh
 
 ## 2. Register the app with your identity provider
 

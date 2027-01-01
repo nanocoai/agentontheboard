@@ -198,9 +198,10 @@ test('/start/ shows one of the two ways: the one in the address, and every addre
 test('a server of one\'s own: the three lines work in this repository, and each guide that the steps name is there', () => {
   for (const r of [closed(), open()]) {
     const self = section(r.text('start/index.html'), 'self');
-    const three = `git clone --depth 1 ${CONFIG.repo}\ncd ${CONFIG.repo.split('/').pop()}\ndocker compose -f server/compose.yaml up --build`;
+    const three = `git clone --depth 1 ${CONFIG.repo}\ncd ${CONFIG.repo.split('/').pop()}\n./start.sh`;
     for (const f of ['index.html', 'start/index.html']) assert.equal(copied(r.text(f), 'code-run'), three, `${f}: the three lines, and nothing else`);
-    assert.match(read('server', 'compose.yaml'), /8480/, 'the port that the page names');
+    assert.match(read('server', 'compose.yaml'), /8480/, 'the port that the page names'); assert.match(read('start.sh'), /OFFICE_PORT:-8480\}\/world/, 'and the page that the script opens');
+    assert.ok(statSync(join(REPO, 'start.sh')).mode & 0o100, 'the script can be started');
     assert.ok(self.includes('http://localhost:8480/world'));
     for (const f of [...FILES, 'llms.txt']) for (const [, path] of r.text(f).matchAll(new RegExp(`${CONFIG.repo}/(?:blob|tree)/${CONFIG.branch}/([\\w./-]+)`, 'g'))) assert.ok(there(path), `${f}: ${path}`);
     for (const p of ['render', 'fly', 'railway', 'compose']) assert.ok(self.includes(doc(`deploy/${p}/README.md`)), p);
@@ -214,7 +215,7 @@ test('once the server\'s image is public, one line with Docker takes the place o
   assert.ok(demo.includes(line.replace(IMAGE, '<image>')), 'the line of the image\'s own script'); assert.match(read('server', 'Dockerfile'), /docker\/demo\.sh \/usr\/local\/bin\/demo[\s\S]*EXPOSE 8080/);
   // (what stands under "Set up a team server" is another thing: its own three lines)
   const all = section(sound(r, 'start/index.html'), 'self'), self = all.slice(0, all.indexOf('id="team"')), front = sound(r, 'index.html'), llms = r.text('llms.txt'), letters = plain(r.text('office.txt')).replace(/\\\n\s*/g, ''); assert.ok(self.length > 1000 && self.length < all.length);
-  for (const [name, text] of Object.entries({ front, self, llms, letters })) { assert.ok(text.includes(line), name); assert.ok(!/git clone|compose\.yaml|git and Docker|[Tt]hree lines/.test(text), `${name} says one way only`); assert.ok(text.includes('http://localhost:8480/world'), name); }
+  for (const [name, text] of Object.entries({ front, self, llms, letters })) { assert.ok(text.includes(line), name); assert.ok(!/git clone|compose\.yaml|start\.sh|git and Docker|[Tt]hree lines|opens in the browser by itself/.test(text), `${name} says one way only`); assert.ok(text.includes('http://localhost:8480/world'), name); }
   for (const f of ['index.html', 'start/index.html']) assert.equal(copied(r.text(f), 'code-run'), line, `${f}: the line, and nothing else`);
   assert.ok(self.includes(`docker rmi ${IMAGE}`) && llms.includes(`docker rmi ${IMAGE}`), 'and how to take it away again');
   assert.ok(Math.max(...plain(r.text('office.txt')).split('\n').map((l) => l.length)) <= 80);
@@ -364,7 +365,7 @@ test('curl gets the house in letters: plain ones, 80 columns, with the same thre
     const raw = r.text('office.txt'), text = plain(raw);
     assert.ok(!/[^\n\x20-\x7e]/.test(text), 'every terminal has these letters');
     assert.ok(Math.max(...text.split('\n').map((l) => l.length)) <= 80, 'and the room for them');
-    for (const line of [`git clone --depth 1 ${CONFIG.repo}`, 'docker compose -f server/compose.yaml up --build', 'http://localhost:8480/world', CONFIG.site_url]) assert.ok(text.includes(line), line);
+    for (const line of [`git clone --depth 1 ${CONFIG.repo}`, './start.sh', 'http://localhost:8480/world', CONFIG.site_url]) assert.ok(text.includes(line), line);
     assert.equal(raw.match(/\x1b\[(?!0m)[\d;]+m/g).length, raw.match(/\x1b\[0m/g).length, 'each colour ends');
   }
   assert.ok(open().text('office.txt').includes(`${HUB}/start`));

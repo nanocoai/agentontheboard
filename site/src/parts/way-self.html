@@ -4,6 +4,6 @@
   <p>For teams with private code. The office runs on your own server, and nothing of it comes to us. Try it first on your computer,
     with a sample team. You need {{#if run_line}}Docker{{else}}git and Docker{{/if}}.</p>
   {{> three-lines}}
-  <p class="then">Then open <code>http://localhost:8480/world</code></p>
+  <p class="then">{{#if run_line}}Then open{{else}}Then your browser opens{{/if}} <code>http://localhost:8480/world</code></p>
   <div class="way-go">{{> copy-lines}}<a class="more" href="{{start}}#team">Set up a team server</a></div>
 </article>

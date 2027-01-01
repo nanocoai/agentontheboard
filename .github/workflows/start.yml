@@ -1,0 +1,78 @@
+# The three lines that the README and the site tell people to copy, for real: a fresh copy, and ./start.sh builds the example
+# office and starts it. The Windows job looks at what git makes of the shell scripts there: with Windows line ends neither
+# start.sh nor the office's own start script would run. Nothing is published, no secrets needed.
+name: start script
+
+on:
+  push:
+    branches: ["main", "office-native"]
+    paths: ["start.sh", ".gitattributes", "server/compose.yaml", "server/Dockerfile", "server/docker/**", "site/test/start.test.mjs", ".github/workflows/start.yml"]
+  pull_request:
+    paths: ["start.sh", ".gitattributes", "server/compose.yaml", "server/Dockerfile", "server/docker/**", "site/test/start.test.mjs", ".github/workflows/start.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: start-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    name: start.sh on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: What the script does, with a stand-in for Docker and for the browser
+        run: node --test site/test/start.test.mjs
+
+      # a screen and a browser that are none: CI is taken away, so that the script opens it, and the browser writes the address down
+      - name: The real thing, with a browser that only writes the address down
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\necho "$1" >> "%s/opened"\n' "$RUNNER_TEMP" > "$RUNNER_TEMP/bin/xdg-open"
+          chmod +x "$RUNNER_TEMP/bin/xdg-open"
+          env -u CI DISPLAY=:0 PATH="$RUNNER_TEMP/bin:$PATH" ./start.sh -d
+          for i in 1 2 3 4 5; do [ -s "$RUNNER_TEMP/opened" ] && break; sleep 1; done
+          test "$(cat "$RUNNER_TEMP/opened")" = http://localhost:8480/world
+          curl -fsSL http://localhost:8480/world | grep -q '<script'
+          docker compose -f server/compose.yaml down -v
+
+  windows:
+    name: what git makes of it on Windows
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Git with the settings of its own installer
+        run: git config --global core.autocrlf true
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: server/docker
+
+      - name: The shell scripts kept their line ends
+        shell: bash
+        run: |
+          git config core.autocrlf
+          git ls-files --eol start.sh server/docker/demo.sh | tee "$RUNNER_TEMP/eol"
+          test "$(grep -c 'w/lf' "$RUNNER_TEMP/eol")" = 2
+
+      - name: Git Bash starts it, with a stand-in for Docker and for the browser
+        shell: bash
+        run: |
+          bin=$(mktemp -d)
+          printf '#!/bin/sh\nexit 0\n' > "$bin/docker"
+          printf '#!/bin/sh\necho "$1" > "%s/opened"\n' "$bin" > "$bin/explorer.exe"
+          chmod +x "$bin/docker" "$bin/explorer.exe"
+          env -u CI PATH="$bin:$PATH" ./start.sh -d
+          test "$(cat "$bin/opened")" = http://localhost:8480/world

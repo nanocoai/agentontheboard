@@ -25,9 +25,10 @@ On your own computer you need git and [Docker](https://docs.docker.com/get-start
 
     git clone --depth 1 https://github.com/nanocoai/agentontheboard
     cd agentontheboard
-    docker compose -f server/compose.yaml up --build
+    ./start.sh
 
-Then open <http://localhost:8480/world>. It works on your machine. You are Alice there. Carol waits for your answer, Bob
+The first time takes a few minutes, because it builds everything. Then the office opens in your browser by itself:
+<http://localhost:8480/world>. It works on your machine. (On Windows, use Git Bash: it comes with git.) You are Alice there. Carol waits for your answer, Bob
 owes you a review (ping him), and when you press **Build**, a crane brings the next floor. In a second window you can be
 Bob: <http://localhost:8480/world?as=bob>.
 

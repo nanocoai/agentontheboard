@@ -42,7 +42,7 @@ const HOUSE = () => {
 
 // how one starts the example office on one's own computer: one line when the server's image is public, else three. In letters the one line is
 // broken with a backslash, so that it fits on every terminal and can still be copied
-const start = (repo, image, broken) => image ? [`docker run --rm -p 127.0.0.1:8480:8080 ${broken ? '\\\n      ' : ''}${image} demo`] : [`git clone --depth 1 ${repo}`, `cd ${repo.split('/').pop()}`, 'docker compose -f server/compose.yaml up --build'];
+const start = (repo, image, broken) => image ? [`docker run --rm -p 127.0.0.1:8480:8080 ${broken ? '\\\n      ' : ''}${image} demo`] : [`git clone --depth 1 ${repo}`, `cd ${repo.split('/').pop()}`, './start.sh'];
 
 export function houseInLetters({ repo, site_url, worlds_open, worlds_hub, server_image }) {
   const how = server_image ? 'one line, with Docker' : 'three lines, with git and Docker';
@@ -52,7 +52,7 @@ export function houseInLetters({ repo, site_url, worlds_open, worlds_hub, server
     '  A free, open-source 3D office for your team and its AI agents.', '  It reads your GitHub and shows who waits for whose review.', '',
     ...(worlds_open ? [`  {b|Managed:}      {a|${worlds_hub}/start}  {d|for public repos}`, `  {b|Self-hosted:}  ${how}  {d|for private repos, too}`] : [`  {b|Get yours.} ${how[0].toUpperCase() + how.slice(1)}:`]), '',
     ...start(repo, server_image, true).map((line) => `    {y|${line}}`), '',
-    '  Then open http://localhost:8480/world', '',
+    `  ${server_image ? 'Then open' : 'Then your browser opens'} http://localhost:8480/world`, '',
     '  {b|Your own team in it, now?} A public repository is enough:',
     `    {y|${site_url}/owner/repo}`, '',
     `  {d|With pictures:  ${site_url}}`,
@@ -76,9 +76,9 @@ You need ${server_image ? 'Docker. \`docker version\`' : 'git and Docker. \`dock
 
 ${start(repo, server_image).map((line) => `    ${line}`).join('\n')}
 
-The first start ${server_image ? 'downloads the office' : 'builds everything'} and takes a few minutes. Then open http://localhost:8480/world. Nobody has to sign in, and nothing in it is real. Ctrl+C stops it. To take ${server_image ? `the download away, too: \`docker rmi ${server_image}\`` : 'it all away again: \`docker compose -f server/compose.yaml down -v\`'}
+The first start ${server_image ? 'downloads the office' : 'builds everything'} and takes a few minutes. ${server_image ? 'Then open http://localhost:8480/world.' : 'Then it opens http://localhost:8480/world in the browser by itself.'} Nobody has to sign in, and nothing in it is real. Ctrl+C stops it. To take ${server_image ? `the download away, too: \`docker rmi ${server_image}\`` : 'it all away again: \`docker compose -f server/compose.yaml down -v\`'}
 
-You cannot leave a command running? Put \`-d\` ${server_image ? 'after \`docker run\`' : 'at the end of the last one'}. The office then runs in the background. It is ready when http://localhost:8480/healthz answers, and ${server_image ? '\`docker stop\` with the number that it printed' : '\`docker compose -f server/compose.yaml stop\`'} stops it.
+You cannot leave a command running? ${server_image ? 'Put \`-d\` after \`docker run\`. The office then runs in the background. It is ready when http://localhost:8480/healthz answers, and \`docker stop\` with the number that it printed stops it.' : 'Use \`./start.sh -d\`. It ends when the office is open, and the office goes on in the background. \`docker compose -f server/compose.yaml stop\` stops it. With \`NO_OPEN=1\` in front it opens no browser.'}
 
 There is a demo without any of this, too: ${site_url}/house/
 
