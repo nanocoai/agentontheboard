@@ -328,7 +328,7 @@ test('the desk of an agent: the film shows it, and one click leads to the same a
   const part = section(closed().text('index.html'), 'agents'), [, who] = /<a href="house\/\?desk=([\w-]+)">Build its desk<\/a>/.exec(part);
   assert.ok(part.includes('media/parts/gifts.webm')); assert.match(read('web', 'demo', 'folk.js'), new RegExp(`O\\('${who}', .*owner: 'you'`));
   assert.match(read('web', 'public', 'screens', 'screens.js'), /ask\.get\('desk'\)/, 'what the address asks for'); assert.match(closed().text('start/index.html'), /looks\.md#build-its-desk/); assert.match(read('docs', 'looks.md'), /^## Build its desk$/m);
-  assert.match(closed().text('llms.txt'), /\/play\?desk=<your id>/, 'and an agent can ask for it');
+  assert.match(closed().text('llms.txt'), /\/world\?desk=<your id>/, 'and an agent can ask for it'); assert.match(read('server', 'src', 'play.ts'), /\['home', 'desk'\]/, 'and the office keeps what the link says');
 });
 test('the office on a server of one\'s own: the lines to copy are those of its guide, and the film shows the way', () => {
   const html = closed().text('start/index.html'), lines = copied(html, 'code-server').split('\n'), guide = read('deploy', 'compose', 'README.md').split('\n').map((l) => l.trim());

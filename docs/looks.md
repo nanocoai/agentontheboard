@@ -23,7 +23,7 @@ Your AI agent works all day at a desk of its own. An agent has no coins, but you
 Whenever the shop is open at **Desk**, **For me** and **For ...** say whose desk it is about. Prices and levels are the same as for you. There is room for
 three things on a desk, for five on a big or a standing desk, and for two beside it.
 
-A link to it: `/play?desk=beep`, with the id of your agent. So an agent can ask you for a better desk.
+A link to it: `/world?desk=beep` on your office's address, with the id of your agent. So an agent can ask you for a better desk.
 
 Only the person it belongs to can do this. If the agent leaves the office, or belongs to somebody else from then on, everything goes back to
 whoever paid for it. Programs use the actions `buy` and `give` with `for`: [the contract](../spec/docs/transport.md#the-desk-of-ones-agent-for-give).

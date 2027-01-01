@@ -273,13 +273,14 @@ const asQuery = (q: URLSearchParams): string => { const s = q.toString(); return
  * first of a name counts, a flag that is 0, false, no or off is left out, a choice must be on its list; anything else
  * (the demo, another office or world, unknown names) is dropped. */
 export const playQuery = (search: string): string => asQuery(options(new URLSearchParams(search), CHOICES));
-/** The page's own options, as /world keeps them (playQuery's rules): tv, quality, lang, look, floor, a whole number, and
- * home, the id of the person whose room the link opens (the page does nothing with one that nobody has). `o`: the office;
+/** The page's own options, as /world keeps them (playQuery's rules): tv, quality, lang, look, floor, a whole number, home,
+ * the id of the person whose room the link opens, and desk, the id of the agent whose desk somebody is to build (the page does
+ * nothing with an id that nobody has, or with the desk of somebody else's agent). `o`: the office;
  * where everybody may choose who they are (a demo on one's own computer), also as, the id of that person. */
 export function worldQuery(search: string, o?: Office): string {
-  const q = new URLSearchParams(search), out = options(q, WORLD_CHOICES), floor = q.get('floor'), home = q.get('home'), as = q.get('as'), auth = o?.cfg.auth;
+  const q = new URLSearchParams(search), out = options(q, WORLD_CHOICES), floor = q.get('floor'), as = q.get('as'), auth = o?.cfg.auth;
   if (floor !== null && /^-?\d{1,3}$/.test(floor) && Number(floor) >= FLOORS.least && Number(floor) <= FLOORS.most) out.set('floor', String(Number(floor)));
-  if (home !== null && ID.test(home)) out.set('home', home);
+  for (const name of ['home', 'desk']) { const id = q.get(name); if (id !== null && ID.test(id)) out.set(name, id); }
   if (as !== null && auth?.type === 'none' && auth.impersonate && ID.test(as)) out.set('as', as);
   return asQuery(out);
 }
