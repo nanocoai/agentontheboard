@@ -82,6 +82,7 @@ All of them are in `site.config.json`, and `node site/build.mjs` says what each 
 | `server_image` | the name of the server's image, such as `ghcr.io/owner/name`, without a version. Then one line with Docker starts the example office, on every page, in `office.txt` and in `llms.txt`; while it is empty, three lines with git do |
 | `curl` | `curl agentontheboard.dev` answers with the house in letters (`routes` in `dist/vercel.json`). The page does not need it |
 | `clubs_by_address` | the two clubs are in the build |
+| `examples` | public repositories, as `owner/repo`, that stand under the field of the first page for whoever has none at hand |
 | `repo`, `branch`, `made_by` | where the source is, and who is named in the footer |
 
 ## Check it

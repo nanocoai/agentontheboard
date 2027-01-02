@@ -79,7 +79,7 @@ function sound(r, file) {
   for (const [, address] of html.matchAll(/<(?:a|link|script|img|source)\b[^>]*? (?:href|src|srcset)="([^"]+)"/g)) {
     if (/^https:\/\//.test(address)) continue;
     const to = place(address), [, id] = address.split('#');
-    if (/^(house|tower)\//.test(to)) continue; // the demo is not in this build
+    if (/^(house|tower)\//.test(to) || CONFIG.examples.some((name) => address === `/${name}`)) continue; // the demo is not in this build, nor are the offices of other people's repositories
     assert.ok(r.has(to), `${file}: ${address}`);
     if (id) assert.ok(r.text(to).includes(` id="${id}"`), `${file}: a place for ${address}`);
   }
@@ -123,13 +123,13 @@ test('the page is about one thing', () => {
   }
 });
 
-test('what one can do has one name everywhere: "Try the demo" is the strong button at the top and at the end, and "Setup" leads to the two ways', () => {
+test('what one can do has one name everywhere: the strong button is one\'s own repository, "Try the demo" stands beside it at the top and at the end, and "Setup" leads to the two ways', () => {
   for (const r of [closed(), open()]) {
     const html = r.text('index.html'), go = [...html.matchAll(/<div class="go">([\s\S]*?)<\/div>/g)];
-    assert.deepEqual(go.map((m) => links(m[1])), Array(2).fill([['btn', 'house/', 'Try the demo']]));
-    for (const [, text] of go) assert.match(words(text), /No sign-in\. No repo needed\./);
+    assert.deepEqual(go.map((m) => links(m[1])), [[['btn is-plain is-small', 'house/', 'Try the demo']], [['btn', '#repo', 'See your repo live'], ['btn is-plain', 'house/', 'Try the demo']]]);
+    assert.match(words(section(html, 'setup')), /Only want to look\? That needs no setup: paste a public repo \./);
     assert.deepEqual(links(/<header[\s\S]*?<\/header>/.exec(html)[0]).slice(1), [['', '#setup', 'Setup'], ['source', CONFIG.repo, 'Open source on GitHub']]);
-    assert.equal(links(html).filter(([kind]) => kind === 'btn').length, 2, 'and no other one is as strong');
+    assert.deepEqual([...html.matchAll(/<(?:a|button)\b[^>]*? class="btn"[^>]*>([\s\S]*?)<\/(?:a|button)>/g)].map((m) => words(m[1]).trim()), ['See it live', 'See your repo live'], 'and no other one is as strong');
     for (const f of FILES) for (const [, to, say] of links(r.text(f))) if (/(?:^|\/)house\/$/.test(to)) assert.equal(say, 'Try the demo', `${f}: ${to}`);
   }
 });
@@ -233,7 +233,7 @@ test('the deploy buttons: Render\'s with "hosting", Railway\'s with a template, 
 
 test('settings that cannot be stop the build, and a build never empties a folder that has something in it', () => {
   for (const [changes, says] of [[{ hosting: true, railway_template: 'http://railway.com/x' }, /railway_template must be an https:\/\/ URL or empty/], [{ worlds_open: true, worlds_hub: '' }, /worlds_hub is empty/],
-    [{ repo: '' }, /repo is empty/], [{ worlds: true }, /"worlds" is not a setting of this page/]]) {
+    [{ repo: '' }, /repo is empty/], [{ examples: ['https://github.com/acme/rocket'] }, /examples: .* is not the name of a repository/], [{ worlds: true }, /"worlds" is not a setting of this page/]]) {
     const r = build(changes, '--no-tower');
     assert.notEqual(r.status, 0, JSON.stringify(changes));
     assert.match(r.out, says);
@@ -350,13 +350,18 @@ test('nothing in the build that no page uses, and no file that is too big', () =
   for (const f of r.files) assert.ok(statSync(join(r.at, f)).size < 6e6, `${f} is under 6 MB`);
 });
 
-test('one field for any public repository: behind a quiet line of the first page and on the page for what is not there, and it works without a script', () => {
+test('one field for any public repository: the first thing on the first page, and on the page for what is not there, and it works without a script', () => {
   for (const [f, at] of [['index.html', ''], ['404.html', '/']]) {
-    const form = /<form class="repo"[\s\S]*?<\/form>/.exec(closed().text(f))[0];
+    const form = /<form class="repo(?: is-big)?"[\s\S]*?<\/form>/.exec(closed().text(f))[0];
     assert.ok(form.includes(`action="${at}repo/" method="get"`) && /<label for="repo">/.test(form) && /<input id="repo" name="repo"/.test(form), f);
   }
-  assert.match(closed().text('index.html'), /<details class="own" id="own">\s*<summary>Or look at your own public repo<\/summary>\s*<form class="repo"/);
-  assert.ok(links(closed().text('start/index.html')).some(([, to]) => to === '../#own'), 'and the page with the steps leads to it');
+  const front = closed().text('index.html'), tries = /<p class="tries">([\s\S]*?)<\/p>/.exec(front)[1];
+  assert.match(front, /<h1 [\s\S]*?<\/h1>\s*<p class="lead">[\s\S]*?<\/p>\s*<form class="repo is-big"[\s\S]*?<label for="repo">Paste a public GitHub repo<\/label>/);
+  assert.match(words(front), /change github\.com to agentontheboard\.dev/);
+  assert.ok(links(closed().text('start/index.html')).some(([, to]) => to === '../#repo'), 'and the page with the steps leads to it');
+  // some to begin with, for whoever has none at hand. They are other people's, so no search engine hears of them from here
+  assert.ok(CONFIG.examples.length); assert.deepEqual(links(tries), CONFIG.examples.map((name) => ['', `/${name}`, name])); assert.equal(tries.match(/ rel="nofollow"/g).length, CONFIG.examples.length);
+  assert.ok(!build({ examples: [] }, '--no-tower').text('index.html').includes('class="tries"'), 'none in the settings: no such line');
   assert.match(closed().text('office.txt'), /agentontheboard\.dev\/owner\/repo/); assert.match(closed().text('llms.txt'), /agentontheboard\.dev\/<owner>\/<repo>/);
 });
 

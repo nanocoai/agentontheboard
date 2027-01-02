@@ -32,7 +32,7 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants as zlib, createBrotliDecompress } from 'node:zlib';
-import { POINTS, Shell } from './src/shell.js';
+import { POINTS, Shell, repoIn, wayTo } from './src/shell.js';
 import { houseInLetters, llms } from './letters.mjs';
 import { floorsNow, officeNow } from './office.mjs';
 
@@ -43,7 +43,7 @@ const WEB = process.env.OFFICE_WEB || join(HERE, '..', 'web');   // the office: 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
-const SWITCHES = ['listed', 'worlds_open', 'hosting', 'clubs_by_address', 'curl'], WORDS = ['_about', 'site_url', 'made_by', 'repo', 'branch', 'railway_template', 'server_image', 'worlds_hub', 'sign_in'];
+const SWITCHES = ['listed', 'worlds_open', 'hosting', 'clubs_by_address', 'curl'], WORDS = ['_about', 'site_url', 'made_by', 'repo', 'branch', 'examples', 'railway_template', 'server_image', 'worlds_hub', 'sign_in'];
 const PREVIEW = { listed: true, worlds_open: true, hosting: true };
 function readConfig(raw) {
   const url = (v, key) => {
@@ -55,9 +55,10 @@ function readConfig(raw) {
   const madeBy = { name: String(raw.made_by?.name || '').trim(), url: url(raw.made_by?.url, 'made_by.url') };
   if (!madeBy.name) madeBy.url = '';   // the credit shows only with both a name and an address
   const cfg = { site_url: url(raw.site_url, 'site_url'), repo: url(raw.repo, 'repo'), branch: String(raw.branch || 'main'), made_by: madeBy,
-    railway_template: url(raw.railway_template, 'railway_template'), worlds_hub: url(raw.worlds_hub, 'worlds_hub'), sign_in: String(raw.sign_in || 'Google').trim(), server_image: String(raw.server_image || '').trim() };
+    railway_template: url(raw.railway_template, 'railway_template'), worlds_hub: url(raw.worlds_hub, 'worlds_hub'), sign_in: String(raw.sign_in || 'Google').trim(), server_image: String(raw.server_image || '').trim(), examples: [raw.examples ?? []].flat().map(String) };
   for (const key of SWITCHES) cfg[key] = raw[key] === true;
   if (!cfg.repo) throw new Error('site.config.json: repo is empty: every way to an office leads to it');
+  for (const name of cfg.examples) if (repoIn(name) !== name) throw new Error(`site.config.json: examples: "${name}" is not the name of a repository, like owner/repo`);
   if (cfg.server_image && !/^[a-z0-9.-]+\.[a-z]+(\/[a-z0-9]+([._-][a-z0-9]+)*)+$/.test(cfg.server_image)) throw new Error('site.config.json: server_image must be the name of an image, like ghcr.io/owner/name, or empty');
   if (cfg.worlds_open && !cfg.worlds_hub) throw new Error('site.config.json: "worlds_open" is true, but worlds_hub is empty: "Create your office" leads there');
   return cfg;
@@ -95,6 +96,8 @@ function values(cfg, page, preview) {
     noindex: cfg.site_url && cfg.listed ? '' : '1',
     preview_bar: preview ? PREVIEW_BAR : '',
     about: aboutIt(cfg),
+    // {{{tries}}}: public repositories to begin with, for whoever has none at hand
+    tries: cfg.examples.length ? `<p class="tries"><span>Or try</span>${cfg.examples.map((name) => `<a href="${esc(wayTo(name))}" rel="nofollow">${esc(name)}</a>`).join('')}</p>` : '',
     points: POINTS,
     goal: { full: goal, before: goal - POINTS.merge, floors: floorsNow() + 1 },     // the bar over the demo office: one merge before the next floor
     film: Object.fromEntries(FILMS.map((f) => [f.name, film(f, page.at)])),               // {{{film.floor}}}

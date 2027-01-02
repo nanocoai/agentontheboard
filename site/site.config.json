@@ -8,6 +8,7 @@
   },
   "repo": "https://github.com/nanocoai/agentontheboard",
   "branch": "main",
+  "examples": ["vercel/next.js", "supabase/supabase", "astral-sh/uv"],
   "worlds_open": true,
   "worlds_hub": "https://app.agentontheboard.dev",
   "sign_in": "Google",

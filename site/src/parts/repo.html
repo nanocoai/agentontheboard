@@ -1,7 +1,8 @@
-<form class="repo" data-repo action="{{at}}repo/" method="get">
-  <label for="repo"><b>See your own team in it.</b> Any public repository, no sign-in.</label>
-  <span class="repo-row"><i aria-hidden="true">github.com/</i><input id="repo" name="repo" type="text" placeholder="owner/repo" aria-describedby="repo-say repo-how" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required><button class="btn is-small" type="submit">Open</button></span>
+<form class="repo{{#if front}} is-big{{/if}}" data-repo action="{{at}}repo/" method="get">
+  <label for="repo">{{#if front}}Paste a public GitHub repo{{else}}<b>See your own team in it.</b> Any public repository, no sign-in.{{/if}}</label>
+  <span class="repo-row"><i aria-hidden="true">github.com/</i><input id="repo" name="repo" type="text" placeholder="owner/repo" aria-describedby="repo-say repo-how" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required><button class="btn{{#if front}}{{else}} is-small{{/if}}" type="submit">See it live{{#if front}}<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg>{{/if}}</button></span>
   <p id="repo-say" role="alert"></p>
-  <p class="small" id="repo-how">Your browser asks GitHub for what everybody may see there, and nothing of it comes to us. Or do it by hand: change
-    <code>github.com</code> to <code>{{office_host}}</code> in the repository's address.</p>
+  {{#if front}}{{{tries}}}
+  <p class="small" id="repo-how">No sign-in. Or do it in the address of any repo: change <code>github.com</code> to <code>{{office_host}}</code>.</p>{{else}}<p class="small" id="repo-how">Your browser asks GitHub for what everybody may see there, and nothing of it comes to us. Or do it by hand: change
+    <code>github.com</code> to <code>{{office_host}}</code> in the repository's address.</p>{{/if}}
 </form>

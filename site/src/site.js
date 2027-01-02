@@ -8,15 +8,28 @@
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)'), office = $('office');
 
   // Any public repository as an office: a name or an address of GitHub leads to its page (web/demo/repo.js). Without this script the form does it
-  for (const form of document.querySelectorAll('form[data-repo]')) form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const { repoIn, wayTo } = await import(new URL('shell.js', here)), field = form.elements.repo, to = repoIn(field.value);
-    form.querySelector('[role="alert"]').textContent = to ? '' : 'Write it like this: owner/repo';
-    if (to) location.assign(wayTo(to)); else field.focus();
-  });
-  const own = $('own');
-  own?.addEventListener('toggle', () => { if (own.open) $('repo').focus({ preventScroll: true }); });
-  own?.addEventListener('keydown', (e) => { if (e.key === 'Escape' && own.open) { own.open = false; own.querySelector('summary').focus(); } });
+  const ACCOUNT = /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?@?([a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38})\/?$/i;
+  for (const form of document.querySelectorAll('form[data-repo]')) {
+    const field = form.elements.repo, say = form.querySelector('[role="alert"]'), names = () => import(new URL('shell.js', here));
+    // (an address of ours is one of GitHub's with another name in front)
+    const typed = () => { const t = field.value.trim(), [, ours, rest] = /^(?:https?:\/\/)?([^/]+)\/(.*)$/i.exec(t) ?? []; return ours?.toLowerCase() === location.host ? rest : t; };
+    // A whole address that was pasted stands there as owner/repo: the page says "github.com/" in front of it already
+    field.addEventListener('input', async (e) => {
+      say.textContent = '';
+      if (!/^insertFrom(?:Paste|Drop)/.test(e.inputType)) return;
+      const to = (await names()).repoIn(typed());
+      if (to) field.value = to;
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { repoIn, wayTo } = await names(), to = repoIn(typed()), who = ACCOUNT.exec(typed())?.[1];
+      say.textContent = to ? '' : who ? `And which repo of ${who}? Write it like this: ${who}/repo` : 'Write it like this: owner/repo';
+      if (to) location.assign(wayTo(to)); else field.focus();
+    });
+    // every other place of the page that speaks of it leads to the field, ready to write
+    for (const a of document.querySelectorAll('a[href="#repo"]')) a.addEventListener('click', () => setTimeout(() => field.focus({ preventScroll: true })));
+    if (location.hash === '#repo') field.focus({ preventScroll: true });
+  }
 
   // A film that has another cut for a narrow window (data-tall: for which ones) plays that one there, as its still does. Nothing of a film
   // loads before it plays (preload="none"), so the other files are named only then: load() asks for them at once.

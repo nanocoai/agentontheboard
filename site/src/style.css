@@ -30,6 +30,7 @@ kbd { padding: .1em .4em; border: 1.5px solid; border-bottom-width: 3px; border-
 .i { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .i.is-full { fill: currentColor; stroke: none; }
 .i.is-down { rotate: 90deg; }
+.i.is-up { rotate: -90deg; }
 
 /* ---- at the top of every page: it scrolls away */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 88px; border-bottom: 1px solid #1d233024; }
@@ -68,13 +69,8 @@ mark { position: relative; background: none; color: inherit; white-space: nowrap
 mark svg { position: absolute; top: 91%; left: -3%; z-index: -1; width: 105%; height: .27em; fill: none; stroke: var(--yellow); stroke-width: 9; stroke-linecap: round; }
 .lead { max-width: 24em; margin: 30px 0 32px; color: var(--soft); font-size: clamp(17px, 1.43vw, 21px); line-height: 1.48; letter-spacing: -.018em; }
 
-/* somebody's own public repository: a quiet line, and a small card with one field when one asks for it */
-.own { position: relative; width: fit-content; margin-top: 20px; }
-.own summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; font-weight: 650; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; list-style: none; cursor: pointer; }
-.own summary::-webkit-details-marker { display: none; }
-.own summary::after { content: ""; width: .5em; height: .5em; margin-top: -.25em; border: solid; border-width: 0 2px 2px 0; rotate: 45deg; }
-.own[open] summary::after { margin-top: .25em; rotate: 225deg; }
-.own .repo { position: absolute; top: calc(100% + 4px); left: 0; width: min(470px, 40vw); padding: 18px 20px; border: 2px solid; border-radius: 16px; background: var(--card); box-shadow: 4px 5px 0 var(--ink); }
+/* somebody's own public repository: one field, and a button in it. On the first page (is-big) it is the first thing that one can do */
+.repo { text-align: left; }
 .repo label { display: block; font-size: 15px; line-height: 1.4; }
 .repo-row { display: flex; align-items: center; margin-top: 10px; padding: 4px 4px 4px 13px; border: 1.8px solid; border-radius: 13px; background: #fff; font: 15px var(--mono); }
 .repo-row:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -86,6 +82,20 @@ mark svg { position: absolute; top: 91%; left: -3%; z-index: -1; width: 105%; he
 .repo [role="alert"] { color: #a3271b; font-size: 15px; font-weight: 650; }
 .repo [role="alert"]:not(:empty) { margin-top: 8px; }
 .repo .small { margin-top: 10px; }
+.repo input { scroll-margin-top: 130px; }
+.is-big { max-width: 570px; }
+.is-big label { font-size: 18px; font-weight: 750; letter-spacing: -.02em; }
+.is-big .repo-row { padding: 6px 6px 6px 18px; border-width: 2px; border-radius: 17px; box-shadow: 0 5px 0 var(--ink); font-size: 17px; }
+.is-big .repo-row input { height: 54px; font-size: 18px; }
+.is-big .repo-row .btn { gap: 11px; min-height: 54px; padding: 0 20px; border-radius: 12px; font-size: 18px; }
+.is-big [role="alert"]:not(:empty) { margin-top: 13px; }
+.is-big .small { margin-top: 2px; }
+.tries { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; margin-top: 12px; font-size: 15px; }
+.tries span { color: var(--soft); }
+.tries a { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--mono); font-size: 14.5px; font-weight: 600; text-underline-offset: 5px; }
+.tries a:hover { background: var(--yellow); }
+.hero-words > .go { gap: 10px 16px; margin-top: 22px; padding-top: 22px; border-top: 1px solid #1d233024; }
+.hero-words > .go .note { font-size: 16px; }
 
 /* the demo office in a frame, in three films (site.js plays them) */
 .office { min-width: 0; overflow: hidden; border: 2px solid; border-radius: 24px; background: #fff; box-shadow: 5px 6px 0 var(--ink), 0 18px 45px #61380712; }
@@ -150,6 +160,7 @@ h2 { font-size: clamp(38px, 4vw, 58px); }
 
 /* the two ways, as two cards */
 .is-loud { margin-bottom: 40px; text-align: center; }
+.looks { max-width: 42em; margin: -20px auto 34px; font-size: 17px; text-align: center; }
 .rays { width: .76em; height: .84em; margin-left: .15em; vertical-align: middle; translate: 0 -.12em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
 .rays:first-child { margin: 0 .15em 0 0; scale: -1 1; }
 .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
@@ -312,9 +323,10 @@ main > :last-child { border-bottom: 2px solid; }
   .hero-words .go { justify-content: center; }
   h1 { font-size: clamp(42px, 8vw, 65px); }
   .hero .lead { max-width: 28em; margin: 22px auto 24px; font-size: 19px; }
-  .own { width: 100%; margin-top: 10px; }
-  .own summary { width: fit-content; margin-inline: auto; }
-  .own .repo { position: static; width: min(100%, 470px); margin: 8px auto 0; text-align: left; }
+  .is-big { margin-inline: auto; }
+  .is-big label { text-align: center; }
+  .tries { justify-content: center; }
+  .is-big .small { text-align: center; }
   #lost-owner { margin-inline: auto; text-align: left; }
   .office, .hero .frame { width: min(100%, 650px); }
   .two, .ways, .last, .reads, .steps, .steps > .is-broad { grid-template-columns: minmax(0, 1fr); }
@@ -343,7 +355,12 @@ main > :last-child { border-bottom: 2px solid; }
   .hero .lead { margin: 20px auto 20px; font-size: 17px; line-height: 1.42; }
   .hero .btn, .last .btn { gap: 10px; padding: 0 17px; }
   .go .note { font-size: 13px; }
-  .own { margin-top: 6px; }
+  .is-big .repo-row { flex-wrap: wrap; padding: 5px 5px 5px 15px; box-shadow: 0 4px 0 var(--ink); }
+  .is-big .repo-row input { height: 50px; }
+  .is-big .repo-row .btn { width: calc(100% + 10px); min-height: 50px; margin-left: -10px; }
+  .tries { gap: 0 14px; }
+  .tries a { font-size: 13.5px; }
+  .tries a:nth-of-type(n + 3) { display: none; }
   .office { border-radius: 18px; box-shadow: 3px 4px 0 var(--ink); }
   .office-top { height: 42px; padding: 0 13px; font-size: 13px; }
   .office-name { gap: 9px; }
@@ -357,6 +374,7 @@ main > :last-child { border-bottom: 2px solid; }
   .part, .way-page { padding-block: 44px 50px; }
   h2 { font-size: clamp(30px, 8.8vw, 42px); }
   .is-loud { margin-bottom: 27px; font-size: clamp(28px, 8.4vw, 42px); }
+  .looks { margin: -10px auto 24px; font-size: 16px; }
   .rays { width: .6em; }
   .way { padding: 22px 19px; border-radius: 18px; }
   .way h3 { margin-top: 14px; font-size: 34px; }

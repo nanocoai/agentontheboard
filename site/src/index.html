@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Office · Your AI agents have desks now</title>
-<meta name="description" content="A free, open-source 3D office for your team and its AI agents, in the browser. Whoever needs your OK walks over to your desk. Merges and reviews on GitHub earn points, and points build the next floor.">
+<meta name="description" content="Paste a public GitHub repo and see it as a live 3D office: everybody who works on it, their AI agents, and who waits for whom. Free, open source, in the browser.">
 {{#if site_url}}<link rel="canonical" href="{{site_url}}/">{{/if}}{{#if noindex}}<meta name="robots" content="noindex">{{/if}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Agent Office">
 <meta property="og:title" content="Your AI agents have desks now.">
-<meta property="og:description" content="A free, open-source 3D office for your team and its AI agents. Whoever needs your OK walks over to your desk. Merges and reviews on GitHub earn points, and points build new floors.">
+<meta property="og:description" content="Paste a public GitHub repo and see it as a live 3D office: everybody who works on it, their AI agents, and who waits for whom. Free and open source.">
 {{#if site_url}}<meta property="og:url" content="{{site_url}}/">{{/if}}
 {{> share}}
 {{{about}}}
@@ -28,16 +28,13 @@
   <div class="wrap hero-in">
     <div class="hero-words">
       <h1 id="hero-title">Your AI agents <br>have <mark>desks now.<svg viewBox="0 0 330 24" preserveAspectRatio="none" aria-hidden="true"><path d="M6 18Q145-2 323 10"/></svg></mark></h1>
-      <p class="lead">Share a 3D office with your team in the browser. When a teammate or their agent needs your OK, they walk over.
-        GitHub merges and reviews earn points for new floors.</p>
+      <p class="lead">See any public GitHub repo as a live 3D office. Everybody who works on it has a desk, and so do their AI agents.
+        Whoever waits for a review walks over.</p>
+      {{> repo}}
       <div class="go">
-        <a class="btn" href="house/">Try the demo<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        <p class="note">No sign-in. <br>No repo needed.</p>
+        <p class="note">No repo at hand?</p>
+        <a class="btn is-plain is-small" href="house/">Try the demo<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
-      <details class="own" id="own">
-        <summary>Or look at your own public repo</summary>
-        {{> repo}}
-      </details>
     </div>
 
     <figure class="office" id="office" data-now="nudge" aria-label="The demo office, in three short films">
@@ -80,6 +77,7 @@
 <section class="part is-lilac" id="setup" aria-labelledby="setup-title">
   <div class="wrap">
     <h2 class="is-loud" id="setup-title"><svg class="rays" aria-hidden="true"><use href="#i-rays"/></svg>Set up your office<svg class="rays" aria-hidden="true"><use href="#i-rays"/></svg></h2>
+    <p class="looks">Only want to look? That needs no setup: <a href="#repo">paste a public repo</a>. This is for the team that wants to stay, with points, rooms and floors of its own.</p>
     {{> ways}}
     <p class="after"><a class="more" href="start/">Every step, in words</a>{{#if worlds_open}} <a class="more" href="start/#film"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Both ways in a film of 25 seconds</a>{{/if}}</p>
   </div>
@@ -110,7 +108,9 @@
     <div class="faq">
       <details>
         <summary>What data do you use?</summary>
-        <p>What happens to pull requests: merges, reviews, review requests and comments. Not your code.
+        <p>When you look at a public repo, your browser asks GitHub for what everybody may see there. Nothing of it comes to us, and
+          nothing is saved.</p>
+        <p>An office of your own reads what happens to pull requests: merges, reviews, review requests and comments. Not your code.
           {{#if worlds_open}}To a managed office, GitHub sends a short message for each of these. There is no app and no token, and
           the text of a pull request, a comment or a diff is never kept. For a self-hosted one, the setup makes a GitHub App of your
           own. It is read-only{{else}}The GitHub App that the setup makes is read-only{{/if}}, and it has no permission to read the contents
@@ -146,8 +146,8 @@
     <div class="last-words">
       <h2 id="last-title">There is a free desk by the window.</h2>
       <div class="go">
-        <a class="btn" href="house/">Try the demo<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        <p class="note">No sign-in. <br>No repo needed.</p>
+        <a class="btn" href="#repo">See your repo live<svg class="i is-up" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn is-plain" href="house/">Try the demo</a>
       </div>
     </div>
     {{{pic.free_desk}}}
